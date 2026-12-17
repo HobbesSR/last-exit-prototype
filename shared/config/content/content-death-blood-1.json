@@ -1,0 +1,13 @@
+{
+  "id": "content-death-blood-1",
+  "extends": "content-18",
+  "deathBlood": {
+    "lifetime": 1200,
+    "count": 8,
+    "flightTicks": 6,
+    "nearDistance": 16,
+    "farDistance": 56,
+    "minFullness": 0.4,
+    "maxFullness": 1
+  }
+}

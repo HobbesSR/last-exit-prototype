@@ -81,9 +81,10 @@ test('the shared map space imports nothing outside itself but the configuration'
 
 // The configuration imports only itself and its JSON, so the kernel may read it (50, #1982).
 test('the configuration imports nothing outside itself', () => {
-  const files = readdirSync('shared/config');
+  const files = readdirSync('shared/config'), sets = readdirSync('shared/config/content');
   for (const file of files.filter(f => f.endsWith('.ts'))) {
-    const allowed = path => /^\.\/[\w-]+\.(ts|json)$/.test(path) && files.includes(path.slice(2));
+    const allowed = path => /^\.\/[\w-]+\.(ts|json)$/.test(path) && files.includes(path.slice(2))
+      || /^\.\/content\/[\w-]+\.json$/.test(path) && sets.includes(path.slice(10));
     assert.deepEqual(importedModules(readFileSync(`shared/config/${file}`, 'utf8')).filter(path => !allowed(path)), [], file);
   }
 });

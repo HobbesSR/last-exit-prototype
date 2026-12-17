@@ -1,0 +1,17 @@
+{
+  "id": "content-explosive-barrel-1",
+  "extends": "content-19",
+  "explosiveBarrel": {
+    "radius": 14,
+    "mass": 2.5,
+    "friction": 0.4,
+    "linearDamping": 2.5,
+    "angularDamping": 2.5,
+    "fuseTicks": 18,
+    "chainFuseTicks": 6,
+    "blastRadius": 160,
+    "damage": 75,
+    "impulse": 400,
+    "actorImpulseLimit": 600
+  }
+}

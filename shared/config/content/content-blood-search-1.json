@@ -1,0 +1,5 @@
+{
+  "id": "content-blood-search-1",
+  "extends": "content-death-blood-1",
+  "bloodSearch": true
+}

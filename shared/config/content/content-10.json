@@ -1,0 +1,9 @@
+{
+  "id": "content-10",
+  "extends": "content-9",
+  "transit": "selectable",
+  "transitTime": {
+    "base": 0,
+    "perUnit": 0
+  }
+}

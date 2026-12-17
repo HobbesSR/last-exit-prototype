@@ -1,0 +1,5 @@
+{
+  "id": "content-manual-tool-pickup-1",
+  "extends": "content-19",
+  "manualToolPickup": true
+}

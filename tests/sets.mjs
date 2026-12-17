@@ -55,7 +55,7 @@ export const SETS = {
     slow: ['characterization-physics-bots', 'tick-adapter-match', 'view-live-map', 'reloading'],
     browser: ['hearing', 'transit'],
     sources: ['shared/simulation*', 'shared/simulation/**', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
-      'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
+      'shared/config/**', 'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
       'shared/frame-layers.ts', 'shared/relational-frame.ts', 'shared/input-clock.ts', 'shared/navigation/**', 'shared/map.ts', 'shared/map/**', 'shared/playable-area.ts', 'shared/types.ts', 'shared/waiting-yard.ts',
       // The engine too: the physics characterization baselines are this set's (#920).
       'shared/physics/**'],
@@ -73,7 +73,7 @@ export const SETS = {
       'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery', 'loot-container-room'],
     slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
-    sources: ['server/**', 'rust/edge/**', 'public/arena-socket.js', 'shared/recording.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
+    sources: ['server/**', 'rust/edge/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
   },
   macro: {
     about: 'macro generation, the chain and its library, map tools and the Map Lab (also npm run test:mapgen)',
