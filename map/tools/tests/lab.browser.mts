@@ -2312,7 +2312,7 @@ try {
 
   // A state link (22.8 rule 3, #1674) opens its seed with its toggles, and selects and frames its
   // region; Copy link gives the same state back. The CLI and MCP make the link.
-  const linked = stateOf("sweep-12", {}, { skeleton: "prim", regionPilots: true }, {});
+  const linked = stateOf("sweep-12", {}, { skeleton: "prim" }, {});
   const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
   // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
@@ -2328,7 +2328,6 @@ try {
   assert.equal(stateView.error, "");
   assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
   assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
-  assert.equal(await statePage.locator("#regionPilots").inputValue(), "on");
   assert.equal(stateView.drill.id, linkedBrief.id, "the link's region is selected");
   assert.equal(stateView.drill.difference, null);
   assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");
@@ -2336,7 +2335,6 @@ try {
   // A recipe edited but not generated is not the shown map, so Copy link still describes the map (review 1443).
   await statePage.locator("#seed").fill("edited-not-generated");
   await statePage.locator("#skeleton").selectOption("off");
-  await statePage.locator("#regionPilots").selectOption("off");
   const copyLink = async () => {
     const before = await statePage.locator("#linkNote").textContent();
     await openActionMenu(statePage, "copyLink");

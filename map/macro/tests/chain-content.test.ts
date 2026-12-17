@@ -15,7 +15,7 @@ import { checkGameLayouts, SIZES } from "./chain-content-fixture.ts";
 /** The catalogue (54): its minimal set, the types B3 built, and the types S4 drafted. */
 const CATALOGUE = new Set([
   "open", "cover", "rubble", "hut", "arrival", "departure", "charging", "transit",
-  "ruins", "hall", "depot", "compound", "block", "market", "plant", "checkpoint", "park",
+  "ruins", "hall", "depot", "compound", "block", "shipyard", "plant", "checkpoint", "junkyard",
 ]);
 /** The width of the narrowest passage the content may form: a doorway plus one, as `cover`'s aisle (54). */
 const BLOCK = 3;
@@ -86,7 +86,7 @@ test("perimeter authorship distinguishes deferral, opening guarantees, and occup
       Array.from({ length: 6 }, (_, i) => classAt(edgeCells[s]!(i)) === "rubble" ? "not-passable-hint" : "any"), `${id} hints its rubble edges`));
   }
   for (const id of ["cover-ground", "ruins-ground", "hall-ground", "depot-ground", "compound-ground",
-    "block-ground", "market-ground", "plant-ground", "checkpoint-ground", "park-ground",
+    "block-ground", "shipyard-ground", "plant-ground", "checkpoint-ground", "junkyard-ground",
     "arrival-ground", "departure-ground", "charging-ground", "transit-ground"])
     for (const side of sideKeys) assert.deepEqual(values(id, side), [
       ...Array(3).fill("not-passable-hint"), ...Array(3).fill("passable"),

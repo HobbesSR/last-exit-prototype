@@ -25,14 +25,14 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
+import { placeExplicitLoot } from '../loot.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
 /** A hunter fits a 2 × 2 block of cells, and moving it by one cell sweeps a 2 × 3 rectangle. */
 const BODY = 2;
 /** Bound composition work in unusually large merged regions; residual yards may still take cover. */
-const MAX_HOUSES = 8;
+const MAX_HOUSES = 3;
 /**
  * The larger designs, tried before the one-space house, largest first (54 `hut`, 56.3 L5). Each
  * names its spaces and the boxes it may take, in cells. Rooms are at least 3 × 3 (56).
@@ -164,9 +164,8 @@ const houseFor = (w: number, h: number, door: Side, spaces: number, size: number
  * that door. A region with no such box takes the terminal empty path (20.7).
  * Repeat that design search for additional houses, with two-cell inter-house aisles and a
  * complete two-cell exterior access ring. Cumulative floods protect every earlier doorstep
- * as well as the portals. Stop at the first no-fit search or eight houses, then offer unused
- * yard lobes without changing the houses. The hut pilot instead clusters up to three,
- * keeps supplies indoors and passes the ambient cover policy to accepted yards.
+ * as well as the portals. Stop at the first no-fit search or three houses per cluster.
+ * Keep supplies indoors and offer spare ground to neighboring builders.
  *
  * A hut sites no core elements; any the brief
  * lists are left for the report to name (51 stage 8).
@@ -225,13 +224,12 @@ function planHouses(brief: RegionBrief, limit: number, observe?: BuildingObserve
   const canvas = createBuilderCanvas(brief), sites: Site[] = [];
   // A bounded primary composition pass, before any yard is offered to cover.
   // Preserve the original first-house channels; each later house has its own.
-  const pilot = brief.parameters?.hutPilot === true;
   if (!mask.cells.length) return { sites, canvas, noFill: true };
   for (let index = 0; index < limit; index++) {
     const suffix = index ? `:house-${index}` : '';
     const seed = Math.floor(rng(brief.seed, `${brief.id}:hut-design${suffix}`).next() * 2 ** 31);
     const appearanceSeed = Math.floor(rng(brief.seed, `${brief.id}:hut-appearance${suffix}`).next() * 2 ** 31);
-    const ungated = pilot && rng(brief.seed, `${brief.id}:hut-entry${suffix}`).next() < 1 / 3;
+    const ungated = rng(brief.seed, `${brief.id}:hut-entry${suffix}`).next() < 1 / 3;
     let site: Site | undefined;
     for (const { spaces, boxes } of LARGER) {
       const houses = new Map<string, House | null>();
@@ -278,8 +276,7 @@ function planHouses(brief: RegionBrief, limit: number, observe?: BuildingObserve
 }
 
 function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe?: BuildingObserver, observeYard?: HutExecutionOptions['observeYard']): BuiltRegion {
-  const pilot = brief.parameters?.hutPilot === true;
-  const { sites, canvas, noFill } = planHouses(brief, pilot ? 3 : MAX_HOUSES, observe);
+  const { sites, canvas, noFill } = planHouses(brief, MAX_HOUSES, observe);
   if (noFill) {
     observeYard?.(yardDiagnostics(brief.id, 'no-fill'));
     return context.empty('hut has no usable fill');
@@ -291,25 +288,15 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const elements = [...canvas.elements];
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
-  if (pilot) {
-    // One search per retained roof. Never spend the yard's area on another case.
-    const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
-      id: 'supply',
-      table: rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
-      labels: ['consumable', 'weapon'],
-      spots: ['structure-centre', 'alcove', 'cover'],
-      accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
-        && point.y > house.y && point.y < house.y + house.template.h,
-    })), { liveAccess: true });
-    return builtRegion(brief, elements, loot);
-  }
-  const multiRoom = sites.some(s => s.house.details.design.spaces.length > 1);
-  const loot = placeExplicitLoot(brief, elements, [
-    ...(multiRoom ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }] : []),
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: multiRoom ? areaLootCount(brief.cells.length, 450, 1, 3) : Math.max(1, Math.min(sites.length, areaLootCount(brief.cells.length, 240, 1, 3))) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 6) },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
-  ]);
+  // One search per retained roof. Never spend the yard's area on another case.
+  const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
+    id: 'supply',
+    table: rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
+    labels: ['consumable', 'weapon'],
+    spots: ['structure-centre', 'alcove', 'cover'],
+    accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
+      && point.y > house.y && point.y < house.y + house.template.h,
+  })), { liveAccess: true });
   return builtRegion(brief, elements, loot);
 }
 
@@ -317,14 +304,12 @@ type Site = { x: number; y: number; house: House; steps: string[] };
 
 /** Let the coordinator move yard cords around each proposed transfer. */
 function delegateYard(brief: RegionBrief, sites: Site[], elements: RegionElement[], context: ExecutionContext, observe?: HutExecutionOptions['observeYard']): void {
-  const pilot = brief.parameters?.hutPilot === true;
   delegateYardCandidates<'no-fill' | 'no-house'>(brief, context, {
     retainedBoxes: sites.map(site => ({ x: site.x, y: site.y, ...site.house.demand.body })),
     steps: sites.flatMap(site => site.steps.map(step => step.split(',').map(Number) as [number, number])), elements, label: 'hut',
-    ...(pilot ? { replanBudget: 8 } : {}),
-    offersFor: (reserved, diagnostics, accepted) => pilot
-      ? neighborhoodOffers(brief, sites, reserved, diagnostics, accepted)
-      : peripheralOffers(brief, reserved, diagnostics),
+    replanBudget: 8,
+    offersFor: (reserved, diagnostics, accepted) =>
+      neighborhoodOffers(brief, sites, reserved, diagnostics, accepted),
     observe,
   });
 }
@@ -382,7 +367,6 @@ function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<str
       const patch = cells.filter(c => c.x >= x && c.x < x + w && c.y >= y && c.y < y + h);
       diagnostics.considered++;
       offers.push({ key: `yard:${x},${y},${w},${h}:${choice.type}`, type: choice.type, cells: patch,
-        parameters: choice.type === 'hut' ? { hutPilot: true } : { connectorPilot: true },
         reasonTags: ['unused-yard-lobe'] });
     }
   }
@@ -416,7 +400,7 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
     offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
-      ...(brief.parameters?.hutPilot === true ? { parameters: { connectorPilot: true } } : {}) });
+    });
     if (offers.length === 36) break;
   }
   return offers;
@@ -466,7 +450,7 @@ function siteHut(brief: RegionBrief, mask: ReturnType<typeof createRegionMask>, 
       .filter(box => !seen.has(key(box.x, box.y)))];
     // Keep the group around the first shop, even when a distant arm fits a larger house.
     // Prefer facing walls across a two-cell lane. Seeded order breaks equal scores.
-    const anchor = brief.parameters?.hutPilot === true ? sites[0] : undefined;
+    const anchor = sites[0];
     if (anchor) {
       const { w: aw, h: ah } = anchor.house.demand.body;
       const distance = ({ x, y }: { x: number; y: number }) =>
