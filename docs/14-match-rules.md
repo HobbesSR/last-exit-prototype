@@ -380,9 +380,9 @@ Medkits stay at tier 1. The placement rule is independent of container rolls
 Combat radii remain 12 for contestants and 23 for hunters; physics movement
 bodies use the narrower [character profile](#character-profile-439).
 The existing west-to-east wall scales its progress to the actual map width.
-The cell-profile contestant-only passage balance is a separate tuning pass;
-the live profile does not claim that the hunter is blocked by every
-1.5-cell squeeze (52).
+The live profile does not yet block the hunter at a 1.5-cell squeeze (52).
+Bodies are to grow to the cell scale, with one size per role for movement and
+hits ([#1982](/corey/astra_test/issues/1982), [17.3](17.3-product-gameplay.md) item 28).
 
 Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 

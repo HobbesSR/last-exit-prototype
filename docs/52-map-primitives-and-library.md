@@ -442,6 +442,11 @@ pads those to 14 and 25. Check actual passage against the smaller movement
 discs in [14](14-match-rules.md#character-profile-439). A 1.5-cell gap
 admits both moving bodies at the game scale ([42.98](42.98-region-geometry.md)).
 
+The live bodies are to follow this scale (Corey, 2026-12-17,
+[17.3](17.3-product-gameplay.md) item 28): collision bodies of 1.25 and 1.75 cells
+across, hits following the body, and art drawn around it. Until
+[#1982](/corey/astra_test/issues/1982) lands, the world-unit sizes above stay live.
+
 ## Coordinates
 
 | Quantity | Unit |
