@@ -1,16 +1,13 @@
 import { cos, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
-import { capsule, elementShapes, findRegionRoute, shapesShareArea } from '../geometry.ts';
-import { hintStrength, ownedOf, stretchesOf, type CellBox } from '../hints.ts';
-import { perimeterRuns, perimeterWalls, reachPerimeter } from '../perimeter-reach.ts';
+import {
+  capsule, elementShapes, findRegionRoute, shapesShareArea, hintStrength, ownedOf, stretchesOf,
+  type CellBox, perimeterRuns, perimeterWalls, reachPerimeter, demandShapes, expectPlaced,
+  placedElements, hunterClearance, portalStands, type ProspectiveParcels, draw, rng,
+  type RegionBrief, portalApproaches,
+} from '../sdk.ts';
 import { DERELICT_CAR } from '../placeables/derelict-car.ts';
-import { demandShapes, expectPlaced, placedElements } from '../placeables/placeable.ts';
 import { salvageAt } from '../placeables/salvage.ts';
-import { hunterClearance, portalStands } from '../portals.ts';
-import type { ProspectiveParcels } from '../prospective-parcels.ts';
-import { draw, rng } from '../random.ts';
-import type { RegionBrief } from '../types.ts';
-import { portalApproaches } from './scatter.ts';
 
 /** Portals are the designed gates. Leave a second way through a long
  * stretch of mesh with a short, displaced panel at the torn end. */

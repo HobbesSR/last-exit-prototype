@@ -1,9 +1,7 @@
-import { microMetrics } from '../metrics.ts';
-import { portalStands } from '../portals.ts';
-import { createAccessMask, createFillMask, createRegionRouteSearch, elementShapes } from '../geometry.ts';
-import { placeExplicitLoot } from '../loot.ts';
-import { draw } from '../random.ts';
-import type { LootSite, RegionBrief, RegionElement } from '../types.ts';
+import {
+  microMetrics, portalStands, createAccessMask, createFillMask, createRegionRouteSearch,
+  elementShapes, placeExplicitLoot, draw, type LootSite, type RegionBrief, type RegionElement,
+} from '../sdk.ts';
 
 /** Sparse finds in the retained fill. Each child spends only its own ground. */
 export function placeSalvageLoot(brief: RegionBrief, elements: readonly RegionElement[]): LootSite[] {

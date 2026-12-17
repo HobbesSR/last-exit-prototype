@@ -1,14 +1,11 @@
 import { coverAround, coverNear, standingRoom, type NearCover } from './cover.ts';
-import { createAccessMask, createRegionMask, findRegionRoute } from '../geometry.ts';
-import { microMetrics } from '../metrics.ts';
-import { spreadPoints } from '../placement.ts';
-import { portalStands } from '../portals.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
+import {
+  attestPortalConnectivity,
+  createAccessMask, createRegionMask, findRegionRoute, microMetrics, spreadPoints, portalStands,
+  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
+  builtRegion, areaLootCount, placeExplicitLoot,
+} from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for `charging` competition power rigs (11.1 §5.2, §5.5, 54).

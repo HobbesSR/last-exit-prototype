@@ -11,7 +11,8 @@ import { mergeAssemblies, type SitingCanvas } from '../canvas.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { compareCells } from '../../kernel/cell.ts';
-import { buildOpen } from './open.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
+import { commonGroundLoot } from '../common-ground.ts';
 import { builtRegion } from '../result.ts';
 export { draw } from '../random.ts';
 
@@ -46,8 +47,7 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
 
 /** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
 export function unfilledRegion(brief: RegionBrief): BuiltRegion {
-  const result = buildOpen(brief);
-  return result;
+  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
 }
 
 /*

@@ -492,21 +492,6 @@ export function createLootField(
   };
 }
 
-/** Shared helper for finding structure-centre candidates in a built region. */
-export function findStructureCentres(field: LootField, container?: LootContainerKind): LootCandidate[] {
-  return field.spots('structure-centre', container);
-}
-
-/** Shared helper for finding alcove candidates in a built region. */
-export function findAlcoveSpots(field: LootField, container?: LootContainerKind): LootCandidate[] {
-  return field.spots('alcove', container);
-}
-
-/** Shared helper for finding hallway-end candidates in a built region. */
-export function findHallwayEndSpots(field: LootField, container?: LootContainerKind): LootCandidate[] {
-  return field.spots('hallway-end', container);
-}
-
 /** Convenience one-shot placement of explicit loot requests for a region. */
 export function placeExplicitLoot(
   brief: RegionBrief,

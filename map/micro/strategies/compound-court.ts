@@ -1,14 +1,12 @@
 import { rect } from '../../../shared/shape.ts';
 import { hypot } from '../../../shared/math.ts';
-import type { Side } from '../port-terms.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import { createBuilderCanvas } from '../canvas.ts';
-import { draw } from '../random.ts';
+import {
+  type Side, type BuildingObserver, createBuilderCanvas, draw, demandShapes, expectPlaced,
+  placedElements, type RegionBrief, type RegionElement,
+} from '../sdk.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { COVER_PIECE, type CoverPieceName } from '../placeables/cover-piece.ts';
 import { EXPLOSIVE_BARREL } from '../placeables/explosive-barrel.ts';
-import { demandShapes, expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { RegionBrief, RegionElement } from '../types.ts';
 
 interface Box { x: number; y: number; w: number; h: number }
 

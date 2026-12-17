@@ -1,15 +1,11 @@
 import { coverAround } from './cover.ts';
-import { createAccessMask, createRegionMask } from '../geometry.ts';
-import { microMetrics } from '../metrics.ts';
-import { spreadPoints } from '../placement.ts';
-import { portalStands } from '../portals.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
+import {
+  attestPortalConnectivity,
+  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
+  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
+  builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount,
+} from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { placeExplicitLoot } from '../loot.ts';
-import { siteStarterTools, starterToolCount } from '../starter-tools.ts';
 
 /**
  * Authored minimal appearance descriptors for `arrival` civic transit plazas (11.1 §5.2, §5.5, 54).

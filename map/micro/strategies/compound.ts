@@ -1,27 +1,17 @@
-import type { Side } from '../port-terms.ts';
-import { largestRectangle } from '../bays.ts';
-import { draw, rng } from '../random.ts';
+import {
+  attestPortalConnectivity,
+  type Side, largestRectangle, draw, rng, createTieredBuildingAppearance,
+  type TieredAppearanceOptions, createAccessMask, createFillMask, createRegionMask,
+  boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
+  type BuildingObserver, expectPlaced, placedElements, type BuiltRegion, type RegionBrief,
+  type RegionElement, type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics,
+  createBuilderCanvas, executeDelegation, flattenDelegationResult, type ExecutionContext,
+  type ExecutionOptions, type ExecutionRegistry, builtRegion, areaLootCount, placeExplicitLoot,
+} from '../sdk.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import { createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
-import { boxesAgainstHints } from '../hints.ts';
-import { portalEntranceBlocks, portalStands } from '../portals.ts';
-import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import type { BuildingObserver } from '../building/trace.ts';
 import { COMPOUND_RING } from '../placeables/compound-ring.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
-import type { PatchOffer } from '../delegation.ts';
-import { delegateYardCandidates, yardDiagnostics } from '../yard-handoff.ts';
-import type { YardDiagnostics } from '../yard-handoff.ts';
-import { createBuilderCanvas } from '../canvas.ts';
-import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
-import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
 

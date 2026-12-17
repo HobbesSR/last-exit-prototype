@@ -1,9 +1,8 @@
 import type { BuildingAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { commonGroundLoot } from '../common-ground.ts';
+import {
+  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
+  unfilledRegion,
+} from '../sdk.ts';
 
 /**
  * Authored minimal appearance descriptors for open plaza and asphalt parcels (`open`, 11.1 §5.5, 54).
@@ -63,5 +62,5 @@ export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}
  * that lists core elements gets none, and the shortfall is the report's to name (51 stage 8).
  */
 export function buildOpen(brief: RegionBrief): BuiltRegion {
-  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
+  return unfilledRegion(brief);
 }

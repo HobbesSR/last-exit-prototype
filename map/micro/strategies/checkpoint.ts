@@ -1,15 +1,11 @@
-import type { BuildingObserver } from '../building/trace.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import { elementShapes } from '../geometry.ts';
-import { validatePortalReach } from '../portals.ts';
-import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
-import { createBuilderCanvas } from '../canvas.ts';
+import {
+  attestPortalConnectivity,
+  type BuildingObserver, createTieredBuildingAppearance, type TieredAppearanceOptions, elementShapes,
+  validatePortalReach, areaBarrelCount, placeExplosiveBarrels, createBuilderCanvas, type BuiltRegion,
+  type RegionBrief, type RegionElement, builtRegion, areaLootCount, placeExplicitLoot,
+} from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
 
 /**

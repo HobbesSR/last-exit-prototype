@@ -1,16 +1,12 @@
 import { rect } from '../../../shared/shape.ts';
-import { createFillMask } from '../geometry.ts';
+import {
+  attestPortalConnectivity,
+  createFillMask, placedElements, type Placed, draw, rng, builtRegion, areaLootCount,
+  placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord,
+  unfilledRegion,
+} from '../sdk.ts';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../placeables/landmark-site.ts';
 import type { LandmarkDetails, LandmarkKind } from '../placeables/landmark-site.ts';
-import { placedElements } from '../placeables/placeable.ts';
-import type { Placed } from '../placeables/placeable.ts';
-import { draw, rng } from '../random.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { liveCord, unfilledRegion } from './scatter.ts';
 
 /** Per-choice draw channels, so no choice shifts another. */
 const CHANNEL = { kind: 1, site: 2, seed: 3, loot: 4 };

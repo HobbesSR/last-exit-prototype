@@ -1,6 +1,6 @@
 import { cellKey } from '../../kernel/cell.ts';
 import { MIN_PORTAL_LENGTH } from '../../kernel/scale.ts';
-import type { Cell, Portal } from '../types.ts';
+import { type Cell, type Portal } from '../sdk.ts';
 
 /**
  * Plan-scoped ownership and clearance check: each vertex owns its surrounding 2x2

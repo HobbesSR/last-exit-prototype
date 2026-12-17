@@ -1,21 +1,16 @@
-import { largestRectangle, connectedBays } from '../bays.ts';
+import {
+  attestPortalConnectivity,
+  largestRectangle, connectedBays, expectPlaced, unfilledRegion, liveCord, portalApproaches, draw,
+  rng, createAccessMask, createFillMask, elementShapes, perimeterWalls,
+  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
+  builtRegion, areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates,
+} from '../sdk.ts';
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
-import { expectPlaced } from '../placeables/placeable.ts';
-import { unfilledRegion, liveCord, portalApproaches } from './scatter.ts';
-import { draw, rng } from '../random.ts';
-import { createAccessMask, createFillMask, elementShapes } from '../geometry.ts';
-import { perimeterWalls } from '../perimeter-reach.ts';
 import { construct } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
 /**

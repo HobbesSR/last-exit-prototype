@@ -1,22 +1,17 @@
 import { compareCells } from '../../kernel/cell.ts';
-import { lowPile, pileHull } from './pile.ts';
+import {
+  attestPortalConnectivity,
+  lowPile, pileHull, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches, draw, rng,
+  createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
+  mergeAssemblies, type CanvasAssembly, createTieredBuildingAppearance, type TieredAppearanceOptions,
+  type BuiltRegion, type RegionBrief, type RegionElement, type RegionMask, builtRegion,
+  areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates,
+} from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
-import { OUTSIDE } from '../building/design.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
-import { unfilledRegion, fraction, liveCord, portalApproaches } from './scatter.ts';
-import { draw, rng } from '../random.ts';
-import { createAccessMask, createFillMask, elementShapes } from '../geometry.ts';
-import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
-import { commitEach, mergeAssemblies, type CanvasAssembly } from '../canvas.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import type { BuiltRegion, RegionBrief, RegionElement, RegionMask } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { infillCrates as placeInfillCrates } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 
 /**

@@ -1,15 +1,11 @@
 import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
-import { capsule, elementShapes, findRegionRoute } from '../geometry.ts';
-import type { CellBox } from '../hints.ts';
+import {
+  capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements,
+  rng, hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
+} from '../sdk.ts';
 import { HOUSE } from '../placeables/house.ts';
-import { demandShapes, expectPlaced, placedElements } from '../placeables/placeable.ts';
 import { SCRAP_CRANE } from '../placeables/scrap-crane.ts';
-import { rng } from '../random.ts';
-import { hunterClearance, portalStands } from '../portals.ts';
-import type { Side } from '../port-terms.ts';
-import type { ProspectiveParcels } from '../prospective-parcels.ts';
-import type { RegionBrief } from '../types.ts';
 
 /** Try the middle and ends with a seeded choice of inward-facing sides. */
 function* sites(box: CellBox, w: number, h: number, sides: Side[]) {

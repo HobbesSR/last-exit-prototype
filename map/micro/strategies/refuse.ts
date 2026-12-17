@@ -1,16 +1,13 @@
 import { rect, type Shape } from '../../../shared/shape.ts';
 import { atan2, cos, sin } from '../../../shared/math.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
-import { createFillMask, elementShapes, shapesShareArea } from '../geometry.ts';
-import { hintStrength, ownedOf, portalMargin, stretchesOf } from '../hints.ts';
-import { regionNotablePoints } from '../notable-points.ts';
+import {
+  attestPortalConnectivity,
+  createFillMask, elementShapes, shapesShareArea, hintStrength, ownedOf, portalMargin, stretchesOf,
+  regionNotablePoints, type SitingCanvas, rng, builtRegion, type BuiltRegion, type RegionBrief,
+  fraction, liveCord, unfilledRegion,
+} from '../sdk.ts';
 import { salvageAt } from '../placeables/salvage.ts';
-import type { SitingCanvas } from '../canvas.ts';
-import { rng } from '../random.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { fraction, liveCord, unfilledRegion } from './scatter.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 
 export function buildRefuse(brief: RegionBrief): BuiltRegion {

@@ -1,13 +1,9 @@
-import { hunterBlockFits, floodHunterYard } from '../yard.ts';
+import {
+  hunterBlockFits, floodHunterYard, createAccessMask, createFillMask, createBuilderCanvas, draw,
+  placedElements, type BuildingObserver, type Side, type RegionBrief, type RegionElement,
+} from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
-import { createAccessMask, createFillMask } from '../geometry.ts';
-import { createBuilderCanvas } from '../canvas.ts';
-import { draw } from '../random.ts';
 import { HOUSE } from '../placeables/house.ts';
-import { placedElements } from '../placeables/placeable.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import type { Side } from '../port-terms.ts';
-import type { RegionBrief, RegionElement } from '../types.ts';
 
 interface Box { x: number; y: number; w: number; h: number }
 interface Cell { x: number; y: number }

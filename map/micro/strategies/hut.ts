@@ -1,32 +1,20 @@
-import type { Side } from '../port-terms.ts';
+import {
+  attestPortalConnectivity,
+  type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
+  portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints,
+  placedElements, type Placed, type BuildingObserver, type BuiltRegion, type RegionBrief,
+  type RegionElement, createTieredBuildingAppearance, type TieredAppearanceOptions, spareGround,
+  rankParcelFits, type ParcelFit, type PatchOffer, delegateYardCandidates, yardDiagnostics,
+  yardExtentBoxes, type YardDiagnostics, type BuilderCanvas, createBuilderCanvas, executeDelegation,
+  flattenDelegationResult, type ExecutionContext, type ExecutionOptions, type ExecutionRegistry,
+  builtRegion, placeExplicitLoot,
+} from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
-import { rng } from '../random.ts';
-import { boxesOverlap, createAccessMask, createFillMask, createRegionMask } from '../geometry.ts';
-import { portalEntranceBlocks, portalStands } from '../portals.ts';
-import { hunterBlockFits, floodHunterYard } from '../yard.ts';
-import { boxesAgainstHints } from '../hints.ts';
 import { HOUSE } from '../placeables/house.ts';
 import type { HouseDetails } from '../placeables/house.ts';
-import { placedElements } from '../placeables/placeable.ts';
-import type { Placed } from '../placeables/placeable.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildOpen } from './open.ts';
-import { spareGround } from '../spare-ground.ts';
-import { rankParcelFits, type ParcelFit } from '../parcel-fit.ts';
-import type { PatchOffer } from '../delegation.ts';
-import { delegateYardCandidates, yardDiagnostics, yardExtentBoxes } from '../yard-handoff.ts';
-import type { YardDiagnostics } from '../yard-handoff.ts';
-import type { BuilderCanvas } from '../canvas.ts';
-import { createBuilderCanvas } from '../canvas.ts';
-import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
-import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { placeExplicitLoot } from '../loot.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
