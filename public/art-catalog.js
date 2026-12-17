@@ -165,7 +165,7 @@ export const ART_BINDINGS = Object.freeze({
   'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
   'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null, params: { 'spacing.every': 3 } },
   'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
-  'car.body': { asset: 'derelict-car', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
+  'car.body': { asset: 'derelict-car', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
   'crane.tracks': { asset: 'crane-tracks', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
   'crane.boom': { asset: 'crane-boom', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'canopy': { asset: 'tree-canopy', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },

@@ -43,7 +43,7 @@ const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 
 function obstaclePolygonBinding(o) {
   if (o.kind === 'low-rubble') return ART_BINDINGS['rubble.low'];
   if (wall(o)) return wallBinding(o);
-  return o.points?.length || o.appearance?.crane || o.appearance?.car ? ART_BINDINGS['polygon.plain'] : null;
+  return o.points?.length || o.appearance?.crane ? ART_BINDINGS['polygon.plain'] : null;
 }
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
@@ -409,6 +409,11 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
       continue;
     }
+    if (o.appearance?.car) {
+      // The fitted point art casts its own shadow, including the inset wheel wells.
+      shadows.set(o, { tier: null });
+      continue;
+    }
     const binding = obstaclePolygonBinding(o);
     if (binding) {
       const polygon = { key: o, points: outline(shapeOf(o)), binding };
@@ -440,6 +445,14 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       }
       continue;
     }
+    if (o.appearance?.car) {
+      const angle = 'ESWN'.indexOf(o.appearance.car) * Math.PI / 2;
+      const car = ART_BINDINGS['car.body'];
+      // fitPoint stretches first and rotates around the footprint centre.
+      const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
+      recordPoint(cache, art.get(car.asset), car, o, { ink }, box, null, { angle });
+      continue;
+    }
     const polygon = polygons.get(o);
     if (polygon) {
       const resolved = obstacleAppearance(o, map.appearance, artOpts);
@@ -453,13 +466,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       const accent = focal && !o.points?.length && !o.r ? { edge: rectSide.indexOf(focal.side), alpha: focal.alpha } : null;
       const skin = skinFor(art, polygon.binding);
       const color = role => resolveArtRole(role, { ink, surface });
-      if (o.appearance?.car) {
-        const angle = 'ESWN'.indexOf(o.appearance.car) * Math.PI / 2;
-        const car = ART_BINDINGS['car.body'];
-        // fitPoint stretches first and rotates around the footprint centre.
-        const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
-        recordPoint(cache, art.get(car.asset), car, o, { ink }, box, null, { angle });
-      } else if (o.appearance?.crane) {
+      if (o.appearance?.crane) {
         const angle = 'ESWN'.indexOf(o.appearance.crane) * Math.PI / 2;
         const tracks = ART_BINDINGS['crane.tracks'], boom = ART_BINDINGS['crane.boom'];
         const key = 'boom:' + (o.id ?? covers.length);

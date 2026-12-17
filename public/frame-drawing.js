@@ -1,4 +1,5 @@
-import { PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { mapExits } from '/shared/map/world.ts';
+import { CHARGE_REACH, EXTRACTION_REACH, PICKUP_REACH } from '/shared/simulation/rules.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
@@ -139,10 +140,17 @@ export function staticUsePoints(obstacles) {
   return points;
 }
 
-export function nearbyTrunk(points, me, view) {
+export function nearbyTrunk(points, me, view, map) {
   if (me.role !== 'contestant' || me.status !== 'active') return;
-  return points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
+  const trunk = points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
     && Math.hypot(me.x - p.x, me.y - p.y) < CONTAINER_REACH && view.lit(p.x, p.y));
+  if (!trunk) return;
+  // Keep USE in range of a real action. The preview needn't infer cell
+  // charge or undiscovered exit state. Transit is gladiator-only.
+  const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
+  if (map.chargers?.some(p => distance(p) < CHARGE_REACH)
+    || mapExits(map).some(p => distance(p) < EXTRACTION_REACH)) return;
+  return trunk;
 }
 
 export function drawTethers(g, tethers, bodies, { fogged, lit, nearView, zoom = 1 }) {

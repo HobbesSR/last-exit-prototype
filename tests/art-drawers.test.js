@@ -896,14 +896,36 @@ test('salvage production recording keeps detail inside the zoom-sensitive polygo
   }
 });
 
+test('a parked car casts one prop shadow fitted to the rotated bodywork', () => {
+  for (const car of ['E', 'S', 'W', 'N']) {
+    const horizontal = car === 'E' || car === 'W';
+    const w = horizontal ? 120 : 58, h = horizontal ? 58 : 120;
+    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car } };
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const ink = themeColors('signature');
+    recordStatic(cache, map, { ink, palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    assert.equal(cache.shadows.length, 1);
+    assert.equal(cache.shadowTier[0], 'prop');
+    const calls = cache.shadows[0];
+    const points = calls.filter((_, i) => calls[i - 1] === 'fillPoints').flatMap(([polygon]) => polygon);
+    assert.ok(points.length > 4);
+    assert.ok(points.every(p => p.x >= 159.99 && p.x <= 160.01 + w && p.y >= 159.99 && p.y <= 160.01 + h));
+  }
+});
+
 test('a static trunk offers its visible rear face to a nearby contestant', () => {
   const points = staticUsePoints([{ id: 'sedan', x: 60, y: 80, w: 120, h: 58, interaction: { kind: 'trunk', side: 'W' } }]);
   const me = { x: 30, y: 109, role: 'contestant', status: 'active' };
   const view = { lit: () => true };
-  assert.equal(nearbyTrunk(points, me, view)?.id, 'sedan');
-  assert.equal(nearbyTrunk(points, me, { lit: () => false }), undefined);
-  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view), undefined);
-  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view), undefined);
+  const map = { exits: [], stations: [me] };
+  assert.equal(nearbyTrunk(points, me, view, map)?.id, 'sedan');
+  assert.equal(nearbyTrunk(points, me, view, { chargers: [me] }), undefined);
+  assert.equal(nearbyTrunk(points, me, view, { exits: [me] }), undefined);
+  assert.equal(nearbyTrunk(points, me, view, { exit: me }), undefined);
+  assert.equal(nearbyTrunk(points, me, { lit: () => false }, map), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, x: 78, y: 60 }, view, map), undefined);
+  assert.equal(nearbyTrunk(points, { ...me, role: 'gladiator' }, view, map), undefined);
 });
 
 test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {

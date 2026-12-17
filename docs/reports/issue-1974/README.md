@@ -93,6 +93,9 @@ and 1280 × 792 crops. On seed 1 at 1.12× compare `office` (eye at 8580, 2180),
 from 80% to 40% over the aisle at (7632, 2376). A staged contestant at
 (7632, 2350) stays visible through the magnet in both shots. The tracks
 remain solid. Inspect the rear latch and mixed heights in `cars` and
-the displaced panel east of the office in `fence` with fog off. At 0.5× and 0.2× use the unfogged `step` overview to trace the
+the displaced panel east of the office in `fence` with fog off.
+For the car contact comparison, crop `cars` at (425, 460), 500 by 310
+pixels at 1.12×. The left image uses 9ae57eb3 and the right uses this
+revision. The shadow now follows the wheels and tapered bumpers. At 0.5× and 0.2× use the unfogged `step` overview to trace the
 bypass. The small scrap markings drop out and the office roof reveals,
 leaving the banks and crane base as stronger landmarks.

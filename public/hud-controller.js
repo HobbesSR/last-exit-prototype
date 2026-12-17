@@ -682,7 +682,7 @@ export function createHUDController(actions) {
   }
   return {
     drawMinimap,
-    setTrunkHint(value) { trunkHint = value; showInteract(); },
+    setTrunkHint(value) { if (trunkHint === value) return; trunkHint = value; showInteract(); },
     /** Whether the arena's latest draw shows an unopened case the player could open (#1468). */
     setCaseHint(value) { if (caseHint === value) return; caseHint = value; showInteract(); },
     /** The arena's E hint for a firearm or tool only E takes (#1607, #1741), such as 'TAKE tool', or null. */

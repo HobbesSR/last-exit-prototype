@@ -550,7 +550,7 @@ export function makeArenaScene(api) {
       const pickHint = !api.directed() && self
         ? pickupHint(state.items, itemBodies, self, view, api.manualPickup?.()) : null;
       const trunk = !api.directed() && self && !caseHint && !pickHint
-        ? nearbyTrunk(this.usePoints, self, view) : undefined;
+        ? nearbyTrunk(this.usePoints, self, view, map) : undefined;
       if (trunk !== this.trunk) { this.trunk = trunk; api.onTrunkHint?.(!!trunk); }
       if (pickHint !== this.pickupHint) { this.pickupHint = pickHint; api.onPickupHint?.(pickHint); }
       drawTethers(g, state.tethers || [], bodies, view);

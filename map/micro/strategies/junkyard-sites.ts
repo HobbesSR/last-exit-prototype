@@ -42,6 +42,7 @@ export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: C
       roofRim: 'dirtyCream', interiorTrim: 'sodiumAmber',
     },
   }, size));
+  const blockers = yard.elements.flatMap(e => elementShapes(e));
   const plans = new Map<Side, ReturnType<typeof office>>();
   const sides = rng(brief.seed, 'yard-office').shuffle<Side>(['S', 'N', 'E', 'W']);
   const candidates = [];
@@ -75,7 +76,7 @@ export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: C
     const toDoor = (p: typeof target) => hypot(p.x - target.x, p.y - target.y);
     const start = stands.reduce((a, b) => toDoor(a) <= toDoor(b) ? a : b);
     if (++attempts > 6) return;
-    const route = findRegionRoute(yard.access, [body], start, target, radius);
+    const route = findRegionRoute(yard.access, [...blockers, body], start, target, radius);
     if (!route) continue;
     const access = route.slice(1).flatMap((p, i) => capsule(route[i]!, p, radius));
     access.push(front);
