@@ -6,12 +6,13 @@ import { saveDelegationSnapshot, readDelegationSnapshot, delegationSnapshotResul
 import { composeRegions } from '../map/micro/compose.ts';
 import { stampBuiltMap } from '../map/micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
+import { attestPortalConnectivity } from '../map/micro/attestation.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const brief = (owned = cells(0, 0, 12, 6), extra = {}) => ({ id: 'root', seed: 91, type: 'parent', cellSize: 40,
   cells: owned, zones: [{ tier: 1, bonus: 0, cells: owned }], portals: [], ...extra });
 const offer = (key, owned, type = 'child') => ({ key, cells: owned, type, reasonTags: ['spare'] });
-const built = (input, label = input.type) => ({ version: 'region-2', brief: input,
+const built = (input, label = input.type) => attestPortalConnectivity({ version: 'region-2', brief: input,
   elements: [{ label, x: 0, y: 0, template: { parts: [] } }],
   coreElements: [], loot: [{ x: 0, y: 0, table: 'general' }],
   manifest: { cells: input.cells.length, structures: 1, obstacles: 0, gates: 0, loot: 1, coreElements: 0, attempted: 2 } });

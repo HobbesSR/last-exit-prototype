@@ -16,6 +16,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, Cell, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { siteParkPocket } from './park-pocket.ts';
 
@@ -236,7 +237,9 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
         { id: 'loose-ammo', table: 'starter' as const, labels: ['ammo'], spots: ['alcove', 'cover'] as const, minEnclosure: 1 }]
       : []),
   ]);
-  return builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) }),
+  );
 }
 
 const cellKey = (c: Cell) => `${c.x},${c.y}`;

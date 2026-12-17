@@ -7,6 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
@@ -169,5 +170,7 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
     { id: 'battery', table: 'general', labels: ['battery', 'consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
   ], { coreElements, avoid: standingRoom(sites) });
 
-  return builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {});
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
+  );
 }

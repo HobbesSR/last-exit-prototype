@@ -8,6 +8,7 @@ import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
 
@@ -126,7 +127,7 @@ const BARREL_CHANNEL = 11;
  */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, CHECKPOINT_POST_INTACT, observe);
-  if (!elements.length) return builtRegion(brief, [], [], [], manifest);
+  if (!elements.length) return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest));
   const size = brief.cellSize;
   const layout = elements.flatMap(element => elementShapes(element));
   const canvas = createBuilderCanvas(brief, [...keepClear, ...layout]);
@@ -148,8 +149,10 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     commitError: label => `Checkpoint placement ${label} failed its canvas commit.`,
   });
   const placed = [...elements, ...canvas.elements];
-  return builtRegion(brief, placed, checkpointLoot(brief, placed), [], { ...manifest,
-    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
+  return attestPortalConnectivity(
+    builtRegion(brief, placed, checkpointLoot(brief, placed), [], { ...manifest,
+      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
+  );
 }
 
 function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {

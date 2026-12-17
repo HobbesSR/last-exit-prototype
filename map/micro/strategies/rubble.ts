@@ -14,6 +14,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { Box, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
@@ -81,7 +82,9 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
     ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['weapon', 'consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 160, 1, 3) },
       { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove'], minEnclosure: 2 }])
     : [];
-  return builtRegion(brief, elements, loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length });
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
+  );
 }
 
 // Use the same mass range as cover's crates and two-cell containers. A cluster

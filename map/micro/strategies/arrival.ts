@@ -7,6 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { placeExplicitLoot } from '../loot.ts';
 import { siteStarterTools, starterToolCount } from '../starter-tools.ts';
 
@@ -160,5 +161,5 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
   ], { coreElements: sited });
 
-  return builtRegion(brief, elements, loot, sited);
+  return attestPortalConnectivity(builtRegion(brief, elements, loot, sited));
 }

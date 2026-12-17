@@ -29,6 +29,7 @@ export type { StarterToolOptions } from './starter-tools.ts';
 // Portals.
 export { hunterClearance, portalApproaches, portalStands, validatePortalReach } from './portals.ts';
 export type { PortalReachInput, PortalReachOptions, PortalReachResult, PortalReachFailure, PortalJoin, PortalStands } from './portals.ts';
+export { attestPortalConnectivity, BuilderContractError } from './attestation.ts';
 
 // Hints and perimeter walls.
 export { boundaryBoxFilter, boxesAgainstHints, clipHints, hintedCells, hintErrors, hintsOfStrength, hintStrength, portalMargin } from './hints.ts';

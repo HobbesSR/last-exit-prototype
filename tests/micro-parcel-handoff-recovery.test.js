@@ -47,14 +47,14 @@ for (const transfer of [false, true]) test(`cumulative ${transfer ? 'whole-porta
       assert.equal(childBuilds, 2);
       assert.equal(c.executeHandoffs().ok, false, 'only one execution batch');
       assert.deepEqual(context.brief, dispatched.prepared.retained);
-      return builtRegion(context.brief, c.elements, []);
+      return context.attest(builtRegion(context.brief, c.elements, []));
     } },
-    child: { version: 'child-geometry-fixture-1', receiving: () => null, build(brief) {
+    child: { version: 'child-geometry-fixture-1', receiving: () => null, build(brief, context) {
       childBuilds++;
       const cell = brief.fillCells[0];
       assert.ok(cell, 'handoff leaves useful child fill');
-      return builtRegion(brief, [{ label: 'child-content', x: cell.x * 40 + 16, y: cell.y * 40 + 16,
-        template: { w: 8, h: 8, parts: [{ part: 'obstacle', kind: 'crate', shape: rect(0, 0, 8, 8) }] } }], []);
+      return context.attest(builtRegion(brief, [{ label: 'child-content', x: cell.x * 40 + 16, y: cell.y * 40 + 16,
+        template: { w: 8, h: 8, parts: [{ part: 'obstacle', kind: 'crate', shape: rect(0, 0, 8, 8) }] } }], []));
     } },
   };
   const node = executeDelegation(input(), registry);

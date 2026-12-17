@@ -15,6 +15,7 @@ import type { ExecutionBuilder } from '../delegation-execute.ts';
 import { commitEach, createBuilderCanvas, mergeAssemblies } from '../canvas.ts';
 import type { BuilderCanvas, SitingCanvas } from '../canvas.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { commonGroundLoot } from '../common-ground.ts';
 
 /**
@@ -77,8 +78,11 @@ export function previewedCoverExecution(): ExecutionBuilder {
   const previews = new Map<string, BuiltRegion>();
   return coverExecution(child => {
     const key = JSON.stringify(child);
-    if (!previews.has(key)) previews.set(key, buildCover(child));
-    return previews.get(key)!;
+    const cached = previews.get(key);
+    if (cached) return attestPortalConnectivity(cached);
+    const built = buildCover(child);
+    previews.set(key, built);
+    return built;
   });
 }
 
@@ -119,7 +123,7 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   const pockets = ambientCover(brief);
   const result = withPerimeterWalls(brief, pockets, 'Cover');
   const loot = commonGroundLoot(brief, result.elements, pockets.elements);
-  return { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
+  return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } });
 }
 
 /** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */

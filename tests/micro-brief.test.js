@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { REGION_TYPES, briefErrors, buildRegion } from '../map/micro/region-types.ts';
+import { builtRegion } from '../map/micro/result.ts';
+import { attestPortalConnectivity } from '../map/micro/attestation.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
@@ -18,8 +20,11 @@ function brief(type = 'depot', seed = 4217) {
 const blockersOf = result => result.elements.flatMap(e => elementShapes(e));
 
 test('a brief dispatches to its region type\'s strategy', () => {
-  const ran = [], registry = { a: b => (ran.push(['a', b.id]), 'A'), b: b => (ran.push(['b', b.id]), 'B') };
-  assert.equal(buildRegion(brief('b'), registry), 'B');
+  const ran = [], registry = {
+    a: b => (ran.push(['a', b.id]), attestPortalConnectivity(builtRegion(b, [], [], [], { tag: 1 }))),
+    b: b => (ran.push(['b', b.id]), attestPortalConnectivity(builtRegion(b, [], [], [], { tag: 2 }))),
+  };
+  assert.equal(buildRegion(brief('b'), registry).manifest.tag, 2);
   assert.deepEqual(ran, [['b', 'r1']]);
   assert.throws(() => buildRegion(brief('c'), registry), /Unknown region type c/);
   const result = buildRegion(brief('ruins'));

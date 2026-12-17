@@ -25,6 +25,7 @@ import { createBuilderCanvas } from '../canvas.ts';
 import { executeDelegation, flattenDelegationResult } from '../delegation-execute.ts';
 import type { ExecutionContext, ExecutionOptions, ExecutionRegistry } from '../delegation-execute.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { placeExplicitLoot } from '../loot.ts';
 
 /** The one-space house's box in cells (54, proposed). */
@@ -176,7 +177,7 @@ export function buildHut(brief: RegionBrief, observe?: BuildingObserver): BuiltR
   const result = flattenDelegationResult(buildHutGeneration(brief, observe ? { observe } : {}));
   // Chain saves derive this exact brief from the Layout. Canonical ordering and
   // derived margins belong to the owning execution, not the production adapter.
-  return { ...result, brief };
+  return attestPortalConnectivity({ ...result, brief });
 }
 
 /** Detached observations of the optional yard delegation attempt. */
@@ -297,7 +298,7 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
     accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
       && point.y > house.y && point.y < house.y + house.template.h,
   })), { liveAccess: true });
-  return builtRegion(brief, elements, loot);
+  return context.attest(builtRegion(brief, elements, loot));
 }
 
 type Site = { x: number; y: number; house: House; steps: string[] };

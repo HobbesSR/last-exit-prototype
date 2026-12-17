@@ -2,6 +2,7 @@ import type { BuildingAppearance } from '../../../shared/types.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { commonGroundLoot } from '../common-ground.ts';
 
 /**
@@ -62,5 +63,5 @@ export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}
  * that lists core elements gets none, and the shortfall is the report's to name (51 stage 8).
  */
 export function buildOpen(brief: RegionBrief): BuiltRegion {
-  return builtRegion(brief, [], commonGroundLoot(brief, [], []));
+  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
 }

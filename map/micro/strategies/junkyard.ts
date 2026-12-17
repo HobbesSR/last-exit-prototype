@@ -13,6 +13,7 @@ import { hunterClearance, portalStands } from '../portals.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
 import { draw } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { createSketch, sketchBandShapes } from '../sketch.ts';
 import { spareGround } from '../spare-ground.ts';
 import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
@@ -194,7 +195,7 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   if (!yard.elements.length) return buildRefuse(brief);
   handOffLobes(brief, yard, arms);
   const retained = context.brief, elements = [...yard.elements];
-  return builtRegion(retained, elements, placeSalvageLoot(retained, elements));
+  return context.attest(builtRegion(retained, elements, placeSalvageLoot(retained, elements)));
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
@@ -205,5 +206,5 @@ export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({
 export function buildJunkyard(brief: RegionBrief): BuiltRegion {
   // Chain saves reconstruct the supplied layout brief, before canonicalization.
   const result = flattenDelegationResult(executeDelegation(brief, JUNKYARD_REGISTRY));
-  return { ...result, brief };
+  return attestPortalConnectivity({ ...result, brief });
 }

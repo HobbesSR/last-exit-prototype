@@ -15,6 +15,7 @@ import { buildRuins } from './ruins.ts';
 import { draw } from '../random.ts';
 import { createRegionMask } from '../geometry.ts';
 import { dispatchDelegationPartition, flattenDelegationPartition } from '../delegation-execute.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { inheritBriefMargins } from '../margins.ts';
 import { clipHints, portalMargin } from '../hints.ts';
 import { portalStands } from '../portals.ts';
@@ -89,7 +90,7 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
     { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };
   const result = flattenDelegationPartition(dispatchDelegationPartition(brief, [...plan.lots, plan.alleys], registry, observe ? { observe } : {}));
-  return { ...result, brief: structuredClone(brief) };
+  return attestPortalConnectivity({ ...result, brief: structuredClone(brief) });
 }
 
 /**

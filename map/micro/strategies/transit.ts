@@ -7,6 +7,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
@@ -156,5 +157,7 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
       { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] }], { coreElements, avoid: standingRoom(sites) })
     : [];
 
-  return builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {});
+  return attestPortalConnectivity(
+    builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
+  );
 }

@@ -6,6 +6,7 @@ import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { draw, rng } from '../random.ts';
 import { builtRegion } from '../result.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
 import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import type { BuildingObserver } from '../building/trace.ts';
 import type { BuiltRegion, RegionBrief } from '../types.ts';
@@ -73,5 +74,5 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
     { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 6) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
-  return builtRegion(brief, elements, loot, [], { landmarks: 1 });
+  return attestPortalConnectivity(builtRegion(brief, elements, loot, [], { landmarks: 1 }));
 }
