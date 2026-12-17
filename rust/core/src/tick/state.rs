@@ -341,11 +341,13 @@ pub enum ContainerKind {
 
 impl ContainerKind {
     pub(super) fn spill(self) -> Option<Point> {
-        // The marker sits one unit beyond the face. Aim 30 units behind the car.
+        // Mirror shared/map/trunk.ts. The marker sits one unit beyond the rear face.
+        const FROM_MARKER: f64 = 30.0 - 1.0;
         match self {
-            Self::Trunk { at, normal, .. } => {
-                Some([at[0] + 29.0 * normal[0], at[1] + 29.0 * normal[1]])
-            }
+            Self::Trunk { at, normal, .. } => Some([
+                at[0] + FROM_MARKER * normal[0],
+                at[1] + FROM_MARKER * normal[1],
+            ]),
             _ => None,
         }
     }

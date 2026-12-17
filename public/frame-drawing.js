@@ -1,3 +1,5 @@
+import { TRUNK_LOOT_RADIUS, trunkSpill } from '/shared/map/trunk.ts';
+import { diskPenetration } from '/shared/shape-queries.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { CHARGE_REACH, EXTRACTION_REACH, GATE_REACH, PICKUP_REACH } from '/shared/simulation/rules.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
@@ -6,7 +8,7 @@ import { FOG_CONCEALED } from '/shared/sight-core.ts';
 import { gateShape } from '/shared/gate-index.ts';
 import { count } from '/shared/profiler.ts';
 import { pointIsLit, seesActor, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
-import { outline } from '/shared/shape.ts';
+import { outline, shapeOf } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
 import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
@@ -142,13 +144,26 @@ export function staticUsePoints(containers = []) {
     ? [{ ...container, index: container.index ?? index }] : []);
 }
 
-export function nearbyTrunk(points, me, view, opened = []) {
+// Use only bodies the arena draws. A hidden blocker must not give itself away via the HUD.
+function blockedSpill(point, bodies, gates, view) {
+  const { x, y } = trunkSpill(point);
+  for (const body of bodies.values()) {
+    if (body.owner?.kind !== 'prop') continue;
+    if (Math.hypot(body.x - x, body.y - y) > bodyRadius(body.shape) + TRUNK_LOOT_RADIUS) continue;
+    if (diskPenetration(x, y, TRUNK_LOOT_RADIUS, bodyShape(body))) return true;
+  }
+  return gates.some(gate => !gate.open && view.lit(gate.x, gate.y)
+    && diskPenetration(x, y, TRUNK_LOOT_RADIUS, shapeOf(gateShape(gate))));
+}
+
+export function nearbyTrunk(points, me, view, opened = [], bodies = [], gates = []) {
   if (me.role !== 'contestant' || me.status !== 'active') return;
   let nearest, reach = CONTAINER_REACH;
   for (const p of points) {
     const dx = me.x - p.x, dy = me.y - p.y;
     const distance = Math.hypot(dx, dy);
     if (distance >= reach || dx * p.normal.x + dy * p.normal.y < 0 || opened.includes(p.index) || !view.lit(p.x, p.y)) continue;
+    if (blockedSpill(p, bodies, gates, view)) continue;
     nearest = p;
     reach = distance;
   }
@@ -156,7 +171,7 @@ export function nearbyTrunk(points, me, view, opened = []) {
 }
 
 /** Select the visible hint with the resolver's tier and distance order. */
-export function interactionHints(cases, points, items, itemBodies, me, view, map, state, manual) {
+export function interactionHints(bodies, points, items, itemBodies, me, view, map, state, manual) {
   if (me.role !== 'contestant' || me.status !== 'active') return {};
   const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
   const cells = (me.inventory ?? []).filter(item => item?.kind === 'cell');
@@ -165,14 +180,15 @@ export function interactionHints(cases, points, items, itemBodies, me, view, map
   if (cells.some(cell => cell.charge < (cell.capacity ?? cell.quality ?? 1)) && map.chargers?.some(charger =>
     distance(charger) < CHARGE_REACH && view.lit(charger.x, charger.y))) return {};
   const candidates = [];
-  const nearbyCase = openableCase(cases, me);
+  const nearbyCase = openableCase(bodies.values(), me);
   if (nearbyCase) candidates.push({ kind: 'case', distance: distance(nearbyCase) });
-  const trunk = nearbyTrunk(points, me, view, state.openedTrunks);
+  const gates = state.gates ?? map.gates ?? [];
+  const trunk = nearbyTrunk(points, me, view, state.openedTrunks, bodies, gates);
   if (trunk) candidates.push({ kind: 'trunk', distance: distance(trunk) });
   const pickup = pickupHint(items, itemBodies, me, view, manual, true);
   if (pickup) candidates.push({ kind: 'pickup', ...pickup });
   if (!candidates.length) return {};
-  for (const gate of state.gates ?? map.gates ?? []) {
+  for (const gate of gates) {
     if ((!gate.open && (!gate.locked || me.keys > 0) || gate.open && gate.kind === 'door')
       && distance(gate) < GATE_REACH && view.lit(gate.x, gate.y))
       candidates.push({ kind: 'gate', distance: distance(gate) });

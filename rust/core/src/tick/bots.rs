@@ -786,7 +786,7 @@ fn intent(
         };
         if let Some(objectives::LootTarget::Container(case_id)) = loot {
             let case = ctx.memory[&id].containers[&case_id];
-            if containers::can_open(ctx, pos, case_id) {
+            if containers::can_open(ctx, id, pos, case_id) {
                 nomination = Some(Target::Container(case_id));
                 target = pos;
             } else if let Some(stand) = bot.case_approach.select(ctx, id, pos, case_id, case) {

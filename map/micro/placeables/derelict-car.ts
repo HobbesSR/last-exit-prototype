@@ -1,3 +1,4 @@
+import { TRUNK_CLEARANCE_RADIUS, TRUNK_SPILL_OFFSET } from '../../../shared/map/trunk.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { Side } from '../port-terms.ts';
 import type { Placeable } from './placeable.ts';
@@ -20,8 +21,8 @@ export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side; table?: '
   build({ direction, table }, size) {
     const horizontal = direction === 'E' || direction === 'W';
     const body = horizontal ? { w: 3, h: 2 } : { w: 2, h: 3 };
-    // The spill centre is 30 units out from a face inset by a quarter cell.
-    const depth = table ? Math.max(1, Math.ceil(42 / size - .25)) : 1;
+    // The rear face is inset by a quarter cell from the body demand.
+    const depth = table ? Math.max(1, Math.ceil((TRUNK_SPILL_OFFSET + TRUNK_CLEARANCE_RADIUS) / size - .25)) : 1;
     const clear = {
       E: { x: -depth, y: 0, w: depth, h: 2 }, W: { x: 3, y: 0, w: depth, h: 2 },
       S: { x: 0, y: -depth, w: 2, h: depth }, N: { x: 0, y: 3, w: 2, h: depth },

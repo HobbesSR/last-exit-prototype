@@ -158,6 +158,32 @@ fn a_trunk_rejects_the_wrong_side_and_consumes_an_empty_roll_once() {
     assert!(opened(&game.step(&Combat::default()).unwrap()).is_empty());
 }
 
+// Offset the box so it clips the loot disk while leaving the ray to the marker clear.
+fn obstruct_spill(scenario: &mut Scenario, [x, y]: Point) {
+    let mut obstruction = body(x);
+    obstruction.params.pose[1] = y + 8.0;
+    obstruction.params.kind = KIND_PROP;
+    obstruction.params.groups = (0x0004 << 16) | 0x0007;
+    obstruction.shape = SHAPE_BOX;
+    obstruction.dimensions = [4.0, 4.0];
+    scenario.body(BodyId::Prop(0), obstruction);
+}
+
+#[test]
+fn a_trunk_with_a_blocked_spill_rejects_an_in_range_interaction() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 0.0);
+    add_trunk(&mut scenario, [55., 0.], false);
+    obstruct_spill(&mut scenario, [26., 0.]);
+    let mut game = scenario.start(50, 10);
+    let target = Some(Target::Container(CASE));
+    open(&mut game, A, 1, target);
+    let tick = game.step(&Combat::default()).unwrap();
+    assert!(rejected(&tick, A, target));
+    assert!(!game.state().containers[&CASE].opened);
+    assert!(game.state().items.is_empty());
+}
+
 #[test]
 fn a_contested_trunk_spills_once_behind_the_face_in_either_submission_order() {
     let run = |order: [ActorId; 2]| {
@@ -324,6 +350,21 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
     start.dimensions[0] = 14.0;
     scenario.body(BodyId::Actor(A), start);
     scenario
+}
+
+#[test]
+fn a_bot_does_not_attempt_a_trunk_with_a_visible_blocked_spill() {
+    let mut scenario = bot_scenario(&[]);
+    add_trunk(&mut scenario, [190., 96.], false);
+    obstruct_spill(&mut scenario, [161., 96.]);
+    let mut game = scenario.start(50, 200);
+    let rules = Combat::default();
+    for _ in 0..100 {
+        let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(opened(&tick).is_empty());
+        assert!(!rejected(&tick, A, Some(Target::Container(CASE))));
+    }
+    assert!(!game.state().containers[&CASE].opened);
 }
 
 #[test]

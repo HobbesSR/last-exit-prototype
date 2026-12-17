@@ -547,7 +547,7 @@ export function makeArenaScene(api) {
       // The open hint follows this draw's visibility (#1468): a case the drawn player could open among the cases shown,
       // never the admitted bodies. The HUD hears only when it changes.
       const hint = !api.directed() && self
-        ? interactionHints(bodies.values(), this.usePoints, state.items, itemBodies, self, view, map, state, api.manualPickup?.()) : {};
+        ? interactionHints(bodies, this.usePoints, state.items, itemBodies, self, view, map, state, api.manualPickup?.()) : {};
       const caseHint = hint.kind === 'case';
       const trunk = hint.kind === 'trunk';
       const pickHint = hint.kind === 'pickup' ? hint.label : null;

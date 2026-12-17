@@ -4,6 +4,7 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
+import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { CONTAINER_BODIES, checkContainerIds, trunkContainers } from '../shared/simulation/containers.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -200,8 +201,8 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     }, 0);
   }
   for (const trunk of trunkContainers(map.obstacles)) {
-    const x = trunk.x + 29 * trunk.normal.x, y = trunk.y + 29 * trunk.normal.y;
-    if (!canOccupy(map, x, y, 12)) throw new Error(`Live trunk ${trunk.id} has an obstructed spill at ${x},${y}.`);
+    const { x, y } = trunkSpill(trunk);
+    if (!canOccupy(map, x, y, TRUNK_CLEARANCE_RADIUS)) throw new Error(`Live trunk ${trunk.id} has an obstructed spill at ${x},${y}.`);
     containers.push(trunk);
   }
   if (containers.length) {

@@ -933,6 +933,11 @@ test('trunk hints respect competing interaction distance and charging eligibilit
   const state = { gates: [], openedTrunks: [] };
   const select = (cases, player = me) => interactionHints(cases, points, [], new Map(), player, view, map, state, {});
   assert.equal(select([]).kind, 'trunk');
+  // Spill at (11, 0). The prop clips the six-unit disk without crossing the sight line.
+  const prop = { owner: { kind: 'prop' }, x: 11, y: 9, angle: 0, shape: { kind: 'box', hx: 4, hy: 4 } };
+  assert.equal(select([prop]).kind, undefined);
+  assert.equal(select([{ ...prop, y: 11 }]).kind, 'trunk');
+  assert.equal(select([{ ...prop, owner: { kind: 'item' } }]).kind, 'trunk');
   assert.equal(select([{ x: 20, y: 0, owner: { kind: 'container', opened: false } }]).kind, 'case');
   assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 0, capacity: 1 }] }).kind, undefined);
 });
