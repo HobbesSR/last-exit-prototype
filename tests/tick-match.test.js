@@ -61,6 +61,9 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     for (const role of ['contestant', 'gladiator']) {
       assert.deepEqual(setup.tuning.sizes[role], { hurt: sizes[role].hurt, hit: sizes[role].hit, clearance: sizes[role].clearance }, role);
     }
+    // Reaches, their basis and the respawn rules come from the content too (#1982 step 3c).
+    assert.deepEqual(setup.tuning.reaches, s.content.reaches);
+    assert.deepEqual(setup.tuning.respawn, s.content.respawn);
     assert.deepEqual(setup.tuning.catalogue.map(item => item.id), s.content.itemIds);
     const rifle = setup.tuning.catalogue.find(item => item.id === 'rifle');
     assert.equal(rifle.tier, 1);

@@ -161,6 +161,24 @@
     "maxImpulse": 600,
     "maxSpeed": 600
   },
+  "reaches": {
+    "basis": "centre",
+    "gate": 85,
+    "extraction": 65,
+    "charge": 70,
+    "pickup": 45,
+    "transit": 70,
+    "container": 60,
+    "melee": 86,
+    "warden": 130,
+    "specter": 450,
+    "stunPulse": 30
+  },
+  "respawn": {
+    "hazardMargin": 400,
+    "contestantDistance": 1000,
+    "clearance": 25
+  },
   "itemInstances": {
     "groundCapacity": 65536
   },

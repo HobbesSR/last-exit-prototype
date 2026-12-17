@@ -1449,3 +1449,43 @@ fn under_threat_a_bot_in_reach_of_an_exit_and_a_closed_gate_opens_the_gate_and_s
     }
     assert!(game.state.gates[&GateId(0)].open, "E went to the gate");
 }
+
+/// A contestant at the origin and a closed door `distance` away, under `reaches`; whether one interact toggles it.
+fn door_toggled(reaches: Reaches, distance: f64) -> bool {
+    let mut scenario = Scenario::default();
+    scenario.reaches(reaches);
+    add_actor(&mut scenario, A, 0.0);
+    let gate = GateId(0);
+    scenario.state.gates.insert(
+        gate,
+        Gate {
+            building: None,
+            open: false,
+            locked: false,
+            door: true,
+            position: [distance, 0.0],
+        },
+    );
+    scenario.gate_box_body(gate, [distance - 5.0, -20.0, 10.0, 40.0]);
+    let mut game = scenario.start(50, 300);
+    interact(&mut game, A, 1, Some(Target::Gate(gate)));
+    game.step(&Combat::default()).unwrap();
+    game.state().gates[&gate].open
+}
+
+#[test]
+fn an_edge_gate_reach_adds_the_actors_radius_and_a_centre_reach_does_not() {
+    // The shipped gate reach is 85 from the centre; the contestant's hurt radius is 12, so from the edge it is 97.
+    let edge = Reaches {
+        basis: Basis::Edge,
+        ..Reaches::default()
+    };
+    assert!(!door_toggled(Reaches::default(), 90.0), "centre: 90 > 85");
+    assert!(door_toggled(edge, 90.0), "edge: 90 < 85 + 12");
+    assert!(door_toggled(Reaches::default(), 84.0));
+    assert!(door_toggled(edge, 96.0));
+    assert!(
+        !door_toggled(edge, 97.0),
+        "the limit is exclusive, as it was"
+    );
+}

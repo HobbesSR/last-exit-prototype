@@ -4,10 +4,11 @@ import { builtMapCollision } from '../map/micro/adapter.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { canOccupy } from '../shared/movement.ts';
-import { GATE_REACH } from '../shared/simulation/rules.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { keyIntent, toggleNearbyGate } from '../public/lab-walk.js';
 
 const RADIUS = 14;
+const GATE_REACH = defaultContent().reaches.gate;
 const nearestInReach = (map, body) => map.gates.filter(g => Math.hypot(g.x - body.x, g.y - body.y) < GATE_REACH)
   .sort((a, b) => Math.hypot(a.x - body.x, a.y - body.y) - Math.hypot(b.x - body.x, b.y - body.y))[0];
 /** A depot's collision map, every gate open, and a walker whose nearest gate in reach can close beside it. */

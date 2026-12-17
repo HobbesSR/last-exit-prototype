@@ -104,7 +104,7 @@ pub(super) fn choose(
     let ready = tick >= actor.deadlines.skill_ready_at;
     match kind {
         ToolKind::Dash if ready => dash(ctx, id, actor, situation, input),
-        ToolKind::StunPulse => stun_pulse(ctx, actor, situation, input),
+        ToolKind::StunPulse => stun_pulse(ctx, id, actor, situation, input),
         // The grapple waits for an anchor choice; the shield projector is passive and has no Q.
         ToolKind::GrapplingHook | ToolKind::ShieldProjector | ToolKind::Dash => {}
         ToolKind::ExplosiveGrenade
@@ -151,12 +151,22 @@ fn dash(ctx: &Context<'_>, id: ActorId, actor: &Actor, situation: &Situation, in
 
 /// Pulse when an enemy that is not already stunned stands inside the pulse, and the bot carries charge beyond what it
 /// keeps for extraction.
-fn stun_pulse(ctx: &Context<'_>, actor: &Actor, situation: &Situation, input: &mut Input) {
+fn stun_pulse(
+    ctx: &Context<'_>,
+    id: ActorId,
+    actor: &Actor,
+    situation: &Situation,
+    input: &mut Input,
+) {
     let Some((enemy, _, d)) = situation.nearest else {
         return;
     };
+    let pulse = ctx
+        .view
+        .reaches()
+        .between(Reach::StunPulse, id.kind, enemy.kind);
     if !actor.inventory.has_charge_above(EXTRACTION_RESERVE)
-        || d > items::STUN_PULSE_RADIUS - PULSE_MARGIN
+        || d > pulse - PULSE_MARGIN
         || active_status(&ctx.view.state.actors[&enemy], Status::Stun, ctx.view.tick)
     {
         return;

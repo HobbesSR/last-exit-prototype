@@ -8,7 +8,7 @@ import { createCameraDirector } from '/camera-director.js';
 import { createSnapshotBuffer } from '/snapshot-buffer.js';
 import * as profiler from '/shared/profiler.ts';
 import { CLIENT_MESSAGE, HTTP_ENDPOINT } from '/shared/protocol.ts';
-import { contentById } from '/shared/simulation/content.ts';
+import { contentById, contentReach } from '/shared/simulation/content.ts';
 import { transitOptions } from '/shared/simulation/transit.ts';
 import { downloadJson } from '/download.js';
 import { createLobbyController } from '/lobby-controller.js';
@@ -98,10 +98,12 @@ function changeMap(map) { prediction.resetPhysics(); director.clearPosition(); a
 function transitChoices() {
   const predicted = prediction.predicted();
   if (replayController.active() || devView.feeding() || !state || !predicted || !arenaMap) return null;
-  let selectable = false;
-  try { selectable = contentById(displayPresentation()?.contentId).transit === 'selectable'; } catch { /* an unknown id chooses nothing */ }
+  let content = null;
+  try { content = contentById(displayPresentation()?.contentId); } catch { /* an unknown id chooses nothing */ }
   const own = me();
-  return selectable && own ? transitOptions({ map: arenaMap, hazardX: state.hazardX }, { ...own, x: predicted.x, y: predicted.y }) : null;
+  // The shipped set the descriptor names: the client is not yet sent a match's own content (#1566).
+  return content?.transit === 'selectable' && own
+    ? transitOptions({ map: arenaMap, hazardX: state.hazardX }, { ...own, x: predicted.x, y: predicted.y }, contentReach(content, 'transit', 'gladiator')) : null;
 }
 /** The descriptor of whatever is shown: the open recording, the dev feed, or the live room. */
 function displayPresentation() {

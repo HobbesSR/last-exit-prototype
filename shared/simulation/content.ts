@@ -1,6 +1,7 @@
-import type { MapSize, MatchContent, Tick } from '../types.ts';
+import type { MapSize, MatchContent, Role, Tick } from '../types.ts';
 import { CONTENT_FILES, CONTENT_SETS } from '../config/content.ts';
 import { actorSizes, type ActorSizes, type RoleGeometry } from '../config/body.ts';
+import { reachLimit, type ReachName } from '../config/reach.ts';
 
 // Compile-time key checks on the content files (review 1742 on #1985): a file whose top-level keys are not
 // `MatchContent` keys, or whose role geometry names a size `RoleGeometry` does not have, fails `npm run typecheck`
@@ -84,6 +85,8 @@ function deepFreeze<T>(value: T): T {
 //   know what they have discovered (15); bots plan over free-space tiles (22.6, #424), spreading a repath over ticks and
 //   repairing a change near them at once (#470, #948).
 //   Each role's `legacy` geometry block holds the sizes that predate one size per role (#1982): hurt, hit and navigation clearance.
+//   Its `reaches` and `respawn` blocks state what the core and the client once held as constants (#1982): each interaction reach,
+//   measured from centres (`basis`), and the rules for where a gladiator may respawn.
 // content-7: gladiators plan trips across regions over the portal graph, a leg at a time (#682).
 // content-8: gunfire is heard (#684). Placeholders, deliberately detuned (17.3 #26): ranges far beyond a fair game's, so
 //   gladiators hear shots on today's maps, set by `tools/navigation/hunter-report.mjs` (42.22); four seconds' fade.
@@ -157,6 +160,27 @@ let shipped: ActorSizes | undefined;
 /** The shipped default content's role sizes, for callers that have no match: map tools, Map Lab, generation metrics. */
 export function defaultActorSizes(): ActorSizes {
   return shipped ??= contentSizes(defaultContent());
+}
+
+/**
+ * The greatest distance between centres that `reach` allows `actor` (14, #1982): the content's reach, plus under an `edge`
+ * basis the actor's hurt radius, and the target's where the target is an actor too (`melee`, `warden`, `specter`, `stunPulse`).
+ * A check is `distance < limit`, as it was against the bare reach.
+ */
+export function contentReach(content: Pick<MatchContent, 'actorPhysics' | 'reaches'>, reach: ReachName, actor: Role, target?: Role): number {
+  return limitFor(content.reaches, contentSizes(content), reach, actor, target);
+}
+
+const limitFor = (reaches: MatchContent['reaches'], sizes: ActorSizes, reach: ReachName, actor: Role, target?: Role): number =>
+  reachLimit(reaches[reach], reaches.basis, sizes[actor].hurt, target ? sizes[target].hurt : 0);
+
+let defaults: MatchContent | undefined;
+/**
+ * `contentReach` for the shipped default content, for callers that have no match: the browser client's hints, which
+ * are sent only the presentation descriptor, not the content (#1566), and the labs. A hint only; the core decides.
+ */
+export function defaultReach(reach: ReachName, actor: Role, target?: Role): number {
+  return limitFor((defaults ??= defaultContent()).reaches, defaultActorSizes(), reach, actor, target);
 }
 
 export type MapSizeInput = MapSize | { zoneWidth: number; zoneHeight: number };

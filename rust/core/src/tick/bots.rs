@@ -785,7 +785,7 @@ fn intent(
         };
         if let Some(objectives::LootTarget::Container(case_id)) = loot {
             let case = ctx.memory[&id].containers[&case_id];
-            if containers::can_open(ctx, pos, case_id) {
+            if containers::can_open(ctx, id, pos, case_id) {
                 nomination = Some(Target::Container(case_id));
                 target = pos;
             } else if let Some(stand) = bot.case_approach.select(ctx, id, pos, case_id, case) {
@@ -805,7 +805,7 @@ fn intent(
                     objectives::visible_manual_pickup(ctx, id, pos, item_id)
                         .map(|at| (at, upgrades::Upgrade::FreeSlot))
                 })
-            && distance(pos, at) < items::REACH
+            && distance(pos, at) < ctx.view.reaches().of(Reach::Pickup, id)
             && reach_clear_with_gates(
                 ctx.view.sight,
                 ctx.view.sight_gates,
@@ -1064,7 +1064,7 @@ fn intent(
     // Stand at a charger or an exit to channel there. A nomination masks targetless selection, so keep the charging
     // priority from InteractionRules::select when a loot target is nominated.
     let charger_reach = if nomination.is_some() {
-        interaction::CHARGE_REACH
+        ctx.view.reaches().of(Reach::Charge, id)
     } else {
         55.0
     };
@@ -1158,7 +1158,7 @@ fn intent(
                         ctx.cell_at(exit.position)
                             .is_some_and(|cell| m.discovered.contains(&cell))
                     })
-                    && distance(pos, exit.position) < interaction::EXTRACTION_REACH
+                    && distance(pos, exit.position) < ctx.view.reaches().of(Reach::Extraction, id)
                     && ctx.line(pos, exit.position)
             });
         if !extracting {

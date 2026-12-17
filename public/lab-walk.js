@@ -1,5 +1,6 @@
 import { canOccupy, moveBody } from '../shared/movement.ts';
-import { GATE_REACH } from '../shared/simulation/rules.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
+import { reachLimit } from '../shared/config/reach.ts';
 
 /**
  * The developer labs' walker: held keys to a move, stepped every 50 ms, and E toggling the
@@ -33,7 +34,9 @@ export function walkWithKeys(keys, walking, moved) {
  */
 export function toggleNearbyGate(map, body, radius) {
   const distance = gate => Math.hypot(gate.x - body.x, gate.y - body.y);
-  const gate = map.gates.filter(g => distance(g) < GATE_REACH).sort((a, b) => distance(a) - distance(b))[0];
+  // The labs have no match: the shipped content's gate reach, from the walker's edge where that content says so (14).
+  const { gate: reach, basis } = defaultContent().reaches, limit = reachLimit(reach, basis, radius);
+  const gate = map.gates.filter(g => distance(g) < limit).sort((a, b) => distance(a) - distance(b))[0];
   if (!gate) return null;
   if (gate.open) {
     const closed = { ...map, gates: map.gates.map(g => g === gate ? { ...g, open: false } : g) };

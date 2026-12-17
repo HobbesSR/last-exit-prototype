@@ -26,6 +26,7 @@ mod placement;
 pub mod presentation;
 mod projectile;
 mod projector;
+mod reaches;
 mod rewind;
 mod sizes;
 mod solve;
@@ -72,6 +73,7 @@ pub use movement::{Movement, MovementIntent};
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
+pub use reaches::{Basis, Reach, Reaches, Respawn, reach_limit};
 pub use rewind::{RewindFrame, RewindHistory, Rewound};
 pub use sizes::{ActorSizes, RoleSizes};
 pub use solve::{
@@ -104,6 +106,11 @@ pub struct View<'a> {
 }
 
 impl View<'_> {
+    /// The match's interaction reaches and the radii they add (52, #1982).
+    pub fn reaches(&self) -> &Reaches {
+        &self.sites.reaches
+    }
+
     pub fn solid_contact(&self, from: Point, to: Point) -> f64 {
         self.bodies.contact(false, true, from, to, 0.0)
     }
@@ -311,6 +318,7 @@ pub struct Scenario {
     planner: Option<bots::Planner>,
     run_opening: bool,
     endless: bool,
+    reaches: Reaches,
 }
 
 impl Scenario {
@@ -327,6 +335,12 @@ impl Scenario {
         let memory = self.known.entry(actor).or_default();
         memory.surveyed.extend(surveyed);
         memory.gates.extend(gates);
+        self
+    }
+
+    /// How far each interaction reaches and from what (14, #1982). The default is the shipped content's, from centres.
+    pub fn reaches(&mut self, reaches: Reaches) -> &mut Self {
+        self.reaches = reaches;
         self
     }
 
@@ -467,7 +481,7 @@ impl Scenario {
     /// actor with no legal opening spot.
     pub fn try_start(mut self, seed: u64, time_limit: Tick) -> Result<Match, ActorId> {
         let ids = Ids::from_state(&self.state);
-        let sites = interaction::Sites::new(&self.state);
+        let sites = interaction::Sites::new(&self.state, self.reaches);
         let mut bodies = Bodies::for_opening(&self.state);
         for (id, spec) in self.body_specs {
             if let BodyId::Actor(actor) = id {

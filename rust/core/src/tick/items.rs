@@ -8,8 +8,6 @@ use crate::math::{cos, hypot, sin};
 use super::placement::DropPlan;
 use super::*;
 
-pub(super) const REACH: f64 = 45.0;
-pub(super) const STUN_PULSE_RADIUS: f64 = 30.0;
 const STUN_PULSE_DURATION: Tick = 30;
 const THROW_PROJECTILE_ORDINAL: u32 = 8;
 const OWNER_LOCKOUT: Tick = 20;
@@ -476,10 +474,12 @@ impl ItemRules {
                 Some((id, item, position))
             })
             .collect();
+        let reaches = view.start.reaches();
+        let widest = reaches.widest(Reach::Pickup);
         let grid = Grid::for_bounds(
             items
                 .iter()
-                .map(|&(_, _, [x, y])| [x - REACH, y - REACH, 2.0 * REACH, 2.0 * REACH]),
+                .map(|&(_, _, [x, y])| [x - widest, y - widest, 2.0 * widest, 2.0 * widest]),
         );
         for (&actor, record) in &view.start.state.actors {
             if actor.kind != ActorKind::Contestant || record.presence != Presence::Active {
@@ -517,7 +517,7 @@ impl ItemRules {
                         ))
                     // Only a bleeding contestant takes a bandage.
                     && (!matches!(item.loot, Loot::Bandage) || record.vitals.bleed.is_some())
-                    && distance(origin, position) < REACH
+                    && distance(origin, position) < reaches.of(Reach::Pickup, actor)
             };
             for i in grid.at(origin[0], origin[1]) {
                 let (id, item, position) = items[i as usize];
@@ -622,7 +622,9 @@ impl ItemRules {
                 }
                 let current = item.position(view.solved.position(BodyId::Item(id)))?;
                 let seen = rewind.item_position(id)?;
-                if distance(origin, seen) >= REACH || !rewind.reach_clear(origin, seen) {
+                if distance(origin, seen) >= view.start.reaches().of(Reach::Pickup, actor)
+                    || !rewind.reach_clear(origin, seen)
+                {
                     return None;
                 }
                 let mut draft = record.inventory;
@@ -1036,9 +1038,13 @@ fn resolve_stun_pulse<C, P>(
     for (&target, record) in &view.start.state.actors {
         if target != actor
             && record.presence == Presence::Active
-            && rewind
-                .position(target)
-                .is_some_and(|at| distance(origin, at) <= STUN_PULSE_RADIUS)
+            && rewind.position(target).is_some_and(|at| {
+                distance(origin, at)
+                    <= view
+                        .start
+                        .reaches()
+                        .between(Reach::StunPulse, actor.kind, target.kind)
+            })
         {
             super::combat::extend(
                 effects,

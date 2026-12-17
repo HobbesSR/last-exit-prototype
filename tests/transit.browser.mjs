@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
+import { contentReach } from '../shared/simulation/content.ts';
 import { transitOptions } from '../shared/simulation/transit.ts';
 
 // Transit route selection's presentation (#692, 12): a gladiator at a station sees where it may go ringed on the
@@ -24,7 +25,7 @@ try {
   const from = game.map.stations.find(st => st.x > 1500);
   assert.ok(server.rooms.get(room).match.teleport(me.id, from.x, from.y));
   await page.waitForFunction(({ x, y }) => Math.hypot(window.arenaDebug().me.x - x, window.arenaDebug().me.y - y) < 40, from, { timeout: 5000 });
-  const { ahead, next } = transitOptions(game, { ...me, x: from.x, y: from.y }), to = ahead.filter(st => st !== next).at(-1);
+  const { ahead, next } = transitOptions(game, { ...me, x: from.x, y: from.y }, contentReach(game.content, 'transit', 'gladiator')), to = ahead.filter(st => st !== next).at(-1);
   assert.ok(to, 'a station other than the default');
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.resolve('test-results/transit.png') });

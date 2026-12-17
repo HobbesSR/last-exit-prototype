@@ -53,12 +53,27 @@ function roleGeometry(stored) {
   return geometry;
 }
 
+/**
+ * The interaction reaches and respawn rules every match ran under before content stated them (26, #1982): all measured from
+ * centres. An archive whose `setup.content` carries neither (recorded before step 3c of #1982) replays with these.
+ */
+const LEGACY_REACHES = Object.freeze({
+  basis: 'centre', gate: 85, extraction: 65, charge: 70, pickup: 45, transit: 70, container: 60, melee: 86, warden: 130,
+  specter: 450, stunPulse: 30,
+});
+const LEGACY_RESPAWN = Object.freeze({ hazardMargin: 400, contestantDistance: 1000, clearance: 25 });
+
 /** A schema 45 archive's own content: required, and the set its header names (26). */
 function recordedReplayContent(archive) {
   if (archive.setup.content === undefined) throw new RangeError('Missing replay setup.content');
-  const stored = archive.setup.content;
-  const content = recordedContent(archive.schema < ROLE_GEOMETRY_SCHEMA && stored?.actorPhysics?.geometry
-    ? { ...stored, actorPhysics: { ...stored.actorPhysics, geometry: roleGeometry(stored.actorPhysics.geometry) } } : stored);
+  let stored = archive.setup.content;
+  if (archive.schema < ROLE_GEOMETRY_SCHEMA && stored?.actorPhysics?.geometry) {
+    stored = { ...stored, actorPhysics: { ...stored.actorPhysics, geometry: roleGeometry(stored.actorPhysics.geometry) } };
+  }
+  if (stored && typeof stored === 'object' && stored.reaches === undefined && stored.respawn === undefined) {
+    stored = { ...stored, reaches: { ...LEGACY_REACHES }, respawn: { ...LEGACY_RESPAWN } };
+  }
+  const content = recordedContent(stored);
   if (content.id !== archive.contentId) throw new RangeError(`Replay setup.content is ${content.id}, not ${archive.contentId}`);
   return content;
 }

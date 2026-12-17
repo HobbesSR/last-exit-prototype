@@ -235,7 +235,7 @@ impl Targets<'_, '_> {
         &self,
         trap: TrapId,
         origin: Point,
-        eligible: impl Fn(Point, f64) -> bool,
+        eligible: impl Fn(ActorId, Point, f64) -> bool,
     ) -> Option<(ActorId, Point)> {
         let contest = TARGET_CONTEST ^ u64::from(trap.0);
         let rank = |id| {
@@ -248,7 +248,7 @@ impl Targets<'_, '_> {
             .iter()
             .filter_map(|&(id, at)| {
                 let range = distance(origin, at);
-                (eligible(at, range) && self.sight.line_clear(origin, at))
+                (eligible(id, at, range) && self.sight.line_clear(origin, at))
                     .then_some((id, at, range))
             })
             .min_by(|&(a, _, da), &(b, _, db)| {
@@ -268,7 +268,7 @@ impl MineTuning {
         effects: &mut Effects<C, P>,
     ) -> bool {
         let triggered = targets.actors.iter().any(|&(actor, at)| {
-            distance(origin, at) < self.trigger
+            distance(origin, at) < targets.start.reaches().from_point(self.trigger, actor.kind)
                 && targets
                     .solved
                     .distance_travelled(BodyId::Actor(actor))
@@ -323,8 +323,9 @@ impl TurretTuning {
         trap: &mut Trap,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
-        let Some((_, at)) = targets.nearest(id, trap.position, |_, range| range < self.range)
-        else {
+        let Some((_, at)) = targets.nearest(id, trap.position, |target, _, range| {
+            range < targets.start.reaches().from_point(self.range, target.kind)
+        }) else {
             return TrapKind::Turret { aiming: false };
         };
         trap.heading = heading(trap.position, at);
@@ -367,7 +368,8 @@ impl FlameTuning {
         let warning = phase >= u64::from(self.warn_at) && !firing;
         if firing && tick.is_multiple_of(self.interval) {
             for &(actor, at) in targets.actors {
-                if distance(trap.position, at) < self.range
+                if distance(trap.position, at)
+                    < targets.start.reaches().from_point(self.range, actor.kind)
                     && cos(heading(trap.position, at) - trap.heading) > self.cone
                     && targets.sight.line_clear(trap.position, at)
                 {
@@ -399,7 +401,13 @@ impl SpiderTuning {
             .and_then(|actor| Some((actor, targets.solved.position(BodyId::Actor(actor))?)))
             .filter(|&(_, at)| distance(home, at) < self.leash)
             .or_else(|| {
-                targets.nearest(id, trap.position, |at, _| distance(home, at) < self.acquire)
+                targets.nearest(id, trap.position, |target, at, _| {
+                    distance(home, at)
+                        < targets
+                            .start
+                            .reaches()
+                            .from_point(self.acquire, target.kind)
+                })
             });
         let destination = target.map_or(home, |(_, at)| at);
         trap.heading = heading(trap.position, destination);
@@ -413,7 +421,8 @@ impl SpiderTuning {
         let tick = targets.start.tick;
         if let Some((actor, at)) = target
             && tick >= trap.ready_at
-            && distance(trap.position, at) < self.grapple
+            && distance(trap.position, at)
+                < targets.start.reaches().from_point(self.grapple, actor.kind)
             && targets.sight.line_clear(trap.position, at)
         {
             trap.ready_at = tick.saturating_add(self.cooldown);

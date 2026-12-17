@@ -197,6 +197,8 @@ function tuningOf(s: Game): Tuning {
       contestant: { hurt: sizes.contestant.hurt, hit: sizes.contestant.hit, clearance: sizes.contestant.clearance },
       gladiator: { hurt: sizes.gladiator.hurt, hit: sizes.gladiator.hit, clearance: sizes.gladiator.clearance },
     },
+    reaches: { ...c.reaches },
+    respawn: { ...c.respawn },
   };
 }
 

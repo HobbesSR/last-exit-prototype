@@ -1,5 +1,5 @@
 import { mapExits } from '/shared/map/world.ts';
-import { CHARGE_REACH, EXTRACTION_REACH, PICKUP_REACH } from '/shared/simulation/rules.ts';
+import { defaultReach } from '/shared/simulation/content.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
@@ -77,15 +77,19 @@ export function visibleBodies(state, playersById, viewer, view) {
   }).map(body => [body.id, body]));
 }
 
-/** How near a contestant's centre must be to a container's to open it: the core's `CONTAINER_REACH` (#1468). */
-export const CONTAINER_REACH = 60;
+/**
+ * How near `me`'s centre must be to a point to reach it for `reach`, as the core limits it (#1468, #1982). The client has only
+ * the presentation descriptor, not the content (#1566), so these hints use the shipped default content's reaches and sizes;
+ * a match whose content differs shows a hint the core may then refuse.
+ */
+const reachOf = (reach, me) => defaultReach(reach, me?.role === 'gladiator' ? 'gladiator' : 'contestant');
 
 /**
  * The unopened loot container a contestant could open, among the cases this view decided to show (`visibleBodies`),
  * so the HUD never hints at a case the arena hides behind a wall or roof. A hint only: the core decides (#1468).
  */
 export function openableCase(cases, me) {
-  return cases.find(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < CONTAINER_REACH);
+  return cases.find(b => b.owner?.kind === 'container' && !b.owner.opened && Math.hypot(b.x - me.x, b.y - me.y) < reachOf('container', me));
 }
 
 /**
@@ -113,7 +117,7 @@ export function pickupHint(items, itemBodies, me, view, manual) {
     const capacity = throwableTuning(item.tool)?.stackCapacity;
     return capacity !== undefined && (held.count ?? 0) < capacity ? 'TAKE tool' : null;
   };
-  let nearest = null, nearestDistance = PICKUP_REACH;
+  let nearest = null, nearestDistance = reachOf('pickup', me);
   for (const item of items) {
     const label = hint(item);
     if (!label) continue;
@@ -143,13 +147,13 @@ export function staticUsePoints(obstacles) {
 export function nearbyTrunk(points, me, view, map) {
   if (me.role !== 'contestant' || me.status !== 'active') return;
   const trunk = points.find(p => (me.x - p.x) * p.dx + (me.y - p.y) * p.dy >= 0
-    && Math.hypot(me.x - p.x, me.y - p.y) < CONTAINER_REACH && view.lit(p.x, p.y));
+    && Math.hypot(me.x - p.x, me.y - p.y) < reachOf('container', me) && view.lit(p.x, p.y));
   if (!trunk) return;
   // Keep USE in range of a real action. The preview needn't infer cell
   // charge or undiscovered exit state. Transit is gladiator-only.
   const distance = p => Math.hypot(me.x - p.x, me.y - p.y);
-  if (map.chargers?.some(p => distance(p) < CHARGE_REACH)
-    || mapExits(map).some(p => distance(p) < EXTRACTION_REACH)) return;
+  if (map.chargers?.some(p => distance(p) < reachOf('charge', me))
+    || mapExits(map).some(p => distance(p) < reachOf('extraction', me))) return;
   return trunk;
 }
 

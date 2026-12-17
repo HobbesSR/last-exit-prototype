@@ -46,6 +46,8 @@ const SLASH: f64 = 55.0;
 const SLASH_REACH: f64 = 30.0;
 const SHOCK: f64 = 130.0;
 const SCAN: f64 = 450.0;
+/// The stun pulse's ring: art, so it does not follow the pulse's reach (`Reaches::stun_pulse`).
+const PULSE: f64 = 30.0;
 const UPGRADE: f64 = 75.0;
 const LOOT: f64 = 30.0;
 const RAIL: f64 = 60.0;
@@ -212,11 +214,7 @@ impl Presentation {
                 (EffectKind::Explosion, at.position(), f64::from(radius))
             }
             Fact::SpiderGrappled { at, .. } => (EffectKind::Grapple, at.position(), GRAPPLE),
-            Fact::StunPulse { actor: id, .. } => (
-                EffectKind::StunPulse,
-                actor(id),
-                super::items::STUN_PULSE_RADIUS,
-            ),
+            Fact::StunPulse { actor: id, .. } => (EffectKind::StunPulse, actor(id), PULSE),
             Fact::Dashed { actor: id } => (EffectKind::Dash, actor(id), DASH),
             Fact::ThrowableDetonated { tool, at, .. } => {
                 let kind = match tool {

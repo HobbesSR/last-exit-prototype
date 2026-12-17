@@ -5,12 +5,9 @@ use crate::math::{atan2, cos, hypot, sin};
 use super::*;
 
 const MELEE_CONTEST: u64 = 0x6d65_6c65_0000_0000;
-const MELEE_REACH: f64 = 86.0;
 const MELEE_ARC_COSINE: f64 = 0.25;
 const MELEE_COOLDOWN: Tick = 13;
-const WARDEN_REACH: f64 = 130.0;
 const WARDEN_STUN: Tick = 22;
-const SPECTER_REACH: f64 = 450.0;
 const SPECTER_REVEAL: Tick = 110;
 
 /// Bleed, for content that has it (17.8 LR9, LR10): the pool's fixed drain, and what each weapon kind's shot and the
@@ -69,6 +66,11 @@ impl Default for CombatRules {
 pub struct Combat {
     /// Each role's hurt, hit and clearance sizes, from the match's content (52, #1982).
     pub sizes: ActorSizes,
+    /// How far each interaction reaches, from what. The tick reads the match's copy (`Scenario::reaches`), which
+    /// `Setup::into_scenario` takes from here.
+    pub reaches: Reaches,
+    /// Where a gladiator may respawn.
+    pub respawn: Respawn,
     pub movement: Movement,
     pub rules: CombatRules,
     pub items: ItemRules,
@@ -306,7 +308,11 @@ impl Combat {
                 let position = rewind.position(target)?;
                 let [dx, dy] = [position[0] - origin[0], position[1] - origin[1]];
                 let distance = hypot(dx, dy);
-                let eligible = distance < MELEE_REACH
+                let eligible = distance
+                    < view
+                        .start
+                        .reaches()
+                        .between(Reach::Melee, caster.kind, target.kind)
                     && cos(atan2(dy, dx) - actor.aim) > MELEE_ARC_COSINE
                     && rewind.line_clear(origin, position);
                 if !eligible {
@@ -348,7 +354,7 @@ impl Combat {
                 };
                 let [dx, dy] = [position[0] - origin[0], position[1] - origin[1]];
                 let distance = hypot(dx, dy);
-                if distance < MELEE_REACH + barrel_rules.radius
+                if distance < view.start.reaches().of(Reach::Melee, caster) + barrel_rules.radius
                     && cos(atan2(dy, dx) - actor.aim) > MELEE_ARC_COSINE
                     && rewind.line_clear(origin, position)
                 {
@@ -387,7 +393,11 @@ fn warden<C, P>(
     let damage = 18.0 + 5.0 * f64::from(view.start.state.actors[&caster].level);
     for target in opponents(view, caster) {
         if let Some(position) = rewind.position(target)
-            && hypot(position[0] - origin[0], position[1] - origin[1]) < WARDEN_REACH
+            && hypot(position[0] - origin[0], position[1] - origin[1])
+                < view
+                    .start
+                    .reaches()
+                    .between(Reach::Warden, caster.kind, target.kind)
             && rewind.line_clear(origin, position)
         {
             hit(
@@ -405,7 +415,7 @@ fn warden<C, P>(
         for &prop in view.start.state.barrels.keys() {
             if let Some(position) = view.solved.position(BodyId::Prop(prop))
                 && hypot(position[0] - origin[0], position[1] - origin[1])
-                    < WARDEN_REACH + rules.radius
+                    < view.start.reaches().of(Reach::Warden, caster) + rules.radius
                 && rewind.line_clear(origin, position)
             {
                 effects.lifecycle.push(Lifecycle::IgniteBarrel {
@@ -425,7 +435,11 @@ fn specter<C, P>(view: &ResolveView<'_>, effects: &mut Effects<C, P>, caster: Ac
     effects.facts.push(Fact::SpecterScanned { actor: caster });
     for target in opponents(view, caster) {
         if let Some(position) = view.solved.position(BodyId::Actor(target))
-            && hypot(position[0] - origin[0], position[1] - origin[1]) < SPECTER_REACH
+            && hypot(position[0] - origin[0], position[1] - origin[1])
+                < view
+                    .start
+                    .reaches()
+                    .between(Reach::Specter, caster.kind, target.kind)
         {
             extend(
                 effects,
@@ -633,7 +647,7 @@ impl Mechanics for Combat {
         commit: &mut Commit,
     ) -> BTreeMap<SpawnKey, Spawn> {
         let tick = view.tick;
-        let spawns = placement::place(state, view, &self.items, placement, commit);
+        let spawns = placement::place(state, view, &self.items, &self.respawn, placement, commit);
         let charging = std::mem::take(&mut commit.charging);
         self.interactions
             .charge(state, tick, charging, &self.items, commit);

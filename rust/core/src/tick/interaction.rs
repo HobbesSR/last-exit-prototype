@@ -8,12 +8,8 @@ use crate::math::hypot;
 use super::placement::rail_landing;
 use super::*;
 
-pub(super) const EXTRACTION_REACH: f64 = 65.0;
-pub(super) const CHARGE_REACH: f64 = 70.0;
-const TRANSIT_REACH: f64 = 70.0;
-const GATE_REACH: f64 = 85.0;
-/// How near an actor's centre must be to a container's to open it (a placeholder, like the other reaches).
-pub(super) const CONTAINER_REACH: f64 = 60.0;
+/// How near a sensor detects an actor's centre: a point's detection range, which no content states and no reach
+/// (`Reaches`) replaces.
 const SENSOR_REACH: f64 = 180.0;
 const CHARGE_JITTER: f64 = 0.05;
 const REVEAL_TICKS: Tick = 65;
@@ -27,21 +23,33 @@ const CONTAINER_CONTEST: u64 = 0x636f_6e74_0000_0000;
 
 /// Immutable lookup tables for authored interactables and sensors.
 pub(super) struct Sites {
+    /// The reaches the lookup grids cover and the match reads (`View::reaches`).
+    pub(super) reaches: Reaches,
     targets: Vec<Target>,
     target_grid: Grid,
     sensor_grid: Grid,
 }
 
 impl Sites {
-    pub(super) fn new(state: &State) -> Self {
+    pub(super) fn new(state: &State, reaches: Reaches) -> Self {
         let (targets, bounds): (Vec<_>, Vec<_>) = state
             .gates
             .iter()
-            .map(|(&id, gate)| (Target::Gate(id), reach_bounds(gate.position, GATE_REACH)))
+            .map(|(&id, gate)| {
+                (
+                    Target::Gate(id),
+                    reach_bounds(gate.position, reaches.widest(Reach::Gate)),
+                )
+            })
             .chain(state.stations.iter().map(|(&id, station)| {
                 (
                     Target::Station(id),
-                    reach_bounds(station.position, CHARGE_REACH.max(TRANSIT_REACH)),
+                    reach_bounds(
+                        station.position,
+                        reaches
+                            .widest(Reach::Charge)
+                            .max(reaches.widest(Reach::Transit)),
+                    ),
                 )
             }))
             .unzip();
@@ -53,6 +61,7 @@ impl Sites {
                 .map(|&at| reach_bounds(at, SENSOR_REACH)),
         );
         Self {
+            reaches,
             targets,
             target_grid,
             sensor_grid,
@@ -169,7 +178,8 @@ impl InteractionRules {
                     InteractionIntent::Rail(to) => {
                         let (&source, _) = state.stations.iter().find(|(_, station)| {
                             station.kind == StationKind::Transit
-                                && distance(origin, station.position) < TRANSIT_REACH
+                                && distance(origin, station.position)
+                                    < view.start.reaches().of(Reach::Transit, id)
                                 && rewind.line_clear(origin, station.position)
                         })?;
                         self.rail(view, id, origin, source, Some(to))
@@ -208,7 +218,7 @@ impl InteractionRules {
                                 && matches!(item.equipment.kind, EquipmentKind::Cell { charge, capacity } if charge < items.catalogue.cell_capacity(capacity))
                         }),
                         state.stations.get(&id).filter(|station| station.kind == StationKind::Charging).map(|station| {
-                            (station.position, CHARGE_REACH)
+                            (station.position, Reach::Charge)
                         }),
                     ),
                     // A kit channel needs a carried medkit and something to mend; it has no reach.
@@ -222,7 +232,7 @@ impl InteractionRules {
                             .exits
                             .get(index as usize)
                             .filter(|exit| exit.slots > 0)
-                            .map(|exit| (exit.position, EXTRACTION_REACH)),
+                            .map(|exit| (exit.position, Reach::Extraction)),
                     ),
                 };
                 let still = if channel.target == ChannelTarget::Kit {
@@ -231,7 +241,8 @@ impl InteractionRules {
                     range.map(|(at, reach)| {
                         (
                             distance(origin, at),
-                            distance(origin, at) < reach && current.line_clear(origin, at),
+                            distance(origin, at) < view.start.reaches().of(reach, id)
+                                && current.line_clear(origin, at),
                         )
                     })
                 };
@@ -305,7 +316,8 @@ impl InteractionRules {
                 .filter(|(_, exit)| exit.slots > 0)
                 .map(|(index, exit)| (index, exit, distance(origin, exit.position)))
                 .filter(|&(_, exit, range)| {
-                    range < EXTRACTION_REACH && rewind.line_clear(origin, exit.position)
+                    range < view.start.reaches().of(Reach::Extraction, id)
+                        && rewind.line_clear(origin, exit.position)
                 })
                 .min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)));
             if let Some((index, _, range)) = nearest
@@ -338,7 +350,8 @@ impl InteractionRules {
             let range = distance(origin, record.position);
             match record.kind {
                 StationKind::Charging
-                    if id.kind == ActorKind::Contestant && range < CHARGE_REACH =>
+                    if id.kind == ActorKind::Contestant
+                        && range < view.start.reaches().of(Reach::Charge, id) =>
                 {
                     let cell = actor.inventory.slots.iter().flatten().find(|item| {
                         matches!(item.equipment.kind, EquipmentKind::Cell { charge, capacity } if charge < items.catalogue.cell_capacity(capacity))
@@ -359,7 +372,8 @@ impl InteractionRules {
                     }
                 }
                 StationKind::Transit
-                    if range < TRANSIT_REACH && rewind.line_clear(origin, record.position) =>
+                    if range < view.start.reaches().of(Reach::Transit, id)
+                        && rewind.line_clear(origin, record.position) =>
                 {
                     if let Some(claim) = self.rail(view, id, origin, station, None) {
                         consider(target, 2, range, claim);
@@ -379,7 +393,7 @@ impl InteractionRules {
             let range = distance(origin, record.position);
             if (open || record.door && !actor.bot)
                 && (can_pay || nomination.is_some())
-                && range < GATE_REACH
+                && range < view.start.reaches().of(Reach::Gate, id)
                 && rewind.line_clear_ignoring(origin, record.position, Some(gate))
             {
                 consider(
@@ -423,7 +437,9 @@ impl InteractionRules {
                         continue;
                     };
                     let range = distance(origin, at);
-                    if range < CONTAINER_REACH && rewind.line_clear(origin, at) {
+                    if range < view.start.reaches().of(Reach::Container, id)
+                        && rewind.line_clear(origin, at)
+                    {
                         consider(
                             Target::Container(container),
                             2,
