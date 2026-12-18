@@ -153,8 +153,7 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
   - The brief carries the hinted runs and the SDK offers helpers for them (#287;
     20.1, 20.3, 51.7). Builders adopt them one at a time.
   - A hint both sides state (or against the map's outside) is `strong` and counts
-    for more than a `weak` hint (facing `any`, unstated, or a short emergent crossing
-    demoted by #893): the brief carries `strength` (`'strong' | 'weak'`), and builders
+    for more than a `weak` hint (facing `any` or unstated): the brief carries `strength` (`'strong' | 'weak'`), and builders
     may filter by strength (Corey, #406, #1752; 20.1). It is still not a requirement.
 - **When geometry returns:** a label will imply values on several dimensions.
   - `wall` implies not passable.
@@ -215,7 +214,7 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   3. Apply the line to the eligible defaults on each shared edge, for both owners: a default on a
      straddler's far side, or on a seam on the line, becomes impassable. One shared segment gets one
      result, and a neighbour that relied on that default loses it.
-  4. Form emergent portals (#893) from the runs that remain, and run reachability on them.
+  4. Form emergent portals from the runs that remain, and run reachability on them.
 
   Example: a sealing, non-barrier straddler has an explicit portal on side A, and two contiguous
   `any`/`any` segments on side B against another region. Those two would form a portal under 51.4. They are
@@ -410,10 +409,15 @@ Zones are derived from the params and are never stored.
 
 ## Units and scale
 
-A cell is one abstract segment unit, not a metre. Corey's scale (17,
-September 22): "roughly 2 cells is a doorway, a contestant is more than 1 cell
-and less than 1.5. A hunter is more than 1.5 and less than 2." So a 1.5-cell gap
-admits a contestant and not a hunter.
+A cell is one abstract segment unit, not a metre. The bodies are the default
+content's ([14](14-match-rules.md#character-profile-439)) measured in cells: a
+contestant is about 0.47 cells across and a hunter about 0.68. A doorway is 2 cells,
+and a 0.625-cell squeeze admits a contestant and not a hunter (Corey, 2026-12-17,
+[#2004](/corey/astra_test/issues/2004)). Placeables are designed to leave gaps of that
+width in geometry that matters, such as broken building walls
+([#1967](/corey/astra_test/issues/1967)). The scale of 1.25- and 1.75-cell bodies
+from 17 (September 22) was set aside: so much was already sized to the bodies that
+the gap was redefined instead ([17.3](17.3-product-gameplay.md) item 28).
 
 **This section is the one statement of body scale in the docs**, and other
 files link here rather than restating numbers (Corey, 2026-09-29, M5). In
@@ -423,14 +427,15 @@ code, the one source is [`shared/config/scale.json`](../shared/config/scale.json
 
 | Quantity | Cells |
 | --- | --- |
-| contestant radius | 0.625 (diameter 1.25) |
-| hunter radius | 0.875 (diameter 1.75) |
+| contestant radius | 0.23515625 (11.2875 units; diameter about 0.47) |
+| hunter radius | 0.3385… (16.25 units; diameter about 0.68) |
 | doorway | 2 |
-| squeeze | 1.5 |
+| squeeze | 0.625 (30 units) |
 | clearance margin beyond a body's radius | 0.05 |
 
-The shortest portal, `ceil(2 × hunterRadius)`, is 2 (`MIN_PORTAL_LENGTH`).
-The SDK's `cell` profile (`microMetrics`) and mapgen's chain stages read these
+The radii restate the default content's body radii over `worldUnitsPerCell`, and a test
+checks that they agree. The shortest portal, `ceil(2 × hunterRadius)`, is 1 (`MIN_PORTAL_LENGTH`).
+The SDK's `cell` profile (`microMetrics`) and mapgen's micro strategies read these
 from `CELL_SCALE` and `MIN_PORTAL_LENGTH`. They were the SDK's values. mapgen's radii were
 0.55 and 0.90 until C0, and Corey chose the SDK's values with a recaptured
 sweep baseline (17 M5).
@@ -442,17 +447,11 @@ Explicit cell sizes on saved documents and templates take precedence. A discover
 outer collider thickness `wallThickness` and physics scale `worldUnitsPerMetre` each have
 their own value (currently 40).
 
-At the default scale
-a two-cell door spans 96 units. The SDK's [live metrics](../map/micro/metrics.ts)
-use the retained 12 and 23 radii and [navigation](../shared/map/navigation.ts)
-pads those to 14 and 25. Check actual passage against the smaller movement
-discs in [14](14-match-rules.md#character-profile-439). A 1.5-cell gap
-admits both moving bodies at the game scale ([42.98](42.98-region-geometry.md)).
-
-The live bodies are to follow this scale (Corey, 2026-12-17,
-[17.3](17.3-product-gameplay.md) item 28): collision bodies of 1.25 and 1.75 cells
-across, hits following the body, and art drawn around it. Until
-[#1982](/corey/astra_test/issues/1982) lands, the world-unit sizes above stay live.
+At the default scale a two-cell door spans 96 units and a squeeze 30. The SDK's
+[live metrics](../map/micro/metrics.ts) use the content's retained combat radii (12 and 23)
+and route clearances (14 and 25), as [14](14-match-rules.md#character-profile-439) states
+them. A squeeze sits between what passes and what plans: 30 is wider than a contestant's
+28-unit route width and narrower than a hunter's 32.5-unit movement body.
 
 ## Coordinates
 

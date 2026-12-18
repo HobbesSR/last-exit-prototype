@@ -82,11 +82,12 @@ test('a pocket the frozen routes refused fits once cords may bend round it (#750
 });
 
 test('an unreachable pocket exhausts the route budget without a partial canvas claim', () => {
-  const cells = [...cellsOf(20, 20), ...cellsOf(20, 1).map(c => ({ x: c.x + 20, y: 10 })),
-    ...cellsOf(24, 24).map(c => ({ x: c.x + 40, y: c.y }))];
+  // A one-cell neck is now wider than a hunter, and whole cells can't be narrower than one, so the far room
+  // joins the near one by a corner only: no width at all, and no route for any body (#2004).
+  const cells = [...cellsOf(20, 20), ...cellsOf(24, 24).map(c => ({ x: c.x + 20, y: c.y + 20 }))];
   const brief = synthetic(cells, [{ id: 'north', axis: 'h', x: 2, y: 0, length: 3 }]);
   // The near room is authored clear intent; only the far room can hold the piece.
-  // Its connecting neck is cell-connected but too narrow for the SDK hunter.
+  // The rooms touch at one corner, which no SDK hunter can pass.
   const canvas = createBuilderCanvas(brief, [rect(0, 0, 20 * brief.cellSize, 20 * brief.cellSize)]);
   const result = siteParkPocket(brief, canvas);
   assert.equal(result.envelope, null);

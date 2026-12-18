@@ -1,7 +1,7 @@
 import { coverAround, coverNear, standingRoom, type NearCover } from './cover.ts';
 import {
   attestPortalConnectivity,
-  createAccessMask, createRegionMask, findRegionRoute, microMetrics, spreadPoints, portalStands,
+  createRegionMask, microMetrics, spreadPoints, portalStands,
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
@@ -106,13 +106,11 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
   if (typeof standing !== 'number' || !Number.isFinite(standing) || standing <= 0)
     throw new RangeError(`Region ${brief.id}: charging standing must be a positive number of cells.`);
   const mask = createRegionMask(brief), radius = clearance.contestant, count = brief.coreElements?.charger ?? 0;
-  const accessMask = createAccessMask(brief);
   const root = portalStands(brief).find(portal => portal.points.length)?.points[0];
 
-  // The middle first; if a contestant can't walk there from the first portal, the nearest place it can.
-  let chargers = spreadPoints(mask, { count, radius, seed: brief.seed }).points;
-  if (root && chargers.some(point => !findRegionRoute(accessMask, [], root, point, radius)))
-    chargers = spreadPoints(mask, { count, radius, seed: brief.seed, accessMask, anchor: root }).points;
+  // The middle first. Region cells are 4-connected and a contestant fits one cell (map/kernel/scale.ts's guard),
+  // so the first portal reaches every placement; no unreachable fallback is needed (#2004).
+  const chargers = spreadPoints(mask, { count, radius, seed: brief.seed }).points;
 
   const sites = chargers.map(point => ({ ...point, radius: Math.max(standing * size, radius), reach: radius }));
   const firstCharger = chargers[0];

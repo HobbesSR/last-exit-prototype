@@ -603,11 +603,11 @@ try {
   await page.locator("#chainSegmentPassability").selectOption("passable");
   await page.locator('#chainSegments [data-segment="h:1,3"]').click();
   await page.locator("#chainSegmentPassability").selectOption("passable");
-  assert.match(await page.locator("#chainPreview").innerText(), /right angle/);
-  assert.match(
-    await page.locator("#chainPreview").innerText(),
-    /shorter than a hunter/,
-  );
+  // The runs meeting at 3,1 are two straight one-segment portals, both legal since a segment admits a hunter (#2004).
+  const preview = await page.locator("#chainPreview").innerText();
+  assert.match(preview, /^h:3,1 · 1 segment · /m, "the horizontal run is its own portal");
+  assert.match(preview, /^v:3,0 · 1 segment · /m, "the vertical run is its own portal");
+  assert.doesNotMatch(preview, /right angle|shorter than a hunter/, "no retired short-portal warning");
   await page.locator("#chainImport").setInputFiles([]);
   await page.locator("#chainImport").setInputFiles(chainPath);
   await page.waitForFunction(() => (window as any).chainLab.snapshot().valid);

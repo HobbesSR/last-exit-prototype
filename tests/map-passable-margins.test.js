@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { CELL_SCALE } from '../map/kernel/scale.ts';
 import { clearFootprint, applyClearConstraints, withClearMargins } from '../map/kernel/margins.ts';
 import { createAccessMask, createFillMask, travelClear, findRegionRoute } from '../map/micro/geometry.ts';
 import { hunterClearance, portalStands, validatePortalReach } from '../map/micro/portals.ts';
@@ -25,7 +26,7 @@ test('shared one-cell approaches admit swept hunter routes and actual movement a
   const checked = validatePortalReach({ ...input, blockers });
   assert.deepEqual(checked.errors, []);
   const radius = hunterClearance(40), mask = createAccessMask(input);
-  assert.equal(radius, 37);
+  assert.equal(radius, 40 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin), 'the cell-profile hunter clearance at 40 units per cell');
   assert.ok(createFillMask(input).contains(blockers[0]));
   const [a, b] = portalStands(input).map(p => p.points[0]);
   assert.equal(a.y, 40, 'stands use the original seam, not the old full-body inward inset');
@@ -61,7 +62,13 @@ test('endpoint caps admit a corner turn, side strips alone leave a real pinch', 
   const owned = cells(1, 1, 6, 6), playable = cells(0, 0, 8, 8);
   const input = brief(owned, [{ id: 'north', axis: 'h', x: 1, y: 1, length: 6 },
     { id: 'west', axis: 'v', x: 1, y: 1, length: 6 }], playable);
-  const blockers = [rect(80, 80, 160, 160)], radius = hunterClearance(40);
+  const radius = hunterClearance(40);
+  // The block is sized from the hunter, not the cell. Its near corner sits 1.2 radii past the corner cell's
+  // far edge (cell 1 starts at 40): the hunter's centre at that edge needs 1 radius, so the turn is open
+  // with the cap cell, but the gap from the block's corner to the notch's re-entrant corner (1.2 * sqrt 2 radii)
+  // is under the 2 radii a hunter needs, so without the cap cell it is a pinch. Its far sides leave only
+  // 1 radius to the owned cells' edge at 280, so the route cannot go round the long way instead.
+  const near = 40 + 1.2 * radius, far = 280 - radius, blockers = [rect(near, near, far - near, far - near)];
   const a = { x: 160, y: 40 }, b = { x: 40, y: 160 };
   const mask = createAccessMask(input);
   assert.ok(findRegionRoute(mask, blockers, a, b, radius));

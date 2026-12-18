@@ -72,15 +72,17 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
     assert.ok(!obstaclesAndGates.some(s => shapesOverlap(box, s)), 'container footprint clears all walls and gates');
   }
 
-  const depotBrief = chainBrief({
-    id: 'sdk-depot', seed: 3, type: 'depot', cells: cellsOf(16, 14),
+  // Alcoves and hallway ends are cells a contestant's body, in cells, can't step out of. At the real body
+  // scale (#2004) a depot's rooms leave none (no seed at 16x14 or 24x24 exposes one), so a plant lot,
+  // whose walled yards and aisles do, stands for a built region that exposes them.
+  const plantBrief = chainBrief({
+    id: 'sdk-plant', seed: 1, type: 'plant', cells: cellsOf(24, 24),
     portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
-    parameters: { density: 1 },
   });
-  const depot = buildRegion(depotBrief);
-  const depotField = createLootField(depotBrief, depot.elements);
-  assert.ok(depotField.spots('alcove').length > 0 || depotField.spots('hallway-end').length > 0,
-    'depot exposes alcove or hallway-end candidates');
+  const plant = buildRegion(plantBrief);
+  const plantField = createLootField(plantBrief, plant.elements);
+  assert.ok(plantField.spots('alcove').length > 0 || plantField.spots('hallway-end').length > 0,
+    'plant exposes alcove or hallway-end candidates');
 });
 
 test('every region builder places valid, constraint-clear explicit loot sites', () => {
@@ -132,7 +134,8 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
     make('cmp', 'compound', 42, 0, 14, 14, undefined, { gates: 2 }),
-    make('depot', 'depot', 56, 0, 16, 14, undefined, { density: 1 }),
+    // 24x24: a depot this size places an ammo canister on 19 of 20 seeds at the #2004 scale (16x14: 10 of 20).
+    make('depot', 'depot', 56, 0, 24, 24, undefined, { density: 1 }),
     ...Array.from({ length: 6 }, (_, i) => make(`tr-${i}`, 'transit', i * 8, 14, 8, 8, { warp: 1 })),
   ];
   const base = defaultContent();

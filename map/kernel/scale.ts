@@ -2,10 +2,8 @@ import { SCALE } from '../../shared/config/scale.ts';
 
 /**
  * Body scale and passage widths in cells, as `shared/config/scale.json` states them (docs 52,
- * "Units and scale"; 17 M5; #1982). A contestant is more than 1 cell and less than 1.5 across,
- * a hunter more than 1.5 and less than 2, and 2 cells is a doorway, so a 1.5-cell
- * squeeze admits a contestant and not a hunter. The live match's world-unit profile is
- * still separate, in navigation.ts, until #1982 derives it from this scale.
+ * "Units and scale"; #2004). The radii are the default content's bodies in cells, about 0.47 and 0.68
+ * cells across; 2 cells is a doorway, and a 0.625-cell squeeze admits a contestant and not a hunter.
  */
 export const CELL_SCALE = SCALE.cells;
 
@@ -17,3 +15,12 @@ export const isCellSize = (n: number): boolean => Number.isSafeInteger(n) && n >
 
 /** The shortest straight stretch of passable segments a hunter can pass through (#73). */
 export const MIN_PORTAL_LENGTH = Math.ceil(2 * CELL_SCALE.hunterRadius);
+
+/**
+ * The shortest portal must admit a hunter's clearance (its body and margin, both sides). This is why
+ * the portal validators and the crossing negotiation have no short-portal case: no portal is too
+ * short for a hunter to stand in (#2004). A scale that violates it would need those cases back, so
+ * it fails at load instead.
+ */
+if (MIN_PORTAL_LENGTH < 2 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin))
+  throw new Error("the shortest portal must admit a hunter's clearance");

@@ -25,9 +25,12 @@ function assertSwept(b, blockers, result) {
 test('a near-tangent pile refuses the candidate when rounded edges cross (sweep-50)', () => {
   const b = { ...brief(portals.map(p => ({ ...p, y: 2 }))), cellSize: 48,
     cells: cellsOf(10, 8, (x, y) => x < 6 || y < 5) };
-  const pile = polygon(222, 72, [
+  // The vertices are the captured pile's, stretched 1.5 x 2.1 (#2004): the corridors it leaves are
+  // sized to be narrower than a hunter was, so at the narrower hunter (2 x 18.65 at 48 units a
+  // cell) the stretched pile is again just wide enough to cut the portals apart.
+  const pile = polygon(222, 30, [
     [21, 0], [31.5, 0], [42, 22.5], [42, 45], [26.25, 90], [5.25, 90], [0, 78.75], [0, 33.75],
-  ].map(([x, y]) => ({ x, y })));
+  ].map(([x, y]) => ({ x: x * 1.5, y: y * 2.1 })));
   const found = discoverCordWitness(b, [pile]);
   assert.equal(found.ok, false);
   assert.equal(found.reason, 'external');
@@ -146,8 +149,10 @@ test('mesh discovery preserves holes and disjoint row strips at fractional cell 
     assert.equal(found.counters.meshBuilds, 1);
     assert.ok(found.witness.paths.some(p => p.length > 2));
     assert.deepEqual(discoverCordWitness({ ...b, cells: [...b.cells].reverse() }, []), found);
+    // A one-cell neck now admits a hunter (#2004), so a post fills the neck cell's lower half
+    // and leaves a gap of half a cell: narrower than a hunter, so the neck cuts.
     const cut = { ...b, cells: b.cells.filter(c => c.x !== 4 || c.y === 0) };
-    const failed = discoverCordWitness(cut, []);
+    const failed = discoverCordWitness(cut, [rect(4 * size, 0, size, size / 2)]);
     assert.equal(failed.ok, false);
     assert.equal(failed.reason, 'external');
   }

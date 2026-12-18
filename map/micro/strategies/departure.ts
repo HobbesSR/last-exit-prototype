@@ -2,7 +2,7 @@ import { circle } from '../../../shared/shape.ts';
 import { coverAround } from './cover.ts';
 import {
   attestPortalConnectivity,
-  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
+  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands, standingClearance,
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
@@ -110,13 +110,17 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
   const accessMask = createAccessMask(brief);
   const root = portalStands(brief).find(portal => portal.points.length)?.points[0];
   const anchor = root ? { anchor: root } : {};
+  // Starts hold the ground the live map checks (map/live.ts): a hunter spawn the hunter's, an exit either role's, since
+  // either may stand on it. They are still reached with the planning bodies (#2004).
+  const standing = standingClearance(size, brief.bodies);
+  const exitRadius = Math.max(standing.contestant, standing.hunter);
 
-  const exits = spreadPoints(mask, { count: brief.coreElements?.exit ?? 0, radius: clearance.contestant, seed: brief.seed, accessMask,
-    minimumSpacing: Math.max(clearance.contestant * 2, exitSpacing * size), ...anchor }).points;
+  const exits = spreadPoints(mask, { count: brief.coreElements?.exit ?? 0, radius: exitRadius, reach: clearance.contestant, seed: brief.seed, accessMask,
+    minimumSpacing: Math.max(exitRadius * 2, exitSpacing * size), ...anchor }).points;
   // A hunter's disc touching this ring's disc has its centre exactly `setBack` from the exit.
-  // The ring never shrinks below a contestant, so no hunter stands on an exit.
-  const ring = Math.max(setBack - clearance.hunter, clearance.contestant);
-  const hunters = spreadPoints(mask, { count: brief.coreElements?.['hunter-spawn'] ?? 0, radius: clearance.hunter, seed: brief.seed, accessMask,
+  // The ring never shrinks below the exit's own disc, so no hunter stands on an exit.
+  const ring = Math.max(setBack - standing.hunter, exitRadius);
+  const hunters = spreadPoints(mask, { count: brief.coreElements?.['hunter-spawn'] ?? 0, radius: standing.hunter, reach: clearance.hunter, seed: brief.seed, accessMask,
     reservations: exits.map(exit => circle(exit.x, exit.y, ring)), ...anchor }).points;
 
   const coreElements = [
@@ -173,8 +177,8 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     };
   } : undefined;
   const { elements } = coverAround(brief, [
-    ...exits.map(point => ({ ...point, radius: clearance.contestant })),
-    ...hunters.map(point => ({ ...point, radius: clearance.hunter })),
+    ...exits.map(point => ({ ...point, radius: exitRadius, reach: clearance.contestant })),
+    ...hunters.map(point => ({ ...point, radius: standing.hunter, reach: clearance.hunter })),
   ], root, {
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),

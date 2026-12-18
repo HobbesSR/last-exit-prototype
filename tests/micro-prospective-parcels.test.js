@@ -20,11 +20,13 @@ test('long portals remain covered around an overlapping compound ring', () => {
   const b = brief({ cells: cellsOf(20,16),
     portals: [{id:'left',axis:'v',x:0,y:5,length:6},{id:'right',axis:'v',x:20,y:5,length:6}] });
   const initial = createProspectiveParcels(b), c = initial.coordinator;
-  assert.deepEqual(initial.counters, {meshBuilds:0,sweeps:39,paths:19});
+  // The counters follow the hunter's planning body (#2004): a portal is covered by stands one hunter apart, so the
+  // narrower body puts more stands along each portal (more paths between them, more sweeps) than the old wide one.
+  assert.deepEqual(initial.counters, {meshBuilds:0,sweeps:47,paths:23});
   const p = c.probeClaim([rect(240,160,160,32),rect(240,192,32,128),rect(368,192,32,128),rect(272,288,96,32),rect(240,160,64,32)]);
   assert.equal(p.ok,true);
-  // 157 since the cord's mesh is built by parts (#1535): the same free space, triangulated with a few more corners to sweep.
-  assert.deepEqual(p.counters, {meshBuilds:1,sweeps:157,paths:19});
+  // The cord's mesh is built by parts (#1535); with the narrower hunter body (#2004) the mesh needs fewer sweeps over more paths.
+  assert.deepEqual(p.counters, {meshBuilds:1,sweeps:128,paths:23});
   const h = c.acceptClaim(p.proposal).handle;
   const physical = p.proposal.area;
   assert.deepEqual(c.populate(h, { areas: physical, elements: [{label:'ring',x:0,y:0,template:{w:640,h:512,
@@ -173,7 +175,7 @@ test('legacy canvas operations respect claims, fixed access and reduced fill', (
 
 test('initialization and shuffling are deterministic', () => {
   assert.equal(createProspectiveParcels(brief({portals}), {budget:{maxSweeps:0}}).reason,'budget');
-  assert.equal(createProspectiveParcels(brief({portals, cells:cells.filter(c => c.x !== 5 || c.y === 0)})).reason,'external');
+  // Setup can no longer be cut off: regions are 4-connected cells and a hunter fits one (#2004). Budget still fails it.
   assert.equal(createProspectiveParcels(brief(), {terminals:[{x:-100,y:-100}]}).reason,'interior');
   const left = ready(), right = ready(brief({cells:[...cells].reverse()}));
   const a = [rect(32,32,32,32),rect(64,32,32,32)];
@@ -219,11 +221,12 @@ test('interior islands and boundary parcels bend physical routes at several cell
 test('a repair that exceeds its sweep budget refuses atomically with deterministic counters', () => {
   const initial = createProspectiveParcels(brief({portals}), {budget:{maxSweeps:20}});
   assert.equal(initial.ok,true);
-  assert.deepEqual(initial.counters,{meshBuilds:0,sweeps:7,paths:3});
+  // A 20-sweep budget still admits setup, which now takes 15 (the narrower hunter body puts more stands on each portal, #2004).
+  assert.deepEqual(initial.counters,{meshBuilds:0,sweeps:15,paths:7});
   const c = initial.coordinator, before = snapshot(c);
   const first = c.probeClaim([rect(120,64,80,128)]);
   assert.equal(first.reason,'budget');
-  assert.deepEqual(first.counters,{meshBuilds:1,sweeps:20,paths:2});
+  assert.deepEqual(first.counters,{meshBuilds:1,sweeps:20,paths:5});
   assert.deepEqual(c.probeClaim([rect(120,64,80,128)]),first);
   assert.deepEqual(snapshot(c),before);
 });

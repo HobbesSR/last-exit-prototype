@@ -13,6 +13,7 @@ import { WorkshopSession } from '../map/tools/workshop/session.mts';
 import { WORKSHOP_CASE_VERSION } from '../map/tools/workshop/types.ts';
 import { jsonFromFragment } from '../map/micro/brief-link.ts';
 import { rect } from '../shared/shape.ts';
+import { hunterClearance } from '../map/micro/portals.ts';
 
 function runMcp(scriptPath, requests) {
   return new Promise((resolve, reject) => {
@@ -90,8 +91,9 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
   assert.ok(passDiag.routes.count >= 1);
   assert.ok(passDiag.routes.maxDetourRatio >= 1);
 
-  // 2. Off-grid 76-unit opening (y=52..128): radius-37 hunter must cross at y=89..91,
-  // between grid samples y=80 and y=100, so sampled grid search misses while thorough mesh recovers it.
+  // 2. Off-grid opening 2 units wider than a hunter's diameter, centred at y=90: the hunter must cross within
+  // 1 unit of it, between grid samples y=80 and y=100, so sampled grid search misses while thorough mesh recovers it.
+  const hunter = hunterClearance(cellSize), opening = 2 * hunter + 2, gapTop = 90 - opening / 2;
   const makeWall = (x, y, w, h, label) => ({
     label,
     x,
@@ -100,8 +102,8 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
       parts: [{ part: 'obstacle', kind: 'building', shape: rect(0, 0, w, h) }],
     },
   });
-  const topWall = makeWall(140, 0, 10, 52, 'top-barrier');
-  const botWall = makeWall(140, 128, 10, 8 * cellSize - 128, 'bot-barrier');
+  const topWall = makeWall(140, 0, 10, gapTop, 'top-barrier');
+  const botWall = makeWall(140, gapTop + opening, 10, 8 * cellSize - gapTop - opening, 'bot-barrier');
   const recoveredBuilt = {
     version: 'region-2',
     brief,

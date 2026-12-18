@@ -8,6 +8,7 @@ import { elementShapes } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { rect } from '../shared/shape.ts';
+import { MIN_PORTAL_LENGTH } from '../map/kernel/scale.ts';
 
 /** A 24 × 18 region with a portal on its west and east sides, and two zones split at x = 12. */
 function brief(type = 'depot', seed = 4217) {
@@ -47,9 +48,10 @@ test('a brief\'s portals are kept, never walled, and every region type keeps its
 test('the whole-portal promise is refused when a builder narrows a portal or cuts it off', () => {
   const result = buildRegion(brief('open')), blockers = blockersOf(result);
   assert.deepEqual(validatePortalReach({ ...result.brief, blockers }).errors, []);
-  // A post in the east portal's mouth leaves a doorway, but not the whole portal.
+  // A post in the east portal's mouth leaves a doorway, but not the whole portal. It stands within
+  // a hunter's clearance of the seam (x = 960), so it obstructs the stands along the portal.
   for (const options of [undefined, { search: 'thorough' }]) {
-    const narrowed = validatePortalReach({ ...result.brief, blockers: [...blockers, rect(924, 360, 16, 16)] }, options);
+    const narrowed = validatePortalReach({ ...result.brief, blockers: [...blockers, rect(940, 360, 16, 16)] }, options);
     assert.ok(narrowed.errors.some(e => /Portal east is obstructed/.test(e)), narrowed.errors.join(' '));
     const cut = validatePortalReach({ ...result.brief, blockers: [...blockers, rect(470, 0, 20, 720)] }, options);
     assert.ok(cut.errors.some(e => /unreachable from portal west/.test(e)), cut.errors.join(' '));
@@ -74,15 +76,11 @@ test('fewer than two portals carry no reachability requirement, but the margin i
   const empty = { valid: true, errors: [], failures: [], routes: [], joins: [], meshBuilds: 0 };
   assert.deepEqual(validatePortalReach({ ...one, blockers: [] }), empty, 'a clear lone portal has no pair route');
   assert.deepEqual(validatePortalReach({ ...none, blockers: [] }), empty);
-  // A wall over the lone portal's stands, on the boundary, and a portal too short for a
-  // hunter: each would be refused with a second portal, and each passes alone.
+  // A wall over the lone portal's stands, and one on the boundary: each would be refused with a
+  // second portal, and each passes alone.
   const sealed = [rect(0, 0, 200, 720)], sliver = [rect(0, 320, 0.5, 80)];
   assert.deepEqual(validatePortalReach({ ...one, blockers: sealed }), empty);
   assert.deepEqual(validatePortalReach({ ...one, blockers: sliver }), empty);
-  const short = { ...one, portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 1 }] };
-  assert.deepEqual(validatePortalReach({ ...short, blockers: [] }), empty);
-  assert.ok(validatePortalReach({ ...short, portals: [...short.portals, brief().portals[1]], blockers: [] })
-    .errors.includes('Portal west is too short for a hunter.'));
   // The automatic margin is a placement constraint, not part of the promise (20.6):
   // geometry in it is the fill check's to name, and the diagnostic runs both.
   assert.deepEqual(validateFillConstraints(one, sealed), ['Collision geometry leaves the allowed fill area.']);
@@ -111,14 +109,15 @@ test('portal stands cover the whole portal from inside the region', () => {
   const [west, east] = portalStands(brief());
   assert.deepEqual(west.inward, { x: 1, y: 0 });
   assert.deepEqual(east.inward, { x: -1, y: 0 });
-  const radius = 40 * (0.875 + 0.05);
+  const radius = microMetrics({ cellSize: 40, bodyProfile: 'cell' }).clearance.hunter;
   for (const { portal, points } of [west, east]) {
-    assert.equal(points[0].y, portal.y * 40 + radius);
-    assert.equal(points.at(-1).y, (portal.y + portal.length) * 40 - radius);
+    assert.ok(Math.abs(points[0].y - (portal.y * 40 + radius)) < 1e-9);
+    assert.ok(Math.abs(points.at(-1).y - ((portal.y + portal.length) * 40 - radius)) < 1e-9);
     for (let i = 1; i < points.length; i++) assert.ok(points[i].y - points[i - 1].y <= 20);
   }
   assert.throws(() => portalStands({ ...brief(), portals: [{ id: 'inside', axis: 'v', x: 5, y: 2, length: 2 }] }), /perimeter/);
-  assert.equal(portalStands({ ...brief(), portals: [{ id: 'short', axis: 'v', x: 0, y: 2, length: 1 }] })[0].points.length, 0);
+  // A hunter plus its margin is narrower than one segment, so even the shortest portal has stands.
+  assert.ok(portalStands({ ...brief(), portals: [{ id: 'short', axis: 'v', x: 0, y: 2, length: MIN_PORTAL_LENGTH }] })[0].points.length > 0);
 });
 
 test('loot sites name a table and lie inside the region', () => {

@@ -9,9 +9,17 @@ import { diagnoseRegion } from '../map/micro/diagnose.ts';
 import { diagnoseWorkshopRegion } from '../map/tools/workshop/diagnostics.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
+// The cell-profile hunter clearance at 40 units per cell (about 0.39 cells, #2004); every geometry below that was
+// sized for a hunter is derived from it, so the checks follow the scale.
+const HUNTER = hunterClearance(40);
 const base = () => ({ cellSize: 40, cells: cells(0, 0, 8, 6), portals: [
   { id: 'west', axis: 'v', x: 0, y: 2, length: 2 }, { id: 'east', axis: 'v', x: 8, y: 2, length: 2 },
 ] });
+// Two walls at x=140..150 whose opening is 2 units wider than a hunter's diameter, centred at y=90: between the
+// grid's y=80 and y=100 samples, so only an off-lattice crossing fits. Both walls span all access.
+const OPENING = 2 * HUNTER + 2, GAP_TOP = 90 - OPENING / 2;
+const lowerWall = (scale = 1, at = 0) => rect(at + 140 * scale, at + (GAP_TOP + OPENING) * scale, 10 * scale, (240 - GAP_TOP - OPENING) * scale);
+const upperWall = (scale = 1, at = 0) => rect(at + 140 * scale, at, 10 * scale, GAP_TOP * scale);
 function proof(input, result) {
   assert.equal(result.valid, true, result.errors.join('; '));
   const mask = createAccessMask(input), radius = hunterClearance(input.cellSize);
@@ -27,9 +35,8 @@ function proof(input, result) {
 test('optional fallback independently discovers off-lattice routes and sweeps seam connectors at several scales', () => {
   for (const scale of [0.5, 1, 2, 4]) {
     const input = { ...base(), cellSize: 40 * scale,
-      // 76-unit opening: the radius-37 centre must cross at y=89..91,
-      // between the grid's y=80 and y=100 samples. The wall spans all access.
-      blockers: [rect(140 * scale, 0, 10 * scale, 52 * scale), rect(140 * scale, 128 * scale, 10 * scale, 112 * scale)] };
+      // The hunter's centre must cross within 1 unit of y=90, between the grid's y=80 and y=100 samples.
+      blockers: [upperWall(scale), lowerWall(scale)] };
     const grid = validatePortalReach(input);
     assert.deepEqual(grid, validatePortalReach(input, { search: 'grid' }));
     assert.equal(grid.valid, false);
@@ -48,10 +55,18 @@ test('optional fallback independently discovers off-lattice routes and sweeps se
 });
 
 test('fallback joins every long-portal stand and reuses one mesh for multiple misses', () => {
-  const input = { ...base(), portals: [{ id: 'west', axis: 'v', x: 0, y: 0, length: 6 }, base().portals[1]],
-    // Both adjacent stand discs miss this post, but the straight capsule hits it.
-    // A small leftward detour fits the known-clear strip; no grid sample fits it.
-    blockers: [rect(36.7, 46, 0.1, 0.1)] };
+  const portals = [{ id: 'west', axis: 'v', x: 0, y: 0, length: 6 }, base().portals[1]];
+  // Both adjacent stand discs miss this post, but the straight capsule hits it: it sits midway between the
+  // first two stands, 0.3 units inside the capsule's side (the hunter's clearance) and so beyond either disc.
+  const [first, second] = portalStands({ ...base(), portals })[0].points;
+  const post = rect(HUNTER - 0.3, (first.y + second.y) / 2, 0.1, 0.1);
+  assert.ok(Math.hypot(post.x - first.x, post.y - first.y) > HUNTER && Math.hypot(post.x - second.x, post.y + post.h - second.y) > HUNTER);
+  // A small leftward detour fits the known-clear strip; no grid sample fits it. A hunter now fits a lattice
+  // sample (x=-20) in the one-cell strip (x=-40..0), so a rail along its far side narrows the strip to the
+  // centres at x >= -40 + 10 + HUNTER, which is past -20 and still left of the post (x < -0.3).
+  const rail = rect(-40, 0, 10, 60);
+  assert.ok(-40 + rail.w + HUNTER > -20 && -40 + rail.w + HUNTER < -0.3);
+  const input = { ...base(), portals, blockers: [post, rail] };
   assert.match(validatePortalReach(input).errors[0], /Portal west is divided/);
   const result = validatePortalReach(input, { search: 'thorough' });
   proof(input, result);
@@ -67,7 +82,7 @@ test('bounded regions retain mesh discovery at large positive and negative addre
     const input = { ...original,
       cells: original.cells.map(c => ({ x: c.x + offset, y: c.y + offset })),
       portals: original.portals.map(p => ({ ...p, x: p.x + offset, y: p.y + offset })),
-      blockers: [rect(shift + 140, shift, 10, 52), rect(shift + 140, shift + 128, 10, 112)] };
+      blockers: [upperWall(1, shift), lowerWall(1, shift)] };
     const result = validatePortalReach(input, { search: 'thorough' });
     proof(input, result);
     assert.equal(result.meshBuilds, 1);
@@ -76,14 +91,16 @@ test('bounded regions retain mesh discovery at large positive and negative addre
 });
 
 test('unrelated far-away blockers do not consume mesh coordinate range', () => {
-  const input = { ...base(), blockers: [rect(140, 0, 10, 52), rect(140, 128, 10, 112), rect(4e13, 4e13, 10, 10)] };
+  const input = { ...base(), blockers: [upperWall(), lowerWall(), rect(4e13, 4e13, 10, 10)] };
   const result = validatePortalReach(input, { search: 'thorough' });
   proof(input, result);
   assert.equal(result.meshBuilds, 1);
 });
 
 test('grid successes remain identical and true separating walls fail both searches', () => {
-  for (const blockers of [[], [rect(140, 0, 40, 40), rect(140, 120, 40, 120)],
+  // The second case is a one-cell doorway (y=40..80) that a hunter fits at the grid's y=60 sample; the
+  // straight line between the portals' first stands (y about 95) misses it, so the sampled detour is needed.
+  for (const blockers of [[], [rect(140, 0, 40, 40), rect(140, 80, 40, 160)],
     [rect(140, 0, 40, 240)], [rect(0, 80, 0.5, 80)]]) {
     const input = { ...base(), blockers }, grid = validatePortalReach(input);
     const result = validatePortalReach(input, { search: 'thorough' });
@@ -103,9 +120,13 @@ test('thorough mode respects macro corner caps, hand-built margins and clipped a
     { id: 'north', axis: 'h', x: 1, y: 1, length: 6 }, { id: 'west', axis: 'v', x: 1, y: 1, length: 6 },
   ];
   const margins = applyClearConstraints(owned, clearFootprint(portals, cells(0, 0, 8, 8)));
-  const input = { cellSize: 40, cells: owned, portals, ...margins, blockers: [rect(80, 80, 160, 160)] };
+  // The block's near corner sits 1.2 hunter radii past the corner cell's far edge (cell 1 starts at 40): open
+  // with the cap cell, but 1.2 * sqrt 2 radii from the notch left by a missing cap, under a hunter's 2. Its
+  // far sides leave 1 radius to the owned cells' edge (280), so there is no way round the long way either.
+  const near = 40 + 1.2 * HUNTER, far = 280 - HUNTER;
+  const input = { cellSize: 40, cells: owned, portals, ...margins, blockers: [rect(near, near, far - near, far - near)] };
   proof(input, validatePortalReach(input, { search: 'thorough' }));
-  // Without the northwest cap, the two radius-37 corridors cannot turn
+  // Without the northwest cap, the two hunter-wide corridors cannot turn
   // around the missing cell. Search failure alone is not the obstruction proof.
   for (const clipped of [
     { ...input, clearCells: input.clearCells.filter(c => c.x !== 0 || c.y !== 0) },
@@ -134,7 +155,7 @@ test('map diagnosis uses the thorough search: an off-lattice route passes, a sep
   const wall = shapes => [{ label: 'wall', x: 0, y: 0, template: { w: 320, h: 240,
     parts: shapes.map(shape => ({ part: 'obstacle', kind: 'wall', shape })) } }];
   const brief = { ...base(), id: 'diagnosed', seed: 1, type: 'test', zones: [] };
-  const offLattice = [rect(140, 0, 10, 52), rect(140, 128, 10, 112)];
+  const offLattice = [upperWall(), lowerWall()];
   assert.equal(validatePortalReach({ ...brief, blockers: offLattice }).valid, false);
   assert.deepEqual(diagnoseRegion({ brief, elements: wall(offLattice) }), []);
   assert.notDeepEqual(diagnoseRegion({ brief, elements: wall([rect(140, 0, 40, 240)]) }), []);
@@ -155,19 +176,20 @@ test('diagnosis can re-prove a tight turn around an inset post, but rejects a se
 
 test('dense diagnosis recovers a narrow passage and rechecks the final wall (#1965)', () => {
   const brief = base();
-  // The first batch steers the hunter above the lower wall. Adding the upper
-  // wall leaves a 74.25-unit gap for a diameter of 74, too tight for a fresh mesh.
-  const lower = Array.from({ length: 64 }, (_, i) => rect(140, 128 + i * 1.75, 10, 1.75));
+  // The first batch steers the hunter above the lower wall. Adding the upper wall leaves a gap 0.25 units
+  // over a hunter's diameter, too tight for a fresh mesh. The lower wall's 76 slivers end at y=240.
+  const lowerTop = 240 - 76 * 1.75, upperHeight = lowerTop - (2 * HUNTER + 0.25);
+  const lower = Array.from({ length: 76 }, (_, i) => rect(140, lowerTop + i * 1.75, 10, 1.75));
   const walls = height => [...lower, rect(140, 0, 10, height)];
   const region = blockers => ({ brief, loot: [], elements: [{
     x: 0, y: 0, template: { parts: blockers.map(shape => ({ part: 'obstacle', kind: 'wall', shape })) },
   }] });
-  const open = walls(53.75);
+  const open = walls(upperHeight);
   assert.equal(validatePortalReach({ ...brief, blockers: open }, { search: 'thorough' }).valid, false);
   const empty = discoverCordWitness(brief, [], [], undefined, SCATTER_CORD_BUDGET);
   assert.ok(empty.ok);
   assert.equal(discoverCordWitness(brief, open, [], empty.witness, SCATTER_CORD_BUDGET).ok, false);
-  const passable = region(open), blocked = region(walls(55));
+  const passable = region(open), blocked = region(walls(upperHeight + 1.25));
   assert.deepEqual(diagnoseRegion(passable), []);
   assert.match(diagnoseRegion(blocked).join(' '), /unreachable/);
   const recovered = diagnoseWorkshopRegion(brief, passable);

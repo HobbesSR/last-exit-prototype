@@ -66,6 +66,19 @@ test('departure honors its exit spacing and set-back, deterministically', () => 
   assert.notDeepEqual(buildRegion({ ...input, seed: 14 }).coreElements, result.coreElements, 'seed affects equally good layouts');
 });
 
+test('departure sites a hunter whose only room lies exactly at the set-back', () => {
+  // A 20x2 strip puts its exit at 410,30, so the farthest hunter site is the 30,50 end. Its distance is the set-back:
+  // the reservation must measure from the standing hunter body that spreadPoints tests, not the planning one (#2004).
+  const cells = cellsOf(20, 2), strip = setBack => buildRegion(brief('strip', 1, cells, [], {
+    coreElements: { exit: 1, 'hunter-spawn': 1 }, parameters: { setBack },
+  }));
+  assert.deepEqual(kind(strip(1), 'exit').map(({ x, y }) => ({ x, y })), [{ x: 410, y: 30 }]);
+  const farthest = Math.hypot(410 - 30, 30 - 50);
+  const hunters = kind(strip(farthest / SIZE), 'hunter-spawn');
+  assert.equal(hunters.length, 1, 'the boundary site is legal');
+  assert.ok(Math.abs(distance(hunters[0], { x: 410, y: 30 }) - farthest) < 1e-6, 'it is the site exactly set back');
+});
+
 test('departure leaves an impossible set-back or spacing as a shortfall', () => {
   const cells = cellsOf(12, 12);
   const crowded = buildRegion(brief('no-room', 5, cells, [], { parameters: { setBack: 30 } }));

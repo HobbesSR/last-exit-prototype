@@ -95,11 +95,10 @@ test('charging keeps the whole-portal promise over seeds and shaped masks', () =
   }
 });
 
-test('a charger the first portal cannot reach moves to where a contestant can', () => {
-  // A big room joined to the portal's small room by a one-cell neck no contestant passes.
+test('a one-cell neck passes a contestant, so the charger may sit beyond it (#2004)', () => {
+  // With bodies wider than a cell, the charger fell back to the portal side; a contestant now fits any cell.
   const cells = cellsOf(31, 12, (x, y) => x < 8 && y < 8 || x === 8 && y === 3 || x > 8);
   const result = buildRegion(brief('neck', 2, cells, [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }]));
-  const [charger] = chargers(result);
-  assert.ok(charger.x < 8 * SIZE, 'the charger stays on the portal side of the neck');
-  assertStation(result, 'neck', 2, false);
+  assert.equal(chargers(result).length, 1);
+  assertStation(result, 'neck');
 });

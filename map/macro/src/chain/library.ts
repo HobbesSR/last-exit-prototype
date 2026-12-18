@@ -1,8 +1,6 @@
 /** The generation chain's authored library (51.2, 52). */
 import { CORE_ELEMENT_KINDS } from "../../../kernel/contract.ts";
 import type { CoreElementKind } from "../../../kernel/contract.ts";
-import { boundaryRuns } from "../../../kernel/run.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import type { ConnectivitySkeletonConfig } from "./skeleton.ts";
 export const CHAIN_LIBRARY_VERSION = 3;
 export const CHAIN_TILE_SIZE = 6;
@@ -269,7 +267,6 @@ function repeated(ids: readonly string[]): string[] {
 function isClass(value: unknown, declared: Set<string>): boolean {
   return value === "any" || (name(value) && declared.has(value));
 }
-const resolvedClass = (value: string): string => value === "any" ? "open" : value;
 
 /** Segment line and offset; all indices are in tile-local cell units. */
 function segmentAddress(key: string): { vertical: boolean; line: number; offset: number } | undefined {
@@ -305,62 +302,11 @@ function tileClasses(tile: Record<string, unknown>, declared: Set<string>, path:
   return result;
 }
 
-function shortInteriorRuns(tile: Record<string, unknown>, classes: string[], minRun: number, path: string, errors: string[]): void {
-  const segments: Record<string, unknown> = object(tile.segments) ? tile.segments : {};
-  // Whether a segment on a class boundary inside the tile passes: anything but a hint,
-  // since unstated reads as `any` (17.2.2).
-  const passes = (prescription: unknown): boolean =>
-    !(object(prescription) && prescription.passability === "not-passable-hint");
-  // The shared finder splits whenever either class changes. A passable stretch
-  // is then a contiguous subset of one boundary run, never a bridge across
-  // distinct class pairs.
-  const cellsByClass = new Map<string, { x: number; y: number }[]>();
-  classes.forEach((value, index) => {
-    const id = resolvedClass(value);
-    if (!cellsByClass.has(id)) cellsByClass.set(id, []);
-    cellsByClass.get(id)!.push({ x: index % CHAIN_TILE_SIZE, y: Math.floor(index / CHAIN_TILE_SIZE) });
-  });
-  const boundaries = boundaryRuns([...cellsByClass].map(([id, cells]) => ({ id, cells })));
-  for (const boundary of boundaries) for (const run of boundary.runs) {
-    const line = run.axis === "v" ? run.x : run.y;
-    const start = run.axis === "v" ? run.y : run.x;
-    const end = start + run.length;
-    // A perimeter `any` cell can adopt a neighbour's required class at
-    // placement. Its authored class cannot establish a boundary here; the
-    // resolved layout check owns any resulting portal.
-    const uncertain = Array.from({ length: run.length }, (_, i) => {
-      const offset = start + i;
-      const prescription = segments[`${run.axis}:${line},${offset}`];
-      if (!passes(prescription)) return false;
-      const adjacent = run.axis === "v"
-        ? [{ x: line - 1, y: offset }, { x: line, y: offset }]
-        : [{ x: offset, y: line - 1 }, { x: offset, y: line }];
-      return adjacent.some(({ x, y }) => classes[y * CHAIN_TILE_SIZE + x] === "any" &&
-        (x === 0 || y === 0 || x === CHAIN_TILE_SIZE - 1 || y === CHAIN_TILE_SIZE - 1));
-    });
-    if (uncertain.some(Boolean)) continue;
-    let from = -1;
-    const finish = (to: number) => {
-      if (from >= 0 && to - from < minRun && from > 0 && to < CHAIN_TILE_SIZE)
-        errors.push(`${path}: short passable run ${run.axis}:${line},${from}..${to - 1} for classes ${boundary.a}|${boundary.b} lies wholly inside tile (minimum ${minRun})`);
-      from = -1;
-    };
-    for (let offset = start; offset <= end; offset++) {
-      const key = `${run.axis}:${line},${offset}`;
-      const prescription = segments[key];
-      if (offset < end && passes(prescription)) {
-        if (from < 0) from = offset;
-      } else finish(offset);
-    }
-  }
-}
-
 /** Pure, exhaustive authoring checks. The caller supplies the region type ids, since macro doesn't import the game's registry (50).
  * The lab's draft safety gate (map/tools/lab/draft-safety.ts) must stay no stricter than this. */
 export function validateLibrary(
   library: unknown,
   regionTypeIds: ReadonlySet<string>,
-  minPassableRun = MIN_PORTAL_LENGTH,
 ): LibraryValidation {
   const errors: string[] = [];
   if (!object(library)) return { valid: false, errors: ["library: must be an object"] };
@@ -387,7 +333,6 @@ export function validateLibrary(
   if (library.zonePlan !== "diamond") errors.push(`library: unknown zone plan ${String(library.zonePlan)}`);
   if (!integer(library.zoneWidth) || library.zoneWidth < 1 || !integer(library.zoneHeight) || library.zoneHeight < 1)
     errors.push("library: authored zoneWidth and zoneHeight must be positive integers");
-  if (!integer(minPassableRun) || minPassableRun < 1) errors.push("minimum passable run must be a positive integer");
   const declared = new Set<string>();
   if (!object(library.cellClasses)) errors.push("cellClasses: must be an object");
   else for (const [id, value] of Object.entries(library.cellClasses)) {
@@ -410,7 +355,7 @@ export function validateLibrary(
     if (!object(raw)) continue;
     const path = `tile ${name(raw.id) ? raw.id : i}`;
     unknownFields(raw, ["id", "defaultCellClass", "cells", "legend", "segments", "orientations", "eligibleTiers", "eligibleBonus", "labels", "weight", "fillable"], path, errors);
-    const classes = tileClasses(raw, declared, path, errors);
+    tileClasses(raw, declared, path, errors);
     if (!Array.isArray(raw.orientations) || raw.orientations.length === 0 ||
       !raw.orientations.every((v) => ORIENTATIONS.has(v)) || new Set(raw.orientations).size !== raw.orientations.length)
       errors.push(`${path}: malformed orientations`);
@@ -439,8 +384,6 @@ export function validateLibrary(
       if (value.passability !== undefined && value.passability !== "passable" && value.passability !== "any" && value.passability !== "not-passable-hint")
         errors.push(`${path}: malformed passability ${key}: ${String(value.passability)}`);
     }
-    if (integer(minPassableRun) && minPassableRun > 0 && classes.every(name))
-      shortInteriorRuns(raw, classes, minPassableRun, path, errors);
   }
 
   const tileSetIds = uniqueIds(library.tileSets, "tileSets", errors);

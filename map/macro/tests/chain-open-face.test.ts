@@ -1,9 +1,8 @@
 /**
  * The open-face rule (#113; 51 stage 1, 17 M2 and M11): placement refuses, during the
- * solve, any placement that seals a component or fixes a short portal. The fixture's
- * `hut-annex` gives it something to refuse: a hut column with no portal of its own,
- * which asks for hut across one edge, so it is reachable only where it merges with a
- * hut that has one. Small hand-built solves pin what each refusal is for.
+ * solve, any placement that seals a component. Small hand-built solves pin what each
+ * refusal is for: a hut column with no portal of its own, which asks for hut across one
+ * edge, is reachable only where it merges with a hut that has one.
  */
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -12,31 +11,23 @@ import type { ChainLibrary, ChainTileDesign } from "../src/chain/library.ts";
 import { LOOKAHEAD_SLOTS, openFaceRule } from "../src/chain/open-face.ts";
 import { adjacencyCompatibility, adjacencyLinks, placement, placer } from "../src/chain/placement.ts";
 import { proof, proofViolations } from "../src/chain/proof.ts";
-import { portalViolations, regions } from "../src/chain/regions.ts";
+import { regions } from "../src/chain/regions.ts";
 import { resolution } from "../src/chain/resolution.ts";
 import type { Layout } from "../src/chain/types.ts";
 import { solveWfc } from "../src/wfc.ts";
 import type { TileOption, WfcGrid } from "../src/wfc.ts";
 import { LIBRARY, GAME } from "./chain-harness.ts";
 
-// Seeds whose unruled layouts seal a hut (the draw is seeded, so the list is what it was found to be).
+// Seeds for the draws below (the draw is seeded, so the list is what it was found to be).
 const SEEDS = ["open-face-1", "open-face-2", "open-face-4", "open-face-6"];
 
 function violations(layout: Layout, library: ChainLibrary): string[] {
   const found = regions(resolution(layout, library), layout.seed);
-  return [...layoutViolations(declaredGrid(layout, library)), ...portalViolations(found), ...proofViolations(proof(found), found, library)];
+  return [...layoutViolations(declaredGrid(layout, library)), ...proofViolations(proof(found), found, library)];
 }
 
-test("placed layouts pass the proof's gate and the portal rule", () => {
+test("placed layouts pass the proof's gate", () => {
   for (const seed of SEEDS) assert.deepEqual(violations(placement(seed, GAME, LIBRARY), LIBRARY), [], seed);
-});
-
-test("with the rule switched off, the same seeds give layouts it refuses", () => {
-  const unruled = placer({ openFace: false });
-  for (const seed of SEEDS) {
-    const found = violations(unruled(seed, GAME, LIBRARY), LIBRARY);
-    assert.ok(found.some((v) => /no portal path/.test(v)), `${seed}: ${found.length} violations`);
-  }
 });
 
 test("where nothing is refused, the rule changes no draw", () => {
@@ -64,10 +55,6 @@ const HAND_TILES: ChainTileDesign[] = [
   { id: "annex", defaultCellClass: "open", cells: column("h"), legend: { h: "hut" }, segments: { ...sealed(), ...asksHut }, orientations: [0, 180] },
   { id: "annex-door", defaultCellClass: "open", cells: column("h"), legend: { h: "hut" }, orientations: [0, 180],
     segments: { ...sealed(2, 3), ...asksHut } },
-  // A hut column whose west face is passable on its last row, or its first.
-  { id: "door-foot", defaultCellClass: "open", cells: column("h"), legend: { h: "hut" }, orientations: [0], segments: sealed(5) },
-  { id: "door-head", defaultCellClass: "open", cells: column("h"), legend: { h: "hut" }, orientations: [0], segments: sealed(0) },
-  { id: "plain-column", defaultCellClass: "open", cells: column("h"), legend: { h: "hut" }, orientations: [0], segments: sealed() },
 ];
 const HAND: ChainLibrary = { ...LIBRARY, tiles: HAND_TILES, tileSets: [], setPieces: [], setPieceClasses: [] };
 
@@ -195,14 +182,6 @@ test("a pocket of unplaced slots alone is named as unsettled (#857)", () => {
   }, 2, 2), {
     cause: [1, 2], refusals: ["the area from unsettled@0,0 (36 cells, 1 unplaced slot) can't reach the rest of the map"],
   });
-});
-
-test("a portal shorter than a hunter is refused once its ends are settled, and a seam can lengthen it", () => {
-  // One passable segment at the foot of a column, continued, or not, by the column below.
-  assert.deepEqual(solve({ "0,0": ["door-foot"], "0,1": ["plain-column", "door-head"] }, 1, 2).placed, ["door-foot@0", "door-head@0"]);
-  const short = solve({ "0,0": ["door-foot"], "0,1": ["plain-column"] }, 1, 2);
-  assert.equal(short.placed, null);
-  assert.deepEqual(short.refusals, ["portal between open and hut at v:5,5 is 1 segment long, shorter than a hunter's 2"]);
 });
 
 // ── The solver's backjump ───────────────────────────────────────────────────

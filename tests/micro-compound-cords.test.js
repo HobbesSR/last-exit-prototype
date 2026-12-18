@@ -19,7 +19,9 @@ const input = () => {
 };
 const crossingInput = () => {
   const cells = cellsOf(36, 30, (x, y) => y < 18 || x < 20);
-  return { id: 'compound-concave', seed: 2, type: 'compound', cellSize: 40, cells,
+  // The seed is one whose yard cord is displaced by a boundary patch as well as interior ones (#2004:
+  // the narrower bodies change which patches the cord needs, so seed 2 no longer reached the boundary).
+  return { id: 'compound-concave', seed: 3, type: 'compound', cellSize: 40, cells,
     zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 12, length: 2 },
       { id: 'east', axis: 'v', x: 36, y: 12, length: 2 }] };

@@ -47,7 +47,6 @@ test('transit sites one hunter reachable warp in shaped masks over seeds', () =>
     const result = buildRegion(input);
     assert.deepEqual(buildRegion(input), result, `${name} seed ${seed}: deterministic`);
     assertTransit(result, `${name} seed ${seed}`);
-    if (name === 'neck') assert.ok(result.coreElements[0].x < 8 * SIZE, 'warp stays on portal side of hunter impassable neck');
   }
 });
 

@@ -7,7 +7,7 @@ import { openFaceRule } from "../src/chain/open-face.ts";
 import { generateChainMap, mapViews } from "../src/chain/map.ts";
 import { adjacencyCompatibility, placement, setPieceSeamProblems } from "../src/chain/placement.ts";
 import { chainMapToBson, chainMapToJson, readChainMap } from "../src/chain/saving.ts";
-import { portalViolations, regions } from "../src/chain/regions.ts";
+import { regions } from "../src/chain/regions.ts";
 import { guaranteesPassability, passabilityFits, resolution } from "../src/chain/resolution.ts";
 import type { Layout } from "../src/chain/types.ts";
 import type { TileOption, WfcGrid } from "../src/wfc.ts";
@@ -50,7 +50,6 @@ test("seams: like with like, any fits anything, and the solver refuses the rest"
     assert.deepEqual(segment, { guarantee: expected ? "guaranteed" : "none", stated: [a ?? "unstated", b ?? "unstated"] }, name);
     const found = regions(resolved, layout.seed);
     assert.deepEqual(found.portals.map((p) => p.length), expected ? [6] : [], name);
-    assert.deepEqual(portalViolations(found), [], name);
     const slots = grid();
     assert.equal(openFaceRule(lib, slots, 2, 1)(slots, [0, 1]) === true, expected, name);
     // Each outward authored prescription retains provenance and promises nothing; outward `passable` is refused (#1752).
@@ -81,32 +80,6 @@ test("an unstated class boundary inside a tile passes", () => {
   const segments = resolution(one, { ...BASE, tiles: [tile], tileSets: [], setPieces: [], setPieceClasses: [] }).segments;
   assert.deepEqual(Array.from({ length: 6 }, (_, x) => segments[`h:${x},3`]?.guarantee), Array(6).fill("guaranteed"));
   assert.equal(segments["h:0,1"], undefined);
-});
-
-test("emergent crossings shorter than MIN_PORTAL_LENGTH demote to none, and are not refused (#893)", () => {
-  const notchTile = {
-    id: "notch", defaultCellClass: "open", cells: [".....H", "......", "......", "......", "......", "......"],
-    legend: { H: "hut" }, orientations: [0],
-  };
-  const plainTile = { id: "plain", defaultCellClass: "rubble", orientations: [0] };
-  const lib: ChainLibrary = { ...BASE, tiles: [notchTile, plainTile], tileSets: [], setPieces: [], setPieceClasses: [] };
-  const testLayout: Layout = {
-    seed: "notch-test", library: "hand", setPieces: [],
-    params: layout.params,
-    slots: [{ col: 0, row: 0, design: "notch", orientation: 0 }, { col: 1, row: 0, design: "plain", orientation: 0 }],
-  };
-  const resolved = resolution(testLayout, lib);
-  assert.equal(resolved.segments["v:6,0"]?.guarantee, "none");
-  assert.equal(resolved.segments["v:6,1"]?.guarantee, "guaranteed");
-  assert.equal(portalViolations(regions(resolved, testLayout.seed)).length, 0);
-
-  const testGrid: WfcGrid = [
-    { x: 0, y: 0, domain: [option("notch")], links: [] },
-    { x: 1, y: 0, domain: [option("plain")], links: [] },
-  ];
-  const reasons: string[] = [];
-  openFaceRule(lib, testGrid, 2, 1, (r) => reasons.push(r))(testGrid, [0, 1]);
-  assert.equal(reasons.some((r) => r.includes("shorter than a hunter")), false);
 });
 
 test("unplaced domains bound any+any guarantees and hints never create an open face", () => {

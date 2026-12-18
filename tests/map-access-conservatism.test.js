@@ -74,7 +74,12 @@ test('region-local hunter checks can reject clear movement through the assembled
   const blockers = built.flatMap(region => region.elements.flatMap(elementShapes));
   const points = portalStands(open.brief).flatMap(stand => stand.points), radius = hunterClearance(40);
   assert.ok(points.length > 1);
-  assert.ok(validatePortalReach({ ...open.brief, blockers: [] }).errors.length);
+  // The ring is one cell (40) wide and a hunter is now about 0.78 cells across (#2004), so a body fits the
+  // ring and the carried one-cell clear margins make the local check pass. The local promise is still
+  // conservative where the region knows no clear neighbours: with only its own cells, every stand that
+  // straddles a portal seam is rejected, though the assembled map admits the same body (below).
+  assert.equal(validatePortalReach({ ...open.brief, blockers: [] }).valid, true, 'with its carried clear margins the ring admits a hunter');
+  assert.ok(validatePortalReach({ ...open.brief, clearCells: [], fillCells: open.brief.cells, blockers: [] }).errors.length);
   for (const point of points) {
     assert.equal(travelClear(ownMask, [], point, point, radius), false, 'even an empty ring rejects whole-body containment');
     assert.ok(travelClear(allMask, blockers, point, point, radius), 'the assembled geometry admits that same body');

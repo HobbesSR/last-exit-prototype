@@ -147,7 +147,9 @@ test('inherited child clear cells cannot become an interior bypass', async () =>
   // This inherited clear strip becomes child-owned, except for the crossing threshold.
   parent.clearCells=cellsOf(1,10).map(p=>({x:9,y:p.y}));
   parent.fillCells=parent.cells.filter(p=>p.x!==9);
-  const terminals=[{x:100,y:40},{x:100,y:260}], wall=rect(0,70,256,20);
+  // The wall runs to the child strip's edge (cell 9, x 288): a cell is now wider than a hunter, so
+  // a shorter wall would leave a retained gap in cell 8 and the bypass would not depend on the child strip.
+  const terminals=[{x:100,y:40},{x:100,y:260}], wall=rect(0,70,288,20);
   const patch={key:'right',type:'open',cells:cellsOf(3,10).map(p=>({x:p.x+9,y:p.y}))};
   const prepare=(offers,policy={})=>prepareDelegation(parent,offers,{...policy,receiving:()=>null});
   const handoff={prepareDelegation:prepare,delegate:()=>{throw new Error('unexpected dispatch');}};

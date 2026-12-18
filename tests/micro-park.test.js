@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { passesSight } from '../shared/obstacle-types.ts';
 import { cellsOf } from './helpers/cells.js';
 import { SIZE, THOROUGH, brief, built, MASKS, SEEDS, DENSE, blockers, kind, boxOf, gapBetween, assertParkPromise, assertClumpSpacing,
@@ -88,8 +89,10 @@ test('thin rectangular park keeps a hunter aisle between opposite sides', () => 
   const input = brief('thin', 7, cells, portals, { density: 1, hedges: 1 });
   const result = buildRegion(input);
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }, THOROUGH).errors, []);
+  // A hunter aisle is the hunter's width plus its margin, in cells (the builders' planning body, #2004).
+  const aisle = 2 * microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.hunter / SIZE;
   for (const element of result.elements) {
     const x = element.x / SIZE, width = element.template.w / SIZE;
-    assert.ok(x >= 2 || 4 - x - width >= 2, `${element.label} leaves an aisle on one side`);
+    assert.ok(x >= aisle || 4 - x - width >= aisle, `${element.label} leaves an aisle on one side`);
   }
 });

@@ -252,6 +252,8 @@ export interface CoverFacilityOptions {
   firstElementAppearance?: ((piece: RegionElement) => ElementAppearance | undefined) | undefined;
   guardAppearance?: ObstacleAppearance | undefined;
   guardElementAppearance?: ((piece: RegionElement) => ElementAppearance | undefined) | undefined;
+  /** Further ground no piece may claim, such as starter tools and their walk from the spawn. */
+  keepClear?: readonly Shape[] | undefined;
 }
 
 /**
@@ -261,7 +263,7 @@ export interface CoverFacilityOptions {
  */
 export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], root?: { x: number; y: number },
   facility?: CoverFacilityOptions): Pick<BuiltRegion, 'elements'> {
-  const discs = sites.map(site => circle(site.x, site.y, site.radius));
+  const discs = [...sites.map(site => circle(site.x, site.y, site.radius)), ...facility?.keepClear ?? []];
   const { region: cover } = sitedCover(brief);
   const canvas = approachCanvas(brief), blockers: Shape[] = [];
   for (const element of cover.elements) {

@@ -7,9 +7,11 @@ import { validatePortalReach } from '../map/micro/portals.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { bounds } from '../shared/shape.ts';
 import { portalMargin } from '../map/micro/hints.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { cellsOf } from './helpers/cells.js';
 import { assertWithinBudget } from './helpers/budget.js';
 
+const { lootRadius } = microMetrics({ cellSize: 40, bodyProfile: 'cell' });
 const brief = (id, seed, cells, portals, extra = {}) => ({ id, seed, type: 'cover', cellSize: 40, cells,
   zones: [{ tier: 2, bonus: 0, cells }], portals, ...extra });
 
@@ -94,7 +96,7 @@ test('cover is deterministic in its seed', () => {
 test('loot sites name a table and stand clear of cover', () => {
   const result = buildRegion(brief('zoned', 3, cellsOf(40, 20), []));
   assert.ok(result.loot.length > 0 && result.loot.every(l => typeof l.table === 'string'), 'loot exists and names its table');
-  assert.ok(result.loot.every(l => blockers(result).every(shape => !shapesOverlap(lootShape(l, 27), shape))), 'no loot under cover');
+  assert.ok(result.loot.every(l => blockers(result).every(shape => !shapesOverlap(lootShape(l, lootRadius), shape))), 'no loot under cover');
   assert.equal(result.manifest.loot, result.loot.length);
   assert.equal(result.manifest.obstacles, result.elements.length);
 });

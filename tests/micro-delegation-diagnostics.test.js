@@ -27,7 +27,7 @@ test('crossing observation preserves output, including when callback mutates its
   assert.ok(events.every(e => e.portal && e.protectedCells.length === 0));
 });
 
-test('observer reports protected footprint, blocked travel, and short runs', () => {
+test('observer reports protected footprint, blocked travel, and a one-cell run', () => {
   const events = [];
   const observe = event => events.push(event);
   const protectedPolicy = policy({ protectedCells: [{ x: 6, y: 1 }] });
@@ -39,7 +39,8 @@ test('observer reports protected footprint, blocked travel, and short runs', () 
   assert.deepEqual(prepareDelegation(parent, [patch], blockedPolicy, observe), prepareDelegation(parent, [patch], blockedPolicy));
   assert.equal(events[0].reason, 'blocked-travel');
   events.length = 0;
+  // A one-cell run is wide enough for the crossing, so it is selected, never reported as short (#2004).
   const small = { key: 'corner', type: 'open', cells: cells(8, 0, 1, 1) };
   assert.deepEqual(prepareDelegation(parent, [small], policy(), observe), prepareDelegation(parent, [small], policy()));
-  assert.ok(events.some(e => e.reason === 'too-short' && e.portal === null));
+  assert.ok(events.every(e => e.reason !== 'too-short') && events.some(e => e.reason === 'selected' && e.run.length === 1));
 });

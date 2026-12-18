@@ -8,7 +8,6 @@
  *   forced-open sides (#883 comment 10802).
  */
 import type { TileOption, WfcAccept, WfcGrid } from "../wfc.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import { orientedDesigns } from "./declared-grid.ts";
 import type { OrientedDesign } from "./declared-grid.ts";
 import { CHAIN_TILE_SIZE } from "./library.ts";
@@ -335,32 +334,20 @@ export function buildSkeleton(
 /**
  * The border cells of design `a` that cross into `b`, its neighbour on `side` (review 707).
  * Cells cross as `edgeConnectsEast` and the proof join them: the same resolved class, or a
- * guaranteed run of at least `MIN_PORTAL_LENGTH` between one pair of classes. Empty when the
- * two designs don't fit.
+ * guaranteed segment between a pair of classes. Empty when the two designs don't fit.
  */
 function edgeCrossingCells(side: Side, a: OrientedDesign, b: OrientedDesign): number[] {
   const fits = side === "E" ? fitsEast(a, b) : side === "W" ? fitsEast(b, a)
     : side === "S" ? fitsSouth(a, b) : fitsSouth(b, a);
   if (!fits) return [];
   const cells = new Set<number>();
-  let run: number[] = [];
-  let lastA: string | undefined, lastB: string | undefined;
   for (let k = 0; k < S; k++) {
     const { mine, theirs, segMine, segTheirs } = BORDER[side](k);
     const segA = a.segments.get(segMine), segB = b.segments.get(segTheirs);
     const cellA = a.cells[mine]!, cellB = b.cells[theirs]!;
     const resA = cellA === "any" ? (segB?.adjacency ?? DEFAULT_RESOLVED_CLASS) : cellA;
     const resB = cellB === "any" ? (segA?.adjacency ?? DEFAULT_RESOLVED_CLASS) : cellB;
-    if (resA === resB) {
-      cells.add(mine);
-      run = []; lastA = lastB = undefined;
-    } else if (guaranteesPassability(segA?.passability, segB?.passability, false)) {
-      if (resA === lastA && resB === lastB) run.push(mine);
-      else { run = [mine]; lastA = resA; lastB = resB; }
-      if (run.length >= MIN_PORTAL_LENGTH) for (const c of run) cells.add(c);
-    } else {
-      run = []; lastA = lastB = undefined;
-    }
+    if (resA === resB || guaranteesPassability(segA?.passability, segB?.passability, false)) cells.add(mine);
   }
   return [...cells];
 }

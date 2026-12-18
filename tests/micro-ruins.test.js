@@ -39,13 +39,20 @@ test('ruins are deterministic and independent of the order of the brief\'s cells
 });
 
 test('a portal route through a shell drops the pane and keeps both jambs', () => {
-  const portals = [0, 8].map(x => ({ id: `p${x}`, x, y: 1, axis: 'v', length: 2 }));
-  const input = brief('field', 1, cellsOf(8, 4), portals, { density: 1, decay: 0 });
+  // A whole-cell strip now passes a hunter, so no strip beside the house is too narrow by width alone. The top
+  // row holds only the house's own three columns: its strip above is a dead end, and the house is flush with
+  // the bottom edge, so the only way between the portals is through the shell (#2004).
+  const cells = cellsOf(9, 4, (x, y) => y > 0 || x >= 2 && x <= 4);
+  const portals = [0, 9].map(x => ({ id: `p${x}`, x, y: 1, axis: 'v', length: 2 }));
+  const input = brief('field', 1, cells, portals, { density: 1, decay: 0 });
   const result = buildRuins(input), shapes = blockers(result);
   assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
-  // The east window faces the west doorway. The strip above the house is too narrow.
+  // The east window faces the west doorway.
   const jambs = shapes.filter(s => s.x === 4.75 * SIZE && s.w === SIZE / 4);
   assert.deepEqual(jambs.map(s => [s.y, s.h]), [[1.25 * SIZE, SIZE / 4], [3.5 * SIZE, SIZE / 4]]);
+  // With one portal there is no route to open, and the pane stands between its jambs.
+  const lone = blockers(buildRuins({ ...input, portals: portals.slice(0, 1) }));
+  assert.equal(lone.filter(s => s.x === 4.75 * SIZE && s.w === SIZE / 4).length, 3);
 });
 
 test('a breached two-room corner keeps its original jambs together until deep decay', () => {
