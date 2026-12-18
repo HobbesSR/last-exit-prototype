@@ -147,10 +147,11 @@ jobs:
           restore-keys: |
             slow-rust-${{ hashFiles('rust/rust-toolchain.toml') }}
       - run: bash tools/ci/rust-toolchain.sh
-      # Up to 35 minutes, capped 5 minutes before the job's 45-minute limit so a slow checkout or
-      # hang still leaves time to report it: at the job's own deadline Forgejo cancels everything,
-      # reporting included. timeout kills the whole process tree, so tee is not left waiting.
-      # Forgejo runs bash with -e, which would exit on the failed pipeline before its status is read.
+      # Up to 35 minutes, capped 5 minutes before the job's 45-minute limit once setup completes,
+      # so a slow checkout that returns or a test hang still leaves time to report it; a setup step
+      # hanging past minute 45 still hits Forgejo's job deadline.
+      # timeout kills the whole process tree, so tee is not left waiting. Forgejo runs bash with -e,
+      # which would exit on the failed pipeline before its status is read.
       - run: |
           deadline=$(( ${SLOW_STARTED_AT:-$(date +%s)} + 40 * 60 ))
           remaining=$(( deadline - $(date +%s) ))

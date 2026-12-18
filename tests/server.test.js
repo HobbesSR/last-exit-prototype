@@ -207,7 +207,7 @@ test('two clients share authority; replay preserves each recorded frame and surv
     const current = await next(a, 'state', 5000, frame => frame.state.phase === 'live');
     const targetTick = current.state.tick + Math.max(10, MAX_INPUT_LEAD_TICKS - 6);
     a.send(JSON.stringify({ type: 'input', seq: 1, tick: targetTick, x: 1, hp: 99999, interact: true, moveSlot: { from: 0, to: 5 } }));
-    await next(a, 'state', 5000, frame => frame.state.phase === 'live' && frame.state.tick >= targetTick);
+    const reached = await next(a, 'state', 5000, frame => frame.state.phase === 'live' && frame.state.tick >= targetTick);
     const saved = next(a, 'saved'); a.send(JSON.stringify({ type: 'finish' })); const metadata = (await saved).replay;
     const served = await (await fetch(base + `/api/replays/${room.id}`)).text();
     const replay = readArchive(served);
@@ -215,7 +215,16 @@ test('two clients share authority; replay preserves each recorded frame and surv
     assert.equal(replay.frames[0].state.tick, 0);
     assert.equal(replay.frames.at(-1).state.phase, 'finished');
     const accepted = replay.frames.flatMap(f => f.commands).find(c => c.type === 'command' && c.seq === 1);
-    assert.ok(accepted, `command seq 1 stamped for tick ${targetTick} (from ${current.state.tick}) missing from replay ticks 0..${replay.frames.at(-1)?.state.tick}; recorded commands: ${JSON.stringify(replay.frames.flatMap(f => f.commands).filter(c => c.type === 'command'))}`);
+    if (!accepted) {
+      const margins = received
+        .filter(f => f.tick >= current.state.tick && f.self?.inputMargin !== undefined)
+        .map(f => ({ tick: f.tick, inputMargin: f.self.inputMargin, lastSeq: f.self.lastSeq }));
+      const liveLastSeq = reached.state.self?.lastSeq ?? null;
+      const status = liveLastSeq !== null && liveLastSeq >= 1 ? 'spent live (missing from archive)'
+        : margins.some(m => m.inputMargin < 0) ? 'rejected late (negative inputMargin observed)'
+        : 'acknowledgement unobserved';
+      assert.fail(`command seq 1 stamped for tick ${targetTick} (from ${current.state.tick}, ${status}) missing from replay ticks 0..${replay.frames.at(-1)?.state.tick}; reached tick=${reached.state.tick} lastSeq=${liveLastSeq}; margins=${JSON.stringify(margins)}; recorded commands=${JSON.stringify(replay.frames.flatMap(f => f.commands).filter(c => c.type === 'command'))}`);
+    }
     assert.equal(accepted.input.interact, true, 'spent one-shot input remains intact in the recording');
     assert.deepEqual(accepted.input.moveSlot, [0, 5]);
     assert.equal(Object.hasOwn(accepted.input, 'hp'), false, 'record sanitized input, not injected state');
