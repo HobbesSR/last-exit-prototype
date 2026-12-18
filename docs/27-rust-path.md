@@ -385,7 +385,10 @@ the TypeScript to match a library, because that moves the frozen fixture. Every 
   - **Who calls it.** The test runner's global setup (`tests/helpers/test-lock-setup.mjs`), so every test file
     finds the module; `serveWithBrowser`, for the browser scripts; and `npm run dev`/`dev:lan` before the server
     starts. Anything else that runs a game, such as a physics tool, needs `npm run core:build` once; `initCore`
-    names that command when the module is missing.
+    names that command when the module is missing. A module that is present but older than the Rust source loads
+    without complaint, so such tools rebuild after any Rust change, benchmarks included (`bench:stages` never
+    rebuilds). In #1468 a core built before #1486 silently stopped admitting bodies at 976, which read as a
+    capacity limit main no longer had.
   - **CI.** `tools/ci/rust-toolchain.sh` installs the toolchain `rust/rust-toolchain.toml` names, for `rust.yml`
     and for `ci.yml`'s `verify` and `slow`: every stepping game loads the core, so the slow characterization
     tests build it too.
