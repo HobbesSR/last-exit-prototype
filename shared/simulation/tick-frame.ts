@@ -216,8 +216,9 @@ export class TickFrames {
     const ctx = this.ctx, c = t.changes, tick = t.tick, ground = this.#ground as Game, at = poseMap(c.poses);
     this.#tick = tick;
     for (const { fact } of c.events) {
-      if (fact.kind === 'placed' && fact.source.kind === 'container' && fact.placed.kind === 'item') {
-        const fromCommon = this.s.map.containers?.[fact.source.id]?.table === 'common';
+      if (fact.kind === 'placed' && fact.placed.kind === 'item') {
+        const fromCommon = fact.source.kind === 'container'
+          && this.s.map.containers?.[fact.source.id]?.table === 'common';
         const spawned = fromCommon ? undefined : c.items.find(e => e.id === fact.placed.id)?.item.loot;
         const catalogueTierZero = spawned && this.match.setup.tuning.catalogue.some(def => def.tier === 0 && (
           (spawned.kind === 'bandage' && def.kind === 'cure')

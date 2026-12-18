@@ -1029,6 +1029,7 @@ const FIXED_ROLES = Object.freeze({
   'pickup.kind': c => PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
   'pickup.badge.fill': c => c.tier ? 0x192a37 : 0x28473f,
   'pickup.badge.border': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
+  'pickup.lod.inner': c => c.tier?.tier === 0 ? (PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon) : (c.tier ? 0x192a37 : 0x28473f),
   'pickup.outline': () => 0x192a37,
   'pickup.gun.body': () => 0xc5c3a7,
   'pickup.gun.dark': () => 0x596c69,

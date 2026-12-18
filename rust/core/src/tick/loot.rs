@@ -25,7 +25,7 @@ pub fn item_roll(seed: u32, key: &str) -> f64 {
 /// Tier 0..=5 drawn from one 6-slot weight row by `u` (`tierFromWeights`); `None` when no weight is positive.
 fn tier_from_weights(weights: &[f64; 6], u: f64) -> Option<u8> {
     let total = weights.iter().fold(0.0, |sum, w| sum + w);
-    if !(total > 0.0) {
+    if total <= 0.0 || !total.is_finite() {
         return None;
     }
     let mut at = u * total;
@@ -313,9 +313,18 @@ mod tests {
 
     #[test]
     fn quality_walks_the_weights_and_falls_back_to_the_last_positive() {
-        assert_eq!(tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.1), Some(1));
-        assert_eq!(tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.5), Some(3));
-        assert_eq!(tier_from_weights(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.5), Some(0));
+        assert_eq!(
+            tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.1),
+            Some(1)
+        );
+        assert_eq!(
+            tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.5),
+            Some(3)
+        );
+        assert_eq!(
+            tier_from_weights(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.5),
+            Some(0)
+        );
         assert_eq!(tier_from_weights(&[0.0; 6], 0.5), None);
     }
 }

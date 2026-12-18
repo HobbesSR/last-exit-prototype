@@ -284,15 +284,25 @@ test('common tier 0 membership, table isolation, fallback and display rules (#18
   const ammoCanister = rollLoot(catalogue, map, 17, lootSite('ammo-canister', 'starter', ['ammo']));
   assert.equal(ammoCanister?.tier, 0, 'starter ammo falls back to tier 0');
 
-  // Client tier-0 display: pipless dark grey (#505050), lower luminance than tier 1, preserving kind colour at low LOD.
+  // Client tier-0 display: pipless dark grey (#505050), lower luminance than tier 1, and low-LOD markers showing both grey border and kind colour.
   const { COMMON_TIER, itemTier, weaponTier } = await import('../public/weapon-tiers.js');
   const { resolveArtRole, PICKUP_KIND_COLOURS } = await import('../public/appearance.js');
+  const { ART_ASSETS } = await import('../public/art-catalog.js');
   assert.deepEqual(itemTier({ kind: 'bandage', tier: 0 }), COMMON_TIER);
   assert.deepEqual(itemTier({ kind: 'ammo', tier: 0 }), COMMON_TIER);
   assert.deepEqual(weaponTier({ kind: 'weapon', weaponType: 'pistol', quality: 0 }), COMMON_TIER);
-  assert.equal(resolveArtRole('pickup.badge.border', { kind: 'bandage', tier: COMMON_TIER }), 0x505050);
-  assert.equal(resolveArtRole('pickup.kind', { kind: 'bandage', tier: COMMON_TIER }), PICKUP_KIND_COLOURS.bandage);
-  assert.equal(resolveArtRole('pickup.kind', { kind: 'ammo', tier: COMMON_TIER }), PICKUP_KIND_COLOURS.ammo);
+  for (const [asset, kind] of [
+    ['pickup-bandage', 'bandage'],
+    ['pickup-ammo-pistol', 'ammo'],
+    ['pickup-ammo-automatic', 'ammo'],
+    ['pickup-ammo-shotgun', 'ammo'],
+  ]) {
+    const { outer, inner } = ART_ASSETS[asset].lod;
+    assert.equal(resolveArtRole(outer, { kind, tier: COMMON_TIER }), 0x505050, `${asset} low-LOD outer uses tier-0 grey`);
+    assert.equal(resolveArtRole(inner, { kind, tier: COMMON_TIER }), PICKUP_KIND_COLOURS[kind], `${asset} low-LOD inner preserves kind colour`);
+    assert.equal(resolveArtRole(outer, { kind }), PICKUP_KIND_COLOURS[kind], `${asset} untiered low-LOD outer keeps kind colour`);
+    assert.equal(resolveArtRole(inner, { kind }), 0x28473f, `${asset} untiered low-LOD inner keeps badge fill`);
+  }
   assert.notEqual(PICKUP_KIND_COLOURS.bandage, PICKUP_KIND_COLOURS.ammo);
 });
 
@@ -360,6 +370,18 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
     if (plant.loot.some(s => s.kind === 'starred-case')) plantStars++;
     const ruins = buildRuins(brief('ruins', 14, 14, seed, { lootRules: true }));
     if (ruins.loot.some(s => s.kind === 'starred-case')) ruinsStars++;
+    // Every loose and container site in ruins must lie inside a surviving built room footprint.
+    const survivingRooms = new Map();
+    for (const el of ruins.elements) {
+      if (!el.label.startsWith('ruins-house-')) continue;
+      const key = `${el.x},${el.y},${el.template.w},${el.template.h}`;
+      survivingRooms.set(key, { x: el.x, y: el.y, w: el.template.w, h: el.template.h });
+    }
+    const roomBoxes = [...survivingRooms.values()];
+    for (const site of ruins.loot) {
+      assert.ok(roomBoxes.some(b => site.x >= b.x && site.x <= b.x + b.w && site.y >= b.y && site.y <= b.y + b.h),
+        `ruins seed ${seed} site ${site.id} at (${site.x},${site.y}) lies outside every surviving room`);
+    }
   }
   assert.ok(plantStars > 0 && plantStars < 12, `plant star crates should be occasional, got ${plantStars}/12`);
   assert.ok(ruinsStars > 0 && ruinsStars < 12, `ruins star crates should be occasional, got ${ruinsStars}/12`);
