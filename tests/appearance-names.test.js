@@ -1,14 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { MATERIAL_NAMES, TINT_NAMES, appearanceNameIssues, isAppearanceName } from '../shared/appearance-names.ts';
+import {
+  BUILDING_STYLE_NAMES, MATERIAL_NAMES, ROOF_FINISH_NAMES, TINT_NAMES, appearanceNameIssues, isAppearanceName,
+} from '../shared/appearance-names.ts';
 import { MATERIAL_SWATCH, TINT_SWATCH, resolveSwatch } from '../public/appearance.js';
+import { BUILDING_STYLES, ROOF_FINISHES } from '../public/building-styles.js';
+import { CLASS_STYLES } from '../map/micro/building/styles.ts';
 
 // #1697: one vocabulary for map data, resolved to colour only by public/appearance.js (#1695 A6).
 
 test('the client swatches cover exactly the shared colour names', () => {
   assert.deepEqual(Object.keys(MATERIAL_SWATCH).sort(), [...MATERIAL_NAMES].sort());
   assert.deepEqual(Object.keys(TINT_SWATCH).sort(), [...TINT_NAMES].sort());
+});
+
+test('the style catalog covers exactly the shared style and finish names, and names known paints (#2013)', () => {
+  assert.deepEqual(Object.keys(BUILDING_STYLES).sort(), [...BUILDING_STYLE_NAMES].sort());
+  assert.deepEqual(Object.keys(ROOF_FINISHES).sort(), [...ROOF_FINISH_NAMES].sort());
+  for (const [name, { finish, ...paints }] of Object.entries(BUILDING_STYLES)) {
+    assert.ok(isAppearanceName('finish', finish), `${name} finish ${finish}`);
+    assert.deepEqual(appearanceNameIssues(paints, name), [], name);
+  }
+  const offered = new Set(Object.values(CLASS_STYLES).flat());
+  assert.deepEqual([...BUILDING_STYLE_NAMES].filter(name => !offered.has(name)), [], 'every style is offered to some class');
 });
 
 test('names are checked by kind; a raw number is reported as a legacy colour and still resolves', () => {

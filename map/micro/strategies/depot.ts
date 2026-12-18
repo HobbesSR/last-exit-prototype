@@ -5,7 +5,7 @@ import {
   boxesAgainstHints, hintedCells, type SitingCanvas, expectPlaced, placedElements, type Placed,
   type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, areaBarrelCount,
   infillCrates as placeInfillCrates, placeExplosiveBarrels, portalEntranceBlocks, portalStands,
-  hunterBlockFits, floodHunterYard,
+  hunterBlockFits, floodHunterYard, classAppearance,
 } from '../sdk.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -129,7 +129,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     if (brief.portals.length && !yard.has(key(x - AISLE, y - AISLE))) continue;
     const label = `depot-warehouse-${warehouses + 1}`;
     const seed = Math.floor(draw(brief.seed, u, v, CHANNEL.design) * 2 ** 31);
-    const built = expectPlaced(WAREHOUSE.build({ w: alongX ? room : across, h: alongX ? across : room, alongX, seed, appearance: DEPOT_WAREHOUSE_APPEARANCE, shelfAppearance: { material: 'oxidizedMetal' } }, size));
+    const built = expectPlaced(WAREHOUSE.build({ w: alongX ? room : across, h: alongX ? across : room, alongX, seed, appearance: classAppearance(brief, 'warehouse', DEPOT_WAREHOUSE_APPEARANCE, seed), shelfAppearance: { material: 'oxidizedMetal' } }, size));
     const { design, allocation, realization, rejected } = built.details;
     warehouses++;
     sitedWarehouses.push({ label, origin: { x: x * size, y: y * size }, cellSize: size, design, allocation, realization, ...rejected.length ? { rejected } : {} });

@@ -4,6 +4,7 @@ import { JUNKYARD_OFFICE_APPEARANCE } from '../building/presets.ts';
 import {
   capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements,
   rng, hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
+  classAppearance,
 } from '../sdk.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { SCRAP_CRANE } from '../placeables/scrap-crane.ts';
@@ -34,7 +35,7 @@ export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: C
   const seed = Math.floor(rng(brief.seed, `${brief.id}:yard-office-plan`).next() * 2 ** 31);
   const office = (door: Side) => expectPlaced(HOUSE.build({
     w: 4, h: 3, door, spaces: 1, seed,
-    appearance: JUNKYARD_OFFICE_APPEARANCE,
+    appearance: classAppearance(brief, 'office', JUNKYARD_OFFICE_APPEARANCE),
   }, size));
   const blockers = yard.elements.flatMap(e => elementShapes(e));
   const plans = new Map<Side, ReturnType<typeof office>>();

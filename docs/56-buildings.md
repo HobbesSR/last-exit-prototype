@@ -216,6 +216,37 @@ without changing authoritative geometry, navigation, or simulation RNG:
   each a building design realized through the pipeline rather than hand-placed parts
   (see below).
 
+The presets above live in `map/micro/building/presets.ts`.
+
+### Shared building styles
+
+Content experiment, off by default (#2013 stage 2, batch #1986). The brief parameter
+`buildingStyles: true` (`npm run dev:preview`, [22.3](22.3-server.md#region-playtests)) gives
+buildings shared styles in place of their presets' paints, following
+[11.2.3](11.2.3-buildings-and-roofs.md#share-roof-styles-across-buildings). A style is named by
+how it looks: its roof finish, roof paint, rim, walls, floor, trim and sign colours. It may serve
+several classes. Each class draws from a short list (`CLASS_STYLES` in `building/styles.ts`):
+
+| Buildings | Styles |
+| --- | --- |
+| Storefronts (`hut`, and `block` lots) | teal-shopfront, coral-stucco, cream-concrete, violet-brick, sign-red-stucco |
+| Compound rooms | violet-brick, coral-stucco, cream-concrete |
+| Hall bays | teal-shopfront, coral-stucco, cream-concrete, slate-works |
+| Depot warehouses | teal-shopfront, slate-works, advert-blue-metal |
+| Checkpoint post, Junkyard office | advert-blue-metal |
+| Plant shed | slate-works |
+| Landmarks | motel-turquoise (gas station), bare-concrete (parking), sign-red-stucco (restaurant) |
+
+The descriptor names the style and a wear level (`weathered`, `damaged`, or none for intact) and
+keeps the placement of its sign and neglect marks. `public/building-styles.js` resolves it
+([29.4.2](29.4.2-appearance-and-lighting.md)). Wear is an overlay: the neglect marks and the
+client's wear shading apply to any style, and a building no longer changes paint or construction
+as it wears. The wear roll, sign placement and neglect scatter draw exactly as with the switch
+off, so geometry is unchanged. The style is drawn on its own stream from the same seed as the wear
+roll, so a compound's rooms and a hall's bays share one style. A style without a sign draws none
+where the builder placed one. Freight container lids and the shipyard's container roofs keep
+their container paint.
+
 ## Landmarks
 
 `landmark-site` (20.8) builds three block-scale landmarks whose former use reads

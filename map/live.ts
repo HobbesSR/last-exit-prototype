@@ -74,9 +74,10 @@ export function generateLiveMap(
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   searchableTrunks = false,
   lootRules = false,
+  buildingStyles = false,
 ): GameMap {
   const params = liveChainParams(content, size);
-  const library = searchableTrunks || lootRules ? structuredClone(bundledLibrary(params)) : undefined;
+  const library = searchableTrunks || lootRules || buildingStyles ? structuredClone(bundledLibrary(params)) : undefined;
   if (searchableTrunks) {
     const yard = library?.cellClasses.junkyard;
     if (yard) yard.params = { ...yard.params, searchableTrunks: true };
@@ -88,9 +89,13 @@ export function generateLiveMap(
       }
     }
   }
+  // Shared building styles (#2013 stage 2): every class may hold buildings, directly or by delegation.
+  if (buildingStyles && library) {
+    for (const cls of Object.values(library.cellClasses)) cls.params = { ...cls.params, buildingStyles: true };
+  }
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
-  const suffix = `${searchableTrunks ? '-trunks' : ''}${lootRules ? '-loot-rules' : ''}`;
+  const suffix = `${searchableTrunks ? '-trunks' : ''}${lootRules ? '-loot-rules' : ''}${buildingStyles ? '-styles' : ''}`;
   if (suffix) map.generator = LIVE_MAP_VERSION + suffix;
   return map;
 }

@@ -7,6 +7,7 @@ import {
   type RegionElement, type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics,
   createBuilderCanvas, executeDelegation, flattenDelegationResult, type ExecutionContext,
   type ExecutionOptions, type ExecutionRegistry, builtRegion, areaLootCount, placeExplicitLoot,
+  classStyles,
 } from '../sdk.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
@@ -237,7 +238,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const gatedBits = SIDES.reduce((bits, side, i) => bits | (gated.has(side) ? 1 << i : 0), 0);
   const ringAppSeed = Math.floor(rng(brief.seed, `${brief.id}:compound-appearance`).next() * 2 ** 31);
   const tierRoll = rng(ringAppSeed, 'compound-tier').next();
-  const ringAppearance = createCompoundAppearance({ roll: tierRoll, w: W * size, h: H * size });
+  const ringAppearance = createCompoundAppearance({ roll: tierRoll, w: W * size, h: H * size, styles: classStyles(brief, 'compound') });
   const ring = expectPlaced(COMPOUND_RING.build({ w: W, h: H, gates: gatedBits, seed: brief.seed, appearance: ringAppearance }, size));
   const { design, allocation, realization, rooms, passages } = ring.details;
   // The placeable gives local roof-group suffixes; the builder scopes them to this region.
@@ -255,6 +256,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
           roll: tierRoll,
           w: element.template.w,
           h: element.template.h,
+          styles: classStyles(brief, 'compound'),
         }),
       };
     }

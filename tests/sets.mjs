@@ -87,7 +87,7 @@ export const SETS = {
   },
   micro: {
     about: 'region builders and their machinery and the micro labs; select one type with micro:<type> (also npm run test:micro)',
-    fast: ['micro-*', 'element', 'region-examples', 'appearance-descriptor'],
+    fast: ['micro-*', 'element', 'region-examples', 'appearance-descriptor', 'building-styles'],
     slow: ['micro-*'],
     browser: ['micro-lab', 'region-explorer', 'decomposition-lab', 'generation-demo'],
     sources: ['map/micro/**', 'map/kernel/**', 'shared/config/**', 'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],

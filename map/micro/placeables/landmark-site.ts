@@ -7,7 +7,7 @@ import type { BuildingRealization } from '../building/realize.ts';
 import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Cell } from '../../kernel/cell.ts';
 import type { Placeable, PlacedElement } from './placeable.ts';
-import { GAS_STATION_APPEARANCE, COLLAPSED_PARKING_APPEARANCE, RUINED_RESTAURANT_APPEARANCE } from '../building/presets.ts';
+import { LANDMARK_APPEARANCE } from '../building/presets.ts';
 
 /*
  * `landmark-site`: a block-scale landmark built as a building design, allocated and realized
@@ -25,12 +25,6 @@ const BODY = 2;
 
 export const LANDMARK_KINDS = ['gas-station', 'collapsed-parking', 'ruined-restaurant'] as const;
 export type LandmarkKind = (typeof LANDMARK_KINDS)[number];
-
-const APPEARANCE: Readonly<Record<LandmarkKind, BuildingAppearance>> = Object.freeze({
-  'gas-station': GAS_STATION_APPEARANCE,
-  'collapsed-parking': COLLAPSED_PARKING_APPEARANCE,
-  'ruined-restaurant': RUINED_RESTAURANT_APPEARANCE,
-});
 
 const box = (x: number, y: number, w: number, h: number): Cell[] =>
   Array.from({ length: w * h }, (_, i) => ({ x: x + (i % w), y: y + Math.floor(i / w) }));
@@ -198,7 +192,7 @@ export const LANDMARK_SITE = Object.freeze<Placeable<LandmarkSiteParams, Landmar
       roofed: design.spaces.map(space => space.id),
       exteriorOrder: ['N', 'E', 'S', 'W'],
       corners: 'horizontal',
-      appearance: appearance ?? APPEARANCE[kind],
+      appearance: appearance ?? LANDMARK_APPEARANCE[kind],
     });
     if (!realization.template || realization.issues.length) throw new Error(`${kind} cannot be realized: ${realization.issues.join(' ')}`);
     // A fixed design that loses an asked opening is a defect, not a new fallback.

@@ -7,7 +7,7 @@ import {
   rankParcelFits, type ParcelFit, type PatchOffer, delegateYardCandidates, yardDiagnostics,
   yardExtentBoxes, type YardDiagnostics, type BuilderCanvas, createBuilderCanvas, executeDelegation,
   flattenDelegationResult, type ExecutionContext, type ExecutionOptions, type ExecutionRegistry,
-  builtRegion, placeExplicitLoot,
+  builtRegion, placeExplicitLoot, classStyles,
 } from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
 import { HOUSE } from '../placeables/house.ts';
@@ -157,6 +157,7 @@ function planHouses(brief: RegionBrief, limit: number, observe?: BuildingObserve
             w: w * size,
             h: h * size,
             door: side,
+            styles: classStyles(brief, 'storefront'),
           });
           houses.set(key, houseFor(w, h, side, spaces, size, seed, ungated, app) ?? null);
         }
@@ -173,6 +174,7 @@ function planHouses(brief: RegionBrief, limit: number, observe?: BuildingObserve
           w: w * size,
           h: h * size,
           door: side,
+          styles: classStyles(brief, 'storefront'),
         });
         return houseFor(w, h, side, 1, size, seed, ungated, app);
       }, sites, canvas);

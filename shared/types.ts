@@ -10,7 +10,7 @@
 
 import type { RoleGeometry } from './config/body.ts';
 import type { ReachRules, RespawnRules } from './config/reach.ts';
-import type { ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
+import type { BuildingStyleName, ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
 
 declare const brand: unique symbol;
 type Brand<T, B extends string> = T & { readonly [brand]: B };
@@ -547,6 +547,13 @@ export interface BuildingNeglectAppearance {
 }
 
 export interface BuildingAppearance {
+  /**
+   * A shared building style (#2013), which the client resolves to a roof finish and every paint.
+   * A descriptor naming one carries no colour fields; its sign and neglect carry placement only.
+   */
+  style?: BuildingStyleName | undefined;
+  /** The building's wear level beside its style; absent is intact (#2013). */
+  wear?: WearName | undefined;
   floorMaterial?: ColourName | undefined;
   wallMaterial?: ColourName | undefined;
   roofPaint?: ColourName | undefined;

@@ -3,7 +3,7 @@ import {
   largestRectangle, connectedBays, expectPlaced, unfilledRegion, liveCord, portalApproaches, draw,
   rng, createAccessMask, createFillMask, elementShapes, perimeterWalls,
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates,
+  builtRegion, areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates, classStyles,
 } from '../sdk.ts';
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
@@ -133,7 +133,7 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
       const parts = placed.filter((p, i) => p.bay === index && kept[i]).map(p => p.part);
       if (!parts.length && !roofed) return [];
       const baySeed = Math.floor(rng(brief.seed, `${brief.id}:hall-bay:${index}`).next() * 2 ** 31);
-      const building = createHallAppearance({ seed: baySeed, roll: hallTierRoll, w: wing.w * size, h: wing.h * size });
+      const building = createHallAppearance({ seed: baySeed, roll: hallTierRoll, w: wing.w * size, h: wing.h * size, styles: classStyles(brief, 'hall') });
       return [{ label: index ? `hall-wing-${index}` : 'hall', x: wing.x * size, y: wing.y * size,
         template: { w: wing.w * size, h: wing.h * size, ...(roofed ? { encloses: true } : {}), parts, appearance: { building } } }];
     });

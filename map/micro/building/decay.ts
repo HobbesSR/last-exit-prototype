@@ -1,6 +1,8 @@
 import type { BuildingAppearance, BuildingNeglectAppearance, BuildingRoofSignAppearance } from '../../../shared/types.ts';
 import type { Side } from '../port-terms.ts';
 import { rng } from '../random.ts';
+import type { BuildingStyleName } from '../../../shared/appearance-names.ts';
+import { pickStyle, styledAppearance } from './styles.ts';
 
 export interface TieredAppearanceOptions {
   roll?: number | undefined;
@@ -8,6 +10,8 @@ export interface TieredAppearanceOptions {
   w?: number | undefined;
   h?: number | undefined;
   door?: Side | undefined;
+  /** Shared styles to draw from in place of the presets' paints (#2013 stage 2); off when absent. */
+  styles?: readonly BuildingStyleName[] | undefined;
 }
 
 export interface TieredAppearanceConfig {
@@ -82,16 +86,21 @@ export function createTieredBuildingAppearance(
   const tierIndex = roll < thresholds[0] ? 0 : roll < thresholds[1] ? 1 : 2;
   const tier = tierIndex === 0 ? 'intact' : tierIndex === 1 ? 'weathered' : 'damaged';
   const base = config.presets[tierIndex];
+  // Styles are drawn from the roll, so pieces sharing it share a style; geometry is unchanged.
+  const styles = options.styles;
+  const finish = (appearance: BuildingAppearance): BuildingAppearance => styles?.length
+    ? styledAppearance(appearance, pickStyle(styles, Math.floor(roll * 2 ** 31), channel), tier === 'intact' ? undefined : tier)
+    : appearance;
 
   if (tier === 'intact') {
-    return {
+    return finish({
       floorMaterial: base.floorMaterial,
       wallMaterial: base.wallMaterial,
       roofPaint: base.roofPaint,
       roofRim: base.roofRim,
       interiorTrim: base.interiorTrim,
       ...(base.roofSign ? { roofSign: placeFrontageSign(base.roofSign, bw, bh, door, subRng) } : {}),
-    };
+    });
   }
 
   // Weathered / Damaged: scale and jitter neglect marks strictly within footprint bounds:
@@ -169,7 +178,7 @@ export function createTieredBuildingAppearance(
 
   const signScale = tier === 'damaged' ? config.damagedSignScale : undefined;
 
-  return {
+  return finish({
     floorMaterial: base.floorMaterial,
     wallMaterial: base.wallMaterial,
     roofPaint: base.roofPaint,
@@ -177,5 +186,5 @@ export function createTieredBuildingAppearance(
     interiorTrim: base.interiorTrim,
     ...(base.roofSign ? { roofSign: placeFrontageSign(base.roofSign, bw, bh, door, subRng, signScale) } : {}),
     ...(Object.keys(neglect).length > 0 ? { neglect } : {}),
-  };
+  });
 }
