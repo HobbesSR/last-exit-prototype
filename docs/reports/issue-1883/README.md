@@ -1,5 +1,21 @@
 # Roof fittings review · #1883
 
+## Two finishes on one block · #2007
+
+Run `node tools/shadow-capture.mjs --ref c779f24e --roof-review --allow-dirty --palettes signature --out test-results/1883-styles`.
+The matched scene uses the depot and hut teal/coral pairing beside the
+departure and open district slate/coral pairing. The plain annex uses broad
+panels (48 units) and the recessed depot uses folded metal (24 units).
+In unlit swatch measurements the slate rim moves from 1.28:1 to 2.71:1
+against the field. Teal stays at 2.09:1. See 29.4.2 for the resolver.
+
+Both runs recorded 12 nonempty overhead tiles on cover and 12 on restyle.
+Moving through the fade took 16 depot alpha updates and zero tile redraws
+in each run. Review the light annex edge at half scale, the panel spacing,
+and whether the sign has enough room over the wear. The scene uses staged
+district finishes and a stepped fade. The generated block study below
+documents the earlier vent distribution.
+
 Matched production renderer captures use the generated seed 4217 trial map from
 `tools/region-geometry-integrated.mjs`, SHA-256
 `159b84c63b1e651a6107c9ffc8ed27c2b2437978c01ae760163616c4fcfbc9b6`.

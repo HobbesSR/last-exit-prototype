@@ -644,6 +644,21 @@ test('roof vent spacing thins eligible roofs by stable id', t => {
   assert.equal(count('building-103'), 1, 'roof alone');
 });
 
+test('roof signs reserve six units before a vent can be drawn', t => {
+  setVentSpacing(t, 1);
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  // Both vents start at y + 70. The signs end at y + 65 and y + 64.
+  const buildings = [45, 44].map((dy, index) => ({
+    id: `building-${index}`, x: 100 + index * 200, y: 100, w: 160, h: 120,
+    appearance: { roofSign: { dx: 60, dy, w: 80, h: 20 } },
+  }));
+  const { map } = arena({ cols: 12, rows: 6, buildings });
+  recordStatic(cache, map, { ink: themeColors('signature'), art: fullCatalog }, new Map(), () => {});
+  const count = key => new Set([...cache.overheadByCell.values()].flatMap(cell => cell.get(key) || [])).size;
+  assert.equal(count('roof:building-0'), 2, 'five units leaves just the roof and sign');
+  assert.equal(count('roof:building-1'), 3, 'six units also fits the vent');
+});
+
 test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders trims exposed edges only, primary roof gets marks, no shadow cast', t => {
   setVentSpacing(t, 1);
   const skin = readPolygonSkin(asset('roof'));

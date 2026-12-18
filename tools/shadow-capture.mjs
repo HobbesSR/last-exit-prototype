@@ -203,8 +203,9 @@ function scene() {
   const roofs = [{ id: 'depot-roof', buildingId: 'depot', groupId: 'depot', bounds: { x: 900, y: 120, w: 320, h: 160 }, origin: { x: 900, y: 120 }, cellSize: 40, cells }];
   if (roofReview) {
     wing('annex', 1220, 220, 160, 100, { s: [1260, 1320] });
-    buildings.at(-1).appearance = { roofPaint: 'fadedViolet' };
-    buildings.find(b => b.id === 'depot').appearance.roofPaint = 'storefrontTeal';
+    buildings.at(-1).appearance = { roofPaint: 'slateShadow', roofRim: 'weatheredCoral' };
+    Object.assign(buildings.find(b => b.id === 'depot').appearance,
+      { roofPaint: 'storefrontTeal', roofRim: 'weatheredCoral' });
     // Keep the annex plain to exercise a partial shared side against a declared roof.
   }
   // The charger's ground pad (#1698 Point pilot), beside the loot case.
