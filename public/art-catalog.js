@@ -244,6 +244,9 @@ export function compileCatalog(textOf, assets = ART_ASSETS) {
   return out;
 }
 
+// Only the drawn profile grows. Inventory and low-zoom markers use the SVG footprint.
+export const GROUND_WEAPON = Object.freeze({ size: 36, pipY: 19 });
+
 // Transit platform colors shared by arena art and its compact map marker.
 export const TRANSIT_ART = Object.freeze({ body: 0x274c57, edge: 0x9bd6e6 });
 

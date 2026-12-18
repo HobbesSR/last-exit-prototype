@@ -112,6 +112,13 @@ async function run({ base, browser }) {
       { kind: 'tool', tool: 'dash' },
     ]);
     await capture(page, 'weapon-tool-inventory', { zoom: 1.12 });
+    const tiers = ['pistol', 'smg', 'shotgun', 'rifle'].flatMap((weaponType, row) =>
+      Array.from({ length: 5 }, (_, col) => ({
+        kind: 'weapon', weaponType, quality: col + 1, id: row * 5 + col + 1,
+        x: 415 + col * 74, y: 185 + row * 60,
+      })));
+    await page.evaluate(items => { window.pickups.state.items = items; }, tiers);
+    for (const zoom of [1.12, 0.49]) await capture(page, `weapon-tiers-${zoom}`, { zoom });
     const kinds = [
       {kind:'weapon',weaponType:'pistol',quality:1}, {kind:'weapon',weaponType:'rifle',quality:3},
       {kind:'cell',charge:2,capacity:3}, {kind:'med'}

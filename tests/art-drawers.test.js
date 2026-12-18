@@ -986,19 +986,30 @@ test('the tracked base casts one shadow and its raised boom fades over the aisle
   }
 });
 
-test('known weapon pickups omit the badge while other pickups and unknown weapons keep it', () => {
+test('known weapons enlarge and carry tier across the body until marker zoom', async () => {
+  const { resolveArtRole } = await import('../public/appearance.js');
   const items = ['pistol', 'smg', 'rifle', 'shotgun', 'future'].map((weaponType, id) =>
-    ({ id, kind: 'weapon', weaponType, x: 0, y: 0 }));
+    ({ id, kind: 'weapon', weaponType, quality: id + 1, x: 0, y: 0 }));
   items.push({ id: 5, kind: 'cell', x: 0, y: 0 });
   for (const zoom of [1.12, 0.3, 0.16]) {
-    const options = [];
-    const images = { begin() {}, draw(...args) { options.push(args[8]); }, end() {} };
+    const draws = [];
+    const images = {
+      begin() {}, end() {},
+      draw(binding, w, h, x, y, angle, context, shadow, options) {
+        draws.push({ w, h, under: options.under });
+        if (context.tier) assert.equal(resolveArtRole('pickup.gun.body', context), context.tier.rgb);
+      },
+    };
     const { g } = recorder();
     drawItems(g, images, items, new Map(), {
       zoom, lowLod: zoom < 0.2, medLod: zoom < 0.5, nearView: () => true, lit: () => true,
     }, null, {});
-    assert.equal(options.length, 6);
-    for (const option of options.slice(0, 4)) assert.equal(option.under, undefined);
-    for (const option of options.slice(4)) assert.equal(Boolean(option.under), zoom >= 0.2);
+    assert.equal(draws.length, 6);
+    const size = zoom >= 0.2 ? 36 : null;
+    for (const draw of draws.slice(0, 4)) assert.deepEqual(draw, { w: size, h: size, under: undefined });
+    for (const draw of draws.slice(4)) {
+      assert.equal(draw.w, null);
+      assert.equal(Boolean(draw.under), zoom >= 0.2);
+    }
   }
 });
