@@ -40,7 +40,7 @@ test('roof outlines resolve the roof cell size in world units before the drawing
       20, (part, rings) => { if (part === 'roofs') cells.push(...rings); });
     return [cells[0][0].x, cells[0][1].x];
   };
-  assert.deepEqual(roofCell(undefined), [2, 4], 'default 40-unit roof cell x=40..80 on a 20-unit grid');
+  assert.deepEqual(roofCell(undefined), [2.4, 4.8], 'default 48-unit roof cell x=48..96 on a 20-unit grid');
   assert.deepEqual(roofCell(20), [1, 2], 'a stated 20-unit roof cell x=20..40');
 });
 

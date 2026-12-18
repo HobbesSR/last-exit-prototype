@@ -1,3 +1,4 @@
+import { SCALE } from '../config/scale.ts';
 import { gateShape } from '../gate-index.ts';
 import { voidBoxes } from '../playable-area.ts';
 import { convex, shapeOf } from '../shape.ts';
@@ -12,7 +13,7 @@ import type { BodyDefinition } from '../physics/types.ts';
 export const MAX_PHYSICS_EXTENT = 2 ** 18;
 const MAX_BODIES = 100000;
 const MAX_VERTICES = 64;
-const WALL = 40;
+const WALL = SCALE.wallThickness;
 
 const valid = (n: number): boolean => Number.isFinite(n);
 const positive = (n: number): boolean => valid(n) && n > 0;

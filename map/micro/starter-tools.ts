@@ -26,8 +26,6 @@ const WIDE_DIRECTIONS: readonly (readonly [number, number])[] = [
   [-1, 0], [-C, -N], [-S, -S], [-N, -C], [0, -1], [N, -C], [S, -S], [C, -N],
 ];
 const RING_STEP = 36;
-/** A ground pickup's clearance, as the game places one (`createGenerationContext`'s `place`). */
-const PICKUP_CLEARANCE = 24;
 /** Distance kept from every other guarantee site and from each other, as the game spaces pickups. */
 const SPACING = 55;
 
@@ -60,7 +58,7 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
   const reserved: Vec2[] = [...(options.coreElements ?? [])];
   const sites: CoreElementSite[] = [];
   // The walk from the spawn is swept at the match's contestant combat radius (#1982).
-  const walker = microMetrics({ cellSize: brief.cellSize, bodies: brief.bodies }).body.contestant;
+  const { body: { contestant: walker }, lootRadius } = microMetrics({ cellSize: brief.cellSize, bodies: brief.bodies });
   // The live assembler's arc first, so a spawn with room around it keeps the tools where they were;
   // then wider rings in finer steps, for a spawn the arc mostly leaves outside the region, as at a corner.
   const reach = hypot(mask.bounds.w, mask.bounds.h);
@@ -74,7 +72,7 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
     // Whole world units, so engines that differ in the last bit of a product agree (round-trig-in-builders).
     const point = { x: Math.round(spawn.x + dx * radius), y: Math.round(spawn.y + dy * radius) };
     if (reserved.some(site => hypot(site.x - point.x, site.y - point.y) < SPACING)) continue;
-    const body = circle(point.x, point.y, PICKUP_CLEARANCE);
+    const body = circle(point.x, point.y, lootRadius);
     if (!mask.contains(body) || blockers.some(blocker => shapesOverlap(body, blocker))) continue;
     if (!travelClear(mask, blockers, spawn, point, walker)) continue;
     sites.push({ kind: 'starter-tool', ...point });

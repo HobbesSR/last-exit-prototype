@@ -1,3 +1,4 @@
+import { ROOF_CELL_SIZE } from '../../shared/map/element.ts';
 import { bounds, circle, rect } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
 import { createAddressedArea } from './addressed.ts';
@@ -34,7 +35,7 @@ export function assemblyFootprints(assembly: CanvasAssembly): Shape[] {
     ...elementReserves(e),
     ...e.template.parts.flatMap(p => p.part === 'spot' ? [circle(e.x + p.x, e.y + p.y, 1)] : []),
     ...(e.template.roofs ?? []).flatMap(roof => {
-      const size = roof.cellSize ?? 40;
+      const size = roof.cellSize ?? ROOF_CELL_SIZE;
       return roof.cells.map(c => rect(e.x + (roof.origin?.x ?? 0) + c.x * size,
         e.y + (roof.origin?.y ?? 0) + c.y * size, size, size));
     }),
@@ -79,7 +80,7 @@ export function createBuilderCanvas(brief: RegionBrief, protectedShapes: readonl
       const spots = next.elements.flatMap(e => e.template.parts.flatMap(p => p.part === 'spot'
         ? [circle(e.x + p.x, e.y + p.y, 1)] : []));
       const roofs = next.elements.flatMap(e => (e.template.roofs ?? []).flatMap(roof => {
-        const size = roof.cellSize ?? 40;
+        const size = roof.cellSize ?? ROOF_CELL_SIZE;
         return roof.cells.map(c => rect(e.x + (roof.origin?.x ?? 0) + c.x * size,
           e.y + (roof.origin?.y ?? 0) + c.y * size, size, size));
       }));

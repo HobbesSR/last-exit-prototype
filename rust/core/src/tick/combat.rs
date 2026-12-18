@@ -62,7 +62,6 @@ impl Default for CombatRules {
 }
 
 /// The staged tick's movement, combat, inventory, interaction, hazard and admission rules.
-#[derive(Default)]
 pub struct Combat {
     /// Each role's hurt, hit and clearance sizes, from the match's content (52, #1982).
     pub sizes: ActorSizes,
@@ -76,6 +75,24 @@ pub struct Combat {
     pub items: ItemRules,
     pub interactions: InteractionRules,
     pub hazards: HazardRules,
+    /// The cell size used to place bot goals on the discovery grid.
+    pub discovery_cell_size: f64,
+}
+
+impl Default for Combat {
+    fn default() -> Self {
+        Self {
+            sizes: ActorSizes::default(),
+            reaches: Reaches::default(),
+            respawn: Respawn::default(),
+            movement: Movement::default(),
+            rules: CombatRules::default(),
+            items: ItemRules::default(),
+            interactions: InteractionRules::default(),
+            hazards: HazardRules::default(),
+            discovery_cell_size: 192.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
