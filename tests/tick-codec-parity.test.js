@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
+import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
+import { createGame, disposePhysics } from '../shared/simulation.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
+import { EFFECT_LIFE, PROJECTOR_CAPACITY_RATIO } from '../shared/simulation/rules.ts';
+import * as codec from '../shared/simulation/tick-codec.ts';
+import { createTickMatch } from '../shared/simulation/tick-match.ts';
+import { arena } from './helpers/arena.js';
+
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+/** Evaluate simple integer/float Rust `const` expressions (`+`, `-`, `*`, parentheses, prior consts). */
+function evalConst(expr, env) {
+  const substituted = expr.replace(/\b[A-Z][A-Z0-9_]*\b/g, name => {
+    if (!(name in env)) throw new Error(`unknown Rust const ${name} in "${expr}"`);
+    return String(env[name]);
+  });
+  if (!/^[\d.\s+\-*()]+$/.test(substituted)) throw new Error(`unsupported Rust const expr: ${expr}`);
+  return Function(`"use strict"; return (${substituted});`)();
+}
+
+function parseRustConsts(source, pattern, seed = {}) {
+  const values = { ...seed };
+  for (const match of source.matchAll(pattern)) {
+    values[match[1]] = evalConst(match[2].trim(), values);
+  }
+  return values;
+}
+
+test('TS and Rust tick-codec layout constants and ADAPTER_VERSION stay in sync', () => {
+  const libSource = read('rust/core/src/lib.rs');
+  const versionMatch = libSource.match(/pub const ADAPTER_VERSION:\s*u32\s*=\s*(\d+)\s*;/);
+  assert.ok(versionMatch, 'ADAPTER_VERSION not found in rust/core/src/lib.rs');
+  assert.equal(CORE_ADAPTER_VERSION, Number(versionMatch[1]));
+
+  const inventorySource = read('rust/core/src/tick/inventory.rs');
+  const inventoryConsts = parseRustConsts(inventorySource, /pub const (SLOT_COUNT):\s*usize\s*=\s*([^;]+);/g);
+  assert.ok('SLOT_COUNT' in inventoryConsts, 'SLOT_COUNT not found in rust/core/src/tick/inventory.rs');
+
+  const codecSource = read('rust/core/src/tick/codec.rs');
+  const rustConsts = parseRustConsts(
+    codecSource,
+    /pub const ([A-Z][A-Z0-9_]*):\s*usize\s*=\s*([^;]+);/g,
+    { SLOT_COUNT: inventoryConsts.SLOT_COUNT },
+  );
+
+  // Every Rust layout constant (`inventory.rs` SLOT_COUNT + `codec.rs` pub const usize) and every
+  // numeric export of `tick-codec.ts` must match in both directions.
+  const tsConsts = Object.fromEntries(
+    Object.entries(codec).filter(([, val]) => typeof val === 'number'),
+  );
+  assert.deepEqual(
+    Object.keys(tsConsts).sort(),
+    Object.keys(rustConsts).sort(),
+    'TS and Rust tick-codec layout constant sets drifted',
+  );
+  for (const [name, rustValue] of Object.entries(rustConsts)) {
+    assert.equal(tsConsts[name], rustValue, `layout constant ${name} drifted: TS=${tsConsts[name]}, Rust=${rustValue}`);
+  }
+});
+
+test('shared simulation constants match their Rust core counterparts', () => {
+  const projectorSource = read('rust/core/src/tick/projector.rs');
+  const projectorConsts = parseRustConsts(projectorSource, /const ([A-Z][A-Z0-9_]*):\s*f64\s*=\s*([^;]+);/g);
+  assert.equal(PROJECTOR_CAPACITY_RATIO, projectorConsts.CAPACITY_RATIO);
+
+  const presentationSource = read('rust/core/src/tick/presentation.rs');
+  const presentationConsts = parseRustConsts(presentationSource, /const ([A-Z][A-Z0-9_]*):\s*Tick\s*=\s*([^;]+);/g);
+  assert.equal(EFFECT_LIFE, presentationConsts.EFFECT_LIFE);
+
+  const stateSource = read('rust/core/src/tick/state.rs');
+  const stateConsts = parseRustConsts(stateSource, /const (FROM_MARKER):\s*f64\s*=\s*([^;]+);/g);
+  assert.equal(TRUNK_SPILL_OFFSET - TRUNK_MARKER_OFFSET, stateConsts.FROM_MARKER);
+
+  for (const file of ['rust/core/src/tick/placement.rs', 'rust/core/src/tick/admission.rs']) {
+    const src = read(file);
+    const consts = parseRustConsts(src, /const (LOOT_RADIUS):\s*f64\s*=\s*([^;]+);/g);
+    assert.equal(TRUNK_LOOT_RADIUS, consts.LOOT_RADIUS, `LOOT_RADIUS drifted in ${file}`);
+  }
+});
+
+test('decodeBotTraces round-trips live WASM bot traces and validates header width, u64 routeGen, and tags', async () => {
+  const { map } = arena({
+    cols: 6, rows: 4, seed: 11,
+    spawns: [{ x: 150, y: 300 }],
+    hunterSpawns: [{ x: 1000, y: 300 }],
+  });
+  const content = structuredClone(defaultContent());
+  content.roster = { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'striker' }] };
+  const s = await createGame(11, map, content);
+  let match;
+  try {
+    match = await createTickMatch(s);
+    match.step([]);
+    const traces = match.botTraces();
+    assert.ok(traces.length > 0, 'expected at least one bot trace after stepping');
+    for (const trace of traces) {
+      assert.ok(Number.isFinite(trace.pos.x) && Number.isFinite(trace.pos.y));
+      assert.ok(Number.isInteger(trace.routeGen) && trace.routeGen >= 0);
+      assert.equal(typeof trace.goalKind, 'string');
+      assert.equal(typeof trace.routeStatus, 'string');
+    }
+  } finally {
+    match?.dispose();
+    disposePhysics(s);
+  }
+
+  // A valid 20-word trace with a >2^32 u64 routeGen decodes cleanly.
+  const largeGen = 2 ** 32 + 7;
+  const validWords = [
+    1, // count
+    0, 1, 100, 200, // actor, tick, pos
+    0, 0, // goalKind='none', goalId
+    10, 20, 30, 40, 50, 60, 70, 80, // target, leg, waypoint, steered
+    largeGen, 0, 0, // routeGen (u64), routeStatus='none', flags
+    1, 0, // movement
+    0, // route point count
+  ];
+  const [decoded] = codec.decodeBotTraces(validWords);
+  assert.equal(decoded.routeGen, largeGen);
+  assert.equal(decoded.goalKind, 'none');
+  assert.equal(decoded.routeStatus, 'none');
+
+  // Truncated 19-word trace is rejected by count(20).
+  assert.throws(() => codec.decodeBotTraces(validWords.slice(0, 20)), /count exceeds the buffer/);
+
+  // Unknown goalKind or routeStatus tags are rejected instead of silently coerced to 'none'.
+  const badGoal = validWords.slice();
+  badGoal[5] = 999;
+  assert.throws(() => codec.decodeBotTraces(badGoal), /unknown tag/);
+
+  const badStatus = validWords.slice();
+  badStatus[16] = 999;
+  assert.throws(() => codec.decodeBotTraces(badStatus), /unknown tag/);
+});

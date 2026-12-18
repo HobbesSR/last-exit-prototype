@@ -4,6 +4,8 @@ use super::{Actor, ActorKind, EquipmentKind, ItemCatalogue, ItemId, Presence, Ti
 
 const CHARGE_TIME: Tick = 20;
 const RECOVERY_DELAY: Tick = 60;
+/// Shield capacity as a share of max health, matching `PROJECTOR_CAPACITY_RATIO` in `shared/simulation/rules.ts`.
+pub const CAPACITY_RATIO: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Projector {
@@ -73,7 +75,7 @@ pub(super) fn advance(actor: &mut Actor, tick: Tick) {
     let Some(projector) = &mut actor.projector else {
         return;
     };
-    let capacity = actor.vitals.health.max * 0.5;
+    let capacity = actor.vitals.health.max * CAPACITY_RATIO;
     match projector.phase {
         Phase::Unpowered => {}
         Phase::Charging if tick >= projector.ready_at => {
