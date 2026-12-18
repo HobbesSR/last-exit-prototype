@@ -204,12 +204,7 @@ export function applyLightSample(baseColor, sample, roleScale = 1) {
   return mix(baseColor, sample.tint, Math.min(0.75, sample.weight * roleScale));
 }
 
-/**
- * Authoritative kit and contestant identity colors (11.1, 14, 29.4, 41.2 #736).
- * Defines saturated, unmistakable Tier 1 identity hues for the actor identity layer
- * (`actor.identity`), ensuring immediate peripheral recognition across all themes and zoom tiers.
- * Strictly untinted by theatrical lighting washes.
- */
+// Hunter kit plates retain their exact identity hues under lighting.
 export const DEFAULT_KIT_COLORS = Object.freeze({
   warden: 0xff6b70,
   specter: 0xb39aff,
@@ -219,40 +214,45 @@ export const DEFAULT_KIT_COLORS = Object.freeze({
 
 export const UNKNOWN_KIT_COLOR = 0xd0d5cc;
 
-export const CONTESTANT_IDENTITY_COLORS = Object.freeze([
-  0xffffff, // Self / default: pure white
-  0x48c774, // Emerald green (Euclidean dist >= 117 to all hunter kits)
-  0x3a86ff, // Royal blue (Euclidean dist >= 111 to all hunter kits)
-  0x8ac926, // Vivid lime (Euclidean dist >= 132 to all hunter kits)
-]);
+// Ordered slot palettes. The first design and hue in each are the human defaults.
+export const CONTESTANT_SLOTS = {
+  headwear: { designs: ['identity', 'knit'], hues: [0xfff4df, 0x48ff89, 0x20ffff, 0xffffa0, 0xffbfde, 0xbcfc5c] },
+  back: { designs: ['pack', 'roll'], hues: [0xc88f60, 0x7aa68d, 0xb36a57, 0x91b4cc, 0xe5bc66] },
+  outfit: { designs: ['cloth', 'armor'], hues: [0x46a89e, 0xc7684c, 0x86a3dc, 0xdca73e, 0xbc80aa, 0x8caa62] },
+};
 
-export function actorBaseTint(p, ownId, kits) {
-  if (p.role === 'gladiator') {
-    if (Array.isArray(kits)) {
-      const match = kits.find(k => k.id === p.kit);
-      if (typeof match?.color === 'number') return match.color;
-    }
-    if (p.kit && Object.hasOwn(DEFAULT_KIT_COLORS, p.kit)) {
-      return DEFAULT_KIT_COLORS[p.kit];
-    }
-    return UNKNOWN_KIT_COLOR;
+// A bot character keeps its costume through a takeover. Conversely the bot
+// steering a disconnected human keeps that character's defaults. Both labels
+// survive projection, unlike the current controller's private bot flag.
+export function contestantLook(player, seed) {
+  const bot = /^c(\d+)$/.exec(player.id);
+  const seat = player.seat ?? bot?.[1];
+  const pick = (channel, choices) => {
+    if (!bot) return choices[0];
+    const unit = appearanceUnit(`${seed}:${seat}`, channel);
+    return choices[Math.floor(unit * choices.length)];
+  };
+  const look = {};
+  for (const [name, slot] of Object.entries(CONTESTANT_SLOTS)) {
+    look[name] = { design: pick(name, slot.designs), hue: pick(name + '-hue', slot.hues) };
   }
-  if (p.id === ownId) return CONTESTANT_IDENTITY_COLORS[0];
-  const variants = CONTESTANT_IDENTITY_COLORS.length - 1;
-  // The server records each contestant's roster place (`seat`, #792), which survives joins, bot
-  // takeovers, reconnects and callsign changes, so it is authoritative wherever it is present.
-  // Waiting-yard frames and recordings older than the field carry none, so the roster bot id
-  // `c${index}` (see `rosterBot` in shared/simulation/state.ts) and then a deterministic callsign
-  // hash remain the fallbacks. A negative place is never valid and falls through, rather than
-  // wrapping to self white.
-  if (Number.isInteger(p.seat) && p.seat >= 0) return CONTESTANT_IDENTITY_COLORS[1 + (p.seat % variants)];
-  const seatMatch = typeof p.id === 'string' ? /^c(\d+)$/.exec(p.id) : null;
-  if (seatMatch) {
-    const seat = parseInt(seatMatch[1], 10);
-    return CONTESTANT_IDENTITY_COLORS[1 + (seat % variants)];
+  return look;
+}
+
+export function hunterTint(p, kits) {
+  if (Array.isArray(kits)) {
+    const match = kits.find(k => k.id === p.kit);
+    if (typeof match?.color === 'number') return match.color;
   }
-  const hash = appearanceHash(p.id ?? p.name ?? '');
-  return CONTESTANT_IDENTITY_COLORS[1 + (hash % variants)];
+  return Object.hasOwn(DEFAULT_KIT_COLORS, p.kit) ? DEFAULT_KIT_COLORS[p.kit] : UNKNOWN_KIT_COLOR;
+}
+
+// Use a stronger colour cast on the outfit than on its bright crown.
+// The pale component of the crown light preserves separation on lit concrete.
+export function contestantTint(base, sample, crown = false) {
+  if (!sample?.weight) return base;
+  const light = crown ? mix(sample.tint, 0xffffff, 0.45) : sample.tint;
+  return mix(base, light, Math.min(0.48, sample.weight * 0.95));
 }
 
 /**
@@ -260,7 +260,7 @@ export function actorBaseTint(p, ownId, kits) {
  * Blends base actor neutral body material tint with regional spatial light sample.
  * Bounded with `actorScale` (default 0.25) so base material reads with district ambience
  * with bounded luminance modulation (~10-14% under regional fields), avoiding value collapse
- * or destructive darkening. Identity markings remain untinted.
+ * or destructive darkening. Hunter kit markings remain untinted.
  * Returns `baseTint` when lighting is disabled or light influence is zero.
  */
 export function resolveActorTint(baseTint, lightSample, options = {}) {

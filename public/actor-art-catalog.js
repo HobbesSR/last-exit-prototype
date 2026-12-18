@@ -2,15 +2,15 @@
 export const actorAssets = {
   "contestant-cloth": {
     "viewBox": "-21.5 -21.5 43 43",
-    "content": "<g fill=\"#d7b286\" stroke=\"#101a24\"><circle cx=\"11\" cy=\"-12\" r=\"5.2\"/><circle cx=\"12\" cy=\"11\" r=\"5.2\"/><circle r=\"14.5\" fill=\"#475c60\"/></g>"
+    "content": "<g stroke=\"#101a24\" fill=\"#fff\">\n  <rect x=\"-10\" y=\"-17\" width=\"19\" height=\"34\" rx=\"8\"/>\n  <g id=\"sleeve\">\n    <path d=\"M-5-16Q4-21 12-16L11-8L-4-7Z\"/>\n    <path fill=\"#88989e\" d=\"M11-16Q19-17 19-11Q18-6 11-8Z\"/>\n    <path stroke-width=\"2\" stroke=\"#fff\" d=\"M14-14L14-10\"/>\n  </g>\n  <use href=\"#sleeve\" transform=\"scale(1 -1)\"/>\n</g>"
   },
   "contestant-identity": {
     "viewBox": "-21.5 -21.5 43 43",
-    "content": "<circle fill=\"#fff\" r=\"12.9\"/>"
+    "content": "<circle r=\"13.5\" fill=\"#fff\" stroke=\"#101a24\"/>\n<path d=\"M-12-4Q-8 7 6 11A12.5 12.5 0 0 1-12-4\" fill=\"#172631\" opacity=\".23\"/>\n<path d=\"M-6-10Q0-4 0 0T-6 10\" stroke=\"#172631\" stroke-width=\"1.2\" opacity=\".42\" fill=\"none\"/>\n<circle r=\"1.8\" fill=\"#233446\"/>"
   },
   "contestant-face": {
     "viewBox": "-21.5 -21.5 43 43",
-    "content": "<path fill=\"#172631\" opacity=\".3\" d=\"M-8-10A12.9 12.9 0 0 0 4 12Q-12 7-8-10Z\"/><path fill=\"#132634\" d=\"M6-10Q16 0 6 10Q10 0 6-10Z\"/><path fill=\"#fff4d3\" d=\"M9-5Q14 0 9 5Z\"/>"
+    "content": "<path fill=\"#132634\" d=\"M4-11Q19 0 4 11Q7 0 4-11Z\"/>\n<path fill=\"#a6f9ff\" d=\"M7-7Q14 0 7 7Z\"/>\n<path fill=\"#1a3040\" stroke=\"#101a24\" stroke-width=\"1.5\" d=\"M9-10Q20 0 9 10Q15 0 9-10Z\"/>"
   },
   "warden-cloth": {
     "viewBox": "-32.5 -32.5 65 65",
@@ -55,5 +55,21 @@ export const actorAssets = {
   "forearm": {
     "viewBox": "-6 -8 24 16",
     "content": "<path fill=\"#81929a\" stroke=\"#101a24\" d=\"M-3-1Q-3-4 1-4L6-3.5Q9-3 9 0T6 3.5L1 4Q-3 4-3-1Z\"/><path fill=\"#293b4b\" d=\"M2-4H7V4H2Z\"/><path fill=\"#d7b286\" stroke=\"#101a24\" d=\"M6-3Q7-5 11-4Q15-4 15 0Q15 3 12 3.5Q9 6 7 4L5 2Z\"/>"
+  },
+  "contestant-armor": {
+    "viewBox": "-21.5 -21.5 43 43",
+    "content": "<g stroke=\"#101a24\" fill=\"#fff\">\n  <rect x=\"-10\" y=\"-17\" width=\"18\" height=\"34\" rx=\"5\"/>\n  <g id=\"plate\">\n    <path fill=\"#66727d\" d=\"M-4-16H15V-8H-4Z\"/>\n    <rect x=\"11\" y=\"-16\" width=\"8\" height=\"9\" rx=\"3\"/>\n    <path d=\"M-8-16L-5-19H6L9-16V-8H-8Z\"/>\n    <path stroke-width=\"1.5\" d=\"M-3-16H4\"/>\n  </g>\n  <use href=\"#plate\" transform=\"scale(1 -1)\"/>\n</g>"
+  },
+  "contestant-knit": {
+    "viewBox": "-21.5 -21.5 43 43",
+    "content": "<circle r=\"13.5\" fill=\"#fff\" stroke=\"#101a24\"/>\n<path d=\"M-6-11Q-14 0-6 11M-1-12Q-8 0-1 12M4-11Q-2 0 4 11\" stroke=\"#213442\" opacity=\".35\" stroke-width=\"1.8\" fill=\"none\"/>\n<path d=\"M3-12Q-2 0 3 12Q16 8 13 0Q16-8 3-12\" fill=\"#738393\"/>\n<circle cx=\"-10\" r=\"4.6\" fill=\"#fff\" stroke=\"#101a24\" stroke-width=\"1.8\"/>"
+  },
+  "contestant-pack": {
+    "viewBox": "-21.5 -21.5 43 43",
+    "content": "<g stroke=\"#101a24\">\n  <rect fill=\"#a3aeb6\" x=\"-19\" y=\"-12\" width=\"14\" height=\"24\" rx=\"4\"/>\n  <rect fill=\"#fff\" x=\"-19\" y=\"-8\" width=\"10\" height=\"16\" rx=\"3\"/>\n  <rect x=\"-18\" y=\"-2\" width=\"4\" height=\"4\" rx=\"1\" fill=\"#263645\" stroke=\"none\"/>\n</g>"
+  },
+  "contestant-roll": {
+    "viewBox": "-21.5 -21.5 43 43",
+    "content": "<g stroke=\"#101a24\">\n  <rect x=\"-19\" y=\"-16\" width=\"10\" height=\"32\" rx=\"4\" fill=\"#fff\"/>\n  <path stroke-width=\"3\" d=\"M-19-8H-9M-19 8H-9\"/>\n</g>"
   }
 };

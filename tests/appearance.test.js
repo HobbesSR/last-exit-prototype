@@ -14,10 +14,12 @@ import {
   resolveObstacleAppearance,
   resolveGroundAppearance,
   getCanonicalFields,
-  actorBaseTint,
+  hunterTint,
+  contestantLook,
+  contestantTint,
   DEFAULT_KIT_COLORS,
   UNKNOWN_KIT_COLOR,
-  CONTESTANT_IDENTITY_COLORS,
+  CONTESTANT_SLOTS,
   resolveActorTint,
   resolvePropAppearance,
   applyLightSample,
@@ -250,12 +252,33 @@ test('DEFAULT_KIT_COLORS fallback table matches simulation MatchContent definiti
   }
 });
 
-test('actorBaseTint defines saturated kit and contestant identity colors meeting Tier 1 contrast and pairwise distinctness (#736)', () => {
-  const wardenTint = actorBaseTint({ role: 'gladiator', kit: 'warden' }, 'me');
-  const specterTint = actorBaseTint({ role: 'gladiator', kit: 'specter' }, 'me');
-  const strikerTint = actorBaseTint({ role: 'gladiator', kit: 'striker' }, 'me');
-  const hookTint = actorBaseTint({ role: 'gladiator', kit: 'hook' }, 'me');
-  const fallbackTint = actorBaseTint({ role: 'gladiator', kit: 'unknown' }, 'me');
+test('contestants share defaults and roster bots roll each design and palette independently (#2016)', () => {
+  const human = contestantLook({ id: 'human', seat: 1 }, 77);
+  assert.deepEqual(contestantLook({ id: 'peer', seat: 6 }, 42), human);
+  const bots = Array.from({ length: 256 }, (_, i) => {
+    const seat = i % 8;
+    const seed = Math.floor(i / 8);
+    const id = 'c' + seat;
+    const look = contestantLook({ id, seat }, seed);
+    assert.deepEqual(contestantLook({ id, seat, name: 'Renamed', bot: false }, seed), look);
+    return look;
+  });
+  for (const [name, { designs, hues }] of Object.entries(CONTESTANT_SLOTS)) {
+    assert.equal(designs.length, 2);
+    assert.deepEqual(human[name], { design: designs[0], hue: hues[0] });
+    for (const design of designs) {
+      const matches = bots.filter(bot => bot[name].design === design);
+      assert.deepEqual(new Set(matches.map(bot => bot[name].hue)), new Set(hues));
+    }
+  }
+});
+
+test('hunter kits and contestant headwear meet Tier 1 contrast and role separation (#736)', () => {
+  const wardenTint = hunterTint({ role: 'gladiator', kit: 'warden' });
+  const specterTint = hunterTint({ role: 'gladiator', kit: 'specter' });
+  const strikerTint = hunterTint({ role: 'gladiator', kit: 'striker' });
+  const hookTint = hunterTint({ role: 'gladiator', kit: 'hook' });
+  const fallbackTint = hunterTint({ role: 'gladiator', kit: 'unknown' });
 
   assert.equal(wardenTint, 0xff6b70, 'warden gladiator has saturated coral red identity (#ff6b70)');
   assert.equal(specterTint, 0xb39aff, 'specter gladiator matches content kit color (#b39aff)');
@@ -265,49 +288,11 @@ test('actorBaseTint defines saturated kit and contestant identity colors meeting
 
   // Passing presentation kits array overrides default table:
   const mockKits = [{ id: 'custom', name: 'Custom', skill: 'dash', color: 0x123456 }];
-  assert.equal(actorBaseTint({ role: 'gladiator', kit: 'custom' }, 'me', mockKits), 0x123456);
-
-  const selfTint = actorBaseTint({ role: 'contestant', id: 'me', name: 'Player' }, 'me');
-  assert.equal(selfTint, 0xffffff, 'self contestant has signature white identity (#ffffff)');
-
-  // Content-1 roster seats c0..c7 distribute across variant hues with 0 non-self contestants receiving white (#610)
-  const content = defaultContent();
-  const rosterTints = content.roster.contestants.map((name, i) =>
-    actorBaseTint({ role: 'contestant', id: `c${i}`, name }, 'me')
-  );
-  assert.ok(!rosterTints.includes(0xffffff), 'zero non-self contestants collapse to self white');
-  const distinctHues = new Set(rosterTints);
-  assert.equal(distinctHues.size, 3, 'all 3 variant hues are represented across the roster');
-  for (let i = 0; i < rosterTints.length - 1; i++) {
-    assert.notEqual(rosterTints[i], rosterTints[i + 1], `adjacent roster seats c${i} and c${i + 1} have distinct hues`);
-  }
-
-  // Arbitrary callsigns hash deterministically into variant hues, never self white
-  for (const name of ['Runner', 'Striker', 'Shadow', 'Ace']) {
-    const tint = actorBaseTint({ role: 'contestant', id: `user-${name}`, name }, 'me');
-    assert.notEqual(tint, 0xffffff, 'non-self arbitrary callsign never receives self white');
-    assert.ok(CONTESTANT_IDENTITY_COLORS.slice(1).includes(tint), 'non-self arbitrary callsign receives a variant hue');
-  }
-
-  // The transported roster place outranks the id heuristics and a callsign hash (#792), so a human
-  // takeover keeps the hue the seat had, however the id or name changes.
-  const variants = CONTESTANT_IDENTITY_COLORS.length - 1;
-  for (let seat = 0; seat < 8; seat++) {
-    const tint = actorBaseTint({ role: 'contestant', id: `human-${seat}`, name: 'Runner', seat }, 'me');
-    assert.equal(tint, CONTESTANT_IDENTITY_COLORS[1 + (seat % variants)], `seat ${seat} picks its variant hue`);
-  }
-  assert.equal(actorBaseTint({ role: 'contestant', id: 'c1', name: 'Runner', seat: 4 }, 'me'),
-    actorBaseTint({ role: 'contestant', id: 'human', name: 'Runner', seat: 4 }, 'me'),
-    'a roster-bot-shaped id does not override the seat');
-  assert.equal(actorBaseTint({ role: 'contestant', id: 'me', name: 'Me', seat: 3 }, 'me'), 0xffffff,
-    'the viewer stays self white with a seat');
-  assert.equal(actorBaseTint({ role: 'contestant', id: 'x', name: 'X', seat: -1 }, 'me'),
-    actorBaseTint({ role: 'contestant', id: 'x', name: 'X' }, 'me'),
-    'a negative place falls through to the id and callsign fallbacks');
+  assert.equal(hunterTint({ role: 'gladiator', kit: 'custom' }, mockKits), 0x123456);
 
   // Tier 1 contrast requirement: all identity hues maintain WCAG contrast >= 1.80 against ground across all themes
   const gladiatorKits = [wardenTint, specterTint, strikerTint, hookTint];
-  const allHues = [...gladiatorKits, UNKNOWN_KIT_COLOR, ...CONTESTANT_IDENTITY_COLORS];
+  const allHues = [...gladiatorKits, UNKNOWN_KIT_COLOR, ...CONTESTANT_SLOTS.headwear.hues];
   for (const [themeId, { colors: theme }] of Object.entries(THEMES)) {
     for (const hue of allHues) {
       const groundContrast = contrast(hue, theme.ground);
@@ -329,17 +314,12 @@ test('actorBaseTint defines saturated kit and contestant identity colors meeting
   }
 
   // Cross-role distinctness check: contestant hues must be distinct from ALL gladiator kits (distance >= 90)
-  for (const cHue of CONTESTANT_IDENTITY_COLORS) {
+  for (const cHue of CONTESTANT_SLOTS.headwear.hues) {
     for (const gHue of gladiatorKits) {
       const d = rgbDist(cHue, gHue);
       assert.ok(d >= 90, `contestant 0x${cHue.toString(16)} vs gladiator 0x${gHue.toString(16)} distance ${d.toFixed(1)} >= 90`);
     }
   }
-
-  // Distinctness among non-self contestant hues (distance >= 100)
-  assert.ok(rgbDist(CONTESTANT_IDENTITY_COLORS[1], CONTESTANT_IDENTITY_COLORS[2]) >= 100);
-  assert.ok(rgbDist(CONTESTANT_IDENTITY_COLORS[1], CONTESTANT_IDENTITY_COLORS[3]) >= 100);
-  assert.ok(rgbDist(CONTESTANT_IDENTITY_COLORS[2], CONTESTANT_IDENTITY_COLORS[3]) >= 100);
 });
 
 test('resolvePropAppearance provides bounded virtual lighting on physics props and getCanonicalFields memoizes', () => {
@@ -389,7 +369,7 @@ function renderSubstrate(sub, theme, field) {
   return washOp ? mix(surfaceColor, washOp.color, washOp.alpha) : surfaceColor;
 }
 
-test('the charging wash separates the lime contestant and box from concrete in each district (#1882)', () => {
+test('the charging wash separates all lit contestant crowns and the box from concrete in each district (#1882)', () => {
   const bounds = { x: 0, y: 0, w: 144, h: 144 };
   for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan']) {
     // The local field precedes the district overlay. Use the district intensity ceiling.
@@ -404,8 +384,12 @@ test('the charging wash separates the lime contestant and box from concrete in e
     const fills = items.flatMap(item => item.ops);
     assert.equal(fills.length, 3);
     const ground = fills.reduce((base, op) => mix(base, op.color, op.alpha), 0);
-    const prop = resolvePropAppearance(0x8fa9a0, 0xdce8d7, sampleSpatialLight(fields, 50, 50));
-    assert.ok(contrast(CONTESTANT_IDENTITY_COLORS[3], ground) >= 1.80, tint + ' actor');
+    const sample = sampleSpatialLight(fields, 50, 50);
+    const prop = resolvePropAppearance(0x8fa9a0, 0xdce8d7, sample);
+    for (const hue of CONTESTANT_SLOTS.headwear.hues) {
+      const ratio = contrast(contestantTint(hue, sample, true), ground);
+      assert.ok(ratio >= 1.80, tint + ' actor ' + hue.toString(16) + ' contrast ' + ratio);
+    }
     assert.ok(contrast(prop.fill, ground) >= 1.50, tint + ' box');
   }
 });

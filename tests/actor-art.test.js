@@ -21,7 +21,7 @@ test('actor art registers shared textures and directed zoom pens', () => {
     assert.equal(textures.has(key), false);
     textures.set(key, { source, size });
   } });
-  assert.equal(textures.size, 14);
+  assert.equal(textures.size, 18);
   const frames = new Map();
   registerActorFrames({ get(key) {
     const { source, size } = textures.get(key);
@@ -36,7 +36,7 @@ test('actor art registers shared textures and directed zoom pens', () => {
       pens.add(pen);
     } };
   } });
-  assert.equal(frames.size, 6);
+  assert.equal(frames.size, 11);
   for (const zoom of [1.288, 1.12, ...Array.from({ length: 199 }, (_, i) => (i + 2) / 100)]) {
     const marker = markerScale(zoom);
     const tier = actorPenTier(zoom, marker);
