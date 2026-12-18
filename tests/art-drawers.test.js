@@ -926,30 +926,28 @@ test('a static trunk offers its visible rear face to a nearby contestant', () =>
 });
 
 test('trunk hints respect competing interaction distance and charging eligibility', () => {
-  const points = staticUsePoints([{ kind: 'trunk', x: 40, y: 0, normal: { x: -1, y: 0 } }]);
-  const me = { x: 0, y: 0, role: 'contestant', status: 'active', inventory: [], keys: 0 };
+  const points = staticUsePoints([{ kind: 'trunk', x: 140, y: 100, normal: { x: -1, y: 0 } }]);
+  const me = { x: 100, y: 100, role: 'contestant', status: 'active', inventory: [], keys: 0 };
   const view = { lit: () => true, nearView: () => true };
-  const map = { exits: [], chargers: [{ x: 10, y: 0 }] };
+  const map = { ...arena({ cols: 4, rows: 4 }).map, exits: [], chargers: [{ x: 110, y: 100 }] };
   const state = { gates: [], openedTrunks: [] };
   const select = (cases, player = me) => interactionHints(cases, points, [], new Map(), player, view, map, state, {});
   assert.equal(select([]).kind, 'trunk');
-  // Spill at (11, 0). The prop clips the six-unit disk without crossing the sight line.
-  const prop = { owner: { kind: 'prop' }, x: 11, y: 9, angle: 0, shape: { kind: 'box', hx: 4, hy: 4 } };
+  // Spill at (111, 100). The prop clips the six-unit disk without crossing the sight line.
+  const prop = { owner: { kind: 'prop' }, x: 111, y: 109, angle: 0, shape: { kind: 'box', hx: 4, hy: 4 } };
   assert.equal(select([prop]).kind, undefined);
-  assert.equal(select([{ ...prop, y: 11 }]).kind, 'trunk');
+  assert.equal(select([{ ...prop, y: 111 }]).kind, 'trunk');
   assert.equal(select([{ ...prop, owner: { kind: 'item' } }]).kind, 'trunk');
-  assert.equal(select([{ x: 20, y: 0, owner: { kind: 'container', opened: false } }]).kind, 'case');
+  assert.equal(select([{ x: 120, y: 100, owner: { kind: 'container', opened: false } }]).kind, 'case');
   assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 0, capacity: 1 }] }).kind, undefined);
   // Without explicit capacity, battery capacity defaults to 1 (never quality), matching Rust catalogue.rs.
   assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 1, quality: 2 }] }).kind, 'trunk');
-  // Static geometry overlapping the spill at (11, 0) also blocks the trunk hint.
+  // Static geometry overlapping the spill at (111, 100) also blocks the trunk hint.
   const { map: blockedMap } = arena({
     cols: 4, rows: 4,
-    obstacles: [{ x: 96, y: 96, w: 20, h: 20, kind: 'wall' }],
+    obstacles: [{ x: 107, y: 96, w: 8, h: 8, kind: 'wall' }],
   });
-  const wallTrunk = staticUsePoints([{ kind: 'trunk', x: 135, y: 106, normal: { x: -1, y: 0 } }]);
-  const nearWallTrunk = { ...me, x: 106, y: 106 };
-  assert.equal(interactionHints([], wallTrunk, [], new Map(), nearWallTrunk, view, blockedMap, state, {}).kind, undefined);
+  assert.equal(interactionHints([], points, [], new Map(), me, view, blockedMap, state, {}).kind, undefined);
 });
 
 test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {

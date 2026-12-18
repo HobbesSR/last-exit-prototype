@@ -152,7 +152,7 @@ export function staticUsePoints(containers = []) {
 // Use only bodies the arena draws. A hidden blocker must not give itself away via the HUD.
 function blockedSpill(point, bodies, gates, view, map = null) {
   const { x, y } = trunkSpill(point);
-  if (map?.playableArea && !canOccupy(map, x, y, TRUNK_LOOT_RADIUS, true)) return true;
+  if (map && !canOccupy(map, x, y, TRUNK_LOOT_RADIUS, true)) return true;
   for (const body of bodies.values()) {
     if (body.owner?.kind !== 'prop') continue;
     if (Math.hypot(body.x - x, body.y - y) > bodyRadius(body.shape) + TRUNK_LOOT_RADIUS) continue;
