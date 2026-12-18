@@ -8,7 +8,7 @@ import { createProspectiveParcels } from '../map/micro/prospective-parcels.ts';
 import { createAccessMask, elementShapes, findRegionRoute, shapesShareArea, travelClear } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { hunterClearance, portalStands, validatePortalReach } from '../map/micro/portals.ts';
-import { portalApproaches } from '../map/micro/strategies/scatter.ts';
+import { portalApproaches } from '../map/micro/sdk.ts';
 import { PARK_POCKET_LIMITS, siteParkPocket } from '../map/micro/strategies/park-pocket.ts';
 import { cellsOf } from './helpers/cells.js';
 import { rect } from '../shared/shape.ts';
