@@ -225,7 +225,24 @@ Content experiment, off by default (#2013 stage 2, batch #1986). The brief param
 buildings shared styles in place of their presets' paints, following
 [11.2.3](11.2.3-buildings-and-roofs.md#share-roof-styles-across-buildings). A style is named by
 how it looks: its roof finish, roof paint, rim, walls, floor, trim and sign colours. It may serve
-several classes. Each class draws from a short list (`CLASS_STYLES` in `building/styles.ts`):
+several classes.
+
+Styles are data (Corey, 2026-12-18). `shared/config/building-styles.json` defines each style by
+names only, and lists the styles each class draws from by default. `shared/building-styles.ts`
+checks the file when it loads and names every problem. Adding or restyling a style, or changing a
+class's defaults, needs no code. A brief or library class can also name its own lists, because
+`buildingStyles` takes either form:
+
+- `true` draws each class from its defaults.
+- A string names lists for some classes, such as
+  `'storefront: violet-brick, coral-stucco; hall: slate-works'`. The other classes keep their
+  defaults. Brief parameters are scalars, so the lists are a string. An unknown class or style,
+  or an empty list, throws.
+
+The server takes the same forms: `--building-styles`, or
+`--building-styles=storefront:violet-brick;hall:slate-works`.
+
+The classes are fixed in code, because each builder names the class it builds. The defaults are:
 
 | Buildings | Styles |
 | --- | --- |

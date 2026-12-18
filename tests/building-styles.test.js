@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUILDING_STYLE_NAMES, appearanceNameIssues } from '../shared/appearance-names.ts';
 import { resolveBuildingAppearance } from '../public/appearance.js';
-import { CLASS_STYLES } from '../map/micro/building/styles.ts';
+import { DEFAULT_CLASS_STYLES } from '../shared/building-styles.ts';
 import { createStorefrontAppearance, buildHut } from '../map/micro/strategies/hut.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
 import { buildHall } from '../map/micro/strategies/hall.ts';
@@ -72,10 +72,25 @@ test('with styles on, buildings name a known style and no paint, and only appear
   }
 });
 
+test('a brief may name its own lists by class; the rest keep their defaults, and a typo fails loudly', () => {
+  const [, , blockBrief] = CASES.find(([name]) => name === 'block');
+  const lists = 'storefront: violet-brick; hall: slate-works';
+  const region = buildBlock({ ...blockBrief, parameters: { buildingStyles: lists } });
+  const huts = region.elements.filter(e => e.label.includes('hut-building'));
+  assert.ok(huts.length, 'the block keeps hut lots');
+  for (const hut of huts) assert.equal(hut.template.appearance.building.style, 'violet-brick', `${hut.label} takes the named list through the block`);
+  const [, , plantBrief] = CASES.find(([name]) => name === 'plant');
+  const sheds = buildingDescriptors(buildPlant({ ...plantBrief, parameters: { buildingStyles: lists } }));
+  assert.ok(sheds.length && sheds.every(desc => DEFAULT_CLASS_STYLES.shed.includes(desc.style)), 'an unnamed class keeps its defaults');
+  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'shed: gothic' } }), /buildingStyles\.shed: unknown style "gothic"/);
+  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'sheds: slate-works' } }), /unknown class sheds/);
+  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'shed:' } }), /a non-empty list/);
+});
+
 test('a storefront style is drawn independently of its wear, and keeps its construction through wear', () => {
   const byWear = new Map();
   for (let i = 0; i < 60; i++) {
-    const app = createStorefrontAppearance({ roll: (i + 0.5) / 60, w: 160, h: 160, styles: CLASS_STYLES.storefront });
+    const app = createStorefrontAppearance({ roll: (i + 0.5) / 60, w: 160, h: 160, styles: DEFAULT_CLASS_STYLES.storefront });
     const wear = app.wear ?? 'intact';
     if (!byWear.has(wear)) byWear.set(wear, new Set());
     byWear.get(wear).add(app.style);

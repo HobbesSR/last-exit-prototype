@@ -6,7 +6,7 @@ import {
   WorkBudgetExceededError, type CandidatePiece, type DecompositionPlan, largestRectangle,
   type BuildingObserver, draw, createRegionMask, dispatchDelegationPartition,
   flattenDelegationPartition, inheritBriefMargins, clipHints, portalMargin, portalStands,
-  type BuiltRegion, type Cell, type Portal, type RegionBrief,
+  type BuiltRegion, type Cell, type Portal, type RegionBrief, stylesOn,
 } from '../sdk.ts';
 import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
@@ -85,7 +85,7 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
   const forwarded = {
     ...(brief.parameters?.lootRules === true ? { lootRules: true } : {}),
-    ...(brief.parameters?.buildingStyles === true ? { buildingStyles: true } : {}),
+    ...(stylesOn(brief) ? { buildingStyles: brief.parameters!.buildingStyles } : {}),
   };
   const lots = Object.keys(forwarded).length
     ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, ...forwarded } }))

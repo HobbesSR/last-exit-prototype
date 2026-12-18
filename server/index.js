@@ -158,7 +158,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
   const searchableTrunks = process.argv.includes('--searchable-trunks');
   const lootRules = process.argv.includes('--loot-rules');
-  const buildingStyles = process.argv.includes('--building-styles');
+  // `--building-styles` draws each class's default styles; `--building-styles=storefront:violet-brick;hall:slate-works`
+  // names lists for some classes (56 "Shared building styles").
+  const stylesArg = process.argv.find(arg => arg === '--building-styles' || arg.startsWith('--building-styles='));
+  const buildingStyles = stylesArg === undefined ? false : stylesArg.includes('=') ? stylesArg.slice(stylesArg.indexOf('=') + 1) || true : true;
   const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, searchableTrunks, lootRules, buildingStyles });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');

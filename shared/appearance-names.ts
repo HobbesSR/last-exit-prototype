@@ -9,6 +9,8 @@
  * Unknown names are reported, not refused: the renderer falls back to a neutral look, and the
  * authoring tools list and mark them (`appearanceNameIssues`).
  */
+// The style names only: `building-styles.ts` checks the styles against this module.
+import styleData from './config/building-styles.json' with { type: 'json' };
 
 /** Static material names, resolved to base fills by `MATERIAL_SWATCH`. */
 export const MATERIAL_NAMES = Object.freeze([
@@ -34,13 +36,11 @@ export const WEAR_NAMES = Object.freeze(['weathered', 'damaged'] as const);
 
 /**
  * Shared building styles (#2013, 11.2.3 "Share roof styles across buildings"). A style names a
- * construction and its paints by how it looks, never by building class; `public/building-styles.js`
- * resolves each one. A building descriptor that names a style carries no colour fields.
+ * construction and its paints by how it looks, never by building class. The styles are data in
+ * `config/building-styles.json` (checked by `building-styles.ts`), so a style is added or
+ * restyled without code. A building descriptor that names a style carries no colour fields.
  */
-export const BUILDING_STYLE_NAMES = Object.freeze([
-  'teal-shopfront', 'coral-stucco', 'cream-concrete', 'violet-brick', 'advert-blue-metal',
-  'slate-works', 'motel-turquoise', 'bare-concrete', 'sign-red-stucco',
-] as const);
+export const BUILDING_STYLE_NAMES: readonly string[] = Object.freeze(Object.keys(styleData.styles));
 
 /** Roof constructions a building style draws with (`ROOF_FINISHES` in `public/building-styles.js`). */
 export const ROOF_FINISH_NAMES = Object.freeze(['folded-metal', 'broad-panel'] as const);
@@ -63,7 +63,8 @@ export type TintName = typeof TINT_NAMES[number];
 /** Any name a colour field may hold: a material or a tint. */
 export type ColourName = MaterialName | TintName;
 export type WearName = typeof WEAR_NAMES[number];
-export type BuildingStyleName = typeof BUILDING_STYLE_NAMES[number];
+/** A style's name; which names exist is data (`BUILDING_STYLE_NAMES`). */
+export type BuildingStyleName = string;
 export type RoofFinishName = typeof ROOF_FINISH_NAMES[number];
 export const RUN_KIND_NAMES = Object.freeze(['fence', 'pipe', 'hedge', 'ruin', 'trim'] as const);
 export type RunKind = typeof RUN_KIND_NAMES[number];

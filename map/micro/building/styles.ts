@@ -1,42 +1,54 @@
 import type { BuildingStyleName, WearName } from '../../../shared/appearance-names.ts';
+import { BUILDING_CLASSES, DEFAULT_CLASS_STYLES, styleListIssues, type BuildingClass } from '../../../shared/building-styles.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { rng } from '../random.ts';
 
 /*
- * Shared building styles, map side (#2013 stage 2, 11.2.3 "Share roof styles across buildings").
- * Off unless a brief sets `buildingStyles: true`. When it is on, a building descriptor names a
- * style and a wear level, and keeps only the placement of its sign and neglect marks; the client
+ * Shared building styles, map side (#2013 stage 2, 56 "Shared building styles").
+ * Off unless a brief sets `buildingStyles`. When it is on, a building descriptor names a style
+ * and a wear level, and keeps only the placement of its sign and neglect marks; the client
  * resolves the style (`public/building-styles.js`). Wear rolls, sign placement and neglect
  * scatter are drawn exactly as with the switch off, so only the paint changes.
+ *
+ * `buildingStyles: true` draws each class from its default list in
+ * `shared/config/building-styles.json`. Brief parameters are scalars, so a string names lists
+ * for some classes, such as `'storefront: violet-brick, coral-stucco; hall: slate-works'`, and
+ * the rest keep their defaults.
  */
 
-/**
- * The styles each kind of building draws from. These are content choices, judged in the Map Lab;
- * a style may serve several classes, and a class lists only constructions that suit it.
- */
-export const CLASS_STYLES = Object.freeze({
-  storefront: ['teal-shopfront', 'coral-stucco', 'cream-concrete', 'violet-brick', 'sign-red-stucco'],
-  compound: ['violet-brick', 'coral-stucco', 'cream-concrete'],
-  hall: ['teal-shopfront', 'coral-stucco', 'cream-concrete', 'slate-works'],
-  warehouse: ['teal-shopfront', 'slate-works', 'advert-blue-metal'],
-  post: ['advert-blue-metal'],
-  shed: ['slate-works'],
-  office: ['advert-blue-metal'],
-  'gas-station': ['motel-turquoise'],
-  'collapsed-parking': ['bare-concrete'],
-  'ruined-restaurant': ['sign-red-stucco'],
-} satisfies Record<string, readonly BuildingStyleName[]>);
-
-export type BuildingClass = keyof typeof CLASS_STYLES;
+export type { BuildingClass };
+type Briefed = { parameters?: Readonly<Record<string, unknown>> | undefined };
 
 /** Whether the brief turns shared building styles on (#2013 stage 2). */
-export function stylesOn(brief: { parameters?: Readonly<Record<string, unknown>> | undefined }): boolean {
-  return brief.parameters?.buildingStyles === true;
+export function stylesOn(brief: Briefed): boolean {
+  const value = brief.parameters?.buildingStyles;
+  return value === true || (typeof value === 'string' && value.trim() !== '');
+}
+
+/**
+ * The lists a `buildingStyles` string names, by class. Each class and style must be known and
+ * each list non-empty, so a typo fails loudly rather than drawing a neutral building.
+ */
+export function parseClassStyles(spec: string): Partial<Record<BuildingClass, readonly BuildingStyleName[]>> {
+  const lists: Partial<Record<BuildingClass, readonly BuildingStyleName[]>> = {};
+  for (const entry of spec.split(';').map(part => part.trim()).filter(Boolean)) {
+    const colon = entry.indexOf(':');
+    const cls = (colon < 0 ? entry : entry.slice(0, colon)).trim();
+    if (!(BUILDING_CLASSES as readonly string[]).includes(cls)) throw new Error(`buildingStyles: unknown class ${cls}; the classes are ${BUILDING_CLASSES.join(', ')}`);
+    const list = colon < 0 ? [] : entry.slice(colon + 1).split(',').map(name => name.trim()).filter(Boolean);
+    const issues = styleListIssues(list, `buildingStyles.${cls}`);
+    if (issues.length) throw new Error(issues.join('; '));
+    lists[cls as BuildingClass] = list;
+  }
+  return lists;
 }
 
 /** A class's style list when the brief turns styles on, else nothing. */
-export function classStyles(brief: { parameters?: Readonly<Record<string, unknown>> | undefined }, cls: BuildingClass): readonly BuildingStyleName[] | undefined {
-  return stylesOn(brief) ? CLASS_STYLES[cls] : undefined;
+export function classStyles(brief: Briefed, cls: BuildingClass): readonly BuildingStyleName[] | undefined {
+  const value = brief.parameters?.buildingStyles;
+  if (value === true) return DEFAULT_CLASS_STYLES[cls];
+  if (!stylesOn(brief)) return undefined;
+  return parseClassStyles(value as string)[cls] ?? DEFAULT_CLASS_STYLES[cls];
 }
 
 /**
@@ -68,7 +80,7 @@ export function styledAppearance(appearance: BuildingAppearance, style: Building
 }
 
 /** A fixed preset as its class's style when the brief turns styles on; otherwise the preset. */
-export function classAppearance(brief: { parameters?: Readonly<Record<string, unknown>> | undefined }, cls: BuildingClass, preset: BuildingAppearance, seed = 0): BuildingAppearance {
+export function classAppearance(brief: Briefed, cls: BuildingClass, preset: BuildingAppearance, seed = 0): BuildingAppearance {
   const styles = classStyles(brief, cls);
   return styles ? styledAppearance(preset, pickStyle(styles, seed, cls)) : preset;
 }

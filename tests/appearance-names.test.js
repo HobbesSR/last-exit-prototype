@@ -5,8 +5,8 @@ import {
   BUILDING_STYLE_NAMES, MATERIAL_NAMES, ROOF_FINISH_NAMES, TINT_NAMES, appearanceNameIssues, isAppearanceName,
 } from '../shared/appearance-names.ts';
 import { MATERIAL_SWATCH, TINT_SWATCH, resolveSwatch } from '../public/appearance.js';
-import { BUILDING_STYLES, ROOF_FINISHES } from '../public/building-styles.js';
-import { CLASS_STYLES } from '../map/micro/building/styles.ts';
+import { ROOF_FINISHES } from '../public/building-styles.js';
+import { BUILDING_STYLES, buildingStyleIssues } from '../shared/building-styles.ts';
 
 // #1697: one vocabulary for map data, resolved to colour only by public/appearance.js (#1695 A6).
 
@@ -15,15 +15,28 @@ test('the client swatches cover exactly the shared colour names', () => {
   assert.deepEqual(Object.keys(TINT_SWATCH).sort(), [...TINT_NAMES].sort());
 });
 
-test('the style catalog covers exactly the shared style and finish names, and names known paints (#2013)', () => {
-  assert.deepEqual(Object.keys(BUILDING_STYLES).sort(), [...BUILDING_STYLE_NAMES].sort());
+test('the client draws every roof finish, and the styles data reports what is wrong with it (#2013)', () => {
   assert.deepEqual(Object.keys(ROOF_FINISHES).sort(), [...ROOF_FINISH_NAMES].sort());
-  for (const [name, { finish, ...paints }] of Object.entries(BUILDING_STYLES)) {
-    assert.ok(isAppearanceName('finish', finish), `${name} finish ${finish}`);
-    assert.deepEqual(appearanceNameIssues(paints, name), [], name);
-  }
-  const offered = new Set(Object.values(CLASS_STYLES).flat());
-  assert.deepEqual([...BUILDING_STYLE_NAMES].filter(name => !offered.has(name)), [], 'every style is offered to some class');
+  assert.deepEqual(Object.keys(BUILDING_STYLES).sort(), [...BUILDING_STYLE_NAMES].sort());
+  // The shipped data loaded, so it is sound; a broken document names each problem.
+  assert.deepEqual(buildingStyleIssues({
+    styles: {
+      plain: { finish: 'thatch', roofPaint: 'neonGreen', roofRim: 'dirtyCream', wallMaterial: 'metal', floorMaterial: 'concrete', roofSign: { color: 'oldSignRed' } },
+    },
+    classes: { storefront: ['plain', 'gothic'], tower: [] },
+  }), [
+    'plain.finish: one of folded-metal, broad-panel, not "thatch"',
+    'plain: needs interiorTrim',
+    'plain.roofSign: needs exactly color, backing, stripe',
+    'plain.roofPaint: unknown colour name "neonGreen"',
+    'classes: needs compound', 'classes: needs hall', 'classes: needs warehouse', 'classes: needs post',
+    'classes: needs shed', 'classes: needs office', 'classes: needs gas-station',
+    'classes: needs collapsed-parking', 'classes: needs ruined-restaurant',
+    'classes.storefront: unknown style "gothic"',
+    'classes: unknown class tower', 'classes.tower: a non-empty list of style names',
+  ]);
+  assert.ok(isAppearanceName('style', 'violet-brick'));
+  assert.deepEqual(appearanceNameIssues({ style: 'gothic' }), ['appearance.style: unknown style name "gothic"']);
 });
 
 test('names are checked by kind; a raw number is reported as a legacy colour and still resolves', () => {
