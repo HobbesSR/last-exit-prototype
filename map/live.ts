@@ -7,7 +7,7 @@ import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { CONTAINER_BODIES, checkContainerIds, trunkContainers } from '../shared/simulation/containers.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentSizes, defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
 import type { LootTableName } from '../shared/simulation/loot-tables.ts';
@@ -40,13 +40,29 @@ export const liveZoneSize = (size: Partial<ZoneSize>): ZoneSize | undefined =>
 /** How a size is written in a request and shown to a player, such as `24x12`. */
 export const zoneSizeName = ({ zoneWidth, zoneHeight }: ZoneSize): string => `${zoneWidth}x${zoneHeight}`;
 
-/** The chain params a room generates with: three exits, each a single slot (F-03), and the content's starter tools. */
+/**
+ * The bodies a room's map is checked at (#1982), as chain params. A content set that states its bodies alone gives
+ * them, so its map admits its own bodies. One that keeps `legacy` sizes gives none: its map is checked at the default
+ * content's sizes, as every map was before, so it must have those sizes.
+ */
+function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' | 'hunterBody'> {
+  const { contestant, gladiator } = content.actorPhysics.geometry;
+  if (!contestant.legacy && !gladiator.legacy) return { contestantBody: contestant.bodyRadius, hunterBody: gladiator.bodyRadius };
+  const sizes = contentSizes(content), shipped = defaultActorSizes();
+  for (const role of ['contestant', 'gladiator'] as const)
+    if (sizes[role].hurt !== shipped[role].hurt || sizes[role].clearance !== shipped[role].clearance)
+      throw new Error(`Content ${content.id} keeps legacy sizes other than the default content's for the ${role}; a map can be checked only at the default's or at bodies stated alone.`);
+  return {};
+}
+
+/** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
 export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
   return chainParams({
     mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
     contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
     // The builders site one starter tool per catalogue tool around the first spawn (#1679, 20.3).
     starterToolCount: itemCatalogue(content).filter(item => item.kind === 'tool').length,
+    ...bodyParams(content),
   });
 }
 
@@ -133,7 +149,9 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   const exits = sites.filter(site => site.kind === 'exit');
   if (spawns.length !== content.roster.contestants.length || hunters.length !== content.roster.gladiators.length || exits.length !== LIVE_EXIT_COUNT)
     throw new Error(`Live map needs ${content.roster.contestants.length} spawns, ${content.roster.gladiators.length} hunter spawns and ${LIVE_EXIT_COUNT} exits; got ${spawns.length}, ${hunters.length}, ${exits.length}.`);
-  for (const [label, points, radius] of [['spawn', spawns, 12], ['hunter spawn', hunters, 23], ['exit', exits, 23]] as const)
+  // Each start and exit holds the body that uses it: an exit is checked at the hunter's, the larger.
+  const sizes = contentSizes(content);
+  for (const [label, points, radius] of [['spawn', spawns, sizes.contestant.hurt], ['hunter spawn', hunters, sizes.gladiator.hurt], ['exit', exits, sizes.gladiator.hurt]] as const)
     for (const point of points) if (!canOccupy(map, point.x, point.y, radius)) throw new Error(`Live ${label} is obstructed at ${point.x},${point.y}.`);
   map.spawns = spawns; map.hunterSpawns = hunters;
   map.entry = { ...spawns[0]! }; map.exits = exits.map(({ x, y }) => ({ x, y }));

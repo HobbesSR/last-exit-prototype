@@ -1,5 +1,5 @@
 import { cellKey, compareCells } from '../kernel/cell.ts';
-import type { Cell, Hint, Portal, RegionBrief } from '../kernel/contract.ts';
+import { bodiesOf, type Cell, type Hint, type Portal, type RegionBrief } from '../kernel/contract.ts';
 import { boundaryRuns } from '../kernel/run.ts';
 import type { Run } from '../kernel/run.ts';
 import { clearFootprint } from '../kernel/margins.ts';
@@ -133,7 +133,7 @@ function localBrief(parent: RegionBrief, cells: Cell[], offer?: PatchOffer): Reg
     id: `${parent.id}/delegate/${encodeURIComponent(offer.key)}`, seed: delegationSeed(parent.seed, offer.key),
     type: offer.type,
     delegation: { sourceBuilder: parent.type, reasonTags: [...new Set(offer.reasonTags ?? [])].sort() },
-    cellSize: parent.cellSize, cells, zones: [], portals: [],
+    cellSize: parent.cellSize, ...bodiesOf(parent), cells, zones: [], portals: [],
   // These private intermediate briefs are copied by inheritBriefMargins before
   // crossing the preparation boundary; avoid copying fields replaced below.
   } : { ...parent, cells, portals: [], internalGuaranteed: [] };

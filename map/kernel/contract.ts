@@ -56,6 +56,12 @@ export interface RegionBrief {
   /** Advisory reasons supplied by the offering builder; never access obligations. */
   delegation?: { sourceBuilder: string; reasonTags: string[] };
   cellSize: number;
+  /**
+   * The match's body radii, when its content states them without `legacy` (#1982): the checks that a live
+   * contestant can walk to a site or reach loot use them. Absent, those checks use the default content's sizes.
+   * Every brief of one map carries the same value, and a delegated child inherits its parent's.
+   */
+  bodies?: BriefBodies;
   cells: Cell[];
   /** Geometry may occupy only these owned cells; an empty or split fill is valid (20.6). */
   fillCells?: Cell[];
@@ -83,6 +89,23 @@ export interface RegionBrief {
    */
   hints?: Hint[];
 }
+
+/** Each role's body radius in world units, as a content set states it (`shared/config/body.ts`). */
+export interface BriefBodies { contestant: number; hunter: number }
+
+/** Why a brief's `bodies` can't be used, or undefined when it can. */
+export function briefBodiesProblem(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'bodies must be an object';
+  const { contestant, hunter, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length) return `bodies has unknown keys: ${Object.keys(rest).join(', ')}`;
+  for (const [role, radius] of [['contestant', contestant], ['hunter', hunter]] as const)
+    if (typeof radius !== 'number' || !Number.isFinite(radius) || radius <= 0) return `bodies.${role} must be a positive radius`;
+  return undefined;
+}
+
+/** A child brief's copy of its parent's `bodies`, to spread into the child: nothing when the parent has none. */
+export const bodiesOf = (parent: Pick<RegionBrief, 'bodies'>): Pick<RegionBrief, 'bodies'> =>
+  parent.bodies ? { bodies: { ...parent.bodies } } : {};
 
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }

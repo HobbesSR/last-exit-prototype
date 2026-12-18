@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { generateMacro } from '../map/chain.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 
@@ -18,6 +19,23 @@ test('a room can be generated at each authored size, and only those', () => {
   assert.throws(() => generateLiveMap(1, defaultContent(), { zoneWidth: 24, zoneHeight: 6 }), /no bundled library/);
   const playground = { ...liveChain(), layout: { ...liveChain().layout, params: { ...liveChainParams(), mode: 'playground', zoneWidth: 20, zoneHeight: 9 } } };
   assert.match(liveRecipeMismatch(playground).join(), /20 x 9 zones isn't a size a room can use/);
+});
+
+test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {
+  const content = defaultContent(), { geometry } = content.actorPhysics;
+  assert.equal(liveChainParams(content).contestantBody, undefined, 'legacy sizes give no body params');
+  const bare = role => ({ headRadius: geometry[role].headRadius, bodyRadius: role === 'contestant' ? 30 : 42 });
+  const sized = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { contestant: bare('contestant'), gladiator: bare('gladiator') } } };
+  const live = liveChainParams(sized);
+  assert.deepEqual([live.contestantBody, live.hunterBody], [30, 42]);
+  const plain = { ...liveChain(), layout: { ...liveChain().layout, params: liveChainParams(content) } };
+  assert.deepEqual(liveRecipeMismatch(plain, sized), ['contestantBody is absent; a room uses 30', 'hunterBody is absent; a room uses 42']);
+  // A region's live checks then use those bodies: combat radius the body, clearance the body plus the margin.
+  const metrics = microMetrics({ cellSize: 48, bodies: { contestant: 30, hunter: 42 } });
+  assert.deepEqual([metrics.body.contestant, metrics.body.hunter], [30, 42]);
+  assert.ok(metrics.clearance.contestant > 30 && metrics.clearance.hunter > 42);
+  const odd = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { ...geometry, contestant: { ...geometry.contestant, legacy: { hurtRadius: 13 } } } } };
+  assert.throws(() => liveChainParams(odd), /keeps legacy sizes other than the default content's for the contestant/);
 });
 
 test('a room asks for its content\'s starter tools, and an off param is the same recipe as absent (#1678, #1679)', () => {

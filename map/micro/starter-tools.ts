@@ -6,10 +6,10 @@
  */
 import { hypot } from '../../shared/math.ts';
 import { circle } from '../../shared/shape.ts';
-import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { STARTER_TOOLS_PARAMETER, type CoreElementSite } from '../kernel/contract.ts';
 import { createRegionMask, elementShapes, shapesOverlap, travelClear } from './geometry.ts';
+import { microMetrics } from './metrics.ts';
 import type { RegionBrief, RegionElement } from './types.ts';
 
 /** The arc's radii in world units, nearest first: the live assembler's search before #1659. */
@@ -59,6 +59,8 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
   const blockers = (options.elements ?? []).flatMap(element => elementShapes(element, true));
   const reserved: Vec2[] = [...(options.coreElements ?? [])];
   const sites: CoreElementSite[] = [];
+  // The walk from the spawn is swept at the match's contestant combat radius (#1982).
+  const walker = microMetrics({ cellSize: brief.cellSize, bodies: brief.bodies }).body.contestant;
   // The live assembler's arc first, so a spawn with room around it keeps the tools where they were;
   // then wider rings in finer steps, for a spawn the arc mostly leaves outside the region, as at a corner.
   const reach = hypot(mask.bounds.w, mask.bounds.h);
@@ -74,8 +76,7 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
     if (reserved.some(site => hypot(site.x - point.x, site.y - point.y) < SPACING)) continue;
     const body = circle(point.x, point.y, PICKUP_CLEARANCE);
     if (!mask.contains(body) || blockers.some(blocker => shapesOverlap(body, blocker))) continue;
-    // The walk from the spawn is swept at a contestant's combat radius.
-    if (!travelClear(mask, blockers, spawn, point, defaultActorSizes().contestant.hurt)) continue;
+    if (!travelClear(mask, blockers, spawn, point, walker)) continue;
     sites.push({ kind: 'starter-tool', ...point });
     reserved.push(point);
     if (sites.length === count) return sites;

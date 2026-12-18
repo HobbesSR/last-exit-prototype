@@ -8,6 +8,8 @@ function assertParamsObject(value: unknown): asserts value is Record<string, unk
 
 type NumericParam = Exclude<keyof ChainParams, 'mode'>;
 const INTEGRAL: readonly NumericParam[] = ['zoneWidth', 'zoneHeight', 'exitCount', 'contestantCount', 'hunterCount', 'starterToolCount'];
+/** Body radii in world units (#1982): positive, and not necessarily whole. */
+const RADII: readonly NumericParam[] = ['contestantBody', 'hunterBody'];
 /** Shorter names the CLI has always taken. */
 const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants: 'contestantCount', hunters: 'hunterCount', starterTools: 'starterToolCount' };
 
@@ -40,11 +42,25 @@ export function chainParams(input: object = {}): ChainParams {
     }
     const target = ALIASES[key] ?? (key as NumericParam);
     const integral = INTEGRAL.includes(target);
-    if (!integral) throw new Error(`params.${key} is not a map param`);
+    if (!integral && !RADII.includes(target)) throw new Error(`params.${key} is not a map param`);
     const n = Number(value);
-    if (!Number.isFinite(n) || n < 0 || (integral && !Number.isInteger(n)))
-      throw new Error(`params.${key} must be ${integral ? 'a whole number' : 'a number'} of at least 0`);
+    if (!integral) {
+      if (!Number.isFinite(n) || n <= 0) throw new Error(`params.${key} must be a positive radius`);
+    } else if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n))
+      throw new Error(`params.${key} must be a whole number of at least 0`);
     params[target] = n;
   }
+  const bodiesError = bodyParamsProblem(params);
+  if (bodiesError) throw new Error(`params.${bodiesError}`);
   return params;
+}
+
+/** Why the body params can't be used: they are positive radii, stated together or not at all. */
+export function bodyParamsProblem(params: Partial<ChainParams>): string | undefined {
+  const { contestantBody, hunterBody } = params;
+  if (contestantBody === undefined && hunterBody === undefined) return undefined;
+  for (const [key, value] of [['contestantBody', contestantBody], ['hunterBody', hunterBody]] as const)
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+      return `${key} must be a positive radius stated with the other body, not ${String(value)}`;
+  return undefined;
 }
