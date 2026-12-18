@@ -13,37 +13,7 @@ import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
-import type { BuildingAppearance } from '../../../shared/types.ts';
-
-/**
- * Authored minimal appearance descriptor for industrial depot warehouses (41.2 Step 3 / #584).
- * Uses documented swatches from 11.1 / 29.4:
- * - cool concrete floor (`concrete`) and oxidized metal walls (`metal`)
- * - legacy storefront teal roof (`storefrontTeal`) with weathered coral rim (`weatheredCoral`)
- * - commercial roof signage (`weatheredCoral` on `structuralVoid` with `dirtyCream` stripe)
- * - long-term neglect (`fadedPanel`, `roofDrainStain`, `floorStain`)
- */
-export const DEPOT_WAREHOUSE_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'metal',
-  roofPaint: 'storefrontTeal',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'weatheredCoral',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 28,
-    dy: 16,
-    w: 120,
-    h: 24,
-  },
-  neglect: {
-    fadedPanel: { dx: 30, dy: 52, w: 88, h: 42 },
-    roofDrainStain: { dx: 170, dy: 42, w: 44, h: 28 },
-    floorStain: { dx: 155, dy: 70, w: 46, h: 28 },
-  },
-});
+import { DEPOT_WAREHOUSE_APPEARANCE } from '../building/presets.ts';
 
 /** The catalogue's proposed shape need (54): a contained square at least this many cells a side. */
 const MIN_SIDE = 10;

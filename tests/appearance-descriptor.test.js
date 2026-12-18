@@ -3,49 +3,60 @@ import test from 'node:test';
 import { shapeOf, rect } from '../shared/shape.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { placeElement } from '../shared/map/element.ts';
-import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
-import { HOUSE } from '../map/micro/placeables/house.ts';
-import { buildBlock } from '../map/micro/strategies/block.ts';
-import { MARKET_STALL, MARKET_STALL_PRESETS } from '../map/micro/placeables/market-stall.ts';
-import { buildCompound, createCompoundAppearance, COMPOUND_RESIDENTIAL_PRESETS } from '../map/micro/strategies/compound.ts';
-import { rng } from '../map/micro/random.ts';
-import { buildPlant, PLANT_SHED_APPEARANCE } from '../map/micro/strategies/plant.ts';
 import {
-  buildPark,
+  MARKET_STALL_PRESETS,
+  COMPOUND_RESIDENTIAL_PRESETS,
+  PLANT_SHED_APPEARANCE,
   PARK_PAVILION_PRESETS,
-  PARK_TREE_APPEARANCE,
-} from '../map/micro/strategies/park.ts';
-import {
-  buildCheckpoint,
   CHECKPOINT_POST_PRESETS,
-} from '../map/micro/strategies/checkpoint.ts';
-import { buildRuins, RUINS_BUILDING_PRESETS } from '../map/micro/strategies/ruins.ts';
-import { buildRubble } from '../map/micro/strategies/rubble.ts';
-import { buildCover } from '../map/micro/strategies/cover.ts';
-import {
-  buildOpen,
+  RUINS_BUILDING_PRESETS,
   OPEN_PARCEL_PRESETS,
-  createOpenParcelAppearance,
-} from '../map/micro/strategies/open.ts';
-import {
-  buildHall,
   HALL_BUILDING_PRESETS,
-  HALL_PILLAR_APPEARANCE,
-} from '../map/micro/strategies/hall.ts';
-import { buildArrival, ARRIVAL_PLAZA_PRESETS } from '../map/micro/strategies/arrival.ts';
-import { buildDeparture, DEPARTURE_EXIT_PRESETS } from '../map/micro/strategies/departure.ts';
-import { buildCharging, CHARGING_RIG_PRESETS } from '../map/micro/strategies/charging.ts';
-import { buildTransit, TRANSIT_STATION_PRESETS } from '../map/micro/strategies/transit.ts';
-
-import { chainBrief } from './helpers/chain-briefs.js';
-import { cellsOf } from './helpers/cells.js';
-import { buildDepot, DEPOT_WAREHOUSE_APPEARANCE } from '../map/micro/strategies/depot.ts';
-import {
-  buildHut,
+  ARRIVAL_PLAZA_PRESETS,
+  DEPARTURE_EXIT_PRESETS,
+  CHARGING_RIG_PRESETS,
+  TRANSIT_STATION_PRESETS,
+  DEPOT_WAREHOUSE_APPEARANCE,
   RETAIL_STOREFRONT_PRESETS,
   RETAIL_STOREFRONT_INTACT,
   RETAIL_STOREFRONT_WEATHERED,
   RETAIL_STOREFRONT_DAMAGED,
+} from '../map/micro/building/presets.ts';
+import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
+import { HOUSE } from '../map/micro/placeables/house.ts';
+import { buildBlock } from '../map/micro/strategies/block.ts';
+import { MARKET_STALL } from '../map/micro/placeables/market-stall.ts';
+import { buildCompound, createCompoundAppearance } from '../map/micro/strategies/compound.ts';
+import { rng } from '../map/micro/random.ts';
+import { buildPlant } from '../map/micro/strategies/plant.ts';
+import {
+  buildPark,
+  PARK_TREE_APPEARANCE,
+} from '../map/micro/strategies/park.ts';
+import {
+  buildCheckpoint,
+} from '../map/micro/strategies/checkpoint.ts';
+import { buildRuins } from '../map/micro/strategies/ruins.ts';
+import { buildRubble } from '../map/micro/strategies/rubble.ts';
+import { buildCover } from '../map/micro/strategies/cover.ts';
+import {
+  buildOpen,
+  createOpenParcelAppearance,
+} from '../map/micro/strategies/open.ts';
+import {
+  buildHall,
+  HALL_PILLAR_APPEARANCE,
+} from '../map/micro/strategies/hall.ts';
+import { buildArrival } from '../map/micro/strategies/arrival.ts';
+import { buildDeparture } from '../map/micro/strategies/departure.ts';
+import { buildCharging } from '../map/micro/strategies/charging.ts';
+import { buildTransit } from '../map/micro/strategies/transit.ts';
+
+import { chainBrief } from './helpers/chain-briefs.js';
+import { cellsOf } from './helpers/cells.js';
+import { buildDepot } from '../map/micro/strategies/depot.ts';
+import {
+  buildHut,
 } from '../map/micro/strategies/hut.ts';
 import {
   resolveBuildingAppearance,

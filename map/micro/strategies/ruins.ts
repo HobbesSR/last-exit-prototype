@@ -13,6 +13,7 @@ import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
+import { RUINS_BUILDING_PRESETS } from '../building/presets.ts';
 
 /**
  * Authored minimal appearance descriptors for ruined masonry rooms (`ruins`) (11.1 §5.5, 54).
@@ -35,46 +36,6 @@ export const RUIN_WALL_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppea
   weathered: true,
   focalRim: { side: 'S' as const, color: 'oldSignRed' },
 });
-
-export const RUINS_BUILDING_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dirtyCream',
-  roofPaint: 'dustyStucco',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'weatheredCoral',
-});
-
-export const RUINS_BUILDING_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'dirtyCream',
-  roofRim: 'sodiumAmber',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 18, dy: 24, w: 42, h: 20 },
-    roofDrainStain: { dx: 54, dy: 20, w: 28, h: 18 },
-  },
-});
-
-export const RUINS_BUILDING_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'dirtyCream',
-  roofPaint: 'coolConcrete',
-  roofRim: 'oldSignRed',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 16, dy: 22, w: 38, h: 18 },
-    roofDrainStain: { dx: 50, dy: 18, w: 26, h: 18 },
-    floorStain: { dx: 40, dy: 34, w: 32, h: 22 },
-    scorchMark: { dx: 32, dy: 38, w: 44, h: 28 },
-  },
-});
-
-export const RUINS_BUILDING_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  RUINS_BUILDING_INTACT,
-  RUINS_BUILDING_WEATHERED,
-  RUINS_BUILDING_DAMAGED,
-]);
 
 export function selectRuinWallAppearance(roll: number): ObstacleAppearance {
   return roll < 0.35 ? RUIN_WALL_INTACT : roll < 0.75 ? RUIN_WALL_WEATHERED : RUIN_WALL_DAMAGED;

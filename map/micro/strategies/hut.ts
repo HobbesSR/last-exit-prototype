@@ -15,6 +15,7 @@ import type { HouseDetails } from '../placeables/house.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildOpen } from './open.ts';
+import { RETAIL_STOREFRONT_PRESETS } from '../building/presets.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
@@ -34,80 +35,6 @@ const LARGER: ReadonlyArray<{ spaces: number; boxes: ReadonlyArray<readonly [num
 const SIDES: readonly Side[] = ['N', 'E', 'S', 'W'];
 /** A box's house with its door on one side, as `HOUSE` builds it, or nothing where it refuses. */
 type House = Placed<HouseDetails>;
-/**
- * Authored minimal appearance descriptors for commercial retail storefronts (41.2 Step 5 / #586, #585, 11.1 §5.5).
- * Three visual decay tiers:
- * - `RETAIL_STOREFRONT_INTACT`: Surviving storefront-teal paint, clean coral signage, warm masonry, concrete floor.
- * - `RETAIL_STOREFRONT_WEATHERED`: Weathered coral roof, dusty stucco, faded teal signage, drainage stain, warm masonry floor.
- * - `RETAIL_STOREFRONT_DAMAGED`: Dirty cream roof, old red signage, cool concrete, cracked slate paving, drainage stain, floor stain, and competition scorch mark.
- */
-export const RETAIL_STOREFRONT_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'warmMasonry',
-  roofPaint: 'storefrontTeal',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'weatheredCoral',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 18,
-    dy: 14,
-    w: 72,
-    h: 18,
-  },
-});
-
-export const RETAIL_STOREFRONT_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'weatheredCoral',
-  roofRim: 'storefrontTeal',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'storefrontTeal',
-    backing: 'structuralVoid',
-    stripe: 'awningsYellow',
-    dx: 16,
-    dy: 14,
-    w: 68,
-    h: 18,
-  },
-  neglect: {
-    fadedPanel: { dx: 16, dy: 36, w: 48, h: 24 },
-    roofDrainStain: { dx: 80, dy: 30, w: 28, h: 20 },
-  },
-});
-
-export const RETAIL_STOREFRONT_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'oldSignRed',
-  interiorTrim: 'oldSignRed',
-  roofSign: {
-    color: 'oldSignRed',
-    backing: 'structuralVoid',
-    stripe: 'weatheredCoral',
-    dx: 20,
-    dy: 14,
-    w: 64,
-    h: 18,
-  },
-  neglect: {
-    fadedPanel: { dx: 20, dy: 34, w: 44, h: 22 },
-    roofDrainStain: { dx: 100, dy: 30, w: 26, h: 18 },
-    floorStain: { dx: 80, dy: 60, w: 32, h: 22 },
-    scorchMark: { dx: 50, dy: 80, w: 48, h: 32 },
-  },
-});
-
-export const RETAIL_STOREFRONT_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  RETAIL_STOREFRONT_INTACT,
-  RETAIL_STOREFRONT_WEATHERED,
-  RETAIL_STOREFRONT_DAMAGED,
-]);
-
 export type StorefrontAppearanceOptions = TieredAppearanceOptions;
 
 /**

@@ -6,60 +6,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-
-/**
- * Authored minimal appearance descriptors for `charging` competition power rigs (11.1 §5.2, §5.5, 54).
- * Contrasts imposed high-voltage broadcast/competition equipment (`electricTurquoise`, `sodiumAmber`,
- * `oxidizedMetal`, `hotOrange`, scorch marks) with civic transit infrastructure.
- */
-export const CHARGING_RIG_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'oxidizedMetal',
-  roofPaint: 'slateShadow',
-  roofRim: 'electricTurquoise',
-  interiorTrim: 'sodiumAmber',
-  roofSign: {
-    color: 'sodiumAmber',
-    backing: 'structuralVoid',
-    stripe: 'electricTurquoise',
-    dx: 16,
-    dy: 12,
-    w: 72,
-    h: 18,
-  },
-});
-
-export const CHARGING_RIG_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'oxidizedMetal',
-  roofPaint: 'slateShadow',
-  roofRim: 'sodiumAmber',
-  interiorTrim: 'hotOrange',
-  neglect: {
-    fadedPanel: { dx: 18, dy: 26, w: 46, h: 20 },
-    roofDrainStain: { dx: 68, dy: 22, w: 30, h: 18 },
-  },
-});
-
-export const CHARGING_RIG_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'asphalt',
-  wallMaterial: 'oxidizedMetal',
-  roofPaint: 'structuralVoid',
-  roofRim: 'hotOrange',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 18, dy: 24, w: 44, h: 20 },
-    roofDrainStain: { dx: 66, dy: 20, w: 28, h: 18 },
-    floorStain: { dx: 48, dy: 38, w: 36, h: 24 },
-    scorchMark: { dx: 34, dy: 42, w: 50, h: 32 },
-  },
-});
-
-export const CHARGING_RIG_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  CHARGING_RIG_INTACT,
-  CHARGING_RIG_WEATHERED,
-  CHARGING_RIG_DAMAGED,
-]);
+import { CHARGING_RIG_PRESETS } from '../building/presets.ts';
 
 export const CHARGING_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',

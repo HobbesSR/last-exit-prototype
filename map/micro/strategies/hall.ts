@@ -12,53 +12,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-
-/**
- * Authored minimal appearance descriptors for pillar halls (`hall`, 11.1 §5.5, 54).
- * Three visual decay tiers for the hall structure and its supporting pillars:
- * - `HALL_BUILDING_INTACT`: Civic transit/market hall in slate paving, cool concrete pillars, storefront-teal roof with awnings-yellow rim.
- * - `HALL_BUILDING_WEATHERED`: Warm masonry floor, dusty stucco pillars, weathered coral roof, drainage stains.
- * - `HALL_BUILDING_DAMAGED`: Cracked slate paving, cool concrete pillars, dirty cream roof, floor stains and competition scorch mark.
- */
-export const HALL_BUILDING_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'storefrontTeal',
-  roofRim: 'awningsYellow',
-  interiorTrim: 'storefrontTeal',
-});
-
-export const HALL_BUILDING_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'weatheredCoral',
-  roofRim: 'storefrontTeal',
-  interiorTrim: 'weatheredCoral',
-  neglect: {
-    fadedPanel: { dx: 24, dy: 28, w: 56, h: 24 },
-    roofDrainStain: { dx: 84, dy: 22, w: 32, h: 20 },
-  },
-});
-
-export const HALL_BUILDING_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'oldSignRed',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 22, dy: 26, w: 48, h: 22 },
-    roofDrainStain: { dx: 80, dy: 22, w: 30, h: 20 },
-    floorStain: { dx: 56, dy: 44, w: 36, h: 24 },
-    scorchMark: { dx: 42, dy: 50, w: 50, h: 32 },
-  },
-});
-
-export const HALL_BUILDING_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  HALL_BUILDING_INTACT,
-  HALL_BUILDING_WEATHERED,
-  HALL_BUILDING_DAMAGED,
-]);
+import { HALL_BUILDING_PRESETS } from '../building/presets.ts';
 
 export const HALL_PILLAR_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',

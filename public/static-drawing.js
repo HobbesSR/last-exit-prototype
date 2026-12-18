@@ -9,7 +9,7 @@ import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolv
 import { SHADOW_FLOOR } from './tile-cache.js';
 import { boomCover, crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
-import { ART_BINDINGS, decalBinding, runAccent, runBinding } from './art-catalog.js';
+import { ART_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { minimumSpan } from './silhouette-pen.js';
@@ -593,9 +593,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   }
   for (const st of map.stations) {
     g = cache.record(st.x - 43, st.y - 36, st.x + 43, st.y + 36);
-    g.fillStyle(0x274c57); g.fillRoundedRect(st.x - 41, st.y - 34, 82, 68, 11);
-    g.lineStyle(3, 0x9bd6e6); g.strokeRoundedRect(st.x - 36, st.y - 29, 72, 58, 7);
-    g.lineStyle(3, 0x9bd6e6); g.lineBetween(st.x - 12, st.y - 16, st.x - 12, st.y + 16); g.lineBetween(st.x + 12, st.y - 16, st.x + 12, st.y + 16);
+    g.fillStyle(TRANSIT_ART.body); g.fillRoundedRect(st.x - 41, st.y - 34, 82, 68, 11);
+    g.lineStyle(3, TRANSIT_ART.edge); g.strokeRoundedRect(st.x - 36, st.y - 29, 72, 58, 7);
+    g.lineStyle(3, TRANSIT_ART.edge); g.lineBetween(st.x - 12, st.y - 16, st.x - 12, st.y + 16); g.lineBetween(st.x + 12, st.y - 16, st.x + 12, st.y + 16);
     for (let y = -12; y <= 12; y += 12) g.lineBetween(st.x - 12, st.y + y, st.x + 12, st.y + y);
     label(st.x, st.y + 48, 'TRANSIT', '#24483e', 10);
   }

@@ -15,7 +15,7 @@ import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from '
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { itemTier } from './weapon-tiers.js';
 import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
-import { ART_BINDINGS, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
+import { ART_BINDINGS, GROUND_WEAPON, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawFlameField, flameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
@@ -358,10 +358,11 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
+/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and badges for non-weapons. */
 export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
   const { nearView, lit } = view, lod = frameLod(view);
   const drawShadow = lod !== 'low' ? shadow : null;
+  const weaponOpts = { lod };
   const drawOpts = lod !== 'low' ? { lod, under: ART_BINDINGS['pickup.badge'] } : { lod };
   const zoom = view.zoom ?? 1;
   const rimWidth = lod === 'low' ? undefined : cachedPenWidth(zoom, 24);
@@ -379,7 +380,9 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
     bindingOpts.ammoFamily = item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined;
     const binding = pickupBinding(item, bindingOpts);
-    pickupImages.draw(binding, null, null, ix, iy, 0, context, drawShadow, drawOpts);
+    const weapon = item.kind === 'weapon' && binding !== ART_BINDINGS['pickup.unknown'];
+    const size = weapon && lod !== 'low' ? GROUND_WEAPON.size : null;
+    pickupImages.draw(binding, size, size, ix, iy, 0, context, drawShadow, weapon ? weaponOpts : drawOpts);
     if (lod !== 'high') continue;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (item.kind === 'cell' && !cellPips && item.charge > 0) {
@@ -401,7 +404,7 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
         else foreground.strokeCircle(x, iy + rowY, 2);
       }
     }
-    if (tier && tier.tier > 0) drawTierPips(foreground, tier.tier, ix, iy + 15);
+    if (tier && tier.tier > 0) drawTierPips(foreground, tier.tier, ix, iy + (weapon ? GROUND_WEAPON.pipY : 15));
   }
   pickupImages.end();
 }

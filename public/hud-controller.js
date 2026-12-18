@@ -5,13 +5,16 @@ import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { defaultReach } from '/shared/simulation/content.ts';
 import { seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
-import { ammoArt } from './pickup-art.js';
+import { applyHudPalette } from './hud-palette.js';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
 import * as profiler from '/shared/profiler.ts';
 import { $, HZ, kitName, kitSkill, reloadProgress, tickRate, time, toolCooldownProgress, SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 import { modalOpen } from '/interface/modal.js';
+import { ART_ASSETS, HUD_FRAME, HUD_ICONS, HUD_PORTRAITS, MINIMAP_ART, pickupBinding } from './art-catalog.js';
+import { resolveArtRole } from './appearance.js';
+import { DEFAULT_THEME, css, themeColors } from './palette.js';
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -84,7 +87,42 @@ function vitalTransition(prev, next, tick) {
 }
 
 
+export function hudIcon(name) {
+  return `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${HUD_ICONS[name]}"/></svg>`;
+}
+
+function drawMapMarker(c, x, y, art, { spent = false, age = 0 } = {}) {
+  const { shape, color, width, height, cross } = art;
+  c.lineWidth = art.lineWidth ?? 1;
+  c.globalAlpha = spent ? art.spentAlpha : 1 - age * (1 - (art.endAlpha ?? 1));
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  if (shape === 'box') {
+    c.fillRect(x - width / 2, y - height / 2, width, height);
+  } else if (shape === 'frame') {
+    c.strokeRect(x - width / 2, y - height / 2, width, height);
+    if (spent) {
+      const dx = width / 2 + cross, dy = height / 2 + cross;
+      c.beginPath();
+      c.moveTo(x - dx, y - dy);
+      c.lineTo(x + dx, y + dy);
+      c.moveTo(x + dx, y - dy);
+      c.lineTo(x - dx, y + dy);
+      c.stroke();
+    }
+  } else {
+    c.beginPath();
+    c.arc(x, y, art.radius + age * (art.expansion ?? 0), 0, Math.PI * 2);
+    if (shape === 'dot') c.fill();
+    else c.stroke();
+  }
+  c.globalAlpha = 1;
+  c.lineWidth = 1;
+}
+
 export function createHUDController(actions) {
+  for (const node of document.querySelectorAll('[data-hud-icon]')) node.outerHTML = hudIcon(node.dataset.hudIcon);
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
   let drag, dragEnabled = false, lastVital = null, lastReload = null, lastToolCooldown = null;
@@ -178,10 +216,12 @@ export function createHUDController(actions) {
   }
   // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player. Each shows its
   // family's ammo pickup art and its count; the name stays in the tooltip and ARIA label.
+  $('portrait').src = HUD_PORTRAITS.contestant;
   const reserveChips = new Map();
   for (const [family, label] of [['pistol', 'Pistol rounds'], ['automatic', 'Automatic rounds'], ['shotgun', 'Shotgun shells']]) {
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'reserve-chip'; chip.dataset.family = family; chip.dataset.label = label;
-    chip.innerHTML = `<img class="reserve-icon" alt="" draggable="false" src="${ammoArt(family).url}"><span class="reserve-count"></span>`;
+    const binding = pickupBinding({ kind: 'ammo', family });
+    chip.innerHTML = HUD_FRAME + `<img class="reserve-icon" alt="" draggable="false" src="${ART_ASSETS[binding.asset].svg}"><span class="reserve-count"></span>`;
     listen(chip, 'click', () => actions.dropAmmo?.(family));
     $('ammo-reserves').append(chip); reserveChips.set(family, chip);
   }
@@ -318,7 +358,7 @@ export function createHUDController(actions) {
           const key = toolSlot ? (passiveTool ? '' : 'Q') : index + 1;
           const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';
           const cooldownLabel = toolSlot && hasTool ? '<span class="tool-cooldown" aria-hidden="true"></span>' : '';
-          button.innerHTML = keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>' + cooldownLabel;
+          button.innerHTML = HUD_FRAME + keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>' + cooldownLabel;
           if (display.tier) button.style.setProperty('--weapon-tier-colour', display.tier.colour);
           else button.style.removeProperty('--weapon-tier-colour');
           button.dataset.item = itemKey;
@@ -431,7 +471,7 @@ export function createHUDController(actions) {
       setHidden(bar, !channel || gladiator || !isPlay);
       if (channel) { const w = `${percent}%`; if (bar.firstElementChild.style.width !== w) bar.firstElementChild.style.width = w; }
       
-      const portraitSrc = `/assets/${gladiator ? 'warden' : 'contestant'}.svg`;
+      const portraitSrc = HUD_PORTRAITS[gladiator ? 'gladiator' : 'contestant'];
       if ($('portrait').getAttribute('src') !== portraitSrc) $('portrait').src = portraitSrc;
       
       setText($('player-name'), gladiator ? kitName(me.kit, presentation).toUpperCase() : me.name.toUpperCase());
@@ -536,35 +576,26 @@ export function createHUDController(actions) {
       .filter(({ d }) => d < 12).sort((a, b) => a.d - b.d)[0];
     if (near) { e.preventDefault(); actions.transit(near.st.id); }
   });
-  let mColors = null;
-  const getMinimapColors = () => {
-    if (mColors) return mColors;
-    const style = getComputedStyle(document.body);
-    return mColors = {
-      wall: style.getPropertyValue('--minimap-wall').trim() || '#304e42',
-      void: style.getPropertyValue('--minimap-void').trim() || '#0d1719',
-      hazard: style.getPropertyValue('--minimap-hazard').trim() || '#f46c7a88',
-      border: style.getPropertyValue('--minimap-border').trim() || '#668674',
-      dash: style.getPropertyValue('--minimap-dash').trim() || '#729481',
-      station: style.getPropertyValue('--minimap-station').trim() || '#92d6f0',
-      charger: style.getPropertyValue('--minimap-charger').trim() || '#f4d26c',
-      me: style.getPropertyValue('--minimap-me').trim() || '#ffffff',
-      gladiator: style.getPropertyValue('--coral').trim() || '#ff7d8a',
-      contestant: style.getPropertyValue('--lime').trim() || '#c5f16f',
-      exit: style.getPropertyValue('--minimap-exit').trim() || '#deff99',
-      heard: style.getPropertyValue('--minimap-heard').trim() || '#ffba62',
-    };
-  };
+  let lastMinimap = null;
+  let mapArt;
+  function setPalette(id) {
+    applyHudPalette(id);
+    const ink = themeColors(id);
+    mapArt = Object.fromEntries(Object.entries(MINIMAP_ART).map(([name, recipe]) =>
+      [name, { ...recipe, color: css(resolveArtRole(recipe.role, { ink })) }]));
+    if (lastMinimap) drawMinimap(lastMinimap);
+  }
+  setPalette(DEFAULT_THEME);
 
-  function drawMinimap({ arenaMap, state, playerId, visibility, discovery, transit }) {
+  function drawMinimap(frame) {
+    lastMinimap = frame;
     profiler.start('render.minimap');
-    try { paintMinimap({ arenaMap, state, playerId, visibility, discovery, transit }); }
+    try { paintMinimap(frame); }
     finally { profiler.stop('render.minimap'); }
   }
   function paintMinimap({ arenaMap, state, playerId, visibility, discovery, transit }) {
     transitShown = null;
     if (!arenaMap || !state) return;
-    const cols = getMinimapColors();
     const c = $('minimap').getContext('2d'); const sx = 260 / arenaMap.width, sy = 124 / arenaMap.height;
     c.clearRect(0, 0, 260, 124);
 
@@ -603,41 +634,37 @@ export function createHUDController(actions) {
 
     c.beginPath();
     for (const { x, y, w, h } of voidBoxes(arenaMap)) c.rect(x * sx, y * sy, w * sx, h * sy);
-    c.fillStyle = cols.void; c.fill();
+    c.fillStyle = mapArt.void.color; c.fill();
 
     const playable = [...playableAreaRects(arenaMap.playableArea)];
     c.beginPath();
     for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
-    c.fillStyle = cols.wall; c.fill();
+    c.fillStyle = mapArt.ground.color; c.fill();
     // Stroke the playable-to-void perimeter so the arena edge and interior holes read as walls (#1606).
     c.beginPath();
     for (const e of voidEdges(arenaMap)) { c.moveTo(e.x1 * sx, e.y1 * sy); c.lineTo(e.x2 * sx, e.y2 * sy); }
-    c.strokeStyle = cols.border; c.lineWidth = 1.25; c.stroke(); c.lineWidth = 1;
+    c.strokeStyle = mapArt.perimeter.color;
+    c.lineWidth = mapArt.perimeter.lineWidth;
+    c.stroke();
+    c.lineWidth = 1;
     if (isContestant) c.restore();
     // Clip hazard overlay to playable ground so it stays off void.
     c.save();
     c.beginPath();
     for (const { x, y, w, h } of playable) c.rect(x * sx, y * sy, w * sx, h * sy);
     c.clip();
-    c.fillStyle = cols.hazard; c.fillRect(0, 0, Math.max(0, state.hazardX * sx), 124);
+    c.globalAlpha = mapArt.hazard.alpha;
+    c.fillStyle = mapArt.hazard.color;
+    c.fillRect(0, 0, Math.max(0, state.hazardX * sx), 124);
     c.restore();
 
-    for (const station of arenaMap.stations) {
-      if (isContestant && !isFeatureDiscovered(memory, arenaMap, station)) continue;
-      c.fillStyle = cols.station; c.fillRect(station.x * sx - 2, station.y * sy - 2, 4, 4);
-    }
-    for (const station of arenaMap.chargers || []) {
-      if (isContestant && !isFeatureDiscovered(memory, arenaMap, station)) continue;
-      c.strokeStyle = cols.charger; c.strokeRect(station.x * sx - 2, station.y * sy - 2, 4, 4);
-    }
+    const discovered = feature => !isContestant || isFeatureDiscovered(memory, arenaMap, feature);
+    const mark = (feature, art, state) => drawMapMarker(c, feature.x * sx, feature.y * sy, art, state);
+    for (const station of arenaMap.stations) if (discovered(station)) mark(station, mapArt.transit);
+    for (const charger of arenaMap.chargers || []) if (discovered(charger)) mark(charger, mapArt.charger);
     if (transit) {
       transitShown = { stations: transit.ahead, sx, sy };
-      c.strokeStyle = cols.station;
-      for (const station of transit.ahead) {
-        c.lineWidth = station === transit.next ? 2 : 1;
-        c.beginPath(); c.arc(station.x * sx, station.y * sy, station === transit.next ? 6 : 5, 0, Math.PI * 2); c.stroke();
-      }
-      c.lineWidth = 1;
+      for (const station of transit.ahead) mark(station, station === transit.next ? mapArt.next : mapArt.destination);
     }
     // The server sends more than the eye can reach, so the minimap applies the very same predicate the
     // renderer does — literally the same function, so the two views cannot drift apart again.
@@ -647,24 +674,19 @@ export function createHUDController(actions) {
       : p.id === playerId || seesActor(visibility?.lit ?? unseen, mine, p);
     for (const p of state.players) {
       if (p.status !== 'active' || !shown(p)) continue;
-      c.fillStyle = p.id === playerId ? cols.me : p.role === 'gladiator' ? cols.gladiator : cols.contestant;
-      c.beginPath(); c.arc(p.x * sx, p.y * sy, p.id === playerId ? 3.5 : 2, 0, Math.PI * 2); c.fill();
+      const kind = p.id === playerId ? 'self' : p.role === 'gladiator' ? 'gladiator' : 'contestant';
+      mark(p, mapArt[kind]);
     }
     // Heard gunfire (#684): the player's own cues, pinged over the minimap's fog, since sound passes walls (15).
     for (const cue of visibility?.directed ? [] : mine?.heard ?? []) {
       const fade = Math.max(0, Math.min(1, (cue.until - state.tick) / Math.max(1, cue.until - cue.tick)));
-      c.globalAlpha = 0.3 + 0.7 * fade; c.strokeStyle = cols.heard; c.lineWidth = 1.5;
-      c.beginPath(); c.arc(cue.x * sx, cue.y * sy, 3 + 5 * (1 - fade), 0, Math.PI * 2); c.stroke();
-      c.globalAlpha = 1; c.lineWidth = 1;
+      mark(cue, mapArt.heard, { age: 1 - fade });
     }
     // Each exit is its own feature to discover; a spent one (no slots left) is dimmed and crossed.
     mapExits(arenaMap).forEach((exit, i) => {
-      if (isContestant && !isFeatureDiscovered(memory, arenaMap, exit)) return;
-      // Spent as the world view shows it (fogged: seen; otherwise the truth), so the two never disagree.
-      const x = exit.x * sx, y = exit.y * sy, spent = visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
-      c.strokeStyle = cols.exit; if (spent) c.globalAlpha = 0.45;
-      c.strokeRect(x - 3, y - 4, 6, 8);
-      if (spent) { c.beginPath(); c.moveTo(x - 4, y - 5); c.lineTo(x + 4, y + 5); c.moveTo(x + 4, y - 5); c.lineTo(x - 4, y + 5); c.stroke(); c.globalAlpha = 1; }
+      if (!discovered(exit)) return;
+      const spent = visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
+      mark(exit, mapArt.exit, { spent });
     });
   }
   /** The interact button: the last render's label and tip, or the case hint when the arena reports one and nothing outranks it. */
@@ -684,6 +706,7 @@ export function createHUDController(actions) {
   }
   return {
     drawMinimap,
+    setPalette,
     setTrunkHint(value) { if (trunkHint === value) return; trunkHint = value; showInteract(); },
     /** Whether the arena's latest draw shows an unopened case the player could open (#1468). */
     setCaseHint(value) { if (caseHint === value) return; caseHint = value; showInteract(); },

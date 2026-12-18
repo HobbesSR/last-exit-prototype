@@ -1,5 +1,5 @@
 import { createInputController } from '/input-controller.js';
-import { createHUDController } from '/hud-controller.js';
+import { createHUDController, hudIcon as icon } from '/hud-controller.js';
 import { resetDiagnostics, diagnosticTimings, reportDiagnostics, manualMark, forgetTiming } from '/diagnostics.js';
 import { makeArenaScene } from '/arena-scene.js';
 import { initCoreSight } from '/shared/sight-core.ts';
@@ -23,7 +23,6 @@ import { $, HZ, INTERPOLATION_DELAY_TICKS } from '/ui.js';
 import { bindNotices } from '/interface/notices.js';
 import { modalOpen } from '/interface/modal.js';
 
-const icon = name => `<i data-lucide="${name}"></i>`;
 const icons = () => window.lucide?.createIcons();
 // The shown view: the map and newest authoritative frame on screen, whichever source they came from. The
 // room's socket, the dev feed and a replay each hand frames to `changeMap` and `acceptState`; only this
@@ -260,10 +259,12 @@ let palette = (() => {
   try { const saved = localStorage.getItem(PALETTE_KEY); if (Object.hasOwn(THEMES, saved ?? '')) return saved; } catch { /* Storage may be unavailable. */ }
   return DEFAULT_THEME;
 })();
+hudController.setPalette(palette);
 function choosePalette(id) {
   palette = Object.hasOwn(THEMES, id) ? id : DEFAULT_THEME;
   try { localStorage.setItem(PALETTE_KEY, palette); } catch { /* Storage may be unavailable. */ }
   $('dev-palette').value = palette; scene?.setPalette(palette);
+  hudController.setPalette(palette);
 }
 let scene;
 // The core loads once, before the scene can draw a lit polygon (docs/27).
@@ -330,7 +331,11 @@ reportDiagnostics(() => (directed() ? null : presentation?.tick ?? state?.tick ?
 function markLag() { if (manualMark()) toast('Lag flagged for the replay'); }
 $('mark-lag').onclick = markLag;
 function toggleFullscreen() { if (!document.fullscreenElement) { document.documentElement.requestFullscreen().catch(() => {}); } else { document.exitFullscreen().catch(() => {}); } }
-document.addEventListener('fullscreenchange', () => { const isFull = !!document.fullscreenElement; $('fullscreen-toggle').classList.toggle('active', isFull); $('fullscreen-toggle').innerHTML = `<i data-lucide="${isFull ? 'minimize' : 'maximize'}"></i>`; icons(); });
+document.addEventListener('fullscreenchange', () => {
+  const isFull = !!document.fullscreenElement;
+  $('fullscreen-toggle').classList.toggle('active', isFull);
+  $('fullscreen-toggle').innerHTML = icon(isFull ? 'minimize' : 'maximize');
+});
 function togglePause() {
   room.send({ type: CLIENT_MESSAGE.DEV, action: room.paused() ? 'resume' : 'pause' });
 }

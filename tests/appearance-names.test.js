@@ -33,10 +33,12 @@ test('names are checked by kind; a raw number is reported as a legacy colour and
   assert.deepEqual(appearanceNameIssues({ wear: [{ kind: 'drain-stain', bounds: {} }] }), []);
 });
 
-test('every exported strategy and landmark preset names only known appearance', async () => {
-  const dir = new URL('../map/micro/strategies/', import.meta.url);
-  const files = readdirSync(dir).filter(f => f.endsWith('.ts')).map(f => new URL(f, dir));
-  files.push(new URL('../map/micro/placeables/landmark-site.ts', import.meta.url));
+test('every exported building preset and strategy appearance names only known appearance', async () => {
+  const files = ['strategies/', 'placeables/'].flatMap((sub) => {
+    const dir = new URL(`../map/micro/${sub}`, import.meta.url);
+    return readdirSync(dir).filter(f => f.endsWith('.ts')).map(f => new URL(f, dir));
+  });
+  files.push(new URL('../map/micro/building/presets.ts', import.meta.url));
   let checked = 0;
   for (const file of files) {
     for (const [name, value] of Object.entries(await import(file.href))) {

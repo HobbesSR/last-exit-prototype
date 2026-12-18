@@ -7,60 +7,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-
-/**
- * Authored minimal appearance descriptors for `departure` extraction thresholds & hunter launch apparatus (11.1 §5.2, §5.5, 54).
- * Contrasts civic evacuation thresholds (`sodiumAmber`, `coolConcrete`, `dirtyCream`) with imposed
- * hunter insertion rigs (`showtimeMagenta`, `hazardRed`, scorch marks).
- */
-export const DEPARTURE_EXIT_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'coolConcrete',
-  wallMaterial: 'oxidizedMetal',
-  roofPaint: 'oldAdvertBlue',
-  roofRim: 'sodiumAmber',
-  interiorTrim: 'sodiumAmber',
-  roofSign: {
-    color: 'sodiumAmber',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 18,
-    dy: 12,
-    w: 76,
-    h: 18,
-  },
-});
-
-export const DEPARTURE_EXIT_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'coolConcrete',
-  wallMaterial: 'oxidizedMetal',
-  roofPaint: 'slateShadow',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'sodiumAmber',
-  neglect: {
-    fadedPanel: { dx: 20, dy: 28, w: 48, h: 22 },
-    roofDrainStain: { dx: 74, dy: 22, w: 30, h: 18 },
-  },
-});
-
-export const DEPARTURE_EXIT_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'asphalt',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'oldSignRed',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 18, dy: 26, w: 44, h: 20 },
-    roofDrainStain: { dx: 70, dy: 22, w: 28, h: 18 },
-    floorStain: { dx: 52, dy: 42, w: 34, h: 22 },
-    scorchMark: { dx: 40, dy: 48, w: 48, h: 30 },
-  },
-});
-
-export const DEPARTURE_EXIT_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  DEPARTURE_EXIT_INTACT,
-  DEPARTURE_EXIT_WEATHERED,
-  DEPARTURE_EXIT_DAMAGED,
-]);
+import { DEPARTURE_EXIT_PRESETS } from '../building/presets.ts';
 
 export const DEPARTURE_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
