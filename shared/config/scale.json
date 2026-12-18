@@ -1,5 +1,9 @@
 {
   "worldUnitsPerCell": 48,
+  "tile": 40,
+  "wallThickness": 40,
+  "worldUnitsPerMetre": 40,
+  "discoveryCellsPerSide": 4,
   "cells": {
     "contestantRadius": 0.625,
     "hunterRadius": 0.875,

@@ -435,9 +435,14 @@ from `CELL_SCALE` and `MIN_PORTAL_LENGTH`. They were the SDK's values. mapgen's 
 0.55 and 0.90 until C0, and Corey chose the SDK's values with a recaptured
 sweep baseline (17 M5).
 
-The [region examples](../map/micro/region-examples.ts) use 40 units per
-cell. The [game chain](../map/engines.ts) uses 48 by default, the scale file's
-`worldUnitsPerCell`. At that scale
+The [game chain](../map/engines.ts), [region examples](../map/micro/region-examples.ts),
+decomposition lab, region editor and roof templates default to `worldUnitsPerCell` (48).
+Explicit cell sizes on saved documents and templates take precedence. A discovery cell spans
+`discoveryCellsPerSide` map cells on each side (4). The transit and routing distance `tile`,
+outer collider thickness `wallThickness` and physics scale `worldUnitsPerMetre` each have
+their own value (currently 40).
+
+At the default scale
 a two-cell door spans 96 units. The SDK's [live metrics](../map/micro/metrics.ts)
 use the retained 12 and 23 radii and [navigation](../shared/map/navigation.ts)
 pads those to 14 and 25. Check actual passage against the smaller movement

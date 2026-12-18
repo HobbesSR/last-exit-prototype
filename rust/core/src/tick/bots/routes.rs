@@ -12,7 +12,6 @@ use std::{
 };
 
 type Point = [f64; 2];
-const TILE: f64 = 40.0;
 const REPATH: Tick = 20;
 const REPLAN_AFTER: Tick = 100;
 const SLICE: usize = 2_000;
@@ -95,11 +94,17 @@ fn unknown_along(
     ordered
 }
 
-fn join_route(point: Point, points: &[Point], trail: &[Point], margin: f64) -> Vec<Point> {
+fn join_route(
+    point: Point,
+    points: &[Point],
+    trail: &[Point],
+    margin: f64,
+    tile: f64,
+) -> Vec<Point> {
     let walked: f64 = trail.windows(2).map(|p| distance(p[0], p[1])).sum();
     let (mut best, mut nearest, mut along) = (0, f64::INFINITY, 0.0);
     for (i, pair) in points.windows(2).enumerate() {
-        if along > walked + TILE {
+        if along > walked + tile {
             break;
         }
         let d = distance(point, closest(point, pair[0], pair[1]));
@@ -183,6 +188,7 @@ impl RouteState {
         map: Rc<RuntimeNavigation>,
         clearance: f64,
         body_radius: f64,
+        tile: f64,
         knowledge: Knowledge,
         doors: &BTreeMap<GateId, DoorMemory>,
         gate_positions: &BTreeMap<GateId, Point>,
@@ -214,7 +220,7 @@ impl RouteState {
             && self
                 .plan
                 .as_ref()
-                .is_some_and(|p| distance(p.goal, target) < TILE && p.keys == knowledge.keys())
+                .is_some_and(|p| distance(p.goal, target) < tile && p.keys == knowledge.keys())
         {
             due = self.repair(
                 &map,
@@ -236,7 +242,7 @@ impl RouteState {
                         .iter()
                         .any(|&cell| grid.support(cell, clearance).all(|c| knowledge.known(c))));
             let changed =
-                learnt || distance(plan.goal, target) >= TILE || plan.keys != knowledge.keys();
+                learnt || distance(plan.goal, target) >= tile || plan.keys != knowledge.keys();
             let short = matches!(
                 plan.status,
                 RouteStatus::Speculative | RouteStatus::BudgetExhausted
@@ -252,7 +258,7 @@ impl RouteState {
         if due
             && (self.avoid_pending
                 || self.search.as_ref().is_none_or(|s| {
-                    distance(s.goal, target) >= TILE || s.knowledge.keys() != knowledge.keys()
+                    distance(s.goal, target) >= tile || s.knowledge.keys() != knowledge.keys()
                 }))
         {
             let avoiding = self.avoid.as_ref().is_some_and(|a| a.active);
@@ -311,6 +317,7 @@ impl RouteState {
             &result.points,
             &running.trail,
             clearance - body_radius,
+            tile,
         );
         self.generation = self.generation.wrapping_add(1);
         self.route = points;
@@ -469,6 +476,7 @@ mod tests {
     const MARGIN: f64 = 2.0;
     const CONTESTANT_CLEARANCE: f64 = 14.0;
     const CONTESTANT_BODY_RADIUS: f64 = 12.0;
+    const TILE: f64 = 40.0;
     const TICK_ALLOWANCE: usize = 3000;
 
     fn known_knowledge(map: &RuntimeNavigation, doors: &BTreeMap<GateId, DoorMemory>) -> Knowledge {
@@ -493,6 +501,7 @@ mod tests {
             Rc::clone(map),
             CONTESTANT_CLEARANCE,
             CONTESTANT_BODY_RADIUS,
+            TILE,
             known_knowledge(map, doors),
             doors,
             gate_positions,
@@ -517,6 +526,7 @@ mod tests {
             &round,
             &[[100.0, 100.0], [250.0, 100.0], [400.0, 100.0]],
             MARGIN,
+            TILE,
         );
         assert_eq!(
             back[..3],
@@ -532,6 +542,7 @@ mod tests {
             &along,
             &[[186.0, 100.0], [196.0, 100.0]],
             MARGIN,
+            TILE,
         );
         assert_eq!(stepped, [[196.0, 100.0], [186.0, 100.0], [186.0, 900.0]]);
 
@@ -541,7 +552,8 @@ mod tests {
                 [187.5, 100.0],
                 &along,
                 &[[186.0, 100.0], [187.5, 100.0]],
-                MARGIN
+                MARGIN,
+                TILE,
             ),
             [[186.0, 900.0]]
         );
@@ -550,7 +562,8 @@ mod tests {
                 [140.0, 360.0],
                 &round,
                 &[[100.0, 100.0], [140.0, 360.0]],
-                MARGIN
+                MARGIN,
+                TILE,
             ),
             round[1..],
             "on the route"
@@ -607,6 +620,7 @@ mod tests {
                 Rc::clone(&map),
                 CONTESTANT_CLEARANCE,
                 CONTESTANT_BODY_RADIUS,
+                TILE,
                 knowledge.clone(),
                 &closed_doors,
                 &gate_positions,
@@ -692,6 +706,7 @@ mod tests {
             Rc::clone(&map),
             CONTESTANT_CLEARANCE,
             CONTESTANT_BODY_RADIUS,
+            TILE,
             knowledge,
             &closed_doors,
             &gate_positions,
@@ -727,6 +742,7 @@ mod tests {
             Rc::clone(&two_row),
             CONTESTANT_CLEARANCE,
             CONTESTANT_BODY_RADIUS,
+            TILE,
             known_knowledge(&two_row, &doors),
             &doors,
             &gate_positions,
@@ -754,6 +770,7 @@ mod tests {
             Rc::clone(&one_row),
             CONTESTANT_CLEARANCE,
             CONTESTANT_BODY_RADIUS,
+            TILE,
             known_knowledge(&one_row, &doors),
             &doors,
             &gate_positions,
@@ -786,6 +803,7 @@ mod tests {
                 Rc::clone(&one_row),
                 CONTESTANT_CLEARANCE,
                 CONTESTANT_BODY_RADIUS,
+                TILE,
                 known_knowledge(&one_row, &doors),
                 &doors,
                 &gate_positions,
@@ -805,6 +823,7 @@ mod tests {
                 Rc::clone(&one_row),
                 CONTESTANT_CLEARANCE,
                 CONTESTANT_BODY_RADIUS,
+                TILE,
                 known_knowledge(&one_row, &doors),
                 &doors,
                 &gate_positions,
@@ -834,6 +853,7 @@ mod tests {
                 Rc::clone(&two_row),
                 CONTESTANT_CLEARANCE,
                 CONTESTANT_BODY_RADIUS,
+                TILE,
                 known_knowledge(&two_row, &doors),
                 &doors,
                 &gate_positions,
@@ -856,6 +876,7 @@ mod tests {
                 Rc::clone(&two_row),
                 CONTESTANT_CLEARANCE,
                 CONTESTANT_BODY_RADIUS,
+                TILE,
                 known_knowledge(&two_row, &doors),
                 &doors,
                 &gate_positions,

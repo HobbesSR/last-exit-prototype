@@ -1,7 +1,7 @@
 import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
 import { TOOL_KINDS } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
-import { MOVEMENT_SPEED } from '../movement.ts';
+import { MOVEMENT_SPEED, TILE } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
@@ -199,6 +199,8 @@ function tuningOf(s: Game): Tuning {
     },
     reaches: { ...c.reaches },
     respawn: { ...c.respawn },
+    tile: TILE,
+    discoveryCellSize: DISCOVERY_CELL_SIZE,
   };
 }
 

@@ -25,7 +25,8 @@ test('CLI exports the same region result, checks its portals, and reports bounde
     assert.equal(JSON.parse(cli(`--validate=${file}`).stdout).valid, true);
     // A wall across the whole region cuts the west portal off from the east one.
     const cut = JSON.parse(readFileSync(file, 'utf8'));
-    cut.elements.push({ label: 'cut', x: 0, y: 0, template: { w: 960, h: 720, parts: [{ part: 'obstacle', kind: 'building', shape: rect(470, 0, 20, 720) }] } });
+    const unit = cut.brief.cellSize;
+    cut.elements.push({ label: 'cut', x: 0, y: 0, template: { w: 24 * unit, h: 18 * unit, parts: [{ part: 'obstacle', kind: 'building', shape: rect(12 * unit - 10, 0, 20, 18 * unit) }] } });
     writeFileSync(file, JSON.stringify(cut));
     const invalid = cli(`--validate=${file}`);
     assert.equal(invalid.status, 1);

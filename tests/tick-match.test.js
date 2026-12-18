@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
+import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
+import { TILE } from '../shared/movement.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
@@ -64,6 +66,8 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     // Reaches, their basis and the respawn rules come from the content too (#1982 step 3c).
     assert.deepEqual(setup.tuning.reaches, s.content.reaches);
     assert.deepEqual(setup.tuning.respawn, s.content.respawn);
+    assert.equal(setup.tuning.tile, TILE);
+    assert.equal(setup.tuning.discoveryCellSize, DISCOVERY_CELL_SIZE);
     assert.deepEqual(setup.tuning.catalogue.map(item => item.id), s.content.itemIds);
     const rifle = setup.tuning.catalogue.find(item => item.id === 'rifle');
     assert.equal(rifle.tier, 1);

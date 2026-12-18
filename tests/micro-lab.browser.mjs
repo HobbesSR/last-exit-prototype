@@ -486,10 +486,11 @@ try {
     });
   };
 
+  const editorCell = await page.evaluate(() => window.microLabDebug().authored.reference.brief.cellSize);
   // Ctrl+A on an empty region discards an active draft, and the next frame draws none of it.
   await pickTool('polygon');
-  await clickWorld(4 * 40, 4 * 40);
-  await clickWorld(8 * 40, 4 * 40);
+  await clickWorld(4 * editorCell, 4 * editorCell);
+  await clickWorld(8 * editorCell, 4 * editorCell);
   let drafted = await page.evaluate(() => window.microLabDebug());
   assert.equal(drafted.authored.draftCount, 2);
   assert.equal(drafted.drawn.draftPoints, 2, 'the frame shows the draft');
@@ -558,7 +559,7 @@ try {
   assert.equal(await page.locator('#author-placeable-params select[name="door"]').isVisible(), true, 'dialog choice updates the parameter fields');
   await page.locator('#author-placeable-id [data-kind=cover-piece]').click();
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
   await page.waitForFunction(() => window.microLabDebug().authored?.fill.placeables.length === 1);
   await page.locator('#author-item-note').fill('West flank cover.');
   await page.locator('#author-rotate-selected').click();
@@ -576,7 +577,7 @@ try {
   assert.equal(await page.locator('#author-placeable-selected-name').textContent(), 'industrial crate row');
 
   // Invalid placeable edit is rejected before mutating the reference.
-  await clickWorld(3 * 40 + 20, 3 * 40 + 20);
+  await clickWorld(3.5 * editorCell, 3.5 * editorCell);
   await page.waitForFunction(() => window.microLabDebug().authored?.fill.placeables.length === 2);
   await page.locator('#author-selected-params input[name="length"]').fill('3');
   await page.locator('#author-selected-params input[name="length"]').dispatchEvent('change');
@@ -586,7 +587,7 @@ try {
   await pickTool('polygon');
   await page.getByLabel('Polygon obstacle kind').selectOption('ruin-wall');
   for (const [cx, cy] of [[10, 4], [13, 4], [13, 5], [11, 5], [11, 8], [10, 8]]) {
-    await clickWorld(cx * 40, cy * 40);
+    await clickWorld(cx * editorCell, cy * editorCell);
   }
   await page.getByRole('button', { name: 'Finish polygon' }).click();
   await page.waitForFunction(() => window.microLabDebug().authored?.fill.polygons.length === 1);
@@ -606,8 +607,8 @@ try {
 
   // Translate a polygon by dragging its body. One undo restores all vertices.
   await pickTool('select');
-  const moveFrom = { x: 10.5 * 40, y: 6 * 40 };
-  const moveTo = { x: 12.5 * 40, y: 6 * 40 };
+  const moveFrom = { x: 10.5 * editorCell, y: 6 * editorCell };
+  const moveTo = { x: 12.5 * editorCell, y: 6 * editorCell };
   const { view } = await page.evaluate(() => window.microLabDebug());
   const canvasBox = await page.locator('#preview').boundingBox();
   const position = ({ x, y }) => [
@@ -619,7 +620,7 @@ try {
   await page.mouse.move(...position(moveTo), { steps: 4 });
   await page.mouse.up();
   const translated = await page.evaluate(() => window.microLabDebug().authored.fill.polygons[0].points);
-  assert.deepEqual(translated, authoredSnap.authored.fill.polygons[0].points.map(p => ({ x: p.x + 80, y: p.y })));
+  assert.deepEqual(translated, authoredSnap.authored.fill.polygons[0].points.map(p => ({ x: p.x + 2 * editorCell, y: p.y })));
   await page.keyboard.press('Control+z');
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.fill.polygons[0].points),
     authoredSnap.authored.fill.polygons[0].points);
@@ -637,17 +638,17 @@ try {
   await page.keyboard.press('Control+z');
 
   // Context menus differentiate an edge from a vertex.
-  await page.mouse.click(...position({ x: 11.5 * 40, y: 4 * 40 }), { button: 'right' });
+  await page.mouse.click(...position({ x: 11.5 * editorCell, y: 4 * editorCell }), { button: 'right' });
   await page.getByRole('menuitem', { name: 'Insert vertex' }).click();
   await page.waitForFunction(() => window.microLabDebug().authored.fill.polygons[0].points.length === 7);
-  await page.mouse.click(...position({ x: 11.5 * 40, y: 4 * 40 }), { button: 'right' });
+  await page.mouse.click(...position({ x: 11.5 * editorCell, y: 4 * editorCell }), { button: 'right' });
   await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.fill.polygons[0].points),
     authoredSnap.authored.fill.polygons[0].points);
 
   // Shift selects multiple objects, and one undo restores a group deletion.
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
-  await clickWorld(3 * 40 + 20, 3 * 40 + 20, ['Shift']);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
+  await clickWorld(3.5 * editorCell, 3.5 * editorCell, ['Shift']);
   await page.keyboard.press('Delete');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.placeables.length, 0);
   await page.keyboard.press('Control+z');
@@ -655,15 +656,15 @@ try {
 
   // Grouped objects copy together, preserve their grouping, and paste one cell away.
   await page.keyboard.press('Escape');
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
-  await clickWorld(3 * 40 + 20, 3 * 40 + 20, ['Shift']);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
+  await clickWorld(3.5 * editorCell, 3.5 * editorCell, ['Shift']);
   const originalPlaceables = (await page.evaluate(() => window.microLabDebug())).authored.fill.placeables;
   const originalIds = originalPlaceables.map(item => item.id);
   await page.keyboard.press('Control+g');
   let editorState = (await page.evaluate(() => window.microLabDebug())).authored;
   assert.deepEqual(new Set(editorState.fill.groups[0]), new Set(originalIds), 'group stores both object IDs');
   await page.keyboard.press('Escape');
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
   assert.deepEqual(new Set((await page.evaluate(() => window.microLabDebug())).authored.selectedIds), new Set(originalIds), 'selecting a group member selects the group');
   await page.keyboard.press('Control+c');
   await page.keyboard.press('Control+v');
@@ -688,7 +689,7 @@ try {
 
   // Numpad Delete removes the selection, while the decimal character does not.
   await page.keyboard.press('Escape');
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
   await page.locator('#preview').dispatchEvent('keydown', { key: '.', code: 'NumpadDecimal', bubbles: true });
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.placeables.length, 2);
   for (const code of ['NumpadDecimal', 'NumpadDelete']) {
@@ -710,7 +711,7 @@ try {
   // R in the Loot tool turns the container it places, and R on a selected container turns it again (#1798).
   await page.locator('#preview').focus();
   await page.keyboard.press('KeyR');
-  await clickWorld(8 * 40, 8 * 40);
+  await clickWorld(8 * editorCell, 8 * editorCell);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).kind, 'gun-case');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.at(-1).turn, 1);
   await page.keyboard.press('KeyR');
@@ -744,7 +745,7 @@ try {
   await page.locator('#author-sel-loot-kind').selectOption('');
   const otherLoot = (await page.evaluate(() => window.microLabDebug())).authored.fill.loot.slice(0, -1);
   await page.locator('#author-sel-loot-table').fill('custom-loot');
-  await clickWorld(6 * 40 + 20, 6 * 40 + 20);
+  await clickWorld(6.5 * editorCell, 6.5 * editorCell);
   const lootAfterEdit = (await page.evaluate(() => window.microLabDebug())).authored.fill.loot;
   const editedLoot = lootAfterEdit.at(-1);
   assert.equal(editedLoot.kind, undefined);
@@ -764,7 +765,7 @@ try {
   // Paint a cell out of the footprint and restore it through history.
   await pickTool('footprint');
   const cellsBefore = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length;
-  await clickWorld(8 * 40 + 20, 8 * 40 + 20, ['Shift']);
+  await clickWorld(8.5 * editorCell, 8.5 * editorCell, ['Shift']);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, cellsBefore - 1);
   await page.keyboard.press('Control+z');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, cellsBefore);
@@ -777,13 +778,13 @@ try {
     !boundaryBrief.portals.some(portal => portal.axis === 'h' && portal.y === topY && segment >= portal.x && segment < portal.x + portal.length)));
   assert.notEqual(portalX, undefined, 'top boundary has room for a portal');
   await pickTool('portal');
-  await page.mouse.move(...position({ x: (portalX + 0.5) * 40, y: topY * 40 }));
+  await page.mouse.move(...position({ x: (portalX + 0.5) * editorCell, y: topY * editorCell }));
   await page.mouse.down();
-  await page.mouse.move(...position({ x: (portalX + 2.5) * 40, y: topY * 40 }), { steps: 4 });
+  await page.mouse.move(...position({ x: (portalX + 2.5) * editorCell, y: topY * editorCell }), { steps: 4 });
   await page.mouse.up();
   const addedPortal = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief.portals.at(-1);
   assert.deepEqual(addedPortal, { axis: 'h', x: portalX, y: topY, length: 3, id: 'portal-1' });
-  const [portalScreenX, portalScreenY] = position({ x: (portalX + 0.5) * 40, y: topY * 40 });
+  const [portalScreenX, portalScreenY] = position({ x: (portalX + 0.5) * editorCell, y: topY * editorCell });
   await page.mouse.move(portalScreenX, portalScreenY);
   await page.mouse.down();
   await page.mouse.move(portalScreenX + 1, portalScreenY);
@@ -809,7 +810,7 @@ try {
     [...boundaryBrief.portals, addedPortal]);
   // An overlapping object wins the left click while the menu offers both targets.
   await pickTool('loot');
-  await clickWorld((portalX + 0.5) * 40, topY * 40, ['Alt']);
+  await clickWorld((portalX + 0.5) * editorCell, topY * editorCell, ['Alt']);
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.fill.loot.length, lootBefore + 1);
   await pickTool('select');
   await page.mouse.click(portalScreenX, portalScreenY);
@@ -839,9 +840,9 @@ try {
   const corners = [[minX, topY], [maxX, topY], [maxX, maxY], [extensionX + 1, maxY],
     [extensionX + 1, maxY + 1], [extensionX, maxY + 1], [extensionX, maxY], [minX, maxY]];
   await pickTool('outline');
-  await page.mouse.move(...position({ x: corners[0][0] * 40, y: corners[0][1] * 40 }));
+  await page.mouse.move(...position({ x: corners[0][0] * editorCell, y: corners[0][1] * editorCell }));
   await page.mouse.down();
-  for (const [x, y] of corners.slice(1)) await page.mouse.move(...position({ x: x * 40, y: y * 40 }));
+  for (const [x, y] of corners.slice(1)) await page.mouse.move(...position({ x: x * editorCell, y: y * editorCell }));
   await page.mouse.up();
   await page.locator('[data-author-tool=outline]').press('Enter');
   assert.equal((await page.evaluate(() => window.microLabDebug())).authored.reference.brief.cells.length, boundaryBrief.cells.length);
@@ -1167,7 +1168,7 @@ try {
   await pickTool('portal');
   const [removed, ...remaining] = portals;
   const horizontal = removed.axis === 'h';
-  await clickWorld((removed.x + (horizontal ? 0.5 : 0)) * 40, (removed.y + (horizontal ? 0 : 0.5)) * 40);
+  await clickWorld((removed.x + (horizontal ? 0.5 : 0)) * marginRef.brief.cellSize, (removed.y + (horizontal ? 0 : 0.5)) * marginRef.brief.cellSize);
   await page.getByRole('button', { name: 'Delete run' }).click();
   const resultMargins = (await page.evaluate(() => window.microLabDebug())).authored.reference.brief;
   const remainingLocal = withClearMargins({ cells, portals: remaining, internalGuaranteed });
@@ -1538,7 +1539,7 @@ try {
   await chargerRow.click();
   await page.keyboard.press('Control+d');
   const editorAfterDuplicate = (await page.evaluate(() => window.microLabDebug())).authored;
-  assert.deepEqual(editorAfterDuplicate.fill.coreElements, [charger, { ...charger, x: 140, y: 140 }]);
+  assert.deepEqual(editorAfterDuplicate.fill.coreElements, [charger, { ...charger, x: charger.x + cell / 2, y: charger.y + cell / 2 }]);
   assert.deepEqual(editorAfterDuplicate.selectedIds, [-2], 'Duplicate selects the new core site');
   await page.keyboard.press('Control+z');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).authored.reference, withCharger);

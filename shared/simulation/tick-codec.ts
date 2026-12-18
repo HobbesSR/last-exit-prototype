@@ -423,6 +423,9 @@ export interface Tuning {
   /** Every interaction reach, its basis and the respawn rules from the content (#1982 step 3c): the core reads them in place of any copy of its own. */
   reaches: ReachRules;
   respawn: RespawnRules;
+  /** The world distance unit and discovery grid cell size (#1982 step 5). */
+  tile: number;
+  discoveryCellSize: number;
 }
 
 /** The sizes the core takes beyond the physics body: what movement and combat occupy, what a shot contacts, what a route clears. */
@@ -843,6 +846,7 @@ function putTuning(w: Writer, t: Tuning): void {
   w.flag(r.basis === 'edge');
   w.raw(r.gate, r.extraction, r.charge, r.pickup, r.transit, r.container, r.melee, r.warden, r.specter, r.stunPulse);
   w.raw(respawn.hazardMargin, respawn.contestantDistance, respawn.clearance);
+  w.raw(t.tile, t.discoveryCellSize);
 }
 
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {

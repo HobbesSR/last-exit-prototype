@@ -276,7 +276,7 @@ impl Context<'_> {
 
     fn grid(&self) -> Grid {
         let [_, _, width, height] = self.view.bounds.unwrap_or([0.0; 4]);
-        Grid::discovery(width, height)
+        Grid::discovery(width, height, self.rules.discovery_cell_size)
     }
 
     fn cell_at(&self, point: Point) -> Option<u32> {
@@ -879,6 +879,7 @@ fn intent(
             Rc::clone(nav),
             ctx.clearance(id),
             ctx.route_body_radius(id),
+            ctx.rules.interactions.tile,
             knowledge,
             memory.map_or(&no_doors, |m| &m.gates),
             gate_positions,

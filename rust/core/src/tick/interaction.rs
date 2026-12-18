@@ -14,7 +14,6 @@ const SENSOR_REACH: f64 = 180.0;
 const CHARGE_JITTER: f64 = 0.05;
 const REVEAL_TICKS: Tick = 65;
 pub(super) const RAIL_COOLDOWN: Tick = 180;
-const TILE: f64 = 40.0;
 const TARGET_CONTEST: u64 = 0x696e_7472_0000_0000;
 const SLOT_CONTEST: u64 = 0x6578_6974_0000_0000;
 const GATE_CONTEST: u64 = 0x6761_7465_0000_0000;
@@ -88,6 +87,8 @@ fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
 }
 
 pub struct InteractionRules {
+    /// The world distance unit supplied by match setup.
+    pub tile: f64,
     pub transit_base: f64,
     pub transit_per_unit: f64,
     /// Ticks a charging or exit channel must hold to complete (17.8 LR12).
@@ -97,6 +98,7 @@ pub struct InteractionRules {
 impl Default for InteractionRules {
     fn default() -> Self {
         Self {
+            tile: 40.0,
             transit_base: 0.0,
             transit_per_unit: 0.0,
             channel_ticks: 60,
@@ -506,14 +508,14 @@ impl InteractionRules {
                 && station.kind == StationKind::Transit
                 && state
                     .hazard_x
-                    .is_none_or(|wall| station.position[0] > wall + TILE)
+                    .is_none_or(|wall| station.position[0] > wall + self.tile)
         });
         let (&destination, station) = if let Some(id) = nominated {
             ahead.find(|&(&dest, _)| dest == id)?
         } else {
             ahead
                 .clone()
-                .find(|(_, station)| station.position[0] > origin[0] + TILE)
+                .find(|(_, station)| station.position[0] > origin[0] + self.tile)
                 .or_else(|| ahead.next())?
         };
         let ticks = (self.transit_base + self.transit_per_unit * distance(origin, station.position))

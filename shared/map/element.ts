@@ -1,3 +1,4 @@
+import { SCALE } from '../config/scale.ts';
 import { transform } from '../shape.ts';
 import type { Shape } from '../shape.ts';
 import type { BaseGenerationContext } from './context.ts';
@@ -25,7 +26,7 @@ export type ElementPart =
   | { part: 'reserve'; x: World; y: World; w: World; h: World };
 
 /** A roof cell's side in world units when an `ElementRoof` names no `cellSize`. */
-export const ROOF_CELL_SIZE = 40;
+export const ROOF_CELL_SIZE = SCALE.worldUnitsPerCell;
 
 export interface ElementRoof {
   /** Unique within the template; stamping prefixes it with the placement, so reuse never collides. */
