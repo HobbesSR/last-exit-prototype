@@ -9,7 +9,7 @@ import { createGame, disposePhysics, joinGame, setInput, stateOf, step } from '.
 import { defaultContent } from '../shared/simulation/content.ts';
 
 // --fence and --depot drive a contestant through the same 96-unit opening.
-async function simulateCrossing(obstacles) {
+async function simulateCrossing(obstacles, x) {
   const { map: simulationMap } = arena({ cols: 125, rows: 75, cellSize: 40, obstacles,
     spawns: Array.from({ length: 16 }, (_, i) => ({ x: 500 + i * 100, y: 500 })),
     entry: { x: 500, y: 500 }, exit: { x: 4500, y: 2500 } });
@@ -20,9 +20,9 @@ async function simulateCrossing(obstacles) {
       player.bot = false;
       player.input = {};
     }
-    Object.assign(contestant, { x: 2489, y: 1460 });
+    Object.assign(contestant, { x, y: 1460 });
     const crossing = [];
-    const thresholds = [1460, 1544, 1610];
+    const thresholds = [1465, 1544, 1610];
     for (let tick = 0; tick < 90; tick++) {
       setInput(simulation, contestant.id, { seq: tick + 1, y: 1 });
       step(simulation);
@@ -33,6 +33,7 @@ async function simulateCrossing(obstacles) {
       if (crossing.length === thresholds.length) break;
     }
     assert.equal(crossing.length, 3, 'contestant crosses the fence opening');
+    assert.ok(crossing.every(frame => Math.abs(frame.x - x) < 0.01), 'crossing stays on its approach line');
     return crossing;
   } finally {
     disposePhysics(simulation);
@@ -48,9 +49,13 @@ const [label = 'current', revision] = process.argv.slice(2).filter(arg => arg !=
 const fenceWalls = fence ? [
   { id: 'left', kind: depot ? 'chain-link' : 'fence', x: 2240, y: 1544, w: 201, h: 12 },
   { id: 'right', kind: depot ? 'chain-link' : 'fence', x: 2537, y: 1544, w: 160, h: 12 },
+  { id: 'return', kind: depot ? 'chain-link' : 'fence', x: 2691, y: 1550, w: 12, h: 100 },
 ] : null;
-const crossing = fence ? await simulateCrossing(fenceWalls) : null;
-if (crossing) console.log('simulation crossing', crossing);
+const crossing = fence ? await simulateCrossing(fenceWalls, 2489) : null;
+if (crossing) {
+  console.log('centre crossing', crossing);
+  console.log('near left cap', await simulateCrossing(fenceWalls, 2461));
+}
 await mkdir('test-results', { recursive: true });
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
@@ -90,7 +95,8 @@ try {
       appearance: {
         outlines: [
           ...(fenceWalls ? [{ id: 'fence', runKind: 'fence', theme: depot ? 'depot' : 'plain',
-            points: [{ x: 2240, y: 1550 }, { x: 2697, y: 1550 }], gaps: [{ at: 201, span: 96 }] }] : []),
+            points: [{ x: 2240, y: 1550 }, { x: 2697, y: 1550 }, { x: 2697, y: 1650 }],
+            gaps: [{ at: 201, span: 96 }] }] : []),
           { id: 'run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
           { id: 'long-run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 500, y: 1000 }, { x: 4500, y: 1000 }], gaps: [] }],
         lighting: { fields: [{ id: 'cool', bounds: { x: 2600, y: 1200, w: 400, h: 520 }, tint: 'cobaltBlue', intensity: .42, falloff: 50 }] },
