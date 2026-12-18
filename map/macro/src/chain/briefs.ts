@@ -187,5 +187,9 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
     if (!holder) throw new Error(`params ask for ${tools} starter tools, but no region holds a contestant spawn`);
     holder.parameters = { ...holder.parameters, [STARTER_TOOLS_PARAMETER]: tools };
   }
+  // The match's bodies, when the params state them, go to every region (#1982). Absent, briefs are as they were.
+  const { contestantBody, hunterBody } = layout.params;
+  if (contestantBody !== undefined && hunterBody !== undefined)
+    for (const brief of made) brief.bodies = { contestant: contestantBody, hunter: hunterBody };
   return made;
 };

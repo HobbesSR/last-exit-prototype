@@ -10,6 +10,7 @@ import { CORE_ELEMENT_KINDS } from "../../kernel/contract.ts";
 import type { Cell, RegionBrief } from "../../kernel/contract.ts";
 import { briefs, chainZones } from "../src/chain/briefs.ts";
 import type { ChainLibrary, ChainTileDesign } from "../src/chain/library.ts";
+import { chainParams } from "../src/chain/params.ts";
 import { placement } from "../src/chain/placement.ts";
 import { regions } from "../src/chain/regions.ts";
 import { resolution } from "../src/chain/resolution.ts";
@@ -314,4 +315,15 @@ test("starter tools go to the first brief holding a spawn, and change no other b
     assert.equal(starterTools, 8);
     assert.deepEqual({ ...b, parameters: rest }, { ...plain[i], parameters: plain[i]!.parameters ?? {} });
   });
+});
+
+test("stated bodies go to every brief and change nothing else; they come in pairs of positive radii (#1982)", () => {
+  const layout = layouts.get(SEEDS[0]!)!;
+  const plain = brief(layout, LIBRARY, CELL_SIZE);
+  assert.ok(plain.every((b) => b.bodies === undefined), "absent params leave the briefs as they were");
+  const sized = brief({ ...layout, params: { ...layout.params, contestantBody: 30, hunterBody: 42.5 } }, LIBRARY, CELL_SIZE);
+  sized.forEach((b, i) => assert.deepEqual(b, { ...plain[i], bodies: { contestant: 30, hunter: 42.5 } }));
+  assert.equal(chainParams({ contestantBody: 30, hunterBody: 42.5 }).hunterBody, 42.5);
+  for (const input of [{ contestantBody: 30 }, { hunterBody: 42 }, { contestantBody: 0, hunterBody: 42 }, { contestantBody: 30, hunterBody: -1 }])
+    assert.throws(() => chainParams(input), /Body must be a positive radius/);
 });
