@@ -4,10 +4,53 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
+import { arena } from '../tests/helpers/arena.js';
+import { createGame, disposePhysics, joinGame, setInput, stateOf, step } from '../shared/simulation.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
+
+// --fence and --depot drive a contestant through the same 96-unit opening.
+async function simulateCrossing(obstacles) {
+  const { map: simulationMap } = arena({ cols: 125, rows: 75, cellSize: 40, obstacles,
+    spawns: Array.from({ length: 16 }, (_, i) => ({ x: 500 + i * 100, y: 500 })),
+    entry: { x: 500, y: 500 }, exit: { x: 4500, y: 2500 } });
+  const simulation = await createGame(1, simulationMap, defaultContent());
+  try {
+    const contestant = joinGame(simulation, 'crossing', 'contestant', 'warden', 'Crossing');
+    for (const player of simulation.players) {
+      player.bot = false;
+      player.input = {};
+    }
+    Object.assign(contestant, { x: 2489, y: 1460 });
+    const crossing = [];
+    const thresholds = [1460, 1544, 1610];
+    for (let tick = 0; tick < 90; tick++) {
+      setInput(simulation, contestant.id, { seq: tick + 1, y: 1 });
+      step(simulation);
+      const player = stateOf(simulation).players[simulation.players.indexOf(contestant)];
+      if (player.y >= thresholds[crossing.length]) {
+        crossing.push({ x: player.x, y: player.y, tick: tick + 1 });
+      }
+      if (crossing.length === thresholds.length) break;
+    }
+    assert.equal(crossing.length, 3, 'contestant crosses the fence opening');
+    return crossing;
+  } finally {
+    disposePhysics(simulation);
+  }
+}
 
 // --pipe changes the two runs and the long collider, retaining the wall control.
 const pipe = process.argv.includes('--pipe');
-const [label = 'current', revision] = process.argv.slice(2).filter(arg => arg !== '--pipe');
+const depot = process.argv.includes('--depot');
+const fence = depot || process.argv.includes('--fence');
+assert.ok(!(pipe && fence), 'choose a pipe or fence study');
+const [label = 'current', revision] = process.argv.slice(2).filter(arg => arg !== '--pipe' && arg !== '--depot' && arg !== '--fence');
+const fenceWalls = fence ? [
+  { id: 'left', kind: depot ? 'chain-link' : 'fence', x: 2240, y: 1544, w: 201, h: 12 },
+  { id: 'right', kind: depot ? 'chain-link' : 'fence', x: 2537, y: 1544, w: 160, h: 12 },
+] : null;
+const crossing = fence ? await simulateCrossing(fenceWalls) : null;
+if (crossing) console.log('simulation crossing', crossing);
 await mkdir('test-results', { recursive: true });
 const { close, base, browser } = await serveWithBrowser({ profileSummary: false, edge: false });
 const errors = [];
@@ -19,7 +62,8 @@ try {
     body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
   }));
   if (revision) {
-    const files = pipe ? ['static-drawing.js', 'art-catalog.js', 'run-drawer.js', 'assets/art/run-pipe.svg']
+    const files = fence ? ['assets/art/fence-plain.svg', 'assets/art/fence-depot.svg']
+      : pipe ? ['static-drawing.js', 'art-catalog.js', 'run-drawer.js', 'assets/art/run-pipe.svg']
       : ['static-drawing.js', 'assets/art/run-ruin.svg'];
     for (const file of files) {
       const body = execFileSync('git', ['show', `${revision}:public/${file}`]);
@@ -29,22 +73,25 @@ try {
     }
   }
   await page.goto(`${base}/wall-fixture`);
-  await page.evaluate(async pipe => {
+  await page.evaluate(async ({ pipe, fenceWalls, depot }) => {
     const { makeArenaScene } = await import('/arena-scene.js');
     const { initCoreSight } = await import('/shared/sight-core.ts');
     const map = {
       seed: 1, width: 5000, height: 3000, hazards: [], gaps: [], stations: [], sensors: [], gates: [], buildings: [],
       playableArea: { cellSize: 40, rows: Array.from({ length: 75 }, (_, y) => ({ y, runs: [[0, 125]] })) },
-      obstacles: [
+      obstacles: (fenceWalls ?? [
         { kind: 'building', x: 2240, w: 108 }, { kind: 'window', x: 2348, w: 64 },
         { kind: 'building', x: 2412, w: 45 }, { kind: 'building', x: 2521, w: 104 },
         { kind: 'ruin-wall', x: 2689, w: 71 },
-      ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 })).concat([
+      ].map((o, i) => ({ ...o, id: `w${i}`, h: 12, y: 1544 }))).concat([
         { id: 'long-run-collider', kind: pipe ? 'pipe' : 'ruin-wall', x: 500, y: 992, w: 4000, h: 16 },
         { id: 'long-polygon', kind: 'building', x: 500, y: 1060, w: 4000, h: 16 },
       ]),
       appearance: {
-        outlines: [{ id: 'run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
+        outlines: [
+          ...(fenceWalls ? [{ id: 'fence', runKind: 'fence', theme: depot ? 'depot' : 'plain',
+            points: [{ x: 2240, y: 1550 }, { x: 2697, y: 1550 }], gaps: [{ at: 201, span: 96 }] }] : []),
+          { id: 'run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 2250, y: 1450 }, { x: 2350, y: 1450 }, { x: 2400, y: 1400 }], gaps: [{ at: 55, span: 30 }] },
           { id: 'long-run', runKind: pipe ? 'pipe' : 'ruin', points: [{ x: 500, y: 1000 }, { x: 4500, y: 1000 }], gaps: [] }],
         lighting: { fields: [{ id: 'cool', bounds: { x: 2600, y: 1200, w: 400, h: 520 }, tint: 'cobaltBlue', intensity: .42, falloff: 50 }] },
         marks: [{ id: 'patch', kind: 'patch-repair', bounds: { x: 2260, y: 1489, w: 85, h: 30 } }],
@@ -52,7 +99,7 @@ try {
     };
     const player = { id: 'self', name: '', role: 'contestant', x: 2489, y: 1515, heading: 0, status: 'active', hp: 100, maxHp: 100 };
     const state = { tick: 1, players: [player], items: [{ id: 'kit', kind: 'bandage', x: 2514, y: 1510 }], traps: [], projectiles: [], effects: [],
-      gates: [{ id: 'd', kind: 'door', x: 2489, y: 1550, w: 64, h: 12, side: 'N', open: true, locked: false },
+      gates: fenceWalls ? [] : [{ id: 'd', kind: 'door', x: 2489, y: 1550, w: 64, h: 12, side: 'N', open: true, locked: false },
         { id: 'e', kind: 'door', x: 2657, y: 1550, w: 64, h: 12, side: 'N', open: true, locked: false }],
       bodies: [[-220, 16 / 1.12, 16 / 1.12], [-175, 32, 24, .25], [-93, 80, 46], [-5, 32], [81, 105, 16, .41], [176, 32, 24, .25], [242, 72]]
         .map(([dx, w, h, angle], i) => ({ id: `p${i}`, kind: 'prop', x: 2500 + dx, y: 1468, angle: angle || 0, generation: 1,
@@ -67,7 +114,7 @@ try {
       onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => -1.57 });
     fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true },
       render: { preserveDrawingBuffer: true }, scene });
-  }, pipe);
+  }, { pipe, fenceWalls, depot });
   await page.waitForFunction(() => window.fixture.scene?.propImages?.used > 0);
   assert.ok(await page.evaluate(() => window.fixture.scene.tileCache.drawings.filter(d => d.wall?.thickness === 16).length) >= (pipe && revision ? 1 : 2),
     'expected a 16-unit polygon and, for camera-aware skins, a 16-unit run');
@@ -76,10 +123,16 @@ try {
     return { base: drawings.length, zoomSensitive: drawings.filter(drawing => drawing.wall).length, shadows: shadows.length };
   }));
   for (const zoom of [1.12, .5, .2]) {
-    for (const y of [1515, 1545, 1575]) {
-      await page.evaluate(({ zoom, y }) => { window.fixture.zoom = zoom; window.fixture.player.y = y; window.fixture.state.tick++; }, { zoom, y });
+    for (const { x, y, tick } of crossing ?? [1515, 1545, 1575].map(y => ({ y }))) {
+      await page.evaluate(({ zoom, x, y, tick }) => {
+        const fixture = window.fixture;
+        fixture.zoom = zoom;
+        fixture.player.y = y;
+        if (x != null) fixture.player.x = x;
+        fixture.state.tick = tick ?? fixture.state.tick + 1;
+      }, { zoom, x, y, tick });
       await page.waitForTimeout(600);
-      await page.screenshot({ path: `test-results/1881-${label}-${zoom}-${y}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
+      await page.screenshot({ path: `test-results/1881-${label}-${zoom}-${tick ?? y}.png`, clip: { x: 568, y: 320, width: 752, height: 440 } });
     }
   }
   // Both 16-unit faces reach four screen pixels after the pen at zoom 1/3.

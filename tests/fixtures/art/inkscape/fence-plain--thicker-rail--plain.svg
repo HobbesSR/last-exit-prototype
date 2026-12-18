@@ -4,11 +4,11 @@
    width="100"
    height="46"
    version="1.1"
-   id="svg3"
+   id="svg4"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs3" />
+     id="defs4" />
   <!-- Run skin `plain` (#1698 pilot): post and rail over a solid backing, since a run's colliders block sight.
        A cross-section: x along the run, y across it, y = 0 on the run's line. -->
   <rect
@@ -61,6 +61,37 @@
        stroke="#3b2e22"
        stroke-width="1.5" />
   </g>
+  <!-- Round the visible post at turns and breaks, keeping the same footprint. -->
+  <g
+     id="cap">
+    <rect
+       data-role="material"
+       data-stroke-role="material.edge"
+       x="-4"
+       y="-5.5"
+       width="8"
+       height="11"
+       rx="4"
+       fill="#8a6c4c"
+       stroke="#3b2e22"
+       stroke-width="1.5"
+       id="rect1" />
+  </g>
+  <g
+     id="joint">
+    <rect
+       data-role="material"
+       data-stroke-role="material.edge"
+       x="-4"
+       y="-5.5"
+       width="8"
+       height="11"
+       rx="4"
+       fill="#8a6c4c"
+       stroke="#3b2e22"
+       stroke-width="1.5"
+       id="rect2" />
+  </g>
   <!-- Open leaves preserve a clear passage through the middle of a gate. -->
   <g
      id="gate">
@@ -71,7 +102,7 @@
        fill="#8a6c4c"
        stroke="#3b2e22"
        stroke-width="1"
-       id="path1" />
+       id="path2" />
     <path
        data-role="material"
        data-stroke-role="material.edge"
@@ -79,7 +110,7 @@
        fill="#8a6c4c"
        stroke="#3b2e22"
        stroke-width="1"
-       id="path2" />
+       id="path3" />
   </g>
   <g
      id="broken"
@@ -89,6 +120,6 @@
        d="M0 -3 L8 -3 L11 0 M0 3 L6 3 L9 1 M80 -3 L72 -3 L69 0 M80 3 L74 3 L71 1"
        stroke="#b89a74"
        stroke-width="2"
-       id="path3" />
+       id="path4" />
   </g>
 </svg>

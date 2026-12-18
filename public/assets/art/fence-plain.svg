@@ -10,6 +10,13 @@
   <g id="post">
     <rect id="post-body" data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="1.5" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
   </g>
+  <!-- Round the visible post at turns and breaks, keeping the same footprint. -->
+  <g id="cap">
+    <rect data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="4" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
+  </g>
+  <g id="joint">
+    <rect data-role="material" data-stroke-role="material.edge" x="-4" y="-5.5" width="8" height="11" rx="4" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1.5"/>
+  </g>
   <!-- Open leaves preserve a clear passage through the middle of a gate. -->
   <g id="gate">
     <path data-role="material" data-stroke-role="material.edge" d="M0 -2 L27 -29 L30 -26 L3 1 Z" fill="#8a6c4c" stroke="#3b2e22" stroke-width="1"/>
