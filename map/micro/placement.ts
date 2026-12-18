@@ -9,7 +9,11 @@ const MAX_CANDIDATES = 16_641;
 
 export interface SpreadPointOptions {
   count: number;
+  /** The disc each occupant holds clear inside the region. */
   radius: number;
+  /** The body routed from `anchor` to each occupant; defaults to `radius`. A site may hold more ground than the body
+   * that walks to it, such as a start held for the match's body but planned with the kernel's (#2004). */
+  reach?: number;
   /** Minimum centre-to-centre distance; defaults to two occupant radii. */
   minimumSpacing?: number;
   /** Optional deterministic layout variation. It only resolves equally good candidates. */
@@ -49,9 +53,10 @@ const hash = (value: string): number => {
  * selection makes each additional occupant as distant from the existing set as the lattice allows.
  */
 export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): SpreadPointResult {
-  const { count, radius } = options;
+  const { count, radius } = options, reach = options.reach ?? radius;
   if (!Number.isSafeInteger(count) || count < 0) throw new RangeError('placement count must be a nonnegative safe integer');
   if (!Number.isFinite(radius) || radius <= 0) throw new RangeError('placement radius must be a positive finite number');
+  if (!Number.isFinite(reach) || reach <= 0) throw new RangeError('placement reach must be a positive finite number');
   if (options.minimumSpacing !== undefined && (!Number.isFinite(options.minimumSpacing) || options.minimumSpacing < radius * 2))
     throw new RangeError('placement minimum spacing must be finite and at least two radii');
   if (options.seed !== undefined && !Number.isSafeInteger(options.seed)) throw new RangeError('placement seed must be a safe integer');
@@ -67,7 +72,7 @@ export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): Spr
 
   const exclusions = [...blockers, ...reservations];
   if (options.anchor) {
-    const anchorDisc = circle(options.anchor.x, options.anchor.y, radius);
+    const anchorDisc = circle(options.anchor.x, options.anchor.y, reach);
     if (!(options.accessMask ?? mask).contains(anchorDisc) || blockers.some(shape => shapesOverlap(anchorDisc, shape))) throw new RangeError('placement anchor is not clear inside the region');
   }
   if (!count) return { points: [], requested: count, shortfall: 0, minimumSpacing: null };
@@ -109,7 +114,7 @@ export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): Spr
     if (points.length && score + EPS < spacingSquared) break;
     // Route checks run only for the current best candidate.  Failed candidates are discarded,
     // preserving the deterministic ranking without paying for a route from every lattice point.
-    if (options.anchor && !findRegionRoute(options.accessMask ?? mask, blockers, options.anchor, point, radius)) continue;
+    if (options.anchor && !findRegionRoute(options.accessMask ?? mask, blockers, options.anchor, point, reach)) continue;
 
     points.push(point);
     for (let i = 0; i < candidates.length; i++) if (available[i]) nearest[i] = Math.min(nearest[i], squaredDistance(candidates[i], point));

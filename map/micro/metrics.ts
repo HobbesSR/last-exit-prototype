@@ -21,3 +21,12 @@ export function microMetrics(spec: { cellSize: number; bodyProfile?: 'live' | 'c
   return { body, clearance, doorway: size * CELL_SCALE.doorway, squeeze: size * CELL_SCALE.squeeze,
     lootRadius: Math.max(24, clearance.contestant) };
 }
+
+/**
+ * The ground a start holds clear, per role: the larger of the kernel's planning clearance and the match's, so the live
+ * map's check (`map/live.ts`) holds whichever body content gives the role (#2004). Plan routes to it with the kernel's.
+ */
+export function standingClearance(cellSize: number, bodies?: BriefBodies): { contestant: number; hunter: number } {
+  const plan = microMetrics({ cellSize, bodyProfile: 'cell' }).clearance, match = microMetrics({ cellSize, bodies }).clearance;
+  return { contestant: Math.max(plan.contestant, match.contestant), hunter: Math.max(plan.hunter, match.hunter) };
+}

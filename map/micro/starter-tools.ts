@@ -5,10 +5,10 @@
  * A site says only where a tool lies. Which tool lies there is the game's, at match time.
  */
 import { hypot } from '../../shared/math.ts';
-import { circle } from '../../shared/shape.ts';
+import { circle, type Shape } from '../../shared/shape.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { STARTER_TOOLS_PARAMETER, type CoreElementSite } from '../kernel/contract.ts';
-import { createRegionMask, elementShapes, shapesOverlap, travelClear } from './geometry.ts';
+import { capsule, createRegionMask, elementShapes, shapesOverlap, travelClear } from './geometry.ts';
 import { microMetrics } from './metrics.ts';
 import type { RegionBrief, RegionElement } from './types.ts';
 
@@ -82,4 +82,14 @@ export function siteStarterTools(brief: RegionBrief, spawn: Vec2 | undefined, co
     if (sites.length === count) return sites;
   }
   throw new Error(`Region ${brief.id} can site only ${sites.length} of ${count} starter tools within an unobstructed walk of its spawn.`);
+}
+
+/**
+ * The ground sited starter tools need kept: each pickup's clearance and the straight walk to it from the spawn. A
+ * builder that sites the tools before its geometry keeps these clear, so later pieces can't strand a tool (#2004).
+ */
+export function starterToolRoom(brief: RegionBrief, spawn: Vec2 | undefined, tools: readonly Vec2[]): Shape[] {
+  if (!spawn) return [];
+  const walker = microMetrics({ cellSize: brief.cellSize, bodies: brief.bodies }).body.contestant;
+  return tools.flatMap(tool => [circle(tool.x, tool.y, PICKUP_CLEARANCE), ...capsule(spawn, tool, walker)]);
 }

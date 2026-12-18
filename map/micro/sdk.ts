@@ -14,7 +14,7 @@ export { largestRectangle, connectedBays } from './bays.ts';
 export { createRegionMask, createFillMask, createAccessMask, boxesOverlap, capsule, elementShapes, createRegionRouteSearch, findRegionRoute, findRegionRoutes, shapesOverlap, shapesShareArea, travelClear, validShape } from './geometry.ts';
 export { regionNotablePoints } from './notable-points.ts';
 export type { RegionNotablePoint } from './notable-points.ts';
-export { microMetrics } from './metrics.ts';
+export { microMetrics, standingClearance } from './metrics.ts';
 export type { Cell, Hint, HintStrength, RegionMask, RegionRandom, BuiltRegion, RegionElement, LootSite, Portal, RegionBrief } from './types.ts';
 
 // Placement.
@@ -22,7 +22,7 @@ export { spreadPoints } from './placement.ts';
 export type { SpreadPointOptions, SpreadPointResult } from './placement.ts';
 export { areaLootCount, createLootField, placeExplicitLoot, LOOT_DENSITY } from './loot.ts';
 export type { LootCandidate, LootField, LootFieldOptions, LootPlacementRequest, LootSpotKind } from './loot.ts';
-export { siteStarterTools, starterToolCount } from './starter-tools.ts';
+export { siteStarterTools, starterToolCount, starterToolRoom } from './starter-tools.ts';
 export type { StarterToolOptions } from './starter-tools.ts';
 
 // Portals.

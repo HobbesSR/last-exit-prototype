@@ -1,9 +1,9 @@
 import { coverAround } from './cover.ts';
 import {
   attestPortalConnectivity,
-  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
+  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands, standingClearance,
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount,
+  builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount, starterToolRoom,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
@@ -102,7 +102,8 @@ export function createArrivalFacilityAppearance(options: TieredAppearanceOptions
 export function buildArrival(brief: RegionBrief): BuiltRegion {
   const size = brief.cellSize;
   const metrics = microMetrics({ cellSize: size, bodyProfile: 'cell' });
-  const radius = metrics.clearance.contestant;
+  // A spawn holds the ground the live map checks for the match's contestant, reached with the planning one (#2004).
+  const reach = metrics.clearance.contestant, radius = standingClearance(size, brief.bodies).contestant;
   const spacing = brief.parameters?.spacing;
   if (spacing !== undefined && (typeof spacing !== 'number' || !Number.isFinite(spacing) || spacing <= 0))
     throw new RangeError(`Region ${brief.id}: arrival spacing must be a positive number of cells.`);
@@ -111,7 +112,7 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
   const accessMask = createAccessMask(brief);
   const root = portalStands(brief).find(portal => portal.points.length)?.points[0];
   const requested = brief.coreElements?.spawn ?? 0;
-  const points = spreadPoints(mask, { count: requested, radius, seed: brief.seed, accessMask,
+  const points = spreadPoints(mask, { count: requested, radius, reach, seed: brief.seed, accessMask,
     minimumSpacing: Math.max(radius * 2, (spacing ?? 0) * size), ...(root ? { anchor: root } : {}) }).points;
   const coreElements = points.map(point => ({ kind: 'spawn' as const, ...point }));
   const firstSpawn = points[0];
@@ -147,12 +148,15 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
       },
     };
   } : undefined;
-  const { elements } = coverAround(brief, points.map(point => ({ ...point, radius })), root, {
+  // Starter tools around the first spawn when the chain asks for them (#1659), before cover and loot (20.9): they are
+  // guarantees, so cover keeps their ground and their walk from the spawn clear (#2004).
+  const tools = siteStarterTools(brief, firstSpawn, starterToolCount(brief), { coreElements });
+  const { elements } = coverAround(brief, points.map(point => ({ ...point, radius, reach })), root, {
     pieceAppearance: () => ARRIVAL_COVER_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
+    keepClear: starterToolRoom(brief, firstSpawn, tools),
   });
-  // Starter tools around the first spawn when the chain asks for them (#1659), before loot (20.9).
-  const sited = [...coreElements, ...siteStarterTools(brief, firstSpawn, starterToolCount(brief), { elements, coreElements })];
+  const sited = [...coreElements, ...tools];
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
   ], { coreElements: sited });
