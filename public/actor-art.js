@@ -24,7 +24,8 @@ const sheets = [...costumes.map(name => `${name}-cloth`), 'sleeve', 'forearm', .
 export function loadActorArt(loader) {
   for (const { name, width, height } of sheets) {
     const asset = actorAssets[name];
-    // Keep mirrored sleeves local to their own pen row inside the sheet.
+    // The catalog preserves double-quoted id and href attributes from the SVGs.
+    // Prefix both so mirrored sleeves reference their own pen row.
     const rows = pens.map((pen, row) => svg(asset.content.replaceAll('id="', `id="r${row}-`).replaceAll('href="#', `href="#r${row}-`), asset.viewBox,
       `y="${row * height}" width="${width}" height="${height}"`, pen));
     const size = { width, height: height * pens.length };

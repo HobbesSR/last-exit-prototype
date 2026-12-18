@@ -25,6 +25,7 @@ import {
   applyLightSample,
 } from '../public/appearance.js';
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
+import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 
@@ -386,9 +387,16 @@ test('the charging wash separates all lit contestant crowns and the box from con
     const ground = fills.reduce((base, op) => mix(base, op.color, op.alpha), 0);
     const sample = sampleSpatialLight(fields, 50, 50);
     const prop = resolvePropAppearance(0x8fa9a0, 0xdce8d7, sample);
+    const flash = eventLightAt([{
+      x: 50, y: 50, radius: EVENT_LIGHT.minRadius, tint: EVENT_LIGHT_TINTS.flash, strength: EVENT_LIGHT.peak,
+    }], 50, 50);
+    const flashedGround = liftByEventLight(ground, flash);
     for (const hue of CONTESTANT_SLOTS.headwear.hues) {
-      const ratio = contrast(contestantTint(hue, sample, true), ground);
+      const crown = contestantTint(hue, sample, true);
+      const ratio = contrast(crown, ground);
       assert.ok(ratio >= 1.80, tint + ' actor ' + hue.toString(16) + ' contrast ' + ratio);
+      const flashedRatio = contrast(liftByEventLight(crown, flash), flashedGround);
+      assert.ok(flashedRatio >= 1.80, tint + ' flashed actor ' + hue.toString(16) + ' contrast ' + flashedRatio);
     }
     assert.ok(contrast(prop.fill, ground) >= 1.50, tint + ' box');
   }

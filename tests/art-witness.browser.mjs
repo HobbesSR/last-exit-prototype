@@ -2823,7 +2823,7 @@ try {
       <td><code>${step4SpatialSummary.selfIdentityLit}</code></td>
       <td><code>${step4SpatialSummary.scoutIdentityLit}</code> (scout)</td>
       <td><code>${step4SpatialSummary.selfIdentityUnlit}</code> / <code>${step4SpatialSummary.scoutIdentityUnlit}</code></td>
-      <td>Lit headwear ( Tier 1 contrast &ge; 1.80)</td>
+      <td>Lit headwear (Tier 1 contrast &ge; 1.80)</td>
     </tr>
     <tr>
       <td>Gladiator Identity Layer (<code>warden</code> / <code>specter</code> / <code>striker</code>)</td>

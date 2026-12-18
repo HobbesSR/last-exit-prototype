@@ -215,18 +215,22 @@ export const DEFAULT_KIT_COLORS = Object.freeze({
 
 export const UNKNOWN_KIT_COLOR = 0xd0d5cc;
 
+function costumeSlot(designs, hues) {
+  return Object.freeze({ designs: Object.freeze(designs), hues: Object.freeze(hues) });
+}
+
 // Ordered slot palettes. The first design and hue in each are the human defaults.
-export const CONTESTANT_SLOTS = {
-  headwear: { designs: ['identity', 'knit'], hues: [0xfff4df, 0x48ff89, 0x20ffff, 0xffffa0, 0xffbfde, 0xbcfc5c] },
-  back: { designs: ['pack', 'roll'], hues: [0xc88f60, 0x7aa68d, 0xb36a57, 0x91b4cc, 0xe5bc66] },
-  outfit: { designs: ['cloth', 'armor'], hues: [0x46a89e, 0xc7684c, 0x86a3dc, 0xdca73e, 0xbc80aa, 0x8caa62] },
-};
+export const CONTESTANT_SLOTS = Object.freeze({
+  headwear: costumeSlot(['identity', 'knit'], [0xfff4df, 0x48ff89, 0x20ffff, 0xffffa0, 0xffbfde, 0xbcfc5c]),
+  back: costumeSlot(['pack', 'roll'], [0xc88f60, 0x7aa68d, 0xb36a57, 0x91b4cc, 0xe5bc66]),
+  outfit: costumeSlot(['cloth', 'armor'], [0x46a89e, 0xc7684c, 0x86a3dc, 0xdca73e, 0xbc80aa, 0x8caa62]),
+});
 
 // A bot character keeps its costume through a takeover. Conversely the bot
 // steering a disconnected human keeps that character's defaults. Both labels
 // survive projection, unlike the current controller's private bot flag.
 export function contestantLook(player, seed) {
-  const bot = /^c(\d+)$/.exec(player.id);
+  const bot = typeof player.id === 'string' ? /^c(\d+)$/.exec(player.id) : null;
   const seat = player.seat ?? bot?.[1];
   const pick = (channel, choices) => {
     if (!bot) return choices[0];

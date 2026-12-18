@@ -403,7 +403,8 @@ export function makeArenaScene(api) {
             paint(actor.back, actor.look.back);
             paint(actor.identity, actor.look.headwear, true);
           } else {
-            actor.identity.setTint(hunterTint(p, api.kits?.()));
+            const kitTint = hunterTint(p, api.kits?.());
+            if (actor.identity.tintTopLeft !== kitTint) actor.identity.setTint(kitTint);
             const tint = resolveActorTint(0xffffff, sample, artOpts);
             actor.sprite.setTint(tint);
             for (const arm of actor.arms) { arm.sleeve.setTint(tint); arm.forearm.setTint(tint); }
