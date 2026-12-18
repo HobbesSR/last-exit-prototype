@@ -119,7 +119,11 @@ function measureOwnership(brief: RegionBrief, built: BuiltRegion): OwnershipSumm
  * route length vs direct distance, ownership/delegation summary, and loot reachability.
  * Builder attestation (if present) is reported separately (#1971).
  */
-export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): WorkshopDiagnostics {
+export function diagnoseWorkshopRegion(
+  brief: RegionBrief,
+  built: BuiltRegion,
+  attestation: WorkshopDiagnostics['attestation'] = null,
+): WorkshopDiagnostics {
   const start = performance.now();
   const blockers = built.elements.flatMap((e) => elementShapes(e));
   const placed = built.elements.flatMap((e) => elementShapes(e, true));
@@ -177,7 +181,7 @@ export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): 
   return {
     outcome,
     valid,
-    attestation: null,
+    attestation,
     sampled,
     ...(thorough ? { thorough } : {}),
     ...(cordWitnessRecovered ? { cordWitnessRecovered: true } : {}),

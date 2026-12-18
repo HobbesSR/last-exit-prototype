@@ -133,6 +133,13 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
   assert.equal(inconcDiag.sampled.valid, false);
   assert.equal(inconcDiag.thorough?.valid, false);
 
+  // The same seal violates fill when its column is reserved. The route miss remains inconclusive.
+  const restricted = { ...brief, fillCells: brief.cells.filter(cell => cell.x !== 5) };
+  const conflict = diagnoseWorkshopRegion(restricted, { ...sealedBuilt, brief: restricted });
+  assert.ok(conflict.fillErrors.length);
+  assert.deepEqual(conflict.thorough?.failures, inconcDiag.thorough.failures);
+  assert.equal(conflict.outcome, 'confirmed_failure');
+
   // 4. Obstructed portal stand -> confirmed_failure
   const obstructedBuilt = {
     version: 'region-2',
