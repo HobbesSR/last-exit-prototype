@@ -367,7 +367,7 @@ impl ContainerKind {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ContainerRoll {
     pub key: String,
-    pub weights: [f64; 5],
+    pub weights: [f64; 6],
     pub labels: Vec<String>,
 }
 

@@ -330,7 +330,7 @@ fn rich_state() -> State {
                 opened,
                 roll: ContainerRoll {
                     key: format!("case-{n}"),
-                    weights: [0.0, 1.5, 0.0, 2.0, 0.25],
+                    weights: [0.0, 0.0, 1.5, 0.0, 2.0, 0.25],
                     labels,
                 },
             },
@@ -1847,7 +1847,7 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
                     opened: false,
                     roll: ContainerRoll {
                         key: format!("case-{i}"),
-                        weights: [1.0, 0.0, 0.0, 0.0, 0.0],
+                        weights: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
                         labels: vec!["weapon".into()],
                     },
                 },

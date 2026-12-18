@@ -27,7 +27,7 @@ test('pool draws follow catalogue order independently of definition IDs', () => 
     { kind: 'tool', id: 'z-first', tier: 1, labels: ['weapon'] },
     { kind: 'tool', id: 'a-second', tier: 1, labels: ['weapon'] },
   ];
-  const draw = items => drawLoot(items, 17, 'case-1', [1, 0, 0, 0, 0], ['weapon']);
+  const draw = items => drawLoot(items, 17, 'case-1', [0, 1, 0, 0, 0, 0], ['weapon']);
   const selectedIndex = catalogue.indexOf(draw(catalogue));
   const reversed = [...catalogue].reverse();
   const renamed = catalogue.map((item, index) => ({ ...item, id: index === 0 ? 'a-first' : 'z-second' }));
@@ -42,12 +42,12 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
   const pick = list => list[Math.floor(random() * list.length)];
   const labelPool = ['weapon', 'pistol', 'battery', 'consumable', 'health', 'shield', 'x'];
   const keyChars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_./:!#$%&\'()*+,;<=>?@[]^{|}~';
-  let none = 0, fallback = 0;
+  let none = 0, fallback = 0, tierZero = 0;
   for (let n = 0; n < 400; n++) {
     const catalogue = Array.from({ length: 1 + Math.floor(random() * 9) }, (_, i) => ({ kind: 'tool', id: `${pick(['a', 'b', 'Zed', 'item'])}-${i}`,
-      tier: 1 + Math.floor(random() * 5), labels: labelPool.filter(() => random() < 0.4) }));
-    // Dense rows, sparse rows, and rows with nothing weighted.
-    const weights = Array.from({ length: 5 }, () => random() < 0.45 ? 0 : Math.floor(random() * 100) / (random() < 0.3 ? 7 : 1));
+      tier: Math.floor(random() * 6), labels: labelPool.filter(() => random() < 0.4) }));
+    // Dense rows, sparse rows, tier-0-only rows, and rows with nothing weighted.
+    const weights = Array.from({ length: 6 }, () => random() < 0.45 ? 0 : Math.floor(random() * 100) / (random() < 0.3 ? 7 : 1));
     const labels = labelPool.filter(() => random() < 0.5);
     const key = Array.from({ length: 1 + Math.floor(random() * 12) }, () => pick([...keyChars])).join('');
     const seed = Math.floor(random() * 2 ** 40);
@@ -60,10 +60,13 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
     } finally { core.core_free(pointer, bytes); }
     assert.equal(index, expected ? catalogue.indexOf(expected) : -1, `case ${n}: ${JSON.stringify({ seed, key, weights, labels })}`);
     if (!expected) none++;
-    else if (weights.findIndex(w => w > 0) >= 0 && !weights.some((w, i) => w > 0 && catalogue.some(item => item.tier === i + 1 && item.labels.some(l => labels.includes(l))))) fallback++;
+    else {
+      if (expected.tier === 0) tierZero++;
+      if (weights.findIndex(w => w > 0) >= 0 && !weights.some((w, tier) => w > 0 && catalogue.some(item => item.tier === tier && item.labels.some(l => labels.includes(l))))) fallback++;
+    }
   }
-  // The generated cases reach both the empty draw and the sparse fallback.
-  assert.ok(none > 10 && fallback > 5, `none ${none}, fallback ${fallback}`);
+  // The generated cases reach empty draws, sparse fallback, and explicit tier 0.
+  assert.ok(none > 10 && fallback > 5 && tierZero > 5, `none ${none}, fallback ${fallback}, tierZero ${tierZero}`);
 });
 
 const arena = containers => ({ width: 600, height: 400, playableArea: openArea(600, 400, 100), obstacles: [], gates: [], hazards: [],
@@ -316,4 +319,43 @@ test('content replaces a non-weapon definition\'s tier, and refuses one for a we
   assert.throws(() => itemCatalogue(withTiers({ pistol: 2 })), /takes its tier from its definition/);
   assert.throws(() => itemCatalogue(withTiers({ 'ammo-nope': 2 })), /unselected item/);
   assert.throws(() => itemCatalogue(withTiers({ medkit: 6 })), /invalid tier/);
+  assert.throws(() => itemCatalogue(withTiers({ medkit: -1 })), /invalid tier/);
+});
+
+test('content-common-tier-1 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
+  const canister = { id: 'ammo-1', x: 160, y: 200, kind: 'ammo-canister', table: 'starter', labels: ['ammo'] };
+  const s = await createGame(17, arena([canister]), {
+    ...structuredClone(contentById('content-common-tier-1')),
+    roster: { contestants: ['A', 'B'], gladiators: [] },
+    discovery: false,
+  });
+  t.after(() => disposePhysics(s));
+  for (const p of s.players) { p.bot = false; p.input = {}; }
+  const [a] = s.players;
+  setInput(s, a.id, { seq: 1, interact: true });
+  step(s);
+  const [drop] = stateOf(s).items;
+  assert.equal(drop?.kind, 'ammo');
+  assert.equal(drop?.tier, 0, 'ammo canister under content-common-tier-1 marks its ground ammo tier 0');
+
+  // Dropping reserve ammo under content-common-tier-1 also preserves tier 0 on the new ground item.
+  const dropAmmo = async contentId => {
+    const game = await createGame(17, arena([]), {
+      ...structuredClone(contentById(contentId)),
+      roster: { contestants: ['A', 'B'], gladiators: [] },
+      discovery: false,
+    });
+    t.after(() => disposePhysics(game));
+    for (const p of game.players) { p.bot = false; p.input = {}; }
+    game.players[0].reserves = { pistol: 12, automatic: 0, shotgun: 0 };
+    setInput(game, game.players[0].id, { seq: 1, dropAmmo: { family: 'pistol', count: 6 } });
+    step(game);
+    return stateOf(game).items[0];
+  };
+  const commonDrop = await dropAmmo('content-common-tier-1');
+  assert.equal(commonDrop?.kind, 'ammo');
+  assert.equal(commonDrop?.tier, 0, 'dropped reserve ammo keeps tier 0 under content-common-tier-1');
+  const legacyDrop = await dropAmmo('content-20');
+  assert.equal(legacyDrop?.kind, 'ammo');
+  assert.equal(legacyDrop?.tier, undefined, 'dropped reserve ammo preserves legacy content-20 behavior');
 });
