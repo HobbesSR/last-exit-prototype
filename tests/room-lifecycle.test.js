@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from '../server/room.js';
 import { SPECTATOR_DELAY_TICKS } from '../server/room-views.js';
-import { TICK_MS } from '../server/scheduler.js';
+import { startScheduler, TICK_MS } from '../server/scheduler.js';
 import { CLOSE_CODE, CLOSE_REASON } from '../server/protocol.js';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
@@ -293,4 +293,43 @@ test('A room that closes or retires before its start discards the recording it o
     assert.deepEqual(h.replays.discarded, [`unstarted-${end}`], end);
     assert.equal(h.replays.finished.length, 0);
   }
+});
+
+test('Match start resets scheduler debt and matchmade start does not bill its wake as tick debt', async t => {
+  let clock = 1000;
+  t.mock.method(performance, 'now', () => clock);
+  const wakes = [];
+  const stop = startScheduler(elapsed => wakes.push(elapsed));
+  try {
+    clock += TICK_MS * 6;
+    stop.reset();
+    clock += 12;
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.ok(wakes.length >= 1, 'scheduler woke after reset');
+    assert.equal(wakes[0], 12, 'reset discards synchronous setup time before the next wake');
+  } finally {
+    stop();
+  }
+
+  let onMatchStartCount = 0;
+  const h = makeRoomHarness({ roomOptions: { onMatchStart: () => { onMatchStartCount++; } } });
+  const descriptor = h.room.onCreate({
+    id: 'room-matchmade-start',
+    ownerKey: 'owner-m',
+    matchmade: true,
+    map: generatedMap(),
+    content: defaultContent(),
+  });
+  await descriptor.ready;
+  assert.equal(h.room.onJoin('p1', { role: 'contestant', name: 'M' }).ok, true);
+  h.advanceClock(15_000);
+  const startedWake = h.room.tick(TICK_MS * 4, 2000);
+  assert.equal(h.room.started, true);
+  assert.equal(onMatchStartCount, 1);
+  assert.equal(startedWake.stepped, 0);
+  assert.equal(h.room.match.tick, 0);
+  assert.equal(h.room.debt, 0);
+  h.room.tick(TICK_MS, 2000 + TICK_MS);
+  assert.equal(h.room.match.tick, 1);
+  await h.room.close();
 });

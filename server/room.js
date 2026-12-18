@@ -68,6 +68,7 @@ const byRole = count => /** @type {Record<Role, number>} */ (Object.fromEntries(
  *   closeClient?: (id: string, code: number, reason: string) => void,
  *   onFinalization?: (completion: Promise<void>) => void,
  *   onDispose?: (id: string, clientIds: string[]) => void,
+ *   onMatchStart?: () => void,
  * }} [options]
  */
 export function createRoom({
@@ -87,6 +88,7 @@ export function createRoom({
   closeClient = () => {},
   onFinalization = () => {},
   onDispose: notifyDispose = () => {},
+  onMatchStart = () => {},
 } = {}) {
   let state = null;
   // Drawn here, per match and per yard, so a room on its own thread draws its own.
@@ -383,6 +385,7 @@ export function createRoom({
     for (const client of state.clients) sendEnvelope(client, readyMessage({ ...described(), ...view(client) }));
     broadcastLobby(state);
     broadcast(state, frame);
+    onMatchStart();
   }
 
   function finish() {
@@ -700,6 +703,8 @@ export function createRoom({
     // The countdown runs while the map generates, but the match waits for it.
     if (state.matchmade && !state.started && state.match && state.startsAt && wallNow() >= state.startsAt && state.clients.size > 0) {
       startMatch();
+      // Tick 0 just published; real-time debt begins on the next wake rather than billing setup/countdown time.
+      return { retired: false, live: state.started && !state.finished, stepped: 0 };
     }
     if ((!state.started || state.finished) && state.clients.size === 0 && wallNow() - state.createdAt > UNSTARTED_ROOM_IDLE_MS) {
       onDispose();
