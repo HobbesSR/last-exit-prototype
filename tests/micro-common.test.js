@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CELL_SCALE, MIN_PORTAL_LENGTH } from '../map/kernel/scale.ts';
 import { readScale, SCALE } from '../shared/config/scale.ts';
 import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { boundaryRuns } from '../map/kernel/run.ts';
 import { RUN_CASES, runCaseParts } from '../map/kernel/run-cases.ts';
 import { microMetrics } from '../map/micro/sdk.ts';
@@ -17,7 +18,13 @@ test('the cell profile reads body scale from the shared map space', () => {
   assert.equal(metrics.doorway, 40 * CELL_SCALE.doorway);
   assert.equal(metrics.squeeze, 40 * CELL_SCALE.squeeze);
   assert.equal(metrics.clearance.hunter, 40 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin));
-  assert.equal(MIN_PORTAL_LENGTH, 2);
+  assert.equal(MIN_PORTAL_LENGTH, 1);
+});
+
+test('the planning radii are the default content\'s bodies in cells (#2004)', () => {
+  const { contestant, gladiator } = defaultContent().actorPhysics.geometry, unit = SCALE.worldUnitsPerCell;
+  assert.ok(Math.abs(CELL_SCALE.contestantRadius * unit - contestant.bodyRadius) < 1e-9);
+  assert.ok(Math.abs(CELL_SCALE.hunterRadius * unit - gladiator.bodyRadius) < 1e-9);
 });
 
 test('the kernel and live maps read the scale file (#1982)', () => {
