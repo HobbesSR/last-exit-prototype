@@ -69,7 +69,9 @@ test('workshop discovery, filtering, coverage, and representative gallery', asyn
 
 test('workshop diagnostics distinguish pass, thorough recovery, confirmed failure, and inconclusive', () => {
   const brief = regionExample({ type: 'open', shape: 'rectangle', width: 12, height: 8, seed: 1 });
-  const cellSize = brief.cellSize; // 40
+  // The off-grid opening below is measured for a 37-unit hunter and 20-unit samples.
+  const cellSize = 40;
+  brief.cellSize = cellSize;
 
   // 1. Empty lot -> pass
   const emptyBuilt = {
@@ -157,6 +159,7 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
 
   // 5. Partial boundary & interior hole ownership violations (review #1739 point 6)
   const holeBrief = regionExample({ type: 'open', shape: 'hole', width: 24, height: 18, seed: 1 });
+  holeBrief.cellSize = cellSize;
   // Element starting inside owned cell (0,0) and extending past west boundary into (-1,0)
   const partialExt = makeWall(-10, 10, 40, 20, 'partial-exterior');
   // Hole in 24x18 is x=10..13, y=3..5 (world x=400..560, y=120..240); start inside owned (9,4) and cross into hole (10,4)

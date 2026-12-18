@@ -151,6 +151,7 @@ test('one brief keeps several named fills; each compiles alone against the same 
 
 test('a fill\'s relinquished cells go through the runtime handoff; its geometry can refuse them (#1733)', () => {
   const brief = regionExample({ type: 'depot', shape: 'rectangle', width: 16, height: 12, seed: 7 });
+  brief.cellSize = 40; // These geometry coordinates characterize a 40-unit saved brief.
   const doc = createAuthoredReference(brief);
   const corner = [];
   for (let y = 0; y < 4; y++) for (let x = 12; x < 16; x++) corner.push({ x, y });
@@ -186,6 +187,7 @@ test('a handoff that breaks the retained routes, or takes placed content, is ref
   brief.portals = brief.portals.filter(p => p.id === 'hunter-west');
   const east = [];
   for (let y = 0; y < 12; y++) for (let x = 14; x < 16; x++) east.push({ x, y });
+  brief.cellSize = 40; // These geometry coordinates characterize a 40-unit saved brief.
   const doc = createAuthoredReference(brief);
   doc.fills[0].relinquished = east;
   assert.equal(compileAuthoredReference(doc).handoff.children.length, 1, 'the bare east strip hands off');

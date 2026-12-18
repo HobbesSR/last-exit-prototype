@@ -1,5 +1,6 @@
 /** Offline/lab allocation policy used by the Decomposition Lab and decompose-region CLI.
  * Production block allocation supplies its own candidates and contracts. See docs/20.3.2. */
+import { SCALE } from '../../../shared/config/scale.ts';
 import { createRegionContext } from './context.ts';
 import { allocateCandidates } from './allocation.ts';
 import { cellKey, connectedComponents, findNeckCuts, growRegion } from './analysis.ts';
@@ -31,7 +32,7 @@ export function decompositionExample(shape: 'neck' | 'ring' | 'l' | 'rectangle' 
       : y < 12 && (x < 10 || x >= 14 || y >= 5 && y < 8);
     if (included) cells.push({ x, y });
   }
-  return { id: `example-${shape}`, cells, cellSize: 40, annotations: { purpose: 'Inspect candidate allocation; no physical micro geometry emitted.' } };
+  return { id: `example-${shape}`, cells, cellSize: SCALE.worldUnitsPerCell, annotations: { purpose: 'Inspect candidate allocation; no physical micro geometry emitted.' } };
 }
 
 export function planExample(input: RegionContextInput, options: { beamWidth?: number; residualComponentPenalty?: number; piecePenalty?: number; budget?: WorkBudget } = {}) {

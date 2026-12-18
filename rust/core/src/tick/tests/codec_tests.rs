@@ -1275,6 +1275,7 @@ fn sample_setup() -> Setup {
             kit_channel: true,
         },
         interactions: InteractionRules {
+            tile: 44.0,
             transit_base: 1.5,
             transit_per_unit: 0.25,
             channel_ticks: 33,
@@ -1286,6 +1287,7 @@ fn sample_setup() -> Setup {
             },
             ..HazardRules::default()
         },
+        discovery_cell_size: 196.0,
     };
     let mut state = State::default();
     for id in [A, C] {
@@ -1395,6 +1397,14 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
     assert_eq!(back.combat.sizes, setup.combat.sizes);
     assert_eq!(back.combat.reaches, setup.combat.reaches);
     assert_eq!(back.combat.respawn, setup.combat.respawn);
+    assert_eq!(
+        back.combat.interactions.tile,
+        setup.combat.interactions.tile
+    );
+    assert_eq!(
+        back.combat.discovery_cell_size,
+        setup.combat.discovery_cell_size
+    );
     assert_eq!(back.combat.reaches.sizes, back.combat.sizes);
 }
 
@@ -1406,9 +1416,8 @@ fn the_scenario_takes_its_reaches_from_the_setup() {
 }
 
 #[test]
-fn setup_rejects_a_reach_or_respawn_rule_that_is_not_positive() {
-    // Each of the ten reaches, then each of the three respawn rules.
-    for index in 0..13 {
+fn setup_rejects_a_reach_respawn_rule_or_world_size_that_is_not_positive() {
+    for index in 0..15 {
         let mut setup = sample_setup();
         let reaches = &mut setup.combat.reaches;
         let respawn = &mut setup.combat.respawn;
@@ -1426,20 +1435,22 @@ fn setup_rejects_a_reach_or_respawn_rule_that_is_not_positive() {
             &mut respawn.hazard_margin,
             &mut respawn.contestant_distance,
             &mut respawn.clearance,
+            &mut setup.combat.interactions.tile,
+            &mut setup.combat.discovery_cell_size,
         ]
         .into_iter()
         .nth(index)
         .unwrap();
         *field = 0.0;
         let Err(error) = Setup::decode(&setup.encode()) else {
-            panic!("accepted a zero reach or respawn rule: index {index}");
+            panic!("accepted a zero tuning value: index {index}");
         };
         assert_eq!(
             error.what,
-            if index < 10 {
-                "reaches must be positive"
-            } else {
-                "respawn rules must be positive"
+            match index {
+                0..10 => "reaches must be positive",
+                10..13 => "respawn rules must be positive",
+                _ => "world sizes must be positive",
             }
         );
     }

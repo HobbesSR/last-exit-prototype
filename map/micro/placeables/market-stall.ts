@@ -1,3 +1,4 @@
+import { ROOF_CELL_SIZE } from '../../../shared/map/element.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
 import { oriented } from './frame.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
@@ -101,7 +102,7 @@ export interface MarketStallAppearanceOptions extends TieredAppearanceOptions {
 export function createMarketStallAppearance(options: MarketStallAppearanceOptions = {}): BuildingAppearance {
   const alongX = options.alongX ?? true;
   const length = options.length ?? 2;
-  const size = options.cellSize ?? 40;
+  const size = options.cellSize ?? ROOF_CELL_SIZE;
   const bw = (alongX ? length : 2) * size;
   const bh = (alongX ? 2 : length) * size;
   return createTieredBuildingAppearance({

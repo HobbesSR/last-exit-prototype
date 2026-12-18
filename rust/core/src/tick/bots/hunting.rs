@@ -383,7 +383,10 @@ pub(super) fn transit(
         .state
         .stations
         .iter()
-        .filter(|(_, s)| s.kind == StationKind::Transit && s.position[0] > ctx.wall() + 40.0)
+        .filter(|(_, s)| {
+            s.kind == StationKind::Transit
+                && s.position[0] > ctx.wall() + ctx.rules.interactions.tile
+        })
         .collect();
     let mut cost = distance(pos, goal) / speed;
     let mut best = None;
