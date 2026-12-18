@@ -1,5 +1,72 @@
 # District readability checkpoint
 
+## Charging pads on types-74 (#2007)
+
+Run `node tools/district-readability-capture.mjs --street` at this report's
+revision. For the reference use the same tool with `public/appearance.js`
+from `d7e9d9ee`. The default run puts the pad controls in
+`test-results/issue-1882/`. Adding `--street` includes the crowd and uses
+`test-results/issue-1889/`. Both use seed 4217, Chrome 158.0.8127.108,
+1920 × 1080, DPR 1, director view, fog off, default roofs and the same
+five palettes as the historical run. The tool finds the charging fields
+and matches their centres to the generated chargers. See `counts.json`
+for camera coordinates, IDs and tile counts.
+
+### Matched concrete samples
+
+Signature, zoom 1.12, charger graphic, stripes, scorch and weathering removed.
+The local field and district are both on. Sample the native 900 × 500
+`signature-wash-<place>-1.12.png` at the same crop coordinates as #1951.
+Compare sRGB relative luminance plus 0.05 at (395,195) and (380,185) for
+the contestant, (468,195) and (500,190) for the box. Higher ratios mean
+more separation.
+
+| Place and district | Actor before | Actor after | Box before | Box after |
+| --- | ---: | ---: | ---: | ---: |
+| bright (7212,6636), amber | 1.49 | 1.94 | 1.41 | 1.83 |
+| rig-2 (13236,6324), amber | 1.49 | 1.95 | 1.41 | 1.84 |
+| rig-3 (4908,6060), cobalt | 1.81 | 2.43 | 1.59 | 2.13 |
+
+At the first pad the lime pixel stays (138,201,38) and the box stays
+(138,188,176). Concrete moves from (115,158,145) to (119,133,118).
+Removing the local field entirely gives 1.63 and 1.58 on that amber
+concrete. The darker turquoise pass helps even against that control.
+The samples cover one costume and prop. The flat-fill test in
+`tests/appearance.test.js` also covers cyan and magenta at the maximum
+district intensity, using the lime identity and reference prop fill.
+
+### Motion, wear and distance
+
+The `station` and `crossing` sheets follow the same contestant and box
+across the first pad with the station graphic present and removed.
+These are directed frame steps at up to four world units per frame.
+At the pause the explosion appears at the pad centre, then fades. The
+capture checks event light visibility at both life samples and its absence
+outside the event. With wear off, the dark circular scorch disappears while
+the stripe ends and the warm impact rings remain visible. The right column
+shows each frame in grayscale. At the pause the actor ring touches the
+upper-left edge of the station plaque. The bolt remains visible.
+
+The crowded pan runs 400 units east and back from (8500,2800) over 101
+frames at each zoom. At 0.5× the cache held 77–84 base and 13 overhead
+tiles. At 0.2× it held 40 base and 60 overhead. Both held 62 Phaser
+texture keys. The west building opening and the gaps between the east
+walls remain visible in grayscale. The distant crowd's rings overlap.
+This directed fixture measures visual separation. Fogged replay and
+simulation clearance at openings require separate evidence.
+
+### Render cost
+
+One default `npm run brief -- bench:client` pass per revision gave frame
+p95 16.9 → 17.0 ms, maximum 29.5 → 20.7 ms, draw p95 0.6 → 0.7 ms,
+tile p95 0.1 → 0.1 ms and peak rasterisations per frame 3 → 2.
+`node tools/district-readability-capture.mjs --profile-street` on the
+candidate gave GPU median 0.238 ms and p95 0.259 ms on ANGLE D3D11,
+RTX 3090, uncontended. The 235 live textures, 286,737,636 end bytes and
+295,087,240 peak bytes match the earlier types-74 run on #2007.
+
+## Historical five-palette comparison (#1951)
+
 After `npm ci`, run this command from the repository root.
 
 ```sh
@@ -37,7 +104,7 @@ Compare [plain concrete](signature-pavement-bright-1.12.png) and [turquoise wash
 
 The wash pushes both concrete and box toward cyan. The black actor edge and dark prop perimeter do most of the separation here. Keep the contour intact when reducing detail. The actor sample barely clears 1.80 on the wash. The prop sample is a comparison only. The full station’s darker scorch helps local contrast below the box even as the bolt draws attention away from it.
 
-## Open calls
+## Open calls at the time of #1951
 
 - The pad overlap warrants a focused composition check with the actor approaching and leaving the station, including whether its ring and icon obscure one another. Keep the same pale actor ring when comparing approach angles.
 - Check perimeter openings against actual collision and gate state in motion at reduced scale. Current stills do not establish a false route.

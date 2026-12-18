@@ -1,4 +1,5 @@
 import { compileSvg } from './svg-art.js';
+export { HUD_ICONS, HUD_FRAME, HUD_PORTRAITS } from './hud-art.js';
 
 // The art catalog (#1695 A8; 29.4.1 "SVG art"). An asset is what an artist makes: its SVG, the roles it paints
 // and its level-of-detail record (E6). A binding is how the game uses an asset: which drawer draws it, on which
@@ -51,10 +52,10 @@ export const ART_ASSETS = Object.freeze({
   'prop-box-fill': { svg: '/assets/art/prop-box-fill.svg', roles: ['prop.tint', 'prop.shade'], lod: { compact: 'body', outer: 'prop.tint', inner: 'prop.tint' } },
   'prop-box-rim': { svg: '/assets/art/prop-box-rim.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint', hollow: true } },
   'pickup-badge': { svg: '/assets/art/pickup-badge.svg', roles: ['pickup.badge.fill', 'pickup.badge.border'], lod: { outer: 'pickup.badge.border', inner: 'pickup.badge.fill' } },
-  'pickup-pistol': { svg: '/assets/art/pickup-pistol.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-rifle': { svg: '/assets/art/pickup-rifle.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-shotgun': { svg: '/assets/art/pickup-shotgun.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-smg': { svg: '/assets/art/pickup-smg.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-pistol': { svg: '/assets/art/pickup-pistol.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-rifle': { svg: '/assets/art/pickup-rifle.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-shotgun': { svg: '/assets/art/pickup-shotgun.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-smg': { svg: '/assets/art/pickup-smg.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
   'pickup-ammo-pistol': { svg: '/assets/art/pickup-ammo-pistol.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
   'pickup-ammo-automatic': { svg: '/assets/art/pickup-ammo-automatic.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
   'pickup-ammo-shotgun': { svg: '/assets/art/pickup-ammo-shotgun.svg', roles: ['pickup.ammo.shell', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.shellLight', 'pickup.ammo.shellShade', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
@@ -242,3 +243,28 @@ export function compileCatalog(textOf, assets = ART_ASSETS) {
   for (const [id, asset] of Object.entries(assets)) out.set(id, { ...asset, id, art: compileSvg(textOf(id, asset.svg), asset.svg) });
   return out;
 }
+
+// Only the drawn profile grows. Inventory and low-zoom markers use the SVG footprint.
+export const GROUND_WEAPON = Object.freeze({ size: 36, pipY: 19 });
+
+// Transit platform colors shared by arena art and its compact map marker.
+export const TRANSIT_ART = Object.freeze({ body: 0x274c57, edge: 0x9bd6e6 });
+
+// Minimap LOD. Use the bound world skin's reduced ink even when a binding
+// changes skins. Dimensions here are in minimap pixels.
+const reducedInk = (binding, layer) => ART_ASSETS[ART_BINDINGS[binding].asset].lod[layer];
+export const MINIMAP_ART = Object.freeze({
+  ground: { role: 'theme.ground' },
+  void: { role: reducedInk('void', 'inner') },
+  perimeter: { role: 'theme.voidEdge', lineWidth: 1.25 },
+  hazard: { role: reducedInk('hazard', 'outer'), alpha: 0.53 },
+  transit: { role: 'transit.edge', shape: 'box', width: 4, height: 4 },
+  destination: { role: 'transit.edge', shape: 'ring', radius: 5 },
+  next: { role: 'transit.edge', shape: 'ring', radius: 6, lineWidth: 2 },
+  charger: { role: reducedInk('charger', 'inner'), shape: 'frame', width: 4, height: 4 },
+  exit: { role: reducedInk('gate.exit.open', 'outer'), shape: 'frame', width: 6, height: 8, cross: 1, spentAlpha: 0.45 },
+  self: { role: 'minimap.self', shape: 'dot', radius: 3.5 },
+  gladiator: { role: 'minimap.gladiator', shape: 'dot', radius: 2 },
+  contestant: { role: 'minimap.contestant', shape: 'dot', radius: 2 },
+  heard: { role: 'minimap.heard', shape: 'ring', radius: 3, expansion: 5, lineWidth: 1.5, endAlpha: 0.3 },
+});

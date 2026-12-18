@@ -3,6 +3,7 @@
 // viewer's art mode into material fills, structural edges, and a bounded list of decorative marks.
 // Never allocates game IDs, consumes simulation RNG, modifies `shapeOf`, or reads dynamic state.
 
+import { TRANSIT_ART } from './art-catalog.js';
 import { DEFAULT_THEME, themeColors, mix, contrast, U, L, T, G } from './palette.js';
 import { ROOF_FINISHES, expandBuildingStyle } from './building-styles.js';
 
@@ -12,6 +13,11 @@ export const APPEARANCE_RECIPE_VERSION = 2;
 // one with paint names takes its construction from the roof paint, across districts and pieces.
 const foldedMetal = ROOF_FINISHES['folded-metal'];
 const broadPanel = ROOF_FINISHES['broad-panel'];
+// Concrete already receives the field's material tint. Keep the second,
+// translucent pass dark enough for a moving box even under amber district light.
+const groundWashColors = new Map([
+  [T.electricTurquoise, mix(T.electricTurquoise, U.structuralVoid, 0.8)],
+]);
 const roofFinishes = new Map([
   ['fadedViolet', broadPanel], ['dirtyCream', broadPanel], ['dustyStucco', broadPanel],
   ['coolConcrete', broadPanel], ['structuralVoid', broadPanel], ['slateShadow', broadPanel],
@@ -881,7 +887,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
       const tint = resolveSwatch(f.tint, T.cobaltBlue);
       const washAlpha = Math.max(0.06, Math.min(0.28, (f.intensity ?? 0.32) * 0.52));
       const ops = [
-        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: tint, alpha: washAlpha },
+        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: groundWashColors.get(tint) ?? tint, alpha: washAlpha },
       ];
       if (f.focalEdge) {
         const edge = f.focalEdge;
@@ -955,6 +961,11 @@ export const PICKUP_KIND_COLOURS = Object.freeze({
 
 /** Roles with a fixed meaning. Gameplay colours are not themed yet (29.4 "Palettes"); #1527 decides the charger's. */
 const FIXED_ROLES = Object.freeze({
+  'transit.edge': () => TRANSIT_ART.edge,
+  'minimap.self': () => 0xffffff,
+  'minimap.gladiator': () => 0xff7d8a,
+  'minimap.contestant': () => 0xc5f16f,
+  'minimap.heard': () => 0xffba62,
   'effect.rope': () => 0xd6dfbd,
   'effect.tip': () => 0xe9f5d4,
   'effect.tracer': () => 0xffffd8,
@@ -1049,8 +1060,8 @@ const FIXED_ROLES = Object.freeze({
   'pickup.badge.border': c => c.tier?.rgb ?? PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon,
   'pickup.lod.inner': c => c.tier?.tier === 0 ? (PICKUP_KIND_COLOURS[c.kind] ?? PICKUP_KIND_COLOURS.weapon) : (c.tier ? 0x192a37 : 0x28473f),
   'pickup.outline': () => 0x192a37,
-  'pickup.gun.body': () => 0xc5c3a7,
-  'pickup.gun.dark': () => 0x596c69,
+  'pickup.gun.body': c => c.tier?.rgb ?? 0xc5c3a7,
+  'pickup.gun.dark': c => c.tier ? mix(c.tier.rgb, 0x192a37, 0.43) : 0x596c69,
   'pickup.gun.trim': () => 0xedf0dd,
   'pickup.ammo.tip': () => 0xd38b4f,
   'pickup.ammo.casing': () => 0xe8c55a,
