@@ -4,7 +4,7 @@ import { createGameRecord, createGame, disposePhysics, setInput, stateOf, step a
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { now } from './helpers/scenario.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
+import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, tierFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -143,18 +143,18 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
   const map = { width: 500, height: 500 };
   const seeds = Array.from({ length: 64 }, (_, seed) => seed);
   for (const [col, mix] of [1, 2, 3, 4, 5].entries()) {
-    const counts = [0, 0, 0, 0, 0];
+    const counts = [0, 0, 0, 0, 0, 0];
     for (const seed of seeds) {
       const siteId = `zone-${col}`;
       const item = rollLoot(catalogue, map, seed, lootSite(siteId, 'general', ['weapon'], col * 100 + 50, 250));
       assert.ok(item, `mix ${mix} has eligible loot`);
-      const expectedTier = qualityFromWeights(LOOT_TIER_TABLES.general[mix - 1], itemRoll(seed, JSON.stringify([siteId, 'tier'])));
+      const expectedTier = tierFromWeights(LOOT_TIER_TABLES.general[mix - 1], itemRoll(seed, JSON.stringify([siteId, 'tier'])));
       assert.equal(item.tier, expectedTier, `position in mix ${mix} selects its configured tier`);
-      counts[item.tier - 1]++;
+      counts[item.tier]++;
     }
     const weights = LOOT_TIER_TABLES.general[mix - 1];
     for (const [tier, weight] of weights.entries()) {
-      if (!weight) assert.equal(counts[tier], 0, `mix ${mix} never selects zero-weight tier ${tier + 1}`);
+      if (!weight) assert.equal(counts[tier], 0, `mix ${mix} never selects zero-weight tier ${tier}`);
     }
     assert.ok(counts.reduce((sum, count) => sum + count, 0) === seeds.length);
   }
@@ -163,24 +163,24 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
   for (const seed of seeds) {
     const draw = itemRoll(seed, JSON.stringify([boundarySite.id, 'tier']));
     assert.equal(rollLoot(catalogue, map, seed, { ...boundarySite, x: 99.999 }).tier,
-      qualityFromWeights(LOOT_TIER_TABLES.general[0], draw), 'just before the edge uses mix 1');
+      tierFromWeights(LOOT_TIER_TABLES.general[0], draw), 'just before the edge uses mix 1');
     assert.equal(rollLoot(catalogue, map, seed, boundarySite).tier,
-      qualityFromWeights(LOOT_TIER_TABLES.general[1], draw), 'the edge itself uses mix 2');
+      tierFromWeights(LOOT_TIER_TABLES.general[1], draw), 'the edge itself uses mix 2');
   }
 
   const manyTierOne = Array.from({ length: 20 }, (_, i) => lootItem(`a-${String(i).padStart(2, '0')}`, 1, ['weapon']));
   const weightedByTier = [...manyTierOne, lootItem('b', 2, ['weapon'])];
   for (const seed of seeds) {
     const item = rollLoot(weightedByTier, map, seed, lootSite('tier-first', 'general', ['weapon'], 50, 250));
-    const availableWeights = LOOT_TIER_TABLES.general[0].map((weight, index) => index < 2 ? weight : 0);
-    const expectedTier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify(['tier-first', 'tier'])));
+    const availableWeights = LOOT_TIER_TABLES.general[0].map((weight, tier) => (tier === 1 || tier === 2) ? weight : 0);
+    const expectedTier = tierFromWeights(availableWeights, itemRoll(seed, JSON.stringify(['tier-first', 'tier'])));
     assert.equal(item.tier, expectedTier);
   }
 
   const middleSite = lootSite('fixed-x-middle', 'general', ['weapon'], 50, 250);
   const edgeSite = lootSite(middleSite.id, 'general', ['weapon'], 50, 50);
-  const rowSeed = seeds.find(seed => qualityFromWeights(LOOT_TIER_TABLES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
-    !== qualityFromWeights(LOOT_TIER_TABLES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
+  const rowSeed = seeds.find(seed => tierFromWeights(LOOT_TIER_TABLES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
+    !== tierFromWeights(LOOT_TIER_TABLES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
   assert.ok(rowSeed !== undefined, 'a seed distinguishes the middle and edge mixes');
   assert.notEqual(
     rollLoot(catalogue, map, rowSeed, middleSite).tier,
@@ -261,4 +261,110 @@ test('experimental throwables carry tool and throwable labels and distinct tiers
     assert.equal(item?.tier, tier);
     assert.ok(item?.labels.includes('tool') && item?.labels.includes('throwable'));
   }
+});
+
+test('common tier 0 membership, table isolation, fallback and display rules (#1826)', async () => {
+  const catalogue = itemCatalogue(contentById('content-common-tier-1'));
+  const byId = Object.fromEntries(catalogue.map(item => [item.id, item]));
+  assert.equal(byId.bandage.tier, 0);
+  assert.equal(byId['ammo-pistol'].tier, 0);
+  assert.equal(byId['ammo-automatic'].tier, 0);
+  assert.equal(byId['ammo-shotgun'].tier, 0);
+  assert.equal(byId.medkit.tier, 1);
+  assert.equal(byId.cell.tier, 1);
+  assert.ok(catalogue.filter(item => item.kind === 'weapon').every(item => item.tier >= 1));
+
+  // Explicit 0 stays distinct from empty (undefined), common never falls up, starter falls down to tier 0 for ammo.
+  assert.equal(tierFromWeights([1, 0, 0, 0, 0, 0], 0.5), 0);
+  assert.equal(tierFromWeights([0, 0, 0, 0, 0, 0], 0.5), undefined);
+  const map = { width: 500, height: 500 };
+  const commonHealth = rollLoot(catalogue, map, 17, lootSite('common-health', 'common', ['health']));
+  assert.equal(commonHealth?.id, 'bandage', 'common + health selects only tier-0 bandage, never tier-1 medkit');
+  assert.equal(rollLoot(catalogue, map, 17, lootSite('common-weapon', 'common', ['weapon'])), undefined, 'common never falls up to tier 1');
+  const ammoCanister = rollLoot(catalogue, map, 17, lootSite('ammo-canister', 'starter', ['ammo']));
+  assert.equal(ammoCanister?.tier, 0, 'starter ammo falls back to tier 0');
+
+  // Client tier-0 display: pipless dark grey (#505050), lower luminance than tier 1, preserving kind colour at low LOD.
+  const { COMMON_TIER, itemTier, weaponTier } = await import('../public/weapon-tiers.js');
+  const { resolveArtRole, PICKUP_KIND_COLOURS } = await import('../public/appearance.js');
+  assert.deepEqual(itemTier({ kind: 'bandage', tier: 0 }), COMMON_TIER);
+  assert.deepEqual(itemTier({ kind: 'ammo', tier: 0 }), COMMON_TIER);
+  assert.deepEqual(weaponTier({ kind: 'weapon', weaponType: 'pistol', quality: 0 }), COMMON_TIER);
+  assert.equal(resolveArtRole('pickup.badge.border', { kind: 'bandage', tier: COMMON_TIER }), 0x505050);
+  assert.equal(resolveArtRole('pickup.kind', { kind: 'bandage', tier: COMMON_TIER }), PICKUP_KIND_COLOURS.bandage);
+  assert.equal(resolveArtRole('pickup.kind', { kind: 'ammo', tier: COMMON_TIER }), PICKUP_KIND_COLOURS.ammo);
+  assert.notEqual(PICKUP_KIND_COLOURS.bandage, PICKUP_KIND_COLOURS.ammo);
+});
+
+test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoor/star-crate placement (#1826, #1831)', async () => {
+  const { buildHall } = await import('../map/micro/strategies/hall.ts');
+  const { buildHut } = await import('../map/micro/strategies/hut.ts');
+  const { buildCheckpoint } = await import('../map/micro/strategies/checkpoint.ts');
+  const { buildCompound } = await import('../map/micro/strategies/compound.ts');
+  const { buildPlant } = await import('../map/micro/strategies/plant.ts');
+  const { buildRuins } = await import('../map/micro/strategies/ruins.ts');
+  const { buildRubble } = await import('../map/micro/strategies/rubble.ts');
+
+  const grid = (w, h) => Array.from({ length: w * h }, (_, i) => ({ x: i % w, y: Math.floor(i / w) }));
+  const brief = (type, w, h, seed = 7, parameters = {}) => {
+    const mid = Math.floor(h / 2), cells = grid(w, h);
+    return {
+      id: `${type}-${seed}`, seed, type, cellSize: 48, cells,
+      zones: [{ tier: 1, bonus: 0, cells }],
+      portals: [
+        { id: 'w', axis: 'v', x: 0, y: mid, length: 2 },
+        { id: 'e', axis: 'v', x: w, y: mid, length: 2 },
+      ],
+      parameters,
+    };
+  };
+
+  // Hall (#1831): no starred-case, gun-case, weapons, tools or batteries.
+  const hall = buildHall(brief('hall', 14, 14, 7, { lootRules: true, roofed: true }));
+  assert.ok(hall.loot.length > 0);
+  for (const site of hall.loot) {
+    assert.equal(site.kind, undefined, 'hall interim trim places no weapon/starred containers');
+    assert.equal(site.table, 'starter');
+    assert.ok(!site.labels.some(l => l === 'weapon' || l === 'tool' || l === 'battery'), `forbidden hall label: ${site.labels}`);
+  }
+
+  // Hut (#1969): low-tier starter table only.
+  for (let seed = 1; seed <= 12; seed++) {
+    const hut = buildHut(brief('hut', 16, 16, seed, { lootRules: true }));
+    for (const site of hut.loot) assert.equal(site.table, 'starter');
+  }
+
+  // Checkpoint: loot only inside the enclosing guard post.
+  const cp = buildCheckpoint(brief('checkpoint', 14, 14, 7, { lootRules: true }));
+  const posts = cp.elements.filter(e => e.template.encloses);
+  assert.ok(posts.length > 0);
+  for (const site of cp.loot) {
+    assert.ok(posts.some(p => site.x >= p.x && site.x <= p.x + p.template.w && site.y >= p.y && site.y <= p.y + p.template.h),
+      'checkpoint loot lies inside the guard post');
+  }
+
+  // Compound: loot only inside roofed structures.
+  const comp = buildCompound(brief('compound', 20, 20, 7, { lootRules: true }));
+  const roofs = comp.elements.filter(e => e.template.encloses);
+  assert.ok(roofs.length > 0 && comp.loot.length > 0);
+  for (const site of comp.loot) {
+    assert.ok(roofs.some(r => site.x >= r.x && site.x <= r.x + r.template.w && site.y >= r.y && site.y <= r.y + r.template.h),
+      'compound loot lies inside a roofed room/nook');
+  }
+
+  // Plant & Ruins: occasional unguaranteed star crates; plant drops gun-case spam.
+  let plantStars = 0, ruinsStars = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const plant = buildPlant(brief('plant', 16, 16, seed, { lootRules: true }));
+    assert.ok(!plant.loot.some(s => s.kind === 'gun-case'), 'plant lootRules removes gun-case spam');
+    if (plant.loot.some(s => s.kind === 'starred-case')) plantStars++;
+    const ruins = buildRuins(brief('ruins', 14, 14, seed, { lootRules: true }));
+    if (ruins.loot.some(s => s.kind === 'starred-case')) ruinsStars++;
+  }
+  assert.ok(plantStars > 0 && plantStars < 12, `plant star crates should be occasional, got ${plantStars}/12`);
+  assert.ok(ruinsStars > 0 && ruinsStars < 12, `ruins star crates should be occasional, got ${ruinsStars}/12`);
+
+  // Rubble: no loose weapons on open ground.
+  const rubble = buildRubble(brief('rubble', 14, 14, 7, { lootRules: true }));
+  for (const site of rubble.loot) assert.ok(!site.labels.includes('weapon'));
 });

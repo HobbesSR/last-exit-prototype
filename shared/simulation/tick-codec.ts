@@ -138,7 +138,10 @@ export interface Trap { position: Point; heading: number; readyAt: Tick; kind: T
 export interface TrapEntry { id: number; trap: Trap }
 
 /** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its table's tier weights at its place. */
-export interface ContainerRoll { key: string; weights: readonly [number, number, number, number, number]; labels: readonly string[] }
+export type CoreTierWeights =
+  | readonly [number, number, number, number, number]
+  | readonly [number, number, number, number, number, number];
+export interface ContainerRoll { key: string; weights: CoreTierWeights; labels: readonly string[] }
 export interface CoreContainer { kind: ContainerKind | 'trunk'; face?: { at: Point; normal: Point; common: boolean }; opened: boolean; roll: ContainerRoll }
 export interface ContainerEntry { id: number; container: CoreContainer }
 
@@ -473,7 +476,7 @@ export const GATE_STRIDE = 8;
 export const TRAP_STRIDE = 10;
 export const STATION_STRIDE = 4;
 /** A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count. */
-export const CONTAINER_MIN_STRIDE = 10;
+export const CONTAINER_MIN_STRIDE = 11;
 export const BARREL_STRIDE = 6;
 export const EXTRACTION_WORDS = 3;
 export const POSE_STRIDE = 9;
@@ -666,7 +669,9 @@ function putContainer(w: Writer, e: ContainerEntry): void {
     if (!c.face) throw new RangeError('Missing trunk face');
     w.point(c.face.at); w.point(c.face.normal); w.flag(c.face.common);
   }
-  w.flag(c.opened); w.raw(...c.roll.weights);
+  w.flag(c.opened);
+  if (c.roll.weights.length === 5) w.raw(0, ...c.roll.weights);
+  else w.raw(...c.roll.weights);
   text(c.roll.key);
   w.u32(c.roll.labels.length);
   for (const label of c.roll.labels) text(label);
@@ -760,8 +765,8 @@ function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
 }
 
 /**
- * The words the core's parity-only `loot_draw` export reads (`put_loot_draw`): the seed's low word, the five tier
- * weights, the labels, the key and the catalogue. The index it answers is in the supplied catalogue order.
+ * The words the core's parity-only `loot_draw` export reads (`put_loot_draw`): the seed's low word, the six tier
+ * weights (tiers 0–5), the labels, the key and the catalogue. The index it answers is in the supplied catalogue order.
  */
 export function encodeLootDraw(seed: number, weights: readonly number[], labels: readonly string[], key: string, catalogue: readonly ItemDefinition[]): Float64Array {
   const w = new Writer(), encoder = new TextEncoder();
@@ -1142,7 +1147,10 @@ function getContainer(r: Reader): ContainerEntry {
   const id = r.u32(), kind = r.pick(CONTAINER_KINDS);
   const face = kind === 'trunk' ? { at: r.point(), normal: r.point(), common: r.bool() } : undefined;
   const opened = r.bool();
-  const weights = [r.finite(), r.finite(), r.finite(), r.finite(), r.finite()] as const, key = getText(r);
+  const w0 = r.finite(), w1 = r.finite(), w2 = r.finite(), w3 = r.finite(), w4 = r.finite(), w5 = r.finite();
+  // Omit a zero tier-0 slot in decoded snapshots so content-20 snapshots keep their 5-slot shape (#1826).
+  const weights: CoreTierWeights = w0 === 0 ? [w1, w2, w3, w4, w5] : [w0, w1, w2, w3, w4, w5];
+  const key = getText(r);
   const labels = Array.from({ length: r.count(1) }, () => getText(r));
   return { id, container: { kind, ...(face ? { face } : {}), opened, roll: { key, weights, labels } } };
 }

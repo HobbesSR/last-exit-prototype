@@ -152,6 +152,15 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
 }
 
 function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {
+  if (brief.parameters?.lootRules === true) {
+    // #1826 / 17.8: checkpoint loot belongs in the guard post, nowhere else.
+    const inPost = (point: { underRoof: boolean }) => point.underRoof;
+    return placeExplicitLoot(brief, placed, [
+      { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+      { id: 'supply', table: 'starter', labels: ['consumable', 'weapon'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+    ], { liveAccess: true });
+  }
   return placeExplicitLoot(brief, placed, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 550, 1, 3) },
     { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },

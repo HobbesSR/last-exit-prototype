@@ -135,6 +135,8 @@ function deepFreeze<T>(value: T): T {
 // content-explosive-barrel-1: opt-in explosive barrel placeable mechanics (#1739, batched for the next content set); its
 //   body is `EXPLOSIVE_BARREL_BODY` as it was when the set was frozen.
 // content-20: adopts both experiments above (#1788).
+// content-common-tier-1: opt-in tier 0 membership (#1826, batched in #1986): bandages and loose ammunition
+//   (ammo-pistol, ammo-automatic, ammo-shotgun) move to catalogue tier 0; medkit and 1-charge cell stay tier 1.
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 

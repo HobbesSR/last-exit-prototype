@@ -313,7 +313,7 @@ export function createHUDController(actions) {
         // The tool slot shows its activation key, the gladiators' ability input (F-21), in place of a number.
         const itemKey = display.key + (toolSlot ? ':tool' : '');
         if (button.dataset.item !== itemKey) {
-          const pips = display.tier ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
+          const pips = display.tier && display.tier.tier > 0 ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
           const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
           const key = toolSlot ? (passiveTool ? '' : 'Q') : index + 1;
           const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';

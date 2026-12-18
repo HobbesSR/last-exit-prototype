@@ -2,7 +2,7 @@ use super::*;
 use crate::physics::{KIND_PROP, SHAPE_BOX};
 
 const CASE: ContainerId = ContainerId(0);
-const WEAPONS: [f64; 5] = [1.0, 0.0, 0.0, 0.0, 0.0];
+const WEAPONS: [f64; 6] = [0.0, 1.0, 0.0, 0.0, 0.0, 0.0];
 
 fn add_actor(scenario: &mut Scenario, id: ActorId, x: f64) {
     scenario.state.actors.insert(id, actor(Presence::Active));
@@ -10,7 +10,7 @@ fn add_actor(scenario: &mut Scenario, id: ActorId, x: f64) {
 }
 
 /// A closed container at `x` that rolls from the default catalogue, with a body shaped like a placeholder case.
-fn add_container(scenario: &mut Scenario, id: ContainerId, x: f64, weights: [f64; 5], label: &str) {
+fn add_container(scenario: &mut Scenario, id: ContainerId, x: f64, weights: [f64; 6], label: &str) {
     scenario.state.containers.insert(
         id,
         Container {
@@ -248,7 +248,7 @@ fn two_contestants_in_one_tick_leave_one_winner_the_same_every_run() {
 
 #[test]
 fn an_empty_roll_opens_the_container_and_places_nothing() {
-    for (weights, label) in [([0.0; 5], "weapon"), (WEAPONS, "nothing-carries-this")] {
+    for (weights, label) in [([0.0; 6], "weapon"), (WEAPONS, "nothing-carries-this")] {
         let mut scenario = Scenario::default();
         add_actor(&mut scenario, A, 0.0);
         add_container(&mut scenario, CASE, 55.0, weights, label);

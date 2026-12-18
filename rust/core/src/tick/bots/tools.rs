@@ -612,7 +612,7 @@ mod tests {
                 opened: false,
                 roll: ContainerRoll {
                     key: "case-1".into(),
-                    weights: [1.0, 0.0, 0.0, 0.0, 0.0],
+                    weights: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
                     labels: vec!["tool".into()],
                 },
             },

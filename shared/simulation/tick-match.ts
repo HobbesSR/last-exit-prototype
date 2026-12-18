@@ -353,7 +353,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
     ...(c.kind === 'trunk' ? { face: { at: pointOf(c), normal: pointOf(c.normal), common: c.table === 'common' } } : {}),
-    roll: { key: c.id, weights: c.table === 'common' ? [0, 0, 0, 0, 0] : siteWeights(s.map, { ...c, table: c.table }), labels: [...c.labels] } } }));
+    roll: { key: c.id, weights: siteWeights(s.map, { ...c, table: c.table }), labels: [...c.labels] } } }));
   const barrels: BarrelEntry[] = s.content.explosiveBarrel
     ? props.flatMap((p, id) => ('profile' in p && p.profile === 'explosive-barrel') ? [{ id, barrel: { fuse: null, igniter: null } }] : [])
     : [];
