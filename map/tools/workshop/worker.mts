@@ -62,6 +62,8 @@ export function executeBuildRequest(req: WorkerBuildRequest): WorkerBuildRespons
     const buildMs = Number((performance.now() - t0).toFixed(2));
     const resultHash = stableHash(regionResultContent(built));
     const diagnostics = diagnoseWorkshopRegion(effectiveBrief, built);
+    // buildRegion returns only after verifying the invocation against this result.
+    diagnostics.attestation = 'verified';
     const sites = siteCounts([built]);
 
     let renderMs = 0;

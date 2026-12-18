@@ -135,8 +135,8 @@ export interface OwnershipSummary {
 export interface WorkshopDiagnostics {
   outcome: DiagnosticOutcome;
   valid: boolean;
-  /** Builder-supplied attestation kept strictly separate from independent diagnostic evidence (#1971). */
-  attestation: unknown;
+  /** Only a successful builder dispatch verifies the invocation (#1971). */
+  attestation: 'verified' | null;
   sampled: PortalSearchSummary;
   thorough?: PortalSearchSummary;
   cordWitnessRecovered?: boolean;
@@ -238,6 +238,7 @@ export interface WorkshopCaseSummary {
     sampledValid: boolean;
     thoroughValid?: boolean;
     recoveredByThorough: boolean;
+    cordWitnessRecovered: boolean;
     fillErrorCount: number;
     failedPortals: string[];
     attestationPresent: boolean;
