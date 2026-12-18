@@ -954,7 +954,7 @@ impl ItemRules {
                 };
                 let mut equipment = held.equipment;
                 let copies = if let EquipmentKind::Stack { kind, count } = equipment.kind {
-                    if !(1..=3).contains(&count) {
+                    if !(1..=self.catalogue.consumable(kind).stack_capacity).contains(&count) {
                         return false;
                     }
                     equipment.kind = EquipmentKind::Stack { kind, count: 1 };

@@ -97,3 +97,23 @@ test('the body leaves on departure and is placed on landing', async () => {
     assert.ok(Math.hypot(body().x - 3500, body().y - 576) < 100, `landed at ${body().x},${body().y}`);
   } finally { disposePhysics(s); }
 });
+
+test('a wall between the gladiator and the station blocks both transitOptions and the core', async () => {
+  const { map } = openField(5600, {
+    stations: structuredClone(STATIONS),
+    obstacles: [{ id: 'wall', kind: 'wall', x: 525, y: 500, w: 12, h: 160 }],
+  });
+  const { s, players: [g] } = await stagePhysics(map, {
+    content: SELECTABLE,
+    actors: [{ role: 'gladiator', bot: false, x: 555, y: 576 }, { role: 'contestant', bot: false, x: 5400, y: 150 }],
+  });
+  try {
+    const reach = contentReach(s.content, 'transit', 'gladiator');
+    assert.ok(Math.hypot(g.x - STATIONS[0].x, g.y - STATIONS[0].y) < reach, 'within transit reach');
+    assert.equal(transitOptions(s, g, reach), null, 'transitOptions respects line of sight');
+    setInput(s, g.id, { seq: 1, transit: 'st1' });
+    step(s);
+    assert.equal(now(s, g).railCd, 0, 'core rejects transit across a wall');
+    assert.ok(Math.abs(now(s, g).x - 555) < 5);
+  } finally { disposePhysics(s); }
+});
