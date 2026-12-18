@@ -358,10 +358,11 @@ function drawTierPips(graphics, tier, x, y) {
   }
 }
 
-/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and B6 backing badge. */
+/** Loot, at its physics body when it has one, drawn on PointImages with E6 LOD and badges for non-weapons. */
 export function drawItems(foreground, pickupImages, items, itemBodies, view, shadow, ink) {
   const { nearView, lit } = view, lod = frameLod(view);
   const drawShadow = lod !== 'low' ? shadow : null;
+  const weaponOpts = { lod };
   const drawOpts = lod !== 'low' ? { lod, under: ART_BINDINGS['pickup.badge'] } : { lod };
   const zoom = view.zoom ?? 1;
   const rimWidth = lod === 'low' ? undefined : cachedPenWidth(zoom, 24);
@@ -379,7 +380,8 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     bindingOpts.weaponType = item.kind === 'weapon' ? canonicalWeaponType(item.weaponType ?? '') : undefined;
     bindingOpts.ammoFamily = item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined;
     const binding = pickupBinding(item, bindingOpts);
-    pickupImages.draw(binding, null, null, ix, iy, 0, context, drawShadow, drawOpts);
+    const options = item.kind === 'weapon' && binding !== ART_BINDINGS['pickup.unknown'] ? weaponOpts : drawOpts;
+    pickupImages.draw(binding, null, null, ix, iy, 0, context, drawShadow, options);
     if (lod !== 'high') continue;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (item.kind === 'cell' && !cellPips && item.charge > 0) {
