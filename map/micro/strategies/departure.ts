@@ -119,7 +119,7 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     minimumSpacing: Math.max(exitRadius * 2, exitSpacing * size), ...anchor }).points;
   // A hunter's disc touching this ring's disc has its centre exactly `setBack` from the exit.
   // The ring never shrinks below the exit's own disc, so no hunter stands on an exit.
-  const ring = Math.max(setBack - clearance.hunter, exitRadius);
+  const ring = Math.max(setBack - standing.hunter, exitRadius);
   const hunters = spreadPoints(mask, { count: brief.coreElements?.['hunter-spawn'] ?? 0, radius: standing.hunter, reach: clearance.hunter, seed: brief.seed, accessMask,
     reservations: exits.map(exit => circle(exit.x, exit.y, ring)), ...anchor }).points;
 
