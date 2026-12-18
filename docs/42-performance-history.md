@@ -151,8 +151,9 @@ mark missing provenance as unknown; do not borrow another record's machine detai
 A new rerun is new evidence, never a replacement for a missing historical artifact.
 
 Before moving a section that cites local raw artifacts, inspect those artifacts and
-retain substantiated durable data under `docs/reports/` with source paths, checksums
-and provenance. Keep original local files intact. If a required artifact or input pin
+record substantiated durable evidence under `docs/reports/` as a README and small text
+summaries with source paths, checksums and provenance, attaching captures, traces and
+large data dumps on Forgejo with `attach_files` ([33](33-maintenance.md#figures-and-reports)). Keep original local files intact. If a required artifact or input pin
 cannot be established, leave the affected block in place and record the gap. A
 compact guide must not replace the evidence it links to. Keep safety-critical
 fixture rules in AGENTS even when complete provenance has one owner.

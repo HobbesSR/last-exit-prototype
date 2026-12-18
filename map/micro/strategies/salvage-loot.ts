@@ -19,7 +19,7 @@ export function placeSalvageLoot(brief: RegionBrief, elements: readonly RegionEl
   // a swept approach as well, especially around oblique scrap corners.
   const from = portalStands(brief).flatMap(s => s.points)[0];
   if (!from) return sites;
-  const radius = microMetrics({ cellSize: size, bodyProfile: 'live' }).clearance.contestant;
+  const radius = microMetrics({ cellSize: size, bodyProfile: 'live', bodies: brief.bodies }).clearance.contestant;
   const route = createRegionRouteSearch(createAccessMask(brief), elements.flatMap(e => elementShapes(e)), from, radius);
   return sites.filter(site => route(site));
 }

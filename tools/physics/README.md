@@ -40,9 +40,11 @@ startup/disposal and heap observations, ordered-network projection probes, and
 raw per-tick step/cast/serialization/byte samples. Numeric gate failures are
 results, not reasons to alter the witness. Unexpected exceptions are retained
 as `error` entries and must be inspected. Reports save after each timing cell.
-Generated reports in `test-results/` are scratch; durable evidence belongs in
-`docs/reports/` with a numbered interpretation. Large retained reports use
-lossless `.json.gz`; decompress them before reading. For example, read one in
+Generated reports in `test-results/` are scratch; for durable evidence, commit
+only the README and small text summaries under `docs/reports/` with a numbered
+interpretation, and attach captures, traces and large data dumps on Forgejo
+with `attach_files` ([33](../../docs/33-maintenance.md#figures-and-reports)).
+Earlier retained reports use lossless `.json.gz`; decompress them before reading. For example, read one in
 Node with `JSON.parse(gunzipSync(readFileSync(path)))` from `node:zlib` and `node:fs`.
 
 Limits that constrain interpretation:

@@ -19,6 +19,7 @@ import type { PackedInts } from "../coding.ts";
 import type { ChainLibrary } from "./library.ts";
 import { countParamsProblem, validateLibrary } from "./library.ts";
 import { MACRO_VERSION, mapViews } from "./map.ts";
+import { bodyParamsProblem } from "./params.ts";
 import type { ChainMap, ChainParams, Layout, MapEngines, Orientation, RegionResult } from "./types.ts";
 
 /** The one wire version this reader takes and this writer gives. */
@@ -115,6 +116,8 @@ function validateLayoutParams(params: unknown): void {
   if (countError) throw new Error(`layout.params.${countError}`);
   if (p.starterToolCount !== undefined && !(Number.isSafeInteger(p.starterToolCount) && p.starterToolCount >= 0))
     throw new Error(`layout.params.starterToolCount must be a whole number, not ${String(p.starterToolCount)}`);
+  const bodiesError = bodyParamsProblem(p);
+  if (bodiesError) throw new Error(`layout.params.${bodiesError}`);
 }
 
 function unpackLayout(wire: WireLayout, name: (id: number) => string): Layout {

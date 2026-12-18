@@ -1,7 +1,7 @@
 import { hintErrors } from './hints.ts';
 import { checkedRegionCells } from './limits.ts';
 import { portalStands } from './portals.ts';
-import { CORE_ELEMENT_KINDS } from '../kernel/contract.ts';
+import { CORE_ELEMENT_KINDS, briefBodiesProblem } from '../kernel/contract.ts';
 import type { RegionBrief } from './types.ts';
 
 /**
@@ -15,6 +15,7 @@ export function briefShapeErrors(brief: RegionBrief, checkedCells = false): stri
   if (typeof brief.id !== 'string' || !brief.id || !Number.isSafeInteger(brief.seed)) errors.push('A brief needs a stable id and integer seed.');
   if (typeof brief.type !== 'string' || !brief.type) errors.push('A brief needs a region type.');
   if (!Number.isFinite(brief.cellSize) || brief.cellSize <= 0) return [...errors, 'A brief needs a positive finite cell size.'];
+  if (brief.bodies !== undefined) { const problem = briefBodiesProblem(brief.bodies); if (problem) errors.push(`A brief's ${problem}.`); }
   if (!Array.isArray(brief.cells) || !brief.cells.length) return [...errors, 'A brief needs cells.'];
   if (!checkedCells) {
     try { checkedRegionCells(brief.cells); } catch (error) { return [...errors, (error as Error).message]; }

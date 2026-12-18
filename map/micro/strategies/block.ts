@@ -1,4 +1,5 @@
 import { cellKey, compareCells } from '../../kernel/cell.ts';
+import { bodiesOf } from '../../kernel/contract.ts';
 import {
   attestPortalConnectivity,
   allocateCandidates, createRegionContext, REGION_CELL_SIZE_LIMIT, ceilLog2, WorkBudget,
@@ -280,11 +281,11 @@ export function planBlock(brief: RegionBrief, options: BlockPlanningOptions = {}
     const corner = choices[Math.floor(draw(brief.seed, lot.x, lot.y, CHANNEL.frontage) * choices.length)]!;
     const portals = corner.map((side): Portal => ({ id: unique(`lot-${k + 1}-${side}`), ...run(lot, side) }));
     frontages.push(...portals);
-    return { id: `${brief.id}/lot-${k + 1}`, seed: childSeed(lot.x, lot.y), type, cellSize: size, cells, zones: restrict(cells), portals,
+    return { id: `${brief.id}/lot-${k + 1}`, seed: childSeed(lot.x, lot.y), type, cellSize: size, ...bodiesOf(brief), cells, zones: restrict(cells), portals,
       ...(brief.hints ? { hints: clipHints(brief.hints, brief.cells, cells) } : {}) };
   });
   const alleyCells = mask.cells.filter(c => !claimed.has(`${c.x},${c.y}`)).map(c => ({ x: c.x, y: c.y }));
-  const alleys: RegionBrief = { id: `${brief.id}/alleys`, seed: childSeed(x0, y0), type: 'open', cellSize: size, cells: alleyCells,
+  const alleys: RegionBrief = { id: `${brief.id}/alleys`, seed: childSeed(x0, y0), type: 'open', cellSize: size, ...bodiesOf(brief), cells: alleyCells,
     zones: restrict(alleyCells), portals: [...structuredClone(brief.portals), ...frontages.map(portal => ({ ...portal }))],
     ...(brief.hints ? { hints: clipHints(brief.hints, brief.cells, alleyCells) } : {}) };
   // Margin cells remain owned by lots/alleys. They are constraints, not extra children.

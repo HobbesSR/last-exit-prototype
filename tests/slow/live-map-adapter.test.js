@@ -54,6 +54,18 @@ test('the adapter rejects missing and extra required core sites', () => {
   assert.throws(() => liveMapFromBuilt(1, extra), /3 exits; got 8, 3, 4/);
 });
 
+// Content sizes the roles independently (#1982), so an exit must hold whichever body is larger, here the contestant's.
+// Seed 1's second exit, moved 8 units east, has 27 units of room: a 23 hunter fits, a 30 contestant doesn't.
+test('the adapter checks an exit at the larger of the content\'s bodies', () => {
+  const content = defaultContent(), { geometry } = content.actorPhysics;
+  const bare = (role, bodyRadius) => ({ headRadius: geometry[role].headRadius, bodyRadius });
+  const wideContestant = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { contestant: bare('contestant', 30), gladiator: bare('gladiator', 23) } } };
+  const moved = structuredClone(liveBuilt());
+  moved.regions.flatMap(region => region.coreElements.filter(site => site.kind === 'exit'))[1].x += 8;
+  assert.doesNotThrow(() => liveMapFromBuilt(1, moved), 'the moved exit holds the default bodies');
+  assert.throws(() => liveMapFromBuilt(1, moved, wideContestant), /Live exit is obstructed/);
+});
+
 // The builders site the starter tools (#1679); a builder that can't is arrival's failure, held by its
 // contract and tests/micro-arrival.test.js. The adapter holds only that the sites match the content.
 test('the adapter rejects starter tool sites that do not match the content', () => {

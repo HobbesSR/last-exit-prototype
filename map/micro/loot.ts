@@ -197,7 +197,7 @@ export function createLootField(
   const mask: RegionMask = createRegionMask(brief);
   const metrics = microMetrics({ cellSize: size, bodyProfile: 'cell' });
   const contestantRadius = options.liveAccess
-    ? microMetrics({ cellSize: size, bodyProfile: 'live' }).clearance.contestant
+    ? microMetrics({ cellSize: size, bodyProfile: 'live', bodies: brief.bodies }).clearance.contestant
     : metrics.body.contestant;
   const lootRadius = metrics.lootRadius;
   const defaultSeparation = options.minSeparation ?? Math.max(size * 1.8, lootRadius * 3);

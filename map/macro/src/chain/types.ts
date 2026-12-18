@@ -46,6 +46,12 @@ export interface ChainParams {
    * `starterTools` parameter (#1659). Absent or 0 asks for none, which leaves every map as it was.
    */
   starterToolCount?: number;
+  /**
+   * The match's contestant and hunter body radii in world units, stated together or not at all, and given
+   * to every brief as `bodies` (#1982). Absent, a map is checked at the default content's sizes, as before.
+   */
+  contestantBody?: number;
+  hunterBody?: number;
 }
 
 export type Orientation = 0 | 90 | 180 | 270;
