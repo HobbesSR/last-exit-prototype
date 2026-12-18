@@ -3,6 +3,7 @@
 // viewer's art mode into material fills, structural edges, and a bounded list of decorative marks.
 // Never allocates game IDs, consumes simulation RNG, modifies `shapeOf`, or reads dynamic state.
 
+import { TRANSIT_ART } from './art-catalog.js';
 import { DEFAULT_THEME, themeColors, mix, contrast, U, L, T, G } from './palette.js';
 
 export const APPEARANCE_RECIPE_VERSION = 2;
@@ -953,6 +954,11 @@ export const PICKUP_KIND_COLOURS = Object.freeze({
 
 /** Roles with a fixed meaning. Gameplay colours are not themed yet (29.4 "Palettes"); #1527 decides the charger's. */
 const FIXED_ROLES = Object.freeze({
+  'transit.edge': () => TRANSIT_ART.edge,
+  'minimap.self': () => 0xffffff,
+  'minimap.gladiator': () => 0xff7d8a,
+  'minimap.contestant': () => 0xc5f16f,
+  'minimap.heard': () => 0xffba62,
   'effect.rope': () => 0xd6dfbd,
   'effect.tip': () => 0xe9f5d4,
   'effect.tracer': () => 0xffffd8,

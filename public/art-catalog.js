@@ -1,4 +1,5 @@
 import { compileSvg } from './svg-art.js';
+export { HUD_ICONS, HUD_FRAME, HUD_PORTRAITS } from './hud-art.js';
 
 // The art catalog (#1695 A8; 29.4.1 "SVG art"). An asset is what an artist makes: its SVG, the roles it paints
 // and its level-of-detail record (E6). A binding is how the game uses an asset: which drawer draws it, on which
@@ -242,3 +243,25 @@ export function compileCatalog(textOf, assets = ART_ASSETS) {
   for (const [id, asset] of Object.entries(assets)) out.set(id, { ...asset, id, art: compileSvg(textOf(id, asset.svg), asset.svg) });
   return out;
 }
+
+// Transit platform colors shared by arena art and its compact map marker.
+export const TRANSIT_ART = Object.freeze({ body: 0x274c57, edge: 0x9bd6e6 });
+
+// Minimap LOD. Use the bound world skin's reduced ink even when a binding
+// changes skins. Dimensions here are in minimap pixels.
+const reducedInk = (binding, layer) => ART_ASSETS[ART_BINDINGS[binding].asset].lod[layer];
+export const MINIMAP_ART = Object.freeze({
+  ground: { role: 'theme.ground' },
+  void: { role: reducedInk('void', 'inner') },
+  perimeter: { role: 'theme.voidEdge', lineWidth: 1.25 },
+  hazard: { role: reducedInk('hazard', 'outer'), alpha: 0.53 },
+  transit: { role: 'transit.edge', shape: 'box', width: 4, height: 4 },
+  destination: { role: 'transit.edge', shape: 'ring', radius: 5 },
+  next: { role: 'transit.edge', shape: 'ring', radius: 6, lineWidth: 2 },
+  charger: { role: reducedInk('charger', 'inner'), shape: 'frame', width: 4, height: 4 },
+  exit: { role: reducedInk('gate.exit.open', 'outer'), shape: 'frame', width: 6, height: 8, cross: 1, spentAlpha: 0.45 },
+  self: { role: 'minimap.self', shape: 'dot', radius: 3.5 },
+  gladiator: { role: 'minimap.gladiator', shape: 'dot', radius: 2 },
+  contestant: { role: 'minimap.contestant', shape: 'dot', radius: 2 },
+  heard: { role: 'minimap.heard', shape: 'ring', radius: 3, expansion: 5, lineWidth: 1.5, endAlpha: 0.3 },
+});
