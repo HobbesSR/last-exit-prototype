@@ -45,11 +45,14 @@ async function run({ base, browser }) {
       const f = window.pickups = { map, state, zoom: 1.12, x: 625, y: 390, fog: false };
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
+      const { HUD_FRAME } = await import('/art-catalog.js');
+      const { applyHudPalette } = await import('/hud-palette.js');
+      applyHudPalette('signature');
       const { slotPresentation } = await import('/equipment-ui.js');
       f.profiler = await import('/shared/profiler.ts');
       f.hud = items => { document.getElementById('equipment-slots').innerHTML = items.map((item, i) => {
         const slot = slotPresentation(item, 100);
-        return `<button title="${slot.name}"><span class="slot-number">${i + 1}</span>${slot.glyph}<span class="slot-count">${slot.count}</span></button>`;
+        return `<button data-item="${slot.key}" style="--weapon-tier-colour:${slot.tier?.colour ?? 'transparent'}" title="${slot.name}">${HUD_FRAME}<span class="slot-number">${i + 1}</span>${slot.glyph}<span class="slot-count">${slot.count}</span></button>`;
       }).join(''); };
       f.hud(inventory);
       const viewer = () => f.fog ? f.state.players[0] : null;

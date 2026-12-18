@@ -1,17 +1,12 @@
 import { canonicalAmmoFamily, canonicalWeaponType } from '/shared/equipment.ts';
 import { SHIPPED_ITEMS } from '/shared/simulation/item-catalogue.ts';
 
-// Original pickup art keyed by catalogue definition ID (29.4.1). Reserve ammo chips still use this set.
+// Original pickup art keyed by catalogue definition ID (29.4.1).
 const ART_IDS = ['pistol', 'rifle', 'shotgun', 'smg', 'cell', 'medkit', 'bandage', 'ammo-pistol', 'ammo-automatic', 'ammo-shotgun'];
 export const PICKUP_ART = new Map(ART_IDS.map(id => [id, { texture: `pickup-${id}`, url: `/assets/pickup-${id}.svg` }]));
 
 // Ground and slot records carry equipment tags; these resolve them to catalogue IDs.
 const KIND_IDS = { med: 'medkit', cell: 'cell', bandage: 'bandage' };
-
-/** The art for an ammo family's reserve, or undefined for an unknown family. */
-export function ammoArt(family) {
-  return PICKUP_ART.get(`ammo-${canonicalAmmoFamily(family)}`);
-}
 
 export function pickupArt(item) {
   if (!item) return undefined;

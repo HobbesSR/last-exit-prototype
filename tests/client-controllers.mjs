@@ -129,6 +129,16 @@ export async function checkClientControllers(browser, base) {
       const discoveredCell0 = renderDiscovery({ discovery: new Set([0, targetCell]) });
       const discoveredPixelAlpha = canvas.getImageData(targetPxX, targetPxY, 1, 1).data[3];
 
+      // A paused frame has no new snapshot to drive a palette redraw.
+      const samplePalette = () => ({
+        ground: [...canvas.getImageData(targetPxX, targetPxY, 1, 1).data],
+        slot: getComputedStyle($('equipment-slots').querySelector('.hud-frame rect')).fill,
+      });
+      const signature = samplePalette();
+      hud.setPalette('sodiumGraveyard');
+      const sodium = samplePalette();
+      hud.setPalette('signature');
+
       // Hazard wall advances across undiscovered terrain and draws visibly
       const hazardState = freeze({ ...state, hazardX: targetX + 1000 });
       renderDiscovery({ state: hazardState, discovery: new Set() });
@@ -142,7 +152,7 @@ export async function checkClientControllers(browser, base) {
         visibility: { directed: true },
         discovery: new Set()
       });
-      const minimapDiscovery = { undiscovered, discoveredCell0, gladiatorFullMap, directedFullMap, undiscoveredPixelAlpha, discoveredPixelAlpha, undiscoveredHazardPixelAlpha };
+      const minimapDiscovery = { signature, sodium, undiscovered, discoveredCell0, gladiatorFullMap, directedFullMap, undiscoveredPixelAlpha, discoveredPixelAlpha, undiscoveredHazardPixelAlpha };
 
       // A replay recorded at another rate scales every countdown by that rate, not the shipped HZ (#427).
       const timer = { ...me, role: 'gladiator', kit: 'warden', cooldown: 30, railCd: 15 };
@@ -264,6 +274,9 @@ export async function checkClientControllers(browser, base) {
       assert.equal(intent.slot, undefined); assert.equal(intent.drop, false); assert.equal(intent.moveSlot, undefined);
     }
     assert.deepEqual(result.dots, { visible: 2, noSight: 1, cloaked: 1, roof: 1, revealedUnderRoof: 2, outsideViewport: 1, directed: 2 });
+    const { signature, sodium } = result.minimapDiscovery;
+    assert.notDeepEqual(signature.ground, sodium.ground, 'a palette change redraws the paused minimap');
+    assert.notEqual(signature.slot, sodium.slot, 'the SVG slot follows the palette');
     assert.equal(result.minimapDiscovery.undiscovered.strokeRects, 0, 'undiscovered chargers and exit are hidden from contestants');
     assert.equal(result.minimapDiscovery.discoveredCell0.strokeRects, 2, 'discovered charger and exit appear for contestants');
     assert.equal(result.minimapDiscovery.discoveredCell0.fillRects, result.minimapDiscovery.undiscovered.fillRects + 1, 'only discovered station appears');

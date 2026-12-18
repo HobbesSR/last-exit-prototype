@@ -153,7 +153,7 @@ export function createDevView({
       if (span && span.textContent !== label) {
         span.textContent = label;
       } else if (!span) {
-        $('dev-leave').innerHTML = `<i data-lucide="user"></i><span>${label}</span>`;
+        $('dev-leave').innerHTML = `${icon('user')}<span>${label}</span>`;
         icons();
       }
     },

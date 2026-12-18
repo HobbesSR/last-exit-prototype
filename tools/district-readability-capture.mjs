@@ -107,6 +107,9 @@ async function street(page) {
     await page.screenshot({ path: output + '/street-idle.png', clip });
     await page.addStyleTag({ url: '/touch.css' });
     await page.evaluate(async () => {
+      const { HUD_FRAME } = await import('/art-catalog.js');
+      const { applyHudPalette } = await import('/hud-palette.js');
+      applyHudPalette('signature');
       const { slotPresentation } = await import('/equipment-ui.js');
       const f = window.fixture;
       const slots = document.createElement('div');
@@ -121,7 +124,7 @@ async function street(page) {
         const button = document.createElement('button');
         button.style.color = 'inherit';
         if (slot.tier) button.style.setProperty('--weapon-tier-colour', slot.tier.colour);
-        button.innerHTML = slot.glyph + '<span class="slot-count">' + slot.count + '</span>';
+        button.innerHTML = HUD_FRAME + slot.glyph + '<span class="slot-count">' + slot.count + '</span>';
         slots.append(button);
       }
       await Promise.all([...slots.querySelectorAll('img')].map(image => image.decode()));
