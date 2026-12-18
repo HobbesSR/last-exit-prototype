@@ -175,7 +175,7 @@ test('legacy canvas operations respect claims, fixed access and reduced fill', (
 
 test('initialization and shuffling are deterministic', () => {
   assert.equal(createProspectiveParcels(brief({portals}), {budget:{maxSweeps:0}}).reason,'budget');
-  assert.equal(createProspectiveParcels(brief({portals, cells:cells.filter(c => c.x !== 5 || c.y === 0)})).reason,'external');
+  // Setup can no longer be cut off: regions are 4-connected cells and a hunter fits one (#2004). Budget still fails it.
   assert.equal(createProspectiveParcels(brief(), {terminals:[{x:-100,y:-100}]}).reason,'interior');
   const left = ready(), right = ready(brief({cells:[...cells].reverse()}));
   const a = [rect(32,32,32,32),rect(64,32,32,32)];

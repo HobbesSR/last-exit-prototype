@@ -1,7 +1,7 @@
 import { coverAround, coverNear, standingRoom, type NearCover } from './cover.ts';
 import {
   attestPortalConnectivity,
-  createAccessMask, createRegionMask, findRegionRoute, microMetrics, spreadPoints, portalStands,
+  createRegionMask, microMetrics, spreadPoints, portalStands,
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
@@ -93,12 +93,11 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   if (typeof standing !== 'number' || !Number.isFinite(standing) || standing <= 0)
     throw new RangeError(`Region ${brief.id}: transit standing must be a positive number of cells.`);
   const mask = createRegionMask(brief), radius = clearance.hunter, count = brief.coreElements?.warp ?? 0;
-  const accessMask = createAccessMask(brief);
   const root = portalStands(brief).find(portal => portal.points.length)?.points[0];
 
-  let warps = spreadPoints(mask, { count, radius, seed: brief.seed }).points;
-  if (root && warps.some(point => !findRegionRoute(accessMask, [], root, point, radius)))
-    warps = spreadPoints(mask, { count, radius, seed: brief.seed, accessMask, anchor: root }).points;
+  // Region cells are 4-connected and a hunter fits one cell (map/kernel/scale.ts's guard), so the first portal
+  // reaches every placement; no unreachable fallback is needed (#2004).
+  const warps = spreadPoints(mask, { count, radius, seed: brief.seed }).points;
 
   const sites = warps.map(point => ({ ...point, radius: Math.max(standing * size, radius), reach: radius }));
   const firstWarp = warps[0];
