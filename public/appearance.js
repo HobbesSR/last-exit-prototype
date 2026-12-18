@@ -10,6 +10,11 @@ export const APPEARANCE_RECIPE_VERSION = 2;
 // Construction follows the preset's paint across districts, including multi-piece roofs.
 const foldedMetal = { pitch: 1, highlight: 0.12 };
 const broadPanel = { pitch: 2, highlight: 0.08 };
+// Concrete already receives the field's material tint. Keep the second,
+// translucent pass dark enough for a moving box even under amber district light.
+const groundWashColors = new Map([
+  [T.electricTurquoise, mix(T.electricTurquoise, U.structuralVoid, 0.8)],
+]);
 const roofFinishes = new Map([
   ['fadedViolet', broadPanel], ['dirtyCream', broadPanel], ['dustyStucco', broadPanel],
   ['coolConcrete', broadPanel], ['structuralVoid', broadPanel], ['slateShadow', broadPanel],
@@ -879,7 +884,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
       const tint = resolveSwatch(f.tint, T.cobaltBlue);
       const washAlpha = Math.max(0.06, Math.min(0.28, (f.intensity ?? 0.32) * 0.52));
       const ops = [
-        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: tint, alpha: washAlpha },
+        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: groundWashColors.get(tint) ?? tint, alpha: washAlpha },
       ];
       if (f.focalEdge) {
         const edge = f.focalEdge;
