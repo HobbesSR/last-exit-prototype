@@ -389,6 +389,27 @@ function renderSubstrate(sub, theme, field) {
   return washOp ? mix(surfaceColor, washOp.color, washOp.alpha) : surfaceColor;
 }
 
+test('the charging wash separates the lime contestant and box from concrete in each district (#1882)', () => {
+  const bounds = { x: 0, y: 0, w: 144, h: 144 };
+  for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan']) {
+    // The local field precedes the district overlay. Use the district intensity ceiling.
+    const fields = [
+      { id: 'charging', bounds, tint: 'electricTurquoise', intensity: 0.5 },
+      { id: 'district', bounds, tint, intensity: 0.30 },
+    ];
+    const items = resolveGroundAppearance({
+      surfaces: [{ id: 'pad', material: 'coolConcrete', bounds }],
+      lighting: { fields },
+    }, { lighting: true });
+    const fills = items.flatMap(item => item.ops);
+    assert.equal(fills.length, 3);
+    const ground = fills.reduce((base, op) => mix(base, op.color, op.alpha), 0);
+    const prop = resolvePropAppearance(0x8fa9a0, 0xdce8d7, sampleSpatialLight(fields, 50, 50));
+    assert.ok(contrast(CONTESTANT_IDENTITY_COLORS[3], ground) >= 1.80, tint + ' actor');
+    assert.ok(contrast(prop.fill, ground) >= 1.50, tint + ' box');
+  }
+});
+
 test('palette x field contrast sweep for dynamic object virtual lighting (#737, Step 5)', () => {
   // Evaluates all three lighting fields authored in the witness slice (cobalt, magenta, amber).
   // Uses canonical sampleSpatialLight with fields centered on the evaluation point.

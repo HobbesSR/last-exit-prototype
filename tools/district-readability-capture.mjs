@@ -13,20 +13,37 @@ await mkdir(output, { recursive: true });
 const palettes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown'];
 const themes = [...palettes, 'signature-control', 'signature-wash', 'signature-pavement'];
 const zooms = [1.12, 0.5, 0.2];
-const positions = { bright: [8076, 1452, -48], quiet: [8500, 2800, 0] };
+const positions = { quiet: [8500, 2800, 0] };
+const rigs = [];
+
+function locateRigs() {
+  for (const field of map.appearance.lighting.fields) {
+    if (!field.id.endsWith(':charging-rig-wash')) continue;
+    const { x, y, w, h } = field.bounds;
+    const charger = map.chargers.find(c => c.x === x + w / 2 && c.y === y + h / 2);
+    assert.ok(charger, `Missing charger at ${field.id}`);
+    const place = rigs.length ? 'rig-' + (rigs.length + 1) : 'bright';
+    positions[place] = [charger.x, charger.y, -48];
+    rigs.push({ place, id: charger.id, prefix: field.id.slice(0, -'wash'.length) });
+  }
+  assert.ok(rigs.length, 'Expected a charging pad in the integrated map');
+}
 
 // Remove one layer at a time at the same camera. The district field stays active.
 function controlMap(theme) {
   const result = structuredClone(map);
-  result.chargers = result.chargers.filter(charger => charger.id !== 'charger-3380');
+  result.chargers = result.chargers.filter(charger => !rigs.some(rig => rig.id === charger.id));
   if (theme === 'signature-control') return result;
   const { appearance } = result;
-  appearance.commercial = appearance.commercial.filter(mark => mark.id !== 'charging@162,24:charging-rig-stripes');
-  appearance.scars = appearance.scars.filter(mark => mark.id !== 'charging@162,24:charging-rig-scorch');
-  const pad = appearance.surfaces.find(surface => surface.id === 'charging@162,24:charging-rig-pad');
-  pad.weathered = false;
+  for (const { prefix } of rigs) {
+    appearance.commercial = appearance.commercial.filter(mark => mark.id !== prefix + 'stripes');
+    appearance.scars = appearance.scars.filter(mark => mark.id !== prefix + 'scorch');
+    const pad = appearance.surfaces.find(surface => surface.id === prefix + 'pad');
+    assert.ok(pad, `Missing ${prefix}pad`);
+    pad.weathered = false;
+  }
   if (theme === 'signature-pavement') {
-    appearance.lighting.fields = appearance.lighting.fields.filter(field => field.id !== 'charging@162,24:charging-rig-wash');
+    appearance.lighting.fields = appearance.lighting.fields.filter(field => !rigs.some(rig => field.id === rig.prefix + 'wash'));
   }
   return result;
 }
@@ -114,20 +131,67 @@ async function street(page) {
     await page.screenshot({ path: output + '/street-slots.png', clip });
     return;
   }
-  const samples = await page.evaluate(async () => {
-    const f = window.fixture;
-    const rows = [];
-    for (let i = 0; i <= 100; i++) {
-      f.camera.x = 8500 + 8 * (i <= 50 ? i : 100 - i);
-      await f.next();
-      const cache = f.scene.tileCache;
-      rows.push({ x: f.camera.x, tiles: cache.tiles.size, overhead: cache.overheadTiles.size,
-        textures: f.game.textures.getTextureKeys().length });
-    }
-    f.state = f.original;
-    return rows;
-  });
+  const samples = [];
+  for (const zoom of [0.5, 0.2]) {
+    await page.evaluate(zoom => { window.fixture.camera.zoom = zoom; }, zoom);
+    await waitForTiles(page);
+    const pan = await page.evaluate(async () => {
+      const f = window.fixture;
+      const rows = [];
+      for (let i = 0; i <= 100; i++) {
+        f.camera.x = 8500 + 8 * (i <= 50 ? i : 100 - i);
+        await f.next();
+        const cache = f.scene.tileCache;
+        rows.push({ zoom: f.camera.zoom, x: f.camera.x, tiles: cache.tiles.size, overhead: cache.overheadTiles.size,
+          textures: f.game.textures.getTextureKeys().length });
+      }
+      return rows;
+    });
+    samples.push(...pan);
+  }
+  await page.evaluate(() => { window.fixture.state = window.fixture.original; });
   await writeFile(output + '/street-pan.json', JSON.stringify(samples, null, 2));
+}
+
+// Keep the district light on throughout. A projected explosion adds its own
+// short-lived glow, independently of the baked scorch and painted stripes.
+async function crossing(page, name) {
+  const [x, y] = positions.bright;
+  const rows = [];
+  for (const wear of [true, false]) {
+    await page.evaluate(({ x, y, wear }) => {
+      const f = window.fixture;
+      Object.assign(f.camera, { x, y, zoom: 1.12 });
+      Object.assign(f.player, { x: x - 156, y: y - 48 });
+      Object.assign(f.body, { x: f.player.x + 65, y: f.player.y });
+      f.state.effects = [];
+      f.scene.setArtOptions({ wear });
+    }, { x, y, wear });
+    await waitForTiles(page);
+    for (const [label, offset, life] of [['approach', -156, 0], ['crossing', -96, 0],
+      ['pad', -48, 0], ['impact', -48, 10], ['fade', -48, 3], ['exit', 100, 0]]) {
+      const lit = await page.evaluate(async ({ x, y, offset, life }) => {
+        const f = window.fixture;
+        const next = () => new Promise(resolve => f.game.events.once('postrender', resolve));
+        const start = f.player.x;
+        const steps = Math.max(1, Math.ceil(Math.abs(x + offset - start) / 4));
+        for (let i = 1; i <= steps; i++) {
+          Object.assign(f.player, { x: start + (x + offset - start) * i / steps, y: y - 48 });
+          Object.assign(f.body, { x: f.player.x + 65, y: f.player.y });
+          f.state.effects = life ? [{ id: 677, kind: 'explosion', x, y, life, radius: 48 }] : [];
+          f.state.tick++;
+          await next();
+        }
+        await next();
+        return f.scene.eventLight.visible;
+      }, { x, y, offset, life });
+      assert.equal(lit, life > 0, label + ' event light');
+      const file = `${name}-${wear ? 'worn' : 'clean'}-${label}`;
+      await page.screenshot({ path: `${output}/${file}.png`, clip: { x: 510, y: 290, width: 900, height: 500 } });
+      rows.push({ label: file, file });
+    }
+  }
+  await writeSheet(page, name, rows);
 }
 
 async function writeSheet(page, name, rows, paired = false) {
@@ -168,6 +232,7 @@ async function writeSheet(page, name, rows, paired = false) {
 const lock = profile && await acquireMachineLock('bench');
 try {
   map = integratedGeometry().map;
+  if (!profile) locateRigs();
   const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false });
   try {
     await capture(base, browser);
@@ -209,7 +274,8 @@ async function capture(base, browser) {
       return;
     }
     for (const [place, [x, y, shift]] of Object.entries(positions)) for (const zoom of zooms) {
-      if (control && place !== 'bright') continue;
+      if (control && place === 'quiet') continue;
+      if (place.startsWith('rig-') && zoom !== 1.12) continue;
       if (control && theme !== 'signature-control' && zoom !== 1.12) continue;
       await page.evaluate(({ x, y, zoom, shift }) => {
         const f = window.fixture;
@@ -234,11 +300,14 @@ async function capture(base, browser) {
         }
       }
     }
+    if (theme === 'signature') await crossing(page, 'station');
+    if (theme === 'signature-control') await crossing(page, 'crossing');
   }
   const sheet = await browser.newPage();
   if (integrated) await writeSheet(sheet, 'street', zooms.map(zoom => ({ label: String(zoom), file: 'street-' + zoom })));
   for (const zoom of zooms) {
     for (const place of Object.keys(positions)) {
+      if (place.startsWith('rig-') && zoom !== 1.12) continue;
       const rows = palettes.map(label => ({ label, file: `${label}-${place}-${zoom}` }));
       await writeSheet(sheet, `sheet-${place}-${zoom}`, rows);
     }
@@ -247,6 +316,6 @@ async function capture(base, browser) {
       { file: `signature-control-bright-${zoom}` },
     ], true);
   }
-  await writeFile(`${output}/counts.json`, JSON.stringify({ chrome: browser.version(), counts }, null, 2) + '\n');
+  await writeFile(`${output}/counts.json`, JSON.stringify({ chrome: browser.version(), positions, rigs, counts }, null, 2) + '\n');
   assert.deepEqual(errors, []);
 }
