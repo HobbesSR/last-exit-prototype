@@ -127,6 +127,8 @@ jobs:
       image: node:24.15.0-bookworm
     timeout-minutes: 45
     steps:
+      - name: Record slow start time
+        run: printf 'SLOW_STARTED_AT=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
       - uses: https://data.forgejo.org/actions/checkout@v4
       - run: npm install -g npm@12.0.2
       - run: npm ci
@@ -145,13 +147,24 @@ jobs:
           restore-keys: |
             slow-rust-${{ hashFiles('rust/rust-toolchain.toml') }}
       - run: bash tools/ci/rust-toolchain.sh
-      # 35 minutes, inside the job's 45, so a hang still leaves time to report it:
-      # at the job's own deadline Forgejo cancels everything, reporting included.
-      # timeout kills the whole process tree, so tee is not left waiting. Forgejo runs
-      # bash with -e, which would exit on the failed pipeline before its status is read.
+      # Up to 35 minutes, capped 5 minutes before the job's 45-minute limit once setup completes,
+      # so a slow checkout that returns or a test hang still leaves time to report it; a setup step
+      # hanging past minute 45 still hits Forgejo's job deadline.
+      # timeout kills the whole process tree, so tee is not left waiting. Forgejo runs bash with -e,
+      # which would exit on the failed pipeline before its status is read.
       - run: |
+          deadline=$(( ${SLOW_STARTED_AT:-$(date +%s)} + 40 * 60 ))
+          remaining=$(( deadline - $(date +%s) ))
+          if [ "$remaining" -gt $(( 35 * 60 )) ]; then
+            remaining=$(( 35 * 60 ))
+          fi
+          if [ "$remaining" -lt 1 ]; then
+            printf 'Slow tier budget exhausted before test start (less than 5m left in slow)\n' >&2
+            echo "::slow-tier-timeout::" > slow.log
+            exit 124
+          fi
           set +e
-          timeout --kill-after=1m 35m npm run test:slow 2>&1 | tee slow.log
+          timeout --kill-after=1m "${remaining}s" npm run test:slow 2>&1 | tee slow.log
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" = 124 ] || [ "$status" = 137 ]; then echo "::slow-tier-timeout::" >> slow.log; fi

@@ -12,5 +12,8 @@ export function startScheduler(advance) {
     const now = performance.now(), elapsed = now - previous; previous = now;
     profiler.observe('loop.wake', elapsed); advance(elapsed, now);
   }, WAKE_MS);
-  return () => clearInterval(timer);
+  const stop = () => clearInterval(timer);
+  /** Re-anchor the wake baseline after synchronous match startup so initialization is not billed as tick debt. */
+  stop.reset = () => { previous = performance.now(); };
+  return stop;
 }

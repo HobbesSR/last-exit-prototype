@@ -10,6 +10,7 @@ import { verifyBotCommands } from '../server/replay-verify.js';
 import { packRuntimeMap } from '../server/map-pack.js';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { SCHEMA, recordingFit } from '../shared/recording.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 import { portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { readArchive } from './helpers/recordings.js';
@@ -258,7 +259,7 @@ test('the threaded host archives authored loot and the planner graph beside stor
     service.receive(owner, { type: 'start' });
     const ready = await waitFor(events.get('ready').promise);
     assert.equal(ready.state.tick, 0);
-    const tick = ready.state.tick + 8;
+    const tick = ready.state.tick + Math.max(8, MAX_INPUT_LEAD_TICKS - 8);
     stamped = tick;
     service.receive(owner, { type: 'input', tick, seq: 1, x: 1 });
     await waitFor(spent.promise);

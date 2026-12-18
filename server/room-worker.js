@@ -40,7 +40,9 @@ let lastSummary;
 let scheduled = false;
 // The host's last report of each client's socket backlog, plus what this thread has sent it since.
 const backlog = new Map();
-let finalizing = 0, disposed = false, stopScheduler = () => {};
+let finalizing = 0, disposed = false;
+/** @type {(() => void) & { reset?: () => void }} */
+let stopScheduler = () => {};
 
 /** @param {RoomEvent} event */
 function emit(event) {
@@ -109,6 +111,7 @@ const room = createRoom({
   onFinalization: trackFinalization,
   // The last report goes before `disposed`, since the host totals a retired room's counts from it.
   onDispose,
+  onMatchStart: () => stopScheduler.reset?.(),
 });
 
 /** @param {unknown} error */
