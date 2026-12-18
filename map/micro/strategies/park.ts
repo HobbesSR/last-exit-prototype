@@ -1,23 +1,17 @@
 import { rect } from '../../../shared/shape.ts';
 import { PARK_TREE } from '../placeables/park-tree.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { unfilledRegion, fraction, perimeterWallsIfAsked, portalApproaches, sitePiecesPerCell } from './scatter.ts';
-import { draw, rng } from '../random.ts';
-import { createFillMask } from '../geometry.ts';
-import { boxesAgainstHints } from '../hints.ts';
-import { latticeSlots } from './lattice.ts';
-import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
-import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
-import { frontStarts, growFront, portalSetback } from '../growth.ts';
-import { portalStands } from '../portals.ts';
+import {
+  attestPortalConnectivity,
+  expectPlaced, placedElements, unfilledRegion, fraction, perimeterWallsIfAsked, portalApproaches,
+  sitePiecesPerCell, draw, rng, createFillMask, boxesAgainstHints, latticeSlots,
+  createProspectiveParcels, type ProspectiveParcels, SCATTER_CORD_BUDGET, frontStarts, growFront,
+  portalSetback, portalStands, createTieredBuildingAppearance, type TieredAppearanceOptions,
+  type BuiltRegion, type Cell, type RegionBrief, type RegionElement, builtRegion, areaLootCount,
+  placeExplicitLoot,
+} from '../sdk.ts';
 import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
-import type { BuiltRegion, Cell, RegionBrief, RegionElement } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 import { siteParkPocket } from './park-pocket.ts';
 
 /**

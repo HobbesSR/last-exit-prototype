@@ -1,27 +1,20 @@
 import { atan2, cos, hypot, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { cellKey } from '../../kernel/cell.ts';
-import { largestRectangle } from '../bays.ts';
-import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
-import { executeDelegation, flattenDelegationResult, type ExecutionContext, type ExecutionRegistry } from '../delegation-execute.ts';
-import { capsule, createFillMask, elementShapes, findRegionRoute } from '../geometry.ts';
-import { frontStarts, portalSetback } from '../growth.ts';
-import { hintsOfStrength, type CellBox } from '../hints.ts';
-import { rankParcelFits, type ParcelFit } from '../parcel-fit.ts';
+import {
+  attestPortalConnectivity,
+  largestRectangle, SCATTER_CORD_BUDGET, executeDelegation, flattenDelegationResult,
+  type ExecutionContext, type ExecutionRegistry, capsule, createFillMask, elementShapes,
+  findRegionRoute, frontStarts, portalSetback, hintsOfStrength, type CellBox, rankParcelFits,
+  type ParcelFit, hunterClearance, portalStands, createProspectiveParcels, type ProspectiveParcels,
+  draw, builtRegion, createSketch, sketchBandShapes, spareGround, type BuiltRegion, type Cell,
+  type RegionBrief, fraction, portalApproaches, unfilledRegion,
+} from '../sdk.ts';
 import { salvageAt } from '../placeables/salvage.ts';
-import { hunterClearance, portalStands } from '../portals.ts';
-import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
-import { draw } from '../random.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { createSketch, sketchBandShapes } from '../sketch.ts';
-import { spareGround } from '../spare-ground.ts';
-import type { BuiltRegion, Cell, RegionBrief } from '../types.ts';
 import { fenceYard, siteCars, siteMounds } from './junkyard-floor.ts';
 import { siteCrane, siteOffice } from './junkyard-sites.ts';
 import { buildRefuse, growScrap } from './refuse.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
-import { fraction, portalApproaches, unfilledRegion } from './scatter.ts';
 
 const inside = (b: CellBox, c: Cell) =>
   c.x >= b.x && c.x < b.x + b.w && c.y >= b.y && c.y < b.y + b.h;

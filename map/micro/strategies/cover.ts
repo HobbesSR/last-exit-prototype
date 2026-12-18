@@ -1,22 +1,17 @@
-import { connectedComponents } from '../decomposition/analysis.ts';
+import {
+  attestPortalConnectivity,
+  connectedComponents, elementShapes, findRegionRoute, shapesOverlap, rng, boundaryBoxFilter,
+  boxesAgainstHints, hintedCells, ROUTED_PORTAL_LIMIT, liveCord, portalApproaches,
+  withPerimeterWalls, expectPlaced, placedElements, type BuiltRegion, type RegionBrief,
+  type RegionElement, type ExecutionBuilder, commitEach, createBuilderCanvas, mergeAssemblies,
+  type BuilderCanvas, type SitingCanvas, builtRegion, commonGroundLoot,
+} from '../sdk.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import { circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { elementShapes, findRegionRoute, shapesOverlap } from '../geometry.ts';
-import { rng } from '../random.ts';
-import { boundaryBoxFilter, boxesAgainstHints, hintedCells } from '../hints.ts';
-import { ROUTED_PORTAL_LIMIT, liveCord, portalApproaches, withPerimeterWalls } from './scatter.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COVER_PIECE, COVER_PIECES, type CoverPieceName } from '../placeables/cover-piece.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
-import type { ExecutionBuilder } from '../delegation-execute.ts';
-import { commitEach, createBuilderCanvas, mergeAssemblies } from '../canvas.ts';
-import type { BuilderCanvas, SitingCanvas } from '../canvas.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { commonGroundLoot } from '../common-ground.ts';
 
 /**
  * Authored minimal appearance descriptors for tactical cover pockets (`cover`, 11.1 §5.5, 54).

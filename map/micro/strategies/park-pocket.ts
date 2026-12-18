@@ -2,12 +2,11 @@ import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { compareCells } from '../../kernel/cell.ts';
-import { capsule, elementShapes, findRegionRoute } from '../geometry.ts';
-import { hunterClearance, portalStands } from '../portals.ts';
+import {
+  capsule, elementShapes, findRegionRoute, hunterClearance, portalStands, expectPlaced,
+  placedElements, type SitingCanvas, type RegionBrief,
+} from '../sdk.ts';
 import { PARK_HEDGE_POCKET } from '../placeables/park-hedge-pocket.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { SitingCanvas } from '../canvas.ts';
-import type { RegionBrief } from '../types.ts';
 
 /** Builder policy, not placeable demand: two clear cells outside one fixed pocket. */
 export const PARK_POCKET_LIMITS = Object.freeze({ candidates: 2048, routes: 8, side: 14, apron: 2 });

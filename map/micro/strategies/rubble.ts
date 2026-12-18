@@ -1,21 +1,15 @@
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { latticeSlots } from './lattice.ts';
-import { boxesAgainstHints, ownedOf, stretchesOf } from '../hints.ts';
-import type { SitingCanvas } from '../canvas.ts';
-import { lowPile, pileHull } from './pile.ts';
+import {
+  attestPortalConnectivity,
+  latticeSlots, boxesAgainstHints, ownedOf, stretchesOf, type SitingCanvas, lowPile, pileHull,
+  unfilledRegion, fraction, portalApproaches, draw, rng, createFillMask, createRegionMask,
+  commitPerimeterWalls, perimeterWalls, createProspectiveParcels, SCATTER_CORD_BUDGET,
+  type BuiltRegion, type RegionBrief, type RegionRandom, builtRegion, areaLootCount,
+  placeExplicitLoot,
+} from '../sdk.ts';
 import { rect, transform } from '../../../shared/shape.ts';
-import { unfilledRegion, fraction, portalApproaches } from './scatter.ts';
-import { draw, rng } from '../random.ts';
-import { createFillMask, createRegionMask } from '../geometry.ts';
-import { commitPerimeterWalls, perimeterWalls } from '../perimeter-reach.ts';
-import { createProspectiveParcels } from '../prospective-parcels.ts';
-import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, ObstacleAppearance } from '../../../shared/types.ts';
-import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
 
 /**
  * Authored minimal appearance descriptors for rubble debris fields (`rubble`, 11.1 §5.5, 54).

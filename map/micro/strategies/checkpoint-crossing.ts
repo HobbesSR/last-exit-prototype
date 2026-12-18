@@ -2,14 +2,14 @@ import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance, ObstacleKind, Vec2 } from '../../../shared/types.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import { createAccessMask, createFillMask, elementShapes, shapesOverlap } from '../geometry.ts';
+import {
+  type BuildingObserver, createAccessMask, createFillMask, elementShapes, shapesOverlap,
+  placedElements, hunterClearance, portalApproaches, validatePortalReach, createSketch,
+  regionNotablePoints, sketchBandClear, sketchBandShapes, type Portal, type RegionBrief,
+  type RegionElement,
+} from '../sdk.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
-import { placedElements } from '../placeables/placeable.ts';
-import { hunterClearance, portalApproaches, validatePortalReach } from '../portals.ts';
 import { MIN_PORTAL_LENGTH } from '../../kernel/scale.ts';
-import { createSketch, regionNotablePoints, sketchBandClear, sketchBandShapes } from '../sdk.ts';
-import type { Portal, RegionBrief, RegionElement } from '../types.ts';
 
 type Axis = 'x' | 'y';
 type Span = { low: number; high: number; count: number };

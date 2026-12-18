@@ -1,17 +1,13 @@
 import { rect } from '../../../shared/shape.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { connectedBays, largestRectangle } from '../bays.ts';
-import { createFillMask } from '../geometry.ts';
-import { createLootField } from '../loot.ts';
+import {
+  attestPortalConnectivity,
+  connectedBays, largestRectangle, createFillMask, createLootField, expectPlaced, placedElements,
+  reachPerimeter, draw, builtRegion, type BuiltRegion, type RegionBrief, type RegionElement,
+  liveCord, portalApproaches, unfilledRegion,
+} from '../sdk.ts';
 import { OPEN_FREIGHT, type OpenFreightParams } from '../placeables/open-freight.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-container.ts';
-import { reachPerimeter } from '../perimeter-reach.ts';
-import { draw } from '../random.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import type { BuiltRegion, RegionBrief, RegionElement } from '../types.ts';
-import { liveCord, portalApproaches, unfilledRegion } from './scatter.ts';
 
 const EDGE = CELL_SCALE.doorway;
 const AISLE = EDGE + 1;

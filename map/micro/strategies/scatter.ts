@@ -4,16 +4,15 @@ import { reachPerimeter } from '../perimeter-reach.ts';
 import { createProspectiveParcels, type ProspectiveParcels } from '../prospective-parcels.ts';
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import { portalApproaches } from '../portals.ts';
-export { portalApproaches };
 import { microMetrics } from '../metrics.ts';
 import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
 import { mergeAssemblies, type SitingCanvas } from '../canvas.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { compareCells } from '../../kernel/cell.ts';
-import { buildOpen } from './open.ts';
+import { attestPortalConnectivity } from '../attestation.ts';
+import { commonGroundLoot } from '../common-ground.ts';
 import { builtRegion } from '../result.ts';
-export { draw } from '../random.ts';
 
 /** A piece `sitePiecesPerCell` may try at a cell: its name for the label, and how to place it at the origin. */
 export interface FallbackPiece { name: string; place(): Placed<unknown> }
@@ -46,8 +45,7 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
 
 /** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
 export function unfilledRegion(brief: RegionBrief): BuiltRegion {
-  const result = buildOpen(brief);
-  return result;
+  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
 }
 
 /*

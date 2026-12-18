@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { composeRegions } from '../map/micro/compose.ts';
-import { areaLootCount, createLootField, elementShapes, findAlcoveSpots, findHallwayEndSpots, findStructureCentres, shapesOverlap } from '../map/micro/sdk.ts';
+import { areaLootCount, createLootField, elementShapes, shapesOverlap } from '../map/micro/sdk.ts';
 import { liveMapFromBuilt } from '../map/live.ts';
 import { rect } from '../shared/shape.ts';
 import { CONTAINER_BODIES, checkContainerIds, containerBody } from '../shared/simulation/containers.ts';
@@ -63,7 +63,7 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
   assert.ok(hut.loot.length > 0, 'hut places indoor supplies');
   assert.ok(hut.loot.every(site => !site.kind), 'hut supplies are loose');
   const field = createLootField(hutBrief, hut.elements);
-  const centres = findStructureCentres(field, 'gun-case');
+  const centres = field.spots('structure-centre', 'gun-case');
   assert.ok(centres.length > 0, 'hut exposes structure centres for gun cases');
   const obstaclesAndGates = hut.elements.flatMap(e => elementShapes(e, true));
   const profile = CONTAINER_FOOTPRINTS['gun-case'];
@@ -79,7 +79,7 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
   });
   const depot = buildRegion(depotBrief);
   const depotField = createLootField(depotBrief, depot.elements);
-  assert.ok(findAlcoveSpots(depotField).length > 0 || findHallwayEndSpots(depotField).length > 0,
+  assert.ok(depotField.spots('alcove').length > 0 || depotField.spots('hallway-end').length > 0,
     'depot exposes alcove or hallway-end candidates');
 });
 

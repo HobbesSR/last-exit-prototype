@@ -1,27 +1,19 @@
 import { rect } from '../../../shared/shape.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import { largestRectangle } from '../bays.ts';
-import { unfilledRegion, fraction, liveCord } from './scatter.ts';
-import { draw } from '../random.ts';
-import { createFillMask } from '../geometry.ts';
-import { boxesAgainstHints, hintedCells } from '../hints.ts';
+import {
+  attestPortalConnectivity,
+  type BuildingObserver, largestRectangle, unfilledRegion, fraction, liveCord, draw, createFillMask,
+  boxesAgainstHints, hintedCells, type SitingCanvas, expectPlaced, placedElements, type Placed,
+  type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, areaBarrelCount,
+  infillCrates as placeInfillCrates, placeExplosiveBarrels, portalEntranceBlocks, portalStands,
+  hunterBlockFits, floodHunterYard,
+} from '../sdk.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import type { SitingCanvas } from '../canvas.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import type { Placed } from '../placeables/placeable.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
-import { portalEntranceBlocks, portalStands } from '../portals.ts';
-import { hunterBlockFits, floodHunterYard } from '../yard.ts';
 
 /**
  * Authored minimal appearance descriptor for industrial depot warehouses (41.2 Step 3 / #584).

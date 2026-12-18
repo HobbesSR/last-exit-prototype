@@ -1,27 +1,20 @@
 import { rect, transform } from '../../../shared/shape.ts';
 import { construct } from '../../../shared/shape-construction.ts';
-import type { BuildingObserver } from '../building/trace.ts';
-import { largestRectangle } from '../bays.ts';
+import {
+  attestPortalConnectivity,
+  type BuildingObserver, largestRectangle, expectPlaced, placedElements, unfilledRegion, fraction,
+  portalApproaches, ROUTED_PORTAL_LIMIT, draw, rng, createAccessMask, createFillMask,
+  createRegionMask, elementShapes, createBuilderCanvas, type BuilderCanvas, type CanvasAssembly,
+  type SitingCanvas, createProspectiveParcels, SCATTER_CORD_BUDGET, boundaryBoxFilter,
+  boxesAgainstHints, latticeSlots, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount,
+  placeExplicitLoot, areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels,
+} from '../sdk.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
 import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';
-import { expectPlaced, placedElements } from '../placeables/placeable.ts';
-import { unfilledRegion, fraction, portalApproaches, ROUTED_PORTAL_LIMIT } from './scatter.ts';
-import { draw, rng } from '../random.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { createAccessMask, createFillMask, createRegionMask, elementShapes } from '../geometry.ts';
-import { createBuilderCanvas, type BuilderCanvas, type CanvasAssembly, type SitingCanvas } from '../canvas.ts';
-import { createProspectiveParcels } from '../prospective-parcels.ts';
-import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
-import { boundaryBoxFilter, boxesAgainstHints } from '../hints.ts';
-import { latticeSlots } from './lattice.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import type { BuiltRegion, RegionBrief } from '../types.ts';
-import { builtRegion } from '../result.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { areaLootCount, placeExplicitLoot } from '../loot.ts';
-import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;

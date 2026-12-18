@@ -1,27 +1,21 @@
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { bodiesOf } from '../../kernel/contract.ts';
-import { allocateCandidates } from '../decomposition/allocation.ts';
-import { createRegionContext, REGION_CELL_SIZE_LIMIT } from '../decomposition/context.ts';
-import { ceilLog2, WorkBudget, WorkBudgetExceededError } from '../decomposition/work-budget.ts';
-import type { CandidatePiece, DecompositionPlan } from '../decomposition/types.ts';
+import {
+  attestPortalConnectivity,
+  allocateCandidates, createRegionContext, REGION_CELL_SIZE_LIMIT, ceilLog2, WorkBudget,
+  WorkBudgetExceededError, type CandidatePiece, type DecompositionPlan, largestRectangle,
+  type BuildingObserver, draw, createRegionMask, dispatchDelegationPartition,
+  flattenDelegationPartition, inheritBriefMargins, clipHints, portalMargin, portalStands,
+  type BuiltRegion, type Cell, type Portal, type RegionBrief,
+} from '../sdk.ts';
 import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
 import { buildDepot } from './depot.ts';
 import { buildLandmark } from './landmark.ts';
-import { largestRectangle } from '../bays.ts';
 import { buildHut } from './hut.ts';
-import type { BuildingObserver } from '../building/trace.ts';
 import { buildOpen } from './open.ts';
 import { buildRuins } from './ruins.ts';
-import { draw } from '../random.ts';
-import { createRegionMask } from '../geometry.ts';
-import { dispatchDelegationPartition, flattenDelegationPartition } from '../delegation-execute.ts';
-import { attestPortalConnectivity } from '../attestation.ts';
-import { inheritBriefMargins } from '../margins.ts';
-import { clipHints, portalMargin } from '../hints.ts';
-import { portalStands } from '../portals.ts';
 import { createCirculationCheck } from './block-circulation.ts';
-import type { BuiltRegion, Cell, Portal, RegionBrief } from '../types.ts';
 
 /**
  * Clear cells between lots. This alley width is independent of perimeter placement.
