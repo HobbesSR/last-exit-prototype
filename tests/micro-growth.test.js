@@ -43,7 +43,9 @@ test('a hinted frontage grows inward and stops where the cord could not get roun
   assert.ok(front.attempts <= 1 + Math.ceil(Math.log2(front.reach)));
   assert.ok(reaches(b, c));
   // Grown as deep as admitted, it pins the cord along the far edge: an opposing front gets nothing.
-  assert.equal(growFront(c, { x: 8, y: 9 }, { x: 0, y: -1 }, { width: 2 }).depth, 0);
+  // The opposing front abuts it (columns 7-8 beside its columns 5-6): a hunter is narrower than a
+  // cell now (#2004), so a front a column further off would leave room for the cord to zigzag between.
+  assert.equal(growFront(c, { x: 7, y: 9 }, { x: 0, y: -1 }, { width: 2 }).depth, 0);
 });
 
 test('opposing capped fronts interleave and push the cord into a detour', () => {
@@ -51,7 +53,9 @@ test('opposing capped fronts interleave and push the cord into a detour', () => 
   // Depth caps are builder policy: they leave the cord room to pass between fronts.
   assert.equal(growFront(c, { x: 3, y: 0 }, { x: 0, y: 1 }, { width: 2, depth: 7 }).depth, 7);
   assert.equal(growFront(c, { x: 7, y: 9 }, { x: 0, y: -1 }, { width: 2, depth: 7 }).depth, 7);
-  const [, path] = c.witness.paths, length = path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+  // The witness also holds the short paths along each portal's stands; the portal-to-portal route is the longest.
+  const lengthOf = path => path.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+  const length = Math.max(...c.witness.paths.map(lengthOf));
   assert.ok(length > 1.5 * 12 * size, `${length}`);
   assert.ok(reaches(b, c));
 });

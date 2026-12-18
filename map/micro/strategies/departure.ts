@@ -110,12 +110,16 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
   const accessMask = createAccessMask(brief);
   const root = portalStands(brief).find(portal => portal.points.length)?.points[0];
   const anchor = root ? { anchor: root } : {};
+  // Either role may stand on an exit, and the live map checks it against the match's larger body (map/live.ts), so cover
+  // and the hunter ring keep that disc clear. Exits are still sited and routed with the planning contestant (#2004).
+  const match = microMetrics({ cellSize: size, bodies: brief.bodies }).clearance;
+  const exitRadius = Math.max(clearance.contestant, match.contestant, match.hunter);
 
   const exits = spreadPoints(mask, { count: brief.coreElements?.exit ?? 0, radius: clearance.contestant, seed: brief.seed, accessMask,
-    minimumSpacing: Math.max(clearance.contestant * 2, exitSpacing * size), ...anchor }).points;
+    minimumSpacing: Math.max(exitRadius * 2, exitSpacing * size), ...anchor }).points;
   // A hunter's disc touching this ring's disc has its centre exactly `setBack` from the exit.
-  // The ring never shrinks below a contestant, so no hunter stands on an exit.
-  const ring = Math.max(setBack - clearance.hunter, clearance.contestant);
+  // The ring never shrinks below the exit's own disc, so no hunter stands on an exit.
+  const ring = Math.max(setBack - clearance.hunter, exitRadius);
   const hunters = spreadPoints(mask, { count: brief.coreElements?.['hunter-spawn'] ?? 0, radius: clearance.hunter, seed: brief.seed, accessMask,
     reservations: exits.map(exit => circle(exit.x, exit.y, ring)), ...anchor }).points;
 
@@ -173,7 +177,7 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     };
   } : undefined;
   const { elements } = coverAround(brief, [
-    ...exits.map(point => ({ ...point, radius: clearance.contestant })),
+    ...exits.map(point => ({ ...point, radius: exitRadius, reach: clearance.contestant })),
     ...hunters.map(point => ({ ...point, radius: clearance.hunter })),
   ], root, {
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,

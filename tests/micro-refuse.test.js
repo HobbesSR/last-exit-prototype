@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import { buildRefuse } from '../map/micro/strategies/refuse.ts';
 import { createAccessMask, elementShapes } from '../map/micro/geometry.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
-import { validatePortalReach } from '../map/micro/portals.ts';
+import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { cellsOf } from './helpers/cells.js';
 import { briefOf, MASKS, SMALL_MASKS, SIZE } from './helpers/region-masks.js';
-import { standNear } from './helpers/stands.js';
 import { lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 
 const brief = briefOf('refuse');
@@ -18,11 +17,16 @@ test('refuse is deterministic and keeps portal routes on varied masks', () => {
     const result = buildRefuse(input);
     assert.ok(result.elements.length > 0, name);
     assert.deepEqual(validatePortalReach({ ...input, blockers: result.elements.flatMap(elementShapes) }, { search: 'thorough' }).errors, [], name);
-    const shapes = result.elements.flatMap(elementShapes), near = standNear(input);
+    const shapes = result.elements.flatMap(elementShapes);
+    // Loot is routed from the first stand, as the builder routes it (salvage-loot.ts), not the nearest. At the
+    // narrower planning scale scrap packs tighter, and the sampled search used here can miss a winding
+    // hunter-width route between portals that the thorough promise above proves (#2004), so a nearer
+    // stand across such a route would be a search miss, not an unreachable find.
+    const from = portalStands(input).flatMap(s => s.points)[0];
     const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
     for (const site of result.loot) {
       finds++;
-      assert.ok(lootReachable(createAccessMask(input), shapes, result.loot, near(site), site, radius, lootRoofMap(result.elements)), name);
+      assert.ok(lootReachable(createAccessMask(input), shapes, result.loot, from, site, radius, lootRoofMap(result.elements)), name);
     }
     const reversed = structuredClone(input);
     reversed.cells.reverse();

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAIN_LIBRARY } from '../map/chain.ts';
+import { CELL_SCALE } from '../map/kernel/scale.ts';
 import { libraryFingerprint } from '../map/macro/src/coding.ts';
 import { declaredGrid, layoutViolations, orientDesign } from '../map/macro/src/chain/declared-grid.ts';
 import { resolution } from '../map/macro/src/chain/resolution.ts';
@@ -169,7 +170,7 @@ test('centered rubble leaves a clear ring that carries hunter movement through a
     assert.ok(stands.length >= 2, `${orientation} has original open-region portal stands`);
     const from = stands[0], to = stands.at(-1), radius = hunterClearance(40);
     assert.notDeepEqual(from, to, `${orientation} traverses distinct portal stands`);
-    assert.equal(radius, 37);
+    assert.equal(radius, 40 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin), 'the cell-profile hunter clearance at 40 units per cell');
     const mask = createRegionMask({ cellSize: 40, cells: inputs.flatMap(input => input.cells) });
     const blockers = results.flatMap(result => result.elements.flatMap(elementShapes));
     const route = findRegionRoute(mask, blockers, from, to, radius);

@@ -137,12 +137,12 @@ test("a region's id and seed follow its cells' coordinates, not the map's width"
   assert.deepEqual(wide.found.regions.map((r) => [r.id, r.seed]), narrow.found.regions.map((r) => [r.id, r.seed]));
 });
 
-test("a one-segment portal between two regions is refused, naming the regions and cells", () => {
+test("a one-segment portal between two regions is admitted, since a hunter fits one segment (#2004)", () => {
+  // With a shortest portal of 2, the same layout was refused, naming the regions and cells.
   const { found } = hand({ "1,1": "hut-low" });
-  assert.equal(MIN_PORTAL_LENGTH, 2);
+  assert.equal(MIN_PORTAL_LENGTH, 1);
   assert.deepEqual(found.portals.map(({ axis, x, y, length }) => ({ axis, x, y, length })), [{ axis: "v", x: 11, y: 11, length: 1 }]);
-  assert.deepEqual(portalViolations(found),
-    ["portal between hut@11,6 and open@6,6 is 1 segment long, shorter than a hunter's 2, at cells 10,11|11,11"]);
+  assert.deepEqual(portalViolations(found), []);
 });
 
 test("a two-segment portal passes, inside a tile or across a tile seam", () => {
@@ -157,10 +157,13 @@ test("a two-segment portal passes, inside a tile or across a tile seam", () => {
   assert.deepEqual(seam.graph, [{ a: "hut@11,6", b: "open@6,6", portals: ["hut@11,6~open@6,6~v:11,11"] }]);
 });
 
-test("a passable pair split where the region across changes is two short portals", () => {
+test("a passable pair split where the region across changes is two one-segment portals, both admitted", () => {
   const { found } = hand({ "1,1": "hut-shed" });
-  assert.deepEqual(found.portals.map((p) => [p.b === "open@6,6" ? p.a : p.b, p.length]), [["hut@11,6", 1], ["shed@11,9", 1]]);
-  assert.equal(portalViolations(found).length, 2);
+  const toOpen = found.portals.filter((p) => p.a === "open@6,6" || p.b === "open@6,6");
+  assert.deepEqual(toOpen.map((p) => [p.b === "open@6,6" ? p.a : p.b, p.length]), [["hut@11,6", 1], ["shed@11,9", 1]]);
+  // The one-segment run between hut and shed is a portal too, no longer demoted below a 2-segment minimum (#2004).
+  assert.deepEqual(found.portals.filter((p) => !toOpen.includes(p)).map((p) => [p.a, p.b, p.length]), [["hut@11,6", "shed@11,9", 1]]);
+  assert.deepEqual(portalViolations(found), []);
 });
 
 test("outward passable at the map's edge is refused; outward hints and any promise nothing (#1752)", () => {

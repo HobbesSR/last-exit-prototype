@@ -4,6 +4,7 @@ import { perimeterRuns, perimeterWalls, reachPerimeter } from '../map/micro/sdk.
 import { createProspectiveParcels } from '../map/micro/prospective-parcels.ts';
 import { createFillMask } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { cellsOf } from './helpers/cells.js';
 import { createAddressedArea } from '../map/micro/addressed.ts';
 
@@ -32,7 +33,11 @@ test('opposing long perimeter walls keep only the side that leaves hunter cleara
       { id: 'east', axis: 'v', x: 18, y: 0, length: 2 },
     ] };
     const runs = [{ axis: 'h', x: 0, y: 0, length: 18 }, { axis: 'h', x: 0, y: 2, length: 18 }];
-    const options = { runs, kind: 'building', thickness: 0.1 };
+    // The two cells of height hold a hunter aisle (its width and margin, in cells) only past one wall: the walls'
+    // thickness (in cells) is chosen so two leave less than that aisle and one leaves more (#2004).
+    const aisle = 2 * microMetrics({ cellSize, bodyProfile: 'cell' }).clearance.hunter / cellSize, thickness = 0.75;
+    assert.ok(2 - 2 * thickness < aisle && aisle <= 2 - thickness, 'two walls close the aisle and one leaves it');
+    const options = { runs, kind: 'building', thickness };
     const candidate = perimeterWalls(b, options);
     assert.equal(candidate.elements.length, 2);
     assert.equal(validatePortalReach({ ...b, blockers: candidate.shapes }, { search: 'thorough' }).valid, false);

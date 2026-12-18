@@ -22,12 +22,13 @@ export interface PortalJoin {
 }
 /**
  * One portal's failure, for tools that point at it: the portal and the hunter stands that failed.
- * `short` has no stands; `obstructed` lists the blocked stands; `divided` the stands from the
- * break onward; `unreachable` all of the portal's stands.
+ * `obstructed` lists the blocked stands; `divided` the stands from the break onward; `unreachable`
+ * all of the portal's stands. There is no `short` reason: the shortest portal admits a hunter's
+ * clearance (`MIN_PORTAL_LENGTH`'s guard in `map/kernel/scale.ts`, #2004).
  */
 export interface PortalReachFailure {
   portal: string;
-  reason: 'short' | 'obstructed' | 'divided' | 'unreachable';
+  reason: 'obstructed' | 'divided' | 'unreachable';
   points: Vec2[];
 }
 export interface PortalReachResult {
@@ -86,14 +87,14 @@ export function portalEntranceBlocks({ axis, x, y, length }: Portal): Cell[] {
 /**
  * A strip over every portal's stands and its threshold crossing: the fixed access anchors
  * (20.10) that stay clear while cords move. One portal carries no route obligation, so it
- * protects nothing. `type` names the region type in what it throws.
+ * protects nothing. `type` names the calling region type; no portal can be too short to hold a
+ * hunter's stand (#2004), so nothing here throws on it.
  */
-export function portalApproaches(brief: PortalRegion | RegionBrief, type: string): Shape[] {
+export function portalApproaches(brief: PortalRegion | RegionBrief, _type: string): Shape[] {
   const radius = hunterClearance(brief.cellSize), stands = portalStands(brief);
   const kept: Shape[] = [];
   if (stands.length < 2) return kept;
-  for (const { portal, points } of stands) {
-    if (!points.length) throw new Error(`${type} portal ${portal.id} is too short for a hunter.`);
+  for (const { portal } of stands) {
     // One strip covers every stand and its threshold crossing, without a
     // protection shape per half-cell sample on a long portal.
     const line = (portal.axis === 'h' ? portal.y : portal.x) * brief.cellSize;
@@ -109,8 +110,7 @@ export function portalApproaches(brief: PortalRegion | RegionBrief, type: string
  * Elective (51 principle 9): check a region's promise from its final collision geometry.
  * Every part of every portal must be reachable by a hunter from every other portal, from
  * within original ownership and its explicit known-clear context. Fewer than two portals
- * carry no reachability requirement: no stand clearance or joins are checked, and a portal
- * too short for a hunter is not reported (20.1).
+ * carry no reachability requirement: no stand clearance or joins are checked (20.1).
  * Input checks still apply, including collision shapes, bounded runs and portal placement.
  * Their automatic margin is `validateFillConstraints`'s.
  * Default search is sampled. Optional thorough search retries misses on a shared
@@ -163,7 +163,6 @@ export function validatePortalReach(input: PortalReachInput, options: PortalReac
     };
     const reached: Array<{ id: string; at: Vec2; points: Vec2[] }> = [];
     for (const { portal, points } of stands) {
-      if (!points.length) { fail(portal.id, 'short', [], `Portal ${portal.id} is too short for a hunter.`); continue; }
       // A stand straddles the seam, so a clear body there is the crossing: a wall on the
       // boundary overlaps it, and the access mask holds no space outside the margins.
       const blocked = points.filter(p => !travelClear(mask, input.blockers, p, p, radius));

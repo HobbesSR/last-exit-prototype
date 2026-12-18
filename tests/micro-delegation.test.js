@@ -9,10 +9,16 @@ import { validateFillConstraints } from '../map/micro/margins.ts';
 import { rect } from '../shared/shape.ts';
 import { clearFootprint } from '../map/kernel/margins.ts';
 import { LIMITS } from '../map/micro/limits.ts';
+import { hunterClearance } from '../map/micro/portals.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const keys = list => list.map(c => `${c.x},${c.y}`).sort();
 const policy = extra => ({ receiving: () => null, ...extra });
+/**
+ * A negotiated crossing is as many cells as a hunter and its margin need (#2004): one, since a hunter
+ * is narrower than a cell. It sits centred in its seam run, the lower middle cell when the run is even.
+ */
+const CROSSING = Math.ceil(2 * hunterClearance(40) / 40);
 const offer = (key, owned, extra = {}) => ({ key, cells: owned, type: 'open', ...extra });
 function brief(owned = cells(0, 0, 9, 6), extra = {}) {
   return { id: 'parent', seed: 271, type: 'hut', cellSize: 40, cells: owned,
@@ -134,9 +140,11 @@ test('clear and fill inheritance, internal runs, and a third owner preserve near
   assertPartition(parent, result);
   const west = result.children.find(c => c.key === 'west').brief;
   assert.deepEqual(west.internalGuaranteed, parent.internalGuaranteed);
+  // The west seam is x = 2, rows 0-5. The one-cell crossing is row 2, leaving rows 0-1 and 3-5 as hints.
+  assert.equal(CROSSING, 1);
   const weak = [
     { axis: 'v', x: 2, y: 0, length: 2, strength: 'weak' },
-    { axis: 'v', x: 2, y: 4, length: 2, strength: 'weak' },
+    { axis: 'v', x: 2, y: 3, length: 3, strength: 'weak' },
   ];
   assert.deepEqual(west.hints, [{ axis: 'h', x: 0, y: 0, length: 2, strength: 'strong' }, ...weak]);
   assert.deepEqual(result.retained.hints.filter(h => h.axis === 'v' && h.x === 2), weak);
@@ -150,9 +158,10 @@ test('delegated corners hint the whole shared side without a portal', () => {
   const parent = brief();
   const result = prepareDelegation(parent, [offer('corner', cells(0, 0, 2, 5))], policy());
   assertPartition(parent, result);
+  // The vertical seam is x = 2, rows 0-4; the one-cell crossing is row 2, so rows 0-1 and 3-4 remain.
   const hints = [
     { axis: 'h', x: 0, y: 5, length: 2, strength: 'weak' },
-    { axis: 'v', x: 2, y: 0, length: 1, strength: 'weak' },
+    { axis: 'v', x: 2, y: 0, length: 2, strength: 'weak' },
     { axis: 'v', x: 2, y: 3, length: 2, strength: 'weak' },
   ];
   assert.deepEqual(result.retained.hints, hints);
@@ -160,14 +169,15 @@ test('delegated corners hint the whole shared side without a portal', () => {
 });
 
 test('a crossing at the start or entirety of a seam leaves only nonempty hints', () => {
-  for (const height of [2, 3]) {
+  // The crossing is one cell: a one-row seam is crossed entirely, a two-row seam from its start.
+  for (const height of [CROSSING, CROSSING + 1]) {
     const parent = brief(cells(0, 0, 4, height));
     const result = prepareDelegation(parent, [offer('edge', cells(0, 0, 2, height))], policy());
     assertPartition(parent, result);
     assert.equal(result.crossings.length, 1);
     const { axis, x, y, length } = result.crossings[0].portal;
-    assert.deepEqual({ axis, x, y, length }, { axis: 'v', x: 2, y: 0, length: 2 });
-    const expected = height === 2 ? [] : [{ axis: 'v', x: 2, y: 2, length: 1, strength: 'weak' }];
+    assert.deepEqual({ axis, x, y, length }, { axis: 'v', x: 2, y: 0, length: CROSSING });
+    const expected = height === CROSSING ? [] : [{ axis: 'v', x: 2, y: CROSSING, length: height - CROSSING, strength: 'weak' }];
     for (const child of allBriefs(result)) assert.deepEqual(child.hints ?? [], expected);
   }
 });
@@ -201,7 +211,7 @@ test('splitting an internal guaranteed seam preserves its footprint without prom
   for (const child of allBriefs(result)) {
     assert.deepEqual(child.internalGuaranteed, []);
     assert.equal(child.portals.length, 1);
-    assert.equal(child.portals[0].length, 2, 'only the independently negotiated crossing is a portal');
+    assert.equal(child.portals[0].length, CROSSING, 'only the independently negotiated crossing is a portal');
     const affected = clearFootprint([run], parent.cells).filter(c => child.cells.some(o => o.x === c.x && o.y === c.y));
     assert.ok(affected.every(c => child.clearCells.some(m => m.x === c.x && m.y === c.y)));
   }
@@ -228,8 +238,10 @@ test('disconnected fill fragments and a parent beyond 4096 cells remain legal', 
 
 test('a third owner receives clearance at another pair’s crossing endpoint', () => {
   const parent = brief();
+  // The southwest seam with the retained region is two rows, so its one-cell crossing is the first row
+  // and its footprint reaches a cell past that, into the northwest owner's last row.
   const prepared = prepareDelegation(parent, [
-    offer('northwest', cells(0, 0, 3, 3)), offer('southwest', cells(0, 3, 3, 3)),
+    offer('northwest', cells(0, 0, 3, 4)), offer('southwest', cells(0, 4, 3, 2)),
   ], policy());
   assertPartition(parent, prepared);
   const briefs = allBriefs(prepared);

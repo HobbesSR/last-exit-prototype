@@ -5,6 +5,7 @@ import { buildRefuse } from '../map/micro/strategies/refuse.ts';
 import { executeDelegation, executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { saveDelegationSnapshot, readDelegationSnapshot } from '../map/micro/delegation-snapshot.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
+import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { createAccessMask, elementShapes, findRegionRoute, travelClear } from '../map/micro/geometry.ts';
@@ -36,15 +37,18 @@ test('connected arms share one yard, an accessible office and a passable boom', 
     assert.deepEqual(validateBriefPartition(input, owners.map(o => o.brief)), []);
     const blockers = flat.elements.flatMap(e => elementShapes(e));
     const mask = createAccessMask(input), size = input.cellSize;
+    // A contestant's clearance: the builder routes a hunter's (wider) through each site, so any body
+    // that fits the yard fits here. A literal 0.4 cells (#2004) now exceeds the hunter's own.
+    const body = microMetrics({ cellSize: size, bodyProfile: 'cell' }).clearance.contestant;
     const entry = portalStands(input)[0].points[0];
     const centre = { x: office.x + size * 2, y: office.y + size * 1.5 };
-    assert.ok(findRegionRoute(mask, blockers, entry, centre, size * .4));
+    assert.ok(findRegionRoute(mask, blockers, entry, centre, body));
     const direction = crane.template.parts[0].appearance.crane;
     const [dx, dy] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[direction];
     const aisle = offset => ({ x: crane.x + size * (1 + dx * 2.5 + dy * offset),
       y: crane.y + size * (1 + dy * 2.5 - dx * offset) });
-    assert.ok(travelClear(mask, blockers, aisle(-.5), aisle(.5), size * .4));
-    assert.ok(findRegionRoute(mask, blockers, entry, aisle(0), size * .4));
+    assert.ok(travelClear(mask, blockers, aisle(-.5), aisle(.5), body));
+    assert.ok(findRegionRoute(mask, blockers, entry, aisle(0), body));
     for (const owner of [...owners, flat]) {
       assert.deepEqual(validateFillConstraints(owner.brief, owner.elements.flatMap(e => elementShapes(e, true))), []);
       assert.deepEqual(validatePortalReach({ ...owner.brief, blockers }, { search: 'thorough' }).errors, []);
@@ -63,7 +67,7 @@ test('connected arms share one yard, an accessible office and a passable boom', 
         const [dx, dy] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[interaction.side];
         const rear = { x: car.x + shape.x + shape.w / 2 + dx * 2 * size,
           y: car.y + shape.y + shape.h / 2 + dy * 2 * size };
-        assert.ok(findRegionRoute(mask, blockers, entry, rear, size * .4));
+        assert.ok(findRegionRoute(mask, blockers, entry, rear, body));
       }
     }
     const parts = flat.elements.flatMap(e => e.template.parts).filter(p => p.appearance?.salvage);

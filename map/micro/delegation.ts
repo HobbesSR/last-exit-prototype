@@ -39,7 +39,7 @@ export interface CrossingCandidateEvent {
   b: string;
   run: Run;
   portal: Portal | null;
-  reason: 'too-short' | 'protected-footprint' | 'blocked-travel' | 'selected';
+  reason: 'protected-footprint' | 'blocked-travel' | 'selected';
   protectedCells: Cell[];
 }
 export interface PreparedDelegation {
@@ -330,7 +330,6 @@ export function prepareCanonicalDelegation(parent: RegionBrief, offers: readonly
       for (const run of [...seam.runs].sort((a, b) => b.length - a.length || a.axis.localeCompare(b.axis) || a.y - b.y || a.x - b.x)) {
         const emit = observer ? (reason: CrossingCandidateEvent['reason'], portal: Portal | null, protectedCells: Cell[] = []) =>
           observer(structuredClone({ offerKeys: accepted.map(o => o.key), a: seam.a, b: seam.b, run, portal, reason, protectedCells })) : undefined;
-        if (run.length < width) { emit?.('too-short', null); continue; }
         const offset = Math.floor((run.length - width) / 2);
         const crossing = { axis: run.axis, x: run.x + (run.axis === 'h' ? offset : 0), y: run.y + (run.axis === 'v' ? offset : 0), length: width };
         const portal: Portal = { ...crossing, id: `${parent.id}/interface/${JSON.stringify([seam.a, seam.b, crossing.axis, crossing.x, crossing.y, crossing.length])}` };

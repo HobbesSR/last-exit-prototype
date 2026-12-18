@@ -15,3 +15,12 @@ export const isCellSize = (n: number): boolean => Number.isSafeInteger(n) && n >
 
 /** The shortest straight stretch of passable segments a hunter can pass through (#73). */
 export const MIN_PORTAL_LENGTH = Math.ceil(2 * CELL_SCALE.hunterRadius);
+
+/**
+ * The shortest portal must admit a hunter's clearance (its body and margin, both sides). This is why
+ * the portal validators and the crossing negotiation have no short-portal case: no portal is too
+ * short for a hunter to stand in (#2004). A scale that violates it would need those cases back, so
+ * it fails at load instead.
+ */
+if (MIN_PORTAL_LENGTH < 2 * (CELL_SCALE.hunterRadius + CELL_SCALE.clearanceMargin))
+  throw new Error("the shortest portal must admit a hunter's clearance");
