@@ -29,6 +29,8 @@ export const INTERPOLATION_DELAY_TICKS = 2;
 export const KEPT_EVENTS = 6;
 /** Lifetime in ticks of a presentation effect, matching EFFECT_LIFE in rust/core/src/tick/presentation.rs. */
 export const EFFECT_LIFE = 12;
+/** Shield projector capacity as a share of max health, matching CAPACITY_RATIO in rust/core/src/tick/projector.rs. */
+export const PROJECTOR_CAPACITY_RATIO = 0.5;
 
 // Standalone defaults for callers without a match. A live match reads its own pinned content
 // instead; these are detached copies of the shipped set (22.7), so editing one changes neither the

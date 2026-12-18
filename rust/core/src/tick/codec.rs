@@ -27,7 +27,7 @@
 //!   Rifle, Shotgun, Smg), ammo family (Pistol, Automatic, Shotgun), utility (Medkit), station kind
 //!   (Charging, Transit), command source (Player, Bot), contact kind (Started, Stopped), hook
 //!   release (Cancelled, Expired, Obstructed, FriendlyContact, Range, Standoff, Separation,
-//!   EndpointGone, Relocated).
+//!   EndpointGone, Relocated, Snapped).
 //!
 //! # State rows
 //!

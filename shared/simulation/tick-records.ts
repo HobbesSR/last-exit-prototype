@@ -1,6 +1,7 @@
 import { discoveryGrid } from '../discovery.ts';
 import { WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
+import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
 import type { Actor, CarriedItem, Discontinuity, Equipment, Fact, GroundItem as CoreGround, Loot, MadeEffect, Point, Projectile as CoreProjectile,
   Tick, Trap as CoreTrap, Window } from './tick-codec.ts';
@@ -96,7 +97,7 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   const ids = ctx.ids, shape = ctx.shapes.get(word)!;
   p.status = STATUS[a.presence];
   p.level = a.level; p.kills = a.kills; p.hp = a.hp; p.maxHp = a.maxHp; p.shield = a.shield; p.heading = a.aim; p.bot = a.bot;
-  set(p, 'projector', a.projector ? { state: (['unpowered', 'charging', 'active', 'recovering'] as const)[a.projector.phase]!, shield: a.projector.shield, capacity: a.maxHp * 0.5 } : undefined);
+  set(p, 'projector', a.projector ? { state: (['unpowered', 'charging', 'active', 'recovering'] as const)[a.projector.phase]!, shield: a.projector.shield, capacity: a.maxHp * PROJECTOR_CAPACITY_RATIO } : undefined);
   set(p, 'viewLagTicks', a.viewLag > 0 ? a.viewLag : undefined);
   const inv = a.inventory;
   if (shape.inventorySlots > 0) {

@@ -467,13 +467,14 @@ export const LOOT_WORDS = 1 + EQUIPMENT_WORDS;
 export const ACTOR_STRIDE = 112;
 export const ITEM_STRIDE = 1 + LOOT_WORDS + 2 + 3 + 2 + 1 + 2;
 export const PROJECTILE_STRIDE = 13;
-export const BLOOD_STRIDE = 8;
+export const BLOOD_STRIDE = 9;
 export const HOOK_STRIDE = 9;
 export const GATE_STRIDE = 8;
 export const TRAP_STRIDE = 10;
 export const STATION_STRIDE = 4;
 /** A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count. */
 export const CONTAINER_MIN_STRIDE = 10;
+export const BARREL_STRIDE = 6;
 export const EXTRACTION_WORDS = 3;
 export const POSE_STRIDE = 9;
 export const FACT_PAYLOAD = 6;
@@ -676,7 +677,6 @@ function putChannelTarget(w: Writer, t: ChannelTarget): void {
 function putExits(w: Writer, exits: readonly Extraction[]): void { w.u32(exits.length); for (const x of exits) { w.point(x.position); w.u32(x.slots); } }
 function putTable<T>(w: Writer, rows: readonly T[], put: (row: T) => void): void { w.u32(rows.length); for (const row of rows) put(row); }
 
-const BARREL_STRIDE = 6;
 function putBarrel(w: Writer, e: BarrelEntry): void {
   w.u32(e.id);
   w.option(1, e.barrel.fuse, f => w.u32(f));
@@ -1396,20 +1396,18 @@ export interface BotTrace {
 
 export function decodeBotTraces(words: ArrayLike<number>): BotTrace[] {
   const r = new Reader(words);
-  const traces = Array.from({ length: r.count(19) }, () => {
+  const traces = Array.from({ length: r.count(20) }, () => {
     const actor = r.actor();
     const tick = r.u32();
     const pos = { x: r.finite(), y: r.finite() };
-    const goalCode = r.u32();
-    const goalKind = BOT_GOAL_KINDS[goalCode] ?? 'none';
+    const goalKind = r.pick(BOT_GOAL_KINDS);
     const goalId = r.finite();
     const target = { x: r.finite(), y: r.finite() };
     const leg = { x: r.finite(), y: r.finite() };
     const waypoint = { x: r.finite(), y: r.finite() };
     const steered = { x: r.finite(), y: r.finite() };
-    const routeGen = r.u32();
-    const statusCode = r.u32();
-    const routeStatus = ROUTE_STATUS_NAMES[statusCode] ?? 'none';
+    const routeGen = r.u64();
+    const routeStatus = r.pick(ROUTE_STATUS_NAMES);
     const flags = r.u32();
     const movement = { x: r.finite(), y: r.finite() };
     const route = Array.from({ length: r.count(2) }, () => ({ x: r.finite(), y: r.finite() }));
