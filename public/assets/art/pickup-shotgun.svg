@@ -2,7 +2,7 @@
   <!-- Original shotgun silhouette shared by ground and inventory. -->
   <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
   <g transform="rotate(-40)">
-    <path id="body" data-role="pickup.gun.body" data-stroke-role="pickup.outline" stroke="#192a37" stroke-width="1.2" stroke-linejoin="round" d="M-11 -1 H-7 L-4 -3 H11 V-1 H6 V2 H0 L-3 1 L-6 3 L-9 5 H-11 L-8 0 H-11 Z" fill="#c5c3a7"/>
+    <path id="rim" data-role="pickup.gun.body" data-stroke-role="pickup.outline" stroke="#192a37" stroke-width="1.2" stroke-linejoin="round" d="M-11 -1 H-7 L-4 -3 H11 V-1 H6 V2 H0 L-3 1 L-6 3 L-9 5 H-11 L-8 0 H-11 Z" fill="#c5c3a7"/>
     <path id="stock" data-role="pickup.gun.dark" d="M-9 1 L-5 -1 L-3 0 L-8 3 H-9 Z" fill="#596c69"/>
     <path id="pump" data-role="pickup.gun.dark" d="M0 -1 H6 V1 H0 Z" fill="#596c69"/>
     <path id="barrel" data-role="pickup.gun.trim" d="M-3 -3 H11 V-2 H-3 Z" fill="#edf0dd"/>

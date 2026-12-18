@@ -33,7 +33,7 @@
      transform="rotate(-35)"
      id="g1">
     <path
-       id="body"
+       id="rim"
        data-role="pickup.gun.body"
        data-stroke-role="pickup.outline"
        stroke="#192a37"
