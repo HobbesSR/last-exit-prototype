@@ -14,6 +14,7 @@ import { COMPOUND_RING } from '../placeables/compound-ring.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
+import { COMPOUND_RESIDENTIAL_PRESETS } from '../building/presets.ts';
 
 /** The catalogue's proposed shape need (54): the compound at least this many cells a side, so its court is at least 4. */
 const MIN_SIDE = 10;
@@ -32,53 +33,6 @@ const SIDES: readonly Side[] = ['N', 'E', 'S', 'W'];
 
 /** Per-side draw channels, so no choice shifts another. */
 const CHANNEL = { offset: 1, gateSide: 2, gateAt: 3, loot: 5 };
-
-/**
- * Authored minimal appearance descriptors for compound perimeter blocks (11.1 §5.5, 41.2 Step 5).
- * Three visual decay tiers:
- * - `COMPOUND_RESIDENTIAL_INTACT`: Weathered brick walls, slate paving, faded violet roof with clean cream rim.
- * - `COMPOUND_RESIDENTIAL_WEATHERED`: Dusty stucco walls, warm masonry, weathered coral roof, drain stains.
- * - `COMPOUND_RESIDENTIAL_DAMAGED`: Cool concrete walls, cracked slate paving, dirty cream roof, competition scorch mark and floor stains.
- */
-export const COMPOUND_RESIDENTIAL_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'weatheredBrick',
-  roofPaint: 'fadedViolet',
-  roofRim: 'dirtyCream',
-  interiorTrim: 'storefrontTeal',
-});
-
-export const COMPOUND_RESIDENTIAL_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'weatheredCoral',
-  roofRim: 'storefrontTeal',
-  interiorTrim: 'storefrontTeal',
-  neglect: {
-    fadedPanel: { dx: 28, dy: 36, w: 56, h: 24 },
-    roofDrainStain: { dx: 90, dy: 24, w: 32, h: 20 },
-  },
-});
-
-export const COMPOUND_RESIDENTIAL_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'structuralVoid',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 24, dy: 32, w: 48, h: 22 },
-    roofDrainStain: { dx: 110, dy: 24, w: 30, h: 20 },
-    floorStain: { dx: 60, dy: 40, w: 36, h: 24 },
-    scorchMark: { dx: 45, dy: 50, w: 52, h: 32 },
-  },
-});
-
-export const COMPOUND_RESIDENTIAL_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  COMPOUND_RESIDENTIAL_INTACT,
-  COMPOUND_RESIDENTIAL_WEATHERED,
-  COMPOUND_RESIDENTIAL_DAMAGED,
-]);
 
 export type CompoundAppearanceOptions = TieredAppearanceOptions;
 

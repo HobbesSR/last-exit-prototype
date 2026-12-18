@@ -13,6 +13,7 @@ import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { siteParkPocket } from './park-pocket.ts';
+import { PARK_PAVILION_PRESETS } from '../building/presets.ts';
 
 /**
  * Authored minimal appearance descriptors for municipal parks (`park`): hedges, trees, and civic
@@ -47,44 +48,6 @@ export const PARK_TREE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAp
   material: 'weatheredBrick',
   weathered: true,
 });
-
-export const PARK_PAVILION_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'warmMasonry',
-  roofPaint: 'fadedMint',
-  roofRim: 'storefrontTeal',
-  interiorTrim: 'fadedMint',
-});
-
-export const PARK_PAVILION_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'storefrontTeal',
-  roofRim: 'awningsYellow',
-  interiorTrim: 'fadedMint',
-  neglect: {
-    roofDrainStain: { dx: 18, dy: 12, w: 26, h: 16 },
-  },
-});
-
-export const PARK_PAVILION_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'coolConcrete',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'weatheredCoral',
-  neglect: {
-    roofDrainStain: { dx: 18, dy: 12, w: 28, h: 18 },
-    floorStain: { dx: 24, dy: 18, w: 30, h: 20 },
-    scorchMark: { dx: 20, dy: 16, w: 34, h: 22 },
-  },
-});
-
-export const PARK_PAVILION_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  PARK_PAVILION_INTACT,
-  PARK_PAVILION_WEATHERED,
-  PARK_PAVILION_DAMAGED,
-]);
 
 export function selectParkHedgeAppearance(roll: number): ObstacleAppearance {
   const index = roll < 0.35 ? 0 : roll < 0.75 ? 1 : 2;

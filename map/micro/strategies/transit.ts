@@ -6,61 +6,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-
-/**
- * Authored minimal appearance descriptors for `transit` civic rail/commuter stations with imposed
- * hunter warp apparatus (11.1 §5.2, §5.5, 54).
- * Contrasts civic station masonry/signage (`oldAdvertBlue`, `slatePaving`, `storefrontTeal`) with
- * imposed hunter warp coils (`cobaltBlue`, `showtimeMagenta`).
- */
-export const TRANSIT_STATION_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'warmMasonry',
-  roofPaint: 'oldAdvertBlue',
-  roofRim: 'storefrontTeal',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'storefrontTeal',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 18,
-    dy: 12,
-    w: 76,
-    h: 18,
-  },
-});
-
-export const TRANSIT_STATION_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'oldAdvertBlue',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'storefrontTeal',
-  neglect: {
-    fadedPanel: { dx: 20, dy: 28, w: 48, h: 22 },
-    roofDrainStain: { dx: 74, dy: 22, w: 30, h: 18 },
-  },
-});
-
-export const TRANSIT_STATION_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'coolConcrete',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'oldSignRed',
-  interiorTrim: 'oldSignRed',
-  neglect: {
-    fadedPanel: { dx: 18, dy: 26, w: 44, h: 20 },
-    roofDrainStain: { dx: 70, dy: 20, w: 28, h: 18 },
-    floorStain: { dx: 50, dy: 40, w: 34, h: 22 },
-    scorchMark: { dx: 38, dy: 44, w: 48, h: 30 },
-  },
-});
-
-export const TRANSIT_STATION_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  TRANSIT_STATION_INTACT,
-  TRANSIT_STATION_WEATHERED,
-  TRANSIT_STATION_DAMAGED,
-]);
+import { TRANSIT_STATION_PRESETS } from '../building/presets.ts';
 
 export const TRANSIT_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oldAdvertBlue',

@@ -8,13 +8,24 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
-import { MARKET_STALL_INTACT, MARKET_STALL_WEATHERED, MARKET_STALL_DAMAGED } from '../map/micro/placeables/market-stall.ts';
-import { createCompoundAppearance, COMPOUND_RESIDENTIAL_INTACT, COMPOUND_RESIDENTIAL_WEATHERED, COMPOUND_RESIDENTIAL_DAMAGED } from '../map/micro/strategies/compound.ts';
-import { PLANT_SHED_APPEARANCE } from '../map/micro/strategies/plant.ts';
-import { PARK_PAVILION_INTACT, PARK_HEDGE_INTACT, PARK_TREE_APPEARANCE } from '../map/micro/strategies/park.ts';
-import { CHECKPOINT_POST_INTACT, CHECKPOINT_BARRIER_APPEARANCE } from '../map/micro/strategies/checkpoint.ts';
-import { RUINS_BUILDING_DAMAGED, RUIN_WALL_WEATHERED } from '../map/micro/strategies/ruins.ts';
-import { HALL_BUILDING_INTACT, HALL_PILLAR_APPEARANCE } from '../map/micro/strategies/hall.ts';
+import {
+  MARKET_STALL_INTACT,
+  MARKET_STALL_WEATHERED,
+  MARKET_STALL_DAMAGED,
+  COMPOUND_RESIDENTIAL_INTACT,
+  COMPOUND_RESIDENTIAL_WEATHERED,
+  COMPOUND_RESIDENTIAL_DAMAGED,
+  PLANT_SHED_APPEARANCE,
+  PARK_PAVILION_INTACT,
+  CHECKPOINT_POST_INTACT,
+  RUINS_BUILDING_DAMAGED,
+  HALL_BUILDING_INTACT,
+} from '../map/micro/building/presets.ts';
+import { createCompoundAppearance } from '../map/micro/strategies/compound.ts';
+import { PARK_HEDGE_INTACT, PARK_TREE_APPEARANCE } from '../map/micro/strategies/park.ts';
+import { CHECKPOINT_BARRIER_APPEARANCE } from '../map/micro/strategies/checkpoint.ts';
+import { RUIN_WALL_WEATHERED } from '../map/micro/strategies/ruins.ts';
+import { HALL_PILLAR_APPEARANCE } from '../map/micro/strategies/hall.ts';
 
 import { INSIDE_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM, playerZoom } from '../shared/view.ts';
 
