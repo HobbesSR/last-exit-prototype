@@ -52,10 +52,10 @@ export const ART_ASSETS = Object.freeze({
   'prop-box-fill': { svg: '/assets/art/prop-box-fill.svg', roles: ['prop.tint', 'prop.shade'], lod: { compact: 'body', outer: 'prop.tint', inner: 'prop.tint' } },
   'prop-box-rim': { svg: '/assets/art/prop-box-rim.svg', roles: ['prop.tint'], lod: { outer: 'prop.tint', inner: 'prop.tint', hollow: true } },
   'pickup-badge': { svg: '/assets/art/pickup-badge.svg', roles: ['pickup.badge.fill', 'pickup.badge.border'], lod: { outer: 'pickup.badge.border', inner: 'pickup.badge.fill' } },
-  'pickup-pistol': { svg: '/assets/art/pickup-pistol.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-rifle': { svg: '/assets/art/pickup-rifle.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-shotgun': { svg: '/assets/art/pickup-shotgun.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
-  'pickup-smg': { svg: '/assets/art/pickup-smg.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-pistol': { svg: '/assets/art/pickup-pistol.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-rifle': { svg: '/assets/art/pickup-rifle.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-shotgun': { svg: '/assets/art/pickup-shotgun.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
+  'pickup-smg': { svg: '/assets/art/pickup-smg.svg', roles: ['pickup.gun.body', 'pickup.gun.dark', 'pickup.gun.trim', 'pickup.outline', 'pickup.tier'], lod: { outer: 'pickup.tier', inner: 'pickup.kind' } },
   'pickup-ammo-pistol': { svg: '/assets/art/pickup-ammo-pistol.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
   'pickup-ammo-automatic': { svg: '/assets/art/pickup-ammo-automatic.svg', roles: ['pickup.ammo.tip', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.highlight', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
   'pickup-ammo-shotgun': { svg: '/assets/art/pickup-ammo-shotgun.svg', roles: ['pickup.ammo.shell', 'pickup.ammo.casing', 'pickup.ammo.rim', 'pickup.ammo.shellLight', 'pickup.ammo.shellShade', 'pickup.outline'], lod: { outer: 'pickup.badge.border', inner: 'pickup.lod.inner' } },
@@ -243,6 +243,9 @@ export function compileCatalog(textOf, assets = ART_ASSETS) {
   for (const [id, asset] of Object.entries(assets)) out.set(id, { ...asset, id, art: compileSvg(textOf(id, asset.svg), asset.svg) });
   return out;
 }
+
+// Only the drawn profile grows. Inventory and low-zoom markers use the SVG footprint.
+export const GROUND_WEAPON = Object.freeze({ size: 36, pipY: 19 });
 
 // Transit platform colors shared by arena art and its compact map marker.
 export const TRANSIT_ART = Object.freeze({ body: 0x274c57, edge: 0x9bd6e6 });
