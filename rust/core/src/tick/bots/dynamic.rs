@@ -900,7 +900,7 @@ mod tests {
     }
 
     fn every_cell() -> impl Iterator<Item = u32> {
-        let grid = Grid::discovery(SIZE[0], SIZE[1]);
+        let grid = Grid::discovery(SIZE[0], SIZE[1], 192.0);
         0..(grid.cols * grid.rows) as u32
     }
 
@@ -1013,7 +1013,7 @@ mod tests {
     fn hidden_geometry_does_not_alter_a_local_detour() {
         // The wall stands in the north detour's cells, which the bot has not surveyed.
         let [x, y, w, h] = NORTH;
-        let grid = Grid::discovery(SIZE[0], SIZE[1]);
+        let grid = Grid::discovery(SIZE[0], SIZE[1], 192.0);
         let hidden = |cell: &u32| {
             let (col, row) = (
                 (*cell as usize % grid.cols) as f64,
@@ -1089,7 +1089,7 @@ mod tests {
     fn a_contestant_detours_only_over_ground_it_has_surveyed() {
         // A bot walks east at a contestant that stands in its way, with room beside it.
         let size = [800.0, 800.0];
-        let grid = Grid::discovery(size[0], size[1]);
+        let grid = Grid::discovery(size[0], size[1], 192.0);
         let places = [[150.0, 400.0], [300.0, 400.0]];
         let next = |surveyed: BTreeSet<u32>| {
             let memory = BTreeMap::from([(

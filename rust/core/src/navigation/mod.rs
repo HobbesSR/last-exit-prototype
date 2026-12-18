@@ -21,8 +21,7 @@ pub(crate) struct Grid {
 }
 
 impl Grid {
-    pub(crate) fn discovery(width: f64, height: f64) -> Self {
-        let size = 192.0;
+    pub(crate) fn discovery(width: f64, height: f64, size: f64) -> Self {
         Self {
             width,
             height,

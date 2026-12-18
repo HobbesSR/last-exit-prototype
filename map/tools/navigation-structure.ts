@@ -1,4 +1,5 @@
 /** Read-only navigation evidence (#688). Definitions and limits: docs/51.10. */
+import { ROOF_CELL_SIZE } from '../../shared/map/element.ts';
 import { composeRegions } from '../micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../micro/adapter.ts';
 import { buildPortalGraph } from '../navigation.ts';
@@ -171,7 +172,7 @@ function structureShapes(map: ToolMap, origin: Vec2): Shape[] {
       : p.part === 'gate' ? [rect(x + p.x - p.w / 2, y + p.y - p.h / 2, p.w, p.h)] : []);
     if (template.encloses) shapes.push(rect(x, y, template.w, template.h));
     for (const roof of template.roofs ?? []) for (const cell of roof.cells) {
-      const size = roof.cellSize ?? 40;
+      const size = roof.cellSize ?? ROOF_CELL_SIZE;
       shapes.push(rect(x + (roof.origin?.x ?? 0) + cell.x * size, y + (roof.origin?.y ?? 0) + cell.y * size, size, size));
     }
     return shapes;

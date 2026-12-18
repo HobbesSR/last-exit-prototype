@@ -1,3 +1,4 @@
+import { SCALE } from './config/scale.ts';
 import { count } from './profiler.ts';
 import { finite } from './numbers.ts';
 import { shapeOf, bounds, nearBounds, rect } from './shape.ts';
@@ -29,7 +30,7 @@ interface Colliders {
   buckets: Map<string, Collider[]>;
 }
 
-export const TILE = 40; // Distance unit and navigation sampling size, never a movement or rendering grid.
+export const TILE = SCALE.tile; // Distance unit and navigation sampling size, never a movement or rendering grid.
 /** Resolve a stored record -- an obstacle, or a closed gate's box -- into a reusable collider. */
 function collider(source: Bounded & { kind?: string | undefined }): Collider {
   const shape = shapeOf(source);

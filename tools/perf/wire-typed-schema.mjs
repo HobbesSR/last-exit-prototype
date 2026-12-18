@@ -10,7 +10,8 @@
 // a record name, { list: T }, { nullable: T }, { layer: T } (frame-layers / discovery envelope),
 // { enumMap: { key: TABLE, value: T } }, { union: { variant: Record } } (discriminated by `kind`).
 
-export const SCALE = 40;
+import { UNITS_PER_METRE } from '../../shared/physics/units.ts';
+export const SCALE = UNITS_PER_METRE;
 export const SLICE_STATE = ['version', 'duration', 'tick', 'phase', 'hazardX', 'slots', 'directed', 'contestantsActive',
   'physicsProfile', 'bodies', 'predictionMotor', 'predictionTethered', 'hookActive', 'self', 'players'];
 export function sliceMessage(message) {

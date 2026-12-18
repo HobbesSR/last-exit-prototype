@@ -1,3 +1,4 @@
+import { SCALE } from './config/scale.ts';
 import { createFrameNormalizer } from './relational-frame.ts';
 import type { CoreSight, DiscoveryTables } from './sight-core.ts';
 import { gateShape, gatesNear } from './gate-index.ts';
@@ -11,8 +12,8 @@ import { mapExits } from './map/world.ts';
 import type { CollisionMap, DiscoveryMemory, DiscoveryWire, GameMap, Gate, GateObservation, GroundItem, ItemId, Player, PlayerId, Role, Vec2, World } from './types.ts';
 export type { DiscoveryMemory, DiscoveryWire };
 
-/** The side length of a coarse discovery cell in world units (4 x 48 map cells). */
-export const DISCOVERY_CELL_SIZE: World = 192;
+/** The side length of a coarse discovery cell in world units. */
+export const DISCOVERY_CELL_SIZE: World = SCALE.discoveryCellsPerSide * SCALE.worldUnitsPerCell;
 /** How far a bot's line of sight reaches when it looks for dynamic state: loot and cells (#230). */
 export const DISCOVERY_RADIUS: World = 1200;
 /** The window world geometry is discovered within: the largest viewport a client may have (`view.ts`). */

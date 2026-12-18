@@ -32,7 +32,7 @@ test('default rectangle, L and hole keep their 24 x 18 cells and side portals', 
   }
   const brief = regionExample();
   assert.equal(brief.seed, 4217);
-  assert.equal(brief.cellSize, 40);
+  assert.equal(brief.cellSize, 48);
   assert.deepEqual(brief.zones, [{ tier: 2, bonus: 0, cells: brief.cells }]);
 });
 
@@ -70,7 +70,7 @@ test('new authoring layouts have empty briefs and distinct exterior portal locat
     for (const portal of portalCandidates) assert.ok(portalRuns.some(run => run.id === portal.id), portal.id);
     assert.equal(brief.id, 'authored-region');
     assert.equal(brief.seed, 4217);
-    assert.equal(brief.cellSize, 40);
+    assert.equal(brief.cellSize, 48);
     assert.deepEqual(brief.cells, regionExample(options).cells);
     assert.deepEqual(brief.zones, [{ tier: 2, bonus: 0, cells: brief.cells }]);
     assert.deepEqual(brief.portals, []);

@@ -75,6 +75,7 @@
 //!   ID (length-prefixed UTF-8 bytes), tier, a section of UTF-8 labels, kind and kind-specific
 //!   tuning. Weapon tuning includes bloom, spread (count and offsets), capacity, hearing range and
 //!   an optional magazine. Batteries carry their capacity in whole charges and consumables carry effect amount.
+//!   The tuning ends with role sizes, interaction reaches and respawn rules, then the tile and discovery sizes.
 //! - the **bot settings**: hearing, hunting, portals, selectable transit, blood search, then the roster, a section
 //!   of `actor, opportunistic, inventory, rank`;
 //! - the **arranged knowledge**, a section per contestant: actor, a section of surveyed cells, a
@@ -2897,6 +2898,8 @@ fn put_tuning(w: &mut Vec<f64>, combat: &Combat) {
         combat.respawn.hazard_margin,
         combat.respawn.contestant_distance,
         combat.respawn.clearance,
+        combat.interactions.tile,
+        combat.discovery_cell_size,
     ]);
 }
 
@@ -2966,11 +2969,9 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         },
         kit_channel: false,
     };
-    let interactions = InteractionRules {
-        transit_base: r.finite()?,
-        transit_per_unit: r.finite()?,
-        channel_ticks: r.u32()?,
-    };
+    let transit_base = r.finite()?;
+    let transit_per_unit = r.finite()?;
+    let channel_ticks = r.u32()?;
     let kit_channel = r.bool()?;
     rules.bleed = r.option(14, |r| {
         let bleeding = Bleeding {
@@ -3161,6 +3162,11 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
     {
         return r.fail("respawn rules must be positive");
     }
+    let tile = r.finite()?;
+    let discovery_cell_size = r.finite()?;
+    if tile <= 0.0 || discovery_cell_size <= 0.0 {
+        return r.fail("world sizes must be positive");
+    }
     Ok(Combat {
         sizes,
         reaches,
@@ -3168,8 +3174,14 @@ fn get_tuning(r: &mut Reader, surfaces: Vec<MotorSurface>) -> Result<Combat> {
         movement,
         rules,
         items,
-        interactions,
+        interactions: InteractionRules {
+            tile,
+            transit_base,
+            transit_per_unit,
+            channel_ticks,
+        },
         hazards,
+        discovery_cell_size,
     })
 }
 

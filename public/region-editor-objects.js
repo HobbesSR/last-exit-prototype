@@ -1,3 +1,4 @@
+import { SCALE } from '../shared/config/scale.ts';
 import { circle, rect } from '../shared/shape.ts';
 import { containerFootprint } from '../map/kernel/contract.ts';
 
@@ -37,7 +38,7 @@ export function placeableSizeCategory(w, h) {
 export const pickableIds = placeables => Object.keys(placeables).filter(id => placeables[id].picker !== false).sort();
 
 /** Build picker catalog entries for every pickable placeable using its default example footprint. */
-export function placeableCatalog(placeables, buildPlaceableFn, cellSize = 40) {
+export function placeableCatalog(placeables, buildPlaceableFn, cellSize = SCALE.worldUnitsPerCell) {
   return pickableIds(placeables).map(id => {
     const placeable = placeables[id];
     const meta = PLACEABLE_CATALOG_META[id] ?? { family: 'General', tags: [] };
@@ -91,7 +92,7 @@ export function lootFootprint(site) {
  * Geometry records are copied and updated. Unchanged opaque metadata may retain its reference.
  * Returns null when the record contains geometry fields this helper cannot safely rotate.
  */
-export function rotateRegionElement(element, quarterTurns = 1, cellSize = 40) {
+export function rotateRegionElement(element, quarterTurns = 1, cellSize = SCALE.worldUnitsPerCell) {
   if (!element?.template || !Array.isArray(element.template.parts) || !Number.isFinite(element.template.w)
     || !Number.isFinite(element.template.h)) return null;
   const turns = ((Math.trunc(quarterTurns) % 4) + 4) % 4;

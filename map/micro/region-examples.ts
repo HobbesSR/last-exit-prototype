@@ -1,3 +1,4 @@
+import { SCALE } from '../../shared/config/scale.ts';
 import { portalsOverlap } from './region-portal-placement.ts';
 import { REGION_TYPES } from './region-types.ts';
 import type { Cell, CoreElementKind, Portal, RegionBrief } from './types.ts';
@@ -184,7 +185,7 @@ export function newRegionLayout({ type, shape, width, height, parameters }: {
     if (!portalCandidates.some(chosen => portalsOverlap(chosen, portal))) portalCandidates.push(portal);
   const portalRuns = candidates.map(portal => ({ ...portal }))
     .sort((a, b) => a.axis.localeCompare(b.axis) || a.y - b.y || a.x - b.x);
-  return { brief: { id: 'authored-region', seed: 4217, type, cellSize: 40, cells,
+  return { brief: { id: 'authored-region', seed: 4217, type, cellSize: SCALE.worldUnitsPerCell, cells,
     zones: [{ tier: 2, bonus: 0, cells: [...cells] }], portals: [] }, portalCandidates, portalRuns };
 }
 
@@ -228,7 +229,7 @@ export function regionExample({ type = 'cover', seed = 4217, shape = 'rectangle'
     : type === 'departure' ? { exit: 3, 'hunter-spawn': 3 }
       : type === 'charging' ? { charger: 1 }
         : type === 'transit' ? { warp: 1 } : {};
-  return { id: 'micro-lab', seed, type, cellSize: 40, cells,
+  return { id: 'micro-lab', seed, type, cellSize: SCALE.worldUnitsPerCell, cells,
     zones: [{ tier, bonus: 0, cells: [...cells] }],
     portals, ...(Object.keys(core).length ? { coreElements: core } : {}) };
 }
