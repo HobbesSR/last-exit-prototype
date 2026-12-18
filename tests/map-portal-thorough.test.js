@@ -6,6 +6,7 @@ import { applyClearConstraints, clearFootprint } from '../map/kernel/margins.ts'
 import { rect } from '../shared/shape.ts';
 import { discoverCordWitness, SCATTER_CORD_BUDGET } from '../map/micro/cord-witness.ts';
 import { diagnoseRegion } from '../map/micro/diagnose.ts';
+import { diagnoseWorkshopRegion } from '../map/tools/workshop/diagnostics.ts';
 
 const cells = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => ({ x: x + i % w, y: y + Math.floor(i / w) }));
 const base = () => ({ cellSize: 40, cells: cells(0, 0, 8, 6), portals: [
@@ -158,7 +159,7 @@ test('dense diagnosis recovers a narrow passage and rechecks the final wall (#19
   // wall leaves a 74.25-unit gap for a diameter of 74, too tight for a fresh mesh.
   const lower = Array.from({ length: 64 }, (_, i) => rect(140, 128 + i * 1.75, 10, 1.75));
   const walls = height => [...lower, rect(140, 0, 10, height)];
-  const diagnose = blockers => diagnoseRegion({ brief, elements: [{
+  const region = blockers => ({ brief, loot: [], elements: [{
     x: 0, y: 0, template: { parts: blockers.map(shape => ({ part: 'obstacle', kind: 'wall', shape })) },
   }] });
   const open = walls(53.75);
@@ -166,6 +167,12 @@ test('dense diagnosis recovers a narrow passage and rechecks the final wall (#19
   const empty = discoverCordWitness(brief, [], [], undefined, SCATTER_CORD_BUDGET);
   assert.ok(empty.ok);
   assert.equal(discoverCordWitness(brief, open, [], empty.witness, SCATTER_CORD_BUDGET).ok, false);
-  assert.deepEqual(diagnose(open), []);
-  assert.match(diagnose(walls(55)).join(' '), /unreachable/);
+  const passable = region(open), blocked = region(walls(55));
+  assert.deepEqual(diagnoseRegion(passable), []);
+  assert.match(diagnoseRegion(blocked).join(' '), /unreachable/);
+  const recovered = diagnoseWorkshopRegion(brief, passable);
+  assert.equal(recovered.outcome, 'recovered');
+  assert.equal(recovered.cordWitnessRecovered, true);
+  assert.deepEqual(recovered.entrances.failedPortals, []);
+  assert.equal(diagnoseWorkshopRegion(brief, blocked).valid, false);
 });

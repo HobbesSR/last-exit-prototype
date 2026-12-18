@@ -76,11 +76,9 @@ test('shared simulation constants match their Rust core counterparts', () => {
   const stateConsts = parseRustConsts(stateSource, /const (FROM_MARKER):\s*f64\s*=\s*([^;]+);/g);
   assert.equal(TRUNK_SPILL_OFFSET - TRUNK_MARKER_OFFSET, stateConsts.FROM_MARKER);
 
-  for (const file of ['rust/core/src/tick/placement.rs', 'rust/core/src/tick/admission.rs']) {
-    const src = read(file);
-    const consts = parseRustConsts(src, /const (LOOT_RADIUS):\s*f64\s*=\s*([^;]+);/g);
-    assert.equal(TRUNK_LOOT_RADIUS, consts.LOOT_RADIUS, `LOOT_RADIUS drifted in ${file}`);
-  }
+  const placementSource = read('rust/core/src/tick/placement.rs');
+  const placementConsts = parseRustConsts(placementSource, /const (LOOT_RADIUS):\s*f64\s*=\s*([^;]+);/g);
+  assert.equal(TRUNK_LOOT_RADIUS, placementConsts.LOOT_RADIUS, 'LOOT_RADIUS drifted in placement.rs');
 });
 
 test('decodeBotTraces round-trips live WASM bot traces and validates header width, u64 routeGen, and tags', async () => {

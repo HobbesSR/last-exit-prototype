@@ -1,7 +1,8 @@
 import { discoverCordWitness, SCATTER_CORD_BUDGET } from './cord-witness.ts';
 import { elementShapes } from './geometry.ts';
 import { validateFillConstraints } from './margins.ts';
-import { validatePortalReach } from './portals.ts';
+import { validatePortalReach, type PortalReachResult } from './portals.ts';
+import type { Shape } from '../../shared/shape.ts';
 import type { BuiltMap, BuiltRegion, RegionElement } from './types.ts';
 
 /** A region whose geometry doesn't keep its portal promise, with what the check found. */
@@ -21,27 +22,40 @@ export function diagnoseRegion({ brief, elements }: Pick<BuiltRegion, 'brief' | 
   const blockers = elements.flatMap(element => elementShapes(element));
   const placed = elements.flatMap(element => elementShapes(element, true));
   const fill = validateFillConstraints(brief, placed);
+  const { reach, cordWitnessRecovered } = diagnosePortals(brief, blockers);
+  return reach.valid || cordWitnessRecovered ? fill : [...fill, ...reach.errors];
+}
+
+/** Only a route miss can be answered by a stronger search. */
+export function onlyRouteMisses(reach: PortalReachResult): boolean {
+  return !reach.valid && reach.failures.length === reach.errors.length
+    && reach.failures.every(f => f.reason === 'unreachable');
+}
+
+/** Keep the thorough search evidence even when a separate swept witness recovers the route. */
+export function diagnosePortals(brief: BuiltRegion['brief'], blockers: Shape[]) {
   const reach = validatePortalReach({ ...brief, blockers }, { search: 'thorough' });
-  if (reach.valid) return fill;
+  return { reach, cordWitnessRecovered: onlyRouteMisses(reach) && recoverCord(brief, blockers) };
+}
+
+function recoverCord(brief: BuiltRegion['brief'], blockers: Shape[]): boolean {
   // A pile can change mesh triangulation without blocking the original turn (#1836).
   // Recover the empty lot's paths independently and re-sweep them against every
   // final obstacle. Only a complete witness for all stands answers a route miss.
-  if (reach.failures.length === reach.errors.length && reach.failures.every(f => f.reason === 'unreachable')) {
-    const budget = SCATTER_CORD_BUDGET;
-    let cord = discoverCordWitness(brief, [], [], undefined, budget);
-    if (cord.ok && discoverCordWitness(brief, blockers, [], cord.witness, budget).ok) return fill;
-    // Dense yards can lose a useful turn when every obstacle enters the mesh
-    // at once. Recover intermediate paths in at most eight bounded searches.
-    // Pass the full prefix each time so every reused path is swept again.
-    const stride = Math.max(64, Math.ceil(blockers.length / 8));
-    if (blockers.length > stride) {
-      for (let start = 0; cord.ok && start < blockers.length; start += stride) {
-        cord = discoverCordWitness(brief, blockers.slice(0, start + stride), [], cord.witness, budget);
-      }
-      if (cord.ok) return fill;
-    }
+  const budget = SCATTER_CORD_BUDGET;
+  let cord = discoverCordWitness(brief, [], [], undefined, budget);
+  if (!cord.ok) return false;
+  if (discoverCordWitness(brief, blockers, [], cord.witness, budget).ok) return true;
+  // Dense yards can lose a useful turn when every obstacle enters the mesh
+  // at once. Recover intermediate paths in at most eight bounded searches.
+  // Pass the full prefix each time so every reused path is swept again.
+  const stride = Math.max(64, Math.ceil(blockers.length / 8));
+  if (blockers.length <= stride) return false;
+  for (let start = 0; start < blockers.length; start += stride) {
+    cord = discoverCordWitness(brief, blockers.slice(0, start + stride), [], cord.witness, budget);
+    if (!cord.ok) return false;
   }
-  return [...fill, ...reach.errors];
+  return true;
 }
 
 /**

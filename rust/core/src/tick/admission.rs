@@ -11,6 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::output::{Changes, Discontinuity, Pose};
+use super::placement::LOOT_RADIUS;
 use super::presentation::Presentation;
 use super::{
     ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, ContainerKind, Entity, HookId,
@@ -22,9 +23,6 @@ use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};
 /// A cell's side. Any size answers a query exactly; this one keeps a viewer's reach to a few
 /// cells.
 const CELL: f64 = 256.0;
-
-/// A loot body's radius when the setup holds no item body to read it from (`placement.rs`).
-const LOOT_RADIUS: f64 = 6.0;
 
 type Cell = (i64, i64);
 

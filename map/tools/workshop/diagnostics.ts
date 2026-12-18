@@ -1,4 +1,4 @@
-import { discoverCordWitness } from '../../micro/cord-witness.ts';
+import { diagnosePortals, onlyRouteMisses } from '../../micro/diagnose.ts';
 import { measureFill } from '../../micro/fill.ts';
 import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap } from '../../micro/geometry.ts';
 import { validateFillConstraints } from '../../micro/margins.ts';
@@ -119,7 +119,11 @@ function measureOwnership(brief: RegionBrief, built: BuiltRegion): OwnershipSumm
  * route length vs direct distance, ownership/delegation summary, and loot reachability.
  * Builder attestation (if present) is reported separately (#1971).
  */
-export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): WorkshopDiagnostics {
+export function diagnoseWorkshopRegion(
+  brief: RegionBrief,
+  built: BuiltRegion,
+  attestation: WorkshopDiagnostics['attestation'] = null,
+): WorkshopDiagnostics {
   const start = performance.now();
   const blockers = built.elements.flatMap((e) => elementShapes(e));
   const placed = built.elements.flatMap((e) => elementShapes(e, true));
@@ -131,42 +135,15 @@ export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): 
   const sampledRes = validatePortalReach({ ...brief, blockers }, { search: 'grid' });
   const sampled = toPortalSummary('grid', sampledRes);
 
-  let thoroughRes: PortalReachResult | undefined;
-  let thorough: PortalSearchSummary | undefined;
-  let cordWitnessRecovered = false;
+  const fallback = onlyRouteMisses(sampledRes) ? diagnosePortals(brief, blockers) : undefined;
+  const thorough = fallback && toPortalSummary('thorough', fallback.reach);
+  const cordWitnessRecovered = fallback?.cordWitnessRecovered ?? false;
+  const effectiveReach = fallback?.reach ?? sampledRes;
   let outcome: DiagnosticOutcome;
-
-  if (sampledRes.valid) {
-    outcome = fillErrors.length > 0 ? 'confirmed_failure' : 'pass';
-  } else {
-    const hasStructural = sampledRes.failures.some((f) => f.reason !== 'unreachable') ||
-      sampledRes.failures.length !== sampledRes.errors.length;
-    if (hasStructural) {
-      outcome = 'confirmed_failure';
-    } else {
-      thoroughRes = validatePortalReach({ ...brief, blockers }, { search: 'thorough' });
-      thorough = toPortalSummary('thorough', thoroughRes);
-      if (thoroughRes.valid) {
-        outcome = fillErrors.length > 0 ? 'confirmed_failure' : 'recovered';
-      } else {
-        const thoroughStructural = thoroughRes.failures.some((f) => f.reason !== 'unreachable') ||
-          thoroughRes.failures.length !== thoroughRes.errors.length;
-        if (!thoroughStructural) {
-          const empty = discoverCordWitness(brief, []);
-          if (empty.ok && discoverCordWitness(brief, blockers, [], empty.witness).ok) {
-            cordWitnessRecovered = true;
-            outcome = fillErrors.length > 0 ? 'confirmed_failure' : 'recovered';
-          } else {
-            outcome = 'inconclusive';
-          }
-        } else {
-          outcome = 'confirmed_failure';
-        }
-      }
-    }
-  }
-
-  const effectiveReach = thoroughRes ?? sampledRes;
+  if (fillErrors.length) outcome = 'confirmed_failure';
+  else if (sampledRes.valid) outcome = 'pass';
+  else if (effectiveReach.valid || cordWitnessRecovered) outcome = 'recovered';
+  else outcome = onlyRouteMisses(effectiveReach) ? 'inconclusive' : 'confirmed_failure';
   const routeItems = routeMetricsFrom(effectiveReach);
   const totalRouteLength = Number(routeItems.reduce((s, r) => s + r.routeLength, 0).toFixed(2));
   const totalDirectDistance = Number(routeItems.reduce((s, r) => s + r.directDistance, 0).toFixed(2));
@@ -185,9 +162,7 @@ export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): 
     stands = [];
   }
   const totalStands = stands.reduce((s, p) => s + p.points.length, 0);
-  const failedPortals = effectiveReach.valid && !cordWitnessRecovered
-    ? []
-    : (cordWitnessRecovered ? [] : effectiveReach.failures.map((f) => f.portal));
+  const failedPortals = cordWitnessRecovered ? [] : effectiveReach.failures.map(f => f.portal);
 
   // Loot reachability from first available portal stand (contestant clearance)
   const accessMask = createAccessMask(brief);
@@ -201,7 +176,6 @@ export function diagnoseWorkshopRegion(brief: RegionBrief, built: BuiltRegion): 
   const lootReachable = lootSites.filter((s) => s.reachable).length;
 
   const ownership = measureOwnership(brief, built);
-  const attestation = (built as unknown as Record<string, unknown>).attestation ?? null;
   const valid = outcome === 'pass' || outcome === 'recovered';
 
   return {
@@ -292,7 +266,8 @@ export function inspectBuiltCase(
       outcome: diagnostics.outcome,
       sampledValid: diagnostics.sampled.valid,
       thoroughValid: diagnostics.thorough?.valid,
-      recoveredByThorough: diagnostics.outcome === 'recovered',
+      recoveredByThorough: diagnostics.outcome === 'recovered' && diagnostics.thorough?.valid === true,
+      cordWitnessRecovered: diagnostics.cordWitnessRecovered ?? false,
       route: picked,
       sampledFailures: diagnostics.sampled.failures,
       thoroughFailures: diagnostics.thorough?.failures ?? [],

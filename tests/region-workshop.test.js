@@ -133,6 +133,13 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
   assert.equal(inconcDiag.sampled.valid, false);
   assert.equal(inconcDiag.thorough?.valid, false);
 
+  // The same seal violates fill when its column is reserved. The route miss remains inconclusive.
+  const restricted = { ...brief, fillCells: brief.cells.filter(cell => cell.x !== 5) };
+  const conflict = diagnoseWorkshopRegion(restricted, { ...sealedBuilt, brief: restricted });
+  assert.ok(conflict.fillErrors.length);
+  assert.deepEqual(conflict.thorough?.failures, inconcDiag.thorough.failures);
+  assert.equal(conflict.outcome, 'confirmed_failure');
+
   // 4. Obstructed portal stand -> confirmed_failure
   const obstructedBuilt = {
     version: 'region-2',
@@ -192,6 +199,7 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     const cold = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
     assert.equal(cold.reloaded, true);
     assert.equal(cold.summaries.length, 1);
+    assert.equal(cold.summaries[0].diagnosticHighlights.attestationPresent, true);
     const warm = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
     assert.equal(warm.reloaded, false);
     const oneShot = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217', oneShot: true });
