@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { generateMacro } from '../map/chain.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 
 // Macro alone states the recipe, so no region is built here. The core-site case reads seed 1's built
@@ -30,10 +30,10 @@ test('a room checks its map at the bodies its content states alone, and at the d
   assert.deepEqual([live.contestantBody, live.hunterBody], [30, 42]);
   const plain = { ...liveChain(), layout: { ...liveChain().layout, params: liveChainParams(content) } };
   assert.deepEqual(liveRecipeMismatch(plain, sized), ['contestantBody is absent; a room uses 30', 'hunterBody is absent; a room uses 42']);
-  // A region's live checks then use those bodies: combat radius the body, clearance the body plus the margin.
-  const metrics = microMetrics({ cellSize: 48, bodies: { contestant: 30, hunter: 42 } });
-  assert.deepEqual([metrics.body.contestant, metrics.body.hunter], [30, 42]);
-  assert.ok(metrics.clearance.contestant > 30 && metrics.clearance.hunter > 42);
+  // A region's live checks then use those bodies, sized exactly as the match sizes them.
+  const metrics = microMetrics({ cellSize: 48, bodies: { contestant: 30, hunter: 42 } }), match = contentSizes(sized);
+  assert.deepEqual(metrics.body, { contestant: match.contestant.hurt, hunter: match.gladiator.hurt });
+  assert.deepEqual(metrics.clearance, { contestant: match.contestant.clearance, hunter: match.gladiator.clearance });
   const odd = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { ...geometry, contestant: { ...geometry.contestant, legacy: { hurtRadius: 13 } } } } };
   assert.throws(() => liveChainParams(odd), /keeps legacy sizes other than the default content's for the contestant/);
 });

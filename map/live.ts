@@ -149,9 +149,10 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   const exits = sites.filter(site => site.kind === 'exit');
   if (spawns.length !== content.roster.contestants.length || hunters.length !== content.roster.gladiators.length || exits.length !== LIVE_EXIT_COUNT)
     throw new Error(`Live map needs ${content.roster.contestants.length} spawns, ${content.roster.gladiators.length} hunter spawns and ${LIVE_EXIT_COUNT} exits; got ${spawns.length}, ${hunters.length}, ${exits.length}.`);
-  // Each start and exit holds the body that uses it: an exit is checked at the hunter's, the larger.
-  const sizes = contentSizes(content);
-  for (const [label, points, radius] of [['spawn', spawns, sizes.contestant.hurt], ['hunter spawn', hunters, sizes.gladiator.hurt], ['exit', exits, sizes.gladiator.hurt]] as const)
+  // Each start holds the body that uses it. Either role may reach an exit, and content sizes the roles independently,
+  // so an exit holds the larger body.
+  const sizes = contentSizes(content), larger = Math.max(sizes.contestant.hurt, sizes.gladiator.hurt);
+  for (const [label, points, radius] of [['spawn', spawns, sizes.contestant.hurt], ['hunter spawn', hunters, sizes.gladiator.hurt], ['exit', exits, larger]] as const)
     for (const point of points) if (!canOccupy(map, point.x, point.y, radius)) throw new Error(`Live ${label} is obstructed at ${point.x},${point.y}.`);
   map.spawns = spawns; map.hunterSpawns = hunters;
   map.entry = { ...spawns[0]! }; map.exits = exits.map(({ x, y }) => ({ x, y }));
