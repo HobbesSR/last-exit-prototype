@@ -4,12 +4,12 @@ import { generateLiveMap, liveChainParams, liveMapFromBuilt, liveRecipeMismatch,
 import { generate, generateMacro } from '../../map/chain.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
+import { DEPOT_WAREHOUSE_APPEARANCE } from '../../map/micro/building/presets.ts';
 import { builtMapFrame } from '../../map/micro/adapter.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { canOccupy, moveBody } from '../../shared/movement.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 import { itemCatalogue } from '../../shared/simulation/item-catalogue.ts';
-import { DEPOT_WAREHOUSE_APPEARANCE } from '../../map/micro/strategies/depot.ts';
 import { resolveBuildingAppearance } from '../../public/appearance.js';
 import { createGame, disposePhysics, stateOf, step } from '../../shared/simulation.ts';
 

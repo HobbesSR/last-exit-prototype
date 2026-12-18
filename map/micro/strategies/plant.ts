@@ -12,9 +12,10 @@ import {
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
 import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';
-import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
+import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
+import { PLANT_SHED_APPEARANCE } from '../building/presets.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -36,31 +37,6 @@ const JOINED = 0.7;
 const SEAT = 0.5;
 /** The shed's size in slots: two by one, one by two, or two by two. */
 const SHEDS: ReadonlyArray<readonly [number, number]> = [[2, 1], [1, 2], [2, 2]];
-
-/**
- * Authored minimal appearance descriptors for plant industrial sheds and machinery (11.1 §5.5, 41.2 Step 5).
- */
-export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'metal',
-  roofPaint: 'slateShadow',
-  roofRim: 'sodiumAmber',
-  interiorTrim: 'oxidizedMetal',
-  roofSign: {
-    color: 'oxidizedMetal',
-    backing: 'structuralVoid',
-    stripe: 'sodiumAmber',
-    dx: 28,
-    dy: 16,
-    w: 90,
-    h: 22,
-  },
-  neglect: {
-    roofDrainStain: { dx: 80, dy: 30, w: 40, h: 26 },
-    floorStain: { dx: 60, dy: 50, w: 44, h: 28 },
-    scorchMark: { dx: 40, dy: 60, w: 46, h: 30 },
-  },
-});
 
 /** Per-cell draw channels, so no choice shifts another. */
 const CHANNEL = { phaseX: 1, phaseY: 2, machine: 3, width: 4, height: 5, jitterX: 6, jitterY: 7, chamfer: 8,

@@ -7,6 +7,7 @@ import type { BuildingRealization } from '../building/realize.ts';
 import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Cell } from '../../kernel/cell.ts';
 import type { Placeable, PlacedElement } from './placeable.ts';
+import { GAS_STATION_APPEARANCE, COLLAPSED_PARKING_APPEARANCE, RUINED_RESTAURANT_APPEARANCE } from '../building/presets.ts';
 
 /*
  * `landmark-site`: a block-scale landmark built as a building design, allocated and realized
@@ -24,49 +25,6 @@ const BODY = 2;
 
 export const LANDMARK_KINDS = ['gas-station', 'collapsed-parking', 'ruined-restaurant'] as const;
 export type LandmarkKind = (typeof LANDMARK_KINDS)[number];
-
-export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'motelTurquoise',
-  roofRim: 'electricTurquoise',
-  interiorTrim: 'motelTurquoise',
-  roofSign: { color: 'electricTurquoise', backing: 'structuralVoid', stripe: 'sodiumAmber', dx: 16, dy: 14, w: 176, h: 22 },
-  neglect: {
-    fadedPanel: { dx: 20, dy: 60, w: 120, h: 44 },
-    roofDrainStain: { dx: 120, dy: 40, w: 52, h: 32 },
-    floorStain: { dx: 100, dy: 120, w: 72, h: 44 },
-  },
-});
-
-export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'concrete',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'coolConcrete',
-  roofRim: 'structuralVoid',
-  interiorTrim: 'coolConcrete',
-  roofSign: { color: 'oldAdvertBlue', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 24, dy: 18, w: 152, h: 22 },
-  neglect: {
-    scorchMark: { dx: 220, dy: 120, w: 96, h: 64 },
-    floorStain: { dx: 160, dy: 200, w: 80, h: 52 },
-    roofDrainStain: { dx: 90, dy: 50, w: 48, h: 30 },
-  },
-});
-
-export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'warmMasonry',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'oldSignRed',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'oldSignRed',
-  roofSign: { color: 'oldSignRed', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 24, dy: 18, w: 168, h: 26 },
-  neglect: {
-    fadedPanel: { dx: 28, dy: 70, w: 104, h: 48 },
-    roofDrainStain: { dx: 220, dy: 46, w: 56, h: 34 },
-    floorStain: { dx: 120, dy: 150, w: 80, h: 52 },
-    scorchMark: { dx: 100, dy: 190, w: 96, h: 64 },
-  },
-});
 
 const APPEARANCE: Readonly<Record<LandmarkKind, BuildingAppearance>> = Object.freeze({
   'gas-station': GAS_STATION_APPEARANCE,

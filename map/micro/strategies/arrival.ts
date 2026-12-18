@@ -6,78 +6,7 @@ import {
   builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount, starterToolRoom,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-
-/**
- * Authored minimal appearance descriptors for `arrival` civic transit plazas (11.1 §5.2, §5.5, 54).
- * Contrasts civic commuter infrastructure (`storefrontTeal`, `oldAdvertBlue`, `slatePaving`, `dirtyCream`)
- * against imposed competition equipment.
- */
-export const ARRIVAL_PLAZA_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'storefrontTeal',
-  roofRim: 'dirtyCream',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'storefrontTeal',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 18,
-    dy: 12,
-    w: 72,
-    h: 18,
-  },
-});
-
-export const ARRIVAL_PLAZA_WEATHERED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'slatePaving',
-  wallMaterial: 'dustyStucco',
-  roofPaint: 'oldAdvertBlue',
-  roofRim: 'awningsYellow',
-  interiorTrim: 'storefrontTeal',
-  roofSign: {
-    color: 'awningsYellow',
-    backing: 'structuralVoid',
-    stripe: 'storefrontTeal',
-    dx: 18,
-    dy: 12,
-    w: 68,
-    h: 18,
-  },
-  neglect: {
-    fadedPanel: { dx: 20, dy: 30, w: 46, h: 22 },
-    roofDrainStain: { dx: 74, dy: 24, w: 28, h: 18 },
-  },
-});
-
-export const ARRIVAL_PLAZA_DAMAGED: BuildingAppearance = Object.freeze<BuildingAppearance>({
-  floorMaterial: 'coolConcrete',
-  wallMaterial: 'coolConcrete',
-  roofPaint: 'dirtyCream',
-  roofRim: 'weatheredCoral',
-  interiorTrim: 'weatheredCoral',
-  roofSign: {
-    color: 'weatheredCoral',
-    backing: 'structuralVoid',
-    stripe: 'dirtyCream',
-    dx: 18,
-    dy: 12,
-    w: 64,
-    h: 18,
-  },
-  neglect: {
-    fadedPanel: { dx: 18, dy: 28, w: 42, h: 20 },
-    roofDrainStain: { dx: 70, dy: 22, w: 26, h: 18 },
-    floorStain: { dx: 48, dy: 40, w: 32, h: 22 },
-    scorchMark: { dx: 36, dy: 44, w: 44, h: 28 },
-  },
-});
-
-export const ARRIVAL_PLAZA_PRESETS: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance] = Object.freeze([
-  ARRIVAL_PLAZA_INTACT,
-  ARRIVAL_PLAZA_WEATHERED,
-  ARRIVAL_PLAZA_DAMAGED,
-]);
+import { ARRIVAL_PLAZA_PRESETS } from '../building/presets.ts';
 
 export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'storefrontTeal',
