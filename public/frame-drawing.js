@@ -1,4 +1,5 @@
 import { TRUNK_LOOT_RADIUS, trunkSpill } from '/shared/map/trunk.ts';
+import { canOccupy } from '/shared/movement.ts';
 import { diskPenetration } from '/shared/shape-queries.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { defaultReach } from '/shared/simulation/content.ts';
@@ -149,8 +150,9 @@ export function staticUsePoints(containers = []) {
 }
 
 // Use only bodies the arena draws. A hidden blocker must not give itself away via the HUD.
-function blockedSpill(point, bodies, gates, view) {
+function blockedSpill(point, bodies, gates, view, map = null) {
   const { x, y } = trunkSpill(point);
+  if (map?.playableArea && !canOccupy(map, x, y, TRUNK_LOOT_RADIUS, true)) return true;
   for (const body of bodies.values()) {
     if (body.owner?.kind !== 'prop') continue;
     if (Math.hypot(body.x - x, body.y - y) > bodyRadius(body.shape) + TRUNK_LOOT_RADIUS) continue;
@@ -160,14 +162,14 @@ function blockedSpill(point, bodies, gates, view) {
     && diskPenetration(x, y, TRUNK_LOOT_RADIUS, shapeOf(gateShape(gate))));
 }
 
-export function nearbyTrunk(points, me, view, opened = [], bodies = [], gates = []) {
+export function nearbyTrunk(points, me, view, opened = [], bodies = [], gates = [], map = null) {
   if (me.role !== 'contestant' || me.status !== 'active') return;
   let nearest, reach = reachOf('container', me);
   for (const p of points) {
     const dx = me.x - p.x, dy = me.y - p.y;
     const distance = Math.hypot(dx, dy);
     if (distance >= reach || dx * p.normal.x + dy * p.normal.y < 0 || opened.includes(p.index) || !view.lit(p.x, p.y)) continue;
-    if (blockedSpill(p, bodies, gates, view)) continue;
+    if (blockedSpill(p, bodies, gates, view, map)) continue;
     nearest = p;
     reach = distance;
   }
@@ -181,13 +183,13 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
   const cells = (me.inventory ?? []).filter(item => item?.kind === 'cell');
   if (cells.some(cell => cell.charge >= 1) && mapExits(map).some((exit, index) =>
     state.exitSlots?.[index] > 0 && distance(exit) < reachOf('extraction', me) && view.lit(exit.x, exit.y))) return {};
-  if (cells.some(cell => cell.charge < (cell.capacity ?? cell.quality ?? 1)) && map.chargers?.some(charger =>
+  if (cells.some(cell => cell.charge < (cell.capacity ?? 1)) && map.chargers?.some(charger =>
     distance(charger) < reachOf('charge', me) && view.lit(charger.x, charger.y))) return {};
   const candidates = [];
   const nearbyCase = openableCase(bodies.values(), me);
   if (nearbyCase) candidates.push({ kind: 'case', distance: distance(nearbyCase) });
   const gates = state.gates ?? map.gates ?? [];
-  const trunk = nearbyTrunk(points, me, view, state.openedTrunks, bodies, gates);
+  const trunk = nearbyTrunk(points, me, view, state.openedTrunks, bodies, gates, map);
   if (trunk) candidates.push({ kind: 'trunk', distance: distance(trunk) });
   const pickup = pickupHint(items, itemBodies, me, view, manual, true);
   if (pickup) candidates.push({ kind: 'pickup', ...pickup });

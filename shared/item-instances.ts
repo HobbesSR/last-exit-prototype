@@ -1,6 +1,6 @@
 import type { Game, GroundItem, InventoryItem, ItemId, ItemLabel } from './types.ts';
 import { allocateInCore, ensureInCore, nextItemIdInCore } from './item-allocation-core.ts';
-import { throwableTuning, weaponVariant } from './simulation/item-catalogue.ts';
+import { itemCatalogue, throwableTuning, weaponVariant } from './simulation/item-catalogue.ts';
 import { TOOL_KINDS } from './enum-tables.ts';
 
 const validId = (id: unknown): id is ItemId => Number.isSafeInteger(id) && (id as number) > 0;
@@ -36,7 +36,9 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
   }
   if (item.kind === 'med') {
     const count = item.count ?? ('id' in item ? 1 : undefined);
-    return validCount(count) && ('id' in item || (count as number) <= 3);
+    const medkit = itemCatalogue(s.content).find(def => def.kind === 'consumable' && def.id === 'medkit');
+    const cap = medkit && medkit.kind === 'consumable' ? medkit.stackCapacity : 3;
+    return validCount(count) && ('id' in item || (count as number) <= cap);
   }
   // A bandage only lies on the ground (#1558), and only under content whose catalogue has it.
   if (item.kind === 'bandage') return 'id' in item && !!s.content.itemIds?.includes('bandage');

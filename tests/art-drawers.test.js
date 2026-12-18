@@ -940,6 +940,16 @@ test('trunk hints respect competing interaction distance and charging eligibilit
   assert.equal(select([{ ...prop, owner: { kind: 'item' } }]).kind, 'trunk');
   assert.equal(select([{ x: 20, y: 0, owner: { kind: 'container', opened: false } }]).kind, 'case');
   assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 0, capacity: 1 }] }).kind, undefined);
+  // Without explicit capacity, battery capacity defaults to 1 (never quality), matching Rust catalogue.rs.
+  assert.equal(select([], { ...me, inventory: [{ kind: 'cell', charge: 1, quality: 2 }] }).kind, 'trunk');
+  // Static geometry overlapping the spill at (11, 0) also blocks the trunk hint.
+  const { map: blockedMap } = arena({
+    cols: 4, rows: 4,
+    obstacles: [{ x: 96, y: 96, w: 20, h: 20, kind: 'wall' }],
+  });
+  const wallTrunk = staticUsePoints([{ kind: 'trunk', x: 135, y: 106, normal: { x: -1, y: 0 } }]);
+  const nearWallTrunk = { ...me, x: 106, y: 106 };
+  assert.equal(interactionHints([], wallTrunk, [], new Map(), nearWallTrunk, view, blockedMap, state, {}).kind, undefined);
 });
 
 test('the tracked base casts one shadow and its raised boom fades over the aisle', () => {
