@@ -213,18 +213,25 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
   });
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
-  const loot = placeExplicitLoot(brief, elements, [
-    ...(roofed
-      ? [
-          { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove', 'cover'] as const, count: 1 },
-          ...(brief.cells.length >= 600
-            ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 600, 1, 2) }]
-            : []),
-        ]
-      : [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 450, 1, 3) }]),
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-  ]);
+  const lootRules = brief.parameters?.lootRules === true;
+  const loot = placeExplicitLoot(brief, elements, lootRules
+    ? [
+        // #1826 / #1831 interim hall trim: reduced, low-tier consumables and ammo only (no weapons, tools or batteries).
+        { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 420, 1, 2) },
+        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+      ]
+    : [
+        ...(roofed
+          ? [
+              { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove', 'cover'] as const, count: 1 },
+              ...(brief.cells.length >= 600
+                ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 600, 1, 2) }]
+                : []),
+            ]
+          : [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 450, 1, 3) }]),
+        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
+        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+      ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
       ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),

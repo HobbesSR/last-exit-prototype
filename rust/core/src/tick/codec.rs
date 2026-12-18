@@ -43,7 +43,7 @@
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
-//! | Container | [`CONTAINER_MIN_STRIDE`] 10 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2, Trunk 3 followed by marker, normal and common flag), opened, 5 tier weights, key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; trunks have no dynamic body |
+//! | Container | [`CONTAINER_MIN_STRIDE`] 11 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2, Trunk 3 followed by marker, normal and common flag), opened, 6 tier weights (tiers 0–5), key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; trunks have no dynamic body |
 //! | Barrel | [`BARREL_STRIDE`] 6 | prop id, fuse option (2), igniter entity option (3); its position is its `BodyId::Prop` body's |
 //! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
 //! | Blood | [`BLOOD_STRIDE`] 9 | id, from, at, thrown, landed, until, radius (`blood.rs`) |
@@ -148,7 +148,7 @@ pub const GATE_STRIDE: usize = 8;
 pub const TRAP_STRIDE: usize = 10;
 pub const STATION_STRIDE: usize = 4;
 /// A container row's fixed words: id, kind, opened, weights (5), the key's length and the label count.
-pub const CONTAINER_MIN_STRIDE: usize = 10;
+pub const CONTAINER_MIN_STRIDE: usize = 11;
 /// An exit row: position, slots.
 pub const EXTRACTION_WORDS: usize = 3;
 pub const POSE_STRIDE: usize = 9;
@@ -1135,7 +1135,7 @@ fn get_container(r: &mut Reader) -> Result<(ContainerId, Container)> {
         return r.fail("unknown tag");
     };
     let opened = r.bool()?;
-    let mut weights = [0.0; 5];
+    let mut weights = [0.0; 6];
     for weight in &mut weights {
         *weight = r.finite()?;
         if *weight < 0.0 {
@@ -2607,7 +2607,7 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
     for _ in 0..count {
         let id = get_text(r)?;
         let tier = r.u8()?;
-        if id.is_empty() || !(1..=5).contains(&tier) {
+        if id.is_empty() || tier > 5 {
             return r.fail("invalid item catalogue ID or tier");
         }
         let count = r.count(1)?;
@@ -2706,12 +2706,12 @@ fn get_catalogue(r: &mut Reader) -> Result<ItemCatalogue> {
     Ok(catalogue)
 }
 
-/// The words `loot_draw` reads: the seed's low word, the five tier weights, a section of label texts, the key text and
+/// The words `loot_draw` reads: the seed's low word, the six tier weights (tiers 0–5), a section of label texts, the key text and
 /// the catalogue (`put_catalogue`). A parity check of `loot::draw_loot` against `drawLoot` only.
 pub fn put_loot_draw(
     w: &mut Vec<f64>,
     seed: u32,
-    weights: [f64; 5],
+    weights: [f64; 6],
     labels: &[String],
     key: &str,
     catalogue: &ItemCatalogue,
@@ -2732,7 +2732,7 @@ pub fn loot_draw(words: &[f64]) -> f64 {
     let read = || -> Result<f64> {
         let mut r = Reader::new(words);
         let seed = r.u32()?;
-        let mut weights = [0.0; 5];
+        let mut weights = [0.0; 6];
         for weight in &mut weights {
             *weight = r.finite()?;
         }

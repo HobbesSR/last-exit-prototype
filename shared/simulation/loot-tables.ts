@@ -1,20 +1,23 @@
-import { itemRoll, qualityFromWeights, spatialMix, virtualZone } from '../loot-tiers.ts';
+import { itemRoll, spatialMix, tierFromWeights, virtualZone } from '../loot-tiers.ts';
 import type { GameMap, Vec2 } from '../types.ts';
 import type { ItemDefinition } from './item-catalogue.ts';
 
-export type TierWeights = readonly [number, number, number, number, number];
+/** Weights for item tiers 0–5 (index 0 is common tier 0, 17.8). */
+export type TierWeights = readonly [number, number, number, number, number, number];
 type TierTable = readonly [TierWeights, TierWeights, TierWeights, TierWeights, TierWeights];
 
-const starterWeights = [1, 0, 0, 0, 0] as const;
+const commonWeights = [1, 0, 0, 0, 0, 0] as const;
+const starterWeights = [0, 1, 0, 0, 0, 0] as const;
 
-/** Rows follow spatial mixes 1–5. Columns give weights for item tiers 1–5. */
+/** Rows follow spatial mixes 1–5. Columns give weights for item tiers 0–5. */
 export const LOOT_TIER_TABLES = {
+  common: [commonWeights, commonWeights, commonWeights, commonWeights, commonWeights],
   general: [
-    [70, 25, 5, 0, 0],
-    [35, 45, 18, 2, 0],
-    [10, 30, 40, 18, 2],
-    [0, 10, 30, 45, 15],
-    [0, 0, 10, 40, 50],
+    [0, 70, 25, 5, 0, 0],
+    [0, 35, 45, 18, 2, 0],
+    [0, 10, 30, 40, 18, 2],
+    [0, 0, 10, 30, 45, 15],
+    [0, 0, 0, 10, 40, 50],
   ],
   starter: [starterWeights, starterWeights, starterWeights, starterWeights, starterWeights],
 } as const satisfies Record<string, TierTable>;
@@ -42,8 +45,9 @@ export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 &
 }
 
 /**
- * Draw one item for a site from its tier weights and labels, keyed by seed and site ID. The Rust core holds a
- * bit-equal copy for containers rolled when opened (`rust/core/src/tick/loot.rs`; 27's two-copies table).
+ * Draw one item for a site from its 6-slot tier weights (tiers 0–5) and labels, keyed by seed and site ID.
+ * The Rust core holds a bit-equal copy for containers rolled when opened (`rust/core/src/tick/loot.rs`; 27's
+ * two-copies table). Explicit `undefined` marks an empty draw so tier 0 stays distinct from absence (#1826).
  */
 export function drawLoot(
   catalogue: readonly ItemDefinition[], seed: number, id: string, weights: readonly number[], siteLabels: readonly string[],
@@ -58,16 +62,20 @@ export function drawLoot(
     else pools.set(item.tier, [item]);
   }
 
-  const availableWeights = weights.map((weight, index) => pools.has(index + 1) ? weight : 0);
-  let tier = 0;
+  const availableWeights = weights.map((weight, tier) => pools.has(tier) ? weight : 0);
+  let tier: number | undefined;
   if (availableWeights.some(weight => weight > 0)) {
-    tier = qualityFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
+    tier = tierFromWeights(availableWeights, itemRoll(seed, JSON.stringify([site.id, 'tier'])));
   } else {
-    // Fall back below the row's tier range when the matching catalogue is sparse.
-    const firstWeightedIndex = weights.findIndex(weight => weight > 0);
-    tier = weights.findLastIndex((_, index) => index < firstWeightedIndex && pools.has(index + 1)) + 1;
+    // Fall back below the row's lowest weighted tier when the matching catalogue is sparse (including to tier 0;
+    // a tier-0-only row can never fall up to tier 1).
+    const firstWeightedTier = weights.findIndex(weight => weight > 0);
+    if (firstWeightedTier > 0) {
+      const fallback = weights.findLastIndex((_, index) => index < firstWeightedTier && pools.has(index));
+      if (fallback >= 0) tier = fallback;
+    }
   }
-  if (tier === 0) return undefined;
+  if (tier === undefined) return undefined;
   const pool = pools.get(tier)!;
   const itemIndex = Math.floor(itemRoll(seed, JSON.stringify([site.id, 'item'])) * pool.length);
   return pool[itemIndex];

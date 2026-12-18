@@ -43,6 +43,16 @@ export function qualityFromWeights(weights: readonly number[], u: number): numbe
   return weights.findLastIndex(w => w > 0) + 1;
 }
 
+/** Tier 0..5 drawn from one 6-slot weight row by `u` in [0, 1), or undefined when no weight is positive. */
+export function tierFromWeights(weights: readonly number[], u: number): number | undefined {
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  if (!(total > 0)) return undefined;
+  let at = u * total;
+  for (const [i, w] of weights.entries()) { if (at < w) return i; at -= w; }
+  const last = weights.findLastIndex(w => w > 0);
+  return last >= 0 ? last : undefined;
+}
+
 /**
  * A uniform [0, 1) value from the match seed and an item's id: FNV-1a then a murmur finalizer.
  * Keyed by id rather than drawn from the match RNG, so quality consumes no match RNG and an item's

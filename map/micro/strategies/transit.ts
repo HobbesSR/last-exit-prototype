@@ -148,9 +148,18 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   });
   const { elements } = cover;
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
+  const lootRules = brief.parameters?.lootRules === true;
   const loot = brief.cells.length >= 36
-    ? placeExplicitLoot(brief, elements, [{ id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
-      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] }], { coreElements, avoid: standingRoom(sites) })
+    ? placeExplicitLoot(brief, elements, lootRules
+        ? [
+            // #1826 / 17.8: prefer weapons inside buildings; open transit carries low-tier consumables and loose ammo.
+            { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 2) },
+            { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+          ]
+        : [
+            { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
+            { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+          ], { coreElements, avoid: standingRoom(sites) })
     : [];
 
   return attestPortalConnectivity(

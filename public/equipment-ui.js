@@ -1,7 +1,7 @@
 import { SHIPPED_PRESENTATION, UNAVAILABLE } from '/ui.js';
 import { canonicalAmmoFamily, canonicalWeaponType } from '/shared/equipment.ts';
 import { ART_ASSETS, pickupBinding } from './art-catalog.js';
-import { weaponTier } from './weapon-tiers.js';
+import { itemTier } from './weapon-tiers.js';
 
 const toolNames = {
   'shield-projector': 'Shield projector',
@@ -36,6 +36,6 @@ export function slotPresentation(item, presentation = SHIPPED_PRESENTATION) {
     ammoFamily: item.kind === 'ammo' ? canonicalAmmoFamily(item.family ?? '') : undefined,
   });
   const glyph = `<img class="slot-art" alt="" draggable="false" src="${ART_ASSETS[binding.asset].svg}">`;
-  const tier = weaponTier(item);
+  const tier = itemTier(item);
   return { name, glyph, count, tier, capacity, key: `${kind}:${count}:${name}:${tier?.tier ?? ''}:${capacity ?? ''}` };
 }

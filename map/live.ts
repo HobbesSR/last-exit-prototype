@@ -66,19 +66,32 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
   });
 }
 
+const LOOT_RULES_TYPES = ['hall', 'hut', 'checkpoint', 'plant', 'ruins', 'compound', 'depot', 'rubble', 'transit', 'block'] as const;
+
 export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   searchableTrunks = false,
+  lootRules = false,
 ): GameMap {
   const params = liveChainParams(content, size);
-  const library = searchableTrunks ? structuredClone(bundledLibrary(params)) : undefined;
-  const yard = library?.cellClasses.junkyard;
-  if (yard) yard.params = { ...yard.params, searchableTrunks: true };
+  const library = searchableTrunks || lootRules ? structuredClone(bundledLibrary(params)) : undefined;
+  if (searchableTrunks) {
+    const yard = library?.cellClasses.junkyard;
+    if (yard) yard.params = { ...yard.params, searchableTrunks: true };
+  }
+  if (lootRules && library) {
+    for (const cls of Object.values(library.cellClasses)) {
+      if ((LOOT_RULES_TYPES as readonly string[]).includes(cls.regionType)) {
+        cls.params = { ...cls.params, lootRules: true };
+      }
+    }
+  }
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
-  if (searchableTrunks) map.generator = LIVE_MAP_VERSION + '-trunks';
+  const suffix = `${searchableTrunks ? '-trunks' : ''}${lootRules ? '-loot-rules' : ''}`;
+  if (suffix) map.generator = LIVE_MAP_VERSION + suffix;
   return map;
 }
 
@@ -177,10 +190,11 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
-  // Ground tier 0 is a placement rule (#1826). Keep the starter draw's catalogue
-  // tiers intact and derive the connector label from that same rule.
+  const hasTierZero = catalogue.some(item => item.tier === 0);
+  // Under content-common-tier-1 (#1826), common eligibility and ground tier come directly from catalogue tier 0.
+  // Under legacy content-20 (no tier-0 catalogue entries), retain the placement-time override so default maps stay fixed.
   const groundTier = (item: typeof catalogue[number], connector: boolean) =>
-    item.id === 'bandage' || (connector && item.kind === 'ammo') ? 0 : item.tier;
+    hasTierZero ? item.tier : (item.id === 'bandage' || (connector && item.kind === 'ammo') ? 0 : item.tier);
   const groundCatalogue = catalogue.map(item => groundTier(item, true) === 0
     ? { ...item, labels: [...item.labels, 'common'] } : item);
   const hasTool = catalogue.some(item => item.kind === 'tool');
@@ -201,7 +215,8 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
-    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+    const effectiveTable: LootTableName = hasTierZero && table === 'starter' && labels.includes('common') ? 'common' : table;
+    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table: effectiveTable, labels });
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'

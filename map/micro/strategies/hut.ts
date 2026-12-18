@@ -278,9 +278,11 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
   // One search per retained roof. Never spend the yard's area on another case.
+  // Under #1826 lootRules, keep huts generally low tier (starter) without higher-tier general escalation (#1969).
+  const lootRules = brief.parameters?.lootRules === true;
   const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
     id: 'supply',
-    table: rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
+    table: !lootRules && rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
     labels: ['consumable', 'weapon'],
     spots: ['structure-centre', 'alcove', 'cover'],
     accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w

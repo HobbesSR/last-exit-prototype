@@ -67,6 +67,10 @@ export const AMMO_ITEM_IDS = ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun'] a
 export const SHIPPED_ITEM_IDS = ['pistol', 'rifle', 'shotgun', 'cell', 'medkit'] as const;
 
 function validTier(tier: number): boolean {
+  return Number.isInteger(tier) && tier >= 0 && tier <= 5;
+}
+
+function validWeaponTier(tier: number): boolean {
   return Number.isInteger(tier) && tier >= 1 && tier <= 5;
 }
 
@@ -75,7 +79,7 @@ export function expandWeaponTemplate(base: WeaponDefinition, tiers: readonly { t
   if (base.tier !== 1 || base.id !== base.weaponType) throw new RangeError('Weapon templates require a canonical tier-1 base');
   const seen = new Set<number>();
   return tiers.map(({ tier, spec }) => {
-    if (!validTier(tier)) throw new RangeError(`Invalid weapon template tier: ${tier}`);
+    if (!validWeaponTier(tier)) throw new RangeError(`Invalid weapon template tier: ${tier}`);
     if (seen.has(tier)) throw new RangeError(`Duplicate weapon template tier: ${tier}`);
     seen.add(tier);
     const tuning = { ...base.spec, ...spec };
@@ -149,9 +153,12 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
     const tier = content.itemTiers?.[id];
     const item = tier === undefined ? authored : { ...authored, tier };
     if (!validTier(item.tier)) {
-      throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 1 to 5.`);
+      throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 0 to 5.`);
     }
     if (item.kind === 'weapon') {
+      if (!validWeaponTier(item.tier)) {
+        throw new RangeError(`Weapon ${id} has invalid tier ${item.tier}. Expected an integer from 1 to 5.`);
+      }
       if (item.tier === 1 ? id !== item.weaponType : !selectedIds.has(item.weaponType)) {
         throw new RangeError(`Weapon ${id} requires the canonical tier-1 definition ${item.weaponType}`);
       }

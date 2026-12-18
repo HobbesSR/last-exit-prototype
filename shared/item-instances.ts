@@ -4,7 +4,7 @@ import { itemCatalogue, throwableTuning, weaponVariant } from './simulation/item
 import { TOOL_KINDS } from './enum-tables.ts';
 
 const validId = (id: unknown): id is ItemId => Number.isSafeInteger(id) && (id as number) > 0;
-const validQuality = (quality: unknown): boolean => quality === undefined || Number.isInteger(quality) && (quality as number) >= 1 && (quality as number) <= 5;
+const validQuality = (quality: unknown): boolean => quality === undefined || Number.isInteger(quality) && (quality as number) >= 0 && (quality as number) <= 5;
 const validCount = (count: unknown): boolean => Number.isSafeInteger(count) && (count as number) > 0;
 
 export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): boolean {

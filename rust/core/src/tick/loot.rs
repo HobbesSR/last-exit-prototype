@@ -22,25 +22,29 @@ pub fn item_roll(seed: u32, key: &str) -> f64 {
     f64::from(h) / 4_294_967_296.0
 }
 
-/// Quality 1..5 drawn from one mix's weights by `u` (`qualityFromWeights`); 0 when no weight is positive.
-fn quality_from_weights(weights: &[f64; 5], u: f64) -> usize {
+/// Tier 0..=5 drawn from one 6-slot weight row by `u` (`tierFromWeights`); `None` when no weight is positive.
+fn tier_from_weights(weights: &[f64; 6], u: f64) -> Option<u8> {
     let total = weights.iter().fold(0.0, |sum, w| sum + w);
+    if total <= 0.0 || !total.is_finite() {
+        return None;
+    }
     let mut at = u * total;
     for (i, &w) in weights.iter().enumerate() {
         if at < w {
-            return i + 1;
+            return Some(i as u8);
         }
         at -= w;
     }
-    weights.iter().rposition(|&w| w > 0.0).map_or(0, |i| i + 1)
+    weights.iter().rposition(|&w| w > 0.0).map(|i| i as u8)
 }
 
 /// The definition a site draws, keyed by seed and its stable ID (`drawLoot`). `None` when no tier is available.
+/// Explicit `Option<u8>` keeps tier 0 distinct from an empty draw (#1826).
 pub fn draw_loot<'a>(
     catalogue: &'a ItemCatalogue,
     seed: u32,
     key: &str,
-    weights: &[f64; 5],
+    weights: &[f64; 6],
     labels: &[String],
 ) -> Option<(&'a str, &'a ItemDefinition)> {
     let mut pools = BTreeMap::<u8, Vec<(&str, &ItemDefinition)>>::new();
@@ -49,36 +53,44 @@ pub fn draw_loot<'a>(
             pools.entry(item.tier).or_default().push((id, item));
         }
     }
-    let has_pool = |index: usize| pools.contains_key(&(index as u8 + 1));
-    let available: [f64; 5] = std::array::from_fn(|i| if has_pool(i) { weights[i] } else { 0.0 });
+    let has_pool = |index: usize| pools.contains_key(&(index as u8));
+    let available: [f64; 6] = std::array::from_fn(|i| if has_pool(i) { weights[i] } else { 0.0 });
     let tier = if available.iter().any(|&w| w > 0.0) {
-        quality_from_weights(
+        tier_from_weights(
             &available,
             item_roll(seed, &format!("[\"{key}\",\"tier\"]")),
-        )
+        )?
     } else {
-        // Fall back below the row's tier range when the matching catalogue is sparse.
+        // Fall back below the row's lowest weighted tier when the matching catalogue is sparse (including to tier 0;
+        // a tier-0-only row can never fall up to tier 1).
         let first = weights.iter().position(|&w| w > 0.0)?;
-        (0..first).rev().find(|&i| has_pool(i))? + 1
+        (0..first).rev().find(|&i| has_pool(i))? as u8
     };
-    let pool = pools.get(&(tier as u8))?;
+    let pool = pools.get(&tier)?;
     let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
     pool.get((roll * pool.len() as f64).floor() as usize)
         .copied()
 }
 
-/// Tier zero is a placement rule (#1826). Filter before drawing, without changing
-/// the match catalogue or admitting a higher tier through sparse-table fallback.
+/// Draw a common-tier item for a trunk (#1826). When the match catalogue assigns tier 0 directly
+/// (`content-common-tier-1`), derive eligibility from `item.tier == 0`; otherwise retain the legacy
+/// placement filter for `content-20` (bandages and ammunition).
 pub(super) fn draw_common<'a>(
     catalogue: &'a ItemCatalogue,
     seed: u32,
     key: &str,
     labels: &[String],
 ) -> Option<(&'a str, &'a ItemDefinition)> {
+    let has_tier_zero = catalogue.iter().any(|(_, item)| item.tier == 0);
     let pool: Vec<_> = catalogue
         .iter()
         .filter(|(id, item)| {
-            (*id == "bandage" || matches!(item.tuning, ItemTuning::Ammo { .. }))
+            let eligible = if has_tier_zero {
+                item.tier == 0
+            } else {
+                *id == "bandage" || matches!(item.tuning, ItemTuning::Ammo { .. })
+            };
+            eligible
                 && (labels.is_empty() || item.labels.iter().any(|label| labels.contains(label)))
         })
         .collect();
@@ -301,8 +313,18 @@ mod tests {
 
     #[test]
     fn quality_walks_the_weights_and_falls_back_to_the_last_positive() {
-        assert_eq!(quality_from_weights(&[1.0, 0.0, 3.0, 0.0, 0.0], 0.1), 1);
-        assert_eq!(quality_from_weights(&[1.0, 0.0, 3.0, 0.0, 0.0], 0.5), 3);
-        assert_eq!(quality_from_weights(&[0.0; 5], 0.5), 0);
+        assert_eq!(
+            tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.1),
+            Some(1)
+        );
+        assert_eq!(
+            tier_from_weights(&[0.0, 1.0, 0.0, 3.0, 0.0, 0.0], 0.5),
+            Some(3)
+        );
+        assert_eq!(
+            tier_from_weights(&[1.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.5),
+            Some(0)
+        );
+        assert_eq!(tier_from_weights(&[0.0; 6], 0.5), None);
     }
 }

@@ -81,8 +81,10 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
   if (!plan.lots.length) return buildOpen(brief);
+  const lootRules = brief.parameters?.lootRules === true;
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
-    { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
+    { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) =>
+      build(lootRules ? { ...child, parameters: { ...child.parameters, lootRules: true } } : child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };
   const result = flattenDelegationPartition(dispatchDelegationPartition(brief, [...plan.lots, plan.alleys], registry, observe ? { observe } : {}));
   return attestPortalConnectivity({ ...result, brief: structuredClone(brief) });
