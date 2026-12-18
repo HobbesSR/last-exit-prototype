@@ -2,7 +2,8 @@
   <!-- Original pistol silhouette shared by ground and inventory. -->
   <rect id="footprint" x="-12" y="-12" width="24" height="24" fill="none"/>
   <g transform="rotate(-30)">
-    <path id="rim" data-role="pickup.gun.body" data-stroke-role="pickup.outline" stroke="#192a37" stroke-width="1.2" stroke-linejoin="round" d="M-7 -4 H6 Q7 -4 7 -3 V0 H1 L0 2 L2 8 H-3 L-5 1 H-7 Z" fill="#c5c3a7"/>
+    <path id="rim" data-stroke-role="pickup.outline" stroke="#192a37" stroke-width="1.2" stroke-linejoin="round" d="M-7 -4 H6 Q7 -4 7 -3 V0 H1 L0 2 L2 8 H-3 L-5 1 H-7 Z" fill="none"/>
+    <path id="body" data-role="pickup.gun.body" d="M-7 -4 H6 Q7 -4 7 -3 V0 H1 L0 2 L2 8 H-3 L-5 1 H-7 Z" fill="#c5c3a7"/>
     <path id="slide" data-role="pickup.gun.dark" d="M-6 -3 H6 V-1 H-6 Z" fill="#596c69"/>
     <path id="grip" data-role="pickup.gun.dark" d="M-3 2 H-1 L1 7 H-2 Z" fill="#596c69"/>
     <path id="barrel" data-role="pickup.gun.trim" d="M3 -3 H6 V-2 H3 Z" fill="#edf0dd"/>

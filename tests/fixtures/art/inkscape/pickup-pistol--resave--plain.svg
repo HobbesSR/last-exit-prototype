@@ -22,11 +22,15 @@
      id="g1">
     <path
        id="rim"
-       data-role="pickup.gun.body"
        data-stroke-role="pickup.outline"
        stroke="#192a37"
        stroke-width="1.2"
        stroke-linejoin="round"
+       d="M-7 -4 H6 Q7 -4 7 -3 V0 H1 L0 2 L2 8 H-3 L-5 1 H-7 Z"
+       fill="none" />
+    <path
+       id="body"
+       data-role="pickup.gun.body"
        d="M-7 -4 H6 Q7 -4 7 -3 V0 H1 L0 2 L2 8 H-3 L-5 1 H-7 Z"
        fill="#c5c3a7" />
     <path
