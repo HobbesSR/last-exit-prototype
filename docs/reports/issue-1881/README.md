@@ -1,4 +1,4 @@
-# Hedge run evidence
+# Hedge, pipe and fence run evidence
 
 The controlled scene adapts `tools/wall-render-capture.mjs` with two hedge
 outlines. Three 10-unit hedge colliders flank a 30-unit gap and turn a right
@@ -52,3 +52,31 @@ renamed the suffix `1.12-1515` to `play`, `0.5-1515` to `half` and `pan-1536`
 to `pan`; the five retained PNGs and both pan JSON files matched byte for byte
 on replay. For new runs, attach captures on Forgejo with `attach_files`
 ([33](../../33-maintenance.md#figures-and-reports)) instead of committing them.
+
+## Fence crossing · #2007
+
+Run the following from the repository root. Images and pan counts go to
+`test-results/1881-*`. The reference is the roof PR at 28355dbd.
+
+```powershell
+node tools/wall-render-capture.mjs turn-before 28355dbd --fence
+node tools/wall-render-capture.mjs turn --fence
+node tools/wall-render-capture.mjs turn-depot-before 28355dbd --depot
+node tools/wall-render-capture.mjs turn-depot --depot
+```
+
+The simulation takes southward input at x 2489 between two solid spans
+ending at 2441 and starting at 2537. The renderer samples ticks 1, 10 and
+18 at y 1465.625, 1546.625 and 1618.625 at 1.12×, 0.5× and 0.2×.
+The surrounding props and lighting are staged. Compare the rounded plain
+terminal posts with the circular depot posts at the opening. Follow the
+right rail to the 100-unit return at x 2697 to see the joint. Tick 1 is
+the launch frame, sampled after five units of travel. A second
+simulation pass checks the same three thresholds at x 2461, twenty
+units from the left span, and asserts that the actor holds that line.
+The captures show the centre pass.
+
+Each pair recorded the same base drawing count (517 plain, 521 depot),
+seven zoom-sensitive drawings and five shadows. The long wall control
+recorded 0, 4, 4 and 4 tile rasterisations across the pan and zero after
+each stop on all four runs.
