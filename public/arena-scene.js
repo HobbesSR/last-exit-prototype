@@ -10,8 +10,8 @@ import { noteFrame } from '/diagnostics.js';
 import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
-import { sampleSpatialLight, getCanonicalFields, actorBaseTint, resolveActorTint } from './appearance.js';
-import { resolveEventLights, drawEventLights } from './event-light.js';
+import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint } from './appearance.js';
+import { resolveEventLights, drawEventLights, eventLightAt, liftByEventLight } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
@@ -173,19 +173,27 @@ export function makeArenaScene(api) {
     makeActor(p, tier) {
       const size = p.role === 'gladiator' ? 65 : 43;
       const costume = actorCostume(p);
-      const sprite = this.add.image(0, 0, `actor-${costume}-cloth`, tier).setDisplaySize(size, size);
-      const identity = this.add.image(0, 0, `actor-${costume}-identity`).setDisplaySize(size, size);
+      const look = costume === 'contestant' ? contestantLook(p, api.map()?.seed) : null;
+      const layer = design => this.add.image(0, 0, `actor-${costume}-${design}`, tier).setDisplaySize(size, size);
+      const sprite = layer(look?.outfit.design ?? 'cloth');
+      const back = look ? layer(look.back.design) : null;
+      const identity = look ? layer(look.headwear.design)
+        : this.add.image(0, 0, `actor-${costume}-identity`).setDisplaySize(size, size);
       const visor = this.add.image(0, 0, `actor-${costume}-face`).setDisplaySize(size, size);
       const arms = p.role === 'gladiator' ? [-1, 1].map(side => ({ side,
         sleeve: this.add.image(0, 0, 'actor-sleeve', tier).setOrigin(7 / 24, .5).setDisplaySize(24, 16),
         forearm: this.add.image(0, 0, 'actor-forearm', tier).setOrigin(6 / 24, .5).setDisplaySize(24, 16),
       })) : [];
-      const baseTint = actorBaseTint(p, api.playerId(), api.kits?.());
-      identity.setTint(baseTint);
       const ring = this.add.graphics(), bar = this.add.graphics(), geometry = this.add.graphics().setVisible(false);
       const name = this.add.text(0, -35, p.id === api.playerId() && !api.replay() ? 'YOU' : p.name, { fontFamily: 'Arial', fontSize: LABEL_FONT_PX, fontStyle: 'bold', color: '#f8fce9', stroke: '#294a3e', strokeThickness: 8 }).setOrigin(0.5).setScale(this.nameScale);
-      const container = this.add.container(p.x, p.y, [ring, ...arms.flatMap(arm => [arm.sleeve, arm.forearm]), sprite, identity, visor, bar, name, geometry]); this.world.add(container); this.world.bringToTop(this.overheadLayer);
-      const actor = { sprite, identity, visor, arms, ring, bar, name, geometry, container, size, baseTint, costume, role: p.role, tier, lastX: p.x, lastY: p.y, stride: 0 }; this.actors.set(p.id, actor); return actor;
+      const layers = back ? [sprite, back] : [...arms.flatMap(arm => [arm.sleeve, arm.forearm]), sprite];
+      const container = this.add.container(p.x, p.y, [ring, ...layers, identity, visor, bar, name, geometry]);
+      this.world.add(container);
+      this.world.bringToTop(this.overheadLayer);
+      const actor = { sprite, back, look, identity, visor, arms, ring, bar, name, geometry, container,
+        size, costume, role: p.role, tier, lastX: p.x, lastY: p.y, stride: 0 };
+      this.actors.set(p.id, actor);
+      return actor;
     }
     /** The active player nearest a pointer, within a fixed screen distance of it, or null. */
     playerAt(pointer) {
@@ -312,7 +320,7 @@ export function makeArenaScene(api) {
       return roof;
     }
     /** Place, show and mark every player's sprite, making and destroying them as players come and go. */
-    drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts) {
+    drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts, eventLights) {
       this.actorRoles.clear();
       const directed = api.directed();
       const followedId = directed ? api.follow()?.id : null;
@@ -354,12 +362,17 @@ export function makeArenaScene(api) {
         if (tier !== actor.tier) {
           actor.tier = tier;
           actor.sprite.setFrame(tier);
+          if (actor.back) {
+            actor.back.setFrame(tier);
+            actor.identity.setFrame(tier);
+          }
           for (const arm of actor.arms) {
             arm.sleeve.setFrame(tier);
             arm.forearm.setFrame(tier);
           }
         }
         actor.sprite.setRotation(rot); actor.sprite.setAlpha(alpha);
+        actor.back?.setRotation(rot).setAlpha(alpha);
         actor.identity.setRotation(rot); actor.identity.setAlpha(alpha);
         actor.visor.setRotation(rot); actor.visor.setAlpha(alpha);
         const distance = Math.hypot(p.x - actor.lastX, p.y - actor.lastY);
@@ -377,17 +390,24 @@ export function makeArenaScene(api) {
           arm.forearm.setPosition(shoulderX + 9 * Math.cos(upper), shoulderY + 9 * Math.sin(upper))
             .setRotation(elbow).setFlipY(side > 0).setAlpha(alpha);
         }
-        const baseTint = actorBaseTint(p, api.playerId(), api.kits?.());
-        if (actor.baseTint !== baseTint) { actor.baseTint = baseTint; actor.identity.setTint(baseTint); }
         if (p.status === 'active' && shown) {
-          if (artOpts.lighting && canonicalFields.length > 0) {
-            const lightSample = sampleSpatialLight(canonicalFields, actor.container.x, actor.container.y, artOpts);
-            const tint = resolveActorTint(0xffffff, lightSample, artOpts);
+          const { x, y } = actor.container;
+          const sample = artOpts.lighting && canonicalFields.length ? sampleSpatialLight(canonicalFields, x, y) : null;
+          if (actor.look) {
+            const lift = eventLights.length ? eventLightAt(eventLights, x, y) : null;
+            const paint = (image, slot, crown = false) => {
+              const tint = contestantTint(slot.hue, sample, crown);
+              image.setTint(lift ? liftByEventLight(tint, lift) : tint);
+            };
+            paint(actor.sprite, actor.look.outfit);
+            paint(actor.back, actor.look.back);
+            paint(actor.identity, actor.look.headwear, true);
+          } else {
+            const kitTint = hunterTint(p, api.kits?.());
+            if (actor.identity.tintTopLeft !== kitTint) actor.identity.setTint(kitTint);
+            const tint = resolveActorTint(0xffffff, sample, artOpts);
             actor.sprite.setTint(tint);
             for (const arm of actor.arms) { arm.sleeve.setTint(tint); arm.forearm.setTint(tint); }
-          } else {
-            actor.sprite.setTint(0xffffff);
-            for (const arm of actor.arms) { arm.sleeve.setTint(0xffffff); arm.forearm.setTint(0xffffff); }
           }
         }
         // Markers hold their apparent size as the camera pulls back; names hold a fixed pixel height
@@ -575,7 +595,7 @@ export function makeArenaScene(api) {
       drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
       stop('render.shots');
       stop('render.world');
-      start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts); stop('render.actors');
+      start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts, eventLights); stop('render.actors');
       stop('render.frame');
       endProfileFrame();
     }

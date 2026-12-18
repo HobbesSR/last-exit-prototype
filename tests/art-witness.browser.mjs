@@ -1168,7 +1168,7 @@ try {
     wallAmberRim: { x: 985, y: 576 },
     southWallInside: { x: 910, y: 736 },
     slateApronClean: { x: 1122, y: 539 },
-    ochreStripe: { x: 905, y: 512 },
+    ochreStripe: { x: 855, y: 512 }, // Sample the outside stripe clear of the backpack and the crate.
     coralAwning: { x: 878, y: 545 },
     fadedPanel: { x: 1122, y: 513 },
     scorchGroup: { x: 1082, y: 511 },
@@ -1633,11 +1633,11 @@ try {
   });
 
   // Moving actors: 29.4 & #736 separated body material and identity layers.
-  // Body material layer takes bounded virtual lighting (actorScale = 0.25); identity markings remain strictly untinted:
+  // Both the outfit and headwear pick up the local field.
   assert.notEqual(step4SpatialCheck.selfBodyArea1Tint, step4SpatialCheck.selfBodyArea2Tint, 'actor body in Area 1 takes distinct lighting tint from Area 2');
-  assert.notEqual(step4SpatialCheck.selfBodyArea1Tint, 0xffffff, 'actor body in Area 1 takes cobalt virtual lighting');
-  assert.notEqual(step4SpatialCheck.selfBodyArea2Tint, 0xffffff, 'actor body in Area 2 takes magenta virtual lighting');
-  assert.equal(step4SpatialCheck.selfBodyTintUnlit, 0xffffff, 'actor body unlit sprite retains exact unlit base white 0xffffff');
+  assert.notEqual(step4SpatialCheck.selfBodyArea1Tint, step4SpatialCheck.selfBodyTintUnlit, 'actor body in Area 1 takes cobalt virtual lighting');
+  assert.notEqual(step4SpatialCheck.selfBodyArea2Tint, step4SpatialCheck.selfBodyTintUnlit, 'actor body in Area 2 takes magenta virtual lighting');
+  assert.equal(step4SpatialCheck.selfBodyTintUnlit, 0x46a89e, 'default jacket returns to teal');
 
   // Visor / facing cue layer order and unoccluded render verification (#736 review 606, 610):
   assert.ok(step4SpatialCheck.wardenVisorLayerOrder, 'warden visor layer is rendered strictly above identity layer');
@@ -1666,12 +1666,11 @@ try {
   assert.equal(step4SpatialCheck.specterIdentityTintUnlit, 0xb39aff, 'specter identity retains exact lavender kit tint 0xb39aff in unlit mode');
   assert.equal(step4SpatialCheck.strikerIdentityTintLit, 0xffba62, 'striker identity retains exact golden amber kit tint 0xffba62 in lit field');
   assert.equal(step4SpatialCheck.strikerIdentityTintUnlit, 0xffba62, 'striker identity retains exact golden amber kit tint 0xffba62 in unlit mode');
-  assert.equal(step4SpatialCheck.scoutIdentityTintLit, 0x48c774, 'scout identity retains exact emerald green tint 0x48c774 in lit field');
-  assert.equal(step4SpatialCheck.scoutIdentityTintUnlit, 0x48c774, 'scout identity retains exact emerald green tint 0x48c774 in unlit mode');
-  assert.equal(step4SpatialCheck.selfIdentityArea1Tint, 0xffffff, 'contestant identity retains base white across Area 1');
-  assert.equal(step4SpatialCheck.selfIdentityArea2Tint, 0xffffff, 'contestant identity retains base white across Area 2');
-  assert.equal(step4SpatialCheck.selfIdentityBoundaryTint, 0xffffff, 'contestant identity retains base white across boundary');
-  assert.equal(step4SpatialCheck.selfIdentityTintUnlit, 0xffffff, 'contestant identity retains base white when unlit');
+  assert.equal(step4SpatialCheck.selfIdentityTintUnlit, 0xfff4df);
+  assert.equal(step4SpatialCheck.scoutIdentityTintUnlit, step4SpatialCheck.selfIdentityTintUnlit);
+  assert.notEqual(step4SpatialCheck.scoutIdentityTintLit, step4SpatialCheck.scoutIdentityTintUnlit);
+  assert.notEqual(step4SpatialCheck.selfIdentityArea1Tint, step4SpatialCheck.selfIdentityArea2Tint);
+  assert.notEqual(step4SpatialCheck.selfIdentityBoundaryTint, step4SpatialCheck.selfIdentityTintUnlit);
 
   // Pairwise distinctness check between all 3 gladiator kits (Euclidean RGB distance >= 80):
   assert.ok(rgbDist(step4SpatialCheck.wardenIdentityTintLit, step4SpatialCheck.strikerIdentityTintLit) >= 80, 'warden vs striker pairwise color distance >= 80');
@@ -1875,8 +1874,8 @@ try {
     apronArea2Unlit: css(step4SpatialCheck.apronArea2Unlit),
     unlitPropsIdentical: step4SpatialCheck.propArea1Unlit === step4SpatialCheck.propArea2Unlit,
     unlitGroundIdentical: step4SpatialCheck.apronArea1Unlit === step4SpatialCheck.apronArea2Unlit,
-    actorIdentityUntinted: step4SpatialCheck.strikerIdentityTintLit === 0xffba62 && step4SpatialCheck.specterIdentityTintLit === 0xb39aff && step4SpatialCheck.wardenIdentityTintLit === 0xff6b70 && step4SpatialCheck.scoutIdentityTintLit === 0x48c774,
-    actorBodyTinted: step4SpatialCheck.selfBodyArea1Tint !== 0xffffff && step4SpatialCheck.selfBodyArea1Tint !== step4SpatialCheck.selfBodyArea2Tint,
+    hunterIdentityUntinted: step4SpatialCheck.strikerIdentityTintLit === 0xffba62 && step4SpatialCheck.specterIdentityTintLit === 0xb39aff && step4SpatialCheck.wardenIdentityTintLit === 0xff6b70,
+    actorBodyTinted: step4SpatialCheck.selfBodyArea1Tint !== step4SpatialCheck.selfBodyTintUnlit && step4SpatialCheck.selfBodyArea1Tint !== step4SpatialCheck.selfBodyArea2Tint,
   };
 
   // 5c. Procedural commercial storefront kit adoption verification (41.2 step 5, #586 + #585):
@@ -2802,7 +2801,7 @@ try {
 </table>
 
 <h2>Step 4 Spatial Composition & Dynamic Object Tinting (#583)</h2>
-<p>29.4 policy: "If body identity and material color cannot be separated in the current sprite, leave that sprite untinted." Actor sprites maintain exact kit identity tints without darkening or hue corruption; physics props receive bounded virtual lighting and maintain contrast floor &ge; 1.50 against the underlying ground.</p>
+<p>Contestant outfits and headwear take the local light. Hunter kit colours stay fixed. Props retain ground contrast of at least 1.50.</p>
 <table>
   <thead>
     <tr>
@@ -2820,11 +2819,11 @@ try {
     </tr>
     <tr>
       <td>Contestant Identity Layer (<code>self</code> / <code>scout</code>)</td>
-      <td><code>${step4SpatialSummary.selfIdentityLit}</code> (self white)</td>
+      <td><code>${step4SpatialSummary.selfIdentityLit}</code> (self)</td>
       <td><code>${step4SpatialSummary.selfIdentityLit}</code></td>
-      <td><code>${step4SpatialSummary.scoutIdentityLit}</code> (scout green)</td>
+      <td><code>${step4SpatialSummary.scoutIdentityLit}</code> (scout)</td>
       <td><code>${step4SpatialSummary.selfIdentityUnlit}</code> / <code>${step4SpatialSummary.scoutIdentityUnlit}</code></td>
-      <td>Saturated identity preserved (untinted per 29.4 &amp; #736, Tier 1 contrast &ge; 1.80)</td>
+      <td>Lit headwear (Tier 1 contrast &ge; 1.80)</td>
     </tr>
     <tr>
       <td>Gladiator Identity Layer (<code>warden</code> / <code>specter</code> / <code>striker</code>)</td>

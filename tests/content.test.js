@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { createGameRecord, disposePhysics, step, snapshot, joinGame, setInput } from '../shared/simulation.ts';
 import { changeSeat } from '../shared/simulation/state.ts';
-import { actorBaseTint, CONTESTANT_IDENTITY_COLORS } from '../public/appearance.js';
+import { contestantLook } from '../public/appearance.js';
 import { defaultContent, contentById, contentSizes, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
 import { CONTENT_SETS, buildContentSets } from '../shared/config/content.ts';
 import { roleSizes } from '../shared/config/body.ts';
@@ -286,16 +286,15 @@ test('a delayed spectator view carries the seat of the frame it shows, not the j
   assert.equal(playerView(s, snapshot(s), 'spectator').players.find(p => p.id === 'late').seat, 0, 'the live view reports the joiner');
 });
 
-test('a frame from before schema 16 projects without a seat and keeps the id fallback tint (#792)', () => {
+test('a frame from before schema 16 projects without a seat and keeps the id fallback costume (#792)', () => {
   const s = game();
   const old = snapshot(s);
   for (const p of old.players) delete p.seat; // what a recording written before schema 16 looks like
   const view = playerView(s, old, 'spectator');
   assert.ok(view.players.every(p => !Object.hasOwn(p, 'seat')), 'no seat is invented for an older frame');
-  const variants = CONTESTANT_IDENTITY_COLORS.length - 1;
   for (const p of view.players.filter(p => p.role === 'contestant')) {
     const place = Number(p.id.slice(1)); // c0..c7 encode the same place the missing seat would give
-    assert.equal(actorBaseTint(p, 'me'), CONTESTANT_IDENTITY_COLORS[1 + (place % variants)], `${p.id} keeps its hue`);
+    assert.deepEqual(contestantLook(p, 4217), contestantLook({ ...p, seat: place }, 4217));
   }
 });
 

@@ -7,7 +7,7 @@ for (const name of names) {
     await add(`${name}-${layer}`);
   }
 }
-for (const name of ['sleeve', 'forearm']) await add(name);
+for (const name of ['sleeve', 'forearm', 'contestant-armor', 'contestant-knit', 'contestant-pack', 'contestant-roll']) await add(name);
 
 async function add(name) {
   const source = await readFile(new URL(`../public/assets/art/actors/${name}.svg`, import.meta.url), 'utf8');

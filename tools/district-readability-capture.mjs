@@ -8,7 +8,8 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 let map;
 const profile = process.argv.includes('--profile-street');
 const integrated = profile || process.argv.includes('--street');
-const output = integrated ? 'test-results/issue-1889' : 'test-results/issue-1882';
+const contestants = process.argv.includes('--contestants');
+const output = contestants ? 'test-results/issue-2016' : integrated ? 'test-results/issue-1889' : 'test-results/issue-1882';
 await mkdir(output, { recursive: true });
 const palettes = ['signature', 'neonAftermath', 'sodiumGraveyard', 'deadMall', 'broadcastLockdown'];
 const themes = [...palettes, 'signature-control', 'signature-wash', 'signature-pavement'];
@@ -246,6 +247,55 @@ try {
   if (lock) await lock.release();
 }
 
+// Hold the baked street fixed to isolate the light falling on the costumes.
+async function captureContestants(page) {
+  await page.evaluate(() => {
+    const f = window.fixture;
+    f.camera = { x: 8500, y: 2800, zoom: 1.12 };
+    f.state.bodies = [];
+    f.state.players = ['self', 'peer', ...Array.from({ length: 8 }, (_, i) => 'c' + i)].map((id, i) => ({
+      ...f.player, id, seat: i < 2 ? i : i - 2, x: 8500 + (i - 4.5) * 60, y: 2800,
+      heading: i < 2 ? 0 : (i - 2) * Math.PI / 4,
+    }));
+    f.next = () => new Promise(resolve => f.game.events.once('postrender', resolve));
+    return f.next();
+  });
+  const samples = {};
+  for (const [name, zoom] of [['base', 1.12], ['district', 1.12], ['burst', 1.12], ['mid', 0.5], ['wide', 0.2]]) {
+    samples[name] = await page.evaluate(async ({ name, zoom }) => {
+      const f = window.fixture;
+      f.scene.lighting = name !== 'base';
+      f.camera.zoom = zoom;
+      f.state.effects = name === 'burst'
+        ? [{ id: 'light', kind: 'explosion', x: 8260, y: 2840, radius: 130, life: 10 }] : [];
+      f.state.tick++;
+      await f.next();
+      await f.next();
+      const { sprite, back, identity } = f.scene.actors.get('peer');
+      return [sprite, back, identity].map(image => image.tintTopLeft.toString(16));
+    }, { name, zoom });
+    await waitForTiles(page);
+    await page.screenshot({ path: `${output}/${name}.png`, clip: { x: 600, y: 465, width: 720, height: 150 } });
+  }
+  await page.evaluate(async ([x, y]) => {
+    const f = window.fixture;
+    f.camera = { x, y, zoom: 1.12 };
+    f.state.players = f.state.players.slice(0, 8).map((player, i) => ({
+      ...player, x: x + (i % 4 - 1.5) * 78, y: y + (i < 4 ? -48 : 48),
+    }));
+    f.state.players.push({ ...f.player, id: 'hunter', role: 'gladiator', kit: 'warden', x: x + 224, y });
+    await f.next();
+    await f.next();
+  }, positions.bright);
+  await waitForTiles(page);
+  await page.screenshot({ path: output + '/pad.png', clip: { x: 600, y: 385, width: 720, height: 310 } });
+  console.log(samples);
+  for (const i of [0, 1, 2]) {
+    assert.notEqual(samples.base[i], samples.district[i]);
+    assert.notEqual(samples.district[i], samples.burst[i]);
+  }
+}
+
 async function capture(base, browser) {
   const errors = [];
   const counts = [];
@@ -257,7 +307,7 @@ async function capture(base, browser) {
     const control = theme.startsWith('signature-');
     const sceneMap = control ? controlMap(theme) : map;
     await page.goto(`${base}/district-fixture`);
-    await page.evaluate(async ({ map, theme }) => {
+    await page.evaluate(async ({ map, theme, viewer }) => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
       const player = { id: 'self', name: '', role: 'contestant', x: 0, y: 0, heading: 0, status: 'active', hp: 100, maxHp: 100 };
@@ -265,12 +315,17 @@ async function capture(base, browser) {
       const state = { tick: 1, players: [player], bodies: [body], gates: map.gates, items: [], traps: [], projectiles: [], effects: [] };
       const fixture = window.fixture = { camera: { x: 0, y: 0, zoom: 1.12 }, player, body, state };
       const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => fixture.state, self: () => null,
-        playerId: () => 'director', directed: () => true, palette: () => theme, follow: () => null, replay: () => false,
+        playerId: () => viewer, directed: () => true, palette: () => theme, follow: () => null, replay: () => false,
         director: { step() {}, viewer: () => null, fog: () => false, frame: () => fixture.camera },
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => 0 });
       fixture.game = new Phaser.Game({ type: Phaser.WEBGL, width: 1920, height: 1080, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene });
-    }, { map: sceneMap, theme: control ? 'signature' : theme });
+    }, { map: sceneMap, viewer: contestants ? 'self' : 'director', theme: control ? 'signature' : theme });
     await page.waitForFunction(() => window.fixture.scene?.ready);
+    if (contestants) {
+      await captureContestants(page);
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (integrated && theme === 'signature') await street(page);
     if (profile) {
       assert.deepEqual(errors, []);

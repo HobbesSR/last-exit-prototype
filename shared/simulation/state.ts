@@ -94,7 +94,7 @@ function rosterBot(s: Game, role: Role, index: number): { id: PlayerId; name: st
   return { id: `g${index}` as PlayerId, name: g.name, kit: g.kit };
 }
 /**
- * Attach a contestant's roster place, the identity a client gives its hue (#792). It belongs to the
+ * Attach a contestant's roster place, used to seed roster bot costumes (#2016). It belongs to the
  * roster place rather than to whoever holds it, so joining, handing it back to a bot, resuming a
  * connection or changing kit or seat leaves it alone. It is ordinary recorded player state: a frame
  * carries the place its players held at that tick, and so does a recording.
