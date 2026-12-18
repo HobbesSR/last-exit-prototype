@@ -615,3 +615,26 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
     }
   }
 });
+
+test('roof finishes select pitch and exact ridge highlight', () => {
+  for (const [paint, pitch, highlight] of [['fadedViolet', 2, 0.08], ['storefrontTeal', 1, 0.12]]) {
+    const building = { id: 'finish', x: 0, y: 0, w: 160, h: 120, appearance: { roofPaint: paint } };
+    const result = resolveBuildingAppearance(building, null, { lighting: false, wear: false });
+    assert.equal(result.roofPitch, pitch);
+    assert.equal(result.roofRidge, mix(resolveSwatch(paint, 0), L.dirtyCream, highlight));
+  }
+});
+
+test('authored roof rim recovers low contrast and preserves sufficient contrast', () => {
+  const resolve = (roofPaint, roofRim) => resolveBuildingAppearance({
+    id: 'rim', x: 0, y: 0, w: 160, h: 120, appearance: { roofPaint, roofRim },
+  }, null, { lighting: false, wear: false });
+  const original = mix(L.weatheredCoral, U.structuralVoid, 0.64);
+  const slate = resolve('slateShadow', 'weatheredCoral');
+  assert.ok(contrast(original, slate.roofFill) < 1.5);
+  assert.ok(contrast(slate.roofRim, slate.roofFill) >= 1.5);
+  const teal = resolve('storefrontTeal', 'weatheredCoral');
+  assert.ok(contrast(original, teal.roofFill) >= 1.5);
+  assert.equal(teal.roofRim, original);
+  assert.equal(resolve('structuralVoid', 'unknown').roofRim, resolve('structuralVoid').roofRim);
+});
