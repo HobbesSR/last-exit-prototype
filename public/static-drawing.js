@@ -510,16 +510,18 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   const roofBaseSkin = skinFor(art, ART_BINDINGS.roof);
   const roofBaseParams = resolveParams(roofEntry, ART_BINDINGS.roof);
   const roofSkins = new Map();
-  const roofSkin = overhang => {
-    if (!roofSkins.has(overhang)) {
-      roofSkins.set(overhang, polygonSkinWith(roofBaseSkin, {
+  const roofSkin = (overhang, pitch) => {
+    const key = `${overhang}:${pitch}`;
+    if (!roofSkins.has(key)) {
+      roofSkins.set(key, polygonSkinWith(roofBaseSkin, {
         ...roofBaseParams,
+        'pattern.repeat': roofBaseParams['pattern.repeat'] * pitch,
         'eave.from': -overhang, 'eave.to': 0,
         'eave-fill.from': -Math.max(0, overhang - 3), 'eave-fill.to': 0,
         'rim.depth': -overhang,
       }));
     }
-    return roofSkins.get(overhang);
+    return roofSkins.get(key);
   };
   const ventBinding = ART_BINDINGS['roof.vent'], ventEntry = art.get(ventBinding.asset);
   const ventParams = resolveParams(ventEntry, ventBinding), ventSize = pointSize(ventEntry, ventParams);
@@ -534,8 +536,9 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
       if (drawn && isSign) sign = mark.box;
     }
     if (!box) return;
-    if (sign && box.x < sign.x + sign.w && box.x + box.w > sign.x
-      && box.y < sign.y + sign.h && box.y + box.h > sign.y) return;
+    const clearance = 6;
+    if (sign && box.x < sign.x + sign.w + clearance && box.x + box.w > sign.x - clearance
+      && box.y < sign.y + sign.h + clearance && box.y + box.h > sign.y - clearance) return;
     recordPoint(cache, ventEntry, ventBinding, { x: box.x + box.w / 2, y: box.y + box.h / 2 },
       { ink, surface: { rim: resolved.roofRim, vent: resolved.roofVent } }, box, ventParams, { group: key });
   };
@@ -554,7 +557,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     roofs.set(roof.id, group);
     covers.push(roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
-    const skin = roofSkin(overhang), role = roofColorRole(resolved);
+    const skin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
     for (const c of roof.cells) {
       const box = cellBox(roof, c);
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)));
@@ -580,7 +583,7 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
     covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = roofExposure(building, borders);
-    recordRoofPolygon(cache, key, boxOutline(building), roofSkin(ROOF_OVERHANG), roofColorRole(resolved), exposed);
+    recordRoofPolygon(cache, key, boxOutline(building), roofSkin(ROOF_OVERHANG, resolved.roofPitch), roofColorRole(resolved), exposed);
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, vent);
   }

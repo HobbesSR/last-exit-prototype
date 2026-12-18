@@ -3,9 +3,17 @@
 // viewer's art mode into material fills, structural edges, and a bounded list of decorative marks.
 // Never allocates game IDs, consumes simulation RNG, modifies `shapeOf`, or reads dynamic state.
 
-import { DEFAULT_THEME, themeColors, mix, U, L, T, G } from './palette.js';
+import { DEFAULT_THEME, themeColors, mix, contrast, U, L, T, G } from './palette.js';
 
 export const APPEARANCE_RECIPE_VERSION = 2;
+
+// Construction follows the preset's paint across districts, including multi-piece roofs.
+const foldedMetal = { pitch: 1, highlight: 0.12 };
+const broadPanel = { pitch: 2, highlight: 0.08 };
+const roofFinishes = new Map([
+  ['fadedViolet', broadPanel], ['dirtyCream', broadPanel], ['dustyStucco', broadPanel],
+  ['coolConcrete', broadPanel], ['structuralVoid', broadPanel], ['slateShadow', broadPanel],
+]);
 
 export const MATERIAL_SWATCH = Object.freeze({
   // Urban foundations
@@ -330,7 +338,8 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   const baseRoofEave = desc?.roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
   const rimPaint = resolveSwatch(desc?.roofRim, baseRoof);
   const baseRoofRim = mix(rimPaint, U.structuralVoid, 0.64);
-  const baseRoofRidge = mix(baseRoof, L.dirtyCream, 0.12);
+  const finish = roofFinishes.get(desc?.roofPaint) ?? foldedMetal;
+  const baseRoofRidge = mix(baseRoof, L.dirtyCream, finish.highlight);
 
   // 2. Wear / neglect transform on base material
   const weatheredRoof = art.wear && desc?.neglect
@@ -345,7 +354,12 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   const roofFill = applyLightSample(weatheredRoof, centerLight, 0.32);
   const roofEave = applyLightSample(baseRoofEave, centerLight, 0.28);
   // 4. Preserve structural edge after theatrical treatment
-  const roofRim = applyLightSample(baseRoofRim, centerLight, 0.25);
+  let roofRim = applyLightSample(baseRoofRim, centerLight, 0.25);
+  if (desc?.roofRim != null && contrast(roofRim, roofFill) < 1.5) {
+    const lightRim = mix(rimPaint, L.dirtyCream, 0.55);
+    const darkRim = mix(rimPaint, U.structuralVoid, 0.85);
+    roofRim = contrast(lightRim, roofFill) > contrast(darkRim, roofFill) ? lightRim : darkRim;
+  }
   const roofRidge = applyLightSample(baseRoofRidge, centerLight, 0.25);
 
   // Decorative marks on the ground and roof planes, strictly bounded inside their owning surfaces
@@ -521,6 +535,7 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   return {
     floorFill,
     roofFill,
+    roofPitch: finish.pitch,
     roofEave,
     roofRim,
     roofRidge,
