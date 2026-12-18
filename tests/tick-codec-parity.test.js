@@ -37,21 +37,29 @@ test('TS and Rust tick-codec layout constants and ADAPTER_VERSION stay in sync',
   assert.ok(versionMatch, 'ADAPTER_VERSION not found in rust/core/src/lib.rs');
   assert.equal(CORE_ADAPTER_VERSION, Number(versionMatch[1]));
 
+  const inventorySource = read('rust/core/src/tick/inventory.rs');
+  const inventoryConsts = parseRustConsts(inventorySource, /pub const (SLOT_COUNT):\s*usize\s*=\s*([^;]+);/g);
+  assert.ok('SLOT_COUNT' in inventoryConsts, 'SLOT_COUNT not found in rust/core/src/tick/inventory.rs');
+
   const codecSource = read('rust/core/src/tick/codec.rs');
   const rustConsts = parseRustConsts(
     codecSource,
     /pub const ([A-Z][A-Z0-9_]*):\s*usize\s*=\s*([^;]+);/g,
-    { SLOT_COUNT: codec.SLOT_COUNT },
+    { SLOT_COUNT: inventoryConsts.SLOT_COUNT },
   );
 
-  // Every exported *_STRIDE / *_WORDS / FACT_PAYLOAD constant in tick-codec.ts must match codec.rs.
-  const tsLayoutExports = Object.entries(codec).filter(
-    ([name, val]) => typeof val === 'number' && /^(?:.*_(?:STRIDE|WORDS)|FACT_PAYLOAD)$/.test(name),
+  // Every Rust layout constant (`inventory.rs` SLOT_COUNT + `codec.rs` pub const usize) and every
+  // numeric export of `tick-codec.ts` must match in both directions.
+  const tsConsts = Object.fromEntries(
+    Object.entries(codec).filter(([, val]) => typeof val === 'number'),
   );
-  assert.ok(tsLayoutExports.length >= 20, 'expected at least 20 layout constants in tick-codec.ts');
-  for (const [name, tsValue] of tsLayoutExports) {
-    assert.ok(name in rustConsts, `tick-codec.ts exports ${name} which is missing from codec.rs`);
-    assert.equal(tsValue, rustConsts[name], `layout constant ${name} drifted: TS=${tsValue}, Rust=${rustConsts[name]}`);
+  assert.deepEqual(
+    Object.keys(tsConsts).sort(),
+    Object.keys(rustConsts).sort(),
+    'TS and Rust tick-codec layout constant sets drifted',
+  );
+  for (const [name, rustValue] of Object.entries(rustConsts)) {
+    assert.equal(tsConsts[name], rustValue, `layout constant ${name} drifted: TS=${tsConsts[name]}, Rust=${rustValue}`);
   }
 });
 
