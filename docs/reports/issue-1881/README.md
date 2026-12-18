@@ -47,7 +47,8 @@ node tools/wall-render-capture.mjs --pipe pipe-before 49105d68
 node tools/wall-render-capture.mjs --pipe pipe-after
 ```
 
-From `test-results/`, drop `1881-` and rename the suffix `1.12-1515` to
-`play`, `0.5-1515` to `half` and `pan-1536` to `pan`. Keep both pan JSON
-files and the after pan PNG. The five retained PNGs and both JSON files
-matched byte for byte on replay.
+In the original capture, outputs from `test-results/` dropped `1881-` and
+renamed the suffix `1.12-1515` to `play`, `0.5-1515` to `half` and `pan-1536`
+to `pan`; the five retained PNGs and both pan JSON files matched byte for byte
+on replay. For new runs, attach captures on Forgejo with `attach_files`
+([33](../../33-maintenance.md#figures-and-reports)) instead of committing them.
