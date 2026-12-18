@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { generateMacro } from './core.ts';
 import { mapViews } from '../macro/src/chain/map.ts';
-import { regions, portalViolations } from '../macro/src/chain/regions.ts';
+import { regions } from '../macro/src/chain/regions.ts';
 import { proof, proofViolations } from '../macro/src/chain/proof.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import { clearFootprint, applyClearConstraints } from '../kernel/margins.ts';
@@ -99,7 +99,6 @@ function measure(r: ResolvedLayout, seed: string, playable: Cell[], clipHints: b
   return { regions: found.regions.length, portals: found.portals.length, guaranteedUnits: guarantees.size,
     graphComponents: proof(found).components.length,
     proofViolations: proofViolations(proof(found), found, library).length,
-    shortPortalViolations: portalViolations(found).length,
     clearCells: clear.size, hintedUnguaranteedUnits: hintedUnits,
     authoredUnguaranteed: authored, fillable: fill,
     fillableShareOfUnguaranteed: fill.units / authored.units,

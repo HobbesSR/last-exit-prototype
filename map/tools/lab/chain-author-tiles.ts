@@ -2,9 +2,8 @@
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { ChainTileDesign, PassabilityPrescription, SegmentPrescription } from "../../macro/src/chain/library.ts";
 import { orientDesign } from "../../macro/src/chain/declared-grid.ts";
-import { regions, portalViolations } from "../../macro/src/chain/regions.ts";
+import { regions } from "../../macro/src/chain/regions.ts";
 import type { ResolvedLayout } from "../../macro/src/chain/types.ts";
-import { MIN_PORTAL_LENGTH } from "../../kernel/scale.ts";
 import {
   state, $, section, current, field, choice, heading, paragraph, csv, numberList,
   changed, edited, closePopup, showPopup, dismissPopupOutside, tileMatches, render,
@@ -1346,7 +1345,7 @@ function renderPreview(tile: ChainTileDesign): void {
   box.replaceChildren(heading("Derived portal preview"));
   box.append(
     paragraph(
-      `Tile-local view at orientation 0°. A portal must be straight and at least ${MIN_PORTAL_LENGTH} segments long. Perimeter statements are provisional until neighbors settle, and may extend or resolve an any cell.`,
+      `Tile-local view at orientation 0°. A portal must be straight. Perimeter statements are provisional until neighbors settle, and may extend or resolve an any cell.`,
     ),
   );
   try {
@@ -1397,29 +1396,7 @@ function renderPreview(tile: ChainTileDesign): void {
       ),
       list,
     );
-    const rightAngles: string[] = [];
-    for (let i = 0; i < found.portals.length; i++)
-      for (let j = i + 1; j < found.portals.length; j++) {
-        const a = found.portals[i]!,
-          b = found.portals[j]!;
-        if (
-          a.axis === b.axis ||
-          a.length >= MIN_PORTAL_LENGTH ||
-          b.length >= MIN_PORTAL_LENGTH
-        )
-          continue;
-        const ends = (p: typeof a): string[] =>
-          p.axis === "h"
-            ? [`${p.x},${p.y}`, `${p.x + p.length},${p.y}`]
-            : [`${p.x},${p.y}`, `${p.x},${p.y + p.length}`];
-        if (ends(a).some((point) => ends(b).includes(point)))
-          rightAngles.push(
-            `${a.axis}:${a.x},${a.y} and ${b.axis}:${b.x},${b.y} meet at a right angle; they remain separate short portals.`,
-          );
-      }
     const warnings = [
-      ...portalViolations(found),
-      ...rightAngles,
       ...sameClass.map(
         (key) =>
           `${key}: passable prescription has the same region class on both sides; it forms no external portal, but the internal guarantee still requires a clear margin.`,

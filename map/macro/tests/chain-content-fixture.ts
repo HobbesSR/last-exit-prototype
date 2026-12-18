@@ -4,7 +4,7 @@ import { CHAIN_TILE_SIZE, resolveLibrary } from "../src/chain/library.ts";
 import type { ChainLibrary } from "../src/chain/library.ts";
 import { placement } from "../src/chain/placement.ts";
 import { proof, proofViolations } from "../src/chain/proof.ts";
-import { portalViolations, regions } from "../src/chain/regions.ts";
+import { regions } from "../src/chain/regions.ts";
 import { resolution } from "../src/chain/resolution.ts";
 import type { ChainParams } from "../src/chain/types.ts";
 
@@ -31,7 +31,6 @@ export function checkGameLayouts({ library: LIBRARY, quotas: QUOTAS, seeds }: Si
   for (const seed of ["library-1", "library-2", "library-3", "library-4"].slice(0, seeds)) {
     const layout = placement(seed, GAME, LIBRARY);
     const resolved = resolution(layout, LIBRARY), found = regions(resolved, layout.seed);
-    assert.deepEqual(portalViolations(found), [], seed);
     assert.deepEqual(proofViolations(proof(found), found, LIBRARY), [], seed);
     for (const [id, quota] of Object.entries(QUOTAS))
       assert.equal(layout.setPieces.filter((p) => p.setPieceClass === id).length, quota, `${seed} ${id}`);

@@ -132,70 +132,13 @@ test("adjacency is allowed only on a tile perimeter segment", () => {
   refusal(library, /adjacency on non-perimeter segment v:3,2/);
 });
 
-test("a short passable run wholly inside a tile is refused, grouped by class", () => {
-  // A hint at v:3,3 leaves v:3,2 alone: unstated would read as `any` and pass (17.2.2).
-  const one = copy();
-  one.tiles[0]!.segments!["v:3,3"] = { passability: "not-passable-hint" };
-  refusal(one, /short passable run v:3,2\.\.2/);
-
-  const differentClass = copy();
-  differentClass.tiles[0]!.legend!.a = "arrival";
-  differentClass.tiles[0]!.cells![3] = "aaa" + "hhh";
-  refusal(differentClass, /short passable run v:3,2\.\.2 for classes .*open/);
-  refusal(differentClass, /short passable run v:3,3\.\.3 for classes arrival\|hut/);
-
-  const edge = copy();
-  edge.tiles[0]!.segments = { "v:3,0": { passability: "passable" } };
-  assert.deepEqual(validateLibrary(edge, TYPES).errors, []);
-  assert.deepEqual(validateLibrary(one, TYPES, 1).errors, []);
-});
-
-test("staggered class changes cannot hide a one-segment portal", () => {
-  const library = copy();
-  library.cellClasses.p = { regionType: "hut" };
-  library.cellClasses.q = { regionType: "hut" };
-  library.tiles[0]!.legend = { P: "p", H: "hut", Q: "q" };
-  library.tiles[0]!.cells = ["......", "..PH..", "..PH..", "...H..", "...Q..", "...Q.."];
-  library.tiles[0]!.segments = Object.fromEntries(
-    [1, 2, 3, 4, 5].map((y) => [`v:3,${y}`, { passability: "passable" }]),
-  );
-  refusal(library, /short passable run v:3,3\.\.3 for classes hut\|open/);
-});
-
-test("any beside open resolves away before the interior run check", () => {
-  const library = copy();
-  library.tiles[0]!.legend!.a = "any";
-  library.tiles[0]!.cells = Array.from({ length: 6 }, () => "aaa...");
-  library.tiles[0]!.segments = { "v:3,2": { passability: "passable" } };
-  assert.deepEqual(validateLibrary(library, TYPES).errors, []);
-});
-
-test("a perimeter any cell defers its portal check until placement resolves its class", () => {
-  const library = copy();
-  library.tiles[0]!.legend = { a: "any", h: "hut" };
-  library.tiles[0]!.cells = ["......", "......", "ah....", "......", "......", "......"];
-  // The hut's other faces are hinted, so the passable face beside the any cell is the only run.
-  library.tiles[0]!.segments = { "v:1,2": { passability: "passable" }, "h:2,1": { passability: "not-passable-hint" },
-    "h:3,1": { passability: "not-passable-hint" }, "v:2,2": { passability: "not-passable-hint" } };
-  assert.deepEqual(validateLibrary(library, TYPES).errors, []);
-});
-
-test("a written any and unstated passability are stored apart, and read alike inside a tile", () => {
+test("a written any and unstated passability are stored apart", () => {
   const tile = FIXTURE.tiles[0]!;
   assert.deepEqual(tile.segments!["v:3,4"], { passability: "any" });
   const library = copy();
   delete library.tiles[0]!.segments!["v:3,5"];
   assert.equal(library.tiles[0]!.segments!["v:3,5"], undefined);
   library.tiles[0]!.segments!["v:3,2"]!.passability = "any";
-  assert.deepEqual(validateLibrary(library, TYPES).errors, []);
-  // Inside a tile a written any is stated on both sides and continues the portal; the hints around it end the run.
-  const hints = Object.fromEntries([0, 1, 3, 4, 5].map((y) => [`v:3,${y}`, { passability: "not-passable-hint" }]));
-  library.tiles[0]!.segments = { ...hints, "v:3,2": { passability: "any" } };
-  refusal(library, /short passable run v:3,2\.\.2/);
-  // An unstated segment reads as `any`, so it continues the portal alike.
-  delete library.tiles[0]!.segments!["v:3,2"];
-  refusal(library, /short passable run v:3,2\.\.2/);
-  library.tiles[0]!.segments!["v:3,2"] = { passability: "not-passable-hint" };
   assert.deepEqual(validateLibrary(library, TYPES).errors, []);
 });
 

@@ -250,19 +250,6 @@ test("a hint carries derived strength and splits where strength changes (#1752)"
   assert.deepEqual(list.map(contractErrors).flat(), []);
 });
 
-test("a short emergent crossing demoted by #893 becomes a weak hint (#1752)", () => {
-  // One-cell hut notch on the east edge of slot (1,1): emergent `any`+`any` length 1 (< MIN_PORTAL_LENGTH).
-  const cells = Array.from({ length: 6 }, (_, y) => y === 2 ? ".....h" : "......");
-  const library: ChainLibrary = { ...HAND, tiles: [...HAND.tiles,
-    { id: "hut-notch", defaultCellClass: "open", cells, legend: { h: "hut" }, orientations: [0] }] };
-  const layout: Layout = { seed: "hand", params: PLAYGROUND, library: "hand",
-    slots: [{ col: 1, row: 1, design: "hut-notch", orientation: 0 }, { col: 2, row: 1, design: "field", orientation: 0 }], setPieces: [] };
-  const list = briefs(layout, resolution(layout, library), derive(layout, library), chainZones(PLAYGROUND), library, 3);
-  const hut = list.find((b) => b.type === "hut")!;
-  assert.deepEqual(hut.portals, []);
-  assert.deepEqual(hut.hints?.find((h) => h.axis === "v" && h.x === 12), { axis: "v", x: 12, y: 8, length: 1, strength: "weak" });
-});
-
 test("a region across zones gets one zone context per zone, and a region with no portal lists none", () => {
   // Two fields side by side form one open region across two tiers; the departure column
   // beyond them has its portal on its west face, so the field region holds it too.

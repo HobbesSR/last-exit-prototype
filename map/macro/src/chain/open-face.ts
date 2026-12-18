@@ -1,14 +1,11 @@
 /**
- * The open-face rule (51 stage 1, 17 M2 and M11): the proof's gate and the portal rule,
- * checked during the solve as slots are placed, so placement never returns a layout that
- * `proofViolations` or `portalViolations` would refuse. It judges placed slots
- * pessimistically and unplaced ones optimistically:
+ * The open-face rule (51 stage 1, 17 M2 and M11): the proof's gate, checked during the
+ * solve as slots are placed, so placement never returns a layout that `proofViolations`
+ * would refuse. It judges placed slots pessimistically and unplaced ones optimistically:
  * - **Sealed:** a component of placed cells with no open face can never be joined again,
  *   so it is refused unless it is the whole map. Cells join as the proof joins regions:
  *   the same resolved class, or a guaranteed segment between them. A face toward an
  *   unplaced slot is open while some option left for that slot could join there.
- * - **Short portal:** a portal whose every cell, and the cells just past each end, are
- *   settled can't grow, so one shorter than `MIN_PORTAL_LENGTH` is refused.
  * - **Sealed pocket (lookahead, #857):** the sealed check floods on through unplaced slots
  *   and unsettled cells, each unplaced slot as one node that joins whatever it could. An
  *   area of up to `LOOKAHEAD_CELLS` that can't reach the rest of the map is refused while
@@ -20,8 +17,8 @@
  * is placed. Until then it could join anything beside it.
  *
  * Each check reads only what the newly placed slots touch. A component that loses its
- * last open face, or a portal whose length becomes known, lies within two cells of one,
- * so floods start there and stop at the first open face.
+ * last open face lies within two cells of one, so floods start there and stop at the
+ * first open face.
  *
  * A refusal names the placed slots that settle what it refuses: each cell's class, the
  * classes beside it and the guarantees between them, and the placed neighbours of each
@@ -30,7 +27,6 @@
  * it and the cells outside it, since every path out crosses them.
  */
 import type { RefusalTraceEvent, TraceFace } from "./placement-trace.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import type { TileOption, WfcAccept, WfcGrid } from "../wfc.ts";
 import { orientedDesigns } from "./declared-grid.ts";
 import type { OrientedDesign } from "./declared-grid.ts";
@@ -225,27 +221,7 @@ export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: numb
       // Called only between two settled cells of different classes.
       const passLower = stated(x, y, ...key)?.passability;
       const passUpper = stated(x + dx, y + dy, ...key)?.passability;
-      if (!guaranteesPassability(passLower, passUpper)) return false;
-      if (passLower !== "passable" && passUpper !== "passable") {
-        // Emergent guarantee between different classes (#893).
-        // If fully bounded to length < MIN_PORTAL_LENGTH, resolution demotes it to "none".
-        const [ax, ay] = [dy, dx];
-        const lower = classAt(x, y), upper = classAt(x + dx, y + dy);
-        let canExtend = false;
-        for (const step of [-1, 1] as const) {
-          const px = x + ax * step, py = y + ay * step;
-          const [l, u] = [classAt(px, py), classAt(px + dx, py + dy)];
-          if (l === UNSETTLED || u === UNSETTLED) { canExtend = true; break; }
-          if (l === lower && u === upper) {
-            const nKey = between(px, py, dx, dy);
-            if (guaranteesPassability(stated(px, py, ...nKey)?.passability, stated(px + dx, py + dy, ...nKey)?.passability)) {
-              canExtend = true; break;
-            }
-          }
-        }
-        if (!canExtend) return false;
-      }
-      return true;
+      return guaranteesPassability(passLower, passUpper);
     };
 
     // Cells within `margin` of a placed slot, each once.
@@ -258,61 +234,6 @@ export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: numb
       }
       return [...seen].sort((a, b) => a - b);
     };
-
-    // ── Short portals ──
-    const walked = new Set<string>();
-    for (const cell of near(2)) {
-      const x = cell % width, y = (cell - x) / width;
-      const lower = classAt(x, y);
-      if (lower === OUTSIDE || lower === UNSETTLED) continue;
-      for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
-        const upper = classAt(x + dx, y + dy);
-        if (upper === OUTSIDE || upper === UNSETTLED || upper === lower || !guaranteed(x, y, dx, dy)) continue;
-        // Walk the portal along its line, both ways, while each side keeps its class. Two
-        // cells of one class in a row are one region, so this never runs past the portal
-        // regions.ts derives, and can only stop short of it where the classes swap sides.
-        const [ax, ay] = [dy, dx];
-        const reach = (step: number): number | undefined => {
-          for (let k = 1; ; k++) {
-            const px = x + ax * step * k, py = y + ay * step * k;
-            const [l, u] = [classAt(px, py), classAt(px + dx, py + dy)];
-            if (l === UNSETTLED || u === UNSETTLED) return undefined;
-            if (l !== lower || u !== upper || !guaranteed(px, py, dx, dy)) return k - 1;
-          }
-        };
-        const back = reach(-1), ahead = back === undefined ? undefined : reach(1);
-        if (back === undefined || ahead === undefined) continue;
-        const sx = x - ax * back, sy = y - ay * back, length = back + ahead + 1;
-        const key = `${dx ? "v" : "h"}:${sx + dx},${sy + dy}`;
-        if (walked.has(key)) continue;
-        walked.add(key);
-        if (length < MIN_PORTAL_LENGTH) {
-          let hasAuthored = false;
-          for (let k = 0; k < length; k++) {
-            const px = sx + ax * k, py = sy + ay * k;
-            const [axis, gx, gy] = between(px, py, dx, dy);
-            const p1 = stated(px, py, axis, gx, gy)?.passability;
-            const p2 = stated(px + dx, py + dy, axis, gx, gy)?.passability;
-            if (p1 === "passable" || p2 === "passable") { hasAuthored = true; break; }
-          }
-          // An emergent portal this short is demoted by resolution (#893), so only an authored one is refused.
-          if (!hasAuthored) continue;
-          const reason = `portal between ${lower} and ${upper} at ${key} is ${length} segment${length === 1 ? "" : "s"} long, shorter than a hunter's ${MIN_PORTAL_LENGTH}`;
-          refused(reason);
-          // The portal's cells, and those just past each end.
-          const cells: number[] = [];
-          for (let k = -1; k <= length; k++) {
-            const px = sx + ax * k, py = sy + ay * k;
-            for (const [cx, cy] of [[px, py], [px + dx, py + dy]] as const)
-              if (cx >= 0 && cy >= 0 && cx < width && cy < height) cells.push(cy * width + cx);
-          }
-          const causeSlots = cause(cells);
-          if (trace) trace({ type: "refusal", kind: "portal", reason, cells: cells.map(point),
-            faces: Array.from({ length }, (_, k) => faceGeometry(sx + ax * k, sy + ay * k, dx, dy)), causeSlots: [...causeSlots] });
-          return causeSlots;
-        }
-      }
-    }
 
     // ── Sealed areas ──
     // Flood nodes: a placed design's part, numbered by its first cell, or an `any` cell of a

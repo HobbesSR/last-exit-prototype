@@ -5,7 +5,7 @@ import { CELL_SCALE } from '../map/kernel/scale.ts';
 import { libraryFingerprint } from '../map/macro/src/coding.ts';
 import { declaredGrid, layoutViolations, orientDesign } from '../map/macro/src/chain/declared-grid.ts';
 import { resolution } from '../map/macro/src/chain/resolution.ts';
-import { regions, portalViolations } from '../map/macro/src/chain/regions.ts';
+import { regions } from '../map/macro/src/chain/regions.ts';
 import { briefs, chainZones } from '../map/macro/src/chain/briefs.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { createRegionMask, elementShapes, findRegionRoute } from '../map/micro/geometry.ts';
@@ -47,7 +47,6 @@ test('authored clear tiles leave their unpainted cells deferred in every orienta
         assert.equal(at(resolved, 12 + x, 12 + y), oriented.cells[y * 6 + x] === 'any' ? 'open' : 'rubble',
           `${id}@${orientation} ${x},${y}`);
       const found = regions(resolved, placed.seed);
-      assert.deepEqual(portalViolations(found), [], `${id}@${orientation}`);
       assert.ok(found.portals.some(portal => portal.length === (id.endsWith('center') ? 4 : 3)),
         `${id}@${orientation} keeps its authored opening`);
     }
@@ -83,7 +82,6 @@ test('rotated bank and bend merge into an irregular rubble region and build reac
   assert.deepEqual(layoutViolations(grid), []);
   const resolved = resolution(placed, CHAIN_LIBRARY);
   const found = regions(resolved, placed.seed);
-  assert.deepEqual(portalViolations(found), []);
   const rubble = found.regions.filter(region => region.class === 'rubble');
   assert.equal(rubble.length, 1, 'the painted rubble joins across the tile seam');
   assert.equal(rubble[0].cells.length, 45);
@@ -151,7 +149,6 @@ test('centered rubble leaves a clear ring that carries hunter movement through a
     const placed = layout(slots, isolatedLibrary, params), grid = declaredGrid(placed, isolatedLibrary);
     assert.deepEqual(layoutViolations(grid), [], `${orientation} adjacency`);
     const resolved = resolution(placed, isolatedLibrary), found = regions(resolved, placed.seed);
-    assert.deepEqual(portalViolations(found), [], `${orientation} portal width`);
     const inputs = briefs(placed, resolved, found, chainZones(params), isolatedLibrary, 40);
     const rubble = inputs.find(input => input.type === 'rubble');
     const open = inputs.find(input => input.type === 'open');

@@ -9,7 +9,6 @@ import {
   type RegionElement,
 } from '../sdk.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
-import { MIN_PORTAL_LENGTH } from '../../kernel/scale.ts';
 
 type Axis = 'x' | 'y';
 type Span = { low: number; high: number; count: number };
@@ -82,9 +81,6 @@ function obstacle(label: string, box: Box, size: number, kind: ObstacleKind, app
  * clear: the portal thresholds, the gate lane and the post with its doorstep.
  */
 export function buildCheckpointCrossing(brief: RegionBrief, appearance: BuildingAppearance, observe?: BuildingObserver) {
-  if (brief.portals.length >= 2 && brief.portals.some(portal => portal.length < MIN_PORTAL_LENGTH)) {
-    return { elements: [], keepClear: [], manifest: { ...NO_CROSSING, posts: 0 } };
-  }
   const fill = createFillMask(brief), access = createAccessMask(brief), size = brief.cellSize;
   const thresholds = portalApproaches(brief, 'Checkpoint crossing');
   const elements: RegionElement[] = [];

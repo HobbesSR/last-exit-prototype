@@ -2,7 +2,7 @@
  * Placement (51 stage 1): seed, params and library to a Layout. Set piece classes place
  * their quotas by their placement rules (`zone-plan.ts`). WFC fills the remaining
  * slots over adjacency compatibility, so no tile is placed that breaks a prescription,
- * and under the open-face rule, so no layout fails the proof's gate or the portal rule.
+ * and under the open-face rule, so no layout fails the proof's gate.
  * A sample whose set pieces don't fit, or whose fill has no solution, is retried, each
  * attempt on its own stream.
  */
@@ -16,7 +16,6 @@ import type { OrientedDesign } from "./declared-grid.ts";
 import { CHAIN_TILE_SIZE, countParamsProblem } from "./library.ts";
 import type { ChainLibrary, ChainSetPiece, ChainSetPieceClass, ChainTileDesign, PlacementRule } from "./library.ts";
 import { DEFAULT_RESOLVED_CLASS, guaranteesPassability, passabilityFits } from "./resolution.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import { stream } from "./random.ts";
 import type { Stream } from "./random.ts";
 import type { ChainParams, Layout, MacroStages, Orientation, PlacedSlot, SegmentKey, SetPieceInstance } from "./types.ts";
@@ -186,26 +185,17 @@ const agree = (a: string | undefined, b: string | undefined): boolean =>
 
 /**
  * Whether `b` on `side` of `a` connects to it across their seam, as the proof joins regions:
- * a pair of facing cells resolves to one class, or a guaranteed run of at least
- * `MIN_PORTAL_LENGTH` joins one pair of classes.
+ * a pair of facing cells resolves to one class, or a guaranteed segment joins a pair of
+ * classes.
  */
 function connectsOn(side: Side, a: OrientedDesign, b: OrientedDesign): boolean {
-  let portalRun = 0;
-  let lastA: string | undefined, lastB: string | undefined;
   for (let k = 0; k < S; k++) {
     const { mine, theirs, segMine, segTheirs } = BORDER[side](k);
     const cellA = a.cells[mine]!, cellB = b.cells[theirs]!;
     const segA = a.segments.get(segMine), segB = b.segments.get(segTheirs);
     const resA = cellA === "any" ? (segB?.adjacency ?? DEFAULT_RESOLVED_CLASS) : cellA;
     const resB = cellB === "any" ? (segA?.adjacency ?? DEFAULT_RESOLVED_CLASS) : cellB;
-    if (resA === resB) return true;
-    if (guaranteesPassability(segA?.passability, segB?.passability, false)) {
-      if (resA === lastA && resB === lastB) portalRun++;
-      else { portalRun = 1; lastA = resA; lastB = resB; }
-      if (portalRun >= MIN_PORTAL_LENGTH) return true;
-    } else {
-      portalRun = 0; lastA = lastB = undefined;
-    }
+    if (resA === resB || guaranteesPassability(segA?.passability, segB?.passability, false)) return true;
   }
   return false;
 }

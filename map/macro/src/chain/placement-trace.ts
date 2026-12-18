@@ -6,7 +6,7 @@ export interface TraceFace { a: TracePoint; b: TracePoint }
 export type TraceSlot = BaseTraceSlot<Orientation>;
 export type WfcTraceEvent = BaseWfcTraceEvent<Orientation>;
 export type RefusalTraceEvent = {
-  type: "refusal"; kind: "portal" | "sealed" | "pocket"; reason: string;
+  type: "refusal"; kind: "sealed" | "pocket"; reason: string;
   cells: TracePoint[]; faces: TraceFace[]; causeSlots: number[];
 };
 export type PlacementTraceDetail = WfcTraceEvent | RefusalTraceEvent

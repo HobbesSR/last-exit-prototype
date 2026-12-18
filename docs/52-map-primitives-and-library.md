@@ -153,8 +153,7 @@ with a don't-care value. This is Corey's model (verbatim in 17, 2026-09-27).
   - The brief carries the hinted runs and the SDK offers helpers for them (#287;
     20.1, 20.3, 51.7). Builders adopt them one at a time.
   - A hint both sides state (or against the map's outside) is `strong` and counts
-    for more than a `weak` hint (facing `any`, unstated, or a short emergent crossing
-    demoted by #893): the brief carries `strength` (`'strong' | 'weak'`), and builders
+    for more than a `weak` hint (facing `any` or unstated): the brief carries `strength` (`'strong' | 'weak'`), and builders
     may filter by strength (Corey, #406, #1752; 20.1). It is still not a requirement.
 - **When geometry returns:** a label will imply values on several dimensions.
   - `wall` implies not passable.
@@ -215,7 +214,7 @@ that lies wholly on one side, so a placement that puts a run across the line's e
   3. Apply the line to the eligible defaults on each shared edge, for both owners: a default on a
      straddler's far side, or on a seam on the line, becomes impassable. One shared segment gets one
      result, and a neighbour that relied on that default loses it.
-  4. Form emergent portals (#893) from the runs that remain, and run reachability on them.
+  4. Form emergent portals from the runs that remain, and run reachability on them.
 
   Example: a sealing, non-barrier straddler has an explicit portal on side A, and two contiguous
   `any`/`any` segments on side B against another region. Those two would form a portal under 51.4. They are
@@ -436,7 +435,7 @@ code, the one source is [`shared/config/scale.json`](../shared/config/scale.json
 
 The radii restate the default content's body radii over `worldUnitsPerCell`, and a test
 checks that they agree. The shortest portal, `ceil(2 × hunterRadius)`, is 1 (`MIN_PORTAL_LENGTH`).
-The SDK's `cell` profile (`microMetrics`) and mapgen's chain stages read these
+The SDK's `cell` profile (`microMetrics`) and mapgen's micro strategies read these
 from `CELL_SCALE` and `MIN_PORTAL_LENGTH`. They were the SDK's values. mapgen's radii were
 0.55 and 0.90 until C0, and Corey chose the SDK's values with a recaptured
 sweep baseline (17 M5).

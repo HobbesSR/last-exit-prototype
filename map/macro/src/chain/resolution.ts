@@ -4,7 +4,6 @@
  * each side stated kept as provenance. Nothing is decided here, so nothing is saved.
  */
 import { adjacencyAsks, cellAt, declaredGrid, segmentCells } from "./declared-grid.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import type { PassabilityPrescription } from "./library.ts";
 import type { DeclaredSegment, MacroStages, ResolvedSegment, SegmentKey, StatedPassability } from "./types.ts";
 
@@ -79,43 +78,6 @@ export const resolution: MacroStages["resolution"] = (layout, library) => {
     for (const [key, there] of beside) {
       if (there === undefined || cells[here] === cells[there] || segments[key]) continue;
       segments[key] = { guarantee: "guaranteed", stated: ["unstated", "unstated"] };
-    }
-  }
-
-  // Demote emergent guaranteed runs shorter than MIN_PORTAL_LENGTH to "none" (#893).
-  // A run is emergent if neither side explicitly stated "passable".
-  const isAuthoredPassable = (key: SegmentKey): boolean => {
-    const s = grid.segments[key];
-    return s?.lower?.passability === "passable" || s?.upper?.passability === "passable";
-  };
-
-  // Runs lie along one segment line: `h:p,line` between (p, line - 1) and (p, line), and
-  // `v:line,p` between (line - 1, p) and (line, p). A run is one pair of classes, guaranteed throughout.
-  for (const axis of ["h", "v"] as const) {
-    const lines = axis === "h" ? grid.height : grid.width, span = axis === "h" ? grid.width : grid.height;
-    /** The segment at position `p` on `line`, and the cells before and after it across the line. */
-    const at = (line: number, p: number): [SegmentKey, number | undefined, number | undefined] => axis === "h"
-      ? [`h:${p},${line}`, cellAt(grid, p, line - 1), cellAt(grid, p, line)]
-      : [`v:${line},${p}`, cellAt(grid, line - 1, p), cellAt(grid, line, p)];
-    for (let line = 0; line <= lines; line++) {
-      for (let p = 0; p < span;) {
-        const [key, before, after] = at(line, p);
-        p++;
-        if (segments[key]?.guarantee !== "guaranteed" || before === undefined || after === undefined) continue;
-        const beforeClass = cells[before], afterClass = cells[after];
-        if (beforeClass === afterClass) continue;
-        const run = [key];
-        let hasAuthored = isAuthoredPassable(key);
-        for (; p < span; p++) {
-          const [nextKey, nextBefore, nextAfter] = at(line, p);
-          if (segments[nextKey]?.guarantee !== "guaranteed") break;
-          if (nextBefore === undefined || nextAfter === undefined) break;
-          if (cells[nextBefore] !== beforeClass || cells[nextAfter] !== afterClass) break;
-          if (isAuthoredPassable(nextKey)) hasAuthored = true;
-          run.push(nextKey);
-        }
-        if (run.length < MIN_PORTAL_LENGTH && !hasAuthored) for (const k of run) segments[k]!.guarantee = "none";
-      }
     }
   }
 

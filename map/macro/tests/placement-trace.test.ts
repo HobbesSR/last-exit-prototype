@@ -127,27 +127,18 @@ test("set-piece failure preserves partial assignments before any WFC choices", (
   assert.deepEqual(events, JSON.parse(JSON.stringify(events)));
 });
 
-test("short portals and lookahead pockets retain their exact refusal geometry", () => {
+test("lookahead pockets retain their exact refusal geometry", () => {
   const custom: ChainLibrary = { ...library, tiles: [
     { id: "field", defaultCellClass: "open", orientations: [0, 180] },
     // A hut tile with a hint on every edge: no portal to the open ground beside it.
     { id: "hut", defaultCellClass: "hut", orientations: [0, 180],
       segments: Object.fromEntries(["h:0", "h:6", "v:0", "v:6"].flatMap((line) => [0, 1, 2, 3, 4, 5].map((k) => [`${line},${k}`, hint]))) },
-    { id: "portal", defaultCellClass: "open", orientations: [0],
-      cells: ["......", "......", "..h...", "......", "......", "......"], legend: { h: "hut" },
-      segments: { "v:2,2": { passability: "passable" } } },
   ], tileSets: [], setPieces: [], setPieceClasses: [] };
-  const portal: WfcGrid = [{ x: 2, y: 1, domain: [option("portal")], links: [] }];
   const events: RefusalTraceEvent[] = [];
-  const traced = openFaceRule(custom, portal, 4, 3, () => {}, undefined, (event) => events.push(event))(portal, [0]);
-  assert.deepEqual(traced, openFaceRule(custom, portal, 4, 3)(portal, [0]));
-  assert.equal(events[0]!.kind, "portal");
-  assert.deepEqual(events[0]!.faces, [{ a: { x: 14, y: 8 }, b: { x: 14, y: 9 } }]);
   const turns = (design: string) => [option(design), { ...option(design), orientation: 180 as const }];
   const pocket: WfcGrid = [[option("hut")], turns("hut"), [option("field")], [...turns("field"), option("hut")]]
     .map((domain, x) => ({ x, y: 0, domain, links: [] }));
   adjacencyLinks(pocket);
-  events.length = 0;
   const cause = openFaceRule(custom, pocket, 4, 1, () => {}, undefined, (event) => events.push(event))(pocket, [0, 2]);
   assert.deepEqual(cause === true ? cause : [...cause].sort(), [0, 2]);
   assert.deepEqual(cause, openFaceRule(custom, pocket, 4, 1)(pocket, [0, 2]));

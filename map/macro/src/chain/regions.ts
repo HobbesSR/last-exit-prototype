@@ -9,9 +9,8 @@
 import type { Cell } from "../../../kernel/cell.ts";
 import { boundaryRuns } from "../../../kernel/run.ts";
 import type { Run } from "../../../kernel/run.ts";
-import { MIN_PORTAL_LENGTH } from "../../../kernel/scale.ts";
 import { hashText } from "./random.ts";
-import type { Boundary, LayoutPortal, LayoutRegion, LayoutRegions, MacroStages, RegionEdge, ResolvedLayout, SegmentKey } from "./types.ts";
+import type { Boundary, LayoutPortal, LayoutRegion, MacroStages, RegionEdge, ResolvedLayout, SegmentKey } from "./types.ts";
 
 /** The segment `i` places along a run. */
 function segmentOf(run: Run, i: number): SegmentKey {
@@ -83,19 +82,3 @@ export const regions: MacroStages["regions"] = (resolved, seed) => {
   }
   return { regions: list, boundaries, portals, graph };
 };
-
-/**
- * Why a layout's regions are invalid (51 stage 3): a portal a hunter can't pass through,
- * shorter than `MIN_PORTAL_LENGTH`. A portal is straight by construction, so passable
- * segments meeting at a right angle are two portals, each judged on its own.
- */
-export function portalViolations(layoutRegions: LayoutRegions): string[] {
-  return layoutRegions.portals.filter((portal) => portal.length < MIN_PORTAL_LENGTH).map((portal) => {
-    const pairs = Array.from({ length: portal.length }, (_, i) => {
-      const x = portal.axis === "h" ? portal.x + i : portal.x, y = portal.axis === "h" ? portal.y : portal.y + i;
-      return portal.axis === "h" ? `${x},${y - 1}|${x},${y}` : `${x - 1},${y}|${x},${y}`;
-    });
-    return `portal between ${portal.a} and ${portal.b} is ${portal.length} segment${portal.length === 1 ? "" : "s"} long, `
-      + `shorter than a hunter's ${MIN_PORTAL_LENGTH}, at cells ${pairs.join(" ")}`;
-  });
-}
