@@ -304,8 +304,6 @@ export const CHECKPOINT_POST_PRESETS: readonly [BuildingAppearance, BuildingAppe
   CHECKPOINT_POST_DAMAGED,
 ]);
 
-export const CHECKPOINT_POST_APPEARANCE: BuildingAppearance = CHECKPOINT_POST_WEATHERED;
-
 // Park pavilions (`park`, unused), used by ../strategies/park.ts.
 
 export const PARK_PAVILION_INTACT: BuildingAppearance = Object.freeze<BuildingAppearance>({
