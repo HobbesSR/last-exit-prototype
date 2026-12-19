@@ -33,6 +33,11 @@ export interface ActorSizes {
   readonly gladiator: RoleSizes;
 }
 
+/** Keep historical endpoint sweeps unless the combat radius exceeds the route's clearance (#2037). */
+export function routeBodyRadius(sizes: RoleSizes): number {
+  return sizes.hurt > sizes.clearance ? sizes.body : sizes.hurt;
+}
+
 /**
  * The sizes of one role: the stated head and body, and the rest derived from the body unless `legacy` names them.
  * Derived, `hurt` and `hit` are the body, and `clearance` is the body plus the scale's margin (52).

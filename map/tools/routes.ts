@@ -8,6 +8,7 @@ import { builtMapCollision, builtMapFrame } from "../micro/adapter.ts";
 import type { RegionElement } from "../micro/types.ts";
 import { sweptClear, TILE } from "../../shared/movement.ts";
 import { navigationMap } from "../../shared/map/navigation.ts";
+import { routeBodyRadius } from '../../shared/config/body.ts';
 import { defaultActorSizes } from "../../shared/simulation/content.ts";
 import { createKnowledgePlanner, type KnownRouteStatus } from "../../shared/navigation/knowledge.ts";
 import { gridRoute, navigationGrid, straightenPath, type TileCount, type TileIndex, type TileRect, type TileStep } from "./route.ts";
@@ -87,10 +88,11 @@ function meshRoutes(map: CollisionMap, from: Vec2, to: Vec2, local: (p: Vec2) =>
   const navMap = navigationMap(map, true);
   const knowledge = { known: () => true, door: () => ({ open: true, locked: false }), keys: 0, revision: 0 };
   const route = (role: Role): BodyRoute => {
-    const clearance = defaultActorSizes()[role].clearance;
-    if (![from, to].every(p => sweptClear(navMap, p, p, defaultActorSizes()[role].hurt)))
+    const sizes = defaultActorSizes()[role], { clearance } = sizes;
+    const radius = routeBodyRadius(sizes);
+    if (![from, to].every(p => sweptClear(navMap, p, p, radius)))
       return { role, clearance, status: "invalid-endpoint", points: [], length: null, walked: null };
-    const result = createKnowledgePlanner(map, defaultActorSizes()[role]).route(knowledge, from, to);
+    const result = createKnowledgePlanner(map, sizes).route(knowledge, from, to);
     // A budget-limited prefix is not a measured route to the target.
     if (result.status !== "complete")
       return { role, clearance, status: result.status, points: [], length: null, walked: null };

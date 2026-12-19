@@ -390,7 +390,7 @@ test('a replay rebuilds under the content values it recorded, not the shipped se
 });
 
 test('a schema 47 replay has its actor geometry translated to one size per role (#1982)', async t => {
-  const { archive } = await openingArchive(t);
+  const { archive } = await openingArchive(t, { content: contentById('content-21') });
   const stored = structuredClone(archive.setup);
   for (const role of ['contestant', 'gladiator']) {
     const { legacy, ...rest } = stored.content.actorPhysics.geometry[role];

@@ -2,6 +2,7 @@
 import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
+import { standingClearance } from './micro/metrics.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
@@ -45,15 +46,17 @@ export const zoneSizeName = ({ zoneWidth, zoneHeight }: ZoneSize): string => `${
 /**
  * The bodies a room's map is checked at (#1982), as chain params. A content set that states its bodies alone gives
  * them, so its map admits its own bodies. One that keeps `legacy` sizes gives none: its map is checked at the default
- * content's sizes, as every map was before, so it must have those sizes.
+ * content's sizes. Older gladiator routes can use the full space reserved for a respawn (#2037).
  */
 function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' | 'hunterBody'> {
   const { contestant, gladiator } = content.actorPhysics.geometry;
   if (!contestant.legacy && !gladiator.legacy) return { contestantBody: contestant.bodyRadius, hunterBody: gladiator.bodyRadius };
   const sizes = contentSizes(content), shipped = defaultActorSizes();
-  for (const role of ['contestant', 'gladiator'] as const)
-    if (sizes[role].hurt !== shipped[role].hurt || sizes[role].clearance !== shipped[role].clearance)
+  for (const role of ['contestant', 'gladiator'] as const) {
+    const reserved = role === 'gladiator' && sizes[role].clearance === standingClearance(DEFAULT_CELL_SIZE).hunter;
+    if (sizes[role].hurt !== shipped[role].hurt || (!reserved && sizes[role].clearance !== shipped[role].clearance))
       throw new Error(`Content ${content.id} keeps legacy sizes other than the default content's for the ${role}; a map can be checked only at the default's or at bodies stated alone.`);
+  }
   return {};
 }
 

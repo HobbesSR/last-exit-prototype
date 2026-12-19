@@ -1,4 +1,5 @@
 import { TILE } from '../../shared/movement.ts';
+import { routeBodyRadius } from '../../shared/config/body.ts';
 import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { moveClear, nearestTile, tileWalkable, type TileCount, type TileIndex, type TileRect, type TileStep } from './route.ts';
 import { IndexHeap } from '../../shared/index-heap.ts';
@@ -96,7 +97,7 @@ const FORWARD = [0, 2, 4, 5], OPPOSITE = [1, 0, 3, 2, 7, 6, 5, 4];
  */
 export function gridReach(map: CollisionMap, role: Role, graph: PortalGraph, openDoors: DoorPermission = true): Reach {
   const ready = new Map<number, RegionTiles>(), walkable = tileWalkable(map, role, openDoors), clear = moveClear(map, role, openDoors);
-  const bodyClear = moveClear(map, role, openDoors, defaultActorSizes()[role].hurt);
+  const bodyClear = moveClear(map, role, openDoors, routeBodyRadius(defaultActorSizes()[role]));
   const strict = new Set(graph.portals.flatMap(p => [p, ...p.stands]).map(p => `${p.x},${p.y}`));
   const tilesOf = (region: number): RegionTiles => {
     let found = ready.get(region);

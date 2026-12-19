@@ -12,7 +12,6 @@ import { builtMapCollision, builtMapFrame } from '../../map/micro/adapter.ts';
 import { generateLiveMap, liveChainParams } from '../../map/live.ts';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
 import { defaultActorSizes, defaultContent } from '../../shared/simulation/content.ts';
-import { roleSizes } from '../../shared/config/body.ts';
 import { DEFAULT_CELL_SIZE } from '../../map/engines.ts';
 import { buildPortalGraph } from '../../map/navigation.ts';
 
@@ -29,25 +28,12 @@ test('on a live map every promised pair connects over the mesh, and routes stay 
   const full = { x: 0, y: 0, width: Math.ceil(collision.width / TILE), height: Math.ceil(collision.height / TILE) };
   const sizes = defaultActorSizes();
   const cell = microMetrics({ cellSize: graph.cellSize, bodyProfile: 'cell' });
-  const promised = cell.clearance.hunter;
-  // End stands are exactly tangent. Translating them into world coordinates can lose a low bit.
-  const roundoff = Number.EPSILON * Math.max(collision.width, collision.height);
-  function checkedPlanner(role, body) {
-    const reach = meshReach(collision, body, graph), planner = createPortalPlanner(graph, reach);
-    // Even above the promise, sweep stand paths so collision defects surface on any joins the mesh finds.
-    const divided = standJoins(graph, reach);
-    if (body.clearance <= promised) {
-      assert.ok(planner.tables.every(table => !table.includes(Infinity)), `${role}: every portal reaches every other in its region`);
-      assert.deepEqual(divided, [], `${role}: every portal's stands join`);
-    }
-    assert.deepEqual(reach.defects, [], `${role}: collision accepts every path the mesh found`);
-    return { planner, reach };
-  }
-  // The builder promises the cell profile's hunter clearance (20.1). Live roles plan at their own sizes.
-  const hunter = roleSizes({ headRadius: sizes.gladiator.head, bodyRadius: cell.body.hunter });
-  checkedPlanner('portal promise', { ...hunter, clearance: promised - roundoff });
+  assert.equal(sizes.gladiator.clearance, cell.clearance.hunter, 'the live hunter plans at the builder promise');
   for (const role of ['contestant', 'gladiator']) {
-    const { planner, reach } = checkedPlanner(role, sizes[role]);
+    const reach = meshReach(collision, sizes[role], graph), planner = createPortalPlanner(graph, reach);
+    assert.ok(planner.tables.every(table => !table.includes(Infinity)), `${role}: every portal reaches every other in its region`);
+    assert.deepEqual(standJoins(graph, reach), [], `${role}: every portal's stands join`);
+    assert.deepEqual(reach.defects, [], `${role}: collision accepts every path the mesh found`);
     const route = planner.route(from, to), reference = stepsLength(from, gridRoute(collision, role, full, from, to, true), to);
     assert.equal(route.status, 'complete');
     assert.deepEqual(reach.defects, [], `${role}: collision accepts the route's endpoint connections`);

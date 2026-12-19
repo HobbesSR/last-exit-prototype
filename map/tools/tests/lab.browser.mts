@@ -2417,7 +2417,7 @@ try {
   const lost = await measured();
   assert.deepEqual([lost.contestant.length, lost.hunter.length, lost.ratio], [null, null, null]);
   assert.match(lost.text, /Contestant \(clearance 14\): no route/);
-  assert.match(lost.text, /Hunter \(clearance 25\): no route/);
+  assert.match(lost.text, /Hunter \(clearance 18\.65\): no route/);
   await routePage.close();
 
   // The inspector opens a cell's tile design in the Chain Library tab. A fresh page's draft is

@@ -1,6 +1,6 @@
 import { sweptClear } from '../movement.ts';
 import { navigationMap } from '../map/navigation.ts';
-import type { RoleSizes } from '../config/body.ts';
+import { routeBodyRadius, type RoleSizes } from '../config/body.ts';
 import { freePaths, mapFreeSpace, type FreeSpace } from '../free-space.ts';
 import type { Box, CollisionMap, DoorPermission, Vec2, World } from '../types.ts';
 import { REGION_MARGIN, type PortalGraph, type Reach } from './portal-graph.ts';
@@ -25,9 +25,12 @@ export type MeshReach = Reach & { defects: MeshDefect[] };
  * is recorded in `defects` and counts as unreached; it is not repaired by another search.
  */
 export function meshReach(map: CollisionMap, sizes: RoleSizes, graph: PortalGraph, openDoors: DoorPermission = true): MeshReach {
-  const navMap = navigationMap(map, openDoors), clearance = sizes.clearance, body = sizes.hurt;
+  const navMap = navigationMap(map, openDoors), clearance = sizes.clearance, body = routeBodyRadius(sizes);
   const strict = new Set(graph.portals.flatMap(p => [p, ...p.stands]).map(p => `${p.x},${p.y}`));
-  const radiusOf = (p: Vec2) => strict.has(`${p.x},${p.y}`) ? clearance : body;
+  // A tangent stand can lose a low bit when translated to world coordinates. Only its connector
+  // needs the rounding allowance. Mesh erosion and interior sweeps use the full clearance.
+  const standRadius = clearance - Number.EPSILON * Math.max(map.width, map.height);
+  const radiusOf = (p: Vec2) => strict.has(`${p.x},${p.y}`) ? standRadius : body;
   const domains = new Map<number, Box[]>();
   const defects: MeshDefect[] = [];
   // Taut paths in one region share their legs between corners, so each leg is swept once. Only

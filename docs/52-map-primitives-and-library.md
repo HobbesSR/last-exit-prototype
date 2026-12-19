@@ -449,7 +449,7 @@ their own value (currently 40).
 
 At the default scale a two-cell door spans 96 units and a squeeze 30. The SDK's
 [live metrics](../map/micro/metrics.ts) use the content's retained combat radii (12 and 23)
-and route clearances (14 and 25), as [14](14-match-rules.md#character-profile-439) states
+and route clearances (14 and 18.65), as [14](14-match-rules.md#character-profile-439) states
 them. A squeeze sits between what passes and what plans: 30 is wider than a contestant's
 28-unit route width and narrower than a hunter's 32.5-unit movement body.
 

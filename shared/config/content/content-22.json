@@ -1,0 +1,22 @@
+{
+  "id": "content-22",
+  "extends": "content-21",
+  "actorPhysics": {
+    "geometry": {
+      "contestant": {
+        "headRadius": 14.109375,
+        "bodyRadius": 11.2875,
+        "legacy": { "hurtRadius": 12, "hitRadius": 15, "navigationClearance": 14 }
+      },
+      "gladiator": {
+        "headRadius": 20.3125,
+        "bodyRadius": 16.25,
+        "legacy": { "hurtRadius": 23, "hitRadius": 26 }
+      }
+    },
+    "acceleration": 3600,
+    "braking": 3600,
+    "maxImpulse": 600,
+    "maxSpeed": 600
+  }
+}
