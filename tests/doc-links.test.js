@@ -22,6 +22,9 @@ test('a fragment names the text from its heading to the next heading at its leve
 test('docs:section resolves a document number to its file', () => {
   assert.match(resolveDoc('22.2'), /22\.2-map-generation\.md$/);
   assert.equal(resolveDoc('22.99'), null);
+  // An empty name (`#foo`) or a directory is no document, not a read error.
+  assert.equal(resolveDoc(''), null);
+  assert.equal(resolveDoc('docs'), null);
 });
 
 test('slugs follow GitHub: punctuation dropped, spaces hyphenated, repeats suffixed', () => {

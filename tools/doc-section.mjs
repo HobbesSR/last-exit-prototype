@@ -2,7 +2,7 @@
 // without reading the whole file: `npm run docs:section -- 22.2#live-map-assembly`. A target is a document
 // number or a path, then `#` and the fragment a link would use; with no fragment the whole file prints.
 // Fragments resolve exactly as tools/check-doc-links.mjs resolves them (GitHub's heading slugs).
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { section } from './check-doc-links.mjs';
@@ -16,8 +16,9 @@ export function resolveDoc(name, base = root) {
     const match = readdirSync(docs).find((f) => f.startsWith(`${name}-`) && f.endsWith('.md'));
     return match ? path.join(docs, match) : null;
   }
+  if (!name) return null;
   const file = path.resolve(base, name);
-  return existsSync(file) ? file : null;
+  return existsSync(file) && statSync(file).isFile() ? file : null;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -35,7 +36,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const text = readFileSync(file, 'utf8');
     const out = fragment ? section(text, fragment) : text.trimEnd();
     if (out === null) { console.error(`${target}: no heading or anchor named #${fragment}`); failed = true; continue; }
-    if (targets.length > 1) process.stdout.write(`==> ${path.relative(root, file).replaceAll('\\', '/')}#${fragment}\n`);
+    if (targets.length > 1) process.stdout.write(`==> ${path.relative(root, file).replaceAll('\\', '/')}${fragment ? `#${fragment}` : ''}\n`);
     process.stdout.write(out + '\n');
   }
   process.exit(failed ? 1 : 0);
