@@ -16,7 +16,7 @@ import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import { PLANT_SHED_APPEARANCE } from '../building/wear-geometry.ts';
+import { PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -127,7 +127,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
       if (!clear(canvas, box(site.slot))) continue;
       const shed = box(site.slot), label = 'plant-shed-1';
       const seed = Math.floor(draw(brief.seed, shed.x, shed.y, CHANNEL.design) * 2 ** 31);
-      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: classAppearance(brief, 'shed', PLANT_SHED_APPEARANCE) }, size)), { design, allocation, realization, rejected } = built.details;
+      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: classAppearance(brief, 'shed', PLANT_SHED_MARKS) }, size)), { design, allocation, realization, rejected } = built.details;
       if (!commit(canvas, label, { elements: placedElements(built, label, shed.x, shed.y, size) })) continue;
       for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) shedSlots.add(key(site.slot.x + i * PERIOD, site.slot.y + j * PERIOD));
       if (design.spaces.length > 1) designed++;

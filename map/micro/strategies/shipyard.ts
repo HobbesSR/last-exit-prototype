@@ -104,7 +104,7 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
       for (const part of template.parts) {
         if (part.part === 'obstacle') part.appearance = { material, wear: 'weathered', ...part.appearance };
       }
-      for (const roof of template.roofs ?? []) roof.appearance = { roofPaint: material };
+      for (const roof of template.roofs ?? []) roof.appearance = { freightPaint: material };
     }
     if (stage.canvas.commit({ elements })) offered.push(load);
   }

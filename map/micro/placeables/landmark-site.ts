@@ -7,7 +7,7 @@ import type { BuildingRealization } from '../building/realize.ts';
 import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Cell } from '../../kernel/cell.ts';
 import type { Placeable, PlacedElement } from './placeable.ts';
-import { LANDMARK_APPEARANCE } from '../building/wear-geometry.ts';
+import { LANDMARK_MARKS } from '../building/wear-geometry.ts';
 import { classAppearance } from '../building/styles.ts';
 
 /*
@@ -193,7 +193,7 @@ export const LANDMARK_SITE = Object.freeze<Placeable<LandmarkSiteParams, Landmar
       roofed: design.spaces.map(space => space.id),
       exteriorOrder: ['N', 'E', 'S', 'W'],
       corners: 'horizontal',
-      appearance: appearance ?? classAppearance({}, kind, LANDMARK_APPEARANCE[kind], seed),
+      appearance: appearance ?? classAppearance({}, kind, LANDMARK_MARKS[kind], seed),
     });
     if (!realization.template || realization.issues.length) throw new Error(`${kind} cannot be realized: ${realization.issues.join(' ')}`);
     // A fixed design that loses an asked opening is a defect, not a new fallback.

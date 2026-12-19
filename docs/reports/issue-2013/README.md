@@ -19,7 +19,7 @@ where it can, and labels a row "(same paint as its preset)" where none does.
 - Each style's look: roof finish, roof paint, rim, sign colours.
 - Which classes draw from which styles (the default lists in
   `shared/config/building-styles.json`).
-- Freight container roofs keep their paint; whether they join the styles is open on #2013.
+- Open freight lids use `freightPaint` to match the container. [#2035](/corey/astra_test/issues/2035) tracks whether they join the shared styles.
 
 ## Default styles in #1986
 

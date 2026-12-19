@@ -6,7 +6,7 @@ import { placeElement } from '../shared/map/element.ts';
 import {
   MARKET_STALL_MARKS,
   COMPOUND_RESIDENTIAL_MARKS,
-  PLANT_SHED_APPEARANCE,
+  PLANT_SHED_MARKS,
   PARK_PAVILION_MARKS,
   CHECKPOINT_POST_MARKS,
   RUINS_BUILDING_MARKS,
@@ -16,7 +16,7 @@ import {
   DEPARTURE_EXIT_MARKS,
   CHARGING_RIG_MARKS,
   TRANSIT_STATION_MARKS,
-  DEPOT_WAREHOUSE_APPEARANCE,
+  DEPOT_WAREHOUSE_MARKS,
   RETAIL_STOREFRONT_MARKS,
 } from '../map/micro/building/wear-geometry.ts';
 import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
@@ -86,7 +86,7 @@ test('minimal optional appearance descriptor holds only the 7 step-2 fields', ()
     'roofSign',
     'neglect',
   ]);
-  for (const k of Object.keys(DEPOT_WAREHOUSE_APPEARANCE)) {
+  for (const k of Object.keys(DEPOT_WAREHOUSE_MARKS)) {
     assert.ok(allowedBuildingKeys.has(k), `warehouse appearance field ${k} is allowed`);
   }
   for (const preset of RETAIL_STOREFRONT_MARKS) {
@@ -110,7 +110,7 @@ test('template-local coordinates: placeElement offsets template-relative marks t
       },
     ],
     appearance: {
-      building: DEPOT_WAREHOUSE_APPEARANCE,
+      building: DEPOT_WAREHOUSE_MARKS,
       surfaces: [
         { id: 'local-apron', bounds: { x: 10, y: -20, w: 220, h: 20 }, material: 'slatePaving' },
       ],
@@ -151,7 +151,7 @@ test('template-local coordinates: placeElement offsets template-relative marks t
   // 1. Single source of truth: building appearance is on Building, not duplicated in map.appearance
   assert.equal(ctx.map.buildings.length, 1);
   const b = ctx.map.buildings[0];
-  assert.deepEqual(b.appearance, DEPOT_WAREHOUSE_APPEARANCE, 'building has appearance attached directly');
+  assert.deepEqual(b.appearance, DEPOT_WAREHOUSE_MARKS, 'building has appearance attached directly');
   assert.equal(ctx.map.appearance.buildings, undefined, 'map.appearance does not carry redundant buildings dictionary');
 
   // 2. Single source of truth: obstacle appearance is on Obstacle, not duplicated in map.appearance
@@ -211,7 +211,7 @@ test('BuildingNeglectAppearance floorStain uses dx/dy relative to building origi
   assert.equal(mark.h, 25);
 });
 
-test('existing depot region strategy adopts DEPOT_WAREHOUSE_APPEARANCE on all placed warehouses', () => {
+test('existing depot region strategy adopts DEPOT_WAREHOUSE_MARKS on all placed warehouses', () => {
   // A stored depot brief (the fixtures' field mask), not a generated map's: building a map is slow-tier work (31, #1071).
   const region = buildDepot(depotBrief('field', 1, ...DEPOT_MASKS.field));
   const warehouseElements = region.elements.filter(e => e.label.startsWith('depot-warehouse'));
@@ -219,7 +219,7 @@ test('existing depot region strategy adopts DEPOT_WAREHOUSE_APPEARANCE on all pl
 
   for (const elem of warehouseElements) {
     assert.ok(elem.template.appearance?.building?.style, `${elem.label} names a style`);
-    assert.deepEqual(elem.template.appearance.building.neglect, DEPOT_WAREHOUSE_APPEARANCE.neglect);
+    assert.deepEqual(elem.template.appearance.building.neglect, DEPOT_WAREHOUSE_MARKS.neglect);
   }
 
   // Stamp into a context and check the resulting map
@@ -438,7 +438,7 @@ test('block region strategy propagates storefront appearance to child hut lots',
 test('stamping adopted building consumes zero simulation RNG, allocates identical IDs, and preserves shapes', () => {
   const cellSize = 40;
   const unstyled = WAREHOUSE.build({ w: 8, h: 6, alongX: true, seed: 42 }, cellSize);
-  const styled = WAREHOUSE.build({ w: 8, h: 6, alongX: true, seed: 42, appearance: DEPOT_WAREHOUSE_APPEARANCE }, cellSize);
+  const styled = WAREHOUSE.build({ w: 8, h: 6, alongX: true, seed: 42, appearance: DEPOT_WAREHOUSE_MARKS }, cellSize);
 
   // Baseline RNG from fresh context
   const ctxFresh = createGenerationContext(12345);
@@ -604,7 +604,7 @@ test('compound region strategy adopts residential/office block appearance and co
 
 test('plant region strategy adopts industrial shed appearance, cooling towers, and substation machinery', () => {
   const allowedKeys = new Set(['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim', 'roofSign', 'neglect']);
-  for (const k of Object.keys(PLANT_SHED_APPEARANCE)) {
+  for (const k of Object.keys(PLANT_SHED_MARKS)) {
     assert.ok(allowedKeys.has(k), `plant shed appearance field ${k} is allowed`);
   }
 
@@ -633,7 +633,7 @@ test('plant region strategy adopts industrial shed appearance, cooling towers, a
 });
 
 test('declared roofs: primary roof per building and appearance fallback (#725)', () => {
-  const appearance = DEPOT_WAREHOUSE_APPEARANCE;
+  const appearance = DEPOT_WAREHOUSE_MARKS;
   const cell = { origin: { x: 0, y: 0 }, cellSize: 24, cells: [{ x: 0, y: 0 }] };
   const building = { id: 'b1', x: 100, y: 100, w: 96, h: 96, appearance };
   const map = {

@@ -1,5 +1,6 @@
 import type { BuildingStyleName, WearName } from '../../../shared/appearance-names.ts';
 import { BUILDING_CLASSES, DEFAULT_CLASS_STYLES, styleListIssues, type BuildingClass } from '../../../shared/building-styles.ts';
+import type { Marks } from './wear-geometry.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { rng } from '../random.ts';
 
@@ -23,11 +24,12 @@ type Briefed = { parameters?: Readonly<Record<string, unknown>> | undefined };
  */
 export function parseClassStyles(spec: string): Partial<Record<BuildingClass, readonly BuildingStyleName[]>> {
   const lists: Partial<Record<BuildingClass, readonly BuildingStyleName[]>> = {};
-  for (const entry of spec.split(';').map(part => part.trim()).filter(Boolean)) {
+  for (const entry of spec.split(';').map(part => part.trim())) {
+    if (!entry) throw new Error('buildingStyles: expected class:style entries separated by semicolons.');
     const colon = entry.indexOf(':');
     const cls = (colon < 0 ? entry : entry.slice(0, colon)).trim();
     if (!(BUILDING_CLASSES as readonly string[]).includes(cls)) throw new Error(`buildingStyles: unknown class ${cls}; the classes are ${BUILDING_CLASSES.join(', ')}`);
-    const list = colon < 0 ? [] : entry.slice(colon + 1).split(',').map(name => name.trim()).filter(Boolean);
+    const list = colon < 0 ? [] : entry.slice(colon + 1).split(',').map(name => name.trim());
     const issues = styleListIssues(list, `buildingStyles.${cls}`);
     if (issues.length) throw new Error(issues.join('; '));
     lists[cls as BuildingClass] = list;
@@ -52,7 +54,7 @@ export function pickStyle(styles: readonly BuildingStyleName[], seed: number, ch
 }
 
 /** The wear a fixed preset shows: scorched is damaged, any other neglect weathered. */
-function presetWear(appearance: BuildingAppearance): WearName | undefined {
+function presetWear(appearance: Marks): WearName | undefined {
   return appearance.neglect?.scorchMark ? 'damaged' : appearance.neglect ? 'weathered' : undefined;
 }
 
@@ -60,7 +62,7 @@ function presetWear(appearance: BuildingAppearance): WearName | undefined {
  * A descriptor names its style and wear. The sign keeps its placement
  * and the neglect marks their geometry; the style decides whether a sign is drawn and in what.
  */
-export function styledAppearance(appearance: BuildingAppearance, style: BuildingStyleName, wear: WearName | undefined = presetWear(appearance)): BuildingAppearance {
+export function styledAppearance(appearance: Marks, style: BuildingStyleName, wear: WearName | undefined = presetWear(appearance)): BuildingAppearance {
   const sign = appearance.roofSign;
   return {
     style,
@@ -71,7 +73,7 @@ export function styledAppearance(appearance: BuildingAppearance, style: Building
 }
 
 /** A fixed appearance as its class's style. */
-export function classAppearance(brief: Briefed, cls: BuildingClass, preset: BuildingAppearance, seed = 0): BuildingAppearance {
+export function classAppearance(brief: Briefed, cls: BuildingClass, preset: Marks, seed = 0): BuildingAppearance {
   const styles = classStyles(brief, cls);
   return styledAppearance(preset, pickStyle(styles, seed, cls));
 }

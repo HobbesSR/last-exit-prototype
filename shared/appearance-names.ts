@@ -92,7 +92,7 @@ export function isAppearanceName(kind: NameKind, value: unknown): boolean {
 
 /** Field names whose value is a colour name, wherever they appear in an appearance descriptor. */
 const COLOUR_FIELDS = new Set([
-  'material', 'floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim',
+  'material', 'floorMaterial', 'wallMaterial', 'roofPaint', 'freightPaint', 'roofRim', 'interiorTrim',
   'color', 'backing', 'stripe', 'stripeColor', 'seamColor', 'coreColor', 'ejectionColor', 'tint',
 ]);
 

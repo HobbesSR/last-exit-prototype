@@ -312,7 +312,8 @@ export function resolveDeclaredRoofs(map, options = {}) {
   return roofs.map(roof => {
     const building = roof.buildingId ? buildingsById.get(roof.buildingId) : null;
     const appearance = building?.appearance || roof.appearance;
-    const freightPaint = !roof.buildingId ? roof.appearance?.roofPaint : undefined;
+    // Open freight lids match their container pending the shared style decision in #2035.
+    const freightPaint = appearance?.freightPaint;
     const resolved = resolveBuildingSurface({ id: roof.buildingId || roof.id, ...roof.bounds, appearance }, map.appearance, artOpts, freightPaint);
     const primary = !roof.buildingId || primaryByBuildingId.get(roof.buildingId)?.roof === roof;
     return { roof, resolved, primary };

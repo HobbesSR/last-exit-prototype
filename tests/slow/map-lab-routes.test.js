@@ -7,6 +7,7 @@ import { builtMapCollision } from '../../map/micro/adapter.ts';
 import { measureRoutes } from '../../map/tools/routes.ts';
 import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { canOccupy } from '../../shared/movement.ts';
+import { LIVE_FACILITY_CLEARANCE } from '../../map/live.ts';
 
 /** The Map Lab's contestant and hunter routes through a built map (53.1.1, "Routes"; #204). */
 
@@ -48,7 +49,7 @@ test("a built map's collision is bounded by its regions' cells, as a live match'
   const { contestant, gladiator } = defaultActorSizes();
   const radii = {
     spawn: contestant.hurt, 'hunter-spawn': gladiator.hurt, exit: Math.max(contestant.hurt, gladiator.hurt),
-    charger: 24, warp: 25, 'starter-tool': contestant.hurt,
+    ...LIVE_FACILITY_CLEARANCE, 'starter-tool': contestant.hurt,
   };
   for (const site of map.regions.flatMap((region) => region.coreElements))
     assert.ok(canOccupy(collision, site.x, site.y, radii[site.kind]), `${site.kind} at ${site.x},${site.y}`);

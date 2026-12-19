@@ -26,6 +26,8 @@ const LIVE_MAP_VERSION = 'chain-live-11';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
+/** Clearance used to validate the fixed facilities in a live map. */
+export const LIVE_FACILITY_CLEARANCE = Object.freeze({ charger: 24, warp: 25 });
 
 /** A map's size in tile zones. */
 export interface ZoneSize { zoneWidth: number; zoneHeight: number }
@@ -163,10 +165,10 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   map.exit = { ...map.exits[0]! };
   for (const site of sites) {
     if (site.kind === 'charger') {
-      if (!canOccupy(map, site.x, site.y, 24)) throw new Error('Live charger is obstructed.');
+      if (!canOccupy(map, site.x, site.y, LIVE_FACILITY_CLEARANCE.charger)) throw new Error('Live charger is obstructed.');
       map.chargers.push({ id: context.nextId('charger-') as ChargerId, x: site.x, y: site.y, nodeId: site.nodeId });
     } else if (site.kind === 'warp') {
-      if (!canOccupy(map, site.x, site.y, 25)) throw new Error('Live transit site is obstructed.');
+      if (!canOccupy(map, site.x, site.y, LIVE_FACILITY_CLEARANCE.warp)) throw new Error('Live transit site is obstructed.');
       map.stations.push({ id: context.nextId('rail-') as StationId, x: site.x, y: site.y, nodeId: site.nodeId });
     }
   }

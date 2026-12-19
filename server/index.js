@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { createHash } from 'node:crypto';
 import { HZ } from '../shared/simulation/rules.ts';
 import { contentById } from '../shared/simulation/content.ts';
+import { parseClassStyles } from '../map/micro/building/styles.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createFileReplayStore } from './replay-store.js';
 import { createRoomService } from './room-service.js';
@@ -157,7 +158,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
   const stylePrefix = '--building-styles=';
-  const buildingStyles = process.argv.find(arg => arg.startsWith(stylePrefix))?.slice(stylePrefix.length);
+  const args = process.argv.slice(2);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override.`);
+  const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
+  if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
+  const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
+  if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
   const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, buildingStyles });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');

@@ -2,7 +2,7 @@ import { SCALE } from '../config/scale.ts';
 import { transform } from '../shape.ts';
 import type { Shape } from '../shape.ts';
 import type { BaseGenerationContext } from './context.ts';
-import type { Box, Cell, Building, BuildingAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, Obstacle, ObstacleAppearance, ObstacleKind, PhysicsPropProfile, Vec2, World } from '../types.ts';
+import type { Box, Cell, Building, RoofAppearance, BuildingId, Decal, ElementAppearance, GateId, NodeId, Obstacle, ObstacleAppearance, ObstacleKind, PhysicsPropProfile, Vec2, World } from '../types.ts';
 
 /**
  * A placeable element: one named assembly of geometry — a building, a cover cluster, a checkpoint —
@@ -45,7 +45,7 @@ export interface ElementRoof {
   origin?: Vec2 | undefined;
   overhang?: number | undefined;
   thresholds?: Cell[] | undefined;
-  appearance?: BuildingAppearance | undefined;
+  appearance?: RoofAppearance | undefined;
 }
 
 export interface ElementTemplate {

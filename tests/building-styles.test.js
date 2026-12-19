@@ -27,6 +27,8 @@ test('style resolution ignores descriptor paint and sign colours', () => {
   const clean = { style: 'teal-shopfront', roofSign: { dx: 2, dy: 3, w: 40, h: 10 } };
   const legacy = { ...clean, roofPaint: 'oldSignRed', wallMaterial: 'metal', finish: 'broad-panel',
     roofSign: { ...clean.roofSign, color: 'oldSignRed', backing: 'dirtyCream', stripe: 'sodiumAmber' } };
+  assert.equal(expandBuildingStyle({ ...legacy, style: 'unknown' }).roofSign, undefined);
+  assert.equal(expandBuildingStyle({ roofSign: clean.roofSign }).roofSign, undefined);
   assert.deepEqual(expandBuildingStyle(legacy), expandBuildingStyle(clean));
 });
 
@@ -37,7 +39,7 @@ test('style resolution ignores descriptor paint and sign colours', () => {
 function buildingDescriptors(region) {
   return region.elements.flatMap(({ template }) => [
     ...template.appearance?.building ? [template.appearance.building] : [],
-    ...(template.roofs ?? []).flatMap(roof => roof.appearance && roof.id !== 'freight' ? [roof.appearance] : []),
+    ...(template.roofs ?? []).flatMap(roof => roof.appearance && !roof.appearance.freightPaint ? [roof.appearance] : []),
   ]);
 }
 

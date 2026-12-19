@@ -1,6 +1,6 @@
 import type { BuildingAppearance } from '../../../shared/types.ts';
 
-type Marks = Pick<BuildingAppearance, 'roofSign' | 'neglect'>;
+export type Marks = Pick<BuildingAppearance, 'roofSign' | 'neglect'>;
 export type WearGeometry = readonly [intact: Marks, weathered: Marks, damaged: Marks];
 
 // Geometry for the wear tiers and signs. Styles supply materials and colours (56).
@@ -316,7 +316,7 @@ export const TRANSIT_STATION_MARKS: WearGeometry = [
 
 // Depot warehouses (`depot`), used by ../strategies/depot.ts.
 
-export const DEPOT_WAREHOUSE_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
+export const DEPOT_WAREHOUSE_MARKS: Marks = Object.freeze<Marks>({
   roofSign: {
     dx: 28,
     dy: 16,
@@ -332,7 +332,7 @@ export const DEPOT_WAREHOUSE_APPEARANCE: BuildingAppearance = Object.freeze<Buil
 
 // Plant sheds (`plant`), used by ../strategies/plant.ts.
 
-export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
+export const PLANT_SHED_MARKS: Marks = Object.freeze<Marks>({
   roofSign: {
     dx: 28,
     dy: 16,
@@ -348,7 +348,7 @@ export const PLANT_SHED_APPEARANCE: BuildingAppearance = Object.freeze<BuildingA
 
 // Landmarks (`landmark-site`), used by ../placeables/landmark-site.ts.
 
-export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
+export const GAS_STATION_MARKS: Marks = Object.freeze<Marks>({
   roofSign: { dx: 16, dy: 14, w: 176, h: 22 },
   neglect: {
     fadedPanel: { dx: 20, dy: 60, w: 120, h: 44 },
@@ -357,7 +357,7 @@ export const GAS_STATION_APPEARANCE: BuildingAppearance = Object.freeze<Building
   },
 });
 
-export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
+export const COLLAPSED_PARKING_MARKS: Marks = Object.freeze<Marks>({
   roofSign: { dx: 24, dy: 18, w: 152, h: 22 },
   neglect: {
     scorchMark: { dx: 220, dy: 120, w: 96, h: 64 },
@@ -366,7 +366,7 @@ export const COLLAPSED_PARKING_APPEARANCE: BuildingAppearance = Object.freeze<Bu
   },
 });
 
-export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({
+export const RUINED_RESTAURANT_MARKS: Marks = Object.freeze<Marks>({
   roofSign: { dx: 24, dy: 18, w: 168, h: 26 },
   neglect: {
     fadedPanel: { dx: 28, dy: 70, w: 104, h: 48 },
@@ -376,18 +376,12 @@ export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze<Bu
   },
 });
 
-export const LANDMARK_APPEARANCE: Readonly<Record<'gas-station' | 'collapsed-parking' | 'ruined-restaurant', BuildingAppearance>> = Object.freeze({
-  'gas-station': GAS_STATION_APPEARANCE,
-  'collapsed-parking': COLLAPSED_PARKING_APPEARANCE,
-  'ruined-restaurant': RUINED_RESTAURANT_APPEARANCE,
+export const LANDMARK_MARKS: Readonly<Record<'gas-station' | 'collapsed-parking' | 'ruined-restaurant', Marks>> = Object.freeze({
+  'gas-station': GAS_STATION_MARKS,
+  'collapsed-parking': COLLAPSED_PARKING_MARKS,
+  'ruined-restaurant': RUINED_RESTAURANT_MARKS,
 });
 
 // Junkyard site offices (`junkyard`), used by ../strategies/junkyard-sites.ts.
 
-export const JUNKYARD_OFFICE_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({});
-
-// Open freight containers (`open-freight`), used by ../placeables/open-freight.ts. `shipyard` repaints
-// each load's roof with the container's own paint (`PAINT` in ../strategies/shipyard.ts), so its
-// roof is the container's colour rather than a building preset.
-
-export const FREIGHT_ROOF_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({ roofPaint: 'oxidizedMetal' });
+export const JUNKYARD_OFFICE_MARKS: Marks = Object.freeze<Marks>({});

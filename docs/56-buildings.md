@@ -240,11 +240,11 @@ their container paint.
 `landmark-site` (20.8) builds three block-scale landmarks whose former use reads
 from a non-rectangular roof contour at gameplay and distant zoom (11.1 §7–§8):
 
-| Kind | Plan | Envelope | Appearance |
+| Kind | Plan | Envelope | Mark placement and default style |
 | --- | --- | --- | --- |
-| `gas-station` | L: a 6 × 4 shop over a 3 × 3 service bay, two pump islands | 8 × 7 | `GAS_STATION_APPEARANCE` — motel-turquoise roof, electric-turquoise sign, sodium-amber pump rims |
-| `collapsed-parking` | Comb: an 11 × 3 deck over three 3 × 3 bays open south | 11 × 6 | `COLLAPSED_PARKING_APPEARANCE` — cool concrete deck, structural-void rim, old-advert-blue sign |
-| `ruined-restaurant` | 10 × 6 with its south-west 2 × 2 corner missing behind a wide storefront opening | 10 × 6 | `RUINED_RESTAURANT_APPEARANCE` — old-sign-red roof, weathered-coral rim, faded panel and scorch |
+| `gas-station` | L: a 6 × 4 shop over a 3 × 3 service bay, two pump islands | 8 × 7 | `GAS_STATION_MARKS` and `motel-turquoise` — motel-turquoise roof, electric-turquoise sign, sodium-amber pump rims |
+| `collapsed-parking` | Comb: an 11 × 3 deck over three 3 × 3 bays open south | 11 × 6 | `COLLAPSED_PARKING_MARKS` and `bare-concrete` — cool concrete deck, structural-void rim, old-advert-blue sign |
+| `ruined-restaurant` | 10 × 6 with its south-west 2 × 2 corner missing behind a wide storefront opening | 10 × 6 | `RUINED_RESTAURANT_MARKS` and `sign-red-stucco` — old-sign-red roof, weathered-coral rim, faded panel and scorch |
 
 Each is a `BuildingDesign` partitioned by `allocateBuilding` (the parking comb is
 authored, as `compound`'s ring is) and realized by `realizeBuilding`, so it gets

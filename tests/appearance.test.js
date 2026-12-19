@@ -635,11 +635,13 @@ test('legacy building paint is ignored while standalone freight roofs keep their
   const neutral = resolveBuildingAppearance({ ...bounds }, null, opts);
   const legacy = resolveBuildingAppearance({ ...bounds, appearance: { roofPaint: 'oldSignRed', roofRim: 'sodiumAmber', floorMaterial: 'warmMasonry', finish: 'broad-panel' } }, null, opts);
   assert.deepEqual(legacy, neutral);
-  const [freight, owned] = resolveDeclaredRoofs({ roofs: [
-    { id: 'freight', bounds, appearance: { roofPaint: 'oldSignRed' } },
+  const [freight, standalone, owned] = resolveDeclaredRoofs({ roofs: [
+    { id: 'freight', bounds, appearance: { freightPaint: 'oldSignRed' } },
+    { id: 'standalone', bounds, appearance: { roofPaint: 'oldSignRed' } },
     { id: 'owned', buildingId: 'building', bounds, appearance: { roofPaint: 'oldSignRed' } },
   ], buildings: [{ id: 'building', ...bounds }] }, opts);
   assert.equal(freight.resolved.roofFill, resolveSwatch('oldSignRed', 0));
+  assert.deepEqual(standalone.resolved, neutral);
   assert.equal(owned.resolved.roofFill, neutral.roofFill);
   assert.equal(neutral.roofRidge, neutral.roofFill);
 });

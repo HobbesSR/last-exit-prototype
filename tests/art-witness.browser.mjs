@@ -10,7 +10,7 @@ import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
 import { classAppearance, styledAppearance } from '../map/micro/building/styles.ts';
 import {
-  MARKET_STALL_MARKS, COMPOUND_RESIDENTIAL_MARKS, PLANT_SHED_APPEARANCE,
+  MARKET_STALL_MARKS, COMPOUND_RESIDENTIAL_MARKS, PLANT_SHED_MARKS,
   PARK_PAVILION_MARKS, CHECKPOINT_POST_MARKS, RUINS_BUILDING_MARKS, HALL_BUILDING_MARKS,
 } from '../map/micro/building/wear-geometry.ts';
 import { createCompoundAppearance } from '../map/micro/strategies/compound.ts';
@@ -2384,7 +2384,7 @@ try {
       // Compound residential room (intact)
       { id: 'exp-compound-room', x: 160, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed
-      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PLANT_SHED_APPEARANCE) },
+      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PLANT_SHED_MARKS) },
       // Compound residential room (generated damaged wear with scorch marks and floor stains)
       { id: 'exp-compound-damaged', x: 560, y: 240, w: 160, h: 120, appearance: expCompoundDamaged },
       // Remaining catalogue kits (#770): checkpoint security post, park pavilion, pillar hall bay, ruined room
@@ -2401,7 +2401,7 @@ try {
       // Compound residential roof (intact)
       { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed roof
-      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: classAppearance({}, 'shed', PLANT_SHED_APPEARANCE) },
+      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: classAppearance({}, 'shed', PLANT_SHED_MARKS) },
       // Compound residential roof (generated damaged wear)
       { id: 'exp-compound-damaged-roof', groupId: 'comp-2', bounds: { x: 560, y: 240, w: 160, h: 120 }, origin: { x: 560, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-damaged', appearance: expCompoundDamaged },
       // Checkpoint security post roof & Park pavilion roof (#770)

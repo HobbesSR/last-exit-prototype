@@ -5,7 +5,7 @@ import {
   placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord,
   unfilledRegion, classAppearance,
 } from '../sdk.ts';
-import { LANDMARK_APPEARANCE } from '../building/wear-geometry.ts';
+import { LANDMARK_MARKS } from '../building/wear-geometry.ts';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../placeables/landmark-site.ts';
 import type { LandmarkDetails, LandmarkKind } from '../placeables/landmark-site.ts';
 
@@ -47,7 +47,7 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
   let built: { kind: LandmarkKind; placed: Placed<LandmarkDetails> } | undefined;
   search: for (const kind of order) {
     const placed = LANDMARK_SITE.build({ kind, seed: Math.floor(draw(brief.seed, 0, 0, CHANNEL.seed) * 2 ** 31),
-      appearance: classAppearance(brief, kind, LANDMARK_APPEARANCE[kind]) }, size);
+      appearance: classAppearance(brief, kind, LANDMARK_MARKS[kind]) }, size);
     if ('refused' in placed) continue;
     const { w, h } = placed.demand.body;
     for (let y = y0; y + h <= y0 + H; y++) for (let x = x0; x + w <= x0 + W; x++) {

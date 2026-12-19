@@ -650,7 +650,7 @@ test('roof signs reserve six units before a vent can be drawn', t => {
   // Both vents start at y + 70. The signs end at y + 65 and y + 64.
   const buildings = [45, 44].map((dy, index) => ({
     id: `building-${index}`, x: 100 + index * 200, y: 100, w: 160, h: 120,
-    appearance: { roofSign: { dx: 60, dy, w: 80, h: 20 } },
+    appearance: { style: 'teal-shopfront', roofSign: { dx: 60, dy, w: 80, h: 20 } },
   }));
   const { map } = arena({ cols: 12, rows: 6, buildings });
   recordStatic(cache, map, { ink: themeColors('signature'), art: fullCatalog }, new Map(), () => {});
@@ -671,8 +671,8 @@ test('slice 6 roofs: Polygon skin reads fill/eave/rim/ridges, roofCellBorders tr
   const building = {
     id: 'b-main', x: 100, y: 100, w: 160, h: 120,
     appearance: {
-      roofPaint: 'storefrontTeal',
-      roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 16, dy: 12, w: 80, h: 20 },
+      style: 'teal-shopfront',
+      roofSign: { dx: 16, dy: 12, w: 80, h: 20 },
       neglect: { impactCrater: { dx: 120, dy: 80, w: 32, h: 24 } },
     },
   };

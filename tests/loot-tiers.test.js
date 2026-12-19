@@ -362,8 +362,10 @@ test('default builder profiles trim hall/hut/rubble and constrain indoor/star-cr
   let plantStars = 0, ruinsStars = 0;
   for (let seed = 1; seed <= 12; seed++) {
     const plant = buildPlant(brief('plant', 16, 16, seed));
-    assert.ok(!plant.loot.some(s => s.kind === 'gun-case'), 'plant removes gun-case spam');
-    if (plant.loot.some(s => s.kind === 'starred-case')) plantStars++;
+    const plantContainers = plant.loot.filter(site => site.kind);
+    assert.ok(plantContainers.length <= 1, `plant seed ${seed} has at most one container`);
+    assert.ok(plantContainers.every(site => site.kind === 'starred-case'), `plant seed ${seed} uses only starred cases`);
+    plantStars += plantContainers.length;
     const ruins = buildRuins(brief('ruins', 14, 14, seed));
     if (ruins.loot.some(s => s.kind === 'starred-case')) ruinsStars++;
     // Every loose and container site in ruins must lie inside a surviving built room footprint.
