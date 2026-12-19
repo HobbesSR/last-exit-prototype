@@ -59,10 +59,10 @@ test('weighted draws match each mix over many samples and never pick a zero weig
 });
 
 test('item rolls are keyed by seed and id, not by order', () => {
-  const item = { seed: 9, itemSerial: 1, items: [], players: [] };
-  const rollId = registerId(item, 'item-4');
-  assert.equal(itemRoll(9, rollId), itemRoll(9, rollId));
-  assert.notEqual(itemRoll(9, rollId), itemRoll(10, rollId));
+  const first = itemRoll(9, 'item-4');
+  assert.notEqual(first, itemRoll(9, 'item-5'));
+  assert.equal(first, itemRoll(9, 'item-4'));
+  assert.notEqual(first, itemRoll(10, 'item-4'));
 });
 
 test('live ground loot applies common tiers and only a tiered weapon takes its tier as quality', () => {

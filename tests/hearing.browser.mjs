@@ -5,8 +5,8 @@ import { contentById } from '../shared/simulation/content.ts';
 import { arena } from './helpers/arena.js';
 import { ensureItemIdentity } from '../shared/item-instances.ts';
 
-// Heard gunfire's presentation (#684, 29.4): a cue reaches the player's own frame and is drawn, as a ring
-// on screen and an edge arrow off it, and on the minimap, without a page error. Shots are arranged on the server.
+// Arrange shots on the server and check cue delivery and expiry on the player's frame (#684, 29.4).
+// The screenshot is for visual review of the ring, offscreen arrow and minimap.
 const { server, base, browser } = await serveWithBrowser({ profileSummary: false, roomThreads: false, content: () => ({ ...structuredClone(contentById('content-8')), roster: { contestants: ['A', 'B', 'C'], gladiators: [] } }),
   generateMap: () => arena({ cols: 24, rows: 6, spawns: Array.from({ length: 8 }, (_, i) => ({ x: 500 + i * 300, y: 300 })) }).map,
   replayDir: path.resolve('test-results/hearing-replays') });

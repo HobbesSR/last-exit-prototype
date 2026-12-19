@@ -19,6 +19,10 @@ test('unlisted internal fields stay out of own, other-player and directed frame 
   frame.events = [{ id: 3, tick: 0, text: 'Visible message', serverSecret: 'private' }];
   for (const id of [me.id, frame.players[1].id, null]) {
     const view = playerView(game, frame, id), encoded = JSON.stringify(view);
+    assert.ok(view.players.some(p => p.playerIdx === (id === me.id ? 1 : 0)), 'the other marked player is visible');
+    assert.equal(view.gates[0].gateIdx, 0);
+    assert.equal(view.traps[0].id, 'trap');
+    assert.equal(view.effects[0].id, 2);
     assert.equal(encoded.includes('serverSecret'), false); assert.equal(encoded.includes('targetId'), false);
     assert.equal(view.events[0].text, 'Visible message'); assert.equal(view.items[0].charge, 100);
     assert.equal(view.projectiles[0].damage, 2);

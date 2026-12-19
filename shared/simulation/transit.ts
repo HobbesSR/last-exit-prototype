@@ -5,9 +5,6 @@ import type { Game, Player, Station } from '../types.ts';
 
 // Gladiator transit between stations (12 "Transit route selection", 14, #692).
 
-/** The rail cooldown, started on landing; the core's arrival (`rust/core/src/tick/interaction.rs`) receives it. */
-export const RAIL_COOLDOWN = 180;
-
 /**
  * Where `p` may transit to now: from a visible station strictly within `reach` (the content's transit reach as
  * `contentReach` limits it for the gladiator, 14), to every other station ahead of the wall.

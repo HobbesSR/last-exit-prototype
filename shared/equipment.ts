@@ -43,7 +43,3 @@ export function syncWeapon(p: Player, weapons: WeaponTable<WeaponSpec> = WEAPONS
   const item = equipped(p);
   p.weapon = item?.kind === 'weapon' && Object.hasOwn(weapons, item.weaponType) ? WEAPON_ORDER.indexOf(item.weaponType) + 1 : 0;
 }
-
-const qualityOf = (item: { quality?: number | undefined }): number => item.quality ?? 1;
-/** Only equal qualities merge or refill; omitted quality means 1 (14). */
-export const sameQuality = (a: { quality?: number | undefined }, b: { quality?: number | undefined }): boolean => qualityOf(a) === qualityOf(b);

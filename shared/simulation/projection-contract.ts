@@ -61,7 +61,6 @@ export const OBSERVED = ['heading', 'status', 'hp', 'maxHp', 'shield', 'weapon',
 export const ITEM_FIELDS = 'id x y kind weaponType ammo charge capacity count buildingId tier quality family tool';
 export const itemFields = projection(ITEM_FIELDS, WIRE_ID_FIELDS.item);
 export const GATE_FIELDS = 'gateIdx open locked';
-export const gateFields = projection(GATE_FIELDS);
 export const TRAP_FIELDS = 'id kind x y homeX homeY heading offset cooldown spent aiming firing warning';
 export const trapFields = projection(TRAP_FIELDS);
 export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage tool';
