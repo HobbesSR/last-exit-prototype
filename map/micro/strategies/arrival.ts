@@ -4,24 +4,13 @@ import {
   standingClearance, type BuiltRegion, type RegionBrief, builtRegion, placeExplicitLoot, siteStarterTools,
   starterToolCount, starterToolRoom,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
-import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { ARRIVAL_PLAZA_MARKS } from '../building/wear-geometry.ts';
+import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
 export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'storefrontTeal',
   weathered: true,
   focalRim: { side: 'N' as const, color: 'dirtyCream' },
 });
-
-export function createArrivalFacilityAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'hall',
-    marks: ARRIVAL_PLAZA_MARKS,
-    thresholds: [0.4, 0.75],
-    tierChannel: 'arrival-tier',
-  });
-}
 
 /**
  * The one arrival region owns every contestant spawn (17 M20, 54). It has no decomposer

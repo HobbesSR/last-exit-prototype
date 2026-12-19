@@ -5,15 +5,13 @@ import {
   mergeAssemblies, type CanvasAssembly, type BuiltRegion, type RegionBrief, type RegionElement,
   type RegionMask, builtRegion, areaLootCount, createLootField,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import type { Box, BuildingAppearance, ObstacleAppearance, Vec2 } from '../../../shared/types.ts';
+import type { Box, ObstacleAppearance, Vec2 } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { RUINS_BUILDING_MARKS } from '../building/wear-geometry.ts';
 
 /**
  * Authored minimal appearance descriptors for ruined masonry rooms (`ruins`) (11.1 §5.5, 54).
@@ -39,15 +37,6 @@ export const RUIN_WALL_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppea
 
 export function selectRuinWallAppearance(roll: number): ObstacleAppearance {
   return roll < 0.35 ? RUIN_WALL_INTACT : roll < 0.75 ? RUIN_WALL_WEATHERED : RUIN_WALL_DAMAGED;
-}
-
-export function createRuinAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'ruined-restaurant',
-    marks: RUINS_BUILDING_MARKS,
-    thresholds: [0.25, 0.65],
-    tierChannel: 'ruin-tier',
-  });
 }
 
 const DEFAULT_DENSITY = 0.7;

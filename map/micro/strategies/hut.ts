@@ -52,10 +52,6 @@ export function createStorefrontAppearance(options: StorefrontAppearanceOptions 
   });
 }
 
-export function selectStorefrontAppearance(roll: number, footprint?: { w?: number; h?: number; door?: Side }): BuildingAppearance {
-  return createStorefrontAppearance({ roll, ...footprint });
-}
-
 const houseFor = (w: number, h: number, door: Side, spaces: number, size: number, seed: number, ungated: boolean, appearance: BuildingAppearance): House | undefined => {
   const result = HOUSE.build({ w, h, door, spaces, seed, ungated, appearance }, size);
   return 'refused' in result ? undefined : result;
