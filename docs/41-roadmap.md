@@ -17,15 +17,15 @@ tracker (#1431's closing comment).
 
 ## Order
 
-The last planned content cut before the third [Foundation Pass](33.1-foundation-pass.md)
-is #1986. After it merges, take the freeze and [Phase 0 baseline](33.1.1-running-a-pass.md#phase-sequence)
-on the merged commit. Resume the remaining #1837 region work after the pass.
+The third [Foundation Pass](33.1-foundation-pass.md) is under way. Its [ledger #2042](/corey/astra_test/issues/2042)
+tracks the feature and defect freeze from the content-22 physics baseline (#2040).
+Resume the remaining #1837 region work after the pass.
 
 Outside the freeze, gameplay and content advance in light iterations alongside system hardening, prioritizing gameplay elements that stress the systems being hardened (#1053).
 
 | Rank | Effort | Outcome | Reason for position | Tracker |
 | --- | --- | --- | --- | --- |
-| 1 (Now) | Region design direction | Every region type redesigned as a thematic, intentional space, with the placeables, barrier line and region loot rules they share ([17.2.12](17.2.12-region-design-notes.md), [54](54-region-types.md), [20.8](20.8-placeables.md), [17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12)) | Corey, 2026-12-03, after loot stage 6.1: region design makes "the world feel less like a smattering of shapes and more like thematic intentional spaces", and with it "loot placement can also feel more intentional" ([#1431](/corey/astra_test/issues/1431#issuecomment-22513)); his 2026-12-12 notes set the direction | #1837 |
+| 1 (After the pass) | Region design direction | Every region type redesigned as a thematic, intentional space, with the placeables, barrier line and region loot rules they share ([17.2.12](17.2.12-region-design-notes.md), [54](54-region-types.md), [20.8](20.8-placeables.md), [17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12)) | Corey, 2026-12-03, after loot stage 6.1: region design makes "the world feel less like a smattering of shapes and more like thematic intentional spaces", and with it "loot placement can also feel more intentional" ([#1431](/corey/astra_test/issues/1431#issuecomment-22513)); his 2026-12-12 notes set the direction | #1837 |
 | 2 | Room hosting, worker density and memory | Configurable multi-room workers sharing compiled WASM, and bounded per-tick allocation and frame-store churn ([22.3](22.3-server.md), [28.1](28.1-deployment-topology.md)) | A dedicated room worker costs ~145 MB RSS against ~38 MB inline (#1334, #1375), and the frame store's per-tick cost grows with map size (#1374), before multi-room hosting scales out; `#1374`/`#1376` were assessed in `#1388` Phase 2 | #1375, #1376, #1374, #1334 |
 | 2 (Parallel) | Development and appearance tools | One pure core per domain with lab, CLI and MCP faces ([22.8](22.8-development-tools.md)) | Low-conflict multiplier that accelerates art, renderer and map work without touching server/netcode seams | #772 |
 | 3 | Renderer bake/batch and SVG pipeline | Bake per-frame Phaser shapes into textures and design declarative SVG/op content ([29.4](29.4-drawing.md)) | Measures and fixes per-frame draw overhead before expanding authored art or choosing a renderer checkpoint | #1099, #841 |
