@@ -188,9 +188,12 @@ follows [22.7](22.7-content-and-presentation.md#recording-compatibility)
 
 ## Versioning and compatibility
 
-**Old user saves need no compatibility support before alpha.** Corey clarified on 2026-12-18
-that alpha is the earliest point to reconsider this. The separate rule for saved test
-infrastructure from #1538 still applies.
+**Before pre-alpha, don't spend effort on backward compatibility.** Corey, 2026-12-03, on #1538: "As far as I'm
+concerned we don't need to maintain compatibility with anything older yet. Probably not until we reach a pre-alpha
+stage." He then clarified: "anything a user of the project can generate doesn't need to be compatible at all until we
+get to pre-alpha. More consideration is need for things that can be generated that are saved as part of the test
+infrastructure. The point being is we shouldn't put a lot of effort to maintain backward comaptibilty with moments in
+time of our prototype."
 
 - **What users generate:** recordings, saved maps, Map Lab and Physics Lab saves, and older content sets. Compatibility
   with them is optional: existing support may stay while it costs nothing, and may go when a change would have to
