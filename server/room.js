@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { botCommandDigest } from './bot-recording.js';
-import { DEFAULT_KIT, HZ, ROLES } from '../shared/simulation/rules.ts';
+import { createRoomRecording } from './room-recording.js';
+import { DEFAULT_KIT, ROLES } from '../shared/simulation/rules.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { minimumReaderForMatch } from '../shared/recording.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createMatch, createLobby } from './match.js';
 import { randomWireIdKey } from './wire-key.js';
@@ -21,8 +20,6 @@ import {
   chooseReplyMessage,
   teleportReplyMessage,
   pausedMessage,
-  savedMessage,
-  replayStatusMessage,
   errorMessage,
   CLIENT_MESSAGE,
   CLOSE_CODE,
@@ -37,8 +34,6 @@ export const EMPTY_ROOM_GRACE_MS = 30000;
 export const MATCHMAKING_COUNTDOWN_MS = 15000;
 /** How long an unstarted (or finished) room with nobody in it is kept. */
 const UNSTARTED_ROOM_IDLE_MS = 180000;
-// Bound the time a stalled recording header can delay match adoption.
-const RECORDING_OPEN_TIMEOUT_MS = 5000;
 const MAX_SPECTATORS = 24;
 
 /** @import { JoinResult, RoomSummary, RoomWorkerData } from './room-worker-contract.ts' */
@@ -182,10 +177,12 @@ export function createRoom({
       startsAt: undefined,
       pausedAt: undefined,
       emptySince: undefined,
-      writer: undefined,
-      recordingStatus: undefined,
-      recordingError: undefined,
-      finalization: undefined,
+      recording: createRoomRecording({
+        id, presentation: lobby.presentation, createdAt, replays, reportError, setTimer, clearTimer, replayFinishTimeoutMs,
+        notify(message) {
+          for (const client of state.clients) send(client, message);
+        },
+      }),
       ready: undefined,
       initializing: undefined,
       disposed: false,
@@ -232,29 +229,16 @@ export function createRoom({
     if (!state || state.match || !isCurrent()) return;
     const match = matchFactory(state.seed, state.size, map, state.content, { wireKey: drawWireKey() });
     if (typeof match?.then === 'function') {
-      return state.initializing = match.then(ready => recordingOpened(ready)).then(ready => adoptMatch(ready), error => abandonGeneration(error));
+      return state.initializing = match
+        .then(ready => isCurrent() ? state.recording.openAndWait(ready) : Promise.resolve(ready))
+        .then(ready => adoptMatch(ready), error => abandonGeneration(error));
     }
-    if (isCurrent()) openRecording(match);
+    if (isCurrent()) state.recording.open(match);
     adoptMatch(match);
   }
 
-  /**
-   * Give the writer time to compress the map header before live frames compete for queue space (26).
-   * Nothing is recorded before the start.
-   */
-  async function recordingOpened(match) {
-    if (!isCurrent()) return match;
-    openRecording(match);
-    const opened = state.writer?.opened;
-    if (!opened) return match;
-    let timer;
-    await Promise.race([opened, new Promise(resolve => { timer = setTimer(resolve, RECORDING_OPEN_TIMEOUT_MS); })]);
-    clearTimer(timer);
-    return match;
-  }
-
   function adoptMatch(match) {
-    if (!isCurrent()) { match.dispose(); discardRecording(); return; }
+    if (!isCurrent()) { match.dispose(); state.recording.discard(state.started); return; }
     // Nothing is recorded before the start, so every command so far is a seat the lobby gave out.
     match.seat(state.inputs);
     // `game` stays the tests' and benchmarks' escape hatch; nothing here reads it.
@@ -293,39 +277,6 @@ export function createRoom({
     return { map: state.match.payloadMap('spectator', frame), state: state.match.project(frame, null), roster: state.match.seatMetadata(frame), constants };
   }
 
-  function replayStatus(status) {
-    if (state.recordingStatus?.status === status || state.recordingStatus?.status === 'failed') return;
-    state.recordingStatus = replayStatusMessage(status, status === 'failed'
-      ? 'Replay recording is unavailable. Gameplay continues.'
-      : 'Replay recording has missing frames. Gameplay continues.');
-    for (const client of state.clients) send(client, state.recordingStatus);
-  }
-
-  function failRecording(error) {
-    if (state.recordingError) return;
-    state.recordingError = error instanceof Error ? error : new Error(String(error));
-    try { state.writer?.abort?.(state.recordingError); } catch { /* Recording cleanup cannot stop the match. */ }
-    replayStatus('failed');
-    reportError(state.recordingError);
-  }
-
-  function record(frame, spent, botWords) {
-    const commands = state.inputs.splice(0);
-    if (state.recordingError) return;
-    try {
-      if (state.writer.failed) return failRecording(state.writer.failed);
-      const digest = botWords === undefined ? undefined : botCommandDigest(botWords);
-      const accepted = state.writer.append(frame, spent?.length ? commands.concat(spent) : commands, digest);
-      if (state.writer.failed) failRecording(state.writer.failed);
-      else if (accepted === false || state.writer.droppedFrames > 0) replayStatus('partial');
-    } catch (error) { failRecording(error); }
-  }
-
-  // Diagnostics are metadata beside the recording, never a command, and never able to fail it.
-  function markDiagnostic(marker) {
-    try { if (!state.recordingError) state.writer?.mark?.(marker); } catch { /* Markers cannot stop the match. */ }
-  }
-
   // A dev pause stops the room's clock: no tick runs, so tick order and RNG are untouched, and owed time
   // is dropped rather than caught up. The recording learns of it as one mark, with how long it lasted.
   function setPaused(paused) {
@@ -339,34 +290,8 @@ export function createRoom({
 
   function settlePause() {
     if (state.pausedAt == null) return;
-    markDiagnostic({ tick: state.match.tick, kind: 'pause', pausedMs: wallNow() - state.pausedAt });
+    state.recording.markDiagnostic({ tick: state.match.tick, kind: 'pause', pausedMs: wallNow() - state.pausedAt });
     state.pausedAt = null;
-  }
-
-  // The recording's header, before any frame. A writer that has been discarded reports nothing.
-  function openRecording(match) {
-    if (state.writer || state.recordingError) return;
-    try {
-      const map = match.payloadMap('recording');
-      let writer;
-      writer = state.writer = replays.start({
-        version: match.version, schema: match.recordingSchema, minSchema: minimumReaderForMatch(),
-        contentId: match.contentId, presentation: state.presentation, id: state.id,
-        seed: match.seed, hz: HZ, createdAt: state.createdAt, map,
-        ...(match.botPlannerVersion === undefined ? {} : { botPlannerVersion: match.botPlannerVersion }),
-        ...(match.recordingSetup ? { setup: match.recordingSetup() } : {}),
-      }, { onError: error => { if (!writer || state.writer === writer) failRecording(error); } });
-      if (state.recordingError) state.writer?.abort?.(state.recordingError);
-    } catch (error) { failRecording(error); }
-  }
-
-  // A room that ends before its start gives up the recording it opened: no frame, no file, no error.
-  function discardRecording() {
-    const writer = state.writer;
-    if (!writer || state.started) return;
-    state.writer = undefined;
-    try { writer.discard ? writer.discard() : writer.abort?.(new Error('Replay recording was discarded')); }
-    catch { /* Recording cleanup cannot stop the room. */ }
   }
 
   /** Explicit `waiting` -> `match` handoff once the match map exists and play begins. */
@@ -378,7 +303,7 @@ export function createRoom({
     state.waiting = null;
     state.waitingDebt = 0;
     const frame = state.match.frame();
-    openRecording(state.match);
+    state.recording.open(state.match);
     record(frame);
     remember(state, frame);
     // Leave the waiting area and give watchers their initial map and frame.
@@ -388,30 +313,22 @@ export function createRoom({
     onMatchStart();
   }
 
+  function record(frame, spent, botWords) {
+    const commands = state.inputs.splice(0);
+    state.recording.append(frame, spent?.length ? commands.concat(spent) : commands, botWords);
+  }
+
   function finish() {
-    if (state.finalization) return state.finalization;
+    if (state.recording.finalization) return state.recording.finalization;
     state.finished = true;
     answerTeleports(() => false);
     settlePause();
     state.waiting?.dispose();
     state.waiting = null;
     state.match?.dispose();
-    state.finalization = (async () => {
-      let deadline;
-      try {
-        if (!state.writer) return;
-        const meta = await Promise.race([
-          Promise.resolve().then(() => state.writer.finish(state.match.result())),
-          new Promise((_resolve, reject) => { deadline = setTimer(() => reject(new Error('Replay finalization timed out')), replayFinishTimeoutMs); }),
-        ]);
-        if (state.recordingError) return;
-        for (const client of state.clients) send(client, savedMessage(meta));
-      } catch (error) {
-        failRecording(error);
-      } finally { if (deadline !== undefined) clearTimer(deadline); }
-    })();
-    onFinalization(state.finalization);
-    return state.finalization;
+    const finalization = state.recording.finish(state.match);
+    onFinalization(finalization);
+    return finalization;
   }
 
   // A joined client's welcome, then the recording's status when one is showing.
@@ -422,7 +339,7 @@ export function createRoom({
   }
   function sendWelcome(client, message) {
     sendEnvelope(client, message);
-    if (state.recordingStatus) send(client, state.recordingStatus);
+    if (state.recording.status) send(client, state.recording.status);
   }
 
   /** @returns {Extract<JoinResult, { ok: false }>} */
@@ -608,7 +525,7 @@ export function createRoom({
       if (!marker) return;
       client.diagnosticCount = count + 1;
       client.diagnosticAt = now;
-      markDiagnostic(marker);
+      state.recording.markDiagnostic(marker);
       return;
     }
     if (data.type === CLIENT_MESSAGE.FINISH && client.owner) {
@@ -749,7 +666,7 @@ export function createRoom({
     }
     // The sim fell behind wall time; tick numbers stay continuous, so only this marker shows it.
     if (owed > MAX_CATCHUP && frame) {
-      markDiagnostic({ tick: frame.tick, kind: 'server-stall', wakeMs: Math.round(elapsed), owed, simulated });
+      state.recording.markDiagnostic({ tick: frame.tick, kind: 'server-stall', wakeMs: Math.round(elapsed), owed, simulated });
     }
     profiler.start('loop.broadcast');
     broadcast(state, frame);
@@ -762,7 +679,7 @@ export function createRoom({
   function onDispose() {
     if (!state || state.disposed) return;
     state.disposed = true;
-    discardRecording();
+    state.recording.discard(state.started);
     const clientIds = [...clientMap.keys()];
     state.waiting?.dispose();
     state.waiting = null;
@@ -777,7 +694,7 @@ export function createRoom({
     if (!state) return Promise.resolve();
     if (state.closingPromise) return state.closingPromise;
     state.closing = true;
-    discardRecording();
+    state.recording.discard(state.started);
     if (state.started && !state.finished) {
       state.match.end();
       record(state.match.frame());
@@ -787,7 +704,7 @@ export function createRoom({
     state.waiting?.dispose();
     state.waiting = null;
     state.match?.dispose();
-    state.closingPromise = Promise.all([state.initializing, waitingReady, state.finalization]).then(() => {
+    state.closingPromise = Promise.all([state.initializing, waitingReady, state.recording.finalization]).then(() => {
       state.disposed = true;
       clientMap.clear();
       state.clients.clear();
@@ -870,7 +787,7 @@ export function createRoom({
     get waiting() { return state?.waiting; },
     get waitingDebt() { return state?.waitingDebt; },
     get pausedAt() { return state?.pausedAt; },
-    get finalization() { return state?.finalization; },
+    get finalization() { return state?.recording.finalization; },
     get startsAt() { return state?.startsAt; },
     set startsAt(value) { if (state) state.startsAt = value; },
     get emptySince() { return state?.emptySince; },
