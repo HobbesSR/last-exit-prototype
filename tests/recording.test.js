@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { recordingFit, SCHEMA, MIN_SCHEMA, minimumReaderForMatch } from '../shared/recording.ts';
 import { generatedMap, roomHarness } from './helpers/room-harness.js';
-import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { createGameRecord, snapshot, PHYSICS_VERSION } from '../shared/simulation.ts';
 import { createReplayTimeline } from '../public/replay-timeline.js';
 

@@ -30,8 +30,10 @@ async function liveTraffic() {
   try {
     for (let i = 0; i < 3; i++) h.wake(50);
     owner.send({ type: 'start' });
-    const dev = h.joined(made, { mode: 'dev' }), spectator = h.joined(made, { mode: 'spectator' });
+    const dev = h.joined(made, { mode: 'dev' });
+    const spectator = h.joined(made, { mode: 'spectator', ownerKey: made.ownerKey });
     for (let i = 0; i < 120; i++) h.wake(50);
+    assert.ok(spectator.rawMessages.some(m => m.type === 'state'), 'include delayed spectator traffic');
     traffic = [owner, other, dev, spectator].flatMap(p => p.rawMessages.filter(m => m.type === 'state'));
     return traffic;
   } finally { await h.service.close(); }
@@ -113,10 +115,8 @@ test('families a short bot match never sends round-trip exactly', async () => {
     inventory: [null, { id: 4, kind: 'weapon', weaponType: 'rifle', ammo: 30, quality: 2 }, null], selectedSlot: 1,
     reserves: { pistol: 12, shotgun: 0 }, reload: { slot: 1, until: 1234.5 }, channel: { station: 'station-3', started: 1200, until: 1260 },
     heard: [{ x: 120, y: 360, tick: 50, until: 70 }] };
-  const grapplingHook = { id: 42, kind: 'tool', tool: 'grappling-hook', tier: 4 };
   state.self.inventory = Array.from({ length: TOOL_SLOT + 1 }, (_, slot) => state.self.inventory[slot] ?? null);
-  state.self.inventory[TOOL_SLOT] = grapplingHook;
-  state.items = { k: 9, all: [{ ...grapplingHook, id: 43, x: 12, y: 34 }] };
+  state.items = { k: 9, all: [{ id: 43, kind: 'tool', tool: 'grappling-hook', tier: 4, x: 12, y: 34 }] };
   state.self.projector = { state: 'active', shield: 35.5, capacity: 50 };
   state.self.inventory[0] = { kind: 'cell', charge: 2, capacity: 3 };
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'shield-projector' };

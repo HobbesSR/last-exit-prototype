@@ -26,21 +26,21 @@ function bareResolved(source) {
 // there is no bundle, no output directory and no source map to keep in sync.
 export function serveSharedModules(root, resolveBare = false) {
   const cache = new Map();
+  const normalizedRoot = path.normalize(root).replace(/[\\/]$/, '');
   return async function sharedModules(req, res, next) {
-    const normalizedRoot = path.normalize(root).replace(/[\\/]$/, '');
     const requested = path.join(normalizedRoot, path.normalize(req.path));
     if (!requested.startsWith(normalizedRoot + path.sep) || !requested.endsWith('.ts') || requested.endsWith('.d.ts')) return next();
     try {
       const { mtimeMs, size } = await stat(requested);
       const cached = cache.get(requested);
       let code;
-      if (cached?.mtimeMs === mtimeMs && cached.size === size && cached.resolveBare === resolveBare) {
+      if (cached?.mtimeMs === mtimeMs && cached.size === size) {
         code = cached.code;
       } else {
         const stripped = stripTypeScriptTypes(await readFile(requested, 'utf8'), { mode: 'strip' });
         code = resolveBare ? bareResolved(stripped) : stripped;
+        cache.set(requested, { mtimeMs, size, code });
       }
-      cache.set(requested, { mtimeMs, size, code, resolveBare });
       res.type('text/javascript').send(code);
     } catch (e) {
       console.error("serveSharedModules error for", requested, e);

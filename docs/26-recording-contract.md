@@ -2,7 +2,7 @@
 
 | Child | Load for |
 | --- | --- |
-| [26.1](26.1-schema-history.md) | The per-schema change records, newest first: what each schema 4 to 49 added, its reader floor, and the adapter and wire versions it moved. Also the field-level definitions of the recorded commands, planner versions, tick-stamped input and cell-masked maps |
+| [26.1](26.1-schema-history.md) | The per-schema change records, newest first: what each schema added, its reader floor, and the adapter and wire versions it moved. Also the field-level definitions of the recorded commands, planner versions, tick-stamped input and cell-masked maps |
 
 Recording failure must never reach gameplay. Inline and threaded matches run the authoritative
 core tick and use the same archive contract below. Default content is `content-22` (#2037, derived gladiator routing clearance with the same setup format) over `content-21` (#1986, adopting `content-common-tier-1` tier-zero membership with no format change) over `content-20` (#1788, adopting `content-manual-tool-pickup-1`'s `manualToolPickup` and `content-explosive-barrel-1`'s `explosiveBarrel` table over `content-19`, with no format change) over `content-19` (#1625, adopting the existing content experiments for size-based match/hazard timing, 15% bleed with a 2 HP floor, manual firearm pickup, automatic reload, death blood and gladiator blood investigation; #1741 adds opt-in `content-manual-tool-pickup-1` with `manualToolPickup` in setup tuning, bumping the adapter to 96 without changing stored frames or live wire) over `content-18` (#1590, adopting `content-tools-5`'s stage 8 tools; #1602 removed the ordinary `shield` consumable, bumping the adapter to 86, the wire to 29 and the schema to 43; #1614 adds `reloadsCompleted` to inventory state and player records, bumping the adapter to 87, the wire to 30 and the schema to 44; #1566 records the match's effective content in the replay setup, bumping the schema to 45; #1615 adds opt-in `content-auto-reload-1` with `autoReload` in setup tuning, bumping the adapter to 88 without changing stored frames or live wire) over `content-17` (#1558 step 7, adopting `content-bleed-1`'s bleed, blood, bandage, channelled kit and burn; a content switch that moves no setup, state or frame shape, so the adapter stays 79, the wire 22 and the schema 36) over `content-16` (#1538, the channel and the exit list) over `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and new medkit, shield and battery tiers over `content-14`) under
@@ -10,8 +10,8 @@ core tick and use the same archive contract below. Default content is `content-2
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **49**
-and `minSchema` 49 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **50**
+and `minSchema` 50 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
@@ -68,8 +68,10 @@ the archived graph.
 input, including schema 24 archives with `setup.items`. Stored-frame playback ignores the setup
 object and still uses reader floor 20.
 
-For #1284's start-state reconstruction, `server/replay-start.js` accepts a decoded archive of the schema this build writes (26)
-with matching rules, shipped content, tick rate and planner version. It builds the match with the
+For start-state reconstruction (#1284), `server/replay-start.js` requires a decoded archive from
+`CORE_FRAMES_SCHEMA` through `TICK_RECORDING_SCHEMA` (26 through 50), with matching rules,
+tick rate and planner version. Before schema 45 it looks up the shipped content by ID. From 45
+it reads the recorded setup content and checks its ID against the header. It builds the match with the
 recorded map and seed, substitutes the authored items, rebuilds free-space layers and uploads the
 archived graph sections through the core's runtime navigation validator. It applies the ordered seat
 commands before the opening `start` and restores the view lag and input lead from the tick-zero
@@ -123,10 +125,9 @@ It combines #1475 (`rapier2d-f64`, retiring `SweptMap` and `CollisionMap`, and `
 moving gate-collider insertion before same-tick drops), #1487 (renaming `scattergun` to `shotgun` and ammo
 families to `pistol`/`automatic`/`shotgun`, drawing loot in authored catalogue order, and enabling reloading
 and ammo sources in `content-14`), and #1462 (activating the four-slot plus dedicated tool-slot layout by default).
-Reconstruction (`reconstructReplayStart`) required the then-current rules version (`last-exit-0.10-physics`) and
-accepts schemas 26 through 28 (`CORE_FRAMES_SCHEMA` up to `TICK_RECORDING_SCHEMA`, translating pre-28 legacy
-names). Stored-frame playback remains available for all supported archives from `MIN_SCHEMA = 10`, while new
-recordings write schema 28 and `minSchema = 28` (`AMMO_NAMES_SCHEMA`). Live wire moves to `WIRE_VERSION = 16`
+At that cut, reconstruction required `last-exit-0.10-physics` and accepted schemas 26 through 28,
+translating pre-28 legacy names. Stored-frame playback still reached schema 10. New recordings
+wrote schema 28 and `minSchema = 28` (`AMMO_NAMES_SCHEMA`). The live wire moved to `WIRE_VERSION = 16`
 for exact `f64` body poses and the renamed enum tables (`shotgun`, `pistol`/`automatic`/`shotgun`, `ammo-canister`).
 
 For #1531, the rules version advances from `last-exit-0.10-physics` to `last-exit-0.11-physics`, because container
@@ -278,7 +279,7 @@ an arena from pinned tuning could disagree with what was played; an embedded map
 
 ## Format and integrity
 
-Each room records a map header and offers every authoritative tick to a bounded gzip writer. Retained frames contain a complete simulation snapshot plus accepted commands and membership changes. Frames include AI path state. A recording is advertised only after successful publication. Disk backpressure never pauses tick advancement: incoming frames exceeding the pending-data budget are omitted whole, and subsequent frames can be accepted after the writer drains.
+Each room records a map header and offers every authoritative tick to a bounded gzip writer. Retained frames contain the match frame, spent commands and membership changes. The room omits private bot routes. A recording is advertised only after successful publication. Disk backpressure never pauses tick advancement: incoming frames exceeding the pending-data budget are omitted whole, and subsequent frames can be accepted after the writer drains.
 
 A frame's meaning is always `JSON.stringify({ state, commands })`: the writer may build it from parts it
 has kept (the ground items, 22.1 "Frames"), and a reader rebuilds exactly those bytes. Since schema 17

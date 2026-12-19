@@ -1,7 +1,7 @@
 import { defaultContent } from '../shared/simulation/content.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generatedMap, roomHarness } from './helpers/room-harness.js';
+import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import {
   parseMessage,
   acceptMessageRate,
@@ -33,7 +33,7 @@ test('a backed-up socket skips state frames but never a one-off message', async 
   assert.equal(deliverable(MAX_BUFFERED_BYTES, true), false);
   assert.equal(deliverable(MAX_BUFFERED_BYTES - 1, true), true);
   assert.equal(deliverable(MAX_BUFFERED_BYTES * 4, false), true);
-  const h = roomHarness({ reuseMaps: true }), { room } = await h.live(), flags = [];
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), { room } = await h.live(), flags = [];
   const session = h.service.connect({ deliver: (payload, droppable) => flags.push([readServerMessage(payload).type, droppable]), close() {} });
   h.service.receive(session, { type: 'join', room: room.id }); h.wake(50);
   // The welcome names its roster's revision, so no `seats` repeats it before the first state (#1131).
@@ -48,7 +48,7 @@ test('the dev tools policy accepts only its named values', () => {
 });
 
 test('matchmaking deadlines and abandonment are testable without sockets or real waiting', async () => {
-  const h = roomHarness({ reuseMaps: true }), player = h.peer(); player.send({ type: 'match', role: 'gladiator' });
+  const h = roomHarness({ fixtureMap: roomPolicyMap }), player = h.peer(); player.send({ type: 'match', role: 'gladiator' });
   const room = player.session.room; await room.ready;
   h.wake(0, 14999); assert.equal(room.started, false);
   h.wake(0, 1); assert.equal(room.started, true);
@@ -75,7 +75,7 @@ test('transport decoding, message budget and seed coercion retain existing accep
 });
 
 test('a catch-up past the cap leaves a server-stall marker on the recording, and normal wakes leave none', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { writer } = await h.live();
     h.wake(50); h.wake(50);
@@ -91,9 +91,9 @@ test('a catch-up past the cap leaves a server-stall marker on the recording, and
 });
 
 test('a stall marker counts the ticks actually simulated when the match ends mid catch-up', async () => {
-  const h = roomHarness({ reuseMaps: true, content: () => ({ ...defaultContent(), durationTicks: 3, durationTicksBySize: undefined }) });
+  const h = roomHarness({ fixtureMap: roomPolicyMap, content: () => ({ ...defaultContent(), durationTicks: 3, durationTicksBySize: undefined }) });
   try {
-    const { room, writer } = await h.live();
+    const { writer } = await h.live();
     h.wake(50);
     const before = writer.frames.length;
     h.wake(50 * 9);
@@ -106,7 +106,7 @@ test('a stall marker counts the ticks actually simulated when the match ends mid
 });
 
 test('client diagnostics become recorded marks, never commands, and are validated and limited', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { room, owner, writer } = await h.live();
     for (let i = 0; i < 12; i++) h.wake(50, 300);
@@ -137,7 +137,7 @@ test('client diagnostics become recorded marks, never commands, and are validate
 });
 
 test('diagnostic reports are capped per session', async () => {
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { owner, writer } = await h.live();
     for (let i = 0; i < MAX_DIAGNOSTICS_PER_SESSION + 5; i++) { h.wake(50, 300); owner.send({ type: 'diagnostic', kind: 'manual', tick: 0 }); }
@@ -145,8 +145,8 @@ test('diagnostic reports are capped per session', async () => {
   } finally { await h.service.close(); }
 });
 
-test('an admitted spectator has no diagnostic authority, independent of any cap or rate limit', async () => {
-  const h = roomHarness({ reuseMaps: true });
+test('an admitted spectator cannot submit input or diagnostics', async () => {
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { room, writer } = await h.live();
     // Refused admission is a different boundary: that session never reaches the room at all.
@@ -158,11 +158,14 @@ test('an admitted spectator has no diagnostic authority, independent of any cap 
     // A fresh session with time since the last report: only its role can refuse it.
     h.wake(50, 300);
     const pending = room.inputs.length, written = writer.frames.length;
+    eye.send({ type: 'input', seq: 1, x: 1 });
     eye.send({ type: 'diagnostic', kind: 'manual', tick: 0 });
     assert.deepEqual(writer.marks, [], 'no recorded mark');
     assert.equal(room.inputs.length, pending, 'nor a queued command');
     h.wake(50, 300);
-    assert.ok(writer.frames.slice(written).every(frame => frame.commands.every(c => c.type !== 'diagnostic' && c.kind !== 'manual')));
+    const frames = writer.frames.slice(written);
+    assert.equal(frames.length, 1);
+    assert.ok(frames[0].commands.every(c => c.type !== 'command' && c.type !== 'diagnostic' && c.kind !== 'manual'));
   } finally { await h.service.close(); }
 });
 
@@ -207,7 +210,7 @@ test('protocol validation counts and rate-limits rejected messages, throws in st
   assert.equal(logs.length, 2);
   assert.throws(() => acceptClientMessage(session, { type: 'bad' }, { strict: true, log: null }), /Protocol reject/);
 
-  const h = roomHarness({ reuseMaps: true });
+  const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const { room, owner } = await h.live();
     // Wrong-moment messages (e.g. start/choose after match start, input after match end) are races, never rejects.
@@ -261,11 +264,13 @@ test('outbound server message and HTTP builders enforce declared wire shapes at 
     rulesVersion: 'r1', physicsVersion: 'p1', tickRate: 20, profiling: false,
     devTools: 'none', liveRooms: 0, emptyLiveRooms: 0, fastDatagrams: 0, fastFragmentedDeltas: 0, fastStreamed: 0, mapPool: null, version: 'legacy',
   }), /Invalid \/api\/health/);
-  assert.throws(() => clientConfigResponse({
+  const config = {
     devTools: 'none', presentation: { contentId: 'content-7' }, seed: { min: 1, max: 99 },
     roomNameMaxLength: 24, playerNameMaxLength: 16, sizes: ['12x6'], defaultSize: '12x6',
-    matchmakingCountdownMs: 15000, rulesVersion: 'unexpected',
-  }), /Invalid \/api\/client-config/);
+    matchmakingCountdownMs: 15000, webTransport: null, webSocket: null,
+  };
+  assert.doesNotThrow(() => clientConfigResponse(config));
+  assert.throws(() => clientConfigResponse({ ...config, rulesVersion: 'unexpected' }), /Invalid \/api\/client-config/);
   assert.throws(() => createRoomResponse({ id: 'r1', name: null, ownerKey: '', seed: 9, size: '12x6' }), /Invalid POST \/api\/rooms/);
   assert.throws(() => httpErrorResponse(''), /Invalid HTTP error/);
 });

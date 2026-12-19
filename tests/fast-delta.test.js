@@ -41,7 +41,7 @@ async function playerViews() {
 const message = (rosterRevision, state) => ({ type: 'fast', rosterRevision, slowVersion: 1, state });
 const holding = (id, frame) => ({ baseline: asked => (asked === id ? frame : undefined) });
 
-test('a player view\'s fast part rebuilds exactly against any baseline in the history, and whole', async t => {
+test('a player view\'s fast part rebuilds exactly from sampled baseline ages and whole frames', async t => {
   let whole = 0, latest = 0, count = 0;
   for (const frames of await playerViews()) {
     assert.ok(frames.length > 100, `${frames.length} match frames`);

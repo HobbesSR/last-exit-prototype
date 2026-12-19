@@ -47,7 +47,8 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     const otherBody = view.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 0);
     assert.ok(otherBody);
     assert.equal(otherBody.vx, undefined);
-    assert.ok(otherBody.vx === undefined && view.bodies.every(b => b.discontinuity === undefined), 'placed only on the tick they entered');
+    assert.equal(otherBody.vy, undefined);
+    assert.ok(view.bodies.every(b => b.discontinuity === undefined), 'placed only on the tick they entered');
 
     assert.deepEqual(view.players.map(p => p.playerIdx), [0]);
     assert.equal(view.players[0].inputQueue, undefined, 'others are described as a match describes them');
@@ -114,7 +115,8 @@ test('players wait in the yard, never see the match map before the start, and wa
     const neutral = frames => JSON.parse(JSON.stringify(frames).replace(/"(actor:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/g, '"id"'),
       (key, value) => key === 'physics' || key === 'bodies' ? undefined : value);
     assert.deepEqual(neutral(walked.recorded), neutral(still.recorded), 'the recording is the same either way');
-    assert.ok(!walked.recorded.flatMap(f => f.commands).some(c => c.type === 'input' && c.input.y === 1 && c.input.x === -1), 'walking is never recorded');
+    assert.ok(!walked.recorded.some(f => f.commands.some(c => c.type === 'command' && c.source === 'player')),
+      'neither player sent match input after walking in the yard');
     assert.equal(frames(walked.runner).at(-1).phase, 'live');
   } finally { await walked.h.service.close(); await still.h.service.close(); }
 });

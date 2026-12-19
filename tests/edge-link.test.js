@@ -294,7 +294,7 @@ test('an EDGE before HTTP binds is dropped without ACCEPT and succeeds once HTTP
   assert.ok(link.info() !== null);
 });
 
-test('client configuration offers WebTransport and WebSocket while an edge is linked, and through a real server a session gets a welcome path', async () => {
+test('a linked edge advertises both transports and delivers the server refusal for an unknown room', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-edge-'));
   const server = await createArenaServer({ replayDir: dir, roomThreads: false, edgeLink: 0, generateMap: () => new Promise(() => {}) });
   try {

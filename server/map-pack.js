@@ -27,7 +27,6 @@ export function packMap(map, tiles = []) {
 
 /** Write the flat handoff from generated tiles, at `sizes` (the shipped default's unless a caller names others). Deferred maps pack only the gladiator layer here. */
 export function packRuntimeMap(map, { deferContestant = true, sizes = defaultActorSizes() } = {}) {
-  const navigation = portalGraphOf(map) ?? null;
   const layers = (deferContestant ? ['gladiator'] : ['gladiator', 'contestant']).map(role => freeTilesFor(map, sizes[role], false));
   const envelope = deferContestant ? { map, deferContestant } : { map };
   return { kind: PACKED, bytes: owned(serialize(envelope)), tiles: [],

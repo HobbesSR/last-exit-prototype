@@ -26,7 +26,8 @@ const containerBodies = state => (state.bodies ?? []).filter(b => b.owner?.kind 
 test('a room sends a container to the viewer in range, opens it for the viewer, and never sends its roll', async () => {
   const h = roomHarness({ fixtureMap: withContainers }), made = await h.room();
   try {
-    const owner = h.joined(made, { ownerKey: made.ownerKey }), spectator = h.joined(made, { mode: 'spectator' });
+    const owner = h.joined(made, { ownerKey: made.ownerKey });
+    const spectator = h.joined(made, { mode: 'spectator', ownerKey: made.ownerKey });
     h.wake(50);
     owner.send({ type: 'start' });
     for (let i = 0; i < 20; i++) h.wake(50);
@@ -38,7 +39,12 @@ test('a room sends a container to the viewer in range, opens it for the viewer, 
     for (let i = 0; i < 6; i++) h.wake(50);
     const after = containerBodies(states().at(-1).state);
     assert.deepEqual(after.map(b => [b.owner.containerId, b.owner.opened]), [[0, true]], 'the viewer sees it open');
-    // Nothing a client receives names a container's ID, table or labels (its roll), nor the map's container list.
+    const directed = spectator.messages.find(m => m.type === 'state');
+    assert.ok(directed && containerBodies(directed.state).length === 2, 'the spectator sees both cases');
+    // Clients see numeric indices and public appearance, never the source records or loot choices.
+    for (const body of [...before, ...after, ...containerBodies(directed.state)]) {
+      assert.deepEqual(Object.keys(body.owner).sort(), ['containerId', 'kind', 'opened', 'variant']);
+    }
     for (const message of [...owner.rawMessages, ...spectator.rawMessages]) {
       const text = JSON.stringify(message);
       assert.ok(!/near-case|far-case|"starter"|"containers"/.test(text), `${message.type} reveals a container's record`);
