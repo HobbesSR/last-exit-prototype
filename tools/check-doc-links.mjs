@@ -48,26 +48,58 @@ export function slug(heading) {
     .replace(/ /g, '-');
 }
 
-/** Heading slugs (with GitHub's -1, -2 suffixes for repeats) and explicit anchor ids of a document. */
-export function anchors(text) {
-  const headings = new Set();
-  const ids = new Set();
+/** A document's headings and explicit anchor ids, each with its 0-based line; headings carry level and slug. */
+function targets(text) {
+  const headings = [];
+  const ids = [];
+  const taken = new Set();
   const seen = new Map();
-  for (const line of visibleLines(text)) {
-    const h = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+  visibleLines(text).forEach((line, index) => {
+    const h = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
     if (h) {
-      const base = slug(h[1]);
+      const base = slug(h[2]);
       // GitHub gives a repeat the next free `-N`, so a suffixed slug can collide with a later heading's own.
       let n = seen.get(base) ?? 0;
       let id = n ? `${base}-${n}` : base;
-      while (headings.has(id)) id = `${base}-${++n}`;
+      while (taken.has(id)) id = `${base}-${++n}`;
       seen.set(base, n + 1);
-      headings.add(id);
+      taken.add(id);
+      headings.push({ id, level: h[1].length, index });
     }
-    for (const a of line.matchAll(/<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']/gi)) ids.add(a[1]);
-    for (const a of line.matchAll(/<[a-z][^>]*?\bid\s*=\s*["']([^"']+)["']/gi)) ids.add(a[1]);
-  }
+    for (const a of line.matchAll(/<a\s[^>]*?\b(?:id|name)\s*=\s*["']([^"']+)["']/gi)) ids.push({ id: a[1], index });
+    for (const a of line.matchAll(/<[a-z][^>]*?\bid\s*=\s*["']([^"']+)["']/gi)) ids.push({ id: a[1], index });
+  });
   return { headings, ids };
+}
+
+/** Heading slugs (with GitHub's -1, -2 suffixes for repeats) and explicit anchor ids of a document. */
+export function anchors(text) {
+  const { headings, ids } = targets(text);
+  return { headings: new Set(headings.map((h) => h.id)), ids: new Set(ids.map((a) => a.id)) };
+}
+
+/**
+ * The text a `#fragment` link names: from its heading to the next heading of the same or a higher level,
+ * or, for an explicit anchor id, to the next heading of any level. Null when nothing in the document has it.
+ */
+export function section(text, fragment) {
+  const lines = text.split(/\r?\n/);
+  const { headings, ids } = targets(text);
+  const key = fragment.toLowerCase();
+  const at = headings.findIndex((h) => h.id === key);
+  let start, end;
+  if (at >= 0) {
+    start = headings[at].index;
+    end = headings.slice(at + 1).find((h) => h.level <= headings[at].level)?.index ?? lines.length;
+  } else {
+    const anchor = ids.find((a) => a.id === fragment);
+    if (!anchor) return null;
+    start = anchor.index;
+    end = headings.find((h) => h.index > start)?.index ?? lines.length;
+  }
+  const out = lines.slice(start, end);
+  while (out.length && out.at(-1).trim() === '') out.pop();
+  return out.join('\n');
 }
 
 /** Local link targets in a document, as { target, line }. Code spans, fences and external URLs are skipped. */
