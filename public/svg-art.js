@@ -353,9 +353,6 @@ export function part(art, id) {
   return null;
 }
 
-/** The nodes directly under `node` (or the root) that are shapes or groups, in document order. */
-export const childrenOf = node => node.children;
-
 /**
  * The bounds of a node's geometry, `{ x, y, w, h }`, or null when it has none. `strokes` adds half of each
  * stroke's width, for a drawing's record bound (A7).

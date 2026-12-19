@@ -1,4 +1,4 @@
-import { part, boundsOf, shapesOf, drawShapes, nodesOf } from './svg-art.js';
+import { part, boundsOf, shapesOf, drawShapes } from './svg-art.js';
 import { resolveArtRole } from './appearance.js';
 import { resolveParams } from './art-params.js';
 import { shadowPad, shadowCanvasGraphics } from './ground-shadow.js';
@@ -500,6 +500,3 @@ export class PointImages {
     }
   }
 }
-
-/** Every node of a compiled asset, for tools. */
-export const assetNodes = entry => [...nodesOf(entry.art.root)];

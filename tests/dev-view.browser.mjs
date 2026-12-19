@@ -124,9 +124,11 @@ try {
   await settle(9); assert.equal(await shown(), 9, 'the latest choice opens');
   await settle(7); assert.equal(await shown(), 9, 'an earlier choice answering late does not replace it');
   await choose(7); await choose(9);
-  await settle(7, 'superseded failure'); await settle(9);
+  const priorToast = await toastText();
+  await settle(7, 'superseded failure');
+  assert.equal(await toastText(), priorToast, 'a superseded failure leaves the toast alone');
+  await settle(9);
   assert.equal(await shown(), 9);
-  assert.notEqual(await toastText(), 'superseded failure', 'a superseded failure raises no toast');
   await choose(7); await settle(7, 'current failure');
   assert.equal(await toastText(), 'current failure', 'the current load still reports its own failure');
   assert.equal(await shown(), 9, 'and leaves the open replay as it was');
