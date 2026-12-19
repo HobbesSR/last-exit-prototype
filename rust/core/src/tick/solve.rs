@@ -530,7 +530,7 @@ impl Bodies {
             })
     }
 
-    /// Whether a disk of `radius` at `at` lies on playable ground (`CollisionMap::inside`).
+    /// Whether the disk lies within bounds and misses boundary and void colliders.
     pub(super) fn inside(&self, at: Point, radius: f64, bounds: Option<[f64; 4]>) -> bool {
         Self::in_bounds(at, radius, bounds)
             && !self.engine.intersects_disk(
@@ -540,8 +540,8 @@ impl Bodies {
             )
     }
 
-    /// Whether a disk of `radius` at `at` is on playable ground, clear of static obstacles by `0.01`,
-    /// and unless `ignore_gates`, clear of closed gates (`CollisionMap::can_occupy`).
+    /// Static obstacles allow `STATIC_TOLERANCE` overlap. Closed gates use the full
+    /// disk radius unless `ignore_gates` is set.
     pub(super) fn can_occupy(
         &self,
         at: Point,
@@ -562,7 +562,7 @@ impl Bodies {
     }
 
     /// Whether sweeping a disk of `radius` from `a` to `b` stays on playable ground and clear of
-    /// static obstacles within `0.01` (`CollisionMap::segment_clear`).
+    /// static obstacles within `STATIC_TOLERANCE`.
     pub(super) fn segment_clear(
         &self,
         a: Point,

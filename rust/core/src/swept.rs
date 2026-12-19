@@ -1,5 +1,5 @@
-//! Analytic shape queries (`segmentShapeDistance`, `shared/shape-queries.ts`), retained for
-//! `collision.rs` and bot steering (`tick/bots/`) until `CollisionMap` retires (#1475 stage 3).
+//! Analytic shape queries for bot steering and container approaches, matching
+//! `segmentShapeDistance` in `shared/shape-queries.ts`.
 //!
 //! The containment test is translated from SAT.js 0.9.0, Copyright 2012 - 2021 Jim Riecken
 //! <jimr@jimr.ca>, released under the MIT License (https://github.com/jriecken/sat-js). The

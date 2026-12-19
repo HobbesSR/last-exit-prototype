@@ -1607,7 +1607,7 @@ fn setup_round_trips_a_weapon_tier_variant() {
 fn a_decoded_setup_runs_through_the_live_match() {
     let mut live = LiveMatch::new(&sample_setup().encode(), Handles::default())
         .expect("a valid setup starts a match");
-    let input = live.input(2 * INBOUND_STRIDE);
+    let input = live.input(3 * INBOUND_STRIDE);
     let command = |seq| {
         Inbound::Command(Command {
             actor: A,
@@ -1626,15 +1626,16 @@ fn a_decoded_setup_runs_through_the_live_match() {
         let mut bad = encoded(|w| put_inbound(w, &command(5)));
         bad[0] = 77.0;
         w.extend(bad);
+        put_inbound(w, &command(6));
     });
     input.copy_from_slice(&rows);
-    assert_eq!(live.submit(1, 2), 1);
-    assert_eq!(live.flags(), [1, 0]);
+    assert_eq!(live.submit(1, 3), 2);
+    assert_eq!(live.flags(), [1, 0, 1]);
     assert!(live.step());
     let tick = get_completed(&mut Reader::new(live.output())).unwrap();
     assert_eq!(tick.tick, 1);
-    assert_eq!(tick.inbound, [command(4)]);
-    assert_eq!(live.acknowledged(actor_word(A) as f64), 4.0);
+    assert_eq!(tick.inbound, [command(4), command(6)]);
+    assert_eq!(live.acknowledged(actor_word(A) as f64), 6.0);
     assert_eq!(live.acknowledged(actor_word(C) as f64), -1.0);
     live.snapshot();
     let snapshot = get_snapshot(&mut Reader::new(live.output())).unwrap();

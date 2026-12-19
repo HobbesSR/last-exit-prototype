@@ -470,7 +470,7 @@ impl Scenario {
         self
     }
 
-    /// Start a scenario whose opening placement cannot fail: one without a collision map places nothing.
+    /// Start a scenario whose opening placement must succeed. By default scenarios keep arranged poses.
     pub fn start(self, seed: u64, time_limit: Tick) -> Match {
         self.try_start(seed, time_limit)
             .unwrap_or_else(|actor| panic!("no legal opening placement for {actor:?}"))
