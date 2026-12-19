@@ -42,7 +42,7 @@ const PINNED = {
   'park-hedge-block': ['park-hedge-block-1', '666797ec06bbb491'],
   'plant-machine': ['plant-machine-1', '8975ce930b7a04e3'],
   'plant-pipe-run': ['plant-pipe-run-1', '3c4eed0ac5a59880'],
-  'landmark-site': ['landmark-site-2', '6c96be785dc15575'],
+  'landmark-site': ['landmark-site-3', '1131ae04a020aab7'],
   'explosive-barrel': ['explosive-barrel-1', '907f9d69d632ed40'],
 };
 

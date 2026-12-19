@@ -334,10 +334,10 @@ test('default builder profiles trim hall/hut/rubble and constrain indoor/star-cr
     assert.ok(!site.labels.some(l => l === 'weapon' || l === 'tool' || l === 'battery'), `forbidden hall label: ${site.labels}`);
   }
 
-  // Hut (#1969): low-tier starter table only.
+  // Retained houses use starter. Delegated yard cover keeps its common supplies.
   for (let seed = 1; seed <= 12; seed++) {
     const hut = buildHut(brief('hut', 16, 16, seed));
-    for (const site of hut.loot) assert.equal(site.table, 'starter');
+    for (const site of hut.loot) assert.equal(site.table, site.labels.includes('common') ? 'common' : 'starter');
   }
 
   // Checkpoint: loot only inside the enclosing guard post.

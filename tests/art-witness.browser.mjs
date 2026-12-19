@@ -8,7 +8,7 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
-import { classAppearance } from '../map/micro/building/styles.ts';
+import { classAppearance, styledAppearance } from '../map/micro/building/styles.ts';
 import {
   MARKET_STALL_MARKS, COMPOUND_RESIDENTIAL_MARKS, PLANT_SHED_APPEARANCE,
   PARK_PAVILION_MARKS, CHECKPOINT_POST_MARKS, RUINS_BUILDING_MARKS, HALL_BUILDING_MARKS,
@@ -149,12 +149,9 @@ function createWitnessScene() {
       w: 240,
       h: 170,
       appearance: {
-        floorMaterial: 'warmMasonry',
-        wallMaterial: 'warmMasonry',
-        roofPaint: 'storefrontTeal',
-        roofRim: 'weatheredCoral',
-        interiorTrim: 'storefrontTeal',
-        roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 28, dy: 16, w: 120, h: 24 },
+        style: 'teal-shopfront',
+        wear: 'weathered',
+        roofSign: { dx: 28, dy: 16, w: 120, h: 24 },
         neglect: {
           fadedPanel: { dx: 30, dy: 52, w: 88, h: 42 },
           roofDrainStain: { dx: 170, dy: 42, w: 44, h: 28 },
@@ -1872,9 +1869,9 @@ try {
 
   // 5c. Procedural commercial storefront kit adoption verification (41.2 step 5, #586 + #585):
   //     Verify that:
-  //     - Generated commercial storefront presets across decay tiers (intact, weathered, damaged) maintain
+  //     - Generated commercial storefront styles with wear tiers (intact, weathered, damaged) maintain
   //       recognizable commercial identity (color blocking, sign backings, entrance doorsteps).
-  //     - Decay contrast survives at gameplay zoom (intact vs weathered vs scorched damaged are visibly distinct).
+  //     - Style and wear contrast survive at gameplay zoom (intact vs weathered vs scorched damaged are visibly distinct).
   //     - Doorway openings and entrance readability survive roof fade in interior view.
   //     - Identity and layout survive distant LOD (0.28 zoom) and grayscale value contrast abstraction.
   const { HOUSE } = await import('../map/micro/placeables/house.ts');
@@ -1884,9 +1881,9 @@ try {
 
   // Build a controlled storefront demonstration map using the actual procedural HOUSE placeables:
   const storefrontCtx = createGenerationContext(98765);
-  const appIntact = createStorefrontAppearance({ roll: 0.1, w: 200, h: 160, door: 'S' });
-  const appWeathered = createStorefrontAppearance({ roll: 0.5, w: 200, h: 160, door: 'S' });
-  const appDamaged = createStorefrontAppearance({ roll: 0.9, w: 200, h: 160, door: 'S' });
+  const appIntact = createStorefrontAppearance({ roll: 0.1, w: 200, h: 160, door: 'S', styles: ['teal-shopfront'] });
+  const appWeathered = createStorefrontAppearance({ roll: 0.5, w: 200, h: 160, door: 'S', styles: ['coral-stucco'] });
+  const appDamaged = createStorefrontAppearance({ roll: 0.9, w: 200, h: 160, door: 'S', styles: ['cream-concrete'] });
 
   const hIntact = HOUSE.build({ w: 5, h: 4, door: 'S', spaces: 1, seed: 101, appearance: appIntact }, 40);
   const hWeathered = HOUSE.build({ w: 5, h: 4, door: 'S', spaces: 1, seed: 102, appearance: appWeathered }, 40);
@@ -2317,7 +2314,7 @@ try {
   assert.notEqual(storefrontDemo.weatheredRoofPx.hex, storefrontDemo.damagedRoofPx.hex, 'weathered roof differs from damaged roof');
   assert.notEqual(storefrontDemo.intactRoofPx.hex, storefrontDemo.damagedRoofPx.hex, 'intact roof differs from damaged roof');
 
-  // 3. Grayscale readability survives across decay tiers and against ground:
+  // 3. Grayscale readability survives across styles and wear tiers and against ground:
   assert.ok(intactRoofLumRatio >= 1.15, `intact roof survives grayscale contrast vs street (${intactRoofLumRatio})`);
   assert.ok(damagedRoofLumRatio >= 1.15, `damaged roof survives grayscale contrast vs street (${damagedRoofLumRatio})`);
   assert.ok(damagedVsIntactRoofRatio >= 1.25, `damaged cream roof separates in grayscale from intact teal roof (${damagedVsIntactRoofRatio})`);
@@ -2398,9 +2395,9 @@ try {
     ],
     roofs: [
       // Market stall awnings
-      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[0]) },
-      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[1]) },
-      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[2]) },
+      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[0], 'teal-shopfront') },
+      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[1], 'coral-stucco', 'weathered') },
+      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[2], 'cream-concrete', 'damaged') },
       // Compound residential roof (intact)
       { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed roof

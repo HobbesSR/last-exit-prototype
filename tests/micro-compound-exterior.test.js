@@ -13,8 +13,8 @@ import { brief, compoundBox, MASKS, SIZE } from './helpers/compound-fixtures.js'
 import { cellsOf } from './helpers/cells.js';
 
 // The baseline includes the types-73 eaves and door landings.
-const oldHashes = { field: '8721487f2c84695567e3fabc7bbf9673de84fef9f7b234dba67277d49366c0ea',
-  ell: '50795dca9e39b980e582ebc14041d239f318c48d0b4443c6208f285db950cddb' };
+const oldHashes = { field: 'bad4f812b243adb25e58fab762acfd78fcabfc93fb21e63fa8fdeed160d7494f',
+  ell: 'd957a0b500ed2f46a391b7d91a9d2d33aee8db0fb7edce8ee71a0cba0b85232f' };
 const make = name => brief(`exterior-${name}`, 1, ...MASKS[name]);
 function center(trace, space) {
   const xs = space.cells.map(c => c.x), ys = space.cells.map(c => c.y);
@@ -44,7 +44,7 @@ for (const name of ['field', 'ell']) test(`${name} exterior house has clear bypa
   assert.ok(trace);
   // The court's barrels (#1847, adopted in #1656) come last and are not part of the baseline.
   const old = result.elements.filter(e => /^compound-(room|gate|keep|court)/.test(e.label) && !e.label.startsWith('compound-court-barrel-'));
-  assert.equal(createHash('sha256').update(JSON.stringify(old)).digest('hex'), oldHashes[name], 'ring and court retain their baseline geometry');
+  assert.equal(createHash('sha256').update(JSON.stringify(old, (key, value) => key === 'appearance' ? undefined : value)).digest('hex'), oldHashes[name], 'ring and court retain their baseline geometry');
   const ring = compoundBox(result), x = house.x / SIZE, y = house.y / SIZE, w = house.template.w / SIZE, h = house.template.h / SIZE;
   assert.ok(x + w + 2 <= ring.x || ring.x + ring.w + 2 <= x || y + h + 2 <= ring.y || ring.y + ring.h + 2 <= y);
   const access = createAccessMask(input), others = result.elements.filter(e => e !== house).flatMap(e => elementShapes(e, true));

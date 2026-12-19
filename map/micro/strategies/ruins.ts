@@ -5,13 +5,13 @@ import {
   createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
   mergeAssemblies, type CanvasAssembly, createTieredBuildingAppearance, type TieredAppearanceOptions,
   type BuiltRegion, type RegionBrief, type RegionElement, type RegionMask, builtRegion,
-  areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates,
+  areaLootCount, createLootField, infillCrates as placeInfillCrates,
 } from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import type { Box, BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
+import type { Box, BuildingAppearance, ObstacleAppearance, Vec2 } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { RUINS_BUILDING_MARKS } from '../building/wear-geometry.ts';
 
@@ -289,17 +289,24 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
   const builtRooms = sited.filter(r => r.kept).map(r => r.box);
-  const inRoom = (point: { x: number; y: number }) =>
-    builtRooms.some(box => point.x >= box.x * size && point.x <= (box.x + box.w) * size
-      && point.y >= box.y * size && point.y <= (box.y + box.h) * size);
-  const loot = placeExplicitLoot(brief, elements, [
+  const field = createLootField(brief, elements, { liveAccess: true });
+  const roomAt = (point: Vec2) =>
+    builtRooms.find(box => point.x > box.x * size && point.x < (box.x + box.w) * size
+      && point.y > box.y * size && point.y < (box.y + box.h) * size);
+  const inRoom = (point: Vec2) => !!roomAt(point);
+  // A second solid case in a small shell can block the approach to the first.
+  const freeRoom = (point: Vec2) => {
+    const room = roomAt(point);
+    return !!room && !field.placed.some(site => site.kind && roomAt(site) === room);
+  };
+  const loot = field.places([
     // #1826 / 17.8: ruins place containers and naked spawns inside rooms, generally lower tier, with an occasional unguaranteed star crate.
     ...(builtRooms.length > 0 && draw(brief.seed, 0, 0, 15) < 0.3
-      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: inRoom, count: 1 }]
+      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: freeRoom, count: 1 }]
       : []),
-    { id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 360, Math.min(2, Math.max(1, rooms)), 3) },
+    { id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], accepts: freeRoom, count: areaLootCount(brief.cells.length, 360, Math.min(2, Math.max(1, rooms)), 3) },
     { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 240, 1, 4) },
-    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom },
+    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'], accepts: freeRoom },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'], accepts: inRoom },
   ]);
   return attestPortalConnectivity(

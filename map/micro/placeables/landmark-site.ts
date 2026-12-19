@@ -165,7 +165,7 @@ export interface LandmarkSiteParams {
 
 export const LANDMARK_SITE = Object.freeze<Placeable<LandmarkSiteParams, LandmarkDetails>>({
   id: 'landmark-site',
-  version: 'landmark-site-2',
+  version: 'landmark-site-3',
   summary: 'A block-scale landmark (gas station, collapsed parking deck or ruined restaurant) built through the building pipeline.',
   params: [
     { name: 'kind', summary: 'Which landmark silhouette.', kind: 'enum', values: LANDMARK_KINDS },
