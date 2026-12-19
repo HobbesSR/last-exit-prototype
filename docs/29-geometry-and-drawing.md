@@ -95,6 +95,11 @@ and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it
   (#1612) share one geometry.
 - **Each index is built from the obstacle list** through `shared/obstacle-cache.ts`, on demand or
   prepared ahead in bounded batches (`prepareMovementGeometry`, `prepareSightIndex`).
+  It is keyed by the list, not the map. Maps that differ only in gates are spread copies
+  (`{ ...map, gates }`: a contestant's remembered doors, discovery replay), so a cache keyed on the
+  map object rebuilds on every copy. In #727 that rebuilt collision geometry at 6.7 GiB per 1,200
+  ticks on 72x36. Any derived cache keys on the array it derives from (`map.obstacles`,
+  `map.gates`), never on the map.
 - **Actor tuning stays here:** `movementSpeed` and `TILE`, the displacement collision consumes. A role's
   radius comes from the match content through `roleSizes` (`shared/config/body.ts`, #1982).
 
