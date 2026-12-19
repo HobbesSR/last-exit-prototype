@@ -9,7 +9,7 @@ use super::{ActorId, ActorKind};
 /// One role's sizes, in world units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoleSizes {
-    /// The radius movement and combat treat the role as occupying: a route plans a body this wide.
+    /// The combat radius. Route joins use the physical body if this exceeds clearance.
     pub hurt: f64,
     /// The radius a shot or hook contacts.
     pub hit: f64,
@@ -25,7 +25,7 @@ pub struct ActorSizes {
 }
 
 impl Default for ActorSizes {
-    /// The shipped content's sizes, for a core built without a setup. A match always overwrites them from the
+    /// The content-21 sizes for a core built without a setup. A match always overwrites them from the
     /// setup's tuning, which TypeScript builds from its content.
     fn default() -> Self {
         Self {

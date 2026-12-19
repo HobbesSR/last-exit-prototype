@@ -1,5 +1,6 @@
 import { roleSizes } from '../../shared/config/body.ts';
-import { defaultActorSizes, defaultContent } from '../../shared/simulation/content.ts';
+import { SCALE } from '../../shared/config/scale.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import type { BriefBodies } from '../kernel/contract.ts';
 import { CELL_SCALE } from '../kernel/scale.ts';
 
@@ -22,11 +23,11 @@ export function microMetrics(spec: { cellSize: number; bodyProfile?: 'live' | 'c
     lootRadius: Math.max(24, clearance.contestant) };
 }
 
-// Shipped hunter starts must also admit respawns, even when a route needs less room (#2037).
-const respawnClearance = defaultContent().respawn.clearance;
-
-/** Reserve starts for the kernel, the match and (for the shipped profile) hunter respawns. */
+/** Keep the shipped recipe's start placement stable across route tuning. Explicit bodies size their own starts. */
 export function standingClearance(cellSize: number, bodies?: BriefBodies): { contestant: number; hunter: number } {
   const plan = microMetrics({ cellSize, bodyProfile: 'cell' }).clearance, match = microMetrics({ cellSize, bodies }).clearance;
-  return { contestant: Math.max(plan.contestant, match.contestant), hunter: Math.max(plan.hunter, match.hunter, bodies ? 0 : respawnClearance) };
+  return {
+    contestant: Math.max(plan.contestant, match.contestant),
+    hunter: Math.max(plan.hunter, match.hunter, bodies ? 0 : SCALE.hunterStartClearance),
+  };
 }

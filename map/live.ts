@@ -46,17 +46,17 @@ export const zoneSizeName = ({ zoneWidth, zoneHeight }: ZoneSize): string => `${
 /**
  * The bodies a room's map is checked at (#1982), as chain params. A content set that states its bodies alone gives
  * them, so its map admits its own bodies. One that keeps `legacy` sizes gives none: its map is checked at the default
- * content's sizes. Older gladiator routes can use the full space reserved for a respawn (#2037).
+ * content's sizes. Gladiator routes may use any clearance that fits the reserved start (#2037).
  */
 function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' | 'hunterBody'> {
   const { contestant, gladiator } = content.actorPhysics.geometry;
   if (!contestant.legacy && !gladiator.legacy) return { contestantBody: contestant.bodyRadius, hunterBody: gladiator.bodyRadius };
   const sizes = contentSizes(content), shipped = defaultActorSizes();
-  for (const role of ['contestant', 'gladiator'] as const) {
-    const reserved = role === 'gladiator' && sizes[role].clearance === standingClearance(DEFAULT_CELL_SIZE).hunter;
-    if (sizes[role].hurt !== shipped[role].hurt || (!reserved && sizes[role].clearance !== shipped[role].clearance))
-      throw new Error(`Content ${content.id} keeps legacy sizes other than the default content's for the ${role}; a map can be checked only at the default's or at bodies stated alone.`);
-  }
+  if (sizes.contestant.hurt !== shipped.contestant.hurt || sizes.contestant.clearance !== shipped.contestant.clearance)
+    throw new Error(`Content ${content.id} requires the default contestant hurt radius and clearance for a legacy map recipe.`);
+  const reserved = standingClearance(DEFAULT_CELL_SIZE).hunter;
+  if (sizes.gladiator.hurt !== shipped.gladiator.hurt || !(sizes.gladiator.clearance <= reserved))
+    throw new Error(`Content ${content.id} requires the default gladiator hurt radius and clearance at most ${reserved} for a legacy map recipe.`);
   return {};
 }
 

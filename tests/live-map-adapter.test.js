@@ -25,6 +25,12 @@ test('a room checks its map at the bodies its content states alone, and at the d
   const content = defaultContent(), { geometry } = content.actorPhysics;
   assert.equal(liveChainParams(content).contestantBody, undefined, 'legacy sizes give no body params');
   assert.deepEqual(liveChainParams(contentById('content-21')), liveChainParams(content), 'older routes fit the same reserved starts');
+  const custom = structuredClone(content);
+  custom.actorPhysics.geometry.gladiator.legacy.navigationClearance = 24;
+  custom.respawn.clearance = 30;
+  assert.deepEqual(liveChainParams(custom), liveChainParams(content), 'intermediate clearance fits independently of respawn tuning');
+  custom.actorPhysics.geometry.gladiator.legacy.navigationClearance = 26;
+  assert.throws(() => liveChainParams(custom), /gladiator hurt radius and clearance at most 25/);
   const bare = role => ({ headRadius: geometry[role].headRadius, bodyRadius: role === 'contestant' ? 30 : 42 });
   const sized = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { contestant: bare('contestant'), gladiator: bare('gladiator') } } };
   const live = liveChainParams(sized);
@@ -36,7 +42,7 @@ test('a room checks its map at the bodies its content states alone, and at the d
   assert.deepEqual(metrics.body, { contestant: match.contestant.hurt, hunter: match.gladiator.hurt });
   assert.deepEqual(metrics.clearance, { contestant: match.contestant.clearance, hunter: match.gladiator.clearance });
   const odd = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { ...geometry, contestant: { ...geometry.contestant, legacy: { hurtRadius: 13 } } } } };
-  assert.throws(() => liveChainParams(odd), /keeps legacy sizes other than the default content's for the contestant/);
+  assert.throws(() => liveChainParams(odd), /default contestant hurt radius/);
 });
 
 test('a room asks for its content\'s starter tools, and an off param is the same recipe as absent (#1678, #1679)', () => {

@@ -227,7 +227,8 @@ impl Context<'_> {
     }
 
     /// Use the historical hurt radius when it fits within the route clearance.
-    /// Otherwise use the physics body, capped for actors arranged without a body spec.
+    /// Otherwise use the physics body, as TypeScript's routeBodyRadius does. Only arranged
+    /// actors without a body spec lack that radius and fall back to a zero joining margin.
     fn route_body_radius(&self, id: ActorId) -> f64 {
         let hurt = self.rules.sizes.actor(id).hurt;
         let clearance = self.clearance(id);

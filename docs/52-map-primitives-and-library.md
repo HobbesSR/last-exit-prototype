@@ -446,6 +446,9 @@ Explicit cell sizes on saved documents and templates take precedence. A discover
 `discoveryCellsPerSide` map cells on each side (4). The transit and routing distance `tile`,
 outer collider thickness `wallThickness` and physics scale `worldUnitsPerMetre` each have
 their own value (currently 40).
+The shipped map recipe reserves at least `hunterStartClearance` world units (25) at hunter
+starts and exits to preserve placement across content sets (#2037). This is a map distance
+independent of the match's respawn rule. [20.1](20.1-region-contract.md) describes which sets fit.
 
 At the default scale a two-cell door spans 96 units and a squeeze 30. The SDK's
 [live metrics](../map/micro/metrics.ts) use the content's retained combat radii (12 and 23)
