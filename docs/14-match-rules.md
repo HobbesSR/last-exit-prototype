@@ -299,7 +299,7 @@ the rule, and bots use the same limits as the core. All values are placeholders.
 
 ## Power cells
 
-Each cell occupies one of the six ordinary equipment slots and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (1 for the shipped battery). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).
+Each cell occupies one ordinary equipment slot and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (one, two or three charges in the default catalogue, [14.1](14.1-equipment-and-loot.md), #1585). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).
 
 ## Equipment and inventory
 
@@ -367,7 +367,7 @@ compatibility contract.
 
 The match finishes when every exit is spent, no active contestants remain, or the time limit expires. A started room with no connected players or spectators receives a 30-second reconnect grace, then ends and archives cleanly; abandoned playtests must not continue running bots and recording for the entire match. Active contestants left at time expiry become stranded. The exact numbers are tuning defaults and must stay named in code and docs when changed.
 
-**Match and hazard timing.** The wall has its own close tick (#1627). In default `content-19`, match limits follow map size and the wall closes 30 seconds before the limit.
+**Match and hazard timing.** The wall has its own close tick (#1627). Since `content-19`, default match limits follow map size and the wall closes 30 seconds before the limit.
 
 | Map size | Match limit | Wall fully closed at |
 | --- | --- | --- |
@@ -388,7 +388,7 @@ yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
 is the first, for readers that take one point (hunters' fallback start, static
 drawing). Each exit carries a discovery beacon. Core sites supply contestant starts,
-hunter starts, the charger and six distributed transit stations (52, 54).
+hunter starts, three chargers and six distributed transit stations (52, 54).
 Missing, extra or obstructed required starts/exits fail explicitly. The adapter
 also refuses absent charging or the wrong transit count; it supplies no corner
 fallbacks. Stations retain their owning region IDs.

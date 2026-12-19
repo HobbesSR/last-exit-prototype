@@ -2,11 +2,12 @@
 
 ## Settled and integrated
 
-- Inventory: six slots, finite ammunition, icons, move/swap/merge, drops, one cell per slot. Implemented defaults are in [14](14-match-rules.md); the former five-slot/unlimited-ammo version is superseded.
+- Inventory: four ordinary slots plus a tool slot, finite ammunition, icons, move/swap/merge, drops, one cell per slot ([14](14-match-rules.md#equipment-and-inventory), F-06).
 - Multi-floor direction: eventually playable ramps, roofs and overlapping floors, with discrete collision planes. This is accepted direction, not an open yes/no question. Collision-plane transitions and navigation-mesh design remain future engineering work.
 - Access points mean hunter fast travel. Transit stations, authored as core elements in the generation chain ([51.11](51.11-core-elements-and-playground.md)), are the current implementation.
 - Contestants can fight one another. Bots initiate close-range fights after opening grace, and immediately retaliate. Contestant starts come from the generation chain's core start sites ([14](14-match-rules.md#live-chain-maps)); the street maze spread them over four nearby blocks rather than one cluster.
 - Functional buildings have doors, roof concealment and guaranteed useful loot. Non-colliding depot silhouettes were removed. Automated browser checks open a door and walk inside.
+- The Rust edge supports WebTransport datagrams with a WebSocket fallback ([24.5](24.5-transport.md)).
 
 ## Deliberately deferred
 
@@ -26,16 +27,7 @@ current proof of concept:
 4. Richer projectile and hazard physics beyond the current engine. Rigid-body physics already uses four substeps inside each 20 Hz tick ([29.2](29.2-physics-state-networking.md)); lab-only height ballistics and its live-promotion questions remain in [17.3](17.3-product-gameplay.md), entry 12.
 5. Wedge-culling for server `lineClear` queries if profiling shows it matters; client visibility already uses the optimized sweep.
 6. Persistent gladiator unlocks, contestant perks, card/sticker packs, pre-game cards, cosmetics, and a fair monetization model.
-7. Unreliable transport. WebSocket runs over TCP, so one lost packet holds up every
-   frame behind it — head-of-line blocking the receive buffer can only paper over by
-   holding frames longer. WebRTC data channels (geckos.io, MIT) remove it, at the cost
-   of signalling, NAT traversal and a second transport to operate. Deferred until
-   measured, and the measurement now exists: `net.rttMs` reports what the server timed,
-   and the buffer's `starved` and `snaps` counters report how often a frame arrived too
-   late to draw. If starvation stays near zero on real connections, TCP is not the limit
-   and this buys nothing. Take the numbers from a real network rather than loopback,
-   where the stall rate is zero by construction.
-8. Destructible cover, command-center interactions, hunter-triggered hazards, richer camera/sensor stations, audio, authentication, public deployment, and retention policies. Trap variety and single-server matchmaking are implemented as tracked in [13](13-accepted-features.md); richer variants and public infrastructure remain separate work.
+7. Destructible cover, command-center interactions, hunter-triggered hazards, richer camera/sensor stations, audio, authentication, public deployment, and retention policies. Trap variety and single-server matchmaking are implemented as tracked in [13](13-accepted-features.md); richer variants and public infrastructure remain separate work.
 
 F-01 micro generation is active under the user's September 19 direction; see
 [20](20-micro-generation.md). Macro integration is the generation chain
