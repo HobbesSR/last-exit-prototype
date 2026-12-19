@@ -6,7 +6,7 @@ The development setup targets local and LAN play. Before hosting publicly, read 
 
 ## Complete Repository Tree
 
-See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust workspace](docs/27-rust-path.md#the-workspace), and [map generation](docs/50-map-generation.md).
+See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust workspace](docs/27.4-rust-workspace.md), and [map generation](docs/50-map-generation.md).
 
 ```text
 ├── rust/                         # Cargo workspace and pinned toolchain

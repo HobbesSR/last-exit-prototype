@@ -68,7 +68,7 @@ for lead ownership, model routing and the worker brief.
   [builder art reading guide](docs/20.9-builder-structure.md#choose-the-art-sheets).
   Read 11.2 and the relevant family sheets before drawing or judging a layout.
   Name the sheets in handoffs and reopen them on resume or after compaction.
-- Run Cargo from the [Rust workspace](docs/27-rust-path.md#the-workspace) in `rust/`.
+- Run Cargo from the [Rust workspace](docs/27.4-rust-workspace.md) in `rust/`.
 - Edit `AGENTS.md` for agent instructions. `CLAUDE.md` files only import it.
 
 ## Forgejo workflow
