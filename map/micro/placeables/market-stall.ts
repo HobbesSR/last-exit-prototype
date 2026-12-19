@@ -1,5 +1,5 @@
 import { ROOF_CELL_SIZE } from '../../../shared/map/element.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/decay.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { oriented } from './frame.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import type { Placeable } from './placeable.ts';

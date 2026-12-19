@@ -1,14 +1,12 @@
 import {
-  attestPortalConnectivity,
-  type Side, largestRectangle, draw, rng, createTieredBuildingAppearance,
-  type TieredAppearanceOptions, createAccessMask, createFillMask, createRegionMask,
-  boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
-  type BuildingObserver, expectPlaced, placedElements, type BuiltRegion, type RegionBrief,
-  type RegionElement, type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics,
-  createBuilderCanvas, executeDelegation, flattenDelegationResult, type ExecutionContext,
-  type ExecutionOptions, type ExecutionRegistry, builtRegion, areaLootCount, placeExplicitLoot,
-  classStyles,
+  attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask,
+  createRegionMask, boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
+  type BuildingObserver, expectPlaced, placedElements, type BuiltRegion, type RegionBrief, type RegionElement,
+  type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics, createBuilderCanvas,
+  executeDelegation, flattenDelegationResult, type ExecutionContext, type ExecutionOptions,
+  type ExecutionRegistry, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions, classStyles } from '../building/appearance.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { COMPOUND_RING } from '../placeables/compound-ring.ts';

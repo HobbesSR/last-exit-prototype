@@ -1,14 +1,12 @@
 import {
-  attestPortalConnectivity,
-  type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
-  portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints,
-  placedElements, type Placed, type BuildingObserver, type BuiltRegion, type RegionBrief,
-  type RegionElement, createTieredBuildingAppearance, type TieredAppearanceOptions, spareGround,
-  rankParcelFits, type ParcelFit, type PatchOffer, delegateYardCandidates, yardDiagnostics,
-  yardExtentBoxes, type YardDiagnostics, type BuilderCanvas, createBuilderCanvas, executeDelegation,
-  flattenDelegationResult, type ExecutionContext, type ExecutionOptions, type ExecutionRegistry,
-  builtRegion, placeExplicitLoot, classStyles,
+  attestPortalConnectivity, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
+  portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints, placedElements,
+  type Placed, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement, spareGround,
+  rankParcelFits, type ParcelFit, type PatchOffer, delegateYardCandidates, yardDiagnostics, yardExtentBoxes,
+  type YardDiagnostics, type BuilderCanvas, createBuilderCanvas, executeDelegation, flattenDelegationResult,
+  type ExecutionContext, type ExecutionOptions, type ExecutionRegistry, builtRegion, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions, classStyles } from '../building/appearance.ts';
 import { rect } from '../../../shared/shape.ts';
 import { HOUSE } from '../placeables/house.ts';
 import type { HouseDetails } from '../placeables/house.ts';

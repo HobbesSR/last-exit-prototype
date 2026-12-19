@@ -1,12 +1,12 @@
 import { rect } from '../../../shared/shape.ts';
 import {
-  attestPortalConnectivity,
-  type BuildingObserver, largestRectangle, unfilledRegion, fraction, liveCord, draw, createFillMask,
-  boxesAgainstHints, hintedCells, type SitingCanvas, expectPlaced, placedElements, type Placed,
-  type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, areaBarrelCount,
-  infillCrates as placeInfillCrates, placeExplosiveBarrels, portalEntranceBlocks, portalStands,
-  hunterBlockFits, floodHunterYard, classAppearance,
+  attestPortalConnectivity, type BuildingObserver, largestRectangle, unfilledRegion, fraction, liveCord, draw,
+  createFillMask, boxesAgainstHints, hintedCells, type SitingCanvas, expectPlaced, placedElements, type Placed,
+  type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, portalEntranceBlocks,
+  portalStands, hunterBlockFits, floodHunterYard,
 } from '../sdk.ts';
+import { classAppearance } from '../building/appearance.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
