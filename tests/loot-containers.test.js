@@ -72,7 +72,7 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
 const arena = containers => ({ width: 600, height: 400, playableArea: openArea(600, 400, 100), obstacles: [], gates: [], hazards: [],
   spawns: [{ x: 120, y: 200 }, { x: 500, y: 100 }], stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [],
   exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [], containers });
-const content = () => ({ ...structuredClone(contentById('content-7')), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
+const content = (id = 'content-7') => ({ ...structuredClone(contentById(id)), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
 const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, table: 'starter', labels: ['weapon'] });
 
 test('a contestant opens a container through the match: the frames record it and the roll lies on the ground', async t => {
@@ -109,7 +109,7 @@ test('a static rear marker opens once, projects by map index and rolls only comm
     interaction: { kind: 'trunk', side: 'W', table: 'common' } };
   const map = arena([container('other', 430, 320), ...trunkContainers([car])]);
   map.obstacles.push(car);
-  const selected = { ...content(), itemIds: [...SHIPPED_ITEM_IDS, 'bandage', ...AMMO_ITEM_IDS] };
+  const selected = content(CONTENT_ID);
   const s = await createGame(17, map, selected);
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
@@ -124,7 +124,7 @@ test('a static rear marker opens once, projects by map index and rolls only comm
   assert.deepEqual(playerView(s, frame, a.id).openedTrunks, [1]);
   const [drop] = stateOf(s).items;
   assert.equal(drop.tier, 0);
-  const pool = itemCatalogue(selected).filter(item => item.id === 'bandage' || item.kind === 'ammo');
+  const pool = itemCatalogue(selected).filter(item => item.tier === 0);
   const expected = pool[Math.floor(itemRoll(17, JSON.stringify([car.id, 'item'])) * pool.length)];
   assert.equal(drop.kind, expected.kind === 'cure' ? 'bandage' : expected.kind);
   if (expected.kind === 'ammo') assert.deepEqual([drop.family, drop.count], [expected.family, expected.count]);
@@ -324,11 +324,7 @@ test('content replaces a non-weapon definition\'s tier, and refuses one for a we
 
 test('content-21 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
   const canister = { id: 'ammo-1', x: 160, y: 200, kind: 'ammo-canister', table: 'starter', labels: ['ammo'] };
-  const s = await createGame(17, arena([canister]), {
-    ...structuredClone(contentById('content-21')),
-    roster: { contestants: ['A', 'B'], gladiators: [] },
-    discovery: false,
-  });
+  const s = await createGame(17, arena([canister]), content('content-21'));
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
   const [a] = s.players;
