@@ -1,9 +1,9 @@
 import {
-  attestPortalConnectivity,
-  type BuildingObserver, createTieredBuildingAppearance, type TieredAppearanceOptions, elementShapes,
-  validatePortalReach, areaBarrelCount, placeExplosiveBarrels, createBuilderCanvas, type BuiltRegion,
-  type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot, classAppearance,
+  attestPortalConnectivity, type BuildingObserver, elementShapes, validatePortalReach, createBuilderCanvas,
+  type BuiltRegion, type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions, classAppearance } from '../building/appearance.ts';
+import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';

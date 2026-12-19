@@ -1,14 +1,13 @@
 import { rect } from '../../../shared/shape.ts';
 import { PARK_TREE } from '../placeables/park-tree.ts';
 import {
-  attestPortalConnectivity,
-  expectPlaced, placedElements, unfilledRegion, fraction, perimeterWallsIfAsked, portalApproaches,
-  sitePiecesPerCell, draw, rng, createFillMask, boxesAgainstHints, latticeSlots,
+  attestPortalConnectivity, expectPlaced, placedElements, unfilledRegion, fraction, perimeterWallsIfAsked,
+  portalApproaches, sitePiecesPerCell, draw, rng, createFillMask, boxesAgainstHints, latticeSlots,
   createProspectiveParcels, type ProspectiveParcels, SCATTER_CORD_BUDGET, frontStarts, growFront,
-  portalSetback, portalStands, createTieredBuildingAppearance, type TieredAppearanceOptions,
-  type BuiltRegion, type Cell, type RegionBrief, type RegionElement, builtRegion, areaLootCount,
-  placeExplicitLoot,
+  portalSetback, portalStands, type BuiltRegion, type Cell, type RegionBrief, type RegionElement, builtRegion,
+  areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';

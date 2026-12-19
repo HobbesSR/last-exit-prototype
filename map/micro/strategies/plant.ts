@@ -1,15 +1,14 @@
 import { rect, transform } from '../../../shared/shape.ts';
 import { construct } from '../../../shared/shape-construction.ts';
 import {
-  attestPortalConnectivity,
-  type BuildingObserver, largestRectangle, expectPlaced, placedElements, unfilledRegion, fraction,
-  portalApproaches, ROUTED_PORTAL_LIMIT, draw, rng, createAccessMask, createFillMask,
+  attestPortalConnectivity, type BuildingObserver, largestRectangle, expectPlaced, placedElements,
+  unfilledRegion, fraction, portalApproaches, ROUTED_PORTAL_LIMIT, draw, rng, createAccessMask, createFillMask,
   createRegionMask, elementShapes, createBuilderCanvas, type BuilderCanvas, type CanvasAssembly,
-  type SitingCanvas, createProspectiveParcels, SCATTER_CORD_BUDGET, boundaryBoxFilter,
-  boxesAgainstHints, latticeSlots, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount,
-  placeExplicitLoot, areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels,
-  classAppearance,
+  type SitingCanvas, createProspectiveParcels, SCATTER_CORD_BUDGET, boundaryBoxFilter, boxesAgainstHints,
+  latticeSlots, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
+import { classAppearance } from '../building/appearance.ts';
+import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
 import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';

@@ -1,10 +1,10 @@
 import {
-  attestPortalConnectivity,
-  largestRectangle, connectedBays, expectPlaced, unfilledRegion, liveCord, portalApproaches, draw,
-  rng, createAccessMask, createFillMask, elementShapes, perimeterWalls,
-  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, areaLootCount, placeExplicitLoot, infillCrates as placeInfillCrates, classStyles,
+  attestPortalConnectivity, largestRectangle, connectedBays, expectPlaced, unfilledRegion, liveCord,
+  portalApproaches, draw, rng, createAccessMask, createFillMask, elementShapes, perimeterWalls,
+  type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions, classStyles } from '../building/appearance.ts';
+import { infillCrates as placeInfillCrates } from './infill.ts';
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
 import { construct } from '../../../shared/shape-construction.ts';

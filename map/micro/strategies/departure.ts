@@ -1,11 +1,10 @@
 import { circle } from '../../../shared/shape.ts';
 import { coverAround } from './cover.ts';
 import {
-  attestPortalConnectivity,
-  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands, standingClearance,
-  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, areaLootCount, placeExplicitLoot,
+  attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
+  standingClearance, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { DEPARTURE_EXIT_MARKS } from '../building/wear-geometry.ts';
 

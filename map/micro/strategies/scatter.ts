@@ -11,7 +11,7 @@ import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import { attestPortalConnectivity } from '../attestation.ts';
-import { commonGroundLoot } from '../common-ground.ts';
+import { commonGroundLoot, OPEN_GROUND_CELLS_PER_SITE } from '../common-ground.ts';
 import { builtRegion } from '../result.ts';
 
 /** A piece `sitePiecesPerCell` may try at a cell: its name for the label, and how to place it at the origin. */
@@ -45,7 +45,7 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
 
 /** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
 export function unfilledRegion(brief: RegionBrief): BuiltRegion {
-  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], [])));
+  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE })));
 }
 
 /*

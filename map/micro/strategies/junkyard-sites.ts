@@ -2,10 +2,10 @@ import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { JUNKYARD_OFFICE_MARKS } from '../building/wear-geometry.ts';
 import {
-  capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements,
-  rng, hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
-  classAppearance,
+  capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements, rng,
+  hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
 } from '../sdk.ts';
+import { classAppearance } from '../building/appearance.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { SCRAP_CRANE } from '../placeables/scrap-crane.ts';
 

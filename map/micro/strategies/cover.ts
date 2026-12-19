@@ -1,10 +1,10 @@
 import {
   attestPortalConnectivity,
-  connectedComponents, elementShapes, findRegionRoute, shapesOverlap, rng, boundaryBoxFilter,
-  boxesAgainstHints, hintedCells, ROUTED_PORTAL_LIMIT, liveCord, portalApproaches,
+  connectedComponents, elementShapes, shapesOverlap, rng, boundaryBoxFilter,
+  boxesAgainstHints, hintedCells, ROUTED_PORTAL_LIMIT, liveCord,
   withPerimeterWalls, expectPlaced, placedElements, type BuiltRegion, type RegionBrief,
-  type RegionElement, type ExecutionBuilder, commitEach, createBuilderCanvas, mergeAssemblies,
-  type BuilderCanvas, type SitingCanvas, builtRegion, commonGroundLoot,
+  type RegionElement, type ExecutionBuilder, createBuilderCanvas,
+  type SitingCanvas, builtRegion, commonGroundLoot, keepSitesClear, guardNear, type ClearSite, type NearCover,
 } from '../sdk.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import { circle, rect } from '../../../shared/shape.ts';
@@ -117,8 +117,18 @@ function densityOf(brief: RegionBrief): number {
 export function buildCover(brief: RegionBrief): BuiltRegion {
   const pockets = ambientCover(brief);
   const result = withPerimeterWalls(brief, pockets, 'Cover');
-  const loot = commonGroundLoot(brief, result.elements, pockets.elements);
+  const loot = pocketLoot(brief, result.elements, pockets.elements);
   return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } });
+}
+
+/** Common supplies anchored on the pockets: twice open ground's spread, and none without a pocket. */
+const POCKET_CELLS_PER_SITE = 170;
+function pocketLoot(brief: RegionBrief, elements: readonly RegionElement[], pockets: readonly RegionElement[]) {
+  const shapes = pockets.flatMap(element => elementShapes(element));
+  if (!shapes.length) return [];
+  const reach = 2 * brief.cellSize;
+  return commonGroundLoot(brief, elements, { cellsPerSite: POCKET_CELLS_PER_SITE,
+    accepts: p => shapes.some(shape => shapesOverlap(circle(p.x, p.y, reach), shape)) });
 }
 
 /** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */
@@ -222,31 +232,6 @@ export function sitedCover(brief: RegionBrief): { region: BuiltRegion } {
   return { region: builtRegion(brief, elements, []) };
 }
 
-/**
- * The canvas a post-filter commits on: portal approaches stay clear, as `sitedCover`'s did. Taking
- * pieces away from cover the cord accepted can't break its cord, so this one has none.
- */
-function approachCanvas(brief: RegionBrief): BuilderCanvas {
-  return createBuilderCanvas(brief, brief.portals.length <= ROUTED_PORTAL_LIMIT ? portalApproaches(brief, 'Cover') : []);
-}
-
-/** Commits each piece as its own assembly, as `buildCover` did. Siting has accepted them, so a refusal is an invariant failure. */
-function commitPieces(brief: RegionBrief, canvas: BuilderCanvas, elements: readonly RegionElement[]) {
-  for (const element of elements) if (!canvas.commit({ elements: [element] }))
-    throw new Error(`Region ${brief.id}: the canvas refused cover piece ${element.label}, which cover's siting accepted.`);
-}
-
-/**
- * A sited point that cover and loot leave clear for `radius` around it. A body of radius
- * `reach`, by default `radius`, must still be able to walk to it.
- */
-export interface ClearSite { x: number; y: number; radius: number; reach?: number }
-
-/** The room each site keeps clear, as shapes for loot placement to avoid (`placeExplicitLoot`'s `avoid`). */
-export function standingRoom(sites: readonly ClearSite[]): Shape[] {
-  return sites.map(site => circle(site.x, site.y, site.radius));
-}
-
 export interface CoverFacilityOptions {
   pieceAppearance?: ((piece: RegionElement, index: number) => ObstacleAppearance | undefined) | undefined;
   firstElementAppearance?: ((piece: RegionElement) => ElementAppearance | undefined) | undefined;
@@ -257,24 +242,14 @@ export interface CoverFacilityOptions {
 }
 
 /**
- * Lattice pieces, less any that would claim a site's standing room. A piece
- * that would cut a site's route from `root` is dropped too, so a core element region keeps
- * its sites reachable from its first portal. Dropping cover can't break a portal route.
+ * `sitedCover`'s lattice pieces around a builder's sites (`keepSitesClear`), dressed with the
+ * facility's appearances.
  */
 export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], root?: { x: number; y: number },
   facility?: CoverFacilityOptions): Pick<BuiltRegion, 'elements'> {
-  const discs = [...sites.map(site => circle(site.x, site.y, site.radius)), ...facility?.keepClear ?? []];
   const { region: cover } = sitedCover(brief);
-  const canvas = approachCanvas(brief), blockers: Shape[] = [];
-  for (const element of cover.elements) {
-    const shapes = elementShapes(element);
-    if (shapes.some(shape => discs.some(disc => shapesOverlap(shape, disc)))) continue;
-    const next = [...blockers, ...shapes];
-    if (root && sites.some(site => !findRegionRoute(canvas.access, next, root, site, site.reach ?? site.radius))) continue;
-    commitPieces(brief, canvas, [element]);
-    blockers.push(...shapes);
-  }
-  const elements = [...canvas.elements].map((element, index) => {
+  const kept = keepSitesClear(brief, cover.elements, sites, { root, keepClear: facility?.keepClear ?? [], type: 'Cover' });
+  const elements = kept.map((element, index) => {
     const obsApp = facility?.pieceAppearance?.(element, index);
     const elemApp = index === 0 ? facility?.firstElementAppearance?.(element) : undefined;
     if (!obsApp && !elemApp) return element;
@@ -290,65 +265,19 @@ export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], roo
   return { elements };
 }
 
-/**
- * Makes sure some cover stands within `within` of `site`'s clear disc: if none of `elements`
- * does, one industrial crate is added there, if the region has room. Like `buildCover`'s clusters,
- * it keeps `AISLE` clear cells from every other piece and leaves portal approaches clear. It never cuts `site`'s route from `root`,
- * and up to `ROUTED_PORTAL_LIMIT` portals it stands only where a live cord still joins every portal stand (20.10, #787).
- * The pick among places that qualify is seeded.
- *
- * It only adds: if a fresh cord now refuses any of the given cover (the search's own
- * non-monotonicity), the cover is returned unchanged and `guardsSkipped` counts it, which
- * callers put in the manifest so a sweep shows it (#787).
- */
-export type NearCover = Pick<BuiltRegion, 'elements'> & { readonly guardsSkipped?: number };
+/** Guards `site` with one industrial crate (`guardNear`) when no cover stands within `within` of it. */
 export function coverNear(brief: RegionBrief, cover: NearCover, site: ClearSite, within: number,
   root?: { x: number; y: number }, facility?: Pick<CoverFacilityOptions, 'guardAppearance' | 'guardElementAppearance'>): NearCover {
-  const size = brief.cellSize, disc = circle(site.x, site.y, site.radius), near = circle(site.x, site.y, site.radius + within);
-  const blockers = cover.elements.flatMap(element => elementShapes(element));
-  if (blockers.some(shape => shapesOverlap(shape, near))) return cover;
-
-  const boundary = boundaryBoxFilter(brief, AISLE), routed = brief.portals.length <= ROUTED_PORTAL_LIMIT;
-  let canvas: SitingCanvas;
-  if (routed) {
-    // The cover already stood on a cord, so it commits as one. This only adds a guard: if the
-    // search now refuses any of the cover (its own non-monotonicity), the cover is returned as given.
-    const coordinator = liveCord(brief, 'Cover'), pieces = cover.elements.map(element => ({ elements: [element] }));
-    if (pieces.length && !coordinator.commit(mergeAssemblies(pieces)) && !commitEach(coordinator, pieces).every(Boolean))
-      return { ...cover, guardsSkipped: (cover.guardsSkipped ?? 0) + 1 };
-    canvas = coordinator;
-  } else {
-    const builder = createBuilderCanvas(brief);
-    commitPieces(brief, builder, cover.elements);
-    canvas = builder;
-  }
-  const fill = canvas.fill.cells;
-  const clear = (x: number, y: number, w: number, h: number) => {
-    const box = rect(x * size, y * size, w * size, h * size);
-    return (routed || boundary.fits({ x, y, w, h })) && canvas.fits(box) && canvas.spaced(box, AISLE * size);
-  };
-  const places: RegionElement[] = [];
-  for (const cell of [...fill].sort(compareCells)) for (const turned of [false, true]) {
-    const guard = expectPlaced(COVER_PIECE.build({
+  const size = brief.cellSize, dressing = facility?.guardElementAppearance;
+  return guardNear(brief, cover, site, within, root, {
+    type: 'Cover', label: 'cover-guard',
+    guard: turned => expectPlaced(COVER_PIECE.build({
       piece: 'container', turned, length: 1, offset: 0.5,
       appearance: facility?.guardAppearance ?? COVER_CONTAINER_APPEARANCE,
-    }, size)), { w, h } = guard.demand.body;
-    if (!clear(cell.x, cell.y, w, h)) continue;
-    const [element] = placedElements(guard, 'cover-guard', cell.x, cell.y, size) as [RegionElement];
-    const elemApp = facility?.guardElementAppearance?.(element);
-    const styled = elemApp ? { ...element, template: { ...element.template, appearance: { ...element.template.appearance, ...elemApp } } } : element;
-    const shapes = elementShapes(styled);
-    if (shapes.some(shape => shapesOverlap(shape, near)) && !shapes.some(shape => shapesOverlap(shape, disc))) places.push(styled);
-  }
-  for (const element of rng(brief.seed, `${brief.id}:cover-near`).shuffle(places)) {
-    const shapes = elementShapes(element);
-    if (root && !findRegionRoute(canvas.access, [...blockers, ...shapes], root, site, site.reach ?? site.radius)) continue;
-    // On the cord a refusal means the guard would leave a portal without a cord; it is passed over.
-    if (!canvas.commit({ elements: [element] })) {
-      if (routed) continue;
-      throw new Error(`Region ${brief.id}: the canvas refused cover's guard, which its siting accepted.`);
-    }
-    return { ...cover, elements: [...cover.elements, element] };
-  }
-  return cover;
+    }, size)),
+    dress: dressing && (element => {
+      const elemApp = dressing(element);
+      return elemApp ? { ...element, template: { ...element.template, appearance: { ...element.template.appearance, ...elemApp } } } : element;
+    }),
+  });
 }

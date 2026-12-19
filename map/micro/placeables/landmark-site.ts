@@ -8,7 +8,7 @@ import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Cell } from '../../kernel/cell.ts';
 import type { Placeable, PlacedElement } from './placeable.ts';
 import { LANDMARK_MARKS } from '../building/wear-geometry.ts';
-import { classAppearance } from '../building/styles.ts';
+import { classAppearance } from '../building/appearance.ts';
 
 /*
  * `landmark-site`: a block-scale landmark built as a building design, allocated and realized

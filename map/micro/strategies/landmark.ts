@@ -1,10 +1,9 @@
 import { rect } from '../../../shared/shape.ts';
 import {
-  attestPortalConnectivity,
-  createFillMask, placedElements, type Placed, draw, rng, builtRegion, areaLootCount,
-  placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord,
-  unfilledRegion, classAppearance,
+  attestPortalConnectivity, createFillMask, placedElements, type Placed, draw, rng, builtRegion, areaLootCount,
+  placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord, unfilledRegion,
 } from '../sdk.ts';
+import { classAppearance } from '../building/appearance.ts';
 import { LANDMARK_MARKS } from '../building/wear-geometry.ts';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../placeables/landmark-site.ts';
 import type { LandmarkDetails, LandmarkKind } from '../placeables/landmark-site.ts';

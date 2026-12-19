@@ -1,8 +1,8 @@
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import {
-  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  unfilledRegion,
+  type BuiltRegion, type RegionBrief, unfilledRegion,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { OPEN_PARCEL_MARKS } from '../building/wear-geometry.ts';
 
 export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {

@@ -1,10 +1,9 @@
-import { coverAround, coverNear, standingRoom, type NearCover } from './cover.ts';
+import { coverAround, coverNear } from './cover.ts';
 import {
-  attestPortalConnectivity,
-  createRegionMask, microMetrics, spreadPoints, portalStands,
-  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, areaLootCount, placeExplicitLoot,
+  attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
+  type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, standingRoom, type NearCover,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { CHARGING_RIG_MARKS } from '../building/wear-geometry.ts';
 

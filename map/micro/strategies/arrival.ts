@@ -1,10 +1,10 @@
 import { coverAround } from './cover.ts';
 import {
-  attestPortalConnectivity,
-  createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands, standingClearance,
-  createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
-  builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount, starterToolRoom,
+  attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
+  standingClearance, type BuiltRegion, type RegionBrief, builtRegion, placeExplicitLoot, siteStarterTools,
+  starterToolCount, starterToolRoom,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { ARRIVAL_PLAZA_MARKS } from '../building/wear-geometry.ts';
 

@@ -1,12 +1,12 @@
 import { compareCells } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity,
-  lowPile, pileHull, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches, draw, rng,
-  createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
-  mergeAssemblies, type CanvasAssembly, createTieredBuildingAppearance, type TieredAppearanceOptions,
-  type BuiltRegion, type RegionBrief, type RegionElement, type RegionMask, builtRegion,
-  areaLootCount, createLootField, infillCrates as placeInfillCrates,
+  attestPortalConnectivity, lowPile, pileHull, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
+  draw, rng, createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
+  mergeAssemblies, type CanvasAssembly, type BuiltRegion, type RegionBrief, type RegionElement,
+  type RegionMask, builtRegion, areaLootCount, createLootField,
 } from '../sdk.ts';
+import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
+import { infillCrates as placeInfillCrates } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
 import { HOUSE, type HouseParams } from '../placeables/house.ts';
 import { disjoint } from '../../../shared/shape-construction.ts';
