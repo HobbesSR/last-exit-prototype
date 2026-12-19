@@ -12,7 +12,7 @@ import type { Shape } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { HALL_BUILDING_PRESETS } from '../building/presets.ts';
+import { HALL_BUILDING_MARKS } from '../building/wear-geometry.ts';
 
 export const HALL_PILLAR_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
@@ -22,7 +22,8 @@ export const HALL_PILLAR_APPEARANCE: ObstacleAppearance = Object.freeze<Obstacle
 
 export function createHallAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: HALL_BUILDING_PRESETS,
+    buildingClass: 'hall',
+    marks: HALL_BUILDING_MARKS,
     thresholds: [0.35, 0.7],
     tierChannel: 'hall-tier',
     weatheredFloorStainChance: 0.5,
@@ -167,25 +168,11 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
   });
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
-  const lootRules = brief.parameters?.lootRules === true;
-  const loot = placeExplicitLoot(brief, elements, lootRules
-    ? [
-        // #1826 / #1831 interim hall trim: reduced, low-tier consumables and ammo only (no weapons, tools or batteries).
-        { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 420, 1, 2) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-      ]
-    : [
-        ...(roofed
-          ? [
-              { id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove', 'cover'] as const, count: 1 },
-              ...(brief.cells.length >= 600
-                ? [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 600, 1, 2) }]
-                : []),
-            ]
-          : [{ id: 'case', table: 'general' as const, labels: ['weapon'], container: 'gun-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, count: areaLootCount(brief.cells.length, 450, 1, 3) }]),
-        { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 6) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-      ]);
+  const loot = placeExplicitLoot(brief, elements, [
+    // #1826 / #1831 interim hall trim: reduced, low-tier consumables and ammo only (no weapons, tools or batteries).
+    { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 420, 1, 2) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+  ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { pillars: keptPillars.length, hintWalls: hintWalls.length,
       ...(hall.some(e => e.label !== 'hall') ? { wings: hall.filter(e => e.label !== 'hall').length } : {}),

@@ -1,18 +1,17 @@
-// Captures for the shared building styles experiment (#2013 stage 2, 56 "Shared building styles").
-// For each seed, generate the live map with `buildingStyles` off and on (geometry is identical),
+// Captures for the shared building styles (#2013, 56 "Shared building styles").
+// For each seed, generate the live map with default and custom class lists (geometry is identical),
 // frame one building of every style the styled map uses, and render both through the production
-// scene. Each seed gets a sheet with the default paints on the left and the styles on the right.
+// scene. Each seed gets a sheet with the default styles on the left and the overrides on the right.
 // Usage: node tools/building-style-capture.mjs [--seeds 1,42] [--zoom 1.12] [--styles 'storefront: violet-brick']
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { generateLiveMap } from '../map/live.ts';
-import { BUILDING_STYLES } from '../shared/building-styles.ts';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const seeds = arg('--seeds', '1,42').split(',').map(Number);
 const zoom = Number(arg('--zoom', '1.12'));
-const styles = arg('--styles', true);
+const styles = arg('--styles', 'storefront:violet-brick;hall:slate-works;compound:cream-concrete');
 if (!Number.isFinite(zoom) || zoom <= 0) throw new Error('--zoom must be a positive number');
 const folder = 'test-results/issue-2013';
 await mkdir(folder, { recursive: true });
@@ -20,17 +19,16 @@ const viewport = { width: 1920, height: 1080 };
 const clip = { x: 560, y: 290, width: 800, height: 500 };
 
 /**
- * One camera per style. The styles began as the presets' paints, so many buildings look the same
- * either way; each row prefers the first roof whose preset paint differs from its style's.
+ * One camera per style. Prefer a roof whose class override changes its style.
  */
 function cameras(map, presets) {
   const byId = new Map((map.buildings ?? []).map(b => [b.id, b]));
-  const presetById = new Map((presets.roofs ?? []).map(r => [r.id, r]));
+  const defaults = new Map([...(presets.buildings ?? []), ...(presets.roofs ?? [])].map(part => [part.id, part.appearance?.style]));
   const seen = new Map();
   for (const roof of map.roofs ?? []) {
     const style = ((roof.buildingId && byId.get(roof.buildingId)?.appearance) || roof.appearance)?.style;
     if (!style || seen.get(style)?.changed) continue;
-    const changed = presetById.get(roof.id)?.appearance?.roofPaint !== BUILDING_STYLES[style].roofPaint;
+    const changed = (defaults.get(roof.buildingId) ?? defaults.get(roof.id)) !== style;
     if (seen.has(style) && !changed) continue;
     seen.set(style, {
       style, roof: roof.id, changed,
@@ -55,8 +53,8 @@ try {
       <script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>`,
   }));
   for (const seed of seeds) {
-    const maps = { paints: generateLiveMap(seed), styles: generateLiveMap(seed, undefined, undefined, false, false, styles) };
-    const shots = cameras(maps.styles, maps.paints);
+    const maps = { defaults: generateLiveMap(seed), styles: generateLiveMap(seed, undefined, undefined, styles) };
+    const shots = cameras(maps.styles, maps.defaults);
     counts.seeds[seed] = shots;
     const files = [];
     for (const [variant, map] of Object.entries(maps)) {
@@ -100,7 +98,7 @@ try {
         files.push(file);
       }
     }
-    // One sheet per seed: a row per style, the presets' paints left and the style right.
+    // One sheet per seed: a row per style, the default styles left and the style right.
     const { readFile } = await import('node:fs/promises');
     const frames = await Promise.all(files.map(async file => 'data:image/png;base64,' + (await readFile(file)).toString('base64')));
     const sheet = await page.evaluate(async ({ frames, shots, clip, seed, zoom }) => {
@@ -115,8 +113,8 @@ try {
       ctx.fillStyle = '#f3e9cd';
       for (const [i, shot] of shots.entries()) {
         const top = i * (clip.height + head);
-        ctx.fillText(`seed ${seed} · ${zoom}x · ${shot.roof} · presets' paints`, 18, top + 29);
-        ctx.fillText(`style ${shot.style}${shot.changed ? '' : ' (same paint as its preset)'}`, clip.width + gap + 18, top + 29);
+        ctx.fillText(`seed ${seed} · ${zoom}x · ${shot.roof} · default styles`, 18, top + 29);
+        ctx.fillText(`style ${shot.style}${shot.changed ? '' : ' (same as default)'}`, clip.width + gap + 18, top + 29);
         for (const [column, index] of [[0, i], [1, rows + i]]) {
           const image = new Image();
           image.src = frames[index];

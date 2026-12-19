@@ -5,6 +5,7 @@ import { GAME_ENGINES } from '../../map/engines.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { builtMapCollision } from '../../map/micro/adapter.ts';
 import { measureRoutes } from '../../map/tools/routes.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { canOccupy } from '../../shared/movement.ts';
 
 /** The Map Lab's contestant and hunter routes through a built map (53.1.1, "Routes"; #204). */
@@ -44,6 +45,11 @@ test("a built map's collision is bounded by its regions' cells, as a live match'
   const map = built('exit-1', {}), collision = builtMapCollision(map);
   assert.ok(collision.playableArea);
   // Sites at the map's straight left edge, which a diamond bound would put outside the map.
+  const { contestant, gladiator } = defaultActorSizes();
+  const radii = {
+    spawn: contestant.hurt, 'hunter-spawn': gladiator.hurt, exit: Math.max(contestant.hurt, gladiator.hurt),
+    charger: 24, warp: 25, 'starter-tool': contestant.hurt,
+  };
   for (const site of map.regions.flatMap((region) => region.coreElements))
-    assert.ok(canOccupy(collision, site.x, site.y, 23), `${site.kind} at ${site.x},${site.y}`);
+    assert.ok(canOccupy(collision, site.x, site.y, radii[site.kind]), `${site.kind} at ${site.x},${site.y}`);
 });

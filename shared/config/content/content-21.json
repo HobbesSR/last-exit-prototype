@@ -1,0 +1,12 @@
+{
+  "id": "content-21",
+  "extends": "content-20",
+  "itemTiers": {
+    "medkit": 1,
+    "cell": 1,
+    "bandage": 0,
+    "ammo-pistol": 0,
+    "ammo-automatic": 0,
+    "ammo-shotgun": 0
+  }
+}

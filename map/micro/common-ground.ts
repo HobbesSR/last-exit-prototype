@@ -15,7 +15,7 @@ export function commonGroundLoot(brief: RegionBrief, elements: readonly RegionEl
   if (!count) return [];
   const size = brief.cellSize;
   return placeExplicitLoot(brief, elements, [{
-    id: 'common', table: 'starter', labels: ['common'], spots: ['cover'], count,
+    id: 'common', table: 'common', labels: ['common'], spots: ['cover'], count,
     minSeparation: 6 * size, minPortalDistance: 2,
     accepts: p => fill.has(Math.floor(p.x / size), Math.floor(p.y / size))
       && (!cover || shapes.some(shape => shapesOverlap(circle(p.x, p.y, 2 * size), shape))),

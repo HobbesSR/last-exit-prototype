@@ -4,24 +4,21 @@ import { shapeOf, rect } from '../shared/shape.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { placeElement } from '../shared/map/element.ts';
 import {
-  MARKET_STALL_PRESETS,
-  COMPOUND_RESIDENTIAL_PRESETS,
+  MARKET_STALL_MARKS,
+  COMPOUND_RESIDENTIAL_MARKS,
   PLANT_SHED_APPEARANCE,
-  PARK_PAVILION_PRESETS,
-  CHECKPOINT_POST_PRESETS,
-  RUINS_BUILDING_PRESETS,
-  OPEN_PARCEL_PRESETS,
-  HALL_BUILDING_PRESETS,
-  ARRIVAL_PLAZA_PRESETS,
-  DEPARTURE_EXIT_PRESETS,
-  CHARGING_RIG_PRESETS,
-  TRANSIT_STATION_PRESETS,
+  PARK_PAVILION_MARKS,
+  CHECKPOINT_POST_MARKS,
+  RUINS_BUILDING_MARKS,
+  OPEN_PARCEL_MARKS,
+  HALL_BUILDING_MARKS,
+  ARRIVAL_PLAZA_MARKS,
+  DEPARTURE_EXIT_MARKS,
+  CHARGING_RIG_MARKS,
+  TRANSIT_STATION_MARKS,
   DEPOT_WAREHOUSE_APPEARANCE,
-  RETAIL_STOREFRONT_PRESETS,
-  RETAIL_STOREFRONT_INTACT,
-  RETAIL_STOREFRONT_WEATHERED,
-  RETAIL_STOREFRONT_DAMAGED,
-} from '../map/micro/building/presets.ts';
+  RETAIL_STOREFRONT_MARKS,
+} from '../map/micro/building/wear-geometry.ts';
 import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
 import { HOUSE } from '../map/micro/placeables/house.ts';
 import { buildBlock } from '../map/micro/strategies/block.ts';
@@ -92,7 +89,7 @@ test('minimal optional appearance descriptor holds only the 7 step-2 fields', ()
   for (const k of Object.keys(DEPOT_WAREHOUSE_APPEARANCE)) {
     assert.ok(allowedBuildingKeys.has(k), `warehouse appearance field ${k} is allowed`);
   }
-  for (const preset of RETAIL_STOREFRONT_PRESETS) {
+  for (const preset of RETAIL_STOREFRONT_MARKS) {
     for (const k of Object.keys(preset)) {
       assert.ok(allowedBuildingKeys.has(k), `storefront appearance field ${k} is allowed`);
     }
@@ -221,11 +218,8 @@ test('existing depot region strategy adopts DEPOT_WAREHOUSE_APPEARANCE on all pl
   assert.ok(warehouseElements.length > 0, 'depot produces warehouses');
 
   for (const elem of warehouseElements) {
-    assert.deepEqual(
-      elem.template.appearance?.building,
-      DEPOT_WAREHOUSE_APPEARANCE,
-      `${elem.label} template carries DEPOT_WAREHOUSE_APPEARANCE`
-    );
+    assert.ok(elem.template.appearance?.building?.style, `${elem.label} names a style`);
+    assert.deepEqual(elem.template.appearance.building.neglect, DEPOT_WAREHOUSE_APPEARANCE.neglect);
   }
 
   // Stamp into a context and check the resulting map
@@ -236,7 +230,7 @@ test('existing depot region strategy adopts DEPOT_WAREHOUSE_APPEARANCE on all pl
 
   assert.equal(ctx.map.buildings.length, warehouseElements.length);
   for (const b of ctx.map.buildings) {
-    assert.deepEqual(b.appearance, DEPOT_WAREHOUSE_APPEARANCE, 'stamped warehouse building has appearance');
+    assert.ok(b.appearance.style, 'stamped warehouse building names a style');
     const resolved = resolveBuildingAppearance(b, ctx.map.appearance, { palette: 'signature', wear: true });
     assert.ok(resolved.floorMarks.length > 0, 'weathered marks resolve on warehouse');
     assert.ok(resolved.roofMarks.length > 0, 'commercial roof sign resolves on warehouse');
@@ -280,16 +274,16 @@ test('HOUSE placeable attaches appearance when provided and leaves undefined whe
   assert.equal(unstyledOne.elements[0].template.appearance, undefined);
 
   // 2. One-space house with storefront intact appearance
-  const styledOne = HOUSE.build({ w: 4, h: 4, door: 'S', spaces: 1, seed: 0, appearance: RETAIL_STOREFRONT_INTACT }, cellSize);
-  assert.deepEqual(styledOne.elements[0].template.appearance, { building: RETAIL_STOREFRONT_INTACT });
+  const styledOne = HOUSE.build({ w: 4, h: 4, door: 'S', spaces: 1, seed: 0, appearance: RETAIL_STOREFRONT_MARKS[0] }, cellSize);
+  assert.deepEqual(styledOne.elements[0].template.appearance, { building: RETAIL_STOREFRONT_MARKS[0] });
 
   // 3. Multi-space house without appearance
   const unstyledMulti = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 5 }, cellSize);
   assert.equal(unstyledMulti.elements[0].template.appearance, undefined);
 
   // 4. Multi-space house with storefront weathered appearance
-  const styledMulti = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 5, appearance: RETAIL_STOREFRONT_WEATHERED }, cellSize);
-  assert.deepEqual(styledMulti.elements[0].template.appearance, { building: RETAIL_STOREFRONT_WEATHERED });
+  const styledMulti = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 5, appearance: RETAIL_STOREFRONT_MARKS[1] }, cellSize);
+  assert.deepEqual(styledMulti.elements[0].template.appearance, { building: RETAIL_STOREFRONT_MARKS[1] });
 });
 
 test('existing hut region strategy adopts commercial retail storefront appearance presets across decay tiers', () => {
@@ -377,14 +371,14 @@ test('existing hut region strategy adopts commercial retail storefront appearanc
     const resolved = resolveBuildingAppearance(b, {}, { palette: 'signature', wear: true });
     assert.ok(resolved.floorFill > 0);
     assert.ok(resolved.roofFill > 0);
-    assert.ok(resolved.roofMarks.length > 0, 'stamped hut resolves roofMarks (sign backing / sign / stripe)');
+    assert.ok(b.appearance.style, 'stamped hut names a style');
   }
 });
 
 test('stamping styled HOUSE consumes zero simulation RNG, allocates identical IDs, and preserves shapes', () => {
   const cellSize = 40;
   const unstyled = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 17 }, cellSize);
-  const styled = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 17, appearance: RETAIL_STOREFRONT_DAMAGED }, cellSize);
+  const styled = HOUSE.build({ w: 6, h: 4, door: 'N', spaces: 2, seed: 17, appearance: RETAIL_STOREFRONT_MARKS[2] }, cellSize);
 
   const ctxFresh = createGenerationContext(54321);
   const baselineFirstRng = ctxFresh.random();
@@ -537,20 +531,20 @@ test('omitted and unknown appearance values use documented neutral fallbacks', (
 
 test('market stalls render fabric awnings across decay tiers', () => {
   const allowedKeys = new Set(['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim', 'roofSign', 'neglect']);
-  for (const preset of MARKET_STALL_PRESETS) {
+  for (const preset of MARKET_STALL_MARKS) {
     for (const k of Object.keys(preset)) {
       assert.ok(allowedKeys.has(k), `market stall appearance field ${k} is allowed`);
     }
   }
 
   const ctx = createGenerationContext(24680);
-  for (const [index, appearance] of MARKET_STALL_PRESETS.entries()) {
+  for (const [index, appearance] of MARKET_STALL_MARKS.entries()) {
     const stall = MARKET_STALL.build({ length: 4, alongX: true, flipped: false, roofed: true, appearance }, 48);
     for (const elem of stall.elements) {
       placeElement(ctx, elem.template, index * 240, 0, { nodeId: 'market-node' });
     }
   }
-  assert.equal(ctx.map.roofs.length, MARKET_STALL_PRESETS.length);
+  assert.equal(ctx.map.roofs.length, MARKET_STALL_MARKS.length);
   assert.ok(ctx.map.roofs.every(roof => roof.appearance));
   for (const roof of ctx.map.roofs) {
     const resolved = resolveBuildingAppearance({ id: roof.id, ...roof.bounds, appearance: roof.appearance }, ctx.map.appearance, { palette: 'signature' });
@@ -560,7 +554,7 @@ test('market stalls render fabric awnings across decay tiers', () => {
 
 test('compound region strategy adopts residential/office block appearance and courtyard paving', () => {
   const allowedKeys = new Set(['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim', 'roofSign', 'neglect']);
-  for (const preset of COMPOUND_RESIDENTIAL_PRESETS) {
+  for (const preset of COMPOUND_RESIDENTIAL_MARKS) {
     for (const k of Object.keys(preset)) {
       assert.ok(allowedKeys.has(k), `compound appearance field ${k} is allowed`);
     }
@@ -598,13 +592,13 @@ test('compound region strategy adopts residential/office block appearance and co
 
   // Direct helper test with explicit roll:
   const explicitDamaged = createCompoundAppearance({ seed: 42, roll: 0.85, w: 160, h: 120 });
-  assert.equal(explicitDamaged.roofPaint, 'dirtyCream', 'explicit roll >= 0.7 selects damaged preset');
+  assert.equal(explicitDamaged.wear, 'damaged', 'explicit roll >= 0.7 selects damaged wear');
   assert.ok(explicitDamaged.neglect?.scorchMark, 'explicit roll >= 0.7 generates scorch mark');
   assert.ok(explicitDamaged.neglect.scorchMark.dx >= 0 && explicitDamaged.neglect.scorchMark.dx <= 160, 'scorch mark dx bounded by w');
   assert.ok(explicitDamaged.neglect.scorchMark.dy >= 0 && explicitDamaged.neglect.scorchMark.dy <= 120, 'scorch mark dy bounded by h');
 
   const explicitIntact = createCompoundAppearance({ seed: 42, roll: 0.1, w: 160, h: 120 });
-  assert.equal(explicitIntact.roofPaint, 'fadedViolet', 'explicit roll < 0.35 selects intact preset');
+  assert.equal(explicitIntact.wear, undefined, 'explicit roll < 0.35 selects intact wear');
   assert.equal(explicitIntact.neglect?.scorchMark, undefined, 'intact tier has no scorch mark');
 });
 
@@ -684,15 +678,15 @@ test('remaining region catalogue strategies adopt architectural appearance kits 
     'neglect',
   ]);
   for (const preset of [
-    ...PARK_PAVILION_PRESETS,
-    ...CHECKPOINT_POST_PRESETS,
-    ...RUINS_BUILDING_PRESETS,
-    ...OPEN_PARCEL_PRESETS,
-    ...HALL_BUILDING_PRESETS,
-    ...ARRIVAL_PLAZA_PRESETS,
-    ...DEPARTURE_EXIT_PRESETS,
-    ...CHARGING_RIG_PRESETS,
-    ...TRANSIT_STATION_PRESETS,
+    ...PARK_PAVILION_MARKS,
+    ...CHECKPOINT_POST_MARKS,
+    ...RUINS_BUILDING_MARKS,
+    ...OPEN_PARCEL_MARKS,
+    ...HALL_BUILDING_MARKS,
+    ...ARRIVAL_PLAZA_MARKS,
+    ...DEPARTURE_EXIT_MARKS,
+    ...CHARGING_RIG_MARKS,
+    ...TRANSIT_STATION_MARKS,
   ]) {
     for (const k of Object.keys(preset)) {
       assert.ok(allowedBuildingKeys.has(k), `preset field ${k} is allowed`);
@@ -757,7 +751,7 @@ test('remaining region catalogue strategies adopt architectural appearance kits 
   const openRegion = buildOpen(openBrief);
   assert.deepEqual(openRegion.elements, [], 'buildOpen preserves empty elements contract');
   const openApp = createOpenParcelAppearance({ seed: openBrief.seed, w: 640, h: 640 });
-  assert.ok(openApp.floorMaterial, 'createOpenParcelAppearance returns tiered BuildingAppearance');
+  assert.ok(openApp.style, 'createOpenParcelAppearance returns a styled BuildingAppearance');
 
   const hallBrief = chainBrief({ type: 'hall', cells: cellsOf(24, 24), seed: 42 });
   const hallRegion = buildHall(hallBrief);

@@ -11,6 +11,7 @@ import {
   appearanceUnit,
   sampleSpatialLight,
   resolveBuildingAppearance,
+  resolveDeclaredRoofs,
   resolveObstacleAppearance,
   resolveGroundAppearance,
   getCanonicalFields,
@@ -90,12 +91,8 @@ test('sampleSpatialLight blends normalized influences with a neutral remainder a
 
 test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed order and preserve collision shapes', () => {
   const buildingAppearance = {
-    floorMaterial: 'warmMasonry',
-    wallMaterial: 'warmMasonry',
-    roofPaint: 'storefrontTeal',
-    roofRim: 'weatheredCoral',
-    interiorTrim: 'storefrontTeal',
-    roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 28, dy: 16, w: 120, h: 24 },
+    style: 'teal-shopfront',
+    roofSign: { dx: 28, dy: 16, w: 120, h: 24 },
     neglect: {
       fadedPanel: { dx: 30, dy: 52, w: 88, h: 42 },
       roofDrainStain: { dx: 168, dy: 42, w: 44, h: 28 },
@@ -121,12 +118,6 @@ test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed o
   const styledFull = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: true, wear: true });
   const styledNoLight = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: false, wear: true });
   const styledNoWear = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: true, wear: false });
-
-  const tealRim = resolveBuildingAppearance({
-    ...building, appearance: { ...buildingAppearance, roofRim: 'storefrontTeal' },
-  }, mapAppearance, { palette: 'signature', lighting: false, wear: true });
-  assert.notEqual(styledNoLight.roofRim, tealRim.roofRim, 'contours preserve authored rim differences on identical roofs');
-  assert.equal(styledNoLight.roofFill, tealRim.roofFill);
 
   assert.notEqual(styledFull.roofFill, neutral.roofFill, 'authored legacy-teal roof differs from default theme roof');
   assert.notEqual(styledFull.roofFill, styledNoLight.roofFill, 'switching off lighting changes lit roof fill while retaining material identity');
@@ -630,24 +621,37 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
 });
 
 test('roof finishes select pitch and exact ridge highlight', () => {
-  for (const [paint, pitch, highlight] of [['fadedViolet', 2, 0.08], ['storefrontTeal', 1, 0.12]]) {
-    const building = { id: 'finish', x: 0, y: 0, w: 160, h: 120, appearance: { roofPaint: paint } };
+  for (const [style, paint, pitch, highlight] of [['violet-brick', 'fadedViolet', 2, 0.08], ['teal-shopfront', 'storefrontTeal', 1, 0.12]]) {
+    const building = { id: 'finish', x: 0, y: 0, w: 160, h: 120, appearance: { style } };
     const result = resolveBuildingAppearance(building, null, { lighting: false, wear: false });
     assert.equal(result.roofPitch, pitch);
     assert.equal(result.roofRidge, mix(resolveSwatch(paint, 0), L.dirtyCream, highlight));
   }
 });
 
+test('legacy building paint is ignored while standalone freight roofs keep their paint', () => {
+  const bounds = { x: 0, y: 0, w: 160, h: 120 };
+  const opts = { lighting: false, wear: false };
+  const neutral = resolveBuildingAppearance({ ...bounds }, null, opts);
+  const legacy = resolveBuildingAppearance({ ...bounds, appearance: { roofPaint: 'oldSignRed', roofRim: 'sodiumAmber', floorMaterial: 'warmMasonry', finish: 'broad-panel' } }, null, opts);
+  assert.deepEqual(legacy, neutral);
+  const [freight, owned] = resolveDeclaredRoofs({ roofs: [
+    { id: 'freight', bounds, appearance: { roofPaint: 'oldSignRed' } },
+    { id: 'owned', buildingId: 'building', bounds, appearance: { roofPaint: 'oldSignRed' } },
+  ], buildings: [{ id: 'building', ...bounds }] }, opts);
+  assert.equal(freight.resolved.roofFill, resolveSwatch('oldSignRed', 0));
+  assert.equal(owned.resolved.roofFill, neutral.roofFill);
+  assert.equal(neutral.roofRidge, neutral.roofFill);
+});
+
 test('authored roof rim recovers low contrast and preserves sufficient contrast', () => {
-  const resolve = (roofPaint, roofRim) => resolveBuildingAppearance({
-    id: 'rim', x: 0, y: 0, w: 160, h: 120, appearance: { roofPaint, roofRim },
+  const resolve = style => resolveBuildingAppearance({
+    id: 'rim', x: 0, y: 0, w: 160, h: 120, appearance: { style },
   }, null, { lighting: false, wear: false });
   const original = mix(L.weatheredCoral, U.structuralVoid, 0.64);
-  const slate = resolve('slateShadow', 'weatheredCoral');
-  assert.ok(contrast(original, slate.roofFill) < 1.5);
+  const slate = resolve('slate-works');
   assert.ok(contrast(slate.roofRim, slate.roofFill) >= 1.5);
-  const teal = resolve('storefrontTeal', 'weatheredCoral');
+  const teal = resolve('teal-shopfront');
   assert.ok(contrast(original, teal.roofFill) >= 1.5);
   assert.equal(teal.roofRim, original);
-  assert.equal(resolve('structuralVoid', 'unknown').roofRim, resolve('structuralVoid').roofRim);
 });

@@ -13,7 +13,7 @@ import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import { RUINS_BUILDING_PRESETS } from '../building/presets.ts';
+import { RUINS_BUILDING_MARKS } from '../building/wear-geometry.ts';
 
 /**
  * Authored minimal appearance descriptors for ruined masonry rooms (`ruins`) (11.1 §5.5, 54).
@@ -43,7 +43,8 @@ export function selectRuinWallAppearance(roll: number): ObstacleAppearance {
 
 export function createRuinAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: RUINS_BUILDING_PRESETS,
+    buildingClass: 'ruined-restaurant',
+    marks: RUINS_BUILDING_MARKS,
     thresholds: [0.25, 0.65],
     tierChannel: 'ruin-tier',
   });
@@ -287,28 +288,20 @@ export function buildRuins(brief: RegionBrief): BuiltRegion {
   });
   const infillCrates = crates.flush().filter(Boolean).length;
   const elements = [...canvas.elements];
-  const lootRules = brief.parameters?.lootRules === true;
   const builtRooms = sited.filter(r => r.kept).map(r => r.box);
   const inRoom = (point: { x: number; y: number }) =>
     builtRooms.some(box => point.x >= box.x * size && point.x <= (box.x + box.w) * size
       && point.y >= box.y * size && point.y <= (box.y + box.h) * size);
-  const loot = placeExplicitLoot(brief, elements, lootRules
-    ? [
-        // #1826 / 17.8: ruins place containers and naked spawns inside rooms, generally lower tier, with an occasional unguaranteed star crate.
-        ...(builtRooms.length > 0 && draw(brief.seed, 0, 0, 15) < 0.3
-          ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: inRoom, count: 1 }]
-          : []),
-        { id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 360, Math.min(2, Math.max(1, rooms)), 3) },
-        { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 240, 1, 4) },
-        { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'], accepts: inRoom },
-      ]
-    : [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 320, Math.min(2, Math.max(1, rooms)), 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 6) },
-        { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'] },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-      ]);
+  const loot = placeExplicitLoot(brief, elements, [
+    // #1826 / 17.8: ruins place containers and naked spawns inside rooms, generally lower tier, with an occasional unguaranteed star crate.
+    ...(builtRooms.length > 0 && draw(brief.seed, 0, 0, 15) < 0.3
+      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: inRoom, count: 1 }]
+      : []),
+    { id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 360, Math.min(2, Math.max(1, rooms)), 3) },
+    { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 240, 1, 4) },
+    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'], accepts: inRoom },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'], accepts: inRoom },
+  ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
   );

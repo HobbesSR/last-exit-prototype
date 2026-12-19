@@ -6,7 +6,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { CHARGING_RIG_PRESETS } from '../building/presets.ts';
+import { CHARGING_RIG_MARKS } from '../building/wear-geometry.ts';
 
 export const CHARGING_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
@@ -22,7 +22,8 @@ export const CHARGING_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<Obsta
 
 export function createChargingRigAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: CHARGING_RIG_PRESETS,
+    buildingClass: 'shed',
+    marks: CHARGING_RIG_MARKS,
     thresholds: [0.3, 0.65],
     tierChannel: 'charging-tier',
   });

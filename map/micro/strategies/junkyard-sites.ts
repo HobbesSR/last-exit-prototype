@@ -1,6 +1,6 @@
 import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
-import { JUNKYARD_OFFICE_APPEARANCE } from '../building/presets.ts';
+import { JUNKYARD_OFFICE_APPEARANCE } from '../building/wear-geometry.ts';
 import {
   capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements,
   rng, hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,

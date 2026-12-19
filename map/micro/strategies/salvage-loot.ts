@@ -10,7 +10,7 @@ export function placeSalvageLoot(brief: RegionBrief, elements: readonly RegionEl
   const count = Math.floor(fill.cells.length / 240 + draw(brief.seed, 0, 0, 713));
   if (!count) return [];
   const sites = placeExplicitLoot(brief, elements, [{
-    id: 'salvage', table: 'starter', labels: ['common'], spots: ['alcove', 'hallway-end', 'cover'],
+    id: 'salvage', table: 'common', labels: ['common'], spots: ['alcove', 'hallway-end', 'cover'],
     count, minSeparation: 6 * size, minPortalDistance: 2,
     accepts: p => fill.has(Math.floor(p.x / size), Math.floor(p.y / size)),
   }], { liveAccess: true });

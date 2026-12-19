@@ -8,19 +8,11 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
+import { classAppearance } from '../map/micro/building/styles.ts';
 import {
-  MARKET_STALL_INTACT,
-  MARKET_STALL_WEATHERED,
-  MARKET_STALL_DAMAGED,
-  COMPOUND_RESIDENTIAL_INTACT,
-  COMPOUND_RESIDENTIAL_WEATHERED,
-  COMPOUND_RESIDENTIAL_DAMAGED,
-  PLANT_SHED_APPEARANCE,
-  PARK_PAVILION_INTACT,
-  CHECKPOINT_POST_INTACT,
-  RUINS_BUILDING_DAMAGED,
-  HALL_BUILDING_INTACT,
-} from '../map/micro/building/presets.ts';
+  MARKET_STALL_MARKS, COMPOUND_RESIDENTIAL_MARKS, PLANT_SHED_APPEARANCE,
+  PARK_PAVILION_MARKS, CHECKPOINT_POST_MARKS, RUINS_BUILDING_MARKS, HALL_BUILDING_MARKS,
+} from '../map/micro/building/wear-geometry.ts';
 import { createCompoundAppearance } from '../map/micro/strategies/compound.ts';
 import { PARK_HEDGE_INTACT, PARK_TREE_APPEARANCE } from '../map/micro/strategies/park.ts';
 import { CHECKPOINT_BARRIER_APPEARANCE } from '../map/micro/strategies/checkpoint.ts';
@@ -2393,32 +2385,32 @@ try {
     playableArea: fullPlayableArea(2400, 1600),
     buildings: [
       // Compound residential room (intact)
-      { id: 'exp-compound-room', x: 160, y: 240, w: 160, h: 120, appearance: COMPOUND_RESIDENTIAL_INTACT },
+      { id: 'exp-compound-room', x: 160, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed
-      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: PLANT_SHED_APPEARANCE },
+      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PLANT_SHED_APPEARANCE) },
       // Compound residential room (generated damaged wear with scorch marks and floor stains)
       { id: 'exp-compound-damaged', x: 560, y: 240, w: 160, h: 120, appearance: expCompoundDamaged },
       // Remaining catalogue kits (#770): checkpoint security post, park pavilion, pillar hall bay, ruined room
-      { id: 'exp-checkpoint-post', x: 760, y: 240, w: 160, h: 120, appearance: CHECKPOINT_POST_INTACT },
-      { id: 'exp-park-pavilion', x: 960, y: 240, w: 160, h: 120, appearance: PARK_PAVILION_INTACT },
-      { id: 'exp-hall-bay', x: 760, y: 100, w: 160, h: 120, appearance: HALL_BUILDING_INTACT },
-      { id: 'exp-ruins-room', x: 960, y: 100, w: 160, h: 120, appearance: RUINS_BUILDING_DAMAGED },
+      { id: 'exp-checkpoint-post', x: 760, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'post', CHECKPOINT_POST_MARKS[0]) },
+      { id: 'exp-park-pavilion', x: 960, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PARK_PAVILION_MARKS[0]) },
+      { id: 'exp-hall-bay', x: 760, y: 100, w: 160, h: 120, appearance: classAppearance({}, 'hall', HALL_BUILDING_MARKS[0]) },
+      { id: 'exp-ruins-room', x: 960, y: 100, w: 160, h: 120, appearance: classAppearance({}, 'ruined-restaurant', RUINS_BUILDING_MARKS[2]) },
     ],
     roofs: [
       // Market stall awnings
-      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_INTACT },
-      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_WEATHERED },
-      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_DAMAGED },
+      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[0]) },
+      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[1]) },
+      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: classAppearance({}, 'storefront', MARKET_STALL_MARKS[2]) },
       // Compound residential roof (intact)
-      { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: COMPOUND_RESIDENTIAL_INTACT },
+      { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed roof
-      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: PLANT_SHED_APPEARANCE },
+      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: classAppearance({}, 'shed', PLANT_SHED_APPEARANCE) },
       // Compound residential roof (generated damaged wear)
       { id: 'exp-compound-damaged-roof', groupId: 'comp-2', bounds: { x: 560, y: 240, w: 160, h: 120 }, origin: { x: 560, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-damaged', appearance: expCompoundDamaged },
       // Checkpoint security post roof & Park pavilion roof (#770)
-      { id: 'exp-checkpoint-roof', groupId: 'cp-1', bounds: { x: 760, y: 240, w: 160, h: 120 }, origin: { x: 760, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-checkpoint-post', appearance: CHECKPOINT_POST_INTACT },
-      { id: 'exp-park-roof', groupId: 'park-1', bounds: { x: 960, y: 240, w: 160, h: 120 }, origin: { x: 960, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-park-pavilion', appearance: PARK_PAVILION_INTACT },
-      { id: 'exp-hall-roof', groupId: 'hall-1', bounds: { x: 760, y: 100, w: 160, h: 120 }, origin: { x: 760, y: 100 }, cellSize: 40, cells: roomCells, buildingId: 'exp-hall-bay', appearance: HALL_BUILDING_INTACT },
+      { id: 'exp-checkpoint-roof', groupId: 'cp-1', bounds: { x: 760, y: 240, w: 160, h: 120 }, origin: { x: 760, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-checkpoint-post', appearance: classAppearance({}, 'post', CHECKPOINT_POST_MARKS[0]) },
+      { id: 'exp-park-roof', groupId: 'park-1', bounds: { x: 960, y: 240, w: 160, h: 120 }, origin: { x: 960, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-park-pavilion', appearance: classAppearance({}, 'shed', PARK_PAVILION_MARKS[0]) },
+      { id: 'exp-hall-roof', groupId: 'hall-1', bounds: { x: 760, y: 100, w: 160, h: 120 }, origin: { x: 760, y: 100 }, cellSize: 40, cells: roomCells, buildingId: 'exp-hall-bay', appearance: classAppearance({}, 'hall', HALL_BUILDING_MARKS[0]) },
     ],
     obstacles: [
       // Compound perimeter walls

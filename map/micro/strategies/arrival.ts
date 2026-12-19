@@ -6,7 +6,7 @@ import {
   builtRegion, placeExplicitLoot, siteStarterTools, starterToolCount, starterToolRoom,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { ARRIVAL_PLAZA_PRESETS } from '../building/presets.ts';
+import { ARRIVAL_PLAZA_MARKS } from '../building/wear-geometry.ts';
 
 export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'storefrontTeal',
@@ -16,7 +16,8 @@ export const ARRIVAL_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<Obstac
 
 export function createArrivalFacilityAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: ARRIVAL_PLAZA_PRESETS,
+    buildingClass: 'hall',
+    marks: ARRIVAL_PLAZA_MARKS,
     thresholds: [0.4, 0.75],
     tierChannel: 'arrival-tier',
   });

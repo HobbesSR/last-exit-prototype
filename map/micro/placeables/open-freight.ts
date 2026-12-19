@@ -1,7 +1,7 @@
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { bounds } from '../../../shared/shape.ts';
 import type { Decal } from '../../../shared/types.ts';
-import { FREIGHT_ROOF_APPEARANCE } from '../building/presets.ts';
+import { FREIGHT_ROOF_APPEARANCE } from '../building/wear-geometry.ts';
 import { oriented } from './frame.ts';
 import type { Placeable } from './placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS, type ShippingContainerParams } from './shipping-container.ts';

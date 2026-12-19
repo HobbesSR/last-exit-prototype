@@ -322,10 +322,10 @@ test('content replaces a non-weapon definition\'s tier, and refuses one for a we
   assert.throws(() => itemCatalogue(withTiers({ medkit: -1 })), /invalid tier/);
 });
 
-test('content-common-tier-1 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
+test('content-21 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
   const canister = { id: 'ammo-1', x: 160, y: 200, kind: 'ammo-canister', table: 'starter', labels: ['ammo'] };
   const s = await createGame(17, arena([canister]), {
-    ...structuredClone(contentById('content-common-tier-1')),
+    ...structuredClone(contentById('content-21')),
     roster: { contestants: ['A', 'B'], gladiators: [] },
     discovery: false,
   });
@@ -336,9 +336,9 @@ test('content-common-tier-1 ammo canisters and trunks roll tier-0 ground items t
   step(s);
   const [drop] = stateOf(s).items;
   assert.equal(drop?.kind, 'ammo');
-  assert.equal(drop?.tier, 0, 'ammo canister under content-common-tier-1 marks its ground ammo tier 0');
+  assert.equal(drop?.tier, 0, 'ammo canister under content-21 marks its ground ammo tier 0');
 
-  // Dropping reserve ammo under content-common-tier-1 also preserves tier 0 on the new ground item.
+  // Dropping reserve ammo under content-21 also preserves tier 0 on the new ground item.
   const dropAmmo = async contentId => {
     const game = await createGame(17, arena([]), {
       ...structuredClone(contentById(contentId)),
@@ -352,9 +352,9 @@ test('content-common-tier-1 ammo canisters and trunks roll tier-0 ground items t
     step(game);
     return stateOf(game).items[0];
   };
-  const commonDrop = await dropAmmo('content-common-tier-1');
+  const commonDrop = await dropAmmo('content-21');
   assert.equal(commonDrop?.kind, 'ammo');
-  assert.equal(commonDrop?.tier, 0, 'dropped reserve ammo keeps tier 0 under content-common-tier-1');
+  assert.equal(commonDrop?.tier, 0, 'dropped reserve ammo keeps tier 0 under content-21');
   const legacyDrop = await dropAmmo('content-20');
   assert.equal(legacyDrop?.kind, 'ammo');
   assert.equal(legacyDrop?.tier, undefined, 'dropped reserve ammo preserves legacy content-20 behavior');

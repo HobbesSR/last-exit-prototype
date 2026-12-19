@@ -1,7 +1,9 @@
+import type { WearGeometry } from './wear-geometry.ts';
 import type { BuildingAppearance, BuildingNeglectAppearance, BuildingRoofSignAppearance } from '../../../shared/types.ts';
 import type { Side } from '../port-terms.ts';
 import { rng } from '../random.ts';
 import type { BuildingStyleName } from '../../../shared/appearance-names.ts';
+import { DEFAULT_CLASS_STYLES, type BuildingClass } from '../../../shared/building-styles.ts';
 import { pickStyle, styledAppearance } from './styles.ts';
 
 export interface TieredAppearanceOptions {
@@ -10,12 +12,13 @@ export interface TieredAppearanceOptions {
   w?: number | undefined;
   h?: number | undefined;
   door?: Side | undefined;
-  /** Shared styles to draw from in place of the presets' paints (#2013 stage 2); off when absent. */
+  /** Optional override of the building class's style list. */
   styles?: readonly BuildingStyleName[] | undefined;
 }
 
 export interface TieredAppearanceConfig {
-  presets: readonly [BuildingAppearance, BuildingAppearance, BuildingAppearance];
+  buildingClass: BuildingClass;
+  marks: WearGeometry;
   thresholds?: [number, number] | undefined;
   tierChannel?: string | undefined;
   subRngChannel?: ((bw: number, bh: number, door: Side | undefined) => string) | undefined;
@@ -85,20 +88,15 @@ export function createTieredBuildingAppearance(
 
   const tierIndex = roll < thresholds[0] ? 0 : roll < thresholds[1] ? 1 : 2;
   const tier = tierIndex === 0 ? 'intact' : tierIndex === 1 ? 'weathered' : 'damaged';
-  const base = config.presets[tierIndex];
+  const base = config.marks[tierIndex];
   // Styles are drawn from the roll, so pieces sharing it share a style; geometry is unchanged.
-  const styles = options.styles;
-  const finish = (appearance: BuildingAppearance): BuildingAppearance => styles?.length
-    ? styledAppearance(appearance, pickStyle(styles, Math.floor(roll * 2 ** 31), channel), tier === 'intact' ? undefined : tier)
-    : appearance;
+  const styles = options.styles ?? DEFAULT_CLASS_STYLES[config.buildingClass];
+  const style = pickStyle(styles, Math.floor(roll * 2 ** 31), channel);
+  const finish = (appearance: BuildingAppearance) =>
+    styledAppearance(appearance, style, tier === 'intact' ? undefined : tier);
 
   if (tier === 'intact') {
     return finish({
-      floorMaterial: base.floorMaterial,
-      wallMaterial: base.wallMaterial,
-      roofPaint: base.roofPaint,
-      roofRim: base.roofRim,
-      interiorTrim: base.interiorTrim,
       ...(base.roofSign ? { roofSign: placeFrontageSign(base.roofSign, bw, bh, door, subRng) } : {}),
     });
   }
@@ -179,11 +177,6 @@ export function createTieredBuildingAppearance(
   const signScale = tier === 'damaged' ? config.damagedSignScale : undefined;
 
   return finish({
-    floorMaterial: base.floorMaterial,
-    wallMaterial: base.wallMaterial,
-    roofPaint: base.roofPaint,
-    roofRim: base.roofRim,
-    interiorTrim: base.interiorTrim,
     ...(base.roofSign ? { roofSign: placeFrontageSign(base.roofSign, bw, bh, door, subRng, signScale) } : {}),
     ...(Object.keys(neglect).length > 0 ? { neglect } : {}),
   });

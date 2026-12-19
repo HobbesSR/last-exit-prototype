@@ -52,7 +52,7 @@ test('defaultContent excludes the removed ordinary shield consumable (#1602)', (
 });
 
 test('content-20 adopts manual tool pickup and the explosive barrel rules over content-19 (#1788)', () => {
-  const content = defaultContent();
+  const content = contentById('content-20');
   assert.equal(content.id, 'content-20');
   assert.equal(content.manualToolPickup, true);
   assert.deepEqual(content.explosiveBarrel, contentById('content-explosive-barrel-1').explosiveBarrel);

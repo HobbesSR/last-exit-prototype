@@ -6,7 +6,7 @@ import {
   WorkBudgetExceededError, type CandidatePiece, type DecompositionPlan, largestRectangle,
   type BuildingObserver, draw, createRegionMask, dispatchDelegationPartition,
   flattenDelegationPartition, inheritBriefMargins, clipHints, portalMargin, portalStands,
-  type BuiltRegion, type Cell, type Portal, type RegionBrief, stylesOn,
+  type BuiltRegion, type Cell, type Portal, type RegionBrief,
 } from '../sdk.ts';
 import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
@@ -81,14 +81,11 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
   if (!plan.lots.length) return buildOpen(brief);
-  // Lots inherit the block's opt-in switches (#1826 loot rules, #2013 building styles). They go
+  // Lots inherit the block's building styles (#2013). They go
   // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
-  const forwarded = {
-    ...(brief.parameters?.lootRules === true ? { lootRules: true } : {}),
-    ...(stylesOn(brief) ? { buildingStyles: brief.parameters!.buildingStyles } : {}),
-  };
-  const lots = Object.keys(forwarded).length
-    ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, ...forwarded } }))
+  const buildingStyles = brief.parameters?.buildingStyles;
+  const lots = typeof buildingStyles === 'string'
+    ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, buildingStyles } }))
     : plan.lots;
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
     { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));

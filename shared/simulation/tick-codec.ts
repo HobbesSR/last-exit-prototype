@@ -138,9 +138,7 @@ export interface Trap { position: Point; heading: number; readyAt: Tick; kind: T
 export interface TrapEntry { id: number; trap: Trap }
 
 /** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its table's tier weights at its place. */
-export type CoreTierWeights =
-  | readonly [number, number, number, number, number]
-  | readonly [number, number, number, number, number, number];
+export type CoreTierWeights = readonly [number, number, number, number, number, number];
 export interface ContainerRoll { key: string; weights: CoreTierWeights; labels: readonly string[] }
 export interface CoreContainer { kind: ContainerKind | 'trunk'; face?: { at: Point; normal: Point; common: boolean }; opened: boolean; roll: ContainerRoll }
 export interface ContainerEntry { id: number; container: CoreContainer }
@@ -673,8 +671,7 @@ function putContainer(w: Writer, e: ContainerEntry): void {
     w.point(c.face.at); w.point(c.face.normal); w.flag(c.face.common);
   }
   w.flag(c.opened);
-  if (c.roll.weights.length === 5) w.raw(0, ...c.roll.weights);
-  else w.raw(...c.roll.weights);
+  w.raw(...c.roll.weights);
   text(c.roll.key);
   w.u32(c.roll.labels.length);
   for (const label of c.roll.labels) text(label);
@@ -1151,9 +1148,7 @@ function getContainer(r: Reader): ContainerEntry {
   const id = r.u32(), kind = r.pick(CONTAINER_KINDS);
   const face = kind === 'trunk' ? { at: r.point(), normal: r.point(), common: r.bool() } : undefined;
   const opened = r.bool();
-  const w0 = r.finite(), w1 = r.finite(), w2 = r.finite(), w3 = r.finite(), w4 = r.finite(), w5 = r.finite();
-  // Omit a zero tier-0 slot in decoded snapshots so content-20 snapshots keep their 5-slot shape (#1826).
-  const weights: CoreTierWeights = w0 === 0 ? [w1, w2, w3, w4, w5] : [w0, w1, w2, w3, w4, w5];
+  const weights: CoreTierWeights = [r.finite(), r.finite(), r.finite(), r.finite(), r.finite(), r.finite()];
   const key = getText(r);
   const labels = Array.from({ length: r.count(1) }, () => getText(r));
   return { id, container: { kind, ...(face ? { face } : {}), opened, roll: { key, weights, labels } } };

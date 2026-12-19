@@ -68,9 +68,6 @@ test('item rolls are keyed by seed and id, not by order', () => {
 test('live ground loot applies common tiers and only a tiered weapon takes its tier as quality', () => {
   const map = generatedMap(), loot = map.items.filter(item => item.nodeId);
   assert.ok(loot.length > 0, 'the map has generated loot'); // its amount is placeholder tuning (#1126), never asserted
-  // #1965 places bandages and common-site ammo at tier zero. A Block may
-  // contain both delegated Cover and ordinary loot. The live-map slow test
-  // checks the site labels before the arena drops that information.
   const definitions = itemCatalogue(defaultContent()), defines = item => def =>
     item.kind === 'tool' ? def.kind === 'tool' && def.id === item.tool
       : item.kind === 'weapon' ? def.kind === 'weapon' && def.weaponType === item.weaponType
@@ -79,8 +76,7 @@ test('live ground loot applies common tiers and only a tiered weapon takes its t
       : item.kind === 'bandage' ? def.kind === 'cure'
         : item.kind === 'med' ? def.id === 'medkit' : def.kind === 'consumable' && def.id !== 'medkit';
   for (const item of loot) {
-    const common = item.kind === 'bandage' || (item.kind === 'ammo' && item.tier === 0);
-    assert.ok(definitions.some(def => defines(item)(def) && (common ? 0 : def.tier) === item.tier),
+    assert.ok(definitions.some(def => defines(item)(def) && def.tier === item.tier),
       `${item.id} (${item.kind}, tier ${item.tier})`);
   }
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
@@ -264,7 +260,7 @@ test('experimental throwables carry tool and throwable labels and distinct tiers
 });
 
 test('common tier 0 membership, table isolation, fallback and display rules (#1826)', async () => {
-  const catalogue = itemCatalogue(contentById('content-common-tier-1'));
+  const catalogue = itemCatalogue(defaultContent());
   const byId = Object.fromEntries(catalogue.map(item => [item.id, item]));
   assert.equal(byId.bandage.tier, 0);
   assert.equal(byId['ammo-pistol'].tier, 0);
@@ -306,7 +302,7 @@ test('common tier 0 membership, table isolation, fallback and display rules (#18
   assert.notEqual(PICKUP_KIND_COLOURS.bandage, PICKUP_KIND_COLOURS.ammo);
 });
 
-test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoor/star-crate placement (#1826, #1831)', async () => {
+test('default builder profiles trim hall/hut/rubble and constrain indoor/star-crate placement (#1826, #1831)', async () => {
   const { buildHall } = await import('../map/micro/strategies/hall.ts');
   const { buildHut } = await import('../map/micro/strategies/hut.ts');
   const { buildCheckpoint } = await import('../map/micro/strategies/checkpoint.ts');
@@ -330,7 +326,7 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
   };
 
   // Hall (#1831): no starred-case, gun-case, weapons, tools or batteries.
-  const hall = buildHall(brief('hall', 14, 14, 7, { lootRules: true, roofed: true }));
+  const hall = buildHall(brief('hall', 14, 14, 7, { roofed: true }));
   assert.ok(hall.loot.length > 0);
   for (const site of hall.loot) {
     assert.equal(site.kind, undefined, 'hall interim trim places no weapon/starred containers');
@@ -340,12 +336,12 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
 
   // Hut (#1969): low-tier starter table only.
   for (let seed = 1; seed <= 12; seed++) {
-    const hut = buildHut(brief('hut', 16, 16, seed, { lootRules: true }));
+    const hut = buildHut(brief('hut', 16, 16, seed));
     for (const site of hut.loot) assert.equal(site.table, 'starter');
   }
 
   // Checkpoint: loot only inside the enclosing guard post.
-  const cp = buildCheckpoint(brief('checkpoint', 14, 14, 7, { lootRules: true }));
+  const cp = buildCheckpoint(brief('checkpoint', 14, 14, 7));
   const posts = cp.elements.filter(e => e.template.encloses);
   assert.ok(posts.length > 0);
   for (const site of cp.loot) {
@@ -354,7 +350,7 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
   }
 
   // Compound: loot only inside roofed structures.
-  const comp = buildCompound(brief('compound', 20, 20, 7, { lootRules: true }));
+  const comp = buildCompound(brief('compound', 20, 20, 7));
   const roofs = comp.elements.filter(e => e.template.encloses);
   assert.ok(roofs.length > 0 && comp.loot.length > 0);
   for (const site of comp.loot) {
@@ -365,10 +361,10 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
   // Plant & Ruins: occasional unguaranteed star crates; plant drops gun-case spam.
   let plantStars = 0, ruinsStars = 0;
   for (let seed = 1; seed <= 12; seed++) {
-    const plant = buildPlant(brief('plant', 16, 16, seed, { lootRules: true }));
-    assert.ok(!plant.loot.some(s => s.kind === 'gun-case'), 'plant lootRules removes gun-case spam');
+    const plant = buildPlant(brief('plant', 16, 16, seed));
+    assert.ok(!plant.loot.some(s => s.kind === 'gun-case'), 'plant removes gun-case spam');
     if (plant.loot.some(s => s.kind === 'starred-case')) plantStars++;
-    const ruins = buildRuins(brief('ruins', 14, 14, seed, { lootRules: true }));
+    const ruins = buildRuins(brief('ruins', 14, 14, seed));
     if (ruins.loot.some(s => s.kind === 'starred-case')) ruinsStars++;
     // Every loose and container site in ruins must lie inside a surviving built room footprint.
     const survivingRooms = new Map();
@@ -387,6 +383,6 @@ test('opt-in lootRules builder profiles trim hall/hut/rubble and constrain indoo
   assert.ok(ruinsStars > 0 && ruinsStars < 12, `ruins star crates should be occasional, got ${ruinsStars}/12`);
 
   // Rubble: no loose weapons on open ground.
-  const rubble = buildRubble(brief('rubble', 14, 14, 7, { lootRules: true }));
+  const rubble = buildRubble(brief('rubble', 14, 14, 7));
   for (const site of rubble.loot) assert.ok(!site.labels.includes('weapon'));
 });

@@ -9,18 +9,10 @@ import { ROOF_FINISHES, expandBuildingStyle } from './building-styles.js';
 
 export const APPEARANCE_RECIPE_VERSION = 2;
 
-// A descriptor naming a style takes its style's finish (#2013). Until the styles are adopted,
-// one with paint names takes its construction from the roof paint, across districts and pieces.
-const foldedMetal = ROOF_FINISHES['folded-metal'];
-const broadPanel = ROOF_FINISHES['broad-panel'];
 // Concrete already receives the field's material tint. Keep the second,
 // translucent pass dark enough for a moving box even under amber district light.
 const groundWashColors = new Map([
   [T.electricTurquoise, mix(T.electricTurquoise, U.structuralVoid, 0.8)],
-]);
-const roofFinishes = new Map([
-  ['fadedViolet', broadPanel], ['dirtyCream', broadPanel], ['dustyStucco', broadPanel],
-  ['coolConcrete', broadPanel], ['structuralVoid', broadPanel], ['slateShadow', broadPanel],
 ]);
 
 export const MATERIAL_SWATCH = Object.freeze({
@@ -320,7 +312,8 @@ export function resolveDeclaredRoofs(map, options = {}) {
   return roofs.map(roof => {
     const building = roof.buildingId ? buildingsById.get(roof.buildingId) : null;
     const appearance = building?.appearance || roof.appearance;
-    const resolved = resolveBuildingAppearance({ id: roof.buildingId || roof.id, ...roof.bounds, appearance }, map.appearance, artOpts);
+    const freightPaint = !roof.buildingId ? roof.appearance?.roofPaint : undefined;
+    const resolved = resolveBuildingSurface({ id: roof.buildingId || roof.id, ...roof.bounds, appearance }, map.appearance, artOpts, freightPaint);
     const primary = !roof.buildingId || primaryByBuildingId.get(roof.buildingId)?.roof === roof;
     return { roof, resolved, primary };
   });
@@ -336,6 +329,10 @@ export function resolveDeclaredRoofs(map, options = {}) {
  *   4. Structural edge preservation after lighting treatment.
  */
 export function resolveBuildingAppearance(building, mapAppearance, options = {}) {
+  return resolveBuildingSurface(building, mapAppearance, options);
+}
+
+function resolveBuildingSurface(building, mapAppearance, options, freightPaint) {
   const art = resolveArtOptions(options);
   const ink = art.ink;
   const desc = expandBuildingStyle(building?.appearance || null);
@@ -346,12 +343,13 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
 
   // 1. Base material & surviving paint
   const baseFloor = desc?.floorMaterial ? resolveSwatch(desc.floorMaterial, ink.floor) : ink.floor;
-  const baseRoof = desc?.roofPaint ? resolveSwatch(desc.roofPaint, ink.roof) : ink.roof;
-  const baseRoofEave = desc?.roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
+  const roofPaint = desc?.roofPaint ?? freightPaint;
+  const baseRoof = roofPaint ? resolveSwatch(roofPaint, ink.roof) : ink.roof;
+  const baseRoofEave = roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
   const authoredRim = resolveSwatch(desc?.roofRim, null);
   const rimPaint = authoredRim ?? baseRoof;
   const baseRoofRim = mix(rimPaint, U.structuralVoid, 0.64);
-  const finish = (desc?.finish ? ROOF_FINISHES[desc.finish] : roofFinishes.get(desc?.roofPaint)) ?? foldedMetal;
+  const finish = ROOF_FINISHES[desc?.finish] ?? (freightPaint ? ROOF_FINISHES['folded-metal'] : { pitch: 1, highlight: 0 });
   const baseRoofRidge = mix(baseRoof, L.dirtyCream, finish.highlight);
 
   // 2. Wear / neglect transform on base material

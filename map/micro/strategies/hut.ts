@@ -15,7 +15,7 @@ import type { HouseDetails } from '../placeables/house.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildOpen } from './open.ts';
-import { RETAIL_STOREFRONT_PRESETS } from '../building/presets.ts';
+import { RETAIL_STOREFRONT_MARKS } from '../building/wear-geometry.ts';
 
 /** The one-space house's box in cells (54, proposed). */
 const BOX = 4;
@@ -44,7 +44,8 @@ export type StorefrontAppearanceOptions = TieredAppearanceOptions;
  */
 export function createStorefrontAppearance(options: StorefrontAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: RETAIL_STOREFRONT_PRESETS,
+    buildingClass: 'storefront',
+    marks: RETAIL_STOREFRONT_MARKS,
     tierChannel: 'tier',
     subRngChannel: (bw, bh, door) => `${bw}x${bh}:${door}`,
     doorAwarePanel: true,
@@ -207,11 +208,10 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   delegateYard(brief, sites, elements, context, observeYard);
   brief = context.brief;
   // One search per retained roof. Never spend the yard's area on another case.
-  // Under #1826 lootRules, keep huts generally low tier (starter) without higher-tier general escalation (#1969).
-  const lootRules = brief.parameters?.lootRules === true;
-  const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
+  // Huts use the low-tier starter table (#1969).
+  const loot = placeExplicitLoot(brief, elements, elements.map((house) => ({
     id: 'supply',
-    table: !lootRules && rng(brief.seed, `${brief.id}:hut-supply-${index}`).next() < 0.2 ? 'general' : 'starter',
+    table: 'starter',
     labels: ['consumable', 'weapon'],
     spots: ['structure-centre', 'alcove', 'cover'],
     accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
