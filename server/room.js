@@ -315,7 +315,7 @@ export function createRoom({
 
   function record(frame, spent, botWords) {
     const commands = state.inputs.splice(0);
-    state.recording.append(frame, spent?.length ? commands.concat(spent) : commands, botWords);
+    state.recording.append(frame, commands, spent, botWords);
   }
 
   function finish() {

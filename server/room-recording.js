@@ -47,8 +47,11 @@ export function createRoomRecording({
     const opened = writer?.opened;
     if (!opened) return match;
     let timer;
-    await Promise.race([opened, new Promise(resolve => { timer = setTimer(resolve, RECORDING_OPEN_TIMEOUT_MS); })]);
-    clearTimer(timer);
+    try {
+      await Promise.race([opened, new Promise(resolve => { timer = setTimer(resolve, RECORDING_OPEN_TIMEOUT_MS); })]);
+    } finally {
+      if (timer !== undefined) clearTimer(timer);
+    }
     return match;
   }
 
@@ -68,12 +71,12 @@ export function createRoomRecording({
     reportError(recordingError);
   }
 
-  function append(frame, commands, botWords) {
+  function append(frame, commands, spent, botWords) {
     if (recordingError) return;
     try {
       if (writer.failed) return failRecording(writer.failed);
       const digest = botWords === undefined ? undefined : botCommandDigest(botWords);
-      const accepted = writer.append(frame, commands, digest);
+      const accepted = writer.append(frame, spent?.length ? commands.concat(spent) : commands, digest);
       if (writer.failed) failRecording(writer.failed);
       else if (accepted === false || writer.droppedFrames > 0) replayStatus('partial');
     } catch (error) { failRecording(error); }
