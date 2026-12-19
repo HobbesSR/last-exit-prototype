@@ -5,12 +5,14 @@
 
 import { TRANSIT_ART } from './art-catalog.js';
 import { DEFAULT_THEME, themeColors, mix, contrast, U, L, T, G } from './palette.js';
+import { ROOF_FINISHES, expandBuildingStyle } from './building-styles.js';
 
 export const APPEARANCE_RECIPE_VERSION = 2;
 
-// Construction follows the preset's paint across districts, including multi-piece roofs.
-const foldedMetal = { pitch: 1, highlight: 0.12 };
-const broadPanel = { pitch: 2, highlight: 0.08 };
+// A descriptor naming a style takes its style's finish (#2013). Until the styles are adopted,
+// one with paint names takes its construction from the roof paint, across districts and pieces.
+const foldedMetal = ROOF_FINISHES['folded-metal'];
+const broadPanel = ROOF_FINISHES['broad-panel'];
 // Concrete already receives the field's material tint. Keep the second,
 // translucent pass dark enough for a moving box even under amber district light.
 const groundWashColors = new Map([
@@ -336,7 +338,7 @@ export function resolveDeclaredRoofs(map, options = {}) {
 export function resolveBuildingAppearance(building, mapAppearance, options = {}) {
   const art = resolveArtOptions(options);
   const ink = art.ink;
-  const desc = building?.appearance || null;
+  const desc = expandBuildingStyle(building?.appearance || null);
   const fields = mapAppearance?.lighting?.fields || [];
   const cx = building.x + building.w / 2;
   const cy = building.y + building.h / 2;
@@ -349,7 +351,7 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
   const authoredRim = resolveSwatch(desc?.roofRim, null);
   const rimPaint = authoredRim ?? baseRoof;
   const baseRoofRim = mix(rimPaint, U.structuralVoid, 0.64);
-  const finish = roofFinishes.get(desc?.roofPaint) ?? foldedMetal;
+  const finish = (desc?.finish ? ROOF_FINISHES[desc.finish] : roofFinishes.get(desc?.roofPaint)) ?? foldedMetal;
   const baseRoofRidge = mix(baseRoof, L.dirtyCream, finish.highlight);
 
   // 2. Wear / neglect transform on base material
@@ -567,7 +569,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   const ink = art.ink;
   const desc = obstacle?.appearance || null;
   const building = obstacle.buildingId ? options.buildingsById?.get(obstacle.buildingId) : null;
-  const buildingDesc = building?.appearance || null;
+  const buildingDesc = expandBuildingStyle(building?.appearance || null);
   const fields = mapAppearance?.lighting?.fields || [];
 
   const cx = obstacle.r ? obstacle.x : obstacle.x + (obstacle.w || 0) / 2;

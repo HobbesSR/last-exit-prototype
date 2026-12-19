@@ -777,6 +777,13 @@ export const RUINED_RESTAURANT_APPEARANCE: BuildingAppearance = Object.freeze<Bu
   },
 });
 
+/** Each landmark kind's preset (`LANDMARK_KINDS` in ../placeables/landmark-site.ts). */
+export const LANDMARK_APPEARANCE: Readonly<Record<'gas-station' | 'collapsed-parking' | 'ruined-restaurant', BuildingAppearance>> = Object.freeze({
+  'gas-station': GAS_STATION_APPEARANCE,
+  'collapsed-parking': COLLAPSED_PARKING_APPEARANCE,
+  'ruined-restaurant': RUINED_RESTAURANT_APPEARANCE,
+});
+
 // Junkyard site offices (`junkyard`), used by ../strategies/junkyard-sites.ts.
 
 export const JUNKYARD_OFFICE_APPEARANCE: BuildingAppearance = Object.freeze<BuildingAppearance>({

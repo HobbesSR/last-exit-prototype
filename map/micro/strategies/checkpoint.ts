@@ -2,7 +2,7 @@ import {
   attestPortalConnectivity,
   type BuildingObserver, createTieredBuildingAppearance, type TieredAppearanceOptions, elementShapes,
   validatePortalReach, areaBarrelCount, placeExplosiveBarrels, createBuilderCanvas, type BuiltRegion,
-  type RegionBrief, type RegionElement, builtRegion, areaLootCount, placeExplicitLoot,
+  type RegionBrief, type RegionElement, builtRegion, areaLootCount, placeExplicitLoot, classAppearance,
 } from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
@@ -47,7 +47,7 @@ const BARREL_CHANNEL = 11;
  * post's design as `depot` reports its warehouses.
  */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, CHECKPOINT_POST_INTACT, observe);
+  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, classAppearance(brief, 'post', CHECKPOINT_POST_INTACT), observe);
   if (!elements.length) return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest));
   const size = brief.cellSize;
   const layout = elements.flatMap(element => elementShapes(element));

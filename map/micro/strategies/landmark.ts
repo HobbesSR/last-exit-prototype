@@ -3,8 +3,9 @@ import {
   attestPortalConnectivity,
   createFillMask, placedElements, type Placed, draw, rng, builtRegion, areaLootCount,
   placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord,
-  unfilledRegion,
+  unfilledRegion, classAppearance, stylesOn,
 } from '../sdk.ts';
+import { LANDMARK_APPEARANCE } from '../building/presets.ts';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../placeables/landmark-site.ts';
 import type { LandmarkDetails, LandmarkKind } from '../placeables/landmark-site.ts';
 
@@ -45,7 +46,8 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
 
   let built: { kind: LandmarkKind; placed: Placed<LandmarkDetails> } | undefined;
   search: for (const kind of order) {
-    const placed = LANDMARK_SITE.build({ kind, seed: Math.floor(draw(brief.seed, 0, 0, CHANNEL.seed) * 2 ** 31) }, size);
+    const placed = LANDMARK_SITE.build({ kind, seed: Math.floor(draw(brief.seed, 0, 0, CHANNEL.seed) * 2 ** 31),
+      ...(stylesOn(brief) ? { appearance: classAppearance(brief, kind, LANDMARK_APPEARANCE[kind]) } : {}) }, size);
     if ('refused' in placed) continue;
     const { w, h } = placed.demand.body;
     for (let y = y0; y + h <= y0 + H; y++) for (let x = x0; x + w <= x0 + W; x++) {

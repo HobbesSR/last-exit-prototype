@@ -6,7 +6,7 @@ import {
   WorkBudgetExceededError, type CandidatePiece, type DecompositionPlan, largestRectangle,
   type BuildingObserver, draw, createRegionMask, dispatchDelegationPartition,
   flattenDelegationPartition, inheritBriefMargins, clipHints, portalMargin, portalStands,
-  type BuiltRegion, type Cell, type Portal, type RegionBrief,
+  type BuiltRegion, type Cell, type Portal, type RegionBrief, stylesOn,
 } from '../sdk.ts';
 import { buildCompound } from './compound.ts';
 import { buildCover } from './cover.ts';
@@ -81,12 +81,19 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
   if (!plan.lots.length) return buildOpen(brief);
-  const lootRules = brief.parameters?.lootRules === true;
+  // Lots inherit the block's opt-in switches (#1826 loot rules, #2013 building styles). They go
+  // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
+  const forwarded = {
+    ...(brief.parameters?.lootRules === true ? { lootRules: true } : {}),
+    ...(stylesOn(brief) ? { buildingStyles: brief.parameters!.buildingStyles } : {}),
+  };
+  const lots = Object.keys(forwarded).length
+    ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, ...forwarded } }))
+    : plan.lots;
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
-    { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) =>
-      build(lootRules ? { ...child, parameters: { ...child.parameters, lootRules: true } } : child, childObserve) }]));
+    { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };
-  const result = flattenDelegationPartition(dispatchDelegationPartition(brief, [...plan.lots, plan.alleys], registry, observe ? { observe } : {}));
+  const result = flattenDelegationPartition(dispatchDelegationPartition(brief, [...lots, plan.alleys], registry, observe ? { observe } : {}));
   return attestPortalConnectivity({ ...result, brief: structuredClone(brief) });
 }
 

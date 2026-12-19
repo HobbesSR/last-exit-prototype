@@ -8,6 +8,7 @@ import {
   type SitingCanvas, createProspectiveParcels, SCATTER_CORD_BUDGET, boundaryBoxFilter,
   boxesAgainstHints, latticeSlots, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount,
   placeExplicitLoot, areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels,
+  classAppearance,
 } from '../sdk.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { PLANT_MACHINE } from '../placeables/plant-machine.ts';
@@ -126,7 +127,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
       if (!clear(canvas, box(site.slot))) continue;
       const shed = box(site.slot), label = 'plant-shed-1';
       const seed = Math.floor(draw(brief.seed, shed.x, shed.y, CHANNEL.design) * 2 ** 31);
-      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: PLANT_SHED_APPEARANCE }, size)), { design, allocation, realization, rejected } = built.details;
+      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: classAppearance(brief, 'shed', PLANT_SHED_APPEARANCE) }, size)), { design, allocation, realization, rejected } = built.details;
       if (!commit(canvas, label, { elements: placedElements(built, label, shed.x, shed.y, size) })) continue;
       for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) shedSlots.add(key(site.slot.x + i * PERIOD, site.slot.y + j * PERIOD));
       if (design.spaces.length > 1) designed++;

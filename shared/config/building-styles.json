@@ -1,0 +1,25 @@
+{
+  "styles": {
+    "teal-shopfront": { "finish": "folded-metal", "roofPaint": "storefrontTeal", "roofRim": "weatheredCoral", "wallMaterial": "warmMasonry", "floorMaterial": "concrete", "interiorTrim": "storefrontTeal", "roofSign": { "color": "weatheredCoral", "backing": "structuralVoid", "stripe": "dirtyCream" } },
+    "coral-stucco": { "finish": "folded-metal", "roofPaint": "weatheredCoral", "roofRim": "storefrontTeal", "wallMaterial": "dustyStucco", "floorMaterial": "warmMasonry", "interiorTrim": "storefrontTeal", "roofSign": { "color": "storefrontTeal", "backing": "structuralVoid", "stripe": "awningsYellow" } },
+    "cream-concrete": { "finish": "broad-panel", "roofPaint": "dirtyCream", "roofRim": "oldSignRed", "wallMaterial": "coolConcrete", "floorMaterial": "slatePaving", "interiorTrim": "oldSignRed", "roofSign": { "color": "oldSignRed", "backing": "structuralVoid", "stripe": "weatheredCoral" } },
+    "violet-brick": { "finish": "broad-panel", "roofPaint": "fadedViolet", "roofRim": "dirtyCream", "wallMaterial": "weatheredBrick", "floorMaterial": "slatePaving", "interiorTrim": "storefrontTeal" },
+    "advert-blue-metal": { "finish": "folded-metal", "roofPaint": "oldAdvertBlue", "roofRim": "sodiumAmber", "wallMaterial": "oxidizedMetal", "floorMaterial": "concrete", "interiorTrim": "sodiumAmber", "roofSign": { "color": "sodiumAmber", "backing": "structuralVoid", "stripe": "dirtyCream" } },
+    "slate-works": { "finish": "broad-panel", "roofPaint": "slateShadow", "roofRim": "sodiumAmber", "wallMaterial": "metal", "floorMaterial": "concrete", "interiorTrim": "oxidizedMetal", "roofSign": { "color": "oxidizedMetal", "backing": "structuralVoid", "stripe": "sodiumAmber" } },
+    "motel-turquoise": { "finish": "folded-metal", "roofPaint": "motelTurquoise", "roofRim": "electricTurquoise", "wallMaterial": "coolConcrete", "floorMaterial": "concrete", "interiorTrim": "motelTurquoise", "roofSign": { "color": "electricTurquoise", "backing": "structuralVoid", "stripe": "sodiumAmber" } },
+    "bare-concrete": { "finish": "broad-panel", "roofPaint": "coolConcrete", "roofRim": "structuralVoid", "wallMaterial": "coolConcrete", "floorMaterial": "concrete", "interiorTrim": "coolConcrete", "roofSign": { "color": "oldAdvertBlue", "backing": "structuralVoid", "stripe": "dirtyCream" } },
+    "sign-red-stucco": { "finish": "folded-metal", "roofPaint": "oldSignRed", "roofRim": "weatheredCoral", "wallMaterial": "dustyStucco", "floorMaterial": "warmMasonry", "interiorTrim": "oldSignRed", "roofSign": { "color": "oldSignRed", "backing": "structuralVoid", "stripe": "dirtyCream" } }
+  },
+  "classes": {
+    "storefront": ["teal-shopfront", "coral-stucco", "cream-concrete", "violet-brick", "sign-red-stucco"],
+    "compound": ["violet-brick", "coral-stucco", "cream-concrete"],
+    "hall": ["teal-shopfront", "coral-stucco", "cream-concrete", "slate-works"],
+    "warehouse": ["teal-shopfront", "slate-works", "advert-blue-metal"],
+    "post": ["advert-blue-metal"],
+    "shed": ["slate-works"],
+    "office": ["advert-blue-metal"],
+    "gas-station": ["motel-turquoise"],
+    "collapsed-parking": ["bare-concrete"],
+    "ruined-restaurant": ["sign-red-stucco"]
+  }
+}
