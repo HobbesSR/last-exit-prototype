@@ -8,7 +8,7 @@ import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
 
-// A real 12x6 map has hundreds of ground items. Give the first case a budget 128 bodies above its containers,
+// A real 12x6 map has hundreds of ground items. Give the first case a budget 128 bodies above its solid cases,
 // which count in the opening (#1468), to exercise saturation: without a reserve the opening loot takes every
 // available slot (#523).
 const map = generateLiveMap(4217, contentById('content-6'), DEFAULT_LIVE_ZONE_SIZE);
@@ -31,7 +31,9 @@ test('content without a reserve fills the world with map items, so no drop can b
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    setup.tuning.items.drops.bodyCapacity = 128 + (map.containers?.length ?? 0);
+    // A trunk is part of a static car and consumes no dynamic body slot.
+    const cases = setup.bodies.filter(body => body.id.kind === 'container');
+    setup.tuning.items.drops.bodyCapacity = 128 + cases.length;
     const actor = ids.actorOfPlayer.get(p.id);
     match = new TickMatch(s, setup, ids);
     match.step();

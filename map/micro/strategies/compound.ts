@@ -15,7 +15,7 @@ import { COMPOUND_RING } from '../placeables/compound-ring.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
-import { COMPOUND_RESIDENTIAL_PRESETS } from '../building/presets.ts';
+import { COMPOUND_RESIDENTIAL_MARKS } from '../building/wear-geometry.ts';
 
 /** The catalogue's proposed shape need (54): the compound at least this many cells a side, so its court is at least 4. */
 const MIN_SIDE = 10;
@@ -39,7 +39,8 @@ export type CompoundAppearanceOptions = TieredAppearanceOptions;
 
 export function createCompoundAppearance(options: CompoundAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: COMPOUND_RESIDENTIAL_PRESETS,
+    buildingClass: 'compound',
+    marks: COMPOUND_RESIDENTIAL_MARKS,
     thresholds: [0.35, 0.7],
     tierChannel: 'compound-tier',
   });
@@ -288,22 +289,14 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   elements.push(...exterior.elements);
   delegateYard(brief, [site, ...exterior.boxes], [...steps, ...exterior.steps], elements, context, observeYard);
   brief = context.brief;
-  const lootRules = brief.parameters?.lootRules === true;
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
-  const loot = placeExplicitLoot(brief, elements, lootRules
-    ? [
-        // #1826 / 17.8: compound loot spawns inside rooms and nooks only, never in the open.
-        { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 450, 2, 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 200, 2, 8) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor },
-      ]
-    : [
-        { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove'], count: areaLootCount(brief.cells.length, 450, 2, 4) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 8) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
-      ], lootRules ? { liveAccess: true } : undefined);
+  const loot = placeExplicitLoot(brief, elements, [
+    // #1826 / 17.8: compound loot spawns inside rooms and nooks only, never in the open.
+    { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: 1 },
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 450, 2, 4) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 200, 2, 8) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor },
+  ], { liveAccess: true });
   return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }));
 }
 

@@ -26,7 +26,7 @@ test('small Junkyard uses Refuse over the original brief without inventing a sea
 
 test('connected arms share one yard, an accessible office and a passable boom', () => {
   for (const masks of [SMALL_MASKS, MASKS]) {
-    const input = { ...brief('ell', 5, ...masks.ell), parameters: { searchableTrunks: true } };
+    const input = brief('ell', 5, ...masks.ell);
     const node = executeDelegation(input, JUNKYARD_REGISTRY);
     const owners = executionLeaves(node), flat = flattenDelegationResult(node);
     assert.equal(owners.length, 1);

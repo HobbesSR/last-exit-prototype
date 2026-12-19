@@ -6,7 +6,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { TRANSIT_STATION_PRESETS } from '../building/presets.ts';
+import { TRANSIT_STATION_MARKS } from '../building/wear-geometry.ts';
 
 export const TRANSIT_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oldAdvertBlue',
@@ -22,7 +22,8 @@ export const TRANSIT_WARP_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<O
 
 export function createTransitStationAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: TRANSIT_STATION_PRESETS,
+    buildingClass: 'hall',
+    marks: TRANSIT_STATION_MARKS,
     thresholds: [0.35, 0.7],
     tierChannel: 'transit-tier',
   });
@@ -94,18 +95,12 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   });
   const { elements } = cover;
   const coreElements = warps.map(point => ({ kind: 'warp' as const, ...point }));
-  const lootRules = brief.parameters?.lootRules === true;
   const loot = brief.cells.length >= 36
-    ? placeExplicitLoot(brief, elements, lootRules
-        ? [
-            // #1826 / 17.8: prefer weapons inside buildings; open transit carries low-tier consumables and loose ammo.
-            { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 2) },
-            { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-          ]
-        : [
-            { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
-            { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-          ], { coreElements, avoid: standingRoom(sites) })
+    ? placeExplicitLoot(brief, elements, [
+        // #1826 / 17.8: prefer weapons inside buildings; open transit carries low-tier consumables and loose ammo.
+        { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 200, 1, 2) },
+        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
+      ], { coreElements, avoid: standingRoom(sites) })
     : [];
 
   return attestPortalConnectivity(

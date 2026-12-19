@@ -3,7 +3,7 @@ import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '..
 import { oriented } from './frame.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import type { Placeable } from './placeable.ts';
-import { MARKET_STALL_PRESETS } from '../building/presets.ts';
+import { MARKET_STALL_MARKS } from '../building/wear-geometry.ts';
 
 /*
  * `market-stall`: a low counter beneath an optional open-sided awning.
@@ -67,7 +67,8 @@ export function createMarketStallAppearance(options: MarketStallAppearanceOption
     w: bw,
     h: bh,
   }, {
-    presets: MARKET_STALL_PRESETS,
+    buildingClass: 'storefront',
+    marks: MARKET_STALL_MARKS,
     thresholds: [0.4, 0.75],
     tierChannel: 'stall-tier',
   });

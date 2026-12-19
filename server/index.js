@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { createHash } from 'node:crypto';
 import { HZ } from '../shared/simulation/rules.ts';
 import { contentById } from '../shared/simulation/content.ts';
+import { parseClassStyles } from '../map/micro/building/styles.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createFileReplayStore } from './replay-store.js';
 import { createRoomService } from './room-service.js';
@@ -56,16 +57,16 @@ function printListeningUrls(host, port, policy) {
  * `edgeLink` is the loopback TCP port (0 for any) where the Rust edge connects (24.5).
  * `content` supplies new rooms' content for tests. `contentId` pins a shipped set for rooms and map workers.
  */
-export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, searchableTrunks = false, lootRules = false, buildingStyles = false, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, buildingStyles = undefined, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
   if (content && contentId) throw new Error('Choose either content or contentId.');
   const selectedContent = contentId ? contentById(contentId) : undefined;
   profiler.enable(profile);
   const policy = devToolsPolicy(devTools);
   const replays = await createFileReplayStore(replayDir);
   // Maps are generated on a worker thread, so creating a room never stalls the others (#253).
-  const maps = generateMap ? null : createMapGenerator(selectedContent, searchableTrunks, lootRules, buildingStyles);
+  const maps = generateMap ? null : createMapGenerator(selectedContent, buildingStyles);
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
-  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, searchableTrunks, lootRules, buildingStyles) : null;
+  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, buildingStyles) : null;
   const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
   const service = createRoomService({ replays, devTools: policy, content: selectedContent ? () => selectedContent : content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
   const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
@@ -156,13 +157,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
-  const searchableTrunks = process.argv.includes('--searchable-trunks');
-  const lootRules = process.argv.includes('--loot-rules');
-  // `--building-styles` draws each class's default styles; `--building-styles=storefront:violet-brick;hall:slate-works`
-  // names lists for some classes (56 "Shared building styles").
-  const stylesArg = process.argv.find(arg => arg === '--building-styles' || arg.startsWith('--building-styles='));
-  const buildingStyles = stylesArg === undefined ? false : stylesArg.includes('=') ? stylesArg.slice(stylesArg.indexOf('=') + 1) || true : true;
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, searchableTrunks, lootRules, buildingStyles });
+  const stylePrefix = '--building-styles=';
+  const args = process.argv.slice(2);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override.`);
+  const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
+  if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
+  const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
+  if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, buildingStyles });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

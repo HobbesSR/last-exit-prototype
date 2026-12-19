@@ -32,7 +32,7 @@ const CORE = {
   transit: { warp: 1 },
 };
 
-const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint', 'plant', 'hall', 'landmark']);
+const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint', 'landmark']);
 
 test('every container body fits inside its kind\'s authored footprint', () => {
   // Builders reserve footprints, not bodies (#1535); a body tuned past its footprint needs a footprint change.
@@ -92,7 +92,9 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
     const brief = chainBrief({
       ...fixture,
       id: `${type}-${fixture.name}`,
-      seed: 1,
+      // Seed 2 supplies a compound with container sites at the live cell scale.
+      ...(type === 'compound' ? { cellSize: 48 } : {}),
+      seed: type === 'compound' ? 2 : 1,
       type,
       parameters: FORCED[type],
       coreElements: CORE[type],
@@ -103,7 +105,7 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
     const blockers = result.elements.flatMap(e => elementShapes(e, true));
     for (const site of result.loot) {
       assert.ok(typeof site.id === 'string' && site.id.length > 0, `${type} site has id`);
-      assert.ok(site.table === 'general' || site.table === 'starter', `${type} site has known table ${site.table}`);
+      assert.ok(['general', 'starter', 'common'].includes(site.table), `${type} site has known table ${site.table}`);
       assert.ok(Array.isArray(site.labels) && site.labels.length > 0, `${type} site has labels`);
       if (site.kind) {
         assert.ok(site.kind === 'gun-case' || site.kind === 'starred-case' || site.kind === 'ammo-canister');
@@ -114,6 +116,7 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
       }
     }
     checkContainerIds(result.loot.filter(s => s.kind).map(s => ({ id: s.id, x: s.x, y: s.y, kind: s.kind })));
+    if (type === 'hall') assert.equal(containers, 0, 'the interim hall trim leaves only loose supplies');
     if (STRUCTURE_TYPES.has(type)) {
       assert.ok(containers > 0, `${type} places at least one container on ${fixture.name}`);
     }

@@ -93,3 +93,36 @@ try {
   await page.screenshot({ path: 'test-results/issue-1826/tier0-contrast-1826.png', fullPage: true });
 } finally { await browser.close(); }
 ```
+
+## Production scene at adoption (#1986)
+
+At `0f541016`, use the setup of `tests/art-witness.browser.mjs` through the installation
+of `window.witness`, replacing the theme loop and later checks with this capture loop.
+Keep the witness cleanup. Run the copy beside the original with Node 24.15 and Chrome
+at DPR 1. The four captures use the signature palette, a fixed clock, and no fog,
+lighting or wear. From left to right the items are a bandage and pistol, automatic
+and shotgun ammunition. At 1.12× each has a distinct silhouette. At 0.16× the marks
+are only a few pixels wide. Judge the bandage and ammo colours at native size.
+
+```js
+for (const [surface, y] of [['dark-ground', 220], ['light-floor', 620]]) {
+  await page.evaluate(y => {
+    const { state } = window.witness;
+    state.players = state.players.filter(p => p.id === 'self');
+    state.items = [
+      { id: 't0-bandage', kind: 'bandage', tier: 0, x: 300, y },
+      { id: 't0-pistol-ammo', kind: 'ammo', family: 'pistol', tier: 0, x: 350, y },
+      { id: 't0-auto-ammo', kind: 'ammo', family: 'automatic', tier: 0, x: 400, y },
+      { id: 't0-shotgun-ammo', kind: 'ammo', family: 'shotgun', tier: 0, x: 450, y },
+    ];
+  }, y);
+  for (const zoom of [PLAY_ZOOM, 0.16]) {
+    await page.evaluate(({ y, zoom }) => window.witness.settle({
+      palette: 'signature', lighting: false, wear: false, directed: true, fog: false,
+      followId: null, camera: { x: 375, y, zoom }, selfPos: { x: 1100, y: 850 }, roofSteps: 30,
+    }), { y, zoom });
+    const view = zoom === 0.16 ? 'low' : 'gameplay';
+    await page.screenshot({ path: path.join(outDir, `${surface}-${view}.png`) });
+  }
+}
+```

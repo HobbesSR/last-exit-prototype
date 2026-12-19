@@ -56,8 +56,7 @@ export function siteCars(brief: RegionBrief, yard: ProspectiveParcels, arms: Cel
   let kept = 0, attempts = 0;
   for (const { x, y } of sites.slice(0, 60)) {
     const direction = random.shuffle(['E', 'S', 'W', 'N'] as const)[0]!;
-    const car = expectPlaced(DERELICT_CAR.build(brief.parameters?.searchableTrunks === true
-      ? { direction, table: 'common' } : { direction }, size));
+    const car = expectPlaced(DERELICT_CAR.build({ direction, table: 'common' }, size));
     const [body, rear] = demandShapes(car.demand, x, y, size);
     if (!yard.fits(body!) || !yard.spaced(body!) || !yard.fill.contains(rear!) || !yard.spaced(rear!)) continue;
     const patch = car.demand.clear[0]!;

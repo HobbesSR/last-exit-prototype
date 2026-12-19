@@ -1,5 +1,5 @@
 {
-  "id": "content-common-tier-1",
+  "id": "content-21",
   "extends": "content-20",
   "itemTiers": {
     "medkit": 1,

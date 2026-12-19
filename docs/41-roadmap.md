@@ -17,7 +17,11 @@ tracker (#1431's closing comment).
 
 ## Order
 
-Gameplay and content advance in light iterations alongside system hardening, prioritizing gameplay elements that stress the systems being hardened (#1053).
+The last planned content cut before the third [Foundation Pass](33.1-foundation-pass.md)
+is #1986. After it merges, take the freeze and [Phase 0 baseline](33.1.1-running-a-pass.md#phase-sequence)
+on the merged commit. Resume the remaining #1837 region work after the pass.
+
+Outside the freeze, gameplay and content advance in light iterations alongside system hardening, prioritizing gameplay elements that stress the systems being hardened (#1053).
 
 | Rank | Effort | Outcome | Reason for position | Tracker |
 | --- | --- | --- | --- | --- |
@@ -27,7 +31,7 @@ Gameplay and content advance in light iterations alongside system hardening, pri
 | 3 | Renderer bake/batch and SVG pipeline | Bake per-frame Phaser shapes into textures and design declarative SVG/op content ([29.4](29.4-drawing.md)) | Measures and fixes per-frame draw overhead before expanding authored art or choosing a renderer checkpoint | #1099, #841 |
 | 4 (Light iterations) | Gameplay, equipment and spatial reward/danger | Rebalance equipment (tiers and loot moved to the loot rework, #1431), gunfire cues and traps; opening-based sight and physics/network stress ([13](13-accepted-features.md) F-12/F-15–F-18, [14](14-match-rules.md), [29.1](29.1-physics-design.md), [17.3](17.3-product-gameplay.md) Q2–Q4) | Core product goal, iterated lightly alongside hardening systems with priority on mechanics that stress them | #436, #443, #444, #825; per [13](13-accepted-features.md) |
 | 5 | Map connectivity and authorship | Connectivity skeleton guarantees and builder perimeter/coordinate follow-ups ([17.2.11](17.2.11-navigation-structure-direction.md), [42.42](42.42-connectivity-skeleton-experiment.md)) | Informed by playtest feedback on sparse layouts and accelerated once `#772` preview tools are ready | #910, #1012, #1015 |
-| 6 | World and art grammar follow-ups | Expand block landmarks and shared building styles ([11.1](11.1-world-and-art-direction.md), [11.2.3](11.2.3-buildings-and-roofs.md#share-roof-styles-across-buildings), [29.4](29.4-drawing.md)) | Builds cleanly once renderer batching (`#1099`), SVG/declarative ops (`#841`) and appearance tools (`#772`) land; #2013 depends on none of them and is adopted with the #1986 content batch ([31.3](31.3-content-batches-and-recaptures.md)) | #581, #877, #2013 |
+| 6 | World and art grammar follow-ups | Expand block landmarks and shared building styles ([11.1](11.1-world-and-art-direction.md), [11.2.3](11.2.3-buildings-and-roofs.md#share-roof-styles-across-buildings), [29.4](29.4-drawing.md)) | Builds cleanly once renderer batching (`#1099`), SVG/declarative ops (`#841`) and appearance tools (`#772`) land; #2013 depends on none of them and ships with the #1986 content batch ([31.3](31.3-content-batches-and-recaptures.md)) | #581, #877, #2013 |
 | 7 (Later) | Live service, transport, renderer checkpoint and replay memory | Hosting/session compatibility ([28](28-operational-limits.md#before-public-deployment)), the anti-cheat baseline, viewer-publication/access/archive design ([17.4](17.4-live-service.md) #16, [26](26-recording-contract.md#proposed-viewer-publication)), QUIC join-latency tuning (#1201), archive split and downstream delayed spectator consumer ([28.1](28.1-deployment-topology.md)), Phaser/Pixi checkpoint, and on-demand arbitrary-seek replay rebuilds ([26](26-recording-contract.md)) | Waits on `#1099` measurements, or only binds at public scale and `72x36` matches; the room host (`#1078`/`#1089`) and the alpha wire (`#1092`) it waited on are done, and the publication design is part of this row | #907, #1074, #1097, #1098, #1201, #1100, #1102, #1123 |
 
 ## Parked

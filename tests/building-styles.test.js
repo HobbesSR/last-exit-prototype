@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BUILDING_STYLE_NAMES, appearanceNameIssues } from '../shared/appearance-names.ts';
 import { resolveBuildingAppearance } from '../public/appearance.js';
+import { expandBuildingStyle } from '../public/building-styles.js';
 import { DEFAULT_CLASS_STYLES } from '../shared/building-styles.ts';
 import { createStorefrontAppearance, buildHut } from '../map/micro/strategies/hut.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
@@ -17,10 +18,19 @@ import { chainBrief } from './helpers/chain-briefs.js';
 import { cellsOf } from './helpers/cells.js';
 import { brief as depotBrief, MASKS as DEPOT_MASKS } from './helpers/depot-fixtures.js';
 
-// #2013 stage 2: shared building styles behind `buildingStyles`. Off, maps are unchanged (the sweep).
+// #2013: buildings use shared styles by default.
 
 const PAINT_FIELDS = ['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim'];
 const STYLES = new Set(BUILDING_STYLE_NAMES);
+
+test('style resolution ignores descriptor paint and sign colours', () => {
+  const clean = { style: 'teal-shopfront', roofSign: { dx: 2, dy: 3, w: 40, h: 10 } };
+  const legacy = { ...clean, roofPaint: 'oldSignRed', wallMaterial: 'metal', finish: 'broad-panel',
+    roofSign: { ...clean.roofSign, color: 'oldSignRed', backing: 'dirtyCream', stripe: 'sodiumAmber' } };
+  assert.equal(expandBuildingStyle({ ...legacy, style: 'unknown' }).roofSign, undefined);
+  assert.equal(expandBuildingStyle({ roofSign: clean.roofSign }).roofSign, undefined);
+  assert.deepEqual(expandBuildingStyle(legacy), expandBuildingStyle(clean));
+});
 
 /**
  * Every building descriptor a region carries, on its elements and their roofs. Freight container
@@ -29,16 +39,9 @@ const STYLES = new Set(BUILDING_STYLE_NAMES);
 function buildingDescriptors(region) {
   return region.elements.flatMap(({ template }) => [
     ...template.appearance?.building ? [template.appearance.building] : [],
-    ...(template.roofs ?? []).flatMap(roof => roof.appearance && roof.id !== 'freight' ? [roof.appearance] : []),
+    ...(template.roofs ?? []).flatMap(roof => roof.appearance && !roof.appearance.freightPaint ? [roof.appearance] : []),
   ]);
 }
-
-/** The region with every appearance removed, to compare geometry alone. */
-function geometry(region) {
-  return JSON.parse(JSON.stringify(region.elements, (key, value) => key === 'appearance' ? undefined : value));
-}
-
-const on = brief => ({ ...brief, parameters: { ...brief.parameters, buildingStyles: true } });
 
 // Briefs the appearance and landmark tests already build, reused (#1546).
 const CASES = [
@@ -51,17 +54,15 @@ const CASES = [
   ['checkpoint', buildCheckpoint, chainBrief({ type: 'checkpoint', cells: cellsOf(24, 18), seed: 1, portals: [
     { id: 'west', axis: 'v', x: 0, y: 7, length: 3 }, { id: 'east', axis: 'v', x: 24, y: 12, length: 3 }] })],
   ['depot', buildDepot, depotBrief('field', 1, ...DEPOT_MASKS.field)],
-  // Lots inherit the switch on their dispatched briefs, so each child attests what was retained.
+  // Lots inherit style overrides on their dispatched briefs.
   ['block', buildBlock, chainBrief({ id: 'block-retail-test', type: 'block', seed: 3, cells: cellsOf(28, 20), portals: [
     { id: 'w', axis: 'v', x: 0, y: 10, length: 2 }, { id: 'e', axis: 'v', x: 28, y: 10, length: 2 }] })],
   ...LANDMARK_KINDS.map(kind => [kind, buildRegion, { ...regionExample({ type: 'landmark', northPortal: true }), parameters: { kind } }]),
 ];
 
-test('with styles on, buildings name a known style and no paint, and only appearance changes', () => {
+test('buildings name a known style and no paint by default', () => {
   for (const [name, build, brief] of CASES) {
-    const off = build(brief), styled = build(on(brief));
-    assert.deepEqual(geometry(styled), geometry(off), `${name}: geometry is unchanged`);
-    const descriptors = buildingDescriptors(styled);
+    const descriptors = buildingDescriptors(build(brief));
     assert.ok(descriptors.length, `${name} carries building descriptors`);
     for (const desc of descriptors) {
       assert.ok(STYLES.has(desc.style), `${name}: style ${desc.style}`);

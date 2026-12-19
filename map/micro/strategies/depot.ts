@@ -13,7 +13,7 @@ import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
 import { CONTAINER_ROW } from '../placeables/container-row.ts';
-import { DEPOT_WAREHOUSE_APPEARANCE } from '../building/presets.ts';
+import { DEPOT_WAREHOUSE_MARKS } from '../building/wear-geometry.ts';
 
 /** The catalogue's proposed shape need (54): a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -129,7 +129,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     if (brief.portals.length && !yard.has(key(x - AISLE, y - AISLE))) continue;
     const label = `depot-warehouse-${warehouses + 1}`;
     const seed = Math.floor(draw(brief.seed, u, v, CHANNEL.design) * 2 ** 31);
-    const built = expectPlaced(WAREHOUSE.build({ w: alongX ? room : across, h: alongX ? across : room, alongX, seed, appearance: classAppearance(brief, 'warehouse', DEPOT_WAREHOUSE_APPEARANCE, seed), shelfAppearance: { material: 'oxidizedMetal' } }, size));
+    const built = expectPlaced(WAREHOUSE.build({ w: alongX ? room : across, h: alongX ? across : room, alongX, seed, appearance: classAppearance(brief, 'warehouse', DEPOT_WAREHOUSE_MARKS, seed), shelfAppearance: { material: 'oxidizedMetal' } }, size));
     const { design, allocation, realization, rejected } = built.details;
     warehouses++;
     sitedWarehouses.push({ label, origin: { x: x * size, y: y * size }, cellSize: size, design, allocation, realization, ...rejected.length ? { rejected } : {} });
@@ -217,24 +217,15 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   }
 
   const elements = [...canvas.elements];
-  const lootRules = brief.parameters?.lootRules === true;
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
-  const loot = placeExplicitLoot(brief, elements, lootRules
-    ? [
-        // #1826 / 17.8: prefer weapons and starred cases inside depot warehouses.
-        ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, accepts: indoor, count: 1 }] : []),
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], ...(warehouses > 0 ? { accepts: indoor } : {}), count: areaLootCount(brief.cells.length, 600, 2, 5) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
-        { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
-      ]
-    : [
-        ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, count: 1 }] : []),
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 600, 2, 5) },
-        { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
-        { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
-      ], lootRules ? { liveAccess: true } : undefined);
+  const loot = placeExplicitLoot(brief, elements, [
+    // #1826 / 17.8: prefer weapons and starred cases inside depot warehouses.
+    ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, accepts: indoor, count: 1 }] : []),
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], ...(warehouses > 0 ? { accepts: indoor } : {}), count: areaLootCount(brief.cells.length, 600, 2, 5) },
+    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
+    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
+  ], { liveAccess: true });
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
       ...(shippingContainers ? { shippingContainers } : {}),

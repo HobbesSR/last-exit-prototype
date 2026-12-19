@@ -7,7 +7,7 @@ import {
   builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { DEPARTURE_EXIT_PRESETS } from '../building/presets.ts';
+import { DEPARTURE_EXIT_MARKS } from '../building/wear-geometry.ts';
 
 export const DEPARTURE_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
@@ -23,7 +23,8 @@ export const DEPARTURE_HUNTER_RIG_APPEARANCE: ObstacleAppearance = Object.freeze
 
 export function createDepartureFacilityAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: DEPARTURE_EXIT_PRESETS,
+    buildingClass: 'hall',
+    marks: DEPARTURE_EXIT_MARKS,
     thresholds: [0.3, 0.65],
     tierChannel: 'departure-tier',
   });

@@ -188,41 +188,14 @@ and the third milestone, §38, waits for multiple floors (16).
 
 ## Kits and appearance descriptors
 
-Under the art plan's step 5 (#586, #585; evidence in [42.45](42.45-art-delivery-evidence.md)), procedural buildings take
-authored presentation descriptors (`BuildingAppearance`, [29.4](29.4-drawing.md), [52](52-map-primitives-and-library.md))
-without changing authoritative geometry, navigation, or simulation RNG:
-- **Commercial retail storefront kit (`hut` and `HOUSE`):** three visual decay tiers
-  (`RETAIL_STOREFRONT_INTACT`, `RETAIL_STOREFRONT_WEATHERED`, `RETAIL_STOREFRONT_DAMAGED` / `createStorefrontAppearance`)
-  supply dominant masonry/concrete/stucco wall materials, storefront teal / weathered coral / dirty cream
-  painted rooftops, proportional commercial roof signs along door frontages, and non-repeating drainage,
-  faded panel, and competition scorch marks (`scorchMark`). Placements are footprint-aware and vary
-  across seeds without identical repeated scars.
-- **Warehouse kit (`depot` and `WAREHOUSE`):** industrial cool concrete floor, oxidized metal
-  walls, legacy storefront teal roof, weathered coral signage, and floor/roof drainage neglect.
-- **Civic market kit (`market` and `MARKET_STALL`):** three visual decay tiers
-  (`MARKET_STALL_INTACT`, `MARKET_STALL_WEATHERED`, `MARKET_STALL_DAMAGED` / `createMarketStallAppearance`)
-  supply vibrant awnings yellow, weathered coral, and dirty cream fabric awnings, counters
-  in oxidized metal, dusty stucco, and cool concrete, and drainage neglect.
-- **Compound residential/office kit (`compound` and `COMPOUND_RING`):** perimeter residential
-  and office blocks across three tiers (`COMPOUND_RESIDENTIAL_INTACT`, `COMPOUND_RESIDENTIAL_WEATHERED`,
-  `COMPOUND_RESIDENTIAL_DAMAGED` / `createCompoundAppearance`) with faded violet, weathered coral,
-  and dirty cream roofs, weathered brick, dusty stucco, and cool concrete walls, and courtyard paving
-  (`coolConcrete`). Perimeter room pieces receive individual appearances drawn from per-room seeds and sized to each piece's bounds, sharing the compound's decay tier without duplicating scars across rooms.
-- **Heavy industrial plant kit (`plant` and `PLANT_MACHINE`):** industrial sheds
-  (`PLANT_SHED_APPEARANCE` with slate shadow roof, metal walls, and sodium amber focal rims),
-  cooling towers (`coolConcrete` with `sodiumAmber` focal rim), and generator substations
-  (`oxidizedMetal` with `electricTurquoise` focal rim).
-- **Block-scale landmark kit (`landmark` and `LANDMARK_SITE`, #769):** three silhouettes,
-  each a building design realized through the pipeline rather than hand-placed parts
-  (see below).
-
-The presets above live in `map/micro/building/presets.ts`.
+Under the art plan's step 5 (#586, #585), building descriptors carry styles and
+footprint-aware sign and neglect geometry without changing collision geometry. Compound rooms
+share a wear tier while varying their marks across pieces. Plant machinery retains its own
+obstacle appearances. Landmarks use building designs realized through the pipeline.
 
 ### Shared building styles
 
-Content experiment, off by default (#2013 stage 2, batch #1986). The brief parameter
-`buildingStyles: true` (`npm run dev:preview`, [22.3](22.3-server.md#region-playtests)) gives
-buildings shared styles in place of their presets' paints, following
+Buildings use shared styles by default (#2013, batch #1986), following
 [11.2.3](11.2.3-buildings-and-roofs.md#share-roof-styles-across-buildings). A style is named by
 how it looks: its roof finish, roof paint, rim, walls, floor, trim and sign colours. It may serve
 several classes.
@@ -231,15 +204,14 @@ Styles are data (Corey, 2026-12-18). `shared/config/building-styles.json` define
 names only, and lists the styles each class draws from by default. `shared/building-styles.ts`
 checks the file when it loads and names every problem. Adding or restyling a style, or changing a
 class's defaults, needs no code. A brief or library class can also name its own lists, because
-`buildingStyles` takes either form:
+`buildingStyles` accepts a string:
 
-- `true` draws each class from its defaults.
 - A string names lists for some classes, such as
   `'storefront: violet-brick, coral-stucco; hall: slate-works'`. The other classes keep their
   defaults. Brief parameters are scalars, so the lists are a string. An unknown class or style,
   or an empty list, throws.
 
-The server takes the same forms: `--building-styles`, or
+The server accepts an override with
 `--building-styles=storefront:violet-brick;hall:slate-works`.
 
 The classes are fixed in code, because each builder names the class it builds. The defaults are:
@@ -258,8 +230,7 @@ The descriptor names the style and a wear level (`weathered`, `damaged`, or none
 keeps the placement of its sign and neglect marks. `public/building-styles.js` resolves it
 ([29.4.2](29.4.2-appearance-and-lighting.md)). Wear is an overlay: the neglect marks and the
 client's wear shading apply to any style, and a building no longer changes paint or construction
-as it wears. The wear roll, sign placement and neglect scatter draw exactly as with the switch
-off, so geometry is unchanged. The style is drawn on its own stream from the same seed as the wear
+as it wears. The style is drawn on its own stream from the same seed as the wear
 roll, so a compound's rooms and a hall's bays share one style. A style without a sign draws none
 where the builder placed one. Freight container lids and the shipyard's container roofs keep
 their container paint.
@@ -269,11 +240,11 @@ their container paint.
 `landmark-site` (20.8) builds three block-scale landmarks whose former use reads
 from a non-rectangular roof contour at gameplay and distant zoom (11.1 §7–§8):
 
-| Kind | Plan | Envelope | Appearance |
+| Kind | Plan | Envelope | Mark placement and default style |
 | --- | --- | --- | --- |
-| `gas-station` | L: a 6 × 4 shop over a 3 × 3 service bay, two pump islands | 8 × 7 | `GAS_STATION_APPEARANCE` — motel-turquoise roof, electric-turquoise sign, sodium-amber pump rims |
-| `collapsed-parking` | Comb: an 11 × 3 deck over three 3 × 3 bays open south | 11 × 6 | `COLLAPSED_PARKING_APPEARANCE` — cool concrete deck, structural-void rim, old-advert-blue sign |
-| `ruined-restaurant` | 10 × 6 with its south-west 2 × 2 corner missing behind a wide storefront opening | 10 × 6 | `RUINED_RESTAURANT_APPEARANCE` — old-sign-red roof, weathered-coral rim, faded panel and scorch |
+| `gas-station` | L: a 6 × 4 shop over a 3 × 3 service bay, two pump islands | 8 × 7 | `GAS_STATION_MARKS` and `motel-turquoise` — motel-turquoise roof, electric-turquoise sign, sodium-amber pump rims |
+| `collapsed-parking` | Comb: an 11 × 3 deck over three 3 × 3 bays open south | 11 × 6 | `COLLAPSED_PARKING_MARKS` and `bare-concrete` — cool concrete deck, structural-void rim, old-advert-blue sign |
+| `ruined-restaurant` | 10 × 6 with its south-west 2 × 2 corner missing behind a wide storefront opening | 10 × 6 | `RUINED_RESTAURANT_MARKS` and `sign-red-stucco` — old-sign-red roof, weathered-coral rim, faded panel and scorch |
 
 Each is a `BuildingDesign` partitioned by `allocateBuilding` (the parking comb is
 authored, as `compound`'s ring is) and realized by `realizeBuilding`, so it gets

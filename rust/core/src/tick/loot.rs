@@ -72,25 +72,17 @@ pub fn draw_loot<'a>(
         .copied()
 }
 
-/// Draw a common-tier item for a trunk (#1826). When the match catalogue assigns tier 0 directly
-/// (`content-common-tier-1`), derive eligibility from `item.tier == 0`; otherwise retain the legacy
-/// placement filter for `content-20` (bandages and ammunition).
+/// A common trunk draws only from tier zero, even when the catalogue has no such items.
 pub(super) fn draw_common<'a>(
     catalogue: &'a ItemCatalogue,
     seed: u32,
     key: &str,
     labels: &[String],
 ) -> Option<(&'a str, &'a ItemDefinition)> {
-    let has_tier_zero = catalogue.iter().any(|(_, item)| item.tier == 0);
     let pool: Vec<_> = catalogue
         .iter()
-        .filter(|(id, item)| {
-            let eligible = if has_tier_zero {
-                item.tier == 0
-            } else {
-                *id == "bandage" || matches!(item.tuning, ItemTuning::Ammo { .. })
-            };
-            eligible
+        .filter(|(_, item)| {
+            item.tier == 0
                 && (labels.is_empty() || item.labels.iter().any(|label| labels.contains(label)))
         })
         .collect();

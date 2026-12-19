@@ -3,11 +3,12 @@ import {
   createTieredBuildingAppearance, type TieredAppearanceOptions, type BuiltRegion, type RegionBrief,
   unfilledRegion,
 } from '../sdk.ts';
-import { OPEN_PARCEL_PRESETS } from '../building/presets.ts';
+import { OPEN_PARCEL_MARKS } from '../building/wear-geometry.ts';
 
 export function createOpenParcelAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: OPEN_PARCEL_PRESETS,
+    buildingClass: 'storefront',
+    marks: OPEN_PARCEL_MARKS,
     thresholds: [0.35, 0.7],
     tierChannel: 'open-parcel-tier',
     weatheredFloorStainChance: 0.7,

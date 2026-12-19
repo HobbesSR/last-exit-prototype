@@ -7,7 +7,8 @@ import type { BuildingRealization } from '../building/realize.ts';
 import type { Box, BuildingAppearance } from '../../../shared/types.ts';
 import type { Cell } from '../../kernel/cell.ts';
 import type { Placeable, PlacedElement } from './placeable.ts';
-import { LANDMARK_APPEARANCE } from '../building/presets.ts';
+import { LANDMARK_MARKS } from '../building/wear-geometry.ts';
+import { classAppearance } from '../building/styles.ts';
 
 /*
  * `landmark-site`: a block-scale landmark built as a building design, allocated and realized
@@ -164,7 +165,7 @@ export interface LandmarkSiteParams {
 
 export const LANDMARK_SITE = Object.freeze<Placeable<LandmarkSiteParams, LandmarkDetails>>({
   id: 'landmark-site',
-  version: 'landmark-site-2',
+  version: 'landmark-site-3',
   summary: 'A block-scale landmark (gas station, collapsed parking deck or ruined restaurant) built through the building pipeline.',
   params: [
     { name: 'kind', summary: 'Which landmark silhouette.', kind: 'enum', values: LANDMARK_KINDS },
@@ -192,7 +193,7 @@ export const LANDMARK_SITE = Object.freeze<Placeable<LandmarkSiteParams, Landmar
       roofed: design.spaces.map(space => space.id),
       exteriorOrder: ['N', 'E', 'S', 'W'],
       corners: 'horizontal',
-      appearance: appearance ?? LANDMARK_APPEARANCE[kind],
+      appearance: appearance ?? classAppearance({}, kind, LANDMARK_MARKS[kind], seed),
     });
     if (!realization.template || realization.issues.length) throw new Error(`${kind} cannot be realized: ${realization.issues.join(' ')}`);
     // A fixed design that loses an asked opening is a defect, not a new fallback.

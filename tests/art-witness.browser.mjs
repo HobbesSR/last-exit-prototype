@@ -8,19 +8,11 @@ import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
+import { classAppearance, styledAppearance } from '../map/micro/building/styles.ts';
 import {
-  MARKET_STALL_INTACT,
-  MARKET_STALL_WEATHERED,
-  MARKET_STALL_DAMAGED,
-  COMPOUND_RESIDENTIAL_INTACT,
-  COMPOUND_RESIDENTIAL_WEATHERED,
-  COMPOUND_RESIDENTIAL_DAMAGED,
-  PLANT_SHED_APPEARANCE,
-  PARK_PAVILION_INTACT,
-  CHECKPOINT_POST_INTACT,
-  RUINS_BUILDING_DAMAGED,
-  HALL_BUILDING_INTACT,
-} from '../map/micro/building/presets.ts';
+  MARKET_STALL_MARKS, COMPOUND_RESIDENTIAL_MARKS, PLANT_SHED_MARKS,
+  PARK_PAVILION_MARKS, CHECKPOINT_POST_MARKS, RUINS_BUILDING_MARKS, HALL_BUILDING_MARKS,
+} from '../map/micro/building/wear-geometry.ts';
 import { createCompoundAppearance } from '../map/micro/strategies/compound.ts';
 import { PARK_HEDGE_INTACT, PARK_TREE_APPEARANCE } from '../map/micro/strategies/park.ts';
 import { CHECKPOINT_BARRIER_APPEARANCE } from '../map/micro/strategies/checkpoint.ts';
@@ -157,12 +149,9 @@ function createWitnessScene() {
       w: 240,
       h: 170,
       appearance: {
-        floorMaterial: 'warmMasonry',
-        wallMaterial: 'warmMasonry',
-        roofPaint: 'storefrontTeal',
-        roofRim: 'weatheredCoral',
-        interiorTrim: 'storefrontTeal',
-        roofSign: { color: 'weatheredCoral', backing: 'structuralVoid', stripe: 'dirtyCream', dx: 28, dy: 16, w: 120, h: 24 },
+        style: 'teal-shopfront',
+        wear: 'weathered',
+        roofSign: { dx: 28, dy: 16, w: 120, h: 24 },
         neglect: {
           fadedPanel: { dx: 30, dy: 52, w: 88, h: 42 },
           roofDrainStain: { dx: 170, dy: 42, w: 44, h: 28 },
@@ -1880,9 +1869,9 @@ try {
 
   // 5c. Procedural commercial storefront kit adoption verification (41.2 step 5, #586 + #585):
   //     Verify that:
-  //     - Generated commercial storefront presets across decay tiers (intact, weathered, damaged) maintain
+  //     - Generated commercial storefront styles with wear tiers (intact, weathered, damaged) maintain
   //       recognizable commercial identity (color blocking, sign backings, entrance doorsteps).
-  //     - Decay contrast survives at gameplay zoom (intact vs weathered vs scorched damaged are visibly distinct).
+  //     - Style and wear contrast survive at gameplay zoom (intact vs weathered vs scorched damaged are visibly distinct).
   //     - Doorway openings and entrance readability survive roof fade in interior view.
   //     - Identity and layout survive distant LOD (0.28 zoom) and grayscale value contrast abstraction.
   const { HOUSE } = await import('../map/micro/placeables/house.ts');
@@ -1892,9 +1881,9 @@ try {
 
   // Build a controlled storefront demonstration map using the actual procedural HOUSE placeables:
   const storefrontCtx = createGenerationContext(98765);
-  const appIntact = createStorefrontAppearance({ roll: 0.1, w: 200, h: 160, door: 'S' });
-  const appWeathered = createStorefrontAppearance({ roll: 0.5, w: 200, h: 160, door: 'S' });
-  const appDamaged = createStorefrontAppearance({ roll: 0.9, w: 200, h: 160, door: 'S' });
+  const appIntact = createStorefrontAppearance({ roll: 0.1, w: 200, h: 160, door: 'S', styles: ['teal-shopfront'] });
+  const appWeathered = createStorefrontAppearance({ roll: 0.5, w: 200, h: 160, door: 'S', styles: ['coral-stucco'] });
+  const appDamaged = createStorefrontAppearance({ roll: 0.9, w: 200, h: 160, door: 'S', styles: ['cream-concrete'] });
 
   const hIntact = HOUSE.build({ w: 5, h: 4, door: 'S', spaces: 1, seed: 101, appearance: appIntact }, 40);
   const hWeathered = HOUSE.build({ w: 5, h: 4, door: 'S', spaces: 1, seed: 102, appearance: appWeathered }, 40);
@@ -2325,7 +2314,7 @@ try {
   assert.notEqual(storefrontDemo.weatheredRoofPx.hex, storefrontDemo.damagedRoofPx.hex, 'weathered roof differs from damaged roof');
   assert.notEqual(storefrontDemo.intactRoofPx.hex, storefrontDemo.damagedRoofPx.hex, 'intact roof differs from damaged roof');
 
-  // 3. Grayscale readability survives across decay tiers and against ground:
+  // 3. Grayscale readability survives across styles and wear tiers and against ground:
   assert.ok(intactRoofLumRatio >= 1.15, `intact roof survives grayscale contrast vs street (${intactRoofLumRatio})`);
   assert.ok(damagedRoofLumRatio >= 1.15, `damaged roof survives grayscale contrast vs street (${damagedRoofLumRatio})`);
   assert.ok(damagedVsIntactRoofRatio >= 1.25, `damaged cream roof separates in grayscale from intact teal roof (${damagedVsIntactRoofRatio})`);
@@ -2393,32 +2382,32 @@ try {
     playableArea: fullPlayableArea(2400, 1600),
     buildings: [
       // Compound residential room (intact)
-      { id: 'exp-compound-room', x: 160, y: 240, w: 160, h: 120, appearance: COMPOUND_RESIDENTIAL_INTACT },
+      { id: 'exp-compound-room', x: 160, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed
-      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: PLANT_SHED_APPEARANCE },
+      { id: 'exp-plant-shed', x: 360, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PLANT_SHED_MARKS) },
       // Compound residential room (generated damaged wear with scorch marks and floor stains)
       { id: 'exp-compound-damaged', x: 560, y: 240, w: 160, h: 120, appearance: expCompoundDamaged },
       // Remaining catalogue kits (#770): checkpoint security post, park pavilion, pillar hall bay, ruined room
-      { id: 'exp-checkpoint-post', x: 760, y: 240, w: 160, h: 120, appearance: CHECKPOINT_POST_INTACT },
-      { id: 'exp-park-pavilion', x: 960, y: 240, w: 160, h: 120, appearance: PARK_PAVILION_INTACT },
-      { id: 'exp-hall-bay', x: 760, y: 100, w: 160, h: 120, appearance: HALL_BUILDING_INTACT },
-      { id: 'exp-ruins-room', x: 960, y: 100, w: 160, h: 120, appearance: RUINS_BUILDING_DAMAGED },
+      { id: 'exp-checkpoint-post', x: 760, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'post', CHECKPOINT_POST_MARKS[0]) },
+      { id: 'exp-park-pavilion', x: 960, y: 240, w: 160, h: 120, appearance: classAppearance({}, 'shed', PARK_PAVILION_MARKS[0]) },
+      { id: 'exp-hall-bay', x: 760, y: 100, w: 160, h: 120, appearance: classAppearance({}, 'hall', HALL_BUILDING_MARKS[0]) },
+      { id: 'exp-ruins-room', x: 960, y: 100, w: 160, h: 120, appearance: classAppearance({}, 'ruined-restaurant', RUINS_BUILDING_MARKS[2]) },
     ],
     roofs: [
       // Market stall awnings
-      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_INTACT },
-      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_WEATHERED },
-      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: MARKET_STALL_DAMAGED },
+      { id: 'exp-stall-intact', groupId: 'stall-1', bounds: { x: 200, y: 100, w: 120, h: 80 }, origin: { x: 200, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[0], 'teal-shopfront') },
+      { id: 'exp-stall-weathered', groupId: 'stall-2', bounds: { x: 400, y: 100, w: 120, h: 80 }, origin: { x: 400, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[1], 'coral-stucco', 'weathered') },
+      { id: 'exp-stall-damaged', groupId: 'stall-3', bounds: { x: 600, y: 100, w: 120, h: 80 }, origin: { x: 600, y: 100 }, cellSize: 40, cells: stallCells, appearance: styledAppearance(MARKET_STALL_MARKS[2], 'cream-concrete', 'damaged') },
       // Compound residential roof (intact)
-      { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: COMPOUND_RESIDENTIAL_INTACT },
+      { id: 'exp-compound-roof', groupId: 'comp-1', bounds: { x: 160, y: 240, w: 160, h: 120 }, origin: { x: 160, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-room', appearance: classAppearance({}, 'compound', COMPOUND_RESIDENTIAL_MARKS[0]) },
       // Plant shed roof
-      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: PLANT_SHED_APPEARANCE },
+      { id: 'exp-plant-roof', groupId: 'plant-1', bounds: { x: 360, y: 240, w: 160, h: 120 }, origin: { x: 360, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-plant-shed', appearance: classAppearance({}, 'shed', PLANT_SHED_MARKS) },
       // Compound residential roof (generated damaged wear)
       { id: 'exp-compound-damaged-roof', groupId: 'comp-2', bounds: { x: 560, y: 240, w: 160, h: 120 }, origin: { x: 560, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-compound-damaged', appearance: expCompoundDamaged },
       // Checkpoint security post roof & Park pavilion roof (#770)
-      { id: 'exp-checkpoint-roof', groupId: 'cp-1', bounds: { x: 760, y: 240, w: 160, h: 120 }, origin: { x: 760, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-checkpoint-post', appearance: CHECKPOINT_POST_INTACT },
-      { id: 'exp-park-roof', groupId: 'park-1', bounds: { x: 960, y: 240, w: 160, h: 120 }, origin: { x: 960, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-park-pavilion', appearance: PARK_PAVILION_INTACT },
-      { id: 'exp-hall-roof', groupId: 'hall-1', bounds: { x: 760, y: 100, w: 160, h: 120 }, origin: { x: 760, y: 100 }, cellSize: 40, cells: roomCells, buildingId: 'exp-hall-bay', appearance: HALL_BUILDING_INTACT },
+      { id: 'exp-checkpoint-roof', groupId: 'cp-1', bounds: { x: 760, y: 240, w: 160, h: 120 }, origin: { x: 760, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-checkpoint-post', appearance: classAppearance({}, 'post', CHECKPOINT_POST_MARKS[0]) },
+      { id: 'exp-park-roof', groupId: 'park-1', bounds: { x: 960, y: 240, w: 160, h: 120 }, origin: { x: 960, y: 240 }, cellSize: 40, cells: roomCells, buildingId: 'exp-park-pavilion', appearance: classAppearance({}, 'shed', PARK_PAVILION_MARKS[0]) },
+      { id: 'exp-hall-roof', groupId: 'hall-1', bounds: { x: 760, y: 100, w: 160, h: 120 }, origin: { x: 760, y: 100 }, cellSize: 40, cells: roomCells, buildingId: 'exp-hall-bay', appearance: classAppearance({}, 'hall', HALL_BUILDING_MARKS[0]) },
     ],
     obstacles: [
       // Compound perimeter walls

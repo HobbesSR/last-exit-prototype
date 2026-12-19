@@ -2,12 +2,12 @@ import {
   attestPortalConnectivity,
   type BuildingObserver, createTieredBuildingAppearance, type TieredAppearanceOptions, elementShapes,
   validatePortalReach, areaBarrelCount, placeExplosiveBarrels, createBuilderCanvas, type BuiltRegion,
-  type RegionBrief, type RegionElement, builtRegion, areaLootCount, placeExplicitLoot, classAppearance,
+  type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot, classAppearance,
 } from '../sdk.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
-import { CHECKPOINT_POST_INTACT, CHECKPOINT_POST_PRESETS } from '../building/presets.ts';
+import { CHECKPOINT_POST_MARKS } from '../building/wear-geometry.ts';
 
 /** The deleted chicane's barrier finish (#1656), kept as the art witness's checkpoint barrier sample. */
 export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
@@ -20,7 +20,8 @@ export type CheckpointPostAppearanceOptions = TieredAppearanceOptions;
 
 export function createCheckpointPostAppearance(options: CheckpointPostAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: CHECKPOINT_POST_PRESETS,
+    buildingClass: 'post',
+    marks: CHECKPOINT_POST_MARKS,
     thresholds: [0.3, 0.7],
     tierChannel: 'checkpoint-tier',
     damagedSignScale: 0.8,
@@ -47,7 +48,7 @@ const BARREL_CHANNEL = 11;
  * post's design as `depot` reports its warehouses.
  */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, classAppearance(brief, 'post', CHECKPOINT_POST_INTACT), observe);
+  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, classAppearance(brief, 'post', CHECKPOINT_POST_MARKS[0]), observe);
   if (!elements.length) return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest));
   const size = brief.cellSize;
   const layout = elements.flatMap(element => elementShapes(element));
@@ -77,18 +78,11 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
 }
 
 function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {
-  if (brief.parameters?.lootRules === true) {
-    // #1826 / 17.8: checkpoint loot belongs in the guard post, nowhere else.
-    const inPost = (point: { underRoof: boolean }) => point.underRoof;
-    return placeExplicitLoot(brief, placed, [
-      { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
-      { id: 'supply', table: 'starter', labels: ['consumable', 'weapon'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
-      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
-    ], { liveAccess: true });
-  }
+  // #1826 / 17.8: checkpoint loot belongs in the guard post, nowhere else.
+  const inPost = (point: { underRoof: boolean }) => point.underRoof;
   return placeExplicitLoot(brief, placed, [
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 550, 1, 3) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'weapon'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 1, 8) },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-  ]);
+    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+    { id: 'supply', table: 'starter', labels: ['consumable', 'weapon'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+  ], { liveAccess: true });
 }

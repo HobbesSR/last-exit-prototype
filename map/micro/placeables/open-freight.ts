@@ -1,7 +1,6 @@
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import { bounds } from '../../../shared/shape.ts';
 import type { Decal } from '../../../shared/types.ts';
-import { FREIGHT_ROOF_APPEARANCE } from '../building/presets.ts';
 import { oriented } from './frame.ts';
 import type { Placeable } from './placeable.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS, type ShippingContainerParams } from './shipping-container.ts';
@@ -13,7 +12,7 @@ const ENDS = ['start', 'end', 'both', 'sealed'] as const;
 export interface OpenFreightParams extends ShippingContainerParams { opening: typeof ENDS[number] }
 
 export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
-  id: 'open-freight', version: 'open-freight-8',
+  id: 'open-freight', version: 'open-freight-9',
   summary: 'Shipping container with fixed double doors and a full-width roof.',
   params: [
     { name: 'length', summary: 'Length in cells.', kind: 'enum', values: SHIPPING_LENGTHS },
@@ -78,7 +77,7 @@ export const OPEN_FREIGHT = Object.freeze<Placeable<OpenFreightParams>>({
     const w = shell.w * cellSize, h = shell.h * cellSize;
     const template: ElementTemplate = {
       w, h, parts, decals,
-      roofs: [{ id: 'freight', cells, cellSize, thresholds, overhang: 0, appearance: FREIGHT_ROOF_APPEARANCE }],
+      roofs: [{ id: 'freight', cells, cellSize, thresholds, overhang: 0, appearance: { freightPaint: 'oxidizedMetal' } }],
     };
     if (sealed) {
       return { elements: [{ x: 0, y: 0, template }], demand: { body: shell, clear: [] }, details: undefined };

@@ -1,7 +1,7 @@
 # 14. Match rules and implemented defaults
 
-Every number here is a tuning default, not a design constant. The shipped default is
-`content-20` (#1788, Corey 2026-12-13), adopting manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
+Every number here is a tuning default, not a design constant. The shipped default
+`content-21` (#1986) adopts tier-zero bandages and loose ammunition from the retired experiment `content-common-tier-1` over `content-20`. `content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. These choices adopt the existing opt-in sets `content-auto-reload-1` (#1615), `content-bleed-2` (#1620), `content-match-timing-1` (#1613), `content-manual-weapon-pickup-1` (#1607), `content-death-blood-1` (#1621) and `content-blood-search-1` (#1633) over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -376,7 +376,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-10` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-11` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -388,9 +388,8 @@ also refuses absent charging or the wrong transit count; it supplies no corner
 fallbacks. Stations retain their owning region IDs.
 
 On open ground, cover and salvage lots, common loose supplies are ammunition
-and bandages. These drops and all loose bandages carry explicit tier 0.
-Medkits stay at tier 1. The placement rule is independent of container rolls
-([17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12), #1965).
+and bandages. The [catalogue and region rules](14.1-equipment-and-loot.md#loot-tables-1466)
+assign both to tier 0 everywhere, including drops from containers (#1986).
 
 Combat radii remain 12 for contestants and 23 for hunters; physics movement
 bodies use the narrower [character profile](#character-profile-439).
@@ -398,14 +397,14 @@ The existing west-to-east wall scales its progress to the actual map width.
 A 0.625-cell squeeze (30 units, 52) passes the contestant's 22.6-unit movement body
 and holds the hunter's 32.5 ([#2004](/corey/astra_test/issues/2004), [17.3](17.3-product-gameplay.md) item 28).
 
-Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
+Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier table (`common`, `general` or `starter`) and labels, and the game reweights the table at the site's position. Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
 
 Contestants start unarmed: `chain-live-8` retired the starter pistol that earlier
 versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-retired-starter-tools-move-to-builders-corey-2026-12-07-1659), #1677).
 
 Default live matches also get naked test pickups for playtesting (since `chain-live-7`):
 one pickup per enabled tool near the first contestant start, the live map's `entry`. The
-default `content-20` enables all eight. Since `chain-live-9` the region builder that owns
+default `content-21` enables all eight. Since `chain-live-9` the region builder that owns
 that start sites them ([20.3](20.3-builders-decomposition.md#starter-tools), #1679):
 `liveChainParams` asks for as many `starter-tool` sites as the content has tools, and
 `map/live.ts` puts the catalogue's tools on them in catalogue order, after loot, each with

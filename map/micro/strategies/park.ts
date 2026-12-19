@@ -13,7 +13,7 @@ import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 import { siteParkPocket } from './park-pocket.ts';
-import { PARK_PAVILION_PRESETS } from '../building/presets.ts';
+import { PARK_PAVILION_MARKS } from '../building/wear-geometry.ts';
 
 /**
  * Authored minimal appearance descriptors for municipal parks (`park`): hedges, trees, and civic
@@ -38,7 +38,7 @@ export const PARK_HEDGE_DAMAGED: ObstacleAppearance = Object.freeze<ObstacleAppe
   focalRim: { side: 'S' as const, color: 'weatheredCoral' },
 });
 
-export const PARK_HEDGE_PRESETS: readonly [ObstacleAppearance, ObstacleAppearance, ObstacleAppearance] = Object.freeze([
+export const PARK_HEDGE_MARKS: readonly [ObstacleAppearance, ObstacleAppearance, ObstacleAppearance] = Object.freeze([
   PARK_HEDGE_INTACT,
   PARK_HEDGE_WEATHERED,
   PARK_HEDGE_DAMAGED,
@@ -51,12 +51,13 @@ export const PARK_TREE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAp
 
 export function selectParkHedgeAppearance(roll: number): ObstacleAppearance {
   const index = roll < 0.35 ? 0 : roll < 0.75 ? 1 : 2;
-  return PARK_HEDGE_PRESETS[index]!;
+  return PARK_HEDGE_MARKS[index]!;
 }
 
 export function createParkPavilionAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
   return createTieredBuildingAppearance(options, {
-    presets: PARK_PAVILION_PRESETS,
+    buildingClass: 'shed',
+    marks: PARK_PAVILION_MARKS,
     thresholds: [0.35, 0.75],
     tierChannel: 'park-pavilion-tier',
   });

@@ -66,11 +66,11 @@ test('every exported building preset and strategy appearance names only known ap
     const dir = new URL(`../map/micro/${sub}`, import.meta.url);
     return readdirSync(dir).filter(f => f.endsWith('.ts')).map(f => new URL(f, dir));
   });
-  files.push(new URL('../map/micro/building/presets.ts', import.meta.url));
+  files.push(new URL('../map/micro/building/wear-geometry.ts', import.meta.url));
   let checked = 0;
   for (const file of files) {
     for (const [name, value] of Object.entries(await import(file.href))) {
-      if (!/APPEARANCE|_INTACT$|_WEATHERED$|_DAMAGED$|_PRESETS$/.test(name) || typeof value !== 'object') continue;
+      if (!/APPEARANCE|_INTACT$|_WEATHERED$|_DAMAGED$|_MARKS$/.test(name) || typeof value !== 'object') continue;
       assert.deepEqual(appearanceNameIssues(value, name), [], name);
       checked++;
     }

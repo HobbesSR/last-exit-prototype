@@ -21,7 +21,7 @@ const crates = result => result.elements.filter(e => e.label.startsWith('plant-i
 // Barrels (#1847, adopted in #1656) come after the crates, so the primary pieces are neither.
 const barrel = e => e.label.startsWith('plant-explosive-barrel-');
 const primary = result => result.elements.filter(e => !e.label.startsWith('plant-infill-crate-') && !barrel(e));
-const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const digest = value => createHash('sha256').update(JSON.stringify(value, (key, value) => key === 'appearance' ? undefined : value)).digest('hex');
 const cellBox = element => ({ x: element.x / SIZE, y: element.y / SIZE,
   w: element.template.w / SIZE, h: element.template.h / SIZE });
 const gap = (a, b) => Math.max(b.x - a.x - a.w, a.x - b.x - b.w,
@@ -38,7 +38,7 @@ test('plant infill preserves primary geometry with canonical candidate order', (
   assert.deepEqual(crates(result).map(e => e.label), crates(result).map((_, i) => `plant-infill-crate-${i + 1}`));
   // Primary elements are committed before the infill pass. Both pins include the
   // types-73 shed eaves and door landings.
-  assert.equal(digest(primary(result)), 'c0e3043595679b8adc9443f5d0548ba51ceb714dced1dd2352a3486871233d7b');
+  assert.equal(digest(primary(result)), '2d2e5c8c6c5292487167e5e9fa9b47653fee6e90021845287eb125b6f574e09b');
 });
 
 test('crates occupy only machine-roll slots and keep lattice aisles, shed and pipe stubs clear', () => {
@@ -121,7 +121,7 @@ test('density zero keeps the optional shed but adds no crates, and small regions
   assert.equal(shed.manifest.infillCrates, 0);
   assert.equal(crates(shed).length, 0);
   assert.ok(shed.elements.some(e => e.label.startsWith('plant-shed-')));
-  assert.equal(digest(traces), '3063454ff60750d51dae2277a9ae45130870939c4e041c4b1745b441c6aa6ed5');
+  assert.equal(digest(traces), '94224d256dcbb1536e42101f8c4a80211dea34217af3f3f294cac5cd2ba766bb');
   const thin = buildRegion({ ...brief(cellsOf(32, 9), 1, 0),
     portals: portals.map(portal => ({ ...portal, y: 3 })) });
   assert.equal(thin.elements.length, 0);

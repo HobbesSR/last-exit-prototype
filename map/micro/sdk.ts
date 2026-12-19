@@ -83,7 +83,7 @@ export type { ExecutionContext, ExecutionOptions, ExecutionRegistry, ExecutionBu
 
 // Buildings.
 export { createTieredBuildingAppearance, type TieredAppearanceOptions } from './building/decay.ts';
-export { classAppearance, classStyles, stylesOn, type BuildingClass } from './building/styles.ts';
+export { classAppearance, classStyles, type BuildingClass } from './building/styles.ts';
 export { emitWallRun } from './building/walls.ts';
 export type { WallOpening, WallRunOptions } from './building/walls.ts';
 export { OUTSIDE, validateBuildingDesign } from './building/design.ts';

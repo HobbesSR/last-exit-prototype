@@ -482,6 +482,11 @@ export interface Building extends Box {
   appearance?: BuildingAppearance | undefined;
 }
 
+export interface RoofAppearance extends BuildingAppearance {
+  /** Open freight lids use the container's own paint (#2035). */
+  freightPaint?: ColourName | undefined;
+}
+
 export interface Roof {
   id: string;
   groupId: string;
@@ -492,7 +497,7 @@ export interface Roof {
   overhang?: number | undefined;
   thresholds?: Cell[] | undefined;
   buildingId?: BuildingId | undefined;
-  appearance?: BuildingAppearance | undefined;
+  appearance?: RoofAppearance | undefined;
 }
 
 /** A ground-plane marking at a door or window: presentation only, never collision, sight or navigation (56.2). */

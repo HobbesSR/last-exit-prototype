@@ -1,6 +1,6 @@
 import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
-import { JUNKYARD_OFFICE_APPEARANCE } from '../building/presets.ts';
+import { JUNKYARD_OFFICE_MARKS } from '../building/wear-geometry.ts';
 import {
   capsule, elementShapes, findRegionRoute, type CellBox, demandShapes, expectPlaced, placedElements,
   rng, hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
@@ -35,7 +35,7 @@ export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: C
   const seed = Math.floor(rng(brief.seed, `${brief.id}:yard-office-plan`).next() * 2 ** 31);
   const office = (door: Side) => expectPlaced(HOUSE.build({
     w: 4, h: 3, door, spaces: 1, seed,
-    appearance: classAppearance(brief, 'office', JUNKYARD_OFFICE_APPEARANCE),
+    appearance: classAppearance(brief, 'office', JUNKYARD_OFFICE_MARKS),
   }, size));
   const blockers = yard.elements.flatMap(e => elementShapes(e));
   const plans = new Map<Side, ReturnType<typeof office>>();

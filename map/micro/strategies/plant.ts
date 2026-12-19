@@ -16,7 +16,7 @@ import { PLANT_PIPE_RUN } from '../placeables/plant-pipe-run.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
-import { PLANT_SHED_APPEARANCE } from '../building/presets.ts';
+import { PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -127,7 +127,7 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
       if (!clear(canvas, box(site.slot))) continue;
       const shed = box(site.slot), label = 'plant-shed-1';
       const seed = Math.floor(draw(brief.seed, shed.x, shed.y, CHANNEL.design) * 2 ** 31);
-      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: classAppearance(brief, 'shed', PLANT_SHED_APPEARANCE) }, size)), { design, allocation, realization, rejected } = built.details;
+      const built = expectPlaced(WAREHOUSE.build({ w: shed.w, h: shed.h, alongX: shed.w >= shed.h, seed, appearance: classAppearance(brief, 'shed', PLANT_SHED_MARKS) }, size)), { design, allocation, realization, rejected } = built.details;
       if (!commit(canvas, label, { elements: placedElements(built, label, shed.x, shed.y, size) })) continue;
       for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) shedSlots.add(key(site.slot.x + i * PERIOD, site.slot.y + j * PERIOD));
       if (design.spaces.length > 1) designed++;
@@ -257,21 +257,14 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   }
 
   const elements = [...canvas.elements];
-  const lootRules = brief.parameters?.lootRules === true;
-  const loot = placeExplicitLoot(brief, elements, lootRules
-    ? [
-        // #1826 / 17.8: plant has very little, low/basic tier loot; star crates only sometimes, in choice spots.
-        ...(draw(brief.seed, 0, 0, 14) < 0.35
-          ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }]
-          : []),
-        { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 480, 1, 2) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove'] },
-      ]
-    : [
-        { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 400, 1, 3) },
-        { id: 'supply', table: 'general', labels: ['battery', 'consumable'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 2, 6) },
-        { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
-      ]);
+  const loot = placeExplicitLoot(brief, elements, [
+    // #1826 / 17.8: plant has very little, low/basic tier loot; star crates only sometimes, in choice spots.
+    ...(draw(brief.seed, 0, 0, 14) < 0.35
+      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }]
+      : []),
+    { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 480, 1, 2) },
+    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove'] },
+  ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
       ...(explosiveBarrels ? { explosiveBarrels } : {}) }),

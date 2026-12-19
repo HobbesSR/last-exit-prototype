@@ -22,10 +22,12 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-10';
+const LIVE_MAP_VERSION = 'chain-live-11';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
+/** Clearance used to validate the fixed facilities in a live map. */
+export const LIVE_FACILITY_CLEARANCE = Object.freeze({ charger: 24, warp: 25 });
 
 /** A map's size in tile zones. */
 export interface ZoneSize { zoneWidth: number; zoneHeight: number }
@@ -66,32 +68,14 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
   });
 }
 
-const LOOT_RULES_TYPES = ['hall', 'hut', 'checkpoint', 'plant', 'ruins', 'compound', 'depot', 'rubble', 'transit', 'block'] as const;
-
 export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
-  searchableTrunks = false,
-  lootRules = false,
-  /** `true` for each class's default styles, or a string of lists by class (56 "Shared building styles"). */
-  buildingStyles: boolean | string = false,
+  buildingStyles?: string,
 ): GameMap {
   const params = liveChainParams(content, size);
-  const library = searchableTrunks || lootRules || buildingStyles ? structuredClone(bundledLibrary(params)) : undefined;
-  if (searchableTrunks) {
-    const yard = library?.cellClasses.junkyard;
-    if (yard) yard.params = { ...yard.params, searchableTrunks: true };
-  }
-  if (lootRules && library) {
-    for (const cls of Object.values(library.cellClasses)) {
-      if ((LOOT_RULES_TYPES as readonly string[]).includes(cls.regionType)) {
-        cls.params = { ...cls.params, lootRules: true };
-      }
-    }
-  }
-  // Shared building styles (#2013 stage 2): every class may hold buildings, directly or by
-  // delegation. A class whose library params already name styles keeps them.
+  const library = buildingStyles ? structuredClone(bundledLibrary(params)) : undefined;
   if (buildingStyles && library) {
     for (const cls of Object.values(library.cellClasses)) {
       cls.params = { buildingStyles, ...cls.params };
@@ -99,8 +83,7 @@ export function generateLiveMap(
   }
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
-  const suffix = `${searchableTrunks ? '-trunks' : ''}${lootRules ? '-loot-rules' : ''}${buildingStyles ? '-styles' : ''}`;
-  if (suffix) map.generator = LIVE_MAP_VERSION + suffix;
+  if (buildingStyles) map.generator = LIVE_MAP_VERSION + '-styles';
   return map;
 }
 
@@ -182,10 +165,10 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   map.exit = { ...map.exits[0]! };
   for (const site of sites) {
     if (site.kind === 'charger') {
-      if (!canOccupy(map, site.x, site.y, 24)) throw new Error('Live charger is obstructed.');
+      if (!canOccupy(map, site.x, site.y, LIVE_FACILITY_CLEARANCE.charger)) throw new Error('Live charger is obstructed.');
       map.chargers.push({ id: context.nextId('charger-') as ChargerId, x: site.x, y: site.y, nodeId: site.nodeId });
     } else if (site.kind === 'warp') {
-      if (!canOccupy(map, site.x, site.y, 25)) throw new Error('Live transit site is obstructed.');
+      if (!canOccupy(map, site.x, site.y, LIVE_FACILITY_CLEARANCE.warp)) throw new Error('Live transit site is obstructed.');
       map.stations.push({ id: context.nextId('rail-') as StationId, x: site.x, y: site.y, nodeId: site.nodeId });
     }
   }
@@ -199,12 +182,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
-  const hasTierZero = catalogue.some(item => item.tier === 0);
-  // Under content-common-tier-1 (#1826), common eligibility and ground tier come directly from catalogue tier 0.
-  // Under legacy content-20 (no tier-0 catalogue entries), retain the placement-time override so default maps stay fixed.
-  const groundTier = (item: typeof catalogue[number], connector: boolean) =>
-    hasTierZero ? item.tier : (item.id === 'bandage' || (connector && item.kind === 'ammo') ? 0 : item.tier);
-  const groundCatalogue = catalogue.map(item => groundTier(item, true) === 0
+  const groundCatalogue = catalogue.map(item => item.tier === 0
     ? { ...item, labels: [...item.labels, 'common'] } : item);
   const hasTool = catalogue.some(item => item.kind === 'tool');
   const hasBatteryVariants = catalogue.filter(item => item.kind === 'battery').length > 1;
@@ -224,8 +202,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
-    const effectiveTable: LootTableName = hasTierZero && table === 'starter' && labels.includes('common') ? 'common' : table;
-    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table: effectiveTable, labels });
+    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'
@@ -235,7 +212,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       : undefined;
     if (!itemKind) continue;
     context.place(spot.x, spot.y, itemKind, {
-      tier: groundTier(rolled, labels.includes('common')),
+      tier: rolled.tier,
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.weaponType, ...(rolled.tier > 1 ? { quality: rolled.tier } : {}) } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0, ...(rolled.id !== 'cell' || hasBatteryVariants ? { capacity: rolled.capacity } : {}) } : {}),
       ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),

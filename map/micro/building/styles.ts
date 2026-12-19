@@ -1,17 +1,16 @@
 import type { BuildingStyleName, WearName } from '../../../shared/appearance-names.ts';
 import { BUILDING_CLASSES, DEFAULT_CLASS_STYLES, styleListIssues, type BuildingClass } from '../../../shared/building-styles.ts';
+import type { Marks } from './wear-geometry.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { rng } from '../random.ts';
 
 /*
- * Shared building styles, map side (#2013 stage 2, 56 "Shared building styles").
- * Off unless a brief sets `buildingStyles`. When it is on, a building descriptor names a style
- * and a wear level, and keeps only the placement of its sign and neglect marks; the client
- * resolves the style (`public/building-styles.js`). Wear rolls, sign placement and neglect
- * scatter are drawn exactly as with the switch off, so only the paint changes.
+ * Shared building styles, map side (#2013, 56 "Shared building styles"). A building descriptor
+ * names a style and wear level and keeps sign placement and neglect marks. The client resolves
+ * the style (`public/building-styles.js`).
  *
- * `buildingStyles: true` draws each class from its default list in
- * `shared/config/building-styles.json`. Brief parameters are scalars, so a string names lists
+ * Each class draws from its default list in `shared/config/building-styles.json`.
+ * Brief parameters are scalars, so a string names lists
  * for some classes, such as `'storefront: violet-brick, coral-stucco; hall: slate-works'`, and
  * the rest keep their defaults.
  */
@@ -19,23 +18,19 @@ import { rng } from '../random.ts';
 export type { BuildingClass };
 type Briefed = { parameters?: Readonly<Record<string, unknown>> | undefined };
 
-/** Whether the brief turns shared building styles on (#2013 stage 2). */
-export function stylesOn(brief: Briefed): boolean {
-  const value = brief.parameters?.buildingStyles;
-  return value === true || (typeof value === 'string' && value.trim() !== '');
-}
-
 /**
  * The lists a `buildingStyles` string names, by class. Each class and style must be known and
  * each list non-empty, so a typo fails loudly rather than drawing a neutral building.
  */
 export function parseClassStyles(spec: string): Partial<Record<BuildingClass, readonly BuildingStyleName[]>> {
   const lists: Partial<Record<BuildingClass, readonly BuildingStyleName[]>> = {};
-  for (const entry of spec.split(';').map(part => part.trim()).filter(Boolean)) {
+  for (const entry of spec.split(';').map(part => part.trim())) {
+    if (!entry) throw new Error('buildingStyles: expected class:style entries separated by semicolons.');
     const colon = entry.indexOf(':');
     const cls = (colon < 0 ? entry : entry.slice(0, colon)).trim();
     if (!(BUILDING_CLASSES as readonly string[]).includes(cls)) throw new Error(`buildingStyles: unknown class ${cls}; the classes are ${BUILDING_CLASSES.join(', ')}`);
-    const list = colon < 0 ? [] : entry.slice(colon + 1).split(',').map(name => name.trim()).filter(Boolean);
+    const names = colon < 0 ? '' : entry.slice(colon + 1).trim();
+    const list = names ? names.split(',').map(name => name.trim()) : [];
     const issues = styleListIssues(list, `buildingStyles.${cls}`);
     if (issues.length) throw new Error(issues.join('; '));
     lists[cls as BuildingClass] = list;
@@ -43,12 +38,11 @@ export function parseClassStyles(spec: string): Partial<Record<BuildingClass, re
   return lists;
 }
 
-/** A class's style list when the brief turns styles on, else nothing. */
-export function classStyles(brief: Briefed, cls: BuildingClass): readonly BuildingStyleName[] | undefined {
+/** A class's configured style list. */
+export function classStyles(brief: Briefed, cls: BuildingClass): readonly BuildingStyleName[] {
   const value = brief.parameters?.buildingStyles;
-  if (value === true) return DEFAULT_CLASS_STYLES[cls];
-  if (!stylesOn(brief)) return undefined;
-  return parseClassStyles(value as string)[cls] ?? DEFAULT_CLASS_STYLES[cls];
+  if (typeof value === 'string' && value.trim()) return parseClassStyles(value)[cls] ?? DEFAULT_CLASS_STYLES[cls];
+  return DEFAULT_CLASS_STYLES[cls];
 }
 
 /**
@@ -61,15 +55,15 @@ export function pickStyle(styles: readonly BuildingStyleName[], seed: number, ch
 }
 
 /** The wear a fixed preset shows: scorched is damaged, any other neglect weathered. */
-function presetWear(appearance: BuildingAppearance): WearName | undefined {
+function presetWear(appearance: Marks): WearName | undefined {
   return appearance.neglect?.scorchMark ? 'damaged' : appearance.neglect ? 'weathered' : undefined;
 }
 
 /**
- * A descriptor that names a style in place of the preset's paints. The sign keeps its placement
+ * A descriptor names its style and wear. The sign keeps its placement
  * and the neglect marks their geometry; the style decides whether a sign is drawn and in what.
  */
-export function styledAppearance(appearance: BuildingAppearance, style: BuildingStyleName, wear: WearName | undefined = presetWear(appearance)): BuildingAppearance {
+export function styledAppearance(appearance: Marks, style: BuildingStyleName, wear: WearName | undefined = presetWear(appearance)): BuildingAppearance {
   const sign = appearance.roofSign;
   return {
     style,
@@ -79,8 +73,8 @@ export function styledAppearance(appearance: BuildingAppearance, style: Building
   };
 }
 
-/** A fixed preset as its class's style when the brief turns styles on; otherwise the preset. */
-export function classAppearance(brief: Briefed, cls: BuildingClass, preset: BuildingAppearance, seed = 0): BuildingAppearance {
+/** A fixed appearance as its class's style. */
+export function classAppearance(brief: Briefed, cls: BuildingClass, preset: Marks, seed = 0): BuildingAppearance {
   const styles = classStyles(brief, cls);
-  return styles ? styledAppearance(preset, pickStyle(styles, seed, cls)) : preset;
+  return styledAppearance(preset, pickStyle(styles, seed, cls));
 }

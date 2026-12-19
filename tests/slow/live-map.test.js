@@ -4,7 +4,7 @@ import { generateLiveMap, liveChainParams, liveMapFromBuilt, liveRecipeMismatch,
 import { generate, generateMacro } from '../../map/chain.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
-import { DEPOT_WAREHOUSE_APPEARANCE } from '../../map/micro/building/presets.ts';
+import { trunkContainers } from '../../shared/simulation/containers.ts';
 import { builtMapFrame } from '../../map/micro/adapter.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { canOccupy, moveBody } from '../../shared/movement.ts';
@@ -65,7 +65,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-10');
+  assert.equal(map.generator, 'chain-live-11');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -127,7 +127,7 @@ test('each live site and item keeps its own source region and place', () => {
     assert.ok(source, `${item.id} at ${item.x},${item.y} is a ${item.kind === 'tool' ? 'starter tool' : 'loot'} site of ${item.nodeId}`);
     if (item.kind === 'bandage') assert.equal(item.tier, 0);
     if (item.kind === 'med') assert.equal(item.tier, 1);
-    if (item.kind === 'ammo') assert.equal(item.tier === 0, source.labels?.includes('common') ?? false);
+    if (item.kind === 'ammo') assert.equal(item.tier, 0);
     if (source.labels?.includes('common')) {
       commonSites++;
       assert.ok(['ammo', 'bandage'].includes(item.kind));
@@ -137,7 +137,9 @@ test('each live site and item keeps its own source region and place', () => {
   assert.ok(commonSites > 0);
   assert.ok(map.items.some(item => item.kind !== 'tool'), 'region loot is retained');
   assert.ok(map.containers.length > 0, 'region containers are retained');
+  assert.deepEqual(map.containers.filter(c => c.kind === 'trunk'), trunkContainers(map.obstacles));
   for (const container of map.containers) {
+    if (container.kind === 'trunk') continue;
     const owners = built.regions.filter(region => region.loot.some(spot => spot.kind === container.kind && world(spot) === `${container.x},${container.y}`
       && (spot.id === undefined || spot.id === container.id)));
     assert.equal(owners.length, 1, `${container.id} at ${container.x},${container.y} is one region's ${container.kind} site`);
@@ -174,7 +176,8 @@ test('chain map export/load round-trips via JSON and BSON and legacy maps load c
   const depotBuildings = buildingsWithApp.filter(b => b.nodeId === depotResult.brief.id);
   assert.ok(depotBuildings.length > 0, 'depot buildings have appearance');
   for (const b of depotBuildings) {
-    assert.deepEqual(b.appearance, DEPOT_WAREHOUSE_APPEARANCE);
+    assert.ok(depotResult.elements.some(e => e.template.appearance?.building?.style === b.appearance.style));
+    assert.equal(b.appearance.roofPaint, undefined);
   }
 
   // 2. Legacy map without appearance loads and plays cleanly
