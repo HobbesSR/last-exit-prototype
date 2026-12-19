@@ -50,9 +50,9 @@ test('the passages archived 42.1 found the 24- and 40-unit grids disconnect are 
   }
 });
 
-test('a gap narrower than the body is closed, however near it comes', () => {
-  // 27 units for a contestant's 28-unit width, 49 for a gladiator's 50.
-  for (const [role, gap] of [['contestant', 27], ['gladiator', 49]]) {
+test('a gap one unit narrower than the route clearance is closed', () => {
+  for (const role of ['contestant', 'gladiator']) {
+    const gap = 2 * defaultActorSizes()[role].clearance - 1;
     const map = scene(8, 4, [{ id: 'a', kind: 'wall', x: 180, y: 0, w: 10, h: 96 - gap / 2 }, { id: 'b', kind: 'wall', x: 180, y: 96 + gap / 2, w: 10, h: 96 - gap / 2 }]);
     const graph = strip([8], 4);
     assert.deepEqual(meshReach(map, defaultActorSizes()[role], graph)({ x: 100, y: 96 }, [{ x: 280, y: 96 }], 0), [null], role);

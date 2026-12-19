@@ -6,6 +6,7 @@ import { DEFAULT_LIVE_ZONE_SIZE } from '../../map/live.ts';
 import { portalGraphOf } from '../../shared/navigation/portal-graph.ts';
 import { freeSpaceTile } from '../../shared/free-space.ts';
 import { discoveryGrid } from '../../shared/discovery.ts';
+import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import { generatedMap } from '../helpers/room-harness.js';
 
 // Moved from tests/map-generator.test.js (#849): the worker builds two game maps, slow-tier work (31).
@@ -31,8 +32,9 @@ test("the map worker returns exactly the map generated inline, and each request 
     assert.deepEqual(portalGraphOf(second), portalGraphOf(inline), 'the portal graph crosses beside the map');
     // A gladiator's tiles cross too, packed (22.6.3, "Bot adoption"): read from one buffer, equal to those built inline.
     const { cols, size } = discoveryGrid(inline), boxOf = cell => ({ x: (cell % cols) * size, y: Math.floor(cell / cols) * size, w: size, h: size });
-    const crossed = [cols * 3 + 5, cols * 5 + 40, cols * 10 + 90].map(cell => freeSpaceTile(second, boxOf(cell), 25));
+    const { clearance } = defaultActorSizes().gladiator;
+    const crossed = [cols * 3 + 5, cols * 5 + 40, cols * 10 + 90].map(cell => freeSpaceTile(second, boxOf(cell), clearance));
     assert.ok(crossed.every(t => t.points.buffer === crossed[0].points.buffer), 'one packed buffer, not tiles built here');
-    crossed.forEach((tile, i) => assert.deepEqual(tile, freeSpaceTile(inline, tile.box, 25), `tile ${i}`));
+    crossed.forEach((tile, i) => assert.deepEqual(tile, freeSpaceTile(inline, tile.box, clearance), `tile ${i}`));
   } finally { await maps.close(); }
 });

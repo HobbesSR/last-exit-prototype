@@ -259,16 +259,17 @@ test('information test on a live map: obstacles out of every known cell, removed
 test('tiles packed on one copy of a map and adopted by another are the tiles it would build, and plan the same', () => {
   // Doors, so some tiles carry gate sets; a wall, so triangles vary. The worker packs a gladiator's (22.6.3, "Bot adoption").
   const map = field({ obstacles: wallWithDoorway('w', 12 * S), gates: [door('d', 12 * S - 6, 1104, { locked: true })] });
-  const packed = structuredClone(packedTilesFor(map, defaultActorSizes().gladiator)), adopted = structuredClone(map), built = structuredClone(map);
+  const { gladiator, contestant } = defaultActorSizes();
+  const packed = structuredClone(packedTilesFor(map, gladiator)), adopted = structuredClone(map), built = structuredClone(map);
   adoptPackedTiles(adopted, packed);
   const { cols, rows, size } = discoveryGrid(map);
   for (let cell = 0; cell < cols * rows; cell++) {
     const box = { x: (cell % cols) * size, y: Math.floor(cell / cols) * size, w: size, h: size };
-    const tile = freeSpaceTile(adopted, box, 25);
+    const tile = freeSpaceTile(adopted, box, gladiator.clearance);
     assert.equal(tile.points.buffer, packed.floats.buffer, `cell ${cell} is read from the packed tiles`);
-    assert.deepEqual(tile, freeSpaceTile(built, box, 25), `cell ${cell}`);
+    assert.deepEqual(tile, freeSpaceTile(built, box, gladiator.clearance), `cell ${cell}`);
   }
-  assert.ok(freeSpaceTile(adopted, { x: 0, y: 0, w: S, h: S }, 14).points.buffer !== packed.floats.buffer, 'another body builds its own');
+  assert.ok(freeSpaceTile(adopted, { x: 0, y: 0, w: S, h: S }, contestant.clearance).points.buffer !== packed.floats.buffer, 'another body builds its own');
   const all = { known: () => true, door: () => ({ open: false, locked: true }), keys: 1, revision: 0 };
   const [a, b] = [adopted, built].map(m => createKnowledgePlanner(m, defaultActorSizes().gladiator).route(all, { x: 300, y: 300 }, { x: 4300, y: 2000 }));
   assert.equal(a.status, 'complete'); assert.deepEqual(a, b);

@@ -6,6 +6,7 @@ import { mapViews } from '../map/macro/src/chain/map.ts';
 import { measureRoutes } from '../map/tools/routes.ts';
 import { builtMapCollision, builtMapFrame } from '../map/micro/adapter.ts';
 import { sweptClear } from '../shared/movement.ts';
+import { routeBodyRadius } from '../shared/config/body.ts';
 import { defaultActorSizes } from '../shared/simulation/content.ts';
 import { navigationMap } from '../shared/map/navigation.ts';
 
@@ -24,28 +25,28 @@ test('route lengths on a small playground are pinned', () => {
   }, {
     // types-75 plans with the real bodies and a 1-segment shortest portal (#2004).
     contestant: [4436.627, 4271.242],
-    hunter: [4743.919, 4528.387],
-    squeezes: [1, 1, 3, 2, 2],
+    hunter: [4441.665, 4264.775],
+    squeezes: [1, 1, 1],
   });
-  assert.equal(rounded(measure.ratio), 1.069);
+  assert.equal(rounded(measure.ratio), 1.001);
   for (const route of [measure.contestant, measure.hunter]) {
     assert.deepEqual(route.points[0], measure.from);
     assert.deepEqual(route.points.at(-1), measure.to);
   }
 });
 
-// A 36-unit opening admits contestant clearance 14 but excludes hunter clearance 25.
+// A 36-unit opening admits contestant clearance 14 but excludes hunter clearance 18.65.
 // The hunter can instead go around the bottom of this wall. Negative cells exercise the
 // Lab/world translation without generating another map.
-const passage = (offset = 0) => ({ cellSize: 40, pairs: [], regions: [{
+const passage = (offset = 0, gap = 36) => ({ cellSize: 40, pairs: [], regions: [{
   version: 'region-2', brief: { id: 'passage', type: 'open', seed: 1, cellSize: 40,
     cells: Array.from({ length: 120 }, (_, i) => ({ x: i % 12 + offset, y: Math.floor(i / 12) + offset })),
     zones: [], portals: [] },
   coreElements: [], loot: [], manifest: {}, elements: [{ label: 'wall', x: offset * 40, y: offset * 40,
     template: { w: 480, h: 400, parts: [
-      { part: 'obstacle', kind: 'building', shape: { kind: 'rect', x: 230, y: 0, w: 20, h: 182 } },
-      { part: 'obstacle', kind: 'building', shape: { kind: 'rect', x: 230, y: 218, w: 20, h: 102 } },
-      { part: 'gate', x: 240, y: 200, w: 20, h: 36 },
+      { part: 'obstacle', kind: 'building', shape: { kind: 'rect', x: 230, y: 0, w: 20, h: 200 - gap / 2 } },
+      { part: 'obstacle', kind: 'building', shape: { kind: 'rect', x: 230, y: 200 + gap / 2, w: 20, h: 120 - gap / 2 } },
+      { part: 'gate', x: 240, y: 200, w: 20, h: gap },
     ] } }],
 }] });
 
@@ -63,13 +64,20 @@ test('mesh measures body-specific, collision-clear routes and marks hunter-block
     assert.deepEqual(route.points.at(-1), to);
     assert.equal(route.walked, route.length);
     for (let i = 1; i < route.points.length; i++)
-      assert.ok(sweptClear(collision, world(route.points[i - 1]), world(route.points[i]), defaultActorSizes()[route.role].hurt), 'the drawn route is traversable');
+      assert.ok(sweptClear(collision, world(route.points[i - 1]), world(route.points[i]), routeBodyRadius(defaultActorSizes()[route.role])), 'the drawn route is traversable');
   }
   for (const run of measure.squeezes) for (let i = 1; i < run.length; i++)
     assert.equal(sweptClear(collision, world(run[i - 1]), world(run[i]), measure.hunter.clearance), false);
   const shifted = measureRoutes(passage(), { x: 80, y: 200 }, { x: 400, y: 200 }, 'mesh');
   assert.equal(shifted.contestant.length, measure.contestant.length);
   assert.equal(shifted.hunter.length, measure.hunter.length);
+});
+
+test('mesh accepts a hunter endpoint within a passage wider than its navigation clearance', () => {
+  const map = passage(0, 40);
+  const measure = measureRoutes(map, { x: 80, y: 200 }, { x: 240, y: 200 }, 'mesh');
+  assert.equal(measure.hunter.clearance, 18.65);
+  assert.equal(measure.hunter.status, 'complete');
 });
 
 test('mesh refuses solid and out-of-map endpoints rather than snapping them to a route', () => {

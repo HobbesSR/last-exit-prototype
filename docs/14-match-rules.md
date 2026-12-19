@@ -1,7 +1,11 @@
 # 14. Match rules and implemented defaults
 
-Every number here is a tuning default, not a design constant. The shipped default
-`content-21` (#1986) adopts tier-zero bandages and loose ammunition from the retired experiment `content-common-tier-1` over `content-20`. `content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
+Every number here is a tuning default, not a design constant.
+
+The default `content-22` (#2037) derives gladiator route clearance from the physics body
+and configured margin. It inherits tier-zero bandages and loose ammunition from
+`content-21` (#1986), which adopted them from the retired experiment `content-common-tier-1`.
+`content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. These choices adopt the existing opt-in sets `content-auto-reload-1` (#1615), `content-bleed-2` (#1620), `content-match-timing-1` (#1613), `content-manual-weapon-pickup-1` (#1607), `content-death-blood-1` (#1621) and `content-blood-search-1` (#1633) over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -258,8 +262,10 @@ stand with tuning deferred.
 | Gladiator | 20.3125 | 16.25 | 23 |
 
 A content set states each role's head and body. The other sizes derive from the body (`roleSizes`,
-`shared/config/body.ts`, #1982) unless the set keeps them in `legacy`, as every shipped set does: the
-retained combat radius above, shot contact 15 and 26, and navigation clearance 14 and 25.
+`shared/config/body.ts`, #1982) unless the set keeps them in `legacy`. The default retains the
+combat radii above, shot contact 15 and 26, and contestant navigation clearance 14.
+Gladiator clearance is the movement radius plus the [scale margin](52-map-primitives-and-library.md#units-and-scale)
+(18.65 today). Earlier sets retain 25 (#2037).
 
 Nominal head circles are measured from contestant.svg (21 at display scale
 43/64) and warden.svg (25 at 65/80), without outline or equipment protrusions.
@@ -404,7 +410,7 @@ versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-r
 
 Default live matches also get naked test pickups for playtesting (since `chain-live-7`):
 one pickup per enabled tool near the first contestant start, the live map's `entry`. The
-default `content-21` enables all eight. Since `chain-live-9` the region builder that owns
+default `content-22` enables all eight. Since `chain-live-9` the region builder that owns
 that start sites them ([20.3](20.3-builders-decomposition.md#starter-tools), #1679):
 `liveChainParams` asks for as many `starter-tool` sites as the content has tools, and
 `map/live.ts` puts the catalogue's tools on them in catalogue order, after loot, each with

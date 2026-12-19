@@ -34,11 +34,12 @@ test('the kernel and live maps read the scale file (#1982)', () => {
 });
 
 test('the scale reader refuses values that break 52\'s order or are not scale values', () => {
-  const good = { worldUnitsPerCell: 48, tile: 40, wallThickness: 40, worldUnitsPerMetre: 40, discoveryCellsPerSide: 4,
+  const good = { worldUnitsPerCell: 48, tile: 40, wallThickness: 40, hunterStartClearance: 25, worldUnitsPerMetre: 40, discoveryCellsPerSide: 4,
     cells: { contestantRadius: 0.625, hunterRadius: 0.875, doorway: 2, squeeze: 1.5, clearanceMargin: 0.05 } };
   assert.deepEqual(readScale(good), good);
   const bad = (change, message) => assert.throws(() => readScale(change(structuredClone(good))), message);
   bad(s => { s.worldUnitsPerCell = 47.5; return s; }, /worldUnitsPerCell/);
+  bad(s => { s.hunterStartClearance = 0; return s; }, /hunterStartClearance/);
   bad(s => { delete s.cells.squeeze; return s; }, /cells\.squeeze/);
   bad(s => { s.cells.squeeze = 1.8; return s; }, /order/);
   bad(s => { s.cells.extra = 1; return s; }, /cells\.extra is not a scale value/);

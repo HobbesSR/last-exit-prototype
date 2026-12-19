@@ -20,6 +20,8 @@ export interface Scale {
   readonly worldUnitsPerCell: number;
   readonly tile: number;
   readonly wallThickness: number;
+  /** Minimum space reserved at hunter starts in the shipped map recipe, in world units. */
+  readonly hunterStartClearance: number;
   readonly worldUnitsPerMetre: number;
   readonly discoveryCellsPerSide: number;
   readonly cells: CellScale;
@@ -36,7 +38,7 @@ export function readScale(raw: unknown): Scale {
   const exact = (o: Record<string, unknown>, keys: readonly string[], at: string) => {
     for (const key of Object.keys(o)) if (!keys.includes(key)) problems.push(`${at}${key} is not a scale value`);
   };
-  const distances = ['tile', 'wallThickness', 'worldUnitsPerMetre'] as const;
+  const distances = ['tile', 'wallThickness', 'hunterStartClearance', 'worldUnitsPerMetre'] as const;
   exact(raw, ['worldUnitsPerCell', 'discoveryCellsPerSide', ...distances, 'cells'], '');
   for (const key of distances) if (!positive(raw[key])) problems.push(`${key} must be a positive number`);
   const side = raw.discoveryCellsPerSide;
@@ -62,6 +64,7 @@ export function readScale(raw: unknown): Scale {
     worldUnitsPerCell: unit as number,
     tile: raw.tile as number,
     wallThickness: raw.wallThickness as number,
+    hunterStartClearance: raw.hunterStartClearance as number,
     worldUnitsPerMetre: raw.worldUnitsPerMetre as number,
     discoveryCellsPerSide: side as number,
     cells: Object.freeze({ contestantRadius: c.contestantRadius, hunterRadius: c.hunterRadius, doorway: c.doorway, squeeze: c.squeeze, clearanceMargin: c.clearanceMargin }),

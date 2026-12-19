@@ -1,4 +1,5 @@
 import { roleSizes } from '../../shared/config/body.ts';
+import { SCALE } from '../../shared/config/scale.ts';
 import { defaultActorSizes } from '../../shared/simulation/content.ts';
 import type { BriefBodies } from '../kernel/contract.ts';
 import { CELL_SCALE } from '../kernel/scale.ts';
@@ -22,11 +23,11 @@ export function microMetrics(spec: { cellSize: number; bodyProfile?: 'live' | 'c
     lootRadius: Math.max(24, clearance.contestant) };
 }
 
-/**
- * The ground a start holds clear, per role: the larger of the kernel's planning clearance and the match's, so the live
- * map's check (`map/live.ts`) holds whichever body content gives the role (#2004). Plan routes to it with the kernel's.
- */
+/** Keep the shipped recipe's start placement stable across route tuning. Explicit bodies size their own starts. */
 export function standingClearance(cellSize: number, bodies?: BriefBodies): { contestant: number; hunter: number } {
   const plan = microMetrics({ cellSize, bodyProfile: 'cell' }).clearance, match = microMetrics({ cellSize, bodies }).clearance;
-  return { contestant: Math.max(plan.contestant, match.contestant), hunter: Math.max(plan.hunter, match.hunter) };
+  return {
+    contestant: Math.max(plan.contestant, match.contestant),
+    hunter: Math.max(plan.hunter, match.hunter, bodies ? 0 : SCALE.hunterStartClearance),
+  };
 }

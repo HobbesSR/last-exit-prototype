@@ -39,6 +39,7 @@ import setManualToolPickup1 from './content/content-manual-tool-pickup-1.json' w
 import setExplosiveBarrel1 from './content/content-explosive-barrel-1.json' with { type: 'json' };
 import set20 from './content/content-20.json' with { type: 'json' };
 import set21 from './content/content-21.json' with { type: 'json' };
+import set22 from './content/content-22.json' with { type: 'json' };
 
 /** The files, by id. A file's `id` must be the name it is listed under. */
 /** Typed as imported, so `simulation/content.ts` can check every file's keys at compile time (review 1742). */
@@ -74,6 +75,7 @@ export const CONTENT_FILES = {
   'content-explosive-barrel-1': setExplosiveBarrel1,
   'content-20': set20,
   'content-21': set21,
+  'content-22': set22,
 };
 
 function deepFreeze<T>(value: T): T {

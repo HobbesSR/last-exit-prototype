@@ -2,6 +2,7 @@
   "worldUnitsPerCell": 48,
   "tile": 40,
   "wallThickness": 40,
+  "hunterStartClearance": 25,
   "worldUnitsPerMetre": 40,
   "discoveryCellsPerSide": 4,
   "cells": {
