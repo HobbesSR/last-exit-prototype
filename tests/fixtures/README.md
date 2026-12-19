@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-21` under
+content's physics matches do as of the recapture — currently `content-22` under
 `last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
@@ -26,7 +26,39 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `1986-loot-trunks-styles` refreshes both arenas and graphs for #1986
+Current checkpoint `2038-gladiator-clearance` records the gladiator navigation change
+from #2037 on `127a186a` (#2039). The content pin advances to `content-22`. The physics
+rules version stays `last-exit-0.12-physics`. To reproduce from that commit, change
+`CONTENT` in `tests/characterization-physics-scenarios.js` to `content-22`, run
+`npm run core:build`, then `node tools/capture-physics-fixture.mjs --checkpoint=2038-gladiator-clearance`.
+The two stored arenas and portal graphs carry forward from `1986-loot-trunks-styles`.
+Both compare deeply equal after deserialization. The capture tool hashes the V8
+serialization, whose bytes can change when the same data is serialized again.
+
+`node tools/compare-physics-fixture.mjs <old> <new>` found all 20 scripted captures
+identical across core state, frames and views. Both bot traces first differ in the
+block ending at tick 100. Both matches finished. `node tools/fixture-bot-escapes.mjs`
+reported these outcomes on the stored arenas:
+
+| Seed | Final tick | Escapes (exit at tick) | Eliminated | Stranded |
+| --- | ---: | --- | ---: | ---: |
+| 9 | 3567 | 2 at 3453, 1 at 3567 | 6 | 0 |
+| 4217 | 4649 | 2 at 3694, 0 at 3955, 1 at 4649 | 3 | 2 |
+
+On freshly generated maps, `node tools/fixture-bot-escapes.mjs --seeds=1-16`
+finished all 16 matches under each pin. Escapes fell on ten seeds and rose on one.
+Five matches ended with zero escapes under `content-22`, up from one under `content-21`.
+
+| Content | Escapes in seed order (1–16) | Escaped | Eliminated | Stranded |
+| --- | --- | ---: | ---: | ---: |
+| `content-21` | 3, 3, 3, 2, 3, 1, 0, 1, 3, 2, 2, 2, 3, 3, 3, 3 | 37 | 77 | 14 |
+| `content-22` | 0, 2, 0, 2, 3, 1, 0, 0, 2, 1, 3, 1, 2, 1, 0, 3 | 21 | 107 | 0 |
+
+- Arenas SHA-256 `27a1ecfd223e5659113e3f660e0ce6a95492ac17b7d9fd0961e25387bc47334f`
+- Scripted JSON SHA-256 `9aa3f75b5732851167d41656f10a394364e92343284ea986d3f269eee7a9a2a7`
+- Gzip SHA-256 `eaa8b09a70e637c2370a0b340a6d214f0cbb912a4a06dce7c9854ff71fe87ec9`
+
+Previous checkpoint `1986-loot-trunks-styles` refreshes both arenas and graphs for #1986
 (`626426e2`, `types-76`, `chain-live-11`, `content-21`). Rebuild the core, then run
 `node tools/capture-physics-fixture.mjs --checkpoint=1986-loot-trunks-styles --refresh-arenas`.
 Compared with the first #2034 capture at `c70f4796`, the only arena change is the
