@@ -79,7 +79,7 @@ test('a room describes the content it pins, on every welcome and ready and once 
 
 test('rooms created by the default service describe the shipped content', async () => {
   const h = roomHarness({ content: defaultContent });
-  // The shipped content's rosters generate the same seed 9 map as the harness's, so the file's one generation serves.
+  // The shipped roster fits the pregenerated seed 9 arena.
   const created = h.service.makeRoom(9, false, DEFAULT_LIVE_ZONE_SIZE, generatedMap(9)), room = h.service.rooms.get(created.id);
   const owner = h.joined(room, { ownerKey: room.ownerKey });
   try {

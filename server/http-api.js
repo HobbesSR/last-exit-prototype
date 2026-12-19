@@ -1,5 +1,4 @@
-import { HZ, MAX_ARENA_SEED, MAX_PLAYER_NAME, VERSION } from '../shared/simulation/rules.ts';
-import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
+import { HZ, MAX_ARENA_SEED, MAX_PLAYER_NAME, PHYSICS_VERSION, VERSION } from '../shared/simulation/rules.ts';
 import * as profiler from '../shared/profiler.ts';
 import {
   HTTP_ENDPOINT,

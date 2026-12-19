@@ -18,9 +18,8 @@ const generated = new Map();
  * The live map for a seed and size, generated once per test file, as a fresh copy each call.
  * Seed 9 at the default size, which every room test plays on, is read from the pregenerated
  * arena instead (`tools/room-arena.mjs`, #849): these tests are about rooms, a 12 x 6 map takes
- * seconds to build, and `tests/slow/room-arena.test.js` checks the arena is still seed 9's map. Copying
- * is what a room is given anyway: the worker's map arrives structured-cloned (map-worker.js), so no
- * two rooms ever share one, and none can change the map another is given. The portal graph is kept
+ * seconds to build, and `tests/slow/room-arena.test.js` checks the arena is still seed 9's map. Each room
+ * owns a separate copy, just as it does after unpacking a worker's transfer (map-pack.js). The portal graph is kept
  * beside a map rather than in it (22.6) and a clone drops it, so each copy is given its own, as the
  * worker's answer is (map-generator.js): bots plan with it in every room that plays a live map.
  */
@@ -71,6 +70,7 @@ export function roomHarness({ finalize, reportError, reportReject = null, startW
     if (startWriter) { const writer = startWriter(header, options); writers.set(header.id, writer); return writer; }
     const writer = { header: structuredClone(header), frames: [], marks: [], blocked: false, finishCalls: 0,
       append(state, commands, botCommandDigest) {
+        if (this.blocked) return false;
         this.frames.push(structuredClone({ state, commands, ...(botCommandDigest === undefined ? {} : { botCommandDigest }) }));
       },
       mark(marker) { this.marks.push(structuredClone(marker)); return true; },
@@ -87,7 +87,7 @@ export function roomHarness({ finalize, reportError, reportReject = null, startW
   // `datagram`, when given, makes the peer's transport one with datagrams: it receives each one's bytes.
   const peer = ({ datagram } = {}) => {
     const messages = [], rawMessages = [], closes = [], layers = createLayerDecoder(), frames = createFrameNormalizer();
-    // The type of each message that arrived as bytes rather than text: only `state`, under binary (24.1).
+    // Includes compressed welcome and ready envelopes as well as binary frame messages.
     const binary = [];
     let seen = 0, stamped = -1;
     // Frames are kept decoded, as the client reads them, and `sizes` keeps what each payload weighed.

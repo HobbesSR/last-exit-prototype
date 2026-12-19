@@ -90,7 +90,7 @@ function deliverSeats(session, seats) {
   session.rosterRevision = seats.revision;
   return true;
 }
-/** Each player's frame of the waiting area (#236); those watching see the match map, not this. */
+/** Only players receive waiting-yard frames. Watchers wait for the start. */
 export function broadcastWaiting(room, view) {
   const seats = room.rosterRevisions(waitingSeats(room.waiting));
   for (const session of room.clients) if (session.playerId) {

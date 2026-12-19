@@ -57,7 +57,7 @@ function readEdge(body) {
  * Listens on `host:port` (0 picks a free port) and accepts one edge at a time. `service` is the host's
  * `{ connect, receive, acknowledge, disconnect }`. `httpPort` is a number or a function, read when ACCEPT is sent, since
  * the HTTP server may not be listening yet. Returns `{ listening, port, info, counts, close }`: `listening`
- * resolves once bound, `port` is the bound link port, `info()` is the latest `{ port, certificateHash }` of the
+ * resolves once bound, `port` is the bound link port, `info()` returns the latest `{ webTransport, webSocket }` offers of the
  * linked edge, or null while none is linked, and `counts()` is how many MESSAGE and DATAGRAM frames have arrived,
  * how many acknowledgements were passed on and how many SEND frames went, since the listener started.
  */

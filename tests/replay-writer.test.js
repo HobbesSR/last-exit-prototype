@@ -124,10 +124,7 @@ test('replay writer bounds immutable serialized frames, drops whole frames, then
   assert.equal(writer.droppedFrames, 1);
   assert.ok(writer.pendingBytes <= 600);
   first.payload = 'mutated after append';
-  // Drain until the condition actually holds rather than for a fixed number of turns. gzip does its
-  // work on the threadpool, so how many event-loop turns it needs depends on what else is running:
-  // twenty was enough on an idle machine and not enough under a full suite, where this test starved
-  // its own writer past the finalization deadline and failed as if the writer were at fault.
+  // gzip runs on the thread pool, so wait for the drain condition under a deadline.
   const pump = async done => {
     const deadline = Date.now() + 4000;
     while (!done() && Date.now() < deadline) {

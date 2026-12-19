@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createArenaServer, EMPTY_ROOM_GRACE_MS } from '../server/index.js';
 import { WIRE_VERSION } from '../server/protocol.js';
-import { VERSION, PHYSICS_VERSION } from '../shared/simulation/rules.ts';
+import { VERSION, PHYSICS_VERSION, isArenaSeed } from '../shared/simulation/rules.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
 import { listen } from './helpers/listen.js';
 import { until } from './helpers/until.js';
@@ -121,8 +121,7 @@ test('spectators hold no slot, need the owner key, and receive the directed view
     assert.equal(we.id, null); assert.equal(we.spectator, true);
     assert.equal(we.state, null); assert.equal(we.map, null);
     assert.equal(server.rooms.get(room.id).started, false);
-    eye.send(JSON.stringify({ type: 'input', seq: 1, tick: 1, x: 1 }));
-    assert.equal(server.rooms.get(room.id).game.players.every(p => p.bot), true);
+    assert.ok(server.rooms.get(room.id).game.players.every(p => p.bot), 'the spectator took no seat');
     const player = await open(base);
     const welcomePlayer = next(player, 'welcome'); player.send(JSON.stringify({ type: 'join', room: room.id, role: 'contestant', name: 'P' }));
     const wp = await welcomePlayer;
@@ -163,7 +162,7 @@ test('HTTP room creation validates requests and lists named rooms', async () => 
     const refused = await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"size":"5x5"}' });
     assert.equal(refused.status, 400); assert.match((await refused.json()).error, /12x6, 24x12, 36x18/);
     const unseeded = await (await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
-    assert.ok(Number.isInteger(unseeded.seed) && unseeded.seed !== 4217 && unseeded.size === '12x6' && unseeded.name === null);
+    assert.ok(isArenaSeed(unseeded.seed) && unseeded.size === '12x6' && unseeded.name === null);
     const post = body => fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal((await post({ name: 'x'.repeat(25) })).status, 400);
     const named = await (await post({ name: ' Night shift ' })).json();

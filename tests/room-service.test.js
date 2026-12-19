@@ -1,4 +1,4 @@
-import { itemLabel, ensureItemIdentity } from '../shared/item-instances.ts';
+import { ensureItemIdentity } from '../shared/item-instances.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness.js';
@@ -138,8 +138,12 @@ test('fake clock preserves debt, catch-up cap, every recorded tick and newest-on
   h.wake(450); assert.equal(room.match.tick, 6);
   assert.deepEqual(writer.frames.map(f => f.state.tick), [0, 1, 2, 3, 4, 5, 6]);
   assert.deepEqual(owner.messages.filter(m => m.type === 'state').map(m => m.state.tick), [1, 6]);
-  writer.blocked = true; h.wake(200); assert.equal(room.match.tick, 10, 'storage pressure cannot pause simulation');
-  writer.blocked = false; h.wake(0); assert.equal(room.match.tick, 10);
+  writer.blocked = true;
+  h.wake(200);
+  assert.equal(room.match.tick, 10, 'storage pressure cannot pause simulation');
+  assert.equal(owner.messages.find(m => m.type === 'replay-status')?.status, 'partial');
+  writer.blocked = false;
+  h.wake(0); assert.equal(room.match.tick, 10);
   assert.equal(room.debt, 0); await h.service.close();
 });
 

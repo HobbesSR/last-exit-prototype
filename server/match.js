@@ -150,9 +150,8 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     }
     return live;
   };
-  // A live join binds a bot's seat to the new player's label, which the next tick's join observation then carries.
-  // The place is chosen as open places are counted (`openSlots`), so availability and admission are one selection
-  // (review 1108). A recorded join's controller change is the game's at once, so two joins in one tick take two places.
+  // Admission and availability use the same open slots. Bind the label immediately so a second
+  // join in this tick takes a different seat. The next tick's observation carries the new label.
   const relabel = (id, role, kit, name) => {
     const [slot] = openSlots(game, statuses, role);
     const p = slot === undefined ? null : joinGame(game, id, role, kit, name, slot);

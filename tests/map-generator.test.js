@@ -81,7 +81,7 @@ test('matchmakers share the room being generated, and its countdown waits for th
   } finally { await h.service.close(); }
 });
 
-test('a room closed or retired while its map generates is never opened', async () => {
+test('a room closed while its map generates is never opened', async () => {
   const { generateMap, held } = heldGenerator(), h = roomHarness({ generateMap });
   const created = h.directory.createRoom(9), room = h.service.rooms.get(created.id); await h.service.close();
   held[0].resolve(); await created.ready;

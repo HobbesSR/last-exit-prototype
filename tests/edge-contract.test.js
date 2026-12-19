@@ -59,7 +59,7 @@ test('the link version agrees in Rust, Node and 24.5', () => {
   assert.equal(Number(stated[1]), LINK_VERSION);
 });
 
-test('the message flags and OPEN capability agree in Rust, Node, the client and 24.5', () => {
+test('message flags agree across Rust, Node, the client and 24.5, and OPEN capabilities match between Rust and Node', () => {
   const stated = DOC.match(/a `u8` flag, (\d+) for text \(UTF-8\) and (\d+) for binary/);
   assert.ok(stated, "24.5's client stream states the flags");
   assert.deepEqual(FLAG, { TEXT: rust('TEXT'), BINARY: rust('BINARY') });

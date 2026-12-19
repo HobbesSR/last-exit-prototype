@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { botCommandDigest } from './bot-recording.js';
 import { DEFAULT_KIT, HZ, ROLES } from '../shared/simulation/rules.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { describeContent } from '../shared/presentation.ts';
 import { minimumReaderForMatch } from '../shared/recording.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createMatch, createLobby } from './match.js';
@@ -276,7 +275,7 @@ export function createRoom({
 
   /**
    * What a client is shown of the room's map and state. A player sees the waiting area until the start,
-   * which keeps the match map hidden (17.3 #15); anyone else sees nothing until the map exists.
+   * which keeps the match map hidden (17.3 #15). Watchers receive their first map and state at start.
    */
   function view(client) {
     const shown = viewOf(client);
@@ -800,6 +799,7 @@ export function createRoom({
    */
   function summary() {
     if (!state || state.finished || state.disposed) return null;
+    const roster = state.seats.roster();
     return {
       id: state.id,
       name: state.name,
@@ -808,7 +808,7 @@ export function createRoom({
       ready: !!state.match,
       size: zoneSizeName(state.size),
       createdAt: state.createdAt,
-      players: byRole(role => state.seats.roster().filter(p => p.role === role).length),
+      players: byRole(role => roster.filter(p => p.role === role).length),
       open: byRole(role => state.seats.openPlaces(role)),
     };
   }

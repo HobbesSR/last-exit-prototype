@@ -104,8 +104,7 @@ test('prepared map payloads match detached map queries at live and historical bo
   } finally { match.dispose(); }
 });
 
-// After the start the game holds the roster, never the match's state (27.2 "Test API"). Each stale write below is one the
-// mirror used to overwrite and that no longer reaches anything (review 1108 on #1355).
+// After start the game holds the roster. Live status and poses belong to the core (27.2 "Test API").
 test('a started match seats joins and builds the live map from the core, not from the game', async () => {
   const fourContestants = { ...content(), roster: { contestants: ['A', 'B', 'C', 'D'], gladiators: [] } };
   const map = { ...arena(200), gates: [{ id: 'gate', x: 700, y: 100, w: 20, h: 20, kind: 'door', open: false, locked: false }],

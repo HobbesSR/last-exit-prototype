@@ -82,16 +82,14 @@ test('a backed-up connection is sent one ping, not one a second', () => {
   assert.equal(h.sent.length, 2);
 });
 
-test('an echo that arrives before the server sent anything is impossible to forge', () => {
+test('successive pings use distinct tokens and the latest echo is accepted', () => {
   const h = session();
   pingSession(h.session, 1000, h.deliver);
   const first = h.sent.at(-1).token;
   acceptPong(h.session, { token: first }, 1040);
-  // The token embeds the send time, so a client cannot produce the *next* one in advance.
   pingSession(h.session, 2100, h.deliver);
   const second = h.sent.at(-1).token;
   assert.notEqual(first, second);
-  // Spending a token once is 'a token the server did not just send is ignored'; this case is only that each is new.
   assert.equal(acceptPong(h.session, { token: second }, 2130), true, 'the new token is the one that counts');
 });
 

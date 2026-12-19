@@ -3,7 +3,6 @@ import { createServer as createHttpServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import { createHash } from 'node:crypto';
 import { HZ } from '../shared/simulation/rules.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { parseClassStyles } from '../map/micro/building/styles.ts';
@@ -20,7 +19,6 @@ import { NOTICES_URL, serveSharedModules, VENDOR_DIRECTORIES, VENDOR_MODULES } f
 import { devToolsPolicy } from './protocol.js';
 export { EMPTY_ROOM_GRACE_MS } from './room-service.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const WORKSPACE_ID = createHash('sha256').update(path.resolve(ROOT)).digest('hex');
 
 function lanUrls(port) {
   const urls = [];
