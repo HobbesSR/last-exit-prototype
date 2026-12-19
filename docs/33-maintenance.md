@@ -159,6 +159,23 @@ small, and it makes reopening a settled choice a deliberate act.
 
 ## Hierarchical documents
 
+### Sections are the link targets
+
+Documents are plain Markdown (Corey, 2026-12-18). A link names a file, or a heading's `#fragment`
+by GitHub's slug rules, and the section it names runs from that heading to the next heading at the
+same or a higher level. Tooling reads that span: `npm run docs:section -- 22.2#live-map-assembly`
+prints it, and `node tools/check-doc-links.mjs` resolves fragments the same way. So:
+
+- **Anything worth linking gets a heading.** A paragraph or bullet holding a fact that a route
+  needs belongs under a heading that names it; group related bullets under one heading rather than
+  giving each its own.
+- **No new HTML anchors** (`<a id>`). They have no extent, so a tool can't tell where their text
+  ends. The ones already in the documents keep working until #2027 replaces them with headings.
+- **Keep paragraphs to one topic**, short enough that a heading can name what they hold. A
+  paragraph of several thousand characters hides the facts inside it from every route.
+
+### Splitting into children
+
 Use a child when a topic is independently useful and its parent makes tasks load
 unrelated material. Choose coherent contracts or tasks as boundaries; do not split
 every heading or answer merely to make files equally small. Shared prerequisites
@@ -173,8 +190,8 @@ belong in one place, linked by the guide and by the parts that need them.
   with enough description to select it without opening all of them.
 - On a split, keep the old filename and number as a guide. Move the source
   content, including status, dates, answers and historical IDs, without changing
-  decisions. Keep landing links for moved heading anchors in the old file; update
-  same-file references such as "above" to point to their new home. `node tools/check-doc-links.mjs`
+  decisions. Keep each moved heading in the old file as a short guide that links the new home, so old
+  links still land; update same-file references such as "above" to point to their new home. `node tools/check-doc-links.mjs`
   (also `tests/doc-links.test.js`, in the `tooling` set) lists every broken local link and `#fragment`
   in `docs/` and the READMEs with its file and line; run it after a split or a move. It skips external
   URLs and Forgejo issue links, and checks only an archived record's links within `docs/archive/`.

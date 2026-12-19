@@ -385,7 +385,8 @@ the change cannot move adds minutes and no evidence (#542). "The map was touched
 
 **Read first** names the documents that own the area's contracts and pitfalls. Read them before
 editing the area, not only before choosing checks. The table only links: each fact lives in its
-owning document ([33](33-maintenance.md#where-a-fact-belongs)).
+owning document ([33](33-maintenance.md#where-a-fact-belongs)). `npm run docs:section -- 22.2#live-map-assembly`
+prints one linked section without loading the rest of its file.
 
 | Changed area | Read first | Inner loop | Integration |
 | --- | --- | --- | --- |

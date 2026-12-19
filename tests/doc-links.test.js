@@ -3,7 +3,26 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { anchors, checkLinks, links, slug } from '../tools/check-doc-links.mjs';
+import { anchors, checkLinks, links, section, slug } from '../tools/check-doc-links.mjs';
+import { resolveDoc } from '../tools/doc-section.mjs';
+
+test('a fragment names the text from its heading to the next heading at its level or above', () => {
+  const text = [
+    '# Doc', '', 'Intro.', '', '## Rules', '', 'One.', '', '### Detail', '', 'Two.', '',
+    '```', '## fenced, not a heading', '```', '', '## Rules', '', 'Repeat.', '', '<a id="landing"></a>', 'Moved.', '', '## Last',
+  ].join('\n');
+  assert.equal(section(text, 'rules'), '## Rules\n\nOne.\n\n### Detail\n\nTwo.\n\n```\n## fenced, not a heading\n```');
+  assert.equal(section(text, 'detail'), '### Detail\n\nTwo.\n\n```\n## fenced, not a heading\n```');
+  assert.equal(section(text, 'rules-1'), '## Rules\n\nRepeat.\n\n<a id="landing"></a>\nMoved.');
+  assert.equal(section(text, 'landing'), '<a id="landing"></a>\nMoved.');
+  assert.equal(section(text, 'last'), '## Last');
+  assert.equal(section(text, 'missing'), null);
+});
+
+test('docs:section resolves a document number to its file', () => {
+  assert.match(resolveDoc('22.2'), /22\.2-map-generation\.md$/);
+  assert.equal(resolveDoc('22.99'), null);
+});
 
 test('slugs follow GitHub: punctuation dropped, spaces hyphenated, repeats suffixed', () => {
   assert.equal(slug('A test\'s cost is `part` of the change'), 'a-tests-cost-is-part-of-the-change');

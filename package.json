@@ -42,6 +42,7 @@
     "fill": "node tools/builder-fill.mjs",
     "forgejo:usage": "node tools/forgejo-usage.mjs",
     "docs:reads": "node tools/doc-reads.mjs",
+    "docs:section": "node tools/doc-section.mjs",
     "notices": "node tools/third-party-notices.mjs"
   },
   "dependencies": {
