@@ -29,7 +29,8 @@ export function parseClassStyles(spec: string): Partial<Record<BuildingClass, re
     const colon = entry.indexOf(':');
     const cls = (colon < 0 ? entry : entry.slice(0, colon)).trim();
     if (!(BUILDING_CLASSES as readonly string[]).includes(cls)) throw new Error(`buildingStyles: unknown class ${cls}; the classes are ${BUILDING_CLASSES.join(', ')}`);
-    const list = colon < 0 ? [] : entry.slice(colon + 1).split(',').map(name => name.trim());
+    const names = colon < 0 ? '' : entry.slice(colon + 1).trim();
+    const list = names ? names.split(',').map(name => name.trim()) : [];
     const issues = styleListIssues(list, `buildingStyles.${cls}`);
     if (issues.length) throw new Error(issues.join('; '));
     lists[cls as BuildingClass] = list;

@@ -27,8 +27,12 @@ trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bo
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
 Current checkpoint `1986-loot-trunks-styles` refreshes both arenas and graphs for #1986
-(`0f541016`, `types-76`, `chain-live-11`, `content-21`). Rebuild the core, then run
+(`626426e2`, `types-76`, `chain-live-11`, `content-21`). Rebuild the core, then run
 `node tools/capture-physics-fixture.mjs --checkpoint=1986-loot-trunks-styles --refresh-arenas`.
+Compared with the first #2034 capture at `c70f4796`, the only arena change is the
+rename of 70 freight lid colours to `freightPaint`. Both bot traces and the scripted
+captures match exactly.
+
 The arenas, item IDs and six-slot snapshot weights move the traces. Comparing with
 `1965-region-cut` changes all 20 core captures and frame/view pairs. All 20 labels
 remain in order. Healing takes 45 HP to 85, the occupied door stays open, and the
@@ -40,9 +44,9 @@ ticks 3312 and 3676 (two escaped, six eliminated).
 Both finished. The [four-seed comparison](../../docs/42.99-region-pilots.md#combined-adoption-1986-2026-12-18)
 uses freshly generated arenas on both sides.
 
-- Arenas SHA-256 `6dd874587882548aabacbec7841e42ae5fb3db6cc2d7e39715950ece4a4fc0a5`
+- Arenas SHA-256 `0a1990b7cc7ce786e1d1aedeb82fe6cddac954a748a37845f2aca5884611ddca`
 - Scripted JSON SHA-256 `9aa3f75b5732851167d41656f10a394364e92343284ea986d3f269eee7a9a2a7`
-- Gzip SHA-256 `0cf60cedffa241c3d748e6b23ae98d6192d53b33f756dc1ce7fc81e08f63b888`
+- Gzip SHA-256 `a5d9c5f32b5810d418da51f2d12ce7c834bb255d9f02bab21d17944d43a9ab64`
 
 Previous checkpoint `1965-region-cut` refreshes both arenas and graphs on
 `4763e575` for #1965 (`types-74`, `chain-live-10`). Run
