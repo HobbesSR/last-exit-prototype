@@ -21,7 +21,8 @@ const published = new WeakSet<readonly object[]>();
  * given on entry, and kept by a replacement, sorts exactly as positions do. A grid belongs to one list and moves
  * to the copy when that list is copied, so a list that a frame still holds never sees a later change.
  * Only a frozen record sits in a cell, since nothing can move it there. One not yet published may still be
- * edited in place, so it waits in `loose`, which every query reads, until a frame has frozen it.
+ * edited in place, so it waits in `loose`, which every query reads, until a frame has frozen it. A harness that
+ * steps a game must therefore publish a frame each tick (docs 31.2).
  */
 interface Entry { order: number; buckets: GroundItem[][] }
 interface Level { size: number; cells: Map<number, GroundItem[]> }
