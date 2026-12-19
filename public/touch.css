@@ -6,7 +6,7 @@
 #channel-bar{position:absolute;top:122px;left:50%;transform:translateX(-50%);width:min(260px,calc(100% - 48px));height:6px;border:1px solid color-mix(in srgb,var(--hud-gold) 53%,transparent);border-radius:3px;background:color-mix(in srgb,var(--hud-panel) 93%,transparent);overflow:hidden;pointer-events:none}#channel-bar[hidden]{display:none}#channel-bar i{display:block;height:100%;width:0;background:var(--hud-gold)}
 #objective{position:absolute;top:88px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;border:1px solid color-mix(in srgb,var(--hud-gold) 33%,transparent);border-radius:5px;background:color-mix(in srgb,var(--hud-panel) 93%,transparent);color:var(--hud-gold);font-size:11px;text-align:center;pointer-events:none}
 #equipment-slots{position:absolute;bottom:120px;left:50%;transform:translateX(-50%);display:flex;gap:5px;max-width:calc(100% - 24px)}
-#equipment-slots button{position:relative;min-width:64px;height:52px;padding:6px;border:1px solid transparent;background:transparent;isolation:isolate;border-radius:5px;font-size:10px;touch-action:manipulation}
+#equipment-slots button{position:relative;min-width:64px;height:52px;padding:6px;border:1px solid transparent;background:transparent;isolation:isolate;border-radius:5px;font-size:10px}
 #equipment-slots .slot-art{position:relative;z-index:1;width:27px;height:27px;display:block;margin:0 auto 8px}
 #equipment-slots button,.reserve-chip{--frame-fill:var(--hud-panel);--frame-line:var(--hud-rim)}
 button .hud-frame{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);z-index:-1;pointer-events:none}

@@ -17,9 +17,6 @@ export function shadowPad(spec) {
   return Math.ceil((spec.width ?? 0) + (spec.softness ?? 0) * 2.5);
 }
 
-/** Widest halo margin across all tiers in a theme's tier table. */
-export const maxShadowPad = tiers => Math.max(0, ...SHADOW_TIERS.map(t => shadowPad(tiers?.[t])));
-
 /**
  * Height tier for a procedural obstacle without a catalog binding.
  * Trees, boulders/rocks, and free-standing walls cast at `wall`; crates, fences, hedges, pipes cast at `prop`.
