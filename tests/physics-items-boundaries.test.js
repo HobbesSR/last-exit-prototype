@@ -25,13 +25,15 @@ test('loot never blocks actor placement, and its pickup and drop are typed disco
   const { map, content } = parts(), s = await createGame(445, map, content);
   try {
     const p = s.players[0]; p.bot = false;
+    const item = { kind: 'item', id: s.items[0].id };
     stepGame(s); // the first tick admits the item's body
     assert.ok(startGame(s).boundary.teleport(p.id, [300, 200]), 'a placement onto loot is accepted');
     const seen = [];
     for (let seq = 1; seq <= 3; seq++) { setInput(s, p.id, { seq }); seen.push(...stepGame(s).discontinuities); }
-    assert.ok(seen.some(d => d.kind === 'removed' && d.body.kind === 'item'), 'the pickup removes the body');
-    setInput(s, p.id, { seq: 4, drop: true });
-    assert.ok(stepGame(s).discontinuities.some(d => d.kind === 'placed' && d.body.kind === 'item'), 'the drop places it again');
+    assert.deepEqual(seen.find(d => d.kind === 'removed' && d.body.kind === 'item')?.body, item, 'the pickup removes the cell');
+    assert.ok(setInput(s, p.id, { seq: 4, drop: true }));
+    const dropped = stepGame(s).discontinuities;
+    assert.deepEqual(dropped.find(d => d.kind === 'placed' && d.body.kind === 'item')?.body, item, 'the drop places the same cell');
   } finally { disposePhysics(s); }
 });
 

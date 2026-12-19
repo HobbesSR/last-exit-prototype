@@ -96,7 +96,6 @@ const variants = [
   ...expandWeaponTemplate(BASE_ITEMS.shotgun, upgradeTiers.map(tier => ({ tier, spec: { damage: 6 + tier, cooldown: 19 - tier } }))),
   ...expandWeaponTemplate(BASE_ITEMS.smg, upgradeTiers.map(tier => ({ tier, spec: { damage: 3 + tier, bloom: 0.06 - 0.005 * (tier - 1) } }))),
 ];
-export const STAGE_5_WEAPON_IDS = ['smg', ...variants.map(({ id }) => id)];
 
 export const SHIPPED_ITEMS = { ...BASE_ITEMS, ...Object.fromEntries(variants.map(item => [item.id, item])) };
 const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;

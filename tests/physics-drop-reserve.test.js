@@ -50,7 +50,7 @@ test('content without a reserve fills the world with map items, so no drop can b
   } finally { match?.dispose(); disposePhysics(s); }
 });
 
-test('the shipped content leaves a reserve, so a player can drop and the item gets a body', async () => {
+test('content-6 configures a reserve and a dropped item gets a body', async () => {
   const { s, p } = await room();
   try {
     assert.ok(s.content.worldPhysics.dropReserve > 0, 'the content reserves body slots for drops');
@@ -59,7 +59,7 @@ test('the shipped content leaves a reserve, so a player can drop and the item ge
     assert.equal(now(s, p).inventory[0], null, 'the drop empties the slot');
     assert.ok(stateOf(s).items.some(item => item.id === held), 'and the item is on the ground');
     const frame = snapshot(s);
-    assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === held), 'with a body, admitted from the reserve');
+    assert.ok(frame.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === held), 'with a body for the dropped item');
   } finally { disposePhysics(s); }
 });
 
