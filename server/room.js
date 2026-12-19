@@ -275,7 +275,8 @@ export function createRoom({
 
   /**
    * What a client is shown of the room's map and state. A player sees the waiting area until the start,
-   * which keeps the match map hidden (17.3 #15). Watchers receive their first map and state at start.
+   * which keeps the match map hidden (17.3 #15). Watchers receive their first map and state
+   * when the match starts or, if they join a live match, in their welcome.
    */
   function view(client) {
     const shown = viewOf(client);

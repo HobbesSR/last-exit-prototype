@@ -2,7 +2,7 @@ import * as profiler from '../shared/profiler.ts';
 import { pingMessage } from './protocol.js';
 
 // The server times the current ping token on its own clock. Delaying an echo can inflate
-// a sample, so rewind uses the minimum of a bounded window and caps compensation.
+// a sample, so rewind uses the minimum of a bounded window and caps compensation (24.7).
 
 const PING_INTERVAL_MS = 1000;
 /** Samples kept per session. The minimum is taken across these, so this is the window a stall must cover. */
