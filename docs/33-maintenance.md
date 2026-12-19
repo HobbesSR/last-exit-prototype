@@ -17,6 +17,7 @@ it restates something in another numbered file; if it does, link the number inst
 | What bots would need in order to play a mechanic | [18](18-bot-intelligence.md), as a register entry, never a mandate |
 | An answer to an open question | The relevant record under [17](17-open-questions.md), verbatim, then the requirement row it becomes |
 | Module structure, ownership, or a contract | The relevant 2x file or decimal child; [20](20-micro-generation.md) and [22](22-ownership.md) route by concern |
+| A rule or pitfall that binds code outside the module that implements it, such as how to key a cache or what a harness must call | The owning 2x or 3x document, where an agent changing that area will read it. The module's comment links the number rather than holding the only statement. A note only that module's own code must obey stays in the comment. Every changed area's owning documents are linked from the **Read first** column of [31](31-verification.md#choosing-checks-by-changed-area): add the link there when a new owner appears |
 | A map generation decision: the chain, the library model, artifacts or tools | The relevant 5x file. The micro half stays in 19 and 20 |
 | An answer about map generation | The relevant record under [17.2](17.2-map-questions.md), verbatim; retain its M-number where one exists |
 | A measurement | [42](42-performance-history.md), with its workload and limits |

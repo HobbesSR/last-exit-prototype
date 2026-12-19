@@ -5,6 +5,9 @@
 Inspect `git status` and current files before acting. Preserve unrelated user
 changes and leave them unstaged. When resuming an issue or PR, read its latest
 Forgejo handoff, then follow the relevant links in the [docs index](docs/00-index.md).
+Before editing an area, read the documents its row links under **Read first** in the
+[changed-area table](docs/31-verification.md#choosing-checks-by-changed-area). They own its
+contracts and pitfalls.
 Treat handoffs as checkpoints and suggestions. Current docs and newer user edits
 take precedence. Cite the most specific owning document number in briefs and
 handoffs ([33](docs/33-maintenance.md#rules-for-this-documentation)).
