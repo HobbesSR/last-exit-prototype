@@ -3,6 +3,8 @@
 Each decision has exactly one owner. Boundary tests enforce the ones that matter;
 the rest are conventions this file records so a change lands in the right module.
 
+## Geometry and collision
+
 `shared/playable-area.ts` owns playable-area construction and rectangle reading:
 `openPlayableArea` covers a world rectangle with whole cells,
 `playableAreaFromCells` encodes distinct occupied grid cells, and
@@ -19,10 +21,16 @@ collision requires it and rejects missing areas.
 - `shared/shape-queries.ts` owns what a shape says about a point, a segment, a disk or another shape: containment, overlap, shared area, disk penetration and segment distance, with an opaque prepared handle for shapes tested repeatedly. It is the game core's only user of the SAT library (a test holds this, #1181), and no SAT type crosses its signatures. It depends on `shape.ts`, never the reverse.
 - `shared/map.ts` exposes the world size; maps come from the generation chain (`map/live.ts`).
 - `shared/movement.ts` owns collision: occupancy, the movement sweep and sliding a body. `shared/sight.ts` owns the retained line and reach queries and the index of what blocks sight. The Rust core casts the visibility polygon and answers roof and illumination queries through `shared/sight-core.ts` ([27](27-rust-path.md)). `shared/gate-index.ts` owns where the gates are, for both ([29](29-geometry-and-drawing.md#the-swept-mover), #1184).
+
+## Simulation, recording and the server entry point
+
 - `shared/simulation.ts` is the public simulation facade and explicit fixed-tick coordinator.
 - `server/index.js` composes the server and serves static assets.
 - `shared/recording-format.ts` owns how recorded frames are stored and read back, and `shared/keyed-list.ts` the keyed-list rebuild that recordings and live layers share ([26](26-recording-contract.md)).
 - `shared/frame-layers.ts` owns how a live frame's slow-changing layers travel, keyframes and change sets, encoded on the server and decoded per socket on the client ([24](24-networking-privacy.md#layered-frames)).
+
+## Client modules
+
 - `public/client.js` owns application startup, networking, authoritative state, prediction/reconciliation and lobby flow; `public/replay-controller.js` owns recorded-match playback.
 - `public/snapshot-buffer.js` owns the receive buffer and the delayed, interpolated frame drawn from it, and knows nothing of sockets, Phaser or the scene: frames go in and one interpolated frame comes out, which is the seam a state-sync framework would replace. `client.js` decides which frame the renderer sees — the buffered one live, the replay's own playhead when a recording is open — so the scene draws what it is given rather than deciding what is current.
 - `public/arena-scene.js` is the Phaser scene: camera and eye, sight and the visibility mask, actors, and the order the frame's layers draw in.
