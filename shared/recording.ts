@@ -27,26 +27,7 @@ export const AMMO_NAMES_SCHEMA = 28;
  */
 export const EXIT_SLOTS_SCHEMA = 31;
 
-/**
- * The recording schema the default tick writes. Schema 33 (#1558) adds a player's pending `bleed` and the kit channel to
- * stored frames; schema 34 (#1558 step 4) adds blood to the core's state and stored frames; schema 35 (#1558 step 5) adds
- * burnt maximum health to the core's state and a player's stored `burnt`; schema 36 (#1570) adds each blood drop's decal
- * `radius` to the core's state and stored frames, and the bleed drain's share and floor to the setup; schema 37 (#1572)
- * adds cumulative `bleedDrained` and `hitDamaged` to the core's state and a player's stored record. Schema 38 (#1582)
- * adds contestant tool identity to item records and anchored grapple endpoints to stored frames. Schema 39 (#1585)
- * adds projector state and battery capacities. Schema 40 (#1586) adds the stun pulse tool, ring and charge-spend event.
- * Schema 41 (#1587) adds the contestant dash tool, dash state in actor rows and dash effect. Schema 42 (#1588) adds
- * stackable throwable tools, throwable projectile tags, detonation facts and explosion/flash/concussion effects.
- * Schema 43 (#1602) removes the ordinary shield consumable from the item/utility tables.
- * Schema 44 (#1614) adds cumulative `reloadsCompleted` to inventory state and player records.
- * Schema 45 (#1566) adds the match's effective content to the replay setup (`setup.content`).
- * Schema 46 (#1798) adds an optional quarter `turn` to the map's loot containers, the angle their bodies start at.
- * Schema 47 (#1739) adds explosive barrel state (`barrels`), `BarrelExploded` facts, and optional `profile`/`fuse` on prop owners.
- * Schema 48 (#1982) changes the shape of `setup.content`'s actor geometry to one size per role: a stated head and body, and a
- * `legacy` block of the sizes that predate it (see `ROLE_GEOMETRY_SCHEMA`).
- * Schema 49 (#1978) adds fixed trunk targets to map containers and openedTrunks to stored frames.
- * Schema 50 (#1982) adds `reaches` (with their centre or edge `basis`) and `respawn` to `setup.content` (see `REACHES_SCHEMA`).
- */
+/** The schema the default tick writes. See [26.1](../docs/26.1-schema-history.md) for changes by schema. */
 export const SCHEMA = 50;
 /** The first schema whose replay setup carries the match's effective content values (26, #1566). */
 export const CONTENT_SETUP_SCHEMA = 45;
@@ -77,7 +58,7 @@ export const CORE_FRAMES_SCHEMA = 26;
 export const MIN_SCHEMA = 10;
 /**
  * The first schema stored as lines with delta frames (#901, `shared/recording-format.ts`). A reader older
- * than this cannot read one at all, so every recording written since declares it as its `minSchema`.
+ * than this cannot read the format. The match writer declares its reader floor in `minimumReaderForMatch`.
  */
 export const LINES_SCHEMA = 17;
 
