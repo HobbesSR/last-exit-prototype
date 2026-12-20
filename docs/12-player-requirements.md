@@ -1,19 +1,19 @@
 # 12. Non-negotiable player requirements
 
 P-01 through P-16 describe the core implementation and its acceptance evidence.
-Accepted improvements and their status are tracked separately as F-01 through F-20
+Accepted improvements and their status are tracked separately as F-01 through F-25
 in [13](13-accepted-features.md). Implemented numeric defaults are in
 [14](14-match-rules.md).
 
 | ID | Requirement | Acceptance evidence | Status |
 | --- | --- | --- | --- |
-| P-01 | The arena is elongated left-to-right, diamond-shaped, and larger than one camera view. | Live chain is 17,280 by 8,640 with a stepped diamond outline; collision and rendering use its actual owned cells. Live view shows only part of it. | Implemented |
+| P-01 | The arena is elongated left-to-right, diamond-shaped, and larger than one camera view. | The default 12x6 map is 17,280 by 8,640 with a stepped diamond outline; collision and rendering use its actual owned cells. Live view shows only part of it. | Implemented |
 | P-02 | Tile templates compose the map; movement remains continuous. | Authored tiles and set pieces feed region strategies through the generation chain (51); the live adapter consumes their geometry (22). | Implemented initial chain |
 | P-03 | The hazard advances from contestant entry toward extraction and pressures both roles. | `hazardX` advances against real time; actors behind it take damage; the match has a fixed duration. | Implemented |
-| P-04 | Contestants are smaller/faster and can use passages that block gladiators. | Physics movement bodies are narrower than the retained combat radii; [14](14-match-rules.md#character-profile-439) owns their sizes. A 0.625-cell squeeze (52) admits a contestant and not a hunter; placeables leave gaps of that width ([#2004](/corey/astra_test/issues/2004), [#1967](/corey/astra_test/issues/1967)). | Bodies implemented; squeeze placeables pending |
-| P-05 | Contestants collect environmental items that affect the current match. | Access charges, weapons, shields, and healing are generated in sections and collected authoritatively. | Implemented |
+| P-04 | Contestants are smaller/faster and can use passages that block gladiators. | Physics movement bodies are narrower than the retained combat radii; [14](14-match-rules.md#character-profile-439) owns their sizes. A 0.625-cell squeeze (52) admits a contestant and not a hunter; shared squeeze techniques are pending ([#2004](/corey/astra_test/issues/2004), [#1967](/corey/astra_test/issues/1967)). | Bodies implemented; squeeze placeables pending |
+| P-05 | Contestants collect environmental items that affect the current match. | Weapons, batteries, tools and healing items are generated in regions and collected authoritatively. | Implemented |
 | P-06 | Access charges open optional barriers without making keys mandatory for escape. | Legacy locked-door mechanics remain supported; chain doors are currently unlocked (14). | Mechanics implemented; chain authoring pending |
-| P-07 | There are few escape places. | The match begins with three extraction slots; each successful extraction consumes one. | Implemented |
+| P-07 | There are few escape places. | Three single-use exits each take one battery charge (F-03). | Implemented |
 | P-08 | Gladiators have distinct kits and improve after kills. | Warden, Specter, and Striker have separate abilities; kills raise level, health, damage, and recovery. | Implemented |
 | P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented |
 | P-10 | Stealth and detection are legible. | Gladiator scan reveals contestants; sensor/sneak mechanics remain supported in legacy maps, with chain sensor authoring pending (14). | Partial in live chain |
@@ -28,7 +28,7 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 
 | Role | Strength | Constraint | Growth |
 | --- | --- | --- | --- |
-| Contestant | Smaller body, faster movement, six equipment slots, no innate ability | Fragile; escape places are scarce | Access charges, weapons, shields, healing |
+| Contestant | Smaller body, faster movement, four ordinary slots and one tool slot, no innate ability | Fragile; escape places are scarce | Weapons, batteries, tools, healing |
 | Warden | Close-range shockwave | Must reach its target | Kill-based level, damage, recovery, health |
 | Specter | Scan reveals nearby contestants | Lower basic damage | Kill-based level, damage, recovery, health |
 | Striker | Temporary speed burst | Ability timing matters | Kill-based level, damage, recovery, health |
