@@ -26,7 +26,7 @@ function walkDirStats(dir: string, root: string, out: string[]): void {
   }
 }
 
-/** Fast content/mtime fingerprint of builder source directories so edits invalidate the warm worker. */
+/** Fingerprint watched paths, file sizes and modification times without reading file contents. */
 export function computeSourceFingerprint(dirs: readonly string[] = DEFAULT_BUILDER_DIRS, root = REPO_ROOT): string {
   const lines: string[] = [];
   for (const rel of dirs) {
@@ -41,8 +41,7 @@ export function computeRendererFingerprint(root = REPO_ROOT): string {
 
 /**
  * Manages a warm Node worker_threads isolate for region builds and diagnostics.
- * Automatically recycles the worker when any builder source file changes on disk,
- * guaranteeing edits are reloaded without silently reusing stale module cache.
+ * Recycles the worker when the watched source fingerprint changes.
  */
 export class WarmBuilderWorker {
   private worker: Worker | null = null;

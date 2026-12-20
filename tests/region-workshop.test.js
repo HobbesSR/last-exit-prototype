@@ -411,6 +411,8 @@ test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) par
 
     const mcpBuild = JSON.parse(responses.find((r) => r.id === 3).result.content[0].text);
     assert.equal(mcpBuild.count, 1);
+    assert.equal(mcpBuild.summaries[0].caseId, 'synth-junkyard-tiny-lot-4217');
+    assert.ok(mcpBuild.summaries[0].resultHash, mcpBuild.summaries[0].error);
 
     // Run CLI for the exact same input and verify parity
     const cliOut = spawnSync(
@@ -420,6 +422,8 @@ test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) par
     );
     assert.equal(cliOut.status, 0, cliOut.stderr);
     const cliBuild = JSON.parse(cliOut.stdout);
+    assert.equal(cliBuild.count, 1);
+    assert.equal(cliBuild.summaries[0].caseId, mcpBuild.summaries[0].caseId);
     assert.equal(mcpBuild.summaries[0].resultHash, cliBuild.summaries[0].resultHash);
     assert.deepEqual(mcpBuild.summaries[0].metrics, cliBuild.summaries[0].metrics);
     assert.equal(mcpBuild.summaries[0].status, cliBuild.summaries[0].status);
@@ -450,7 +454,11 @@ test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) par
       for (const r of batch) child.stdin.write(JSON.stringify(r) + '\n');
       child.stdin.end();
     });
-    assert.equal(slowReplies.length, 4, 'all 4 large MCP replies must arrive intact under slow pipe reading');
+    assert.deepEqual(slowReplies.map((r) => r.id).sort(), [1, 2, 3, 4]);
+    for (const [id, width] of [[2, 12], [3, 24]]) {
+      const reply = slowReplies.find((r) => r.id === id);
+      assert.equal(JSON.parse(reply.result.content[0].text).zoneWidth, width);
+    }
     assert.ok(slowReplies.find((r) => r.id === 4).result.content.some((c) => c.type === 'image'));
   } finally {
     await rm(sessionDir, { recursive: true, force: true });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LARGER_CASES, compareSweep, runCase } from '../../map/tools/sweep.mts';
+import { LARGER_CASES, compareSweep, runCase, sweepUnits, unitKey } from '../../map/tools/sweep.mts';
 
 /**
  * Macro at the larger authored sizes, layout through briefs, against the committed chain
@@ -14,6 +14,7 @@ const BASELINE = JSON.parse(readFileSync(new URL('../../map/tools/fixtures/chain
 
 for (const sweepCase of LARGER_CASES) test(`${sweepCase.id}: ${sweepCase.count} layouts and their briefs match the baseline`, () => {
   const entries = runCase(sweepCase);
-  const pinned = Object.fromEntries(Object.keys(entries).map((key) => [key, BASELINE.entries[key]]));
+  const expectedKeys = sweepUnits([sweepCase]).map(unitKey);
+  const pinned = Object.fromEntries(expectedKeys.map((key) => [key, BASELINE.entries[key]]));
   assert.deepEqual(compareSweep({ ...BASELINE, entries: pinned }, entries), []);
 });
