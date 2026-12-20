@@ -1,7 +1,8 @@
 # Superseded passable margin history, 2026-12-19
 
 During Foundation Pass 3, Corey approved archiving the earlier reasoning behind
-#214 (#2084, #2094). The probes used the clearance scale of October 2026.
+#214 (#2084, #2094). The M3 corner probe and the #214 tile-shape probe
+used the October 2026 clearance scale.
 [52](../../52-map-primitives-and-library.md) gives the current scale.
 [20.6](../../20.6-passable-margins.md) owns the margin contract implemented by #313.
 
