@@ -117,19 +117,6 @@ export function inspect(states, previousStates, scene) {
   return result;
 }
 
-// Call with the state sampled at reference.atSeconds. The 5% gate is relative
-// to the analytic amplitude at that time, as specified by docs/41.1.
-export function evaluateSpring(states, reference) {
-  const byId = new Map(states.map(b => [b.id, b]));
-  const a = byId.get(reference.a), b = byId.get(reference.b);
-  if (!a || !b) return { supported: false, reason: 'missing spring endpoint' };
-  const actualAmplitude = Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - reference.length);
-  const absoluteError = Math.abs(actualAmplitude - reference.expectedAmplitude);
-  const relativeError = absoluteError / reference.expectedAmplitude;
-  return { supported: true, actualAmplitude, expectedAmplitude: reference.expectedAmplitude,
-    absoluteError, relativeError, passes: relativeError <= reference.tolerance };
-}
-
 export function createMetrics(scene) {
   const results = [];
   return {
