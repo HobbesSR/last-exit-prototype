@@ -45,6 +45,30 @@ test('changed paths map to the sets they should prompt', () => {
   assert.deepEqual(selectionForChanges(['tests/sets.mjs']), { sets: ['tooling'], flags: [] });
 });
 
+test('shared sources and helpers prompt their owning sets without extra tiers', () => {
+  const examples = [
+    [['shared/motor-core.ts'], ['physics']],
+    [['shared/run-geometry.ts'], ['client', 'macro', 'micro']],
+    [['shared/events.ts'], ['simulation']],
+    [['shared/item-allocation-core.ts'], ['simulation']],
+    [['shared/recording-format.ts'], ['rooms']],
+    [['shared/keyed-list.ts'], ['rooms']],
+    [['shared/building-styles.ts'], ['client', 'micro']],
+    [['shared/runtime-tuning.ts'], ['client']],
+    [['tests/characterization-physics-scenarios.js'], ['simulation']],
+    [['tools/physics/metrics.mjs'], ['tooling', 'physics']],
+    [['tools/region-workshop.mjs'], ['tooling', 'macro']],
+    [['shared/constrainautor.d.ts', 'shared/vendor.d.ts'], []],
+    [['shared/building-styles.ts', 'shared/run-geometry.ts', 'tools/region-workshop.mjs'],
+      ['tooling', 'client', 'macro', 'micro']],
+    [['tools/physics/metrics.mjs', 'shared/motor-core.ts', 'shared/physics/body-spec.ts'],
+      ['tooling', 'simulation', 'physics']],
+  ];
+  for (const [paths, sets] of examples) {
+    assert.deepEqual(selectionForChanges(paths), { sets, flags: [] }, paths.join(', '));
+  }
+});
+
 test('changed test paths prompt their catalog owners and tiers', () => {
   assert.deepEqual(selectionForChanges(['tests/doc-links.test.js']), { sets: ['tooling'], flags: [] });
   assert.deepEqual(selectionForChanges(['tests/slow/room-hosts.test.js']), { sets: ['rooms'], flags: ['--slow'] });

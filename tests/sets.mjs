@@ -44,7 +44,8 @@ export const SETS = {
     about: 'what the browser draws and how it presents and buffers frames',
     fast: ['actor-art', 'appearance', 'appearance-names', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params', 'dev-nav', 'interface-tokens'],
     browser: ['art-witness', 'overhead', 'dev-view', 'containers', 'blood'],
-    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts'],
+    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts',
+      'shared/run-geometry.ts', 'shared/building-styles.ts', 'shared/runtime-tuning.ts'],
   },
   simulation: {
     about: 'game rules, items, bots, navigation, sight and projections, and the legacy generator',
@@ -58,15 +59,17 @@ export const SETS = {
     sources: ['shared/simulation*', 'shared/simulation/**', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
       'shared/config/**', 'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
       'shared/frame-layers.ts', 'shared/relational-frame.ts', 'shared/input-clock.ts', 'shared/navigation/**', 'shared/map.ts', 'shared/map/**', 'shared/playable-area.ts', 'shared/types.ts', 'shared/waiting-yard.ts',
+      'shared/events.ts', 'shared/item-allocation-core.ts',
       // The engine too: the physics characterization baselines are this set's (#920).
-      'shared/physics/**'],
+      'shared/physics/**', 'tests/characterization-physics-scenarios.js'],
   },
   physics: {
     about: 'the Rapier physics engine, its items, hook, ballistics and physical navigation',
     fast: ['physics-*', 'bot-intents'],
     slow: ['physics-navigation'],
     browser: ['physics-*'],
-    sources: ['shared/relational-frame.ts', 'shared/physics/**', 'public/physics-*', 'public/dev/physics-lab*', 'public/dev/squish-shell.js'],
+    sources: ['shared/relational-frame.ts', 'shared/physics/**', 'shared/motor-core.ts', 'tools/physics/metrics.mjs',
+      'public/physics-*', 'public/dev/physics-lab*', 'public/dev/squish-shell.js'],
   },
   rooms: {
     about: 'the server: rooms, matchmaking, recording and replay, the map pool and live-map wiring',
@@ -74,7 +77,8 @@ export const SETS = {
       'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery', 'loot-container-room'],
     slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
-    sources: ['server/**', 'rust/edge/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
+    sources: ['server/**', 'rust/edge/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts',
+      'shared/recording-format.ts', 'shared/keyed-list.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
   },
   macro: {
     about: 'macro generation, the chain and its library, map tools and the Map Lab (also npm run test:mapgen)',
@@ -84,14 +88,16 @@ export const SETS = {
       'map-passable-margins', 'map-placement-trace', 'map-portal-thorough', 'map-skeleton', 'map-sparse-sides', 'map-sweep', 'map-tools', 'portal-graph', 'region-workshop'],
     slow: ['map-library', 'map-macro-sizes', 'map-clear-tiles', 'map-container', 'map-sweep-replay', 'map-lab-routes', 'map-tools', 'map-chain-sweep', 'portal-graph'],
     browser: ['lab', 'placement', 'placeables'],
-    sources: ['map/macro/**', 'map/kernel/**', 'shared/config/**', 'map/tools/**', 'map/*.ts'],
+    sources: ['map/macro/**', 'map/kernel/**', 'shared/config/**', 'map/tools/**', 'map/*.ts',
+      'shared/run-geometry.ts', 'tools/region-workshop.mjs'],
   },
   micro: {
     about: 'region builders and their machinery and the micro labs; select one type with micro:<type> (also npm run test:micro)',
     fast: ['micro-*', 'element', 'region-examples', 'appearance-descriptor', 'building-styles'],
     slow: ['micro-*'],
     browser: ['micro-lab', 'region-explorer', 'decomposition-lab', 'generation-demo'],
-    sources: ['map/micro/**', 'map/kernel/**', 'shared/config/**', 'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],
+    sources: ['map/micro/**', 'map/kernel/**', 'shared/config/**', 'shared/run-geometry.ts', 'shared/building-styles.ts',
+      'public/micro-lab*', 'public/region-editor*', 'public/decomposition-*', 'public/generation-demo*'],
   },
 };
 
