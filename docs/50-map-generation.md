@@ -79,7 +79,7 @@ seed, params, library
   │  mapgen (51)
   ▼
 Layout ─► resolved layout ─► layout regions ─► proof ─► region briefs
-                                                         │  the contract (types.ts)
+                                                         │  the contract (kernel/contract.ts)
                                                          ▼
                             the game (19, 20): one region type strategy per brief
                             (decomposer + builders, on the SDK) ─► built regions
