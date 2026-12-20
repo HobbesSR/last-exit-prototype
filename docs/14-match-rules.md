@@ -278,8 +278,8 @@ contact friction and restitution. Acceleration and braking start at 3,600 world
 units/second squared. External impulses are capped per event at magnitude 600;
 total body speed is capped at 600 units/second and also at the adapter's smaller
 radius-dependent safety limit. Motor recovery changes velocity by bounded effort
-rather than discarding external velocity. Existing movement speed modifiers stay
-owned by movementSpeed. Floor modifiers and placement behavior follow [29.1](29.1-physics-design.md).
+rather than discarding external velocity. `MOVEMENT_SPEED` in `shared/movement.ts` owns
+movement speed modifiers. Floor modifiers and placement behavior follow [29.1](29.1-physics-design.md).
 Global navigation retains authored clearance and portal guarantees, while the
 local dynamic overlay uses observed physical bodies; see
 [22.6.4](22.6.4-dynamic-overlay.md). A conservative route check may reject a

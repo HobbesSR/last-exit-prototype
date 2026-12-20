@@ -9,11 +9,8 @@ import { bodyShape } from '../physics/presentation-geometry.ts';
 import { authoredProps } from './body-templates.ts';
 import type { Box, CollisionMap, Game, Gate, Vec2 } from '../types.ts';
 
-// Swept queries against actors and geometry: physical projectiles and the hook tip/tether ask the same questions,
-// differing only in radius and which geometry blocks them. Both ask the core's port (`rust/core/src/swept.rs`; the hook
-// since #1229, projectiles since #1242), uploaded from these caches (`sweptUpload`). The TypeScript queries below have no
-// caller in the game: they stay as `tests/swept-core.test.js`'s reference, which holds the core equal to them to the
-// bit, as 5c.1 kept the placement search (27, step 5d.2).
+// Diagnostic casts and geometric reference tests. Live hooks and projectiles query the
+// Rust physics scene (27.3). Candidate order here preserves firstContact's bisection bounds.
 
 const BISECTION_STEPS = 26;
 
@@ -113,18 +110,6 @@ function gateIndex(gates: readonly Gate[]): ShapeIndex {
   return cached.index;
 }
 
-/**
- * What the Rust core's sweep map is uploaded from (`rust/core/src/swept.rs`, #1229): the solid static shapes in
- * order, borrowed from this module's cache so the core sweeps the very shapes `geometryContact` does, each with
- * whether shots also see it (false for a see-through obstacle), and every gate's closed shape in list order.
- * Read-only. `buildPhysicsGeometry` lists the obstacles first, in list order, so shape `i` below the obstacle count is
- * obstacle `i`; the boundary walls and voids after them block shots too.
- */
-export function sweptUpload(map: CollisionMap): { statics: readonly Shape[]; shots: boolean[]; gates: readonly Shape[] } {
-  const statics = staticIndex(map, false).shapes, obstacles = map.obstacles;
-  return { statics, shots: statics.map((_, i) => i >= obstacles.length || !passesShots(obstacles[i]!.kind)), gates: gateIndex(map.gates).shapes };
-}
-
 /** Build complete gate sweep buckets while the match is private. */
 export async function prepareSweptGates(gates: readonly Gate[], yieldControl: () => Promise<void>): Promise<void> {
   const index: ShapeIndex = { shapes: [], boxes: [], buckets: new Map() };
@@ -164,19 +149,9 @@ function solidProps(game: Game): Shape[] {
   return authoredProps(game).map(({ spec }) => bodyShape({ x: spec.x, y: spec.y, angle: spec.angle ?? 0, shape: spec.shape }));
 }
 
-/**
- * The whole solid query geometry as one list, for diagnostic casts and tests; `solidContact` reads the
- * same geometry through the indexes. Static descriptors are borrowed from the map cache;
- * callers must treat all returned shapes as read-only.
- */
+/** Solid geometry for diagnostic casts and tests. Cached shapes are read-only. */
 export function solidBlockers(game: Game): Shape[] {
   return [...staticShapes(game.map, false), ...closedGateShapes(game.map.gates), ...solidProps(game)];
-}
-
-/** First contact of a sweep with `solidBlockers`, read through the indexes. The hook asks the core's (`hooks.rs`); this
- * is the parity test's reference (`tests/swept-core.test.js`). */
-export function solidContact(game: Game, a: Vec2, b: Vec2, radius: number): number {
-  return geometryContact(game.map, false, a, b, radius, solidProps(game));
 }
 
 /** First contact of a radius-`radius` point swept from a to b with any shape; Infinity when clear. */

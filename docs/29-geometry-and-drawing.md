@@ -45,9 +45,8 @@ shapes must be decomposed into convex pieces before they become geometry, with s
 
 ## Collision
 
-Collision is the physics engine's: Rapier in the shared Rust core, which the server and the browser both run. The shipped default, `content-12` ([14](14-match-rules.md),
-#1303; `content-7` since #865, `content-6` since #523), runs on it, as every match has since #920 retired the legacy mover. That
-mover survives as the swept mover described last in this section. The design is [29.1](29.1-physics-design.md), its state,
+Rapier in the shared Rust core handles match collision on both server and browser.
+The design is [29.1](29.1-physics-design.md), its state,
 networking and replay [29.2](29.2-physics-state-networking.md), and its settings and witness gates
 are in 29.1 (capacity qualification on epic #436).
 
@@ -64,22 +63,21 @@ and walls, doors and void keep their full containment. Dead, inactive and extrac
 
 World geometry is static convex shapes built from the map's obstacles and playable-area mask
 (`buildPhysicsGeometry`), with closed gates as blockers. Props are dynamic, rotating boxes, and loot
-is a sensor. `segmentShapeDistance` (`shape-queries.ts`) supplies continuous distance from a closed segment to a filled
-shape, with analytic circles and polygon/rectangle containment and edge tests; the swept queries
-(`shared/simulation/swept.ts`: the hook tip and tether, shots and the lab's Cast ahead) use it through
-`firstContact`, and so does the navigation adapter in the retired [42.1](archive/2026-12-10-evidence/42.1-navigation-experiment.md). The
-engine's own contact does not. Shots and the hook query the map through `geometryContact`, which keeps
-static shapes and gate shapes in the static cell grid that movement's colliders, sight's edges and the gate index also
-use (`shared/buckets.ts`, 200-unit cells), and hands `firstContact` only those whose bounds meet
-the sweep's box. The candidates stay in list order (static shapes, then closed gates, then extras). Each
-shape's bisection is bracketed by the contacts met before it, so a different order changes the result
-in its last bits (#668).
+is a sensor. Live hooks and projectiles query the Rapier scene through
+`rust/core/src/tick/solve.rs` and test moving actors through `tick/sweep.rs`
+([27.3](27.3-tick-adapters.md#live-adapter-3d1)).
+
+The lab's Cast ahead uses `firstContact` in `shared/simulation/swept.ts`. It bisects
+against `segmentShapeDistance` (`shape-queries.ts`), the distance from a closed segment
+to a filled shape. The indexed reference in `tests/swept-index.test.js` compares
+`geometryContact` with a full scan. Candidates must stay in list order (static shapes,
+then closed gates, then extras). Each shape's bisection is bracketed by earlier
+contacts, so changing the order can change the last bits (#668).
 
 ### The swept mover
 
-`shared/movement.ts` is the only module that decides whether something may occupy a place. Its
-occupancy queries serve placement and planning (`movePlayer` moved every body in contents 1 to 5,
-and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it owns collision alone:
+`shared/movement.ts` owns TypeScript occupancy and disk sliding for planning, tools
+and lab walking. Live opening placement and bot occupancy use the core's scene queries.
 
 - **Line and reach queries** in `shared/sight.ts` include `lineClear` and `reachClear`,
   over its own index of the edges that block sight and the see-through obstacles that stop hands.
@@ -100,11 +98,10 @@ and was retired in #975 when the waiting yard moved onto Rapier). Since #1184 it
   map object rebuilds on every copy. In #727 that rebuilt collision geometry at 6.7 GiB per 1,200
   ticks on 72x36. Any derived cache keys on the array it derives from (`map.obstacles`,
   `map.gates`), never on the map.
-- **Actor tuning stays here:** `movementSpeed` and `TILE`, the displacement collision consumes. A role's
-  radius comes from the match content through `roleSizes` (`shared/config/body.ts`, #1982).
+- **Actor tuning** comes from `MOVEMENT_SPEED` and `TILE`. A role's radii come from
+  the match content through `roleSizes` (`shared/config/body.ts`, #1982).
 
-Bodies are circles: a contestant has radius 12, a gladiator 23, a projectile its own. World geometry
-is any shape. Every test is therefore circle-against-shape, dispatched by `separate()`.
+The TypeScript disk queries take a radius and use `diskPenetration` against nearby shapes.
 
 Broad phase is a uniform bucket grid of 200 world units, built once per map and cached in a WeakMap
 keyed by the obstacle list, invalidated when the obstacle array identity or its length changes. A query
