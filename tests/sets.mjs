@@ -32,12 +32,10 @@ export const SETS = {
   },
   geometry: {
     about: 'shapes, clipping, math and free-space meshes every system shares',
-    fast: ['shape', 'shape-clipping', 'shape-construction', 'math', 'sight-core', 'collision-core', 'core-wasm-audit', 'free-space', 'swept-index', 'map-cell-primitives', 'obstacle-types'],
+    fast: ['shape', 'shape-clipping', 'shape-construction', 'math', 'sight-core', 'collision-core', 'core-wasm-audit', 'free-space', 'map-cell-primitives', 'obstacle-types'],
     browser: ['sight-core'],
     sources: ['shared/shape*.ts', 'shared/math.ts', 'shared/core.ts', 'shared/sight-core.ts', 'shared/sight.ts', 'tests/helpers/float-digest.js', 'tests/helpers/sight-cases.js', 'tools/build-core.mjs', 'rust/core/**',
       // collision-core checks the core's queries against movement.ts, playable-area.ts and shape-queries.ts (#1233).
-      // swept-index compares indexed diagnostic casts with a full scan of the same shapes.
-      'shared/simulation/swept.ts',
       'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/playable-area.ts', 'shared/gate-index.ts', 'shared/free-space.ts', 'shared/vector.ts', 'shared/numbers.ts', 'shared/buckets.ts', 'shared/index-heap.ts'],
   },
   client: {
@@ -68,7 +66,7 @@ export const SETS = {
     fast: ['physics-*', 'bot-intents'],
     slow: ['physics-navigation'],
     browser: ['physics-*'],
-    sources: ['shared/relational-frame.ts', 'shared/physics/**', 'shared/motor-core.ts', 'tools/physics/metrics.mjs',
+    sources: ['shared/relational-frame.ts', 'shared/physics/**', 'shared/simulation/swept.ts', 'shared/motor-core.ts', 'tools/physics/metrics.mjs',
       'public/physics-*', 'public/dev/physics-lab*', 'public/dev/squish-shell.js'],
   },
   rooms: {

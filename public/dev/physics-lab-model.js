@@ -153,9 +153,8 @@ export class PhysicsLab {
   }
   blockers() {
     const frame = this.frame(), map = this.game.map;
-    const gates = map.gates.map((gate, i) => ({ ...gate, open: frame.gates[i].open }));
     const props = frame.bodies.filter(body => body.owner.kind === 'prop').map(bodyShape);
-    return [...staticShapes(map, false), ...closedGateShapes(gates), ...props];
+    return [...staticShapes(map, false), ...closedGateShapes(map.gates, frame.gates), ...props];
   }
   diagnostics() {
     const { match } = this.session, ids = match.ids;

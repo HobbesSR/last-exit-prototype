@@ -2,13 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareGroundItems, itemsNear } from '../shared/simulation/ground-items.ts';
 import { botGates, prepareBotGates } from '../shared/simulation/bot-routes.ts';
-import { bounds } from '../shared/shape.ts';
-import { closedGateShapes, prepareSweptGates } from '../shared/simulation/swept.ts';
 
 const counted = (value, onRead, freeze = false) => {
   const record = {};
   Object.defineProperties(record, Object.fromEntries(Object.entries(value).map(([key, field]) =>
-    [key, key === 'x' || key === 'y' || key === 'w' || key === 'h' || key === 'id' || key === 'buildingId'
+    [key, key === 'x' || key === 'y' || key === 'id' || key === 'buildingId'
     ? { get() { onRead(key); return field; }, enumerable: true, configurable: true }
     : { value: field, enumerable: true, writable: true, configurable: true }])));
   return freeze ? Object.freeze(record) : record;
@@ -16,7 +14,7 @@ const counted = (value, onRead, freeze = false) => {
 
 // Getters are used instead of timing: each indexed record read is observable and deterministic.
 function fixture(kind, count = 130) {
-  const reads = { x: 0, y: 0, w: 0, h: 0, id: 0, buildingId: 0 };
+  const reads = { x: 0, y: 0, id: 0, buildingId: 0 };
   const records = Array.from({ length: count }, (_, i) => {
     const hit = key => { reads[key]++; };
     if (kind === 'item') return counted({ id: `i${i}`, kind: 'ammo', x: i * 400, y: 300 }, hit, true);
@@ -51,20 +49,6 @@ test('bot gate preparation publishes ordered lookup tables before lazy access', 
   assert.deepEqual(index.byBuilding.get('b1').map(gate => gate.id), records.filter(gate => gate.buildingId === 'b1').map(gate => gate.id));
 });
 
-test('swept gate preparation caches shapes in order and reads open state live', async () => {
-  const { records, reads } = fixture('gate');
-  await prepareSweptGates(records, noYield);
-  assert.ok(reads.x >= records.length && reads.w >= records.length, 'preparation has built every gate shape');
-  reads.x = reads.y = reads.w = reads.h = 0;
-  const closed = closedGateShapes(records);
-  assert.equal(closed.length, 65);
-  assert.ok(reads.x + reads.y + reads.w + reads.h < records.length, 'first query reuses prepared shapes');
-  assert.deepEqual(closed.map(shape => bounds(shape).x), records.filter(gate => !gate.open).map(gate => gate.x - gate.w / 2));
-  assert.equal(closedGateShapes(records).length, 65);
-  records[1].open = true;
-  assert.equal(closedGateShapes(records).length, 64, 'open state is checked live against cached closed shapes');
-});
-
 test('a cancelled ground preparation does not publish its partial grid', async () => {
   const { records, reads } = fixture('item');
   await assert.rejects(prepareGroundItems(records, async () => { throw new Error('cancel'); }), /cancel/);
@@ -73,16 +57,10 @@ test('a cancelled ground preparation does not publish its partial grid', async (
   assert.ok(reads.x >= records.length, 'lazy fallback rebuilt from the full list after cancellation');
 });
 
-test('cancelled gate preparations do not publish partial bot or swept indexes', async () => {
+test('cancelled bot gate preparation does not publish a partial index', async () => {
   const botFixture = fixture('gate'), map = { gates: botFixture.records };
   await assert.rejects(prepareBotGates(map, async () => { throw new Error('cancel'); }), /cancel/);
   botFixture.reads.id = 0;
   assert.equal(botGates(map).byId.size, botFixture.records.length);
   assert.equal(botFixture.reads.id, botFixture.records.length, 'lazy bot lookup rebuilt after cancellation');
-
-  const sweptFixture = fixture('gate');
-  await assert.rejects(prepareSweptGates(sweptFixture.records, async () => { throw new Error('cancel'); }), /cancel/);
-  sweptFixture.reads.x = 0;
-  assert.equal(closedGateShapes(sweptFixture.records).length, 65);
-  assert.ok(sweptFixture.reads.x >= sweptFixture.records.length, 'lazy swept lookup rebuilt after cancellation');
 });

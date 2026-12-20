@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { contentById } from '../shared/simulation/content.ts';
-import { firstContact, solidBlockers, staticShapes } from '../shared/simulation/swept.ts';
+import { closedGateShapes, firstContact, solidBlockers, staticShapes } from '../shared/simulation/swept.ts';
 
 function fixture() {
   const map = { width: 300, height: 200,
-    obstacles: [{ id: 'fence', kind: 'fence', x: 20, y: 20, w: 10, h: 20 }],
+    obstacles: [{ id: 'window', kind: 'window', x: 20, y: 20, w: 10, h: 20 }],
     gates: [{ id: 'door', kind: 'gate', x: 220, y: 80, w: 10, h: 40, open: false }],
     playableArea: { cellSize: 100, rows: [
       { y: 0, runs: [[0, 3]] }, { y: 1, runs: [[0, 1], [2, 3]] },
@@ -29,6 +29,21 @@ test('solid blockers retain static mask and gate policy in query order', () => {
     'opening the gate immediately removes it');
 });
 
+test('closed gates reuse shapes in list order as gates open and the list grows', () => {
+  const { gates } = fixture().map;
+  const [first] = closedGateShapes(gates);
+  gates.push({ ...gates[0], id: 'second', x: 260 });
+  const both = closedGateShapes(gates);
+  assert.strictEqual(both[0], first);
+  assert.equal(both[1].x, 255);
+  gates[0].open = true;
+  assert.deepEqual(closedGateShapes(gates), [both[1]]);
+  const fromFrame = closedGateShapes(gates, [{ open: false }, { open: true }]);
+  assert.equal(fromFrame.length, 1);
+  assert.strictEqual(fromFrame[0], first, 'frame state selects the cached map shape');
+  assert.deepEqual(closedGateShapes(gates), [both[1]], 'frame queries leave map state intact');
+});
+
 test('authored solid props block at their authored poses, rotated as authored', () => {
   const game = fixture();
   game.map.gates[0].open = true;
@@ -50,6 +65,7 @@ test('queries preserve cached statics', () => {
   const game = fixture();
   const cached = staticShapes(game.map, false);
   const original = structuredClone(cached);
+  assert.deepEqual(staticShapes(game.map, true), cached.slice(1), 'shots pass the window but retain the mask');
   const before = solidBlockers(game);
   assert.strictEqual(before[0], cached[0], 'static descriptors remain borrowed from the cache');
   firstContact({ x: 10, y: 30 }, { x: 50, y: 30 }, before, 0);
