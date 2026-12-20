@@ -59,7 +59,8 @@ export function computeRendererFingerprint(root = REPO_ROOT): string {
 
 /**
  * Manages a warm Node worker_threads isolate for region builds and diagnostics.
- * Recycles the worker when the watched source fingerprint changes.
+ * Recycles on watched path, size or whole-millisecond mtime changes.
+ * Same-size edits that preserve that timestamp can leave cached code in use.
  */
 export class WarmBuilderWorker {
   private worker: Worker | null = null;

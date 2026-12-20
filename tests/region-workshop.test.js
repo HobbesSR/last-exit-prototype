@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { build } from 'esbuild';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { diagnoseWorkshopRegion } from '../map/tools/workshop/diagnostics.ts';
 import { SYNTHETIC_PRESETS } from '../map/tools/workshop/presets.ts';
@@ -191,13 +192,26 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
   });
 
   try {
-    // Mirror the worker's tooling imports under the default watch paths.
-    fs.mkdirSync(path.join(toolsDir, 'workshop'), { recursive: true });
+    // Derive the runtime graph independently so new imports must also invalidate the worker.
+    const { metafile } = await build({
+      entryPoints: ['map/tools/workshop/worker.mts'],
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      packages: 'external',
+      tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: true } },
+      metafile: true,
+      write: false,
+    });
     fs.mkdirSync(watchDir);
     const customFingerprint = reviewer.worker.getFingerprint();
-    for (const file of ['workshop/worker.mts', 'workshop/diagnostics.ts', 'workshop/render-schematic.ts', 'picture.ts', 'drawing.ts']) {
+    for (const file of Object.keys(metafile.inputs)) {
+      if (/^(map\/(micro|kernel)|shared)\//.test(file)) continue;
+      assert.ok(!path.isAbsolute(file) && !file.startsWith('../'), `Expected a repository input: ${file}`);
       const previous = session.worker.getFingerprint();
-      fs.copyFileSync(new URL(`../map/tools/${file}`, import.meta.url), path.join(toolsDir, file));
+      const copy = path.join(tmp, file);
+      fs.mkdirSync(path.dirname(copy), { recursive: true });
+      fs.copyFileSync(file, copy);
       assert.notEqual(session.worker.getFingerprint(), previous, file);
     }
     assert.equal(reviewer.worker.getFingerprint(), customFingerprint);
