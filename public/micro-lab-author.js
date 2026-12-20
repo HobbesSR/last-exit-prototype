@@ -10,7 +10,8 @@ import {
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
-import { filterPlaceableCatalog, lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { lootFootprint, placeableCatalog, rotateRegionElement } from './region-editor-objects.js';
+import { createPlaceablePicker } from './region-editor-placeable-picker.js';
 import { createRunEditor } from './region-editor-run-edit.js';
 import { PLACEMENT_RULES, loadPreventedRules, placementIssues, placementRefusal, savePreventedRules } from './region-editor-placement.js';
 import { CONTAINER_FOOTPRINTS } from '/map/kernel/contract.ts';
@@ -578,89 +579,8 @@ export function createAuthorController(host) {
     $('author-general-pane').hidden = inspectorTab !== 'general';
   }
 
-  function renderPlaceableDialog() {
-    const grid = $('placeable-dialog-grid');
-    if (!grid) return;
-    const filtered = filterPlaceableCatalog(catalog, {
-      family: $('placeable-filter-family').value,
-      tag: $('placeable-filter-tag').value,
-      size: $('placeable-filter-size').value,
-      search: $('placeable-filter-search').value,
-    });
-    $('placeable-filter-count').textContent = `${filtered.length} of ${catalog.length} placeables`;
-    if (!filtered.length) {
-      const empty = document.createElement('p');
-      empty.className = 'author-meta';
-      empty.textContent = 'No placeables match those filters.';
-      grid.replaceChildren(empty);
-      return;
-    }
-    grid.replaceChildren(...filtered.map(entry => {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'placeable-card';
-      card.dataset.kind = entry.id;
-      card.setAttribute('aria-pressed', String(entry.id === toolPlaceableId));
-      const thumbWrap = document.createElement('div');
-      thumbWrap.className = 'placeable-card-thumb';
-      const shapes = selectionShapes({
-        kind: 'placeable',
-        item: { placeableId: entry.id, params: PLACEABLES[entry.id].examples[0], cell: { x: 0, y: 0 } },
-      });
-      thumbWrap.append(thumbnail(shapes, '#b8ec76', Infinity, 96, 60));
-      const head = document.createElement('div');
-      head.className = 'placeable-card-title';
-      const title = document.createElement('strong');
-      title.textContent = entry.label;
-      const size = document.createElement('span');
-      size.className = 'placeable-card-size';
-      size.textContent = `${entry.width}\u00d7${entry.height}`;
-      head.append(title, size);
-      const summary = document.createElement('p');
-      summary.className = 'placeable-card-summary';
-      summary.textContent = entry.summary;
-      const tags = document.createElement('div');
-      tags.className = 'placeable-card-tags';
-      for (const label of [entry.family, ...entry.tags]) {
-        const chip = document.createElement('span');
-        chip.textContent = label;
-        tags.append(chip);
-      }
-      card.append(thumbWrap, head, summary, tags);
-      card.addEventListener('click', () => {
-        toolPlaceableId = entry.id;
-        toolParams = structuredClone(PLACEABLES[entry.id].examples[0]);
-        $('placeable-picker-dialog').close();
-        syncToolUI();
-        $('author-placeable-id').querySelector(`[data-kind="${entry.id}"]`)?.scrollIntoView({ block: 'nearest' });
-        host.draw();
-        canvas.focus();
-      });
-      return card;
-    }));
-  }
-
   function buildPalettes() {
-    $('author-placeable-id').replaceChildren(...catalog.map(({ id, label }) => {
-      const params = PLACEABLES[id].examples[0];
-      const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
-      return paletteItem(id, label, thumbnail(shapes, '#b8ec76'), () => {
-        toolPlaceableId = id;
-        toolParams = structuredClone(params);
-      });
-    }));
-    const familySelect = $('placeable-filter-family');
-    const tagSelect = $('placeable-filter-tag');
-    if (familySelect && familySelect.options.length <= 1) {
-      for (const family of [...new Set(catalog.map(entry => entry.family))].sort()) {
-        familySelect.add(new Option(family, family));
-      }
-    }
-    if (tagSelect && tagSelect.options.length <= 1) {
-      for (const tag of [...new Set(catalog.flatMap(entry => entry.tags))].sort()) {
-        tagSelect.add(new Option(tag, tag));
-      }
-    }
+    picker.buildPalette();
     $('author-loot-palette').replaceChildren(...['', ...Object.keys(CONTAINER_FOOTPRINTS)].map(kind =>
       paletteItem(kind, lootNames[kind] ?? 'Loose loot', thumbnail([lootFootprint({ x: 0, y: 0, kind })], lootColor(kind), 0.65),
         () => { lootKind = kind; })));
@@ -1538,22 +1458,24 @@ export function createAuthorController(host) {
       next.focus();
     });
   }
-  $('author-placeable-expand')?.addEventListener('click', () => {
-    if (!reference) return;
-    renderPlaceableDialog();
-    $('placeable-picker-dialog').showModal();
-  });
-  $('placeable-dialog-close')?.addEventListener('click', () => $('placeable-picker-dialog').close());
-  $('placeable-filter-search')?.addEventListener('input', renderPlaceableDialog);
-  for (const id of ['placeable-filter-family', 'placeable-filter-tag', 'placeable-filter-size']) {
-    $(id)?.addEventListener('change', renderPlaceableDialog);
-  }
-  $('placeable-filter-reset')?.addEventListener('click', () => {
-    $('placeable-filter-search').value = '';
-    $('placeable-filter-family').value = '';
-    $('placeable-filter-tag').value = '';
-    $('placeable-filter-size').value = '';
-    renderPlaceableDialog();
+  const picker = createPlaceablePicker({
+    $, catalog, paletteItem,
+    canOpen: () => !!reference,
+    selectedId: () => toolPlaceableId,
+    preview(id, width, height) {
+      const params = PLACEABLES[id].examples[0];
+      const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
+      return thumbnail(shapes, '#b8ec76', Infinity, width, height);
+    },
+    select(id) {
+      toolPlaceableId = id;
+      toolParams = structuredClone(PLACEABLES[id].examples[0]);
+    },
+    syncToolUI,
+    finishDialogSelection() {
+      host.draw();
+      canvas.focus();
+    },
   });
   $('author-undo').addEventListener('click', () => restoreHistory(undo, redo, 'Undid edit.'));
   $('author-redo').addEventListener('click', () => restoreHistory(redo, undo, 'Redid edit.'));
