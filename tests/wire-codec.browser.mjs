@@ -54,7 +54,8 @@ try {
   await live.routeWebSocket(/./, ws => {
     const server = ws.connectToServer();
     server.onMessage(message => {
-      // Compressed welcome and ready envelopes are binary too.
+      // FORMAT is a numeric byte, so text and gzip envelopes cannot match.
+      // WebSocket state decodes without the baseline needed for WebTransport fast deltas.
       if (!liveState && message[0] === FORMAT) {
         const decoded = codec.decode(message);
         if (decoded.type === 'state' && decoded.state.phase === 'live') liveState = decoded;

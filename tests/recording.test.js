@@ -70,7 +70,7 @@ test('the server stamps every recording with the schema pair its readers check',
   const harness = roomHarness({ reuseMaps: true });
   const { writer } = await harness.live(9);
   assert.equal(writer.header.schema, SCHEMA);
-  // Recordings are stored as lines with delta frames (#901), which no reader before LINES_SCHEMA can read.
+  // Match recordings require a reader that understands the current match schema.
   assert.equal(writer.header.minSchema, minimumReaderForMatch());
   assert.equal(writer.header.minSchema, SCHEMA);
   assert.equal(recordingFit(writer.header), 'ok', 'what the writer produces is what the reader accepts');
