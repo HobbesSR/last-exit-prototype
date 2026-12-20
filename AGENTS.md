@@ -82,3 +82,5 @@ follow [32](docs/32-delegation.md).
   `forgejo/main`. Only humans merge.
 - Review callers, dependencies and missing changes around the diff. Rerun author
   checks only under the exceptions in [34.2](docs/34.2-reviewing.md#read-widely-run-narrowly).
+- After answering review feedback, report merge readiness immediately. Do not
+  wait for CI unless the human explicitly asks you to monitor it ([34.2](docs/34.2-reviewing.md)).
