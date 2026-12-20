@@ -4,7 +4,7 @@ import { playerSlot, seatMetadata } from '../shared/simulation/relations.ts';
 import { createGameRecord, createGame, disposePhysics, joinGame, snapshot } from '../shared/simulation.ts';
 import { projectView, viewSourceOf } from '../shared/simulation/visibility.ts';
 import { inputLeadFrom, MAX_INPUT_LEAD_TICKS, resetInput } from '../shared/simulation/input.ts';
-import { changeSeat, wholeMap } from '../shared/simulation/state.ts';
+import { changeSeat, hasKit, wholeMap } from '../shared/simulation/state.ts';
 import { MAX_REWIND_TICKS, viewLagFrom } from '../shared/simulation/rewind.ts';
 import { clearRoute } from '../shared/simulation/geometry.ts';
 import { generateLiveMap } from '../map/live.ts';
@@ -48,7 +48,7 @@ function seatsOf(game, statuses = () => game.players.map(p => p.status)) {
   const openPlaces = role => openSlots(game, statuses, role).length;
   const seats = {
     /** Whether this match's content offers a kit, rather than whatever the process happens to ship. */
-    hasKit: kit => Object.hasOwn(game.content.kits, kit),
+    hasKit: kit => hasKit(game, kit),
     /** How many of a role a match holds, counted from the roster rather than repeated as a number. */
     capacity,
     roster: () => game.players.filter(p => !p.bot).map(identity),

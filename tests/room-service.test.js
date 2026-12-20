@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { createMatch } from '../server/match.js';
+import { MATCHMAKING_COUNTDOWN_MS } from '../server/room.js';
 import { createGameRecord, PHYSICS_VERSION } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
@@ -67,6 +68,8 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
     assert.equal(room.match.player(id).kit, 'specter', 'a kit changes in place');
     runner.send({ type: 'choose', role: 'gladiator', kit: 'no-such-kit' });
     assert.equal(room.match.player(id).kit, 'specter', 'a kit the content lacks is ignored');
+    runner.send({ type: 'choose', role: 'gladiator' });
+    assert.equal(room.match.player(id).kit, 'specter', 'an omitted kit keeps the current kit');
     runner.send({ type: 'choose', role: 'spectator' });
     assert.equal(runner.messages.at(-1).ok, false);
     assert.equal(room.match.player(id).role, 'gladiator');
@@ -76,12 +79,63 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
     assert.deepEqual(commands.filter(c => c.type === 'choose'), [
       { type: 'choose', id, role: 'gladiator', kit: 'striker' },
       { type: 'choose', id, role: 'gladiator', kit: 'specter' },
+      { type: 'choose', id, role: 'gladiator', kit: 'specter' },
       { type: 'choose', id, role: 'gladiator', kit: 'specter' }
     ]);
     runner.send({ type: 'choose', role: 'contestant' });
     assert.equal(room.match.player(id).role, 'gladiator', 'no change once the match has started');
   } finally { await h.service.close(); }
 });
+
+for (const type of ['join', 'match']) {
+  test(`${type} and choose record the roles and kits admitted by pinned content`, async () => {
+    const content = structuredClone(defaultContent());
+    delete content.kits.specter;
+    // Distinguish the destination bot's kit from both the join default and the player's previous kit.
+    content.roster.gladiators[0].kit = 'striker';
+    content.roster.gladiators[1].kit = 'warden';
+    const h = roomHarness({ fixtureMap: roomPolicyMap, content: () => content });
+    try {
+      const privateRoom = type === 'join' ? await h.created(9) : null;
+      const requests = [
+        [{}, 'warden'],
+        [{ kit: 'hook' }, 'hook'],
+        [{ kit: 'no-such-kit' }, 'warden'],
+        [{ kit: 'specter' }, 'warden']
+      ];
+      const peers = requests.map(([options], index) => {
+        const peer = h.peer();
+        const target = privateRoom ? { room: privateRoom.id } : {};
+        if (privateRoom && index === 0) target.ownerKey = privateRoom.ownerKey;
+        peer.send({ type, ...target, role: 'contestant', name: `Runner${index}`, ...options });
+        return peer;
+      });
+      const room = peers[0].session.room;
+      await room.ready;
+      const expected = peers.map((peer, index) => {
+        assert.equal(peer.session.room, room);
+        const player = { id: peer.session.playerId, name: `Runner${index}`, role: 'contestant', kit: requests[index][1] };
+        assert.deepEqual(room.match.player(player.id), player);
+        return { type: 'join', ...player };
+      });
+
+      const actor = peers[1], id = actor.session.playerId;
+      for (const [role, options, kit] of [
+        ['gladiator', { kit: 'no-such-kit' }, 'striker'],
+        ['gladiator', { kit: 'hook' }, 'hook'],
+        ['gladiator', { kit: 'specter' }, 'hook'],
+        ['contestant', {}, 'warden']
+      ]) {
+        actor.send({ type: 'choose', role, ...options });
+        assert.deepEqual(room.match.player(id), { id, name: 'Runner1', role, kit });
+        expected.push({ type: 'choose', id, role, kit });
+      }
+      if (privateRoom) peers[0].send({ type: 'start' });
+      else h.wake(0, MATCHMAKING_COUNTDOWN_MS);
+      assert.deepEqual(h.writers.get(room.id).frames[0].commands, [...expected, { type: 'start' }]);
+    } finally { await h.service.close(); }
+  });
+}
 
 test('a private match already under way admits only the role asked for', async () => {
   const h = roomHarness({ fixtureMap: roomPolicyMap });

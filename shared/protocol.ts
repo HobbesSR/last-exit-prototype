@@ -125,7 +125,7 @@ export interface JoinMessage {
   room: string;
   mode: JoinMode;
   role: JoinRole;
-  kit?: Kit;
+  kit?: string;
   name: string;
   ownerKey: string | null;
   resumeKey: string | null;
@@ -136,7 +136,7 @@ export interface JoinMessage {
 export interface MatchMessage {
   type: typeof CLIENT_MESSAGE.MATCH;
   role: JoinRole;
-  kit?: Kit;
+  kit?: string;
   name: string;
   stateEncoding: StateEncoding;
 }
@@ -148,7 +148,7 @@ export interface StartMessage {
 export interface ChooseMessage {
   type: typeof CLIENT_MESSAGE.CHOOSE;
   role: Role;
-  kit?: Kit;
+  kit?: string;
 }
 
 export type InputMessage = SanitizedInput & {
@@ -1088,7 +1088,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidation {
           room: data.room,
           mode: (data.mode as JoinMode | undefined) ?? 'player',
           role: (data.role as JoinRole | undefined) ?? 'contestant',
-          ...(data.kit !== undefined ? { kit: data.kit as Kit } : {}),
+          ...(data.kit !== undefined ? { kit: data.kit } : {}),
           name: cleanPlayerName(data.name),
           ownerKey: typeof data.ownerKey === 'string' ? data.ownerKey : null,
           resumeKey: typeof data.resumeKey === 'string' ? data.resumeKey : null,
@@ -1114,7 +1114,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidation {
         message: {
           type: CLIENT_MESSAGE.MATCH,
           role: (data.role as JoinRole | undefined) ?? 'any',
-          ...(data.kit !== undefined ? { kit: data.kit as Kit } : {}),
+          ...(data.kit !== undefined ? { kit: data.kit } : {}),
           name: cleanPlayerName(data.name),
           stateEncoding: negotiated.stateEncoding,
         },
@@ -1134,7 +1134,7 @@ export function validateClientMessage(raw: unknown): ClientMessageValidation {
         message: {
           type: CLIENT_MESSAGE.CHOOSE,
           role: data.role as Role,
-          ...(data.kit !== undefined ? { kit: data.kit as Kit } : {}),
+          ...(data.kit !== undefined ? { kit: data.kit } : {}),
         },
       };
     }
