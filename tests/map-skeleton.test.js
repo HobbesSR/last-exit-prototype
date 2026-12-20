@@ -513,15 +513,18 @@ test('buildSkeleton rejects seams between unassigned fill slots when no zone opt
   assert.equal(res.forcedSeams.length, 0, 'no candidate seam between zones that cannot connect');
 });
 
-test('placer with connectivitySkeleton solves the bundled sparse / alternate maps with zero sealed pocket refusals', () => {
+test('the bundled 12x6 layout uses a Kruskal skeleton without sealed or pocket refusals', () => {
   const params = { ...DEFAULT_CHAIN_PARAMS, zoneWidth: 12, zoneHeight: 6 };
   const library = structuredClone(bundledLibrary(params));
   library.connectivitySkeleton = { algorithm: 'kruskal', extraOpenShare: 0.15 };
 
   let pocketRefusals = 0;
+  let skeleton;
   const layout = placer({
     openFace: true,
     trace: (event) => {
+      if (event.type === 'attempt-start') skeleton = undefined;
+      if (event.type === 'skeleton') skeleton = event;
       if (event.type === 'refusal' && (event.kind === 'sealed' || event.kind === 'pocket')) {
         pocketRefusals++;
       }
@@ -530,5 +533,7 @@ test('placer with connectivitySkeleton solves the bundled sparse / alternate map
 
   assert.ok(layout);
   assert.equal(layout.slots.length, 936);
+  assert.equal(skeleton?.algorithm, 'kruskal', 'the successful attempt traced the requested skeleton');
+  assert.ok(skeleton.edges.some(edge => edge.isTree), 'the skeleton forced a tree seam');
   assert.equal(pocketRefusals, 0, 'zero sealed pocket refusals with connectivity skeleton');
 });

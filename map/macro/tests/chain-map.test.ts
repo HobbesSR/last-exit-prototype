@@ -88,7 +88,7 @@ test("a save of the Layout alone rebuilds identical results", () => {
 
 test("every version mismatch is refused by name", () => {
   const wire = encode(MAP);
-  for (const version of [1, 4, 5, 6, 7, CHAIN_WIRE_VERSION + 1]) {
+  for (const version of [1, 2, 3, 4, 5, 6, 7, CHAIN_WIRE_VERSION + 1]) {
     assert.throws(() => decodeChainMap({ ...wire, wire: version }, LIBRARY),
       new RegExp(`unsupported wire version ${version}; this reader takes wire version ${CHAIN_WIRE_VERSION}; regenerate the map from its seed`));
   }

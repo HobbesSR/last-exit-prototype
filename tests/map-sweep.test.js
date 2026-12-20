@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { generate } from '../map/tools/core.ts';
 import {
   MACRO_VIEWS, QUICK_CASES, VIEWS, compareSweep, macroHashes, positiveInteger, refuseDefects, runCase, stableStringify, sweepCases, sweepMap,
-  viewHashes,
+  sweepUnits, unitKey, viewHashes,
 } from '../map/tools/sweep.mts';
 import { generateMacro } from '../map/chain.ts';
 
@@ -23,7 +23,8 @@ test('the quick playground cases match the committed baseline', () => {
   assert.ok(FAST_CASES.length && FAST_CASES.length === QUICK_CASES.length - 1);
   for (const sweepCase of FAST_CASES) {
     const entries = runCase(sweepCase);
-    const pinned = Object.fromEntries(Object.keys(entries).map((key) => [key, BASELINE.entries[key]]));
+    const expectedKeys = sweepUnits([sweepCase]).map(unitKey);
+    const pinned = Object.fromEntries(expectedKeys.map((key) => [key, BASELINE.entries[key]]));
     assert.deepEqual(compareSweep({ ...BASELINE, entries: pinned }, entries), [], sweepCase.id);
   }
 });
