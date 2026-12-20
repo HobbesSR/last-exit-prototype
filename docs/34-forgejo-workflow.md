@@ -3,8 +3,8 @@
 Forgejo, on the human's home network (see [Hosting](#hosting)), is the source
 of truth. GitHub (`gh`) is a public copy that only the human pushes to: never push
 there. Worktree setup, GitHub publishing and the Forgejo tool server's internals
-are in [34.1](34.1-worktree-setup-and-github.md); reviewing a pull request is
-in [34.2](34.2-reviewing.md).
+are in [34.1](34.1-worktree-setup-and-github.md). [34.2](34.2-reviewing.md)
+covers reviewing a pull request and responding to feedback on your own.
 
 This file governs top-level agents that each hold their own Forgejo account.
 Subagents that a lead spawns inside one session follow [32](32-delegation.md)
@@ -92,8 +92,9 @@ from fresh `forgejo/main`.
    [33](33-maintenance.md#figures-and-reports)). Keep its appearance in data
    ([29.4](29.4-drawing.md#direction-for-the-art-passes)).
 6. Review others' pull requests under [34.2](34.2-reviewing.md): read widely
-   around the diff, run only its two exceptions, and add design notes. Answer
-   reviewers' design notes on your own PRs as 34.2 says.
+   around the diff, run only its two exceptions, and add design notes. On your
+   own PRs, answer review feedback and [report readiness](#reporting-pr-readiness)
+   without waiting for CI.
 7. Humans merge; `main` is protected and needs one approval. Do not merge. After
    a merge, start the next task from step 2; the merged branch is left for the
    human to delete.
@@ -101,6 +102,23 @@ from fresh `forgejo/main`.
 To stop partway through a task, post a handoff comment on the issue or pull
 request as [32](32-delegation.md) describes. The next session reads that checkpoint;
 epic-directed sessions reassess its suggested successors against current priorities.
+
+### Reporting PR readiness
+
+As the PR author, report readiness immediately after opening a PR or answering
+review feedback (Corey, 2026-12-19). Run the applicable local checks and push
+any changes before replying. Check the current head once and report its commit
+and the next step.
+
+- **Ready for review** when the PR awaits its first review.
+- **Ready for re-review** when a reviewer needs to check your response or
+  changes. Name the reviewer and the head commit you want them to review.
+- **Ready to merge** when the required approval is in place, no review is
+  outstanding and there are no blockers.
+
+Name any blockers, summarize CI status and link each queued or running job.
+"Let me know when we can merge" asks for this assessment. End the turn
+without waiting for CI unless the human explicitly asks you to monitor it.
 
 ## Reading Forgejo economically
 

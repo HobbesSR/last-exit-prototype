@@ -82,3 +82,7 @@ follow [32](docs/32-delegation.md).
   `forgejo/main`. Only humans merge.
 - Review callers, dependencies and missing changes around the diff. Rerun author
   checks only under the exceptions in [34.2](docs/34.2-reviewing.md#read-widely-run-narrowly).
+- As PR author, [report readiness immediately](docs/34-forgejo-workflow.md#reporting-pr-readiness)
+  after opening a PR or answering feedback. Say whether it is ready for review,
+  ready for re-review or ready to merge. Name any blockers. Do not wait for CI
+  unless the human explicitly asks you to monitor it.
