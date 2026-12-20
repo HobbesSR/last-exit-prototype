@@ -1,5 +1,5 @@
-//! Analytic shape queries for bot steering and container approaches, matching
-//! `segmentShapeDistance` in `shared/shape-queries.ts`.
+//! `tick/solve.rs` builds prop shapes for bot steering and container approaches.
+//! The analytic distance query matches `segmentShapeDistance` in `shared/shape-queries.ts`.
 //!
 //! The containment test is translated from SAT.js 0.9.0, Copyright 2012 - 2021 Jim Riecken
 //! <jimr@jimr.ca>, released under the MIT License (https://github.com/jriecken/sat-js). The

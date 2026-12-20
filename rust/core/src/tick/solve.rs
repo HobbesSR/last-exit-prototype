@@ -540,8 +540,9 @@ impl Bodies {
             )
     }
 
-    /// Static obstacles allow `STATIC_TOLERANCE` overlap. Closed gates use the full
-    /// disk radius unless `ignore_gates` is set.
+    /// Whether the disk passes `inside` and clears static obstacles and closed gates.
+    /// Static obstacles allow `STATIC_TOLERANCE` overlap. Gates use the full radius
+    /// unless `ignore_gates` is set.
     pub(super) fn can_occupy(
         &self,
         at: Point,
@@ -561,8 +562,8 @@ impl Bodies {
             && (ignore_gates || !self.engine.intersects_disk(at, radius, physics::QUERY_GATE))
     }
 
-    /// Whether sweeping a disk of `radius` from `a` to `b` stays on playable ground and clear of
-    /// static obstacles within `STATIC_TOLERANCE`.
+    /// Whether the disk stays within bounds and misses boundary and void colliders
+    /// from `a` to `b`. Static obstacles allow `STATIC_TOLERANCE` overlap. Gates are ignored.
     pub(super) fn segment_clear(
         &self,
         a: Point,
