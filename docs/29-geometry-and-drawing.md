@@ -67,12 +67,12 @@ is a sensor. Live hooks and projectiles query the Rapier scene through
 `rust/core/src/tick/solve.rs` and test moving actors through `tick/sweep.rs`
 ([27.3](27.3-tick-adapters.md#live-adapter-3d1)).
 
-The lab's Cast ahead uses `firstContact` in `shared/simulation/swept.ts`. It bisects
-against `segmentShapeDistance` (`shape-queries.ts`), the distance from a closed segment
-to a filled shape. The indexed reference in `tests/swept-index.test.js` compares
-`geometryContact` with a full scan. Candidates must stay in list order (static shapes,
-then closed gates, then extras). Each shape's bisection is bracketed by earlier
-contacts, so changing the order can change the last bits (#668).
+The lab's Cast ahead and the squish shell use `firstContact` in
+`shared/simulation/swept.ts`. It scans the full list and bisects against
+`segmentShapeDistance` (`shape-queries.ts`), the distance from a closed segment
+to a filled shape. Keep static shapes first, then closed gates in list order,
+then props. Earlier contacts bound each later bisection, so changing the order
+can change the last bits.
 
 ### The swept mover
 

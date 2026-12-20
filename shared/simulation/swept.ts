@@ -3,55 +3,18 @@ import { bounds, circle, polygon, rect } from '../shape.ts';
 import { segmentShapeDistance } from '../shape-queries.ts';
 import type { Shape } from '../shape.ts';
 import { passesShots } from '../obstacle-types.ts';
-import { bucketBox, eachCellIn, Visited } from '../buckets.ts';
 import type { BodyDefinition } from '../physics/types.ts';
 import { bodyShape } from '../physics/presentation-geometry.ts';
 import { authoredProps } from './body-templates.ts';
-import type { Box, CollisionMap, Game, Gate, Vec2 } from '../types.ts';
+import type { CollisionMap, Game, Gate, Vec2 } from '../types.ts';
 
-// Diagnostic casts and geometric reference tests. Live hooks and projectiles query the
-// Rust physics scene (27.3). Candidate order here preserves firstContact's bisection bounds.
-
+// The physics lab and squish shell cast against a full list. Live hooks and projectiles
+// query the Rust physics scene (27.3). Keep list order: earlier hits bound later bisections.
 const BISECTION_STEPS = 26;
 
-/**
- * Shapes in the shared static grid (`buckets.ts`), so a sweep reads only the shapes in the cells its box covers.
- * `boxes[i]` is `bounds(shapes[i])`, computed once. Buckets hold indices into `shapes`, so candidates can be put
- * back in list order: `firstContact` brackets each shape's bisection by the contact found before it, so its
- * result depends, in the last bits, on the order shapes are met.
- */
-interface ShapeIndex { shapes: Shape[]; boxes: Box[]; buckets: Map<string, number[]> }
-const shotCache = new WeakMap<CollisionMap, ShapeIndex>();
-const solidCache = new WeakMap<CollisionMap, ShapeIndex>();
-// A gate's box never moves; only `open` changes. Keyed by the gate list, as movement's gate index is: a list may
-// grow but is never reordered in place, so the count tells whether it has.
-interface GateShapes { count: number; index: ShapeIndex }
-const gateCache = new WeakMap<readonly Gate[], GateShapes>();
-const visited = new Visited();
-
-function shapeIndex(shapes: Shape[]): ShapeIndex {
-  const boxes = shapes.map(bounds), buckets = new Map<string, number[]>();
-  boxes.forEach((box, i) => bucketBox(buckets, box, i));
-  return { shapes, boxes, buckets };
-}
-
-/**
- * Indices of the shapes whose bounds meet the box, ascending. Every shape `firstContact` would not skip by its
- * box test is here: a shared point lies in a cell both cover. Shapes in several cells are met once.
- */
-function candidates(index: ShapeIndex, left: number, top: number, right: number, bottom: number): number[] {
-  const found: number[] = [];
-  visited.begin(index.shapes.length);
-  eachCellIn(index.buckets, left, top, right, bottom, list => {
-    for (const i of list) {
-      if (!visited.first(i)) continue;
-      const box = index.boxes[i]!;
-      if (box.x > right || box.y > bottom || box.x + box.w < left || box.y + box.h < top) continue;
-      found.push(i);
-    }
-  });
-  return found.sort((a, b) => a - b);
-}
+// Queries borrow immutable descriptors. A gate's position is fixed, but its open state is live.
+const staticDescriptors = new WeakMap<CollisionMap, { shots?: Shape[]; solids?: Shape[] }>();
+const gateDescriptors = new WeakMap<Gate, Shape>();
 
 function shapeOfBody(body: BodyDefinition): Shape {
   if (body.shape.kind === 'circle') return circle(body.x, body.y, body.shape.radius);
@@ -60,87 +23,35 @@ function shapeOfBody(body: BodyDefinition): Shape {
   return polygon(body.x, body.y, body.shape.vertices);
 }
 
-function staticIndex(map: CollisionMap, passSeeThrough: boolean): ShapeIndex {
-  const cache = passSeeThrough ? shotCache : solidCache;
-  let cached = cache.get(map);
-  if (!cached) {
-    const passable = passSeeThrough
-      ? new Set(map.obstacles.filter(o => passesShots(o.kind)).map(o => `obstacle:${o.id}`)) : new Set<string>();
-    cached = shapeIndex(buildPhysicsGeometry(map).filter(body => !passable.has(body.id)).map(shapeOfBody));
-    cache.set(map, cached);
-  }
-  return cached;
-}
-
-/** Prepare both sweep policies on the private match map, using physics geometry in source order.
- * Publish only complete indexes; synchronous callers retain the lazy construction path. */
-export async function prepareSweptGeometry(map: CollisionMap, geometry: readonly BodyDefinition[], yieldControl: () => Promise<void>): Promise<void> {
-  const shots: ShapeIndex = { shapes: [], boxes: [], buckets: new Map() };
-  const solids: ShapeIndex = { shapes: [], boxes: [], buckets: new Map() };
-  const passable = new Set<string>();
-  for (let i = 0; i < map.obstacles.length; i++) {
-    const obstacle = map.obstacles[i]!;
-    if (passesShots(obstacle.kind)) passable.add(`obstacle:${obstacle.id}`);
-    if (i % 128 === 127) await yieldControl();
-  }
-  for (let i = 0; i < geometry.length; i++) {
-    const body = geometry[i]!, shape = shapeOfBody(body), box = bounds(shape);
-    for (const index of passable.has(body.id) ? [solids] : [solids, shots]) {
-      bucketBox(index.buckets, box, index.shapes.length);
-      index.shapes.push(shape); index.boxes.push(box);
-    }
-    if (i % 128 === 127) await yieldControl();
-  }
-  shotCache.set(map, shots);
-  solidCache.set(map, solids);
-}
-
 /**
- * Static physics geometry as query shapes. Shots pass see-through obstacles (fences, windows); a
+ * Static physics geometry as query shapes. Shots pass see-through obstacles (windows); a
  * tether is physical and does not, so `passSeeThrough` is the caller's stated policy.
  */
 export function staticShapes(map: CollisionMap, passSeeThrough: boolean): Shape[] {
-  return staticIndex(map, passSeeThrough).shapes;
+  const policy = passSeeThrough ? 'shots' : 'solids';
+  const cached = staticDescriptors.get(map) ?? {};
+  if (cached[policy]) return cached[policy];
+  const passable = passSeeThrough
+    ? new Set(map.obstacles.filter(o => passesShots(o.kind)).map(o => `obstacle:${o.id}`)) : new Set<string>();
+  const shapes = buildPhysicsGeometry(map).filter(body => !passable.has(body.id)).map(shapeOfBody);
+  cached[policy] = shapes;
+  staticDescriptors.set(map, cached);
+  return shapes;
 }
 
-/** Every gate's closed shape, open or not, indexed by position in the list. */
-function gateIndex(gates: readonly Gate[]): ShapeIndex {
-  let cached = gateCache.get(gates);
-  if (cached?.count !== gates.length) gateCache.set(gates, cached = { count: gates.length, index: shapeIndex(gates.map(gate => shapeOfBody(physicsGate(gate)))) });
-  return cached.index;
-}
-
-/** Build complete gate sweep buckets while the match is private. */
-export async function prepareSweptGates(gates: readonly Gate[], yieldControl: () => Promise<void>): Promise<void> {
-  const index: ShapeIndex = { shapes: [], boxes: [], buckets: new Map() };
-  for (let i = 0; i < gates.length; i++) {
-    const shape = shapeOfBody(physicsGate(gates[i]!)), box = bounds(shape);
-    bucketBox(index.buckets, box, index.shapes.length);
-    index.shapes.push(shape); index.boxes.push(box);
-    if (i % 128 === 127) await yieldControl();
-  }
-  gateCache.set(gates, { count: gates.length, index });
-}
-
-/** The closed gates' shapes in list order, borrowed from the gate index: read-only. */
+/** Closed gates in list order. */
 export function closedGateShapes(gates: readonly Gate[]): Shape[] {
-  const { shapes } = gateIndex(gates);
-  return shapes.filter((_, i) => !gates[i]!.open);
-}
-
-/**
- * First contact of a sweep with the map's blocking geometry: its static shapes under `passSeeThrough`'s policy,
- * then its closed gates, then `extra`. The same answer, to the bit, as `firstContact` over that whole list, but
- * it reads only the shapes in the cells the sweep's box covers, kept in list order (#668).
- */
-export function geometryContact(map: CollisionMap, passSeeThrough: boolean, a: Vec2, b: Vec2, radius: number, extra: readonly Shape[] = []): number {
-  const left = Math.min(a.x, b.x) - radius, right = Math.max(a.x, b.x) + radius;
-  const top = Math.min(a.y, b.y) - radius, bottom = Math.max(a.y, b.y) + radius;
-  const statics = staticIndex(map, passSeeThrough), gates = gateIndex(map.gates), shapes: Shape[] = [];
-  for (const i of candidates(statics, left, top, right, bottom)) shapes.push(statics.shapes[i]!);
-  for (const i of candidates(gates, left, top, right, bottom)) if (!map.gates[i]!.open) shapes.push(gates.shapes[i]!);
-  for (const shape of extra) shapes.push(shape);
-  return firstContact(a, b, shapes, radius);
+  const shapes: Shape[] = [];
+  for (const gate of gates) {
+    if (gate.open) continue;
+    let shape = gateDescriptors.get(gate);
+    if (!shape) {
+      shape = shapeOfBody(physicsGate(gate));
+      gateDescriptors.set(gate, shape);
+    }
+    shapes.push(shape);
+  }
+  return shapes;
 }
 
 /** The authored solid props where a game arranged before its start holds them, as query shapes. A started match's are

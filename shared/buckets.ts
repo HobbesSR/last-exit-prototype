@@ -1,7 +1,6 @@
 import type { Box, Vec2, World } from './types.ts';
 
-// The fixed cell grid that static geometry queries share (#667, #668): movement's colliders, sight's edges and
-// gates, and the swept shapes for shots and the hook. One cell size and one keying, so a change is made once.
+// Movement colliders, sight edges and gates share one cell size and keying scheme.
 
 /** Cell side, in world units. */
 export const BUCKET = 200;
