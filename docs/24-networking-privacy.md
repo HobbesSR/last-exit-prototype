@@ -3,7 +3,10 @@
 Accepted encoding direction and candidate field precision (#1093) are in
 [24.1](24.1-wire-encoding-design.md), with measurements in
 [42.47](42.47-wire-encoding.md). The backend is selected: the descriptor codec D (24.1,
-[42.54](42.54-field-typed-codec.md)). Live adoption (#1131) is staged (24.1 "Adoption status"). Since stage 2 the server writes each connection's `state` messages as D's bytes unless the connection negotiated the JSON debug encoding ([State encoding](#state-encoding)), and since `WIRE_VERSION = 14` (#1201) sends `welcome` and `ready` envelopes as gzip-compressed JSON (`GZIP_FORMAT`); every other message, inputs included, stays plain JSON text. Stage 3 (`WIRE_VERSION = 6`) closed the schema: match constants travel with the map, "none" is absent, unread fields left, and every state names its roster revision ([Schema closure](#schema-closure)). The lossy-transport delta design (#1094)
+[42.54](42.54-field-typed-codec.md)). Live adoption (#1131) is staged (24.1 "Adoption status").
+Stage 2 introduced binary `state` messages. [State encoding](#state-encoding) covers the
+JSON debug option and split delivery as binary `fast` and `slow` messages.
+Stage 3 (`WIRE_VERSION = 6`) closed the schema: match constants travel with the map, "none" is absent, unread fields left, and every state names its roster revision ([Schema closure](#schema-closure)). The lossy-transport delta design (#1094)
 is [24.2](24.2-lossy-transport-deltas.md), implemented under #1095 (24.5 stage 3). The per-field data model of the
 live state, and the engine-side choices that shape a typed wire, are in
 [24.3](24.3-wire-data-model.md) (historical inventory and remaining proposals). The implemented relational data strategy,
@@ -58,10 +61,13 @@ infers an encoding from a failed decode.
 - **Reading.** The client (`public/room-connection.js`, `public/dev-view.js`) reads `state` only in the encoding
   its welcome confirmed, and closes with a notice on anything else, including bytes the codec refuses. A page
   opened with `?wire=json` asks for the debug encoding.
-- **Delivery.** `state` uses Codec D or the negotiated JSON debug encoding, and `welcome` and `ready` envelopes
+- **Delivery.** Player sessions with datagrams and binary encoding receive `fast` datagrams and
+  `slow` stream messages, both binary ([24.5.1](24.5.1-stage-3-contracts.md)).
+  Other sessions receive `state` on the stream in Codec D or the negotiated JSON debug encoding.
+  Since `WIRE_VERSION = 14`, `welcome` and `ready` envelopes
   travel as gzip-compressed JSON frames (`GZIP_FORMAT`, `0xd2` + `WIRE_VERSION` varint + gzip bytes, #1201) so
-  initial map payloads shrink by ~12× over lossy or high-BDP streams. Everything else (`lobby`, `seats`, `ping`,
-  `error`, etc.) stays plain JSON text.
+  initial map payloads shrink by ~12× over lossy or high-BDP streams. Inputs and control messages
+  such as `lobby`, `seats`, `ping` and `error` use plain JSON text.
   `broadcast` encodes each distinct (view, keyframe set, encoding) payload once and shares it between sessions,
   as before. In a room a binary payload is a `Uint8Array` and text is a string. A room on its own thread
   (#1089) transfers both as bytes with a `binary` flag, and the socket sends a binary frame only for those.

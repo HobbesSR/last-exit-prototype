@@ -61,7 +61,8 @@ for lead ownership, model routing and the worker brief.
 ## Repository layout
 
 - `shared/` is the server and browser core. `map/` builds on `shared/`, which
-  never imports `map/`. `map/kernel/` imports nothing outside itself.
+  never imports `map/`. `map/kernel/` imports only its own modules and
+  `shared/config/` ([50](docs/50-map-generation.md#where-the-code-is-today)).
 - Read [50](docs/50-map-generation.md) for map generation. Follow the nested
   `AGENTS.md` when working in `map/macro/`.
 - For visual region, building or placeable work, follow the

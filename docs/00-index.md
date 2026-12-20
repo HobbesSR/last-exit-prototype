@@ -111,9 +111,8 @@ A requirement drawn from one is recorded, with its evidence, in its owning numbe
 
 ## Other places facts live
 
-[33](33-maintenance.md#the-archive) explains how to trace superseded decisions.
-The [December 2026 margin history](archive/2026-12-19-settled-captures/README.md)
-connects the M3, M8 and #214 probes to the current margin rules.
+The [archive](archive/) groups superseded decisions by date and topic.
+[33](33-maintenance.md#the-archive) explains how to trace them to their current owners.
 
 `AGENTS.md` at the repository root carries session start rules and project
 invariants. `README.md` is the player- and operator-facing entry point: running,

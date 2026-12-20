@@ -14,7 +14,14 @@ descriptors and equipped weapon codes use that order rather than object insertio
 
 `erasableSyntaxOnly` and `exactOptionalPropertyTypes` are on; `noUncheckedIndexedAccess` is not. Enabling it is worthwhile and is deliberately left as separate work: this codebase indexes arrays constantly, and the change belongs in a pass that can consider each site rather than one that sprays assertions.
 
-The original conversion covered `shared/` only. `npm run typecheck` now checks two configurations: the root `tsconfig.json` (`shared/`, `map/micro/`, `map/kernel/` and the top-level `map/*.ts`), and `map/tools/tsconfig.json` (the tools, and what they import). `map/macro/` typechecks in its own `npm test`. `server/`, `public/` and `tests/` remain JavaScript and are not type checked; they import the shared modules by their `.ts` specifiers, which Node and the asset route both resolve.
+The original conversion covered `shared/` only. `npm run typecheck` now runs three configurations.
+
+- The root `tsconfig.json` covers `shared/`, `map/micro/`, `map/kernel/` and the top-level `map/*.ts`.
+- `map/tools/tsconfig.json` covers the tools and their imports.
+- `server/tsconfig.json` checks the JavaScript entry points `room-thread.js` and `room-worker.js` with `@ts-check`.
+
+`map/macro/` typechecks in its own `npm test`. The server, browser and test JavaScript
+import shared modules by their `.ts` specifiers, which Node and the asset route both resolve.
 
 The player/gate slice (#1151) uses `PlayerIdx` for hooks, dense rewind history,
 tick intents and bot scheduling. Runtime `HookState` is distinct from captured
