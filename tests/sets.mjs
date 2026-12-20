@@ -35,6 +35,7 @@ export const SETS = {
     fast: ['shape', 'shape-clipping', 'shape-construction', 'math', 'sight-core', 'collision-core', 'core-wasm-audit', 'free-space', 'swept-index', 'map-cell-primitives', 'obstacle-types'],
     browser: ['sight-core'],
     sources: ['shared/shape*.ts', 'shared/math.ts', 'shared/core.ts', 'shared/sight-core.ts', 'shared/sight.ts', 'tests/helpers/float-digest.js', 'tests/helpers/sight-cases.js', 'tools/build-core.mjs', 'rust/core/**',
+      // collision-core checks the core's queries against movement.ts, playable-area.ts and shape-queries.ts (#1233).
       // swept-index compares indexed diagnostic casts with a full scan of the same shapes.
       'shared/simulation/swept.ts',
       'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/playable-area.ts', 'shared/gate-index.ts', 'shared/free-space.ts', 'shared/vector.ts', 'shared/numbers.ts', 'shared/buckets.ts', 'shared/index-heap.ts'],
