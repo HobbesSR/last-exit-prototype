@@ -585,6 +585,13 @@ there is the usual sign; it is not a witness for seeds 3 to 5. `node tools/large
 --check` is: it reselects from all ten and exits 1 when the stored briefs differ (about 90 s).
 Run it in any content change that moves macro.
 
+The slow tier also pins all seven macro hashes of `size-36-3` in
+`tests/slow/map-macro-sizes.test.js` (#2119, 31.1.1). The full sweep keeps `size-36-1`
+and `size-36-2`. When an approved macro change moves the extra pin, run
+`npm run brief -- test:times tests/slow/map-macro-sizes.test.js`, review the changed
+views in the assertion diff, update `size36Third` with the actual hashes in the same
+recapture, then rerun the file to verify it.
+
 ## Authored checkpoint references (#1683)
 
 `authored-checkpoint-neck.json` and `authored-checkpoint-hole.json` are two contrasting editable
