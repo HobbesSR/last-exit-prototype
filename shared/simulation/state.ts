@@ -105,6 +105,11 @@ function attachSeat(player: Player, seat: number): void {
 export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, index: number): Player {
   return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
 }
+/** createGameRecord checks the vocabulary. A match can offer a subset of it. */
+export function hasKit(game: Game, name: string | undefined): name is Kit {
+  return name !== undefined && Object.hasOwn(game.content.kits, name);
+}
+
 /**
  * A player takes over a bot's place of `role`. Before the start the game's players say which places are open. A started
  * match's status is the core's, not the game's, so its caller passes the `slot` it chose from the match's records.
@@ -114,7 +119,7 @@ export function joinGame(s: Game, id: PlayerId, role: Role = 'contestant', kit: 
   const p = slot === undefined ? s.players.find(p => p.bot && p.role === role && p.status === 'active') : s.players[slot];
   if (!p || !p.bot || p.role !== role) return null;
   p.id = id; p.name = name.slice(0, MAX_PLAYER_NAME); p.bot = false;
-  if (Object.hasOwn(s.content.kits, kit)) p.kit = kit;
+  if (hasKit(s, kit)) p.kit = kit;
   indexRoster(s.players, true);
   resetInput(p); delete p.viewLagTicks; clearRoute(p);
   return p;
@@ -124,7 +129,7 @@ export function joinGame(s: Game, id: PlayerId, role: Role = 'contestant', kit: 
  * when the role is unchanged, taking `kit` when the content offers it. The place they leave goes back to
  * its roster bot's id, name and kit, so identifiers stay unique.
  */
-export function changeSeat(s: Game, id: PlayerId, role: Role, kit?: Kit): Player | null {
+export function changeSeat(s: Game, id: PlayerId, role: Role, kit?: string): Player | null {
   if (s.phase !== 'live') return null;
   const from = playerById(s, id);
   if (!from || from.bot) return null;
@@ -138,7 +143,7 @@ export function changeSeat(s: Game, id: PlayerId, role: Role, kit?: Kit): Player
     resetInput(to); delete to.viewLagTicks; clearRoute(to);
     indexRoster(s.players, true);
   }
-  if (kit !== undefined && Object.hasOwn(s.content.kits, kit)) to.kit = kit;
+  if (hasKit(s, kit)) to.kit = kit;
   return to;
 }
 /**
