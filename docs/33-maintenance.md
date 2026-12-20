@@ -144,7 +144,9 @@ small, and it makes reopening a settled choice a deliberate act.
 
 - Archive in a dated folder, `docs/archive/<YYYY-MM-DD>-<topic>/`, whose `README.md`
   says what it holds, why it was archived and what supersedes it. This follows
-  `map/macro/docs/archive/`.
+  `map/macro/docs/archive/`. For an example, see the
+  [archived margin probes](archive/2026-12-19-settled-captures/README.md)
+  and their links to the current owners.
 - Move the material with its wording, dates and IDs intact. An archived numbered
   file keeps its name; its number is retired, never reused.
 - Whether to leave a pointer at the original location is a judgment call. Ask the
