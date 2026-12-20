@@ -58,7 +58,8 @@ Limits that constrain interpretation:
   The #451 suite adds opt-in native centre springs, uncapped and evaluation-only,
   and retains force-limited game-owned ropes. Native springs reject finite force
   caps. They are not an approved hook contract; jelly/squish remain #455.
-- Revised gates and the speed admission policy are in 41.1 and contract.md.
+- The archived [P0 plan](../../docs/archive/2026-11-13-plan-history/41.1-physics-plan.md#p0-comparison-not-two-production-engines)
+  and [lab contract](contract.md) describe the revised gates and initial speed limits.
   Contact witnesses scale the old r=8 geometry to r=12; the mixed gladiator is
   r=23. The doorway keeps its relative clearances and still rejects actor overlap
   above 0.5. The maximum live-map coordinate witness is 51,840 by 25,920 units,
