@@ -28,6 +28,7 @@ for (const [id, seeds] of [
   ['macro-36x18', ['size-36-2', 'size-36-3']],
 ]) {
   const sweepCase = LARGER_CASES.find(candidate => candidate.id === id);
+  assert.ok(sweepCase, `Missing macro sweep case: ${id}`);
   for (const seed of seeds) test(`${id}/${seed}: layout and briefs match their pin`, () => {
     const expected = seed === 'size-36-3' ? size36Third : BASELINE.entries[`${id}/${seed}`];
     assert.deepEqual(sweepMap(sweepCase, seed).entry, expected);
