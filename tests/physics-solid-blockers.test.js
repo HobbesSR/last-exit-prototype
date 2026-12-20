@@ -38,6 +38,10 @@ test('closed gates reuse shapes in list order as gates open and the list grows',
   assert.equal(both[1].x, 255);
   gates[0].open = true;
   assert.deepEqual(closedGateShapes(gates), [both[1]]);
+  const fromFrame = closedGateShapes(gates, [{ open: false }, { open: true }]);
+  assert.equal(fromFrame.length, 1);
+  assert.strictEqual(fromFrame[0], first, 'frame state selects the cached map shape');
+  assert.deepEqual(closedGateShapes(gates), [both[1]], 'frame queries leave map state intact');
 });
 
 test('authored solid props block at their authored poses, rotated as authored', () => {

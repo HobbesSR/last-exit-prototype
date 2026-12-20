@@ -39,11 +39,11 @@ export function staticShapes(map: CollisionMap, passSeeThrough: boolean): Shape[
   return shapes;
 }
 
-/** Closed gates in list order. */
-export function closedGateShapes(gates: readonly Gate[]): Shape[] {
+/** The lab supplies frame states in map order so the gate objects retain their geometry identity. */
+export function closedGateShapes(gates: readonly Gate[], states: readonly Pick<Gate, 'open'>[] = gates): Shape[] {
   const shapes: Shape[] = [];
-  for (const gate of gates) {
-    if (gate.open) continue;
+  for (const [i, gate] of gates.entries()) {
+    if (states[i]!.open) continue;
     let shape = gateDescriptors.get(gate);
     if (!shape) {
       shape = shapeOfBody(physicsGate(gate));
