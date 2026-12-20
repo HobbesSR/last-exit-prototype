@@ -9,7 +9,19 @@ const REPO_ROOT = path.resolve(fileURLToPath(new URL('../../..', import.meta.url
 const WORKER_URL = new URL('./worker.mts', import.meta.url);
 
 const DEFAULT_BUILDER_DIRS = ['map/micro', 'map/kernel', 'shared'];
+// Keep in step with the worker's runtime imports outside the builder trees.
+const BUILDER_FILES = [
+  'map/tools/workshop/worker.mts',
+  'map/tools/workshop/diagnostics.ts',
+  'map/tools/workshop/render-schematic.ts',
+  'map/tools/picture.ts',
+  'map/tools/drawing.ts',
+];
 const DEFAULT_RENDERER_DIRS = ['public', 'shared', 'map/micro'];
+
+function fileMetadata(file: string, root: string, st: fs.Stats): string {
+  return `${path.relative(root, file)}:${st.size}:${Math.trunc(st.mtimeMs)}`;
+}
 
 function walkDirStats(dir: string, root: string, out: string[]): void {
   if (!fs.existsSync(dir)) return;
@@ -20,17 +32,23 @@ function walkDirStats(dir: string, root: string, out: string[]): void {
     if (entry.isDirectory()) {
       walkDirStats(full, root, out);
     } else if (entry.isFile() && /\.(ts|mts|js|mjs|json)$/.test(entry.name)) {
-      const st = fs.statSync(full);
-      out.push(`${path.relative(root, full)}:${st.size}:${Math.trunc(st.mtimeMs)}`);
+      out.push(fileMetadata(full, root, fs.statSync(full)));
     }
   }
 }
 
 /** Fingerprint watched paths, file sizes and modification times without reading file contents. */
-export function computeSourceFingerprint(dirs: readonly string[] = DEFAULT_BUILDER_DIRS, root = REPO_ROOT): string {
+export function computeSourceFingerprint(dirs?: readonly string[], root = REPO_ROOT): string {
   const lines: string[] = [];
-  for (const rel of dirs) {
+  for (const rel of dirs ?? DEFAULT_BUILDER_DIRS) {
     walkDirStats(path.resolve(root, rel), root, lines);
+  }
+  if (dirs === undefined) {
+    for (const rel of BUILDER_FILES) {
+      const file = path.resolve(root, rel);
+      const st = fs.statSync(file, { throwIfNoEntry: false });
+      if (st) lines.push(fileMetadata(file, root, st));
+    }
   }
   return createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 16);
 }
@@ -41,20 +59,21 @@ export function computeRendererFingerprint(root = REPO_ROOT): string {
 
 /**
  * Manages a warm Node worker_threads isolate for region builds and diagnostics.
- * Recycles the worker when the watched source fingerprint changes.
+ * Recycles on watched path, size or whole-millisecond mtime changes.
+ * Same-size edits that preserve that timestamp can leave cached code in use.
  */
 export class WarmBuilderWorker {
   private worker: Worker | null = null;
   private workerFingerprint: string | null = null;
   private nextId = 1;
   private pending = new Map<number, { resolve: (res: WorkerBuildResponse) => void; reject: (err: Error) => void }>();
-  private watchDirs: readonly string[];
+  private watchDirs: readonly string[] | undefined;
   private rootDir: string;
   public reloads = 0;
   public lastColdStartMs = 0;
 
   constructor(options: { watchDirs?: readonly string[]; rootDir?: string } = {}) {
-    this.watchDirs = options.watchDirs ?? DEFAULT_BUILDER_DIRS;
+    this.watchDirs = options.watchDirs;
     this.rootDir = options.rootDir ?? REPO_ROOT;
   }
 
