@@ -72,29 +72,9 @@ export interface CoreExports {
   motor_query_run(query: number, useSurfaces: number, actorCount: number): number;
 }
 
-/**
- * The crate's port of shared/math.ts, exported per scalar for tests/math.test.js's parity check
- * only. JavaScript callers keep shared/math.ts (docs/27, "Port order").
- */
-export interface MathParityExports extends CoreExports {
-  math_sin(x: number): number;
-  math_cos(x: number): number;
-  math_atan(x: number): number;
-  math_atan2(y: number, x: number): number;
-  math_hypot(x: number, y: number): number;
-}
-
-/** The container loot draw, exported for tests/loot-containers.test.js's parity check with `drawLoot` only. */
-export interface LootParityExports extends CoreExports {
-  loot_draw(words: number, length: number): number;
-}
-
 /** The generated module holding the core's bytes; named through a variable so tsc need not find it. */
 const EMBEDDED = './core-wasm.generated.ts';
 let embedded: Promise<CoreExports> | undefined;
-let loadedCore: CoreExports | undefined;
-
-export const coreIfInitialized = (): CoreExports | undefined => loadedCore;
 
 /**
  * The process's one core: the module `tools/build-core.mjs` embeds, instantiated once and shared by
@@ -103,7 +83,7 @@ export const coreIfInitialized = (): CoreExports | undefined => loadedCore;
  */
 export function initCore(): Promise<CoreExports> {
   return embedded ??= (import(EMBEDDED) as Promise<{ CORE_WASM_BASE64: string }>).then(
-    ({ CORE_WASM_BASE64 }) => loadCore(decodeBase64(CORE_WASM_BASE64)).then(core => loadedCore = core),
+    ({ CORE_WASM_BASE64 }) => loadCore(decodeBase64(CORE_WASM_BASE64)),
     error => { throw new Error(`the core module is not built (npm run core:build): ${(error as Error).message}`); });
 }
 
