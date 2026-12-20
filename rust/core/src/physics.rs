@@ -1323,7 +1323,7 @@ mod tests {
     }
 
     #[test]
-    fn scene_queries_filter_groups_and_stay_fresh_after_moves_and_steps() {
+    fn scene_queries_filter_groups_and_stay_fresh_after_moves_steps_and_removal() {
         let mut world = World::new();
         let fence_params = BodyParams {
             kind: KIND_STATIC,
@@ -1348,7 +1348,7 @@ mod tests {
             .add_body((), &prop_params, SHAPE_BOX, 10.0, 10.0, &[], false)
             .unwrap();
 
-        // Prime query BVH before moving/removing.
+        // Prime the query BVH so later changes exercise incremental updates.
         assert!(
             world
                 .cast_disk([0.0, 0.0], [150.0, 0.0], 2.0, QUERY_SHOT_STATICS)
@@ -1375,5 +1375,8 @@ mod tests {
         assert!(moved[0] > 350.0, "moved={:?}", moved);
         assert!(!world.intersects_disk([300.0, 0.0], 2.0, QUERY_SOLID_PROP));
         assert!(world.intersects_disk([moved[0], moved[1]], 2.0, QUERY_SOLID_PROP));
+
+        world.remove_body(crate_slot);
+        assert!(!world.intersects_disk([moved[0], moved[1]], 2.0, QUERY_SOLID_PROP));
     }
 }
