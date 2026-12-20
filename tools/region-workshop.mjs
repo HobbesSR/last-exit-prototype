@@ -36,7 +36,7 @@ Commands:
   export    --case=ID [--gallery=NAME] [--out=FILE] [--session=ID]
   replay    --bundle=FILE [--render=none|schematic|diagnostic|production] [--one-shot] [--session=ID]
   status    [--session=ID]
-  bench     [--type=junkyard] [--samples=10] [--production] [--session=ID]
+  bench     [--type=junkyard] [--samples=8] [--production] [--session=ID]
 `;
 
 function parseFlags(argv) {
