@@ -3,7 +3,7 @@ import { freePaths, triangulateFreeSpace, type FreeSpace } from '../../shared/fr
 import { bounds, rect, transform } from '../../shared/shape.ts';
 import { CLIP_SCALE } from '../../shared/shape-construction.ts';
 import { checkedPortals } from './limits.ts';
-import { createAccessMask, createRegionMask, findRegionRoute, travelClear, validShape } from './geometry.ts';
+import { createAccessMask, createRegionMask, createRegionRouteSearch, travelClear, validShape } from './geometry.ts';
 import type { Shape } from '../../shared/shape.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import type { Cell, Portal, RegionBrief, RegionRoute } from './types.ts';
@@ -128,8 +128,8 @@ export function validatePortalReach(input: PortalReachInput, options: PortalReac
     if (!Array.isArray(input.blockers) || input.blockers.some(shape => !validShape(shape))) throw new Error('Blockers must be valid convex collision shapes.');
     const mask = createAccessMask(input), stands = portalStands(input), radius = hunterClearance(input.cellSize);
     if (stands.length < 2) return { valid: true, errors, failures, routes, joins, meshBuilds };
-    const route = (from: Vec2, to: Vec2): Vec2[] | null => {
-      let points = findRegionRoute(mask, input.blockers, from, to, radius);
+    const route = (from: Vec2, to: Vec2, grid = createRegionRouteSearch(mask, input.blockers, from, radius)): Vec2[] | null => {
+      let points = grid(to);
       // The planner already sweeps direct visibility first. A two-point result
       // is that straight witness; avoid repeating its sweep for provenance.
       let search: PortalJoin['search'] = points ? (points.length === 2 ? 'direct' : 'grid') : 'none';
@@ -174,10 +174,14 @@ export function validatePortalReach(input: PortalReachInput, options: PortalReac
       reached.push({ id: portal.id, at: points[0]!, points });
     }
     const [first, ...rest] = reached;
-    for (const other of first ? rest : []) {
-      const points = route(first.at, other.at);
-      if (points) routes.push({ role: 'hunter', radius, points, from: first.id, to: other.id });
-      else fail(other.id, 'unreachable', other.points, `Portal ${other.id} is unreachable from portal ${first.id}.`);
+    if (first && rest.length) {
+      // Only inter-portal joins share an origin. Each adjacent stand above starts its own search.
+      const grid = createRegionRouteSearch(mask, input.blockers, first.at, radius);
+      for (const other of rest) {
+        const points = route(first.at, other.at, grid);
+        if (points) routes.push({ role: 'hunter', radius, points, from: first.id, to: other.id });
+        else fail(other.id, 'unreachable', other.points, `Portal ${other.id} is unreachable from portal ${first.id}.`);
+      }
     }
   } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
   return { valid: errors.length === 0, errors, failures, routes, joins, meshBuilds };
