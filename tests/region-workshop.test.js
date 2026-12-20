@@ -454,10 +454,11 @@ test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) par
       for (const r of batch) child.stdin.write(JSON.stringify(r) + '\n');
       child.stdin.end();
     });
-    assert.deepEqual(slowReplies.map((r) => r.id).sort(), [1, 2, 3, 4]);
-    for (const [id, width] of [[2, 12], [3, 24]]) {
+    assert.deepEqual(slowReplies.map((r) => r.id).sort((a, b) => a - b), [1, 2, 3, 4]);
+    for (const [id, width, height] of [[2, 12, 6], [3, 24, 12]]) {
       const reply = slowReplies.find((r) => r.id === id);
-      assert.equal(JSON.parse(reply.result.content[0].text).zoneWidth, width);
+      const { zoneWidth, zoneHeight } = JSON.parse(reply.result.content[0].text);
+      assert.deepEqual([zoneWidth, zoneHeight], [width, height], `library_get reply ${id}`);
     }
     assert.ok(slowReplies.find((r) => r.id === 4).result.content.some((c) => c.type === 'image'));
   } finally {
