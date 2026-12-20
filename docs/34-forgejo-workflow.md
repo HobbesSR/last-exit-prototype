@@ -3,8 +3,8 @@
 Forgejo, on the human's home network (see [Hosting](#hosting)), is the source
 of truth. GitHub (`gh`) is a public copy that only the human pushes to: never push
 there. Worktree setup, GitHub publishing and the Forgejo tool server's internals
-are in [34.1](34.1-worktree-setup-and-github.md); reviewing a pull request is
-in [34.2](34.2-reviewing.md).
+are in [34.1](34.1-worktree-setup-and-github.md). [34.2](34.2-reviewing.md)
+covers reviewing a pull request and responding to feedback on your own.
 
 This file governs top-level agents that each hold their own Forgejo account.
 Subagents that a lead spawns inside one session follow [32](32-delegation.md)
@@ -92,8 +92,9 @@ from fresh `forgejo/main`.
    [33](33-maintenance.md#figures-and-reports)). Keep its appearance in data
    ([29.4](29.4-drawing.md#direction-for-the-art-passes)).
 6. Review others' pull requests under [34.2](34.2-reviewing.md): read widely
-   around the diff, run only its two exceptions, and add design notes. Answer
-   reviewers' design notes on your own PRs as 34.2 says.
+   around the diff, run only its two exceptions, and add design notes. On your
+   own PRs, [answer review feedback and report merge readiness](34.2-reviewing.md#responding-to-a-review)
+   without waiting for CI.
 7. Humans merge; `main` is protected and needs one approval. Do not merge. After
    a merge, start the next task from step 2; the merged branch is left for the
    human to delete.
