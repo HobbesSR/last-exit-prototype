@@ -177,15 +177,12 @@ test('workshop diagnostics distinguish pass, thorough recovery, confirmed failur
 
 test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, and portable export/replay', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'workshop-session-'));
+  const toolsDir = path.join(tmp, 'map/tools');
   const watchDir = path.join(tmp, 'watched');
-  fs.mkdirSync(watchDir, { recursive: true });
-  const sentinelFile = path.join(watchDir, 'builder.ts');
-  await writeFile(sentinelFile, 'export const v = 1;\n');
 
   const session = new WorkshopSession({
     sessionId: 'agent-a',
     rootDir: tmp,
-    watchDirs: [watchDir],
   });
   const reviewer = new WorkshopSession({
     sessionId: 'reviewer-b',
@@ -194,6 +191,19 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
   });
 
   try {
+    // Mirror the worker's tooling imports under the default watch paths.
+    fs.mkdirSync(path.join(toolsDir, 'workshop'), { recursive: true });
+    fs.mkdirSync(watchDir);
+    const customFingerprint = reviewer.worker.getFingerprint();
+    for (const file of ['workshop/worker.mts', 'workshop/diagnostics.ts', 'workshop/render-schematic.ts', 'picture.ts', 'drawing.ts']) {
+      const previous = session.worker.getFingerprint();
+      fs.copyFileSync(new URL(`../map/tools/${file}`, import.meta.url), path.join(toolsDir, file));
+      assert.notEqual(session.worker.getFingerprint(), previous, file);
+    }
+    assert.equal(reviewer.worker.getFingerprint(), customFingerprint);
+    await writeFile(path.join(watchDir, 'builder.ts'), 'export const v = 1;\n');
+    assert.notEqual(reviewer.worker.getFingerprint(), customFingerprint);
+
     // 1. Discover & save a 3-case gallery
     session.discover({
       sources: [{ kind: 'synthetic', types: ['junkyard'], presets: ['tiny-lot', 'typical-lot', 'elbow'], seeds: [4217] }],
@@ -205,6 +215,8 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     assert.equal(cold.reloaded, true);
     assert.equal(cold.summaries.length, 1);
     assert.equal(cold.summaries[0].diagnosticHighlights.attestationPresent, true);
+    fs.mkdirSync(path.join(toolsDir, 'fixtures'));
+    await writeFile(path.join(toolsDir, 'fixtures/example.json'), '{}');
     const warm = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
     assert.equal(warm.reloaded, false);
     const oneShot = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217', oneShot: true });
@@ -268,8 +280,8 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     assert.ok(timingCmp.comparison.topChanges[0].changedMetrics.buildMs, 'buildMs delta must be recorded in changedMetrics');
     assert.ok(timingCmp.comparison.topChanges[0].rankScore > 0, 'buildMs rankScore must be positive');
 
-    // 6. Simulate a code edit in the watched directory -> warm worker MUST reload
-    await writeFile(sentinelFile, 'export const v = 2; // edited builder\n');
+    // 6. Edit a transitive dependency (worker -> picture -> drawing).
+    fs.appendFileSync(path.join(toolsDir, 'drawing.ts'), '\n// changed palette\n');
     const afterEdit = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
     assert.equal(afterEdit.reloaded, true, 'warm worker must reload when watched source changes');
     assert.equal(session.worker.reloads, 2);
