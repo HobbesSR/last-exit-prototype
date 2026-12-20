@@ -243,7 +243,10 @@ test('a nested block compound lot keeps its prefixed ring and final portal promi
   assert.equal(nested.actualBuilder, 'compound');
   assert.ok(ring(child).length);
   const prefix = `${lot.id}/`;
-  for (const element of child.elements)
-    assert.ok(block.elements.some(placed => placed.label === `${prefix}${element.label}`), `block retains ${element.label}`);
+  assert.deepEqual(
+    block.elements.filter(element => element.label.startsWith(prefix)),
+    child.elements.map(element => ({ ...element, label: `${prefix}${element.label}` })),
+    'block retains the complete compound lot in child order',
+  );
   assert.deepEqual(validatePortalReach({ ...block.brief, blockers: blockers(block) }).errors, []);
 });

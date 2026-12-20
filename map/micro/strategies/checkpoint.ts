@@ -2,10 +2,10 @@ import {
   attestPortalConnectivity, type BuildingObserver, elementShapes, validatePortalReach, createBuilderCanvas,
   type BuiltRegion, type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions, classAppearance } from '../building/appearance.ts';
+import { classAppearance } from '../building/appearance.ts';
 import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
-import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
+import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
 import { CHECKPOINT_POST_MARKS } from '../building/wear-geometry.ts';
 
@@ -15,19 +15,6 @@ export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<O
   weathered: true,
   focalRim: { side: 'N' as const, color: 'sodiumAmber' },
 });
-
-export type CheckpointPostAppearanceOptions = TieredAppearanceOptions;
-
-export function createCheckpointPostAppearance(options: CheckpointPostAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'post',
-    marks: CHECKPOINT_POST_MARKS,
-    thresholds: [0.3, 0.7],
-    tierChannel: 'checkpoint-tier',
-    damagedSignScale: 0.8,
-    weatheredFloorStainChance: 0.5,
-  });
-}
 
 /** Per-cell draw channel for the barrel pass. */
 const BARREL_CHANNEL = 11;

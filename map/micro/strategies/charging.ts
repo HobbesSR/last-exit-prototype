@@ -3,9 +3,7 @@ import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
   type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, standingRoom, type NearCover,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
-import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { CHARGING_RIG_MARKS } from '../building/wear-geometry.ts';
+import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
 export const CHARGING_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oxidizedMetal',
@@ -18,15 +16,6 @@ export const CHARGING_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<Obsta
   weathered: true,
   focalRim: { side: 'S' as const, color: 'sodiumAmber' },
 });
-
-export function createChargingRigAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'shed',
-    marks: CHARGING_RIG_MARKS,
-    thresholds: [0.3, 0.65],
-    tierChannel: 'charging-tier',
-  });
-}
 
 /**
  * Proposed (54): cells around the charger kept clear of cover and loot. The live game

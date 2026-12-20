@@ -3,9 +3,7 @@ import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
   type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, standingRoom, type NearCover,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
-import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { TRANSIT_STATION_MARKS } from '../building/wear-geometry.ts';
+import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
 export const TRANSIT_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'oldAdvertBlue',
@@ -18,15 +16,6 @@ export const TRANSIT_WARP_GUARD_APPEARANCE: ObstacleAppearance = Object.freeze<O
   weathered: true,
   focalRim: { side: 'N' as const, color: 'showtimeMagenta' },
 });
-
-export function createTransitStationAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'hall',
-    marks: TRANSIT_STATION_MARKS,
-    thresholds: [0.35, 0.7],
-    tierChannel: 'transit-tier',
-  });
-}
 
 /** Clear ground around a hunter transit station, measured in cells. */
 const STANDING = 2;

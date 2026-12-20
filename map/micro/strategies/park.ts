@@ -7,12 +7,10 @@ import {
   portalSetback, portalStands, type BuiltRegion, type Cell, type RegionBrief, type RegionElement, builtRegion,
   areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { PARK_HEDGE_BLOCK } from '../placeables/park-hedge-block.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
-import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/types.ts';
+import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { siteParkPocket } from './park-pocket.ts';
-import { PARK_PAVILION_MARKS } from '../building/wear-geometry.ts';
 
 /**
  * Authored minimal appearance descriptors for municipal parks (`park`): hedges, trees, and civic
@@ -51,15 +49,6 @@ export const PARK_TREE_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAp
 export function selectParkHedgeAppearance(roll: number): ObstacleAppearance {
   const index = roll < 0.35 ? 0 : roll < 0.75 ? 1 : 2;
   return PARK_HEDGE_MARKS[index]!;
-}
-
-export function createParkPavilionAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'shed',
-    marks: PARK_PAVILION_MARKS,
-    thresholds: [0.35, 0.75],
-    tierChannel: 'park-pavilion-tier',
-  });
 }
 
 /**

@@ -127,7 +127,10 @@ try {
   await page.locator('#preview').click({ position: { x: clickTarget.x, y: clickTarget.y } });
   assert.equal(await page.evaluate(() => window.decompositionLabDebug().selectedId), clickTarget.id, 'canvas click maps to the selected piece after resizing');
   await page.screenshot({ path: 'test-results/decomposition-lab-neck-selected.png', fullPage: true });
-  const downloadable = await page.evaluate(() => window.decompositionLabDebug().plan);
+  const { plan: downloadable, input: lastValidInput } = await page.evaluate(() => {
+    const { plan, input } = window.decompositionLabDebug();
+    return { plan, input };
+  });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON' }).click();
   const file = await download;
@@ -136,13 +139,13 @@ try {
   await page.getByLabel('Load RegionContextInput JSON').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{not json') });
   await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Import rejected:'));
   assert.match(await page.locator('#status').textContent(), /Import rejected:/, 'malformed context import reports rejection');
-  assert.ok((await page.evaluate(() => window.decompositionLabDebug().input.id)).includes('neck'), 'rejected imports keep the last valid context');
+  assert.deepEqual(await page.evaluate(() => window.decompositionLabDebug().input), lastValidInput, 'rejected imports keep the last valid context');
   const imported = { id: 'browser-imported-context', cellSize: 40, cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }] };
   await page.getByLabel('Load RegionContextInput JSON').setInputFiles({ name: 'context.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) });
   await page.waitForFunction(() => window.decompositionLabDebug().input?.id === 'browser-imported-context');
   await page.getByRole('slider', { name: /^Prefer fewer pieces/ }).fill('17');
   await page.waitForFunction(() => window.decompositionLabDebug().plan?.policy?.piecePenalty === 17);
-  assert.equal(await page.evaluate(() => window.decompositionLabDebug().input.id), imported.id, 'generating a new policy preserves the imported context');
+  assert.deepEqual(await page.evaluate(() => window.decompositionLabDebug().input), imported, 'generating a new policy preserves the imported context');
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'compact inspector has no horizontal overflow');
   await page.screenshot({ path: 'test-results/decomposition-lab-compact.png', fullPage: true });

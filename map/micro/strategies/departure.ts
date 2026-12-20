@@ -4,9 +4,7 @@ import {
   attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
   standingClearance, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
-import type { BuildingAppearance, ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
-import { DEPARTURE_EXIT_MARKS } from '../building/wear-geometry.ts';
+import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
 export const DEPARTURE_CIVIC_COVER_APPEARANCE: ObstacleAppearance = Object.freeze<ObstacleAppearance>({
   material: 'coolConcrete',
@@ -19,15 +17,6 @@ export const DEPARTURE_HUNTER_RIG_APPEARANCE: ObstacleAppearance = Object.freeze
   weathered: true,
   focalRim: { side: 'S' as const, color: 'showtimeMagenta' },
 });
-
-export function createDepartureFacilityAppearance(options: TieredAppearanceOptions = {}): BuildingAppearance {
-  return createTieredBuildingAppearance(options, {
-    buildingClass: 'hall',
-    marks: DEPARTURE_EXIT_MARKS,
-    thresholds: [0.3, 0.65],
-    tierChannel: 'departure-tier',
-  });
-}
 
 /** Proposed (54): hunters start at least one tile, 6 cells, from every exit. */
 const SET_BACK = 6;

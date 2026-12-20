@@ -1,9 +1,6 @@
-import { ROOF_CELL_SIZE } from '../../../shared/map/element.ts';
-import { createTieredBuildingAppearance, type TieredAppearanceOptions } from '../building/appearance.ts';
 import { oriented } from './frame.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import type { Placeable } from './placeable.ts';
-import { MARKET_STALL_MARKS } from '../building/wear-geometry.ts';
 
 /*
  * `market-stall`: a low counter beneath an optional open-sided awning.
@@ -45,31 +42,3 @@ export const MARKET_STALL = Object.freeze<Placeable<MarketStallParams>>({
     };
   },
 });
-
-export interface MarketStallAppearanceOptions extends TieredAppearanceOptions {
-  length?: number | undefined;
-  alongX?: boolean | undefined;
-  cellSize?: number | undefined;
-}
-
-/**
- * Procedural appearance generator for civic market stalls across intact, weathered, and
- * competition-damaged visual decay tiers (11.1 §5.5, 41.2 Step 5).
- */
-export function createMarketStallAppearance(options: MarketStallAppearanceOptions = {}): BuildingAppearance {
-  const alongX = options.alongX ?? true;
-  const length = options.length ?? 2;
-  const size = options.cellSize ?? ROOF_CELL_SIZE;
-  const bw = (alongX ? length : 2) * size;
-  const bh = (alongX ? 2 : length) * size;
-  return createTieredBuildingAppearance({
-    ...options,
-    w: bw,
-    h: bh,
-  }, {
-    buildingClass: 'storefront',
-    marks: MARKET_STALL_MARKS,
-    thresholds: [0.4, 0.75],
-    tierChannel: 'stall-tier',
-  });
-}
