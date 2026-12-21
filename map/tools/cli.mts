@@ -69,6 +69,22 @@ const params = (o: Record<string, string>) =>
 const readLibrary = (file?: string): unknown =>
   file ? readLibraryFile(file) : undefined;
 
+/** Check the pinned workload before taking a lock, expanding units or touching the briefs cache. */
+function readBaseline(file: string): SweepBaseline {
+  const baseline = parseJson(fs.readFileSync(file, 'utf8'), file) as SweepBaseline;
+  const cases = baseline?.provenance?.cases;
+  if (!Array.isArray(cases) || cases.length === 0)
+    throw new Error(`${file}: baseline provenance.cases must be a non-empty array`);
+  for (const [index, group] of cases.entries()) {
+    const count = group?.count;
+    if (!Number.isSafeInteger(count) || count < 1 || count > 0xffff_ffff)
+      throw new Error(`${file}: baseline provenance.cases[${index}].count must be a positive integer within array length limits`);
+  }
+  if (!baseline.entries || typeof baseline.entries !== 'object' || Array.isArray(baseline.entries))
+    throw new Error(`${file}: baseline entries must be an object`);
+  return baseline;
+}
+
 function write(data: string | Uint8Array, out?: string): void {
   if (out) fs.writeFileSync(out, data);
   else process.stdout.write(data);
@@ -152,7 +168,7 @@ try {
       throw new Error('sweep needs exactly one of --out, --check or --capture-briefs');
     // A check reruns exactly what the baseline pinned, so it can't quietly cover less.
     const baselineFile = o.check ?? o.captureBriefs;
-    const baseline = baselineFile ? (parseJson(fs.readFileSync(baselineFile, 'utf8'), baselineFile) as SweepBaseline) : undefined;
+    const baseline = baselineFile ? readBaseline(baselineFile) : undefined;
     if (baseline && o.count) throw new Error("--check and --capture-briefs use the baseline's own cases; drop --count");
     const replay = o.type !== undefined;
     if (o.reach !== undefined && !replay) throw new Error('--reach goes with --check and --type');

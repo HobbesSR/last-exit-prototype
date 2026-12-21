@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
@@ -162,6 +162,27 @@ test('edge clearance rejects missing values before measuring maps', async () => 
     assert.match(result.err, new RegExp(`${args[0]} requires a value`));
     assert.doesNotMatch(result.err, /generated in|: measured/);
     assert.equal(result.out, '');
+  }
+});
+
+test('sweep rejects empty or invalid saved workloads before checking, caching or replaying', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sweep-input-'));
+  try {
+    const file = path.join(dir, 'baseline.json'), cache = path.join(dir, 'cache');
+    for (const [args, cases, reason] of [
+      [['--check', file], [], /provenance\.cases must be a non-empty array/],
+      [['--capture-briefs', file, '--cache', cache], [{ count: 0 }], /cases\[0\]\.count must be a positive integer/],
+      [['--check', file, '--type', 'plant', '--cache', cache], [{ count: 1 }, { count: 1.5 }], /cases\[1\]\.count must be a positive integer/],
+    ]) {
+      writeFileSync(file, JSON.stringify({ provenance: { cases }, entries: {} }));
+      const result = await run('map/tools/cli.mts', ['sweep', ...args]);
+      assert.equal(result.code, 1);
+      assert.match(result.err, reason);
+      assert.equal(result.out, '');
+      assert.equal(existsSync(cache), false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
