@@ -4,18 +4,26 @@ import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '.
 import { contentById } from '../shared/simulation/content.ts';
 import { emptyInput } from '../shared/simulation/tick-codec.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
-import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
+import { arena } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 import { now } from './helpers/scenario.js';
 
-// A real 12x6 map has hundreds of ground items. Give the first case a budget 128 bodies above its solid cases,
-// which count in the opening (#1468), to exercise saturation: without a reserve the opening loot takes every
-// available slot (#523).
-const map = generateLiveMap(4217, contentById('content-6'), DEFAULT_LIVE_ZONE_SIZE);
+const { map } = arena({
+  seed: 4217, cols: 6, rows: 4, cellSize: 100, spawns: [{ x: 120, y: 200 }],
+  items: [
+    { id: 'cell-1', kind: 'cell', charge: 41, x: 300, y: 100 },
+    { id: 'cell-2', kind: 'cell', charge: 73, x: 300, y: 300 },
+  ],
+});
 
-// A world without a drop reserve is content-6 with the field absent.
-async function room(content = contentById('content-6')) {
-  const s = await createGame(4217, structuredClone(map), content);
+function arenaContent() {
+  const profile = structuredClone(contentById('content-6'));
+  profile.roster = { contestants: ['A'], gladiators: [] };
+  return profile;
+}
+
+async function room(profile = arenaContent()) {
+  const s = await createGame(4217, structuredClone(map), profile);
   const p = s.players.find(q => q.role === 'contestant');
   p.bot = false;
   p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 48, instanceId: 'held-1', lineageId: 'held-1' };
@@ -24,33 +32,62 @@ async function room(content = contentById('content-6')) {
   return { s, p };
 }
 
-test('content without a reserve fills the world with map items, so no drop can be admitted', async () => {
-  const noReserve = structuredClone(contentById('content-6'));
-  delete noReserve.worldPhysics.dropReserve;
-  const { s, p } = await room(noReserve);
-  let match;
-  try {
-    const { setup, ids } = matchSetup(s);
-    // A trunk is part of a static car and consumes no dynamic body slot.
-    const cases = setup.bodies.filter(body => body.id.kind === 'container');
-    setup.tuning.items.drops.bodyCapacity = 128 + cases.length;
-    const actor = ids.actorOfPlayer.get(p.id);
-    match = new TickMatch(s, setup, ids);
-    match.step();
-    const full = match.snapshot();
-    assert.equal(full.poses.length, setup.tuning.items.drops.bodyCapacity, 'opening loot fills the configured budget');
-    const held = full.state.actors.find(row => row.word === actor).actor.inventory.slots[0];
-    assert.ok(held);
-    const input = { ...emptyInput(), drop: { kind: 'selected' } };
-    assert.deepEqual(match.submit(2, [{ type: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
-    match.step();
-    const after = match.snapshot();
-    assert.deepEqual(after.state.actors.find(row => row.word === actor).actor.inventory.slots[0], held);
-    assert.equal(after.state.items.some(row => row.item.droppedBy === actor), false);
-  } finally { match?.dispose(); disposePhysics(s); }
-});
+// The actor and both cells fit exactly. Holding one slot back leaves one cell waiting at T1.
+for (const [reserve, name] of [
+  [0, 'without a reserve both cells get bodies and the selected drop is refused'],
+  [1, 'with one reserved slot a cell waits and the selected drop gets a body'],
+]) {
+  test(name, async () => {
+    const profile = arenaContent();
+    if (reserve) profile.worldPhysics.dropReserve = reserve;
+    else delete profile.worldPhysics.dropReserve;
+    const { s, p } = await room(profile);
+    let match;
+    try {
+      const { setup, ids } = matchSetup(s);
+      setup.tuning.items.drops.bodyCapacity = 3;
+      const actor = ids.actorOfPlayer.get(p.id);
+      const slot = frame => frame.state.actors.find(row => row.word === actor).actor.inventory.slots[0];
+      match = new TickMatch(s, setup, ids);
+      match.step();
+      const opening = match.snapshot();
+      const held = slot(opening);
+      assert.ok(held);
+      assert.equal(held.id, p.inventory[0].instanceId);
+      assert.equal(opening.poses.length, 3 - reserve);
+      assert.equal(opening.state.items.length, 2);
+      const admitted = opening.state.items.filter(row => row.item.unplacedAt === null);
+      assert.equal(admitted.length, 2 - reserve);
+      const itemPoses = opening.poses.filter(row => row.body.kind === 'item');
+      assert.deepEqual(new Set(itemPoses.map(row => row.body.id)), new Set(admitted.map(row => row.id)));
 
-test('content-6 configures a reserve and a dropped item gets a body', async () => {
+      const input = { ...emptyInput(), drop: { kind: 'selected' } };
+      assert.deepEqual(match.submit(2, [{ type: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
+      match.step();
+      const after = match.snapshot();
+      const dropped = after.state.items.find(row => row.id === held.id);
+      const hasBody = after.poses.some(({ body }) => body.kind === 'item' && body.id === held.id);
+      if (reserve) {
+        assert.equal(slot(after), null);
+        assert.ok(dropped);
+        assert.equal(dropped.item.droppedBy, actor);
+        assert.equal(dropped.item.unplacedAt, null);
+        assert.ok(hasBody);
+        assert.equal(after.poses.length, 3);
+        const waiting = opening.state.items.find(row => row.item.unplacedAt !== null);
+        const stillWaiting = after.state.items.filter(row => row.item.unplacedAt !== null);
+        assert.deepEqual(stillWaiting.map(row => row.id), [waiting.id]);
+      } else {
+        assert.deepEqual(slot(after), held);
+        assert.equal(dropped, undefined);
+        assert.equal(hasBody, false);
+        assert.equal(after.state.items.some(row => row.item.droppedBy === actor), false);
+      }
+    } finally { match?.dispose(); disposePhysics(s); }
+  });
+}
+
+test('a solo contestant drops an item with a body using the content-6 reserve', async () => {
   const { s, p } = await room();
   try {
     assert.ok(s.content.worldPhysics.dropReserve > 0, 'the content reserves body slots for drops');
