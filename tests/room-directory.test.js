@@ -2,7 +2,9 @@ import { itemLabel } from '../shared/item-instances.ts';
 import { wholeMap } from '../shared/simulation/state.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ROOMS } from '../server/room-directory.js';
+import { createRoomDirectory, MAX_ROOMS } from '../server/room-directory.js';
+import { host } from './helpers/room-hosts.js';
+import { until } from './helpers/until.js';
 import { roomName, MAX_ROOM_NAME } from '../server/protocol.js';
 import { roomHarness, generatedMap, roomPolicyMap } from './helpers/room-harness.js';
 import { readArena } from '../tools/room-arena.mjs';
@@ -74,6 +76,46 @@ test('matchmaking fills one room until no place is open, then makes another', as
     assert.ok(overflow.session.room); assert.notEqual(overflow.session.room, room);
     assert.equal(h.directory.match(), overflow.session.room.id, 'the answer is a room id');
   } finally { await h.service.close(); }
+});
+
+test('threaded matchmaking reserves the last seat before the worker replies', async () => {
+  const h = await host(true);
+  const maps = Promise.withResolvers();
+  try {
+    const directory = createRoomDirectory({ host: h.service, generateMap: () => maps.promise });
+    const room = directory.createRoom(9, true);
+    const [empty] = directory.list();
+    const capacity = empty.open.contestant + empty.open.gladiator;
+    const seated = Array.from({ length: capacity - 1 }, () => h.join(room));
+    await until(() => seated.every(p => p.session.playerId), 'all but one seat admitted');
+    const [lobby] = directory.list();
+    assert.equal(lobby.open.contestant + lobby.open.gladiator, 1);
+
+    // Stay in this turn until both routes are fixed. Only the reservation can close the lobby.
+    const first = h.peer(), second = h.peer();
+    directory.receive(first.session, { type: 'match' });
+    assert.equal(first.session.roomId, room.id);
+    const reserved = directory.list().find(summary => summary.id === room.id);
+    assert.deepEqual(reserved?.open, { contestant: 0, gladiator: 0 });
+    directory.receive(second.session, { type: 'match' });
+    assert.equal(first.session.playerId, null);
+    assert.equal(second.session.playerId, null);
+    const other = directory.list().find(summary => summary.id !== room.id);
+    assert.ok(other);
+    assert.equal(second.session.roomId, other.id);
+    assert.equal(other.open.contestant + other.open.gladiator, capacity - 1);
+
+    await until(() => first.session.playerId && second.session.playerId, 'both matchmaking admissions');
+    for (const [peer, expected] of [[first, room.id], [second, other.id]]) {
+      assert.equal(peer.welcome().room, expected);
+      assert.equal(peer.welcome().id, peer.session.playerId);
+      assert.equal(peer.welcome().ready, false);
+    }
+  } finally {
+    // Close both rooms first so their threads discard the held result before packing it.
+    try { await h.finish(); } finally { maps.resolve(); }
+  }
+  assert.deepEqual(h.errors, []);
 });
 
 test(`the directory holds at most ${MAX_ROOMS} rooms, and a finished one frees its place`, async () => {
