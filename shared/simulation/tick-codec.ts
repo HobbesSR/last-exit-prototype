@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
-import type { AmmoFamily, ContainerKind, EffectKind, Kit, ToolKind, WeaponType } from '../types.ts';
-import { TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
+import { EffectId, KitId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -63,7 +63,7 @@ export interface Aggression { source: number; expiresAt: Tick }
 export interface Actor {
   presence: Presence;
   /** Null for a contestant, whose kit is inert (see `tick-match.ts`). */
-  kit: Kit | null;
+  kit: KitId | null;
   level: number;
   kills: number;
   hp: number;
@@ -211,7 +211,7 @@ export interface Command { actor: number; source: CommandSource; tick: Tick; seq
 export type Observation =
   | { kind: 'viewLag'; actor: number; ticks: Tick }
   | { kind: 'inputLead'; actor: number; ticks: Tick }
-  | { kind: 'join'; actor: number; kit?: Kit; botLabel?: BotLabel }
+  | { kind: 'join'; actor: number; kit?: KitId; botLabel?: BotLabel }
   | { kind: 'leave'; actor: number }
   | { kind: 'teleport'; body: BodyRef; to: Point }
   /** An absent actor enters at the nearest clear spot to `at`, facing `aim`; the waiting yard's arrivals (#1428). */
@@ -315,7 +315,7 @@ export interface GateObservation { actor: number; gate: number; open: boolean; l
 export interface DiscoverySample { actor: number; eye: Point }
 export interface Discovery { gates: GateObservation[]; samples: DiscoverySample[] }
 /** An effect a tick's fact made, as the core presents it: the index of its event in T's events, and where it is drawn. */
-export interface MadeEffect { event: number; kind: EffectKind; at: Point; radius: number; /** The first tick it is no longer drawn. */ expiresAt: Tick }
+export interface MadeEffect { event: number; kind: EffectId; at: Point; radius: number; /** The first tick it is no longer drawn. */ expiresAt: Tick }
 export interface DecodedTick {
   tick: Tick; inbound: Inbound[]; changes: Changes; discontinuities: Discontinuity[]; discovery: Discovery;
 }
@@ -494,7 +494,14 @@ export const CUE_STRIDE = 4;
 /** Words per effect a live step made (`put_effects`): event index, kind code, `at`, radius, expiry. */
 export const EFFECT_STRIDE = 6;
 /** The effects' kinds by code (`EffectKind` in `rust/core/src/tick/presentation.rs`). */
-export const EFFECT_KINDS = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const satisfies readonly EffectKind[];
+const EFFECT_KINDS = [
+  EffectId.slash, EffectId.shock, EffectId.scan, EffectId.upgrade, EffectId.loot, EffectId.rail, EffectId.charge,
+  EffectId.grapple, EffectId['stun-pulse'], EffectId.dash, EffectId.explosion, EffectId.flash, EffectId.concussion,
+] as const;
+
+export function effectCode(kind: EffectId): number {
+  return pickIndex(EFFECT_KINDS, kind, 'effect kind');
+}
 /** A body row's words before its vertices: the body (2) and `queue_add_body`'s row after its key. */
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
@@ -502,7 +509,7 @@ export const MAX_SPREAD = 8;
 
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
-const KITS: readonly Kit[] = ['warden', 'specter', 'striker', 'hook'];
+const KITS = [KitId.warden, KitId.specter, KitId.striker, KitId.hook] as const;
 const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
 const UTILITIES: readonly Utility[] = ['medkit'];
 const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit'];

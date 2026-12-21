@@ -338,3 +338,14 @@ test('gunzip and compressed envelopes round-trip stored, fixed and dynamic block
     assert.throws(() => gunzip(baseGz.subarray(0, cut), 1024), RangeError, `cut at ${cut}`);
   }
 });
+
+test('effect wire enum retains its published byte ordinals', () => {
+  const names = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'];
+  const kind = STATE_SCHEMA.records.Effect.fields.find(field => field.name === 'kind').type;
+  const effectKind = scalar(kind);
+  for (const [ordinal, name] of names.entries()) {
+    const bytes = craft([ordinal]);
+    assert.deepEqual(effectKind.encode({ type: 'm', v: name }), bytes);
+    assert.deepEqual(effectKind.decode(bytes), { type: 'm', v: name });
+  }
+});

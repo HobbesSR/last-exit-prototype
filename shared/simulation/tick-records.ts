@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -199,7 +199,7 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
     }
     const e = effects.get(index);
     if (e) {
-      effect(stage, { x: e.at[0], y: e.at[1] }, e.kind, e.radius);
+      effect(stage, { x: e.at[0], y: e.at[1] }, effectName(e.kind), e.radius);
       const record = stage.effects.at(-1)!;
       expiry.set(record, e.expiresAt);
       record.life = remaining(e.expiresAt, stage.tick);

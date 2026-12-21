@@ -1,5 +1,6 @@
 import { start, stop } from '../profiler.ts';
-import { EFFECT_KINDS, bodyKey } from './tick-codec.ts';
+import { effectId } from '../enum-tables.ts';
+import { bodyKey } from './tick-codec.ts';
 import { POTENTIAL, assembleView, readFrame, viewerOf, type ReadFrame, type ViewDecision } from './visibility.ts';
 import { wireIds, type WireIds } from './wire-ids.ts';
 import type { Admission, Cue } from './tick-codec.ts';
@@ -71,7 +72,7 @@ export class TickProjection {
     s.players.forEach((p, slot) => { const word = match.ids.actorAtSlot[slot]!; if (!posed.has(word)) match.stand(word, p.x, p.y); });
     // Effects a scenario arranged, in the frame's order, drawn for their `life` from the start as the frames draw them, so
     // the core's effect indices are the frame's (review 1132).
-    for (const e of s.effects) match.arrangeEffect(EFFECT_KINDS.indexOf(e.kind as typeof EFFECT_KINDS[number]), e.x, e.y, e.radius, frames.tick + e.life);
+    for (const e of s.effects) match.arrangeEffect(effectId(e.kind), e.x, e.y, e.radius, frames.tick + e.life);
   }
 
   /** Whether the decisions held answer for the frames' last tick as the room has left it, the match still live. */

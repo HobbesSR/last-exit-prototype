@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { EffectId, KitId, effectId, effectName, kitId, kitName } from '../shared/enum-tables.ts';
+import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
 import { createGame, disposePhysics, playerView, snapshot, step } from '../shared/simulation.ts';
@@ -168,4 +170,38 @@ test('Rust match_admit (currentView) and TS decideByRules (playerView) produce i
   } finally {
     disposePhysics(s);
   }
+});
+
+// A step starts with tick and inbound rows, then changes, discontinuities and discovery, then effects.
+const emptyChangesAndDiscovery = Array(18).fill(0);
+
+test('kit tick words and saved join names agree in both directions', () => {
+  const ids = { playerOfActor: new Map([[0, 'g']]), actorOfPlayer: new Map([['g', 0]]) };
+  const kits = ['warden', 'specter', 'striker', 'hook'];
+  for (const [code, name] of kits.entries()) {
+    const id = KitId[name];
+    assert.equal(kitId(name), id);
+    assert.equal(kitName(id), name);
+    const inbound = [{ type: 'observation', observation: { kind: 'join', actor: 0, kit: id } }];
+    const saved = [{ type: 'observation', kind: 'join', id: 'g', kit: name }];
+    assert.deepEqual(recordedInbound(ids, inbound), saved);
+    assert.deepEqual(inboundOfRecorded(ids, saved), inbound);
+    const words = [1, 2, 0, 1, code, ...Array(codec.INBOUND_STRIDE - 5).fill(0)];
+    assert.deepEqual(Array.from(codec.encodeInbound(inbound)), words);
+    assert.deepEqual(codec.decodeStep([0, 1, ...words, ...emptyChangesAndDiscovery, 0]).completed.inbound, inbound);
+  }
+  assert.throws(() => kitId('constructor'), RangeError);
+});
+
+test('effect tick words map to the named simulation IDs in both directions', () => {
+  const effects = ['slash', 'shock', 'scan', 'upgrade', 'loot', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'];
+  for (const [code, name] of effects.entries()) {
+    const id = EffectId[name];
+    assert.equal(effectId(name), id);
+    assert.equal(effectName(id), name);
+    assert.equal(codec.effectCode(id), code);
+    const decoded = codec.decodeStep([0, 0, ...emptyChangesAndDiscovery, 1, 0, code, 0, 0, 0, 1]);
+    assert.equal(decoded.presented.effects[0].kind, id);
+  }
+  assert.throws(() => effectId('0'), RangeError);
 });

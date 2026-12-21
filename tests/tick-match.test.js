@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { KitId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
 import { TILE } from '../shared/movement.ts';
@@ -47,7 +48,7 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     assert.equal(new Set(words).size, s.players.length);
     for (const p of s.players) assert.equal(ids.playerOfActor.get(ids.actorOfPlayer.get(p.id)), p.id);
     assert.deepEqual(words, [0, 1, 2 ** 32]);
-    assert.equal(setup.state.actors[2].actor.kit, 'striker');
+    assert.equal(setup.state.actors[2].actor.kit, KitId.striker);
     assert.equal(setup.state.actors[0].actor.kit, null);
     assert.deepEqual(ids.gateIds.map(id => ids.gateIndex.get(id)), [0, 1]);
     assert.deepEqual(ids.stations.map(x => x.id), ['c0', 's0', 's1']);

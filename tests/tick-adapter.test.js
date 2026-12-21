@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { kitId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
@@ -442,7 +443,7 @@ test('recorded command and observation rows convert back to the rows the core qu
         target: { kind: 'gate', id: 1 }, transit: ids.transitIndex.get('s1'), drop: { kind: 'slot', slot: 2 } } } },
       { type: 'command', command: { actor: word(g.id), source: 'player', tick: 4, seq: 0, input: { ...emptyInput(), target: { kind: 'station', id: ids.chargerIndex.get('c0') } } } },
       { type: 'observation', observation: { kind: 'inputLead', actor: word(c.id), ticks: 2 } },
-      { type: 'observation', observation: { kind: 'join', actor: word(g.id), kit: g.kit, botLabel } },
+      { type: 'observation', observation: { kind: 'join', actor: word(g.id), kit: kitId(g.kit), botLabel } },
       { type: 'observation', observation: { kind: 'join', actor: word(c.id) } },
       { type: 'observation', observation: { kind: 'leave', actor: word(c.id) } },
       { type: 'observation', observation: { kind: 'teleport', body: { kind: 'prop', id: 0 }, to: [10, 20] } },
