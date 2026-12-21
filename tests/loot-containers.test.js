@@ -73,7 +73,7 @@ const arena = containers => ({ width: 600, height: 400, playableArea: openArea(6
   spawns: [{ x: 120, y: 200 }, { x: 500, y: 100 }], stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [],
   exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [], containers });
 const content = (id = 'content-7') => ({ ...structuredClone(contentById(id)), roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false });
-const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, table: 'starter', labels: ['weapon'] });
+const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, schedule: 'starter', labels: ['weapon'] });
 
 test('a contestant opens a container through the match: the frames record it and the roll lies on the ground', async t => {
   const s = await createGame(17, arena([container('case-1', 160, 200), container('case-2', 400, 300, 'starred-case')]), content());
@@ -124,7 +124,8 @@ test('a static rear marker opens once, projects by map index and rolls only comm
   assert.deepEqual(playerView(s, frame, a.id).openedTrunks, [1]);
   const [drop] = stateOf(s).items;
   assert.equal(drop.tier, 0);
-  const pool = itemCatalogue(selected).filter(item => item.tier === 0);
+  assert.deepEqual(map.containers[1].labels, ['common']);
+  const pool = itemCatalogue(selected).filter(item => item.tier === 0 && item.labels.includes('common'));
   const expected = pool[Math.floor(itemRoll(17, JSON.stringify([car.id, 'item'])) * pool.length)];
   assert.equal(drop.kind, expected.kind === 'cure' ? 'bandage' : expected.kind);
   if (expected.kind === 'ammo') assert.deepEqual([drop.family, drop.count], [expected.family, expected.count]);
@@ -149,7 +150,7 @@ test('a wall between a contestant and the rear blocks an explicit search', async
 });
 
 test('a container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
-  const site = { ...container('tool-case', 160, 200, 'starred-case'), table: 'general', labels: ['tool'] };
+  const site = { ...container('tool-case', 160, 200, 'starred-case'), schedule: 'general', labels: ['tool'] };
   const map = arena([site]);
   map.obstacles.push({ id: 'hook-wall', x: 300, y: 120, w: 24, h: 160 });
   // The shipped content has several tools; take the first seed whose case rolls the hook.
@@ -196,7 +197,7 @@ test('an opt-in weapon definition rolls to its model and tier with its own start
   SHIPPED_ITEMS[id].tier = 6;
   assert.throws(() => itemCatalogue(selectedContent), { name: 'RangeError', message: /invalid tier 6/ });
   SHIPPED_ITEMS[id].tier = tier;
-  const site = { ...container('variant-case', 160, 200), table: 'general', labels };
+  const site = { ...container('variant-case', 160, 200), schedule: 'general', labels };
   const s = await createGame(17, arena([site]), selectedContent);
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
@@ -323,7 +324,7 @@ test('content replaces a non-weapon definition\'s tier, and refuses one for a we
 });
 
 test('content-21 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
-  const canister = { id: 'ammo-1', x: 160, y: 200, kind: 'ammo-canister', table: 'starter', labels: ['ammo'] };
+  const canister = { id: 'ammo-1', x: 160, y: 200, kind: 'ammo-canister', schedule: 'starter', labels: ['ammo'] };
   const s = await createGame(17, arena([canister]), content('content-21'));
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }

@@ -1,6 +1,12 @@
 {
   "id": "content-21",
   "extends": "content-20",
+  "itemLabels": {
+    "bandage": ["common"],
+    "ammo-pistol": ["common"],
+    "ammo-automatic": ["common"],
+    "ammo-shotgun": ["common"]
+  },
   "itemTiers": {
     "medkit": 1,
     "cell": 1,

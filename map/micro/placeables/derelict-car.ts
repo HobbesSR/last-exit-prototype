@@ -1,4 +1,4 @@
-import { TRUNK_CLEARANCE_RADIUS, TRUNK_SPILL_OFFSET } from '../../../shared/map/trunk.ts';
+import { TRUNK_CLEARANCE_RADIUS, TRUNK_LOOT, TRUNK_SPILL_OFFSET } from '../../../shared/map/trunk.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { Side } from '../port-terms.ts';
 import type { Placeable } from './placeable.ts';
@@ -9,12 +9,12 @@ import type { Placeable } from './placeable.ts';
  */
 const DIRECTIONS: readonly Side[] = ['E', 'S', 'W', 'N'];
 
-export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side; table?: 'general' | 'starter' | 'common' }>>({
+export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side; table?: keyof typeof TRUNK_LOOT }>>({
   id: 'derelict-car', version: 'derelict-car-1',
   summary: 'Derelict sedan with a clear approach to its trunk.',
   params: [
     { name: 'direction', summary: 'Direction of the front.', kind: 'enum', values: DIRECTIONS },
-    { name: 'table', summary: 'Trunk loot table.', kind: 'enum', values: ['general', 'starter', 'common'], optional: true },
+    { name: 'table', summary: 'Trunk loot preset (schedule and labels).', kind: 'enum', values: Object.keys(TRUNK_LOOT), optional: true },
   ],
   examples: DIRECTIONS.map(direction => ({ direction })),
   rotate: ({ direction, table }) => ({ direction: DIRECTIONS[(DIRECTIONS.indexOf(direction) + 1) % 4]!, ...(table ? { table } : {}) }),

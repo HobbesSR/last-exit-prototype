@@ -19,12 +19,12 @@ export const LOOT_SCHEDULES = {
   ],
 } as const satisfies Record<string, TierWeights | SpatialSchedule>;
 
-export type LootTableName = keyof typeof LOOT_SCHEDULES;
+export type LootScheduleName = keyof typeof LOOT_SCHEDULES;
 
 export interface LootSite extends Vec2 {
   /** Stable within the map, available before any item gets an instance ID. */
   id: string;
-  table: LootTableName;
+  schedule: LootScheduleName;
   labels: readonly string[];
 }
 
@@ -36,10 +36,11 @@ export function rollLoot(
 }
 
 /** Resolve a schedule to a single row before drawing (LR6). */
-export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'table'>): TierWeights {
-  if (!Object.hasOwn(LOOT_SCHEDULES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
-  const schedule = LOOT_SCHEDULES[site.table];
-  return schedule.length === 6 ? schedule : schedule[spatialMix(virtualZone(map, site)) - 1]!;
+export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'schedule'>): TierWeights {
+  if (!Object.hasOwn(LOOT_SCHEDULES, site.schedule)) throw new RangeError(`Unknown loot tier schedule: ${site.schedule}`);
+  return site.schedule === 'general'
+    ? LOOT_SCHEDULES.general[spatialMix(virtualZone(map, site)) - 1]!
+    : LOOT_SCHEDULES[site.schedule];
 }
 
 /**

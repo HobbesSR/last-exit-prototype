@@ -132,7 +132,7 @@ test('the same match replays to identical quality-bearing frames', async t => {
 });
 
 const lootItem = (id, tier, labels) => ({ kind: 'tool', id, tier, labels });
-const lootSite = (id, table = 'general', labels = ['weapon'], x = 250, y = 250) => ({ id, table, labels, x, y });
+const lootSite = (id, schedule = 'general', labels = ['weapon'], x = 250, y = 250) => ({ id, schedule, labels, x, y });
 
 test('general loot follows the spatial mix and chooses a tier before sampling its catalogue size', () => {
   const catalogue = [1, 2, 3, 4, 5].map(tier => lootItem(`tier-${tier}`, tier, ['weapon']));
@@ -197,7 +197,7 @@ test('loot labels form a union, with each matching definition included once', ()
   }
 });
 
-test('loot returns undefined without eligible weight, rejects unknown tables, and is independent of other site draws', () => {
+test('loot returns undefined without eligible weight, rejects unknown schedules, and is independent of other site draws', () => {
   const catalogue = [lootItem('a', 1, ['weapon']), lootItem('z', 2, ['weapon']), lootItem('y', 2, ['weapon'])];
   const map = { width: 500, height: 500 };
   assert.equal(rollLoot(catalogue, map, 7, lootSite('empty', 'starter', ['battery'])), undefined);
@@ -259,7 +259,7 @@ test('experimental throwables carry tool and throwable labels and distinct tiers
   }
 });
 
-test('common tier 0 membership, table isolation, fallback and display rules (#1826)', async () => {
+test('common tier 0 membership, schedule isolation, fallback and display rules (#1826)', async () => {
   const catalogue = itemCatalogue(defaultContent());
   const byId = Object.fromEntries(catalogue.map(item => [item.id, item]));
   assert.equal(byId.bandage.tier, 0);
@@ -274,6 +274,13 @@ test('common tier 0 membership, table isolation, fallback and display rules (#18
   assert.equal(tierFromWeights([1, 0, 0, 0, 0, 0], 0.5), 0);
   assert.equal(tierFromWeights([0, 0, 0, 0, 0, 0], 0.5), undefined);
   const map = { width: 500, height: 500 };
+  assert.deepEqual(catalogue.filter(item => item.labels.includes('common')).map(item => item.id),
+    ['ammo-pistol', 'ammo-automatic', 'ammo-shotgun', 'bandage']);
+  const independent = itemCatalogue({ ...defaultContent(), itemLabels: { medkit: ['common'] } });
+  const common = lootSite('label-only', 'common', ['common']);
+  assert.equal(rollLoot(independent, map, 17, common), undefined);
+  assert.equal(rollLoot(independent, map, 17, { ...common, schedule: 'starter' })?.id, 'medkit');
+  assert.equal(rollLoot(catalogue, map, 17, { ...common, labels: [] }), undefined);
   const commonHealth = rollLoot(catalogue, map, 17, lootSite('common-health', 'common', ['health']));
   assert.equal(commonHealth?.id, 'bandage', 'common + health selects only tier-0 bandage, never tier-1 medkit');
   assert.equal(rollLoot(catalogue, map, 17, lootSite('common-weapon', 'common', ['weapon'])), undefined, 'common never falls up to tier 1');

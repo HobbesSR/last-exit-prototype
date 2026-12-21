@@ -15,7 +15,7 @@ const makeMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
     items: [{ id: 'battery', kind: 'cell', x: 500, y: 300, charge: 2, capacity: 2 }],
     traps: [685, 845].map((x, index) => ({ id: `mine-${index}`, kind: 'mine', x, y: 300, heading: 0 })) });
-  map.containers = [{ id: 'projector-case', x: 540, y: 300, kind: 'starred-case', table: 'general', labels: ['tool'] }];
+  map.containers = [{ id: 'projector-case', x: 540, y: 300, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
   return map;
 };
 const map = makeMap();

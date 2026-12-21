@@ -331,11 +331,10 @@ pub enum ContainerKind {
     GunCase,
     StarredCase,
     AmmoCanister,
-    /// Fixed rear marker, outward cardinal unit vector and optional tier-zero restriction.
+    /// Fixed rear marker and outward cardinal unit vector.
     Trunk {
         at: Point,
         normal: Point,
-        common: bool,
     },
 }
 

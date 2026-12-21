@@ -72,25 +72,6 @@ pub fn draw_loot<'a>(
         .copied()
 }
 
-/// A common trunk draws only from tier zero, even when the catalogue has no such items.
-pub(super) fn draw_common<'a>(
-    catalogue: &'a ItemCatalogue,
-    seed: u32,
-    key: &str,
-    labels: &[String],
-) -> Option<(&'a str, &'a ItemDefinition)> {
-    let pool: Vec<_> = catalogue
-        .iter()
-        .filter(|(_, item)| {
-            item.tier == 0
-                && (labels.is_empty() || item.labels.iter().any(|label| labels.contains(label)))
-        })
-        .collect();
-    let roll = item_roll(seed, &format!("[\"{key}\",\"item\"]"));
-    pool.get((roll * pool.len() as f64).floor() as usize)
-        .copied()
-}
-
 /// What a drawn definition lies on the ground as. A weapon carries its tier as its quality and the content's initial
 /// rounds, a battery an empty charge and a consumable one use; the grappling hook becomes a tool.
 pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Option<Loot> {
@@ -157,6 +138,30 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
 mod tests {
     use super::*;
     use crate::tick::{AmmoFamily, MagazineTuning, WeaponDefinition, WeaponKind, WeaponTuning};
+
+    #[test]
+    fn draw_matches_labels_independently_of_tier() {
+        let mut catalogue = ItemCatalogue::default();
+        for (id, tier, label) in [("common-high", 2, "common"), ("other-low", 0, "other")] {
+            assert!(catalogue.insert(
+                id.into(),
+                ItemDefinition {
+                    tier,
+                    labels: vec![label.into()],
+                    tuning: ItemTuning::Battery { capacity: 1 },
+                }
+            ));
+        }
+        let labels = vec!["common".into()];
+        assert_eq!(
+            draw_loot(&catalogue, 0, "test", &[0., 0., 1., 0., 0., 0.], &labels)
+                .unwrap()
+                .0,
+            "common-high"
+        );
+        assert!(draw_loot(&catalogue, 0, "test", &[1., 0., 0., 0., 0., 0.], &labels).is_none());
+        assert!(draw_loot(&catalogue, 0, "test", &[0., 0., 1., 0., 0., 0.], &[]).is_none());
+    }
 
     #[test]
     fn battery_capacity_depends_on_battery_definitions() {

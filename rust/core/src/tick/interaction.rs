@@ -753,17 +753,13 @@ impl InteractionRules {
                         .position(BodyId::Container(container))
                         .expect("claimed container body")
                 });
-                let draw = if matches!(record.kind, ContainerKind::Trunk { common: true, .. }) {
-                    loot::draw_common(&items.catalogue, stage.seed as u32, &roll.key, &roll.labels)
-                } else {
-                    loot::draw_loot(
-                        &items.catalogue,
-                        stage.seed as u32,
-                        &roll.key,
-                        &roll.weights,
-                        &roll.labels,
-                    )
-                };
+                let draw = loot::draw_loot(
+                    &items.catalogue,
+                    stage.seed as u32,
+                    &roll.key,
+                    &roll.weights,
+                    &roll.labels,
+                );
                 if let Some((definition, item)) = draw
                     && let Some(loot) = loot::loot_of(&items.catalogue, definition, item)
                 {

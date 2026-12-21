@@ -15,7 +15,7 @@ export interface CommonGroundOptions {
 export const OPEN_GROUND_CELLS_PER_SITE = 340;
 
 /**
- * Common supplies (`common` table and label, 17.8) on a region's fill: a small patch gets a
+ * Common supplies (`common` schedule and label, 17.8) on a region's fill: a small patch gets a
  * chance, never a guaranteed drop. The builder owns its spread and any anchoring filter.
  */
 export function commonGroundLoot(brief: RegionBrief, elements: readonly RegionElement[],

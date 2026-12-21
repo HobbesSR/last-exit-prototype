@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, LOOT_SCHEDULE_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
@@ -99,6 +99,9 @@ export async function reconstructReplayStart(archive) {
   if (!Number.isSafeInteger(archive.seed)) throw new RangeError('Missing or invalid replay seed');
   if (!archive.map || !Array.isArray(archive.map.gates) || !Array.isArray(archive.map.traps)) {
     throw new RangeError('Missing or invalid replay map');
+  }
+  if (archive.schema < LOOT_SCHEDULE_SCHEMA && archive.map.containers?.length) {
+    throw new RangeError('Replay containers predate explicit loot schedules');
   }
   // Schema 45 records the values the match ran under (#1566); an older archive names only its shipped set.
   const content = archive.schema < CONTENT_SETUP_SCHEMA ? contentById(archive.contentId) : recordedReplayContent(archive);

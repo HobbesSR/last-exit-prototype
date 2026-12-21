@@ -10,8 +10,8 @@ core tick and use the same archive contract below. Default content is `content-2
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **50**
-and `minSchema` 50 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **51**
+and `minSchema` 51 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
@@ -19,6 +19,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
+- [Schema 51: loot schedules (#2064)](26.1-schema-history.md#schema-51-loot-schedules-2064)
 - <a id="schema-50-content-states-its-reaches-1982"></a>`setup.content` states its interaction `reaches`, with a `centre` or `edge` basis, and its `respawn` rules; an older archive replays with the centre values every match ran under. ([Schema 50: content states its reaches (#1982)](26.1-schema-history.md#schema-50-content-states-its-reaches-1982))
 - [Schema 49: searchable static trunks (#1978)](26.1-schema-history.md#schema-49-searchable-static-trunks-1978)
 - <a id="schema-48-role-geometry-states-the-body-1982"></a>`setup.content`'s actor geometry states each role's head and body, and keeps the sizes that predate one size per role in `legacy`; a schema 45 to 47 archive's geometry is translated on replay. ([Schema 48: role geometry states the body (#1982)](26.1-schema-history.md#schema-48-role-geometry-states-the-body-1982))
@@ -70,8 +71,9 @@ input, including schema 24 archives with `setup.items`. Stored-frame playback ig
 object and still uses reader floor 20.
 
 For start-state reconstruction (#1284), `server/replay-start.js` requires a decoded archive from
-`CORE_FRAMES_SCHEMA` through `TICK_RECORDING_SCHEMA` (26 through 50), with matching rules,
-tick rate and planner version. Before schema 45 it looks up the shipped content by ID. From 45
+`CORE_FRAMES_SCHEMA` through `TICK_RECORDING_SCHEMA` (26 through 51), with matching rules,
+tick rate and planner version. Maps with containers require schema 51 for reconstruction.
+Before schema 45 it looks up the shipped content by ID. From 45
 it reads the recorded setup content and checks its ID against the header. It builds the match with the
 recorded map and seed, substitutes the authored items, rebuilds free-space layers and uploads the
 archived graph sections through the core's runtime navigation validator. It applies the ordered seat

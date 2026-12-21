@@ -41,7 +41,7 @@ test('static JSON is prepared privately; dynamic fields and extensions are fresh
     buildings: [], obstacles: [], gates: [gate('g', false)], hazards: [], gaps: [], stations: [],
     chargers: [], sensors: [], items: [item('i', 1)], traps: [{ id: 't', x: 2 }],
     entry: { x: 0, y: 1 }, exit: { x: 19, y: 1 }, spawns: [], physicsProps: [{ id: 'crate', x: 2, y: 3 }],
-    containers: [{ id: 'case', x: 4, y: 3, kind: 'gun-case', table: 'general', labels: ['weapon'] }],
+    containers: [{ id: 'case', x: 4, y: 3, kind: 'gun-case', schedule: 'general', labels: ['weapon'] }],
     extension: { label: 'first' }
   };
   const prepared = await prepareMapPayload(map, async () => {});

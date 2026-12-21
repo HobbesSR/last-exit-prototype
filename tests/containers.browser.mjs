@@ -13,7 +13,7 @@ await mkdir('test-results', { recursive: true });
 // A live room on a small map with one gun case beside the player's spawn: the HUD's hint follows the arena's draws.
 const caseMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 900, y: 300 }] });
-  map.containers = [{ id: 'case-a', x: 540, y: 300, kind: 'gun-case', table: 'starter', labels: ['weapon'] }];
+  map.containers = [{ id: 'case-a', x: 540, y: 300, kind: 'gun-case', schedule: 'starter', labels: ['weapon'] }];
   const car = { id: 'sedan', kind: 'container', x: 342, y: 271, w: 120, h: 58,
     appearance: { material: 'metal', car: 'W' }, interaction: { kind: 'trunk', side: 'E', table: 'common' } };
   map.obstacles.push(car);

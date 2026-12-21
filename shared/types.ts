@@ -260,6 +260,8 @@ export interface MatchContent {
    * definition's identity, so weapons take none.
    */
   itemTiers?: Readonly<Record<string, number>>;
+  /** Additional loot labels for selected item definitions, by item ID. */
+  itemLabels?: Readonly<Record<string, readonly string[]>>;
   weapons: WeaponTable<WeaponSpec>;
   kits: Record<Kit, KitSpec>;
   traps: TrapContent;
@@ -446,9 +448,9 @@ export interface GroundItem<I extends ItemKey = ItemId> extends ItemIdentity<I> 
 // ---------------------------------------------------------------------------
 
 export interface Obstacle extends Box {
-  /** Static use point on a face of this body. A marker without a table is inert. */
+  /** Static use point on a face of this body. The saved table key selects a trunk preset. A marker without one is inert. */
   interaction?: { kind: 'trunk'; side: 'E' | 'S' | 'W' | 'N';
-    table?: 'general' | 'starter' | 'common'; labels?: readonly string[] } | undefined;
+    table?: keyof typeof import('./map/trunk.ts').TRUNK_LOOT; labels?: readonly string[] } | undefined;
   id: ObstacleId;
   kind: ObstacleKind;
   /** Radius, for the circular obstacle form the collision code still supports. */
@@ -764,9 +766,10 @@ export interface Sensor extends Vec2 {
 export type ContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
 /**
  * A builder-placed loot container (F-24, #1468). A contestant opens it once, instantly, and it stays, shown open.
- * Its contents are rolled when it opens, from its named tier table at its position and the union of its labels (F-25).
+ * Its contents are rolled when it opens, from its tier schedule at its position and the union of its labels (F-25).
  */
 interface ContainerSite extends Vec2 {
+  schedule: import('./simulation/loot-tables.ts').LootScheduleName;
   id: ContainerId;
   labels: readonly string[];
   /** Quarter turns clockwise its body starts at (#1798); absent is 0. Its footprint turns with it (`map/kernel/contract.ts`). */
@@ -776,8 +779,8 @@ interface ContainerSite extends Vec2 {
 }
 
 export type Container = ContainerSite & (
-  | { kind: ContainerKind; table: import('./simulation/loot-tables.ts').LootTableName }
-  | { kind: 'trunk'; normal: Vec2; table: import('./simulation/loot-tables.ts').LootTableName | 'common' }
+  | { kind: ContainerKind }
+  | { kind: 'trunk'; normal: Vec2 }
 );
 
 export interface Trap extends Vec2 {

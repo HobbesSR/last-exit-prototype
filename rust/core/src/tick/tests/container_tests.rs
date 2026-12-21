@@ -39,13 +39,16 @@ fn add_trunk(scenario: &mut Scenario, at: Point, common: bool) {
             kind: ContainerKind::Trunk {
                 at,
                 normal: [-1., 0.],
-                common,
             },
             opened: false,
             roll: ContainerRoll {
                 key: "sedan".into(),
-                weights: WEAPONS,
-                labels: vec!["weapon".into()],
+                weights: if common {
+                    [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+                } else {
+                    WEAPONS
+                },
+                labels: vec![if common { "common" } else { "weapon" }.into()],
             },
         },
     );
