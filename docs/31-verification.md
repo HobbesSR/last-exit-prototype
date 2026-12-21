@@ -173,7 +173,11 @@ union of the sets' browser members ([Test sets](#test-sets)).
 fixtures place actors by assigning positions on the server's game, which the engine takes as a teleport between
 ticks; checks that need fixed geometry stand on hand-built scene maps, served for their own seeds, because the
 engine pins a map when its match is built. `tests/default-room.browser.mjs` is the default room's core client
-flow (lobby, start, walking, dropping an item); the `physics-*` scripts cover the physics client's other features. `tests/hearing.browser.mjs` runs a `content-8` room and draws an arranged heard-gunfire cue (#684). `tests/transit.browser.mjs` runs a `content-10` room, places the player's gladiator at a station and transits by clicking a minimap ring (#692).
+flow (lobby, start, walking, dropping an item); the `physics-*` scripts cover the physics client's other features.
+`tests/hearing.browser.mjs` checks that two gunfire cues reach the player's frame and expire in a
+`content-8` room (#684). `tests/transit.browser.mjs` uses the browser helper's default content. It
+places a gladiator at a station, clicks a non-default minimap destination and checks arrival and
+cooldown (#692). See [31.1](31.1-test-catalogue.md#integration-checks-per-set) for manual screenshot review.
 
 `npm run test:times` times every unit test file alone, slowest first, and marks files over
 budget (15 s fast tier, 60 s slow tier) with their slowest tests; `-- --strict` exits 1 on
