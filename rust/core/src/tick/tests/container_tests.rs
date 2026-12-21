@@ -352,6 +352,21 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
     scenario
 }
 
+fn bot_attempted_trunk(tick: &CompletedTick) -> bool {
+    let mut inputs = tick.inbound.iter().filter_map(|row| match row {
+        Inbound::Command(Command {
+            actor: A,
+            source: CommandSource::Bot,
+            input,
+            ..
+        }) => Some(input),
+        _ => None,
+    });
+    let input = inputs.next().expect("missing bot command for A");
+    assert!(inputs.next().is_none(), "multiple bot commands for A");
+    input.interact && input.target == Some(Target::Container(CASE))
+}
+
 #[test]
 fn a_bot_does_not_attempt_a_trunk_with_a_visible_blocked_spill() {
     let mut scenario = bot_scenario(&[]);
@@ -360,7 +375,14 @@ fn a_bot_does_not_attempt_a_trunk_with_a_visible_blocked_spill() {
     let mut game = scenario.start(50, 200);
     let rules = Combat::default();
     for _ in 0..100 {
+        let spill = game.memory[&A].containers[&CASE].kind.spill().unwrap();
+        assert!(
+            game.bodies
+                .overlaps_solid_prop(placement::LOOT_RADIUS, spill)
+        );
+        assert!(bots::sees_only_solid_prop(&game, &rules, A));
         let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(!bot_attempted_trunk(&tick));
         assert!(opened(&tick).is_empty());
         assert!(!rejected(&tick, A, Some(Target::Container(CASE))));
     }
@@ -377,6 +399,7 @@ fn a_bot_discovers_and_opens_a_static_trunk_without_a_case_body() {
     for _ in 0..100 {
         let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
         if opened(&tick) == vec![(A, CASE)] {
+            assert!(bot_attempted_trunk(&tick));
             return;
         }
     }

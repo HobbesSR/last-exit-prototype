@@ -456,6 +456,29 @@ fn lead(ctx: &Context<'_>, id: ActorId, pos: Point, state: &mut Option<Lead>) ->
     Some(lead.at)
 }
 
+#[cfg(test)]
+pub(super) fn sees_only_solid_prop(game: &Match, rules: &Combat, actor: ActorId) -> bool {
+    let bodies = game.bodies.before_solve();
+    let [prop] = bodies.solid_props else {
+        panic!("expected exactly one solid prop");
+    };
+    let planner = &game.bots;
+    let ctx = Context {
+        view: game.view(game.tick),
+        bodies: &bodies,
+        actor_bodies: &game.bodies,
+        memory: &game.memory,
+        cues: &game.cues,
+        settings: &planner.settings,
+        lexical: &planner.lexical,
+        rules,
+        covers: planner.map.covers.as_deref(),
+        navigation: planner.map.navigation.as_ref(),
+        entry_x: planner.map.entry_x,
+    };
+    ctx.visible_point(ctx.point(actor).unwrap(), dynamic::origin(prop))
+}
+
 pub(super) fn collect(
     game: &mut Match,
     rules: &Combat,
