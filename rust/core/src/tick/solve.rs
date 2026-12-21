@@ -740,9 +740,9 @@ impl Bodies {
         Some(pose_of(self.engine.pose(slot)))
     }
 
-    pub(super) fn position(&mut self, id: BodyId) -> Option<Point> {
+    pub(super) fn position(&self, id: BodyId) -> Option<Point> {
         let slot = self.slot(id)?;
-        let pose = self.engine.pose(slot);
+        let pose = self.engine.pose_words(slot);
         Some([pose[0], pose[1]])
     }
 

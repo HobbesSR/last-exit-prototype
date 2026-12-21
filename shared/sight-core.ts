@@ -14,10 +14,9 @@ import type { CollisionMap, GameMap, Gate, GateId, ItemId, Obstacle, PlayableAre
 // - **Per call:** origin and radius go in and the points come back in a buffer the core owns. A map's
 //   open-gate mask is written into the gate set first, from its gate records, unless a game owns the
 //   gate set (below).
-// - **A game's doors are the core's (#1214 stage 6a).** `ownGates` hands a game's gate set its door state
-//   once, when `createGame` prepares the map: from then on the gate set's open and lock masks are the doors'
-//   state, written only by the core's rules and by `writeGate`, and the gate records are their mirror
-//   (`shared/simulation/doors.ts`). Nothing writes the masks per call. A map no game owns, such as a
+// - **A game's sight masks.** `ownGates` seeds the open and lock masks once when `createGame` prepares the map.
+//   `setDoor` keeps the masks and setup records together (`shared/simulation/doors.ts`). A running match
+//   tracks its own gate state. A map no game owns, such as a
 //   client's remembered gates or a tool's, is written per call as before.
 // - **Collision (#1233)** is the same binding's: `canOccupy`, `lineClear` and `reachClear` in the core
 //   (`rust/core/src/collision.rs`), from a collision map per obstacle list beside the sight index and
@@ -90,8 +89,8 @@ export interface CoreSight extends SightCaster {
   queryHandles(map: CollisionMap): { core: CoreExports; index: Handle; gates: Handle };
   /**
    * Hand the map's gate set its doors' state, read once from the gate records: open, and the lock (absent,
-   * locked or unlocked). From then on the core's rules and `writeGate` write it, and no call writes the masks
-   * from the records. `createGame` calls it once the map's gate list is pinned (#1214 stage 6a).
+   * locked or unlocked). Queries reuse these masks until `writeGate` updates them.
+   * `createGame` calls it once the map's gate list is pinned.
    */
   ownGates(map: CollisionMap): void;
   /** A between-tick write of one owned gate's state into the core: `locked` is 0 absent, 1 locked, 2 unlocked. */
@@ -317,7 +316,7 @@ export function coreSight(core: CoreExports): CoreSight {
     lineClear(map, a, b, ignoreGateId = null) {
       count('calls.lineClear');
       const index = indexFor(map), gates = openGates(map, ignoreGateId), set = gateSetFor(map);
-      // An owned set's ignored gate is held open for the query and restored, as phase 6's rule does in the core.
+      // Hold the ignored gate open for this query only. Later queries reuse the owned mask.
       const held = set.owned && ignoreGateId !== null ? map.gates.findIndex(g => g.id === ignoreGateId) : -1;
       const was = held >= 0 ? maskOf(set.open, map.gates.length)[held]! : 0;
       if (held >= 0) maskOf(set.open, map.gates.length)[held] = 1;

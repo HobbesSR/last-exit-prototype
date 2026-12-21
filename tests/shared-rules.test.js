@@ -86,7 +86,7 @@ test('the nearest gate takes the interaction even when it cannot be used', async
 
 // The door state has two owners. The game's sight and its gate records (`doors.ts`) are the arrangement a match starts
 // from, and `setDoor` writes both; a started match keeps its own, which `stateOf` and the frame read (27.2 "Test API").
-test('the core keeps the doors\' state, and the gate records mirror it (#1214 stage 6a)', async () => {
+test('setDoor keeps the setup records and sight masks in sync', async () => {
   const unflagged = gate('old', 3040, y, { kind: 'gate' });
   delete unflagged.locked;
   await dispose(await arena({ gates: [unflagged, gate('free', 3100, y)] }), ({ s }) => {
@@ -95,9 +95,9 @@ test('the core keeps the doors\' state, and the gate records mirror it (#1214 st
     const core = () => gates.map((_, i) => sight.readGate(s.map, i));
     const mirror = () => gates.map(g => ({ open: g.open, locked: g.locked == null ? 0 : g.locked ? 1 : 2 }));
     assert.deepEqual(core(), mirror(), 'the core takes the records\' state when the game is made');
-    assert.throws(() => { gates[1].open = true; }, TypeError, 'nothing but the change lists writes the mirror');
+    assert.throws(() => { gates[1].open = true; }, TypeError, 'direct writes cannot bypass setDoor');
     setDoor(s, 1, { open: true, locked: true });
-    assert.deepEqual(core(), mirror(), 'a between-tick command reaches both');
+    assert.deepEqual(core(), mirror(), 'setDoor updates both');
     assert.deepEqual([gates[1].open, gates[1].locked], [true, true]);
     setDoor(s, 1, { open: false, locked: undefined });
     assert.deepEqual(core(), mirror(), 'an undefined field leaves that field on both sides');

@@ -213,6 +213,20 @@ impl ClaimStage<'_> {
     }
 }
 
+/// Settlement inputs selected once, before any damage or inventory changes.
+#[derive(Clone, Copy, Default)]
+pub struct MergeRules<'a> {
+    bleeding: Option<Bleeding>,
+    projector_catalogue: Option<&'a ItemCatalogue>,
+}
+
+/// Read-only access to the current physics world at an apply boundary.
+pub struct ApplyStage<'a> {
+    pub tick: Tick,
+    pub seed: u64,
+    bodies: &'a Bodies,
+}
+
 /// One rule set, called at fixed points by the runner. A mechanic contributes through
 /// these functions with its typed plans. The runner owns the state and physics writes
 /// that establish the stage boundaries.
@@ -235,24 +249,18 @@ pub trait Mechanics {
         intents: &[Self::Intent],
     ) -> Effects<Self::Claim, Self::Placement>;
 
-    /// How contestants bleed, for content that has bleed (17.8 LR9, LR10).
-    fn bleeding(&self) -> Option<Bleeding> {
-        None
+    fn before_merge(&self, _state: &mut State, _tick: Tick) -> MergeRules<'_> {
+        MergeRules::default()
     }
 
-    /// The battery catalogue when the shield projector experiment is enabled.
-    fn projector_catalogue(&self) -> Option<&ItemCatalogue> {
-        None
-    }
-
-    /// How blood flies and how long a decal lasts, for content that has bleed.
-    fn blood_rules(&self) -> Option<BloodRules> {
-        None
-    }
-
-    /// How death blood bursts around an eliminated actor, when enabled (#1621).
-    fn death_blood_rules(&self) -> Option<DeathBloodRules> {
-        None
+    /// Bodies still have their solved poses, including actors about to be eliminated.
+    fn after_merge(
+        &self,
+        _state: &mut State,
+        _stage: ApplyStage<'_>,
+        _deaths: &[Elimination],
+        _bled: Vec<(ActorId, f64)>,
+    ) {
     }
 
     fn eliminations(
@@ -280,6 +288,16 @@ pub trait Mechanics {
         placement: Placement<Self::Placement>,
         commit: &mut Commit,
     ) -> BTreeMap<SpawnKey, Spawn>;
+
+    /// Settle existing flights against committed geometry, including newly closed doors.
+    fn after_sync(&self, state: &mut State, stage: ApplyStage<'_>) -> Vec<BloodId> {
+        blood::land(&mut state.blood, stage.tick, |from, to, radius| {
+            stage.bodies.contact(false, false, from, to, radius)
+        })
+    }
+
+    /// After terminal stranding, before history capture.
+    fn finish_apply(&self, _state: &mut State, _tick: Tick, _rules: MergeRules<'_>) {}
 }
 
 pub struct Placement<P> {
@@ -1155,61 +1173,18 @@ impl Match {
             }
         }
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
-        let projector_catalogue = mechanics.projector_catalogue();
-        let (deaths, bled) = apply::merge(
+        let rules = mechanics.before_merge(&mut self.state, tick);
+        let (deaths, bled) = apply::merge(&mut self.state, self.seed, tick, rules, &mut effects);
+        mechanics.after_merge(
             &mut self.state,
-            self.seed,
-            tick,
-            mechanics.bleeding(),
-            projector_catalogue,
-            &mut effects,
+            ApplyStage {
+                tick,
+                seed: self.seed,
+                bodies: &self.bodies,
+            },
+            &deaths,
+            bled,
         );
-        // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
-        blood::expire(&mut self.state.blood, tick);
-        if let Some(rules) = mechanics.blood_rules() {
-            let stood: Vec<_> = bled
-                .into_iter()
-                .filter_map(|(actor, fullness)| {
-                    Some(blood::Bleeder {
-                        actor,
-                        at: self.bodies.position(BodyId::Actor(actor))?,
-                        aim: self.state.actors[&actor].aim,
-                        fullness,
-                    })
-                })
-                .collect();
-            // Walls, closed doors and the map's edge stop a drop, never props or actors.
-            let bodies = &self.bodies;
-            let drops: Vec<_> = stood
-                .into_iter()
-                .map(|bleeder| {
-                    blood::throw(self.seed, tick, bleeder, rules, |from, to, radius| {
-                        bodies.contact(false, false, from, to, radius)
-                    })
-                })
-                .collect();
-            blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
-        }
-        // Death blood bursts from where each eliminated actor stood, before sync removes its body (#1621).
-        if let Some(rules) = mechanics.death_blood_rules() {
-            let stood: Vec<_> = deaths
-                .iter()
-                .filter_map(|death| {
-                    Some((
-                        death.actor,
-                        self.bodies.position(BodyId::Actor(death.actor))?,
-                    ))
-                })
-                .collect();
-            let bodies = &self.bodies;
-            for (actor, at) in stood {
-                let drops =
-                    blood::throw_burst(self.seed, tick, actor, at, rules, |from, to, radius| {
-                        bodies.contact(false, false, from, to, radius)
-                    });
-                blood::add(&mut self.state.blood, &mut self.state.blood_thrown, drops);
-            }
-        }
         let mut commit = Commit {
             lifecycle: effects.lifecycle,
             ..Commit::default()
@@ -1314,11 +1289,14 @@ impl Match {
             &deaths,
             &mut facts,
         );
-        // Blood landing now settles against the committed geometry, a door shut this tick included (`blood.rs`).
-        let bodies = &self.bodies;
-        let lost = blood::land(&mut self.state.blood, tick, |from, to, radius| {
-            bodies.contact(false, false, from, to, radius)
-        });
+        let lost = mechanics.after_sync(
+            &mut self.state,
+            ApplyStage {
+                tick,
+                seed: self.seed,
+                bodies: &self.bodies,
+            },
+        );
         let removed = &synced.removed;
         for &body in removed {
             if let BodyId::Actor(actor) = body {
@@ -1377,11 +1355,7 @@ impl Match {
             self.queued.clear();
             facts.push(Fact::Finished);
         }
-        if projector_catalogue.is_some() {
-            for (&id, actor) in &mut self.state.actors {
-                projector::sync(actor, id.kind, tick);
-            }
-        }
+        mechanics.finish_apply(&mut self.state, tick, rules);
         facts.extend(effects.facts);
         facts.extend(commit.facts);
         let frame = self.capture(solved, &admitted, &facts);

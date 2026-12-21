@@ -6,8 +6,8 @@
 //! - **A sight index:** the edges of every obstacle that blocks sight, and the cells they are listed in;
 //!   and each see-through obstacle's edges, which stop hands (`reachClear`, `collision.rs`), by its cells.
 //! - **A gate set:** each gate's edges and box, its cells, and masks of which gates are open and locked.
-//!   A game's gate set holds its doors' state: the core's rules write the masks, and JavaScript mirrors them
-//!   (#1214 stage 6a). For a map no game owns, the adapter rewrites the open mask before each call.
+//!   The adapter seeds a game's masks from its setup records. `setDoor` updates both together. A running
+//!   match keeps its own gate state. For a map no game owns, the adapter rewrites the open mask before each call.
 //!   Collision (`collision.rs`) reads the same set.
 //!
 //! It equalled the TypeScript's bit for bit, and `tests/sight-core.test.js` now pins its polygons by
@@ -239,11 +239,10 @@ pub struct GateSet {
     pub(crate) boxes: Vec<[f64; 4]>,
     pub(crate) grid: Grid,
     pub(crate) visited: Visited,
-    /// Nonzero where the gate is open. A game's doors' state since #1214 stage 6a, written by the core's rules
-    /// (the tick's interactions and body sync's refused close) and between ticks by `setDoor`; for a map no game
-    /// owns, the adapter writes it before each call.
+    /// Nonzero where the gate is open. Game queries reuse the setup mask updated by `setDoor`.
+    /// For a map no game owns, the adapter writes it before each call.
     pub open: Vec<u8>,
-    /// Each gate's lock: 0 absent, 1 locked, 2 unlocked. A game's doors' state, as the open mask is.
+    /// Setup lock state per gate: 0 absent, 1 locked, 2 unlocked.
     pub locked: Vec<u8>,
 }
 

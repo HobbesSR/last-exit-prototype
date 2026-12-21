@@ -8,9 +8,9 @@ use super::state::{
     GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
     Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
-use super::vitals::{Bleeding, Context, Damage, DamageKind, Settlement};
+use super::vitals::{Context, Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
-use super::{GateId, ItemCatalogue, StationId, Target};
+use super::{GateId, StationId, Target};
 
 const KILL_CREDIT_CONTEST: u64 = 0x6b69_6c6c_0000_0000;
 const AGGRESSION_CONTEST: u64 = 0x6167_6772_0000_0000;
@@ -459,16 +459,13 @@ pub(super) fn merge<C, P>(
     state: &mut State,
     seed: u64,
     tick: Tick,
-    bleeding: Option<Bleeding>,
-    projector_catalogue: Option<&ItemCatalogue>,
+    rules: super::MergeRules<'_>,
     effects: &mut Effects<C, P>,
 ) -> (Vec<Elimination>, Vec<(ActorId, f64)>) {
-    if projector_catalogue.is_some() {
-        for (&id, actor) in &mut state.actors {
-            super::projector::sync(actor, id.kind, tick);
-            super::projector::advance(actor, tick);
-        }
-    }
+    let super::MergeRules {
+        bleeding,
+        projector_catalogue,
+    } = rules;
     let mut incoming = BTreeMap::<ActorId, Incoming>::new();
     for (target, effect) in effects.vitals.drain(..) {
         if !state.active(target) {
@@ -590,6 +587,8 @@ pub(super) fn merge<C, P>(
             current.remove(&kind);
         }
     }
+    // Expire old decals even when this rule set throws no new blood.
+    super::blood::expire(&mut state.blood, tick);
     (eliminated, bled)
 }
 
