@@ -1,5 +1,4 @@
-//! The unwired intake → solve → resolve → apply runner (27.2).
-//! The WASM adapter still calls the seven-phase tick.
+//! The live four-stage tick runner: intake → solve → resolve → apply (27.2).
 
 mod admission;
 mod apply;
