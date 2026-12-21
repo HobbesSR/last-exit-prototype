@@ -294,6 +294,11 @@ Neither kind nor local geometry can be recovered reliably from those fields alon
 | Saved generation and editing | Advance `CHAIN_WIRE_VERSION`, the region result format, authored reference and delegation snapshot versions together because each can embed changed parts. Refuse old saves with the found and supported versions and rebuild guidance. Version any other lab save embedding those parts at its own boundary. Keep independent macro, library and algorithm versions tied to changes in their own contracts ([53](53-map-artifacts-and-tools.md)). |
 | Core setup and rules | Bump the core adapter when its encoded layout changes, including when supplying the trunk spill displacement. A rename or transform resolved before packing needs no adapter bump by itself. Keep rules and match content versions for equivalent play. Changes to reach, collisions, RNG, ordering or outcomes require a separate gameplay decision and rules review before adoption. |
 
+Validate kinds on every persisted or live map before setup, including test fixtures and tool exports.
+Reject undeclared kinds at that boundary. Reserve the `SOLID_TYPE` fallback in `shared/obstacle-types.ts`
+for isolated in-memory probes such as a test's ad hoc `wall`. Helpers exercising map validation must
+use declared kinds except when testing refusal.
+
 Migrate checked-in authored sources by producer intent and regenerate derived test arenas, snapshots
 and pins in the adopting change. Check round trips, explicit refusals and setup equivalence. Apply
 [31.3](31.3-content-batches-and-recaptures.md) to the changed sweep output in a **post-freeze** map
