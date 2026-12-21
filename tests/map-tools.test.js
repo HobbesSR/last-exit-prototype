@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
@@ -14,6 +12,7 @@ import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
+import { run } from './helpers/map-tool.js';
 import { listen } from './helpers/listen.js';
 
 /**
@@ -141,86 +140,6 @@ test('region_build builds a type over consecutive seeds, a brief, or a map regio
   assert.throws(() => regionBuild({ map: { seed: 'mcp', params: SMALL }, region: 'nowhere' }), /no region nowhere/);
   assert.throws(() => regionBuild({ type: 'cover', count: 101 }), /count must be a whole number from 1 to 100/);
   assert.throws(() => regionBuild({ type: 'cover', parameters: { tier: [1] } }), /parameters.tier must be a string, number or boolean/);
-});
-
-function run(file, args = [], input) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [file, ...args], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0' } });
-    let out = '', err = '';
-    child.stdout.on('data', d => { out += d; });
-    child.stderr.on('data', d => { err += d; });
-    child.on('error', reject);
-    child.on('close', code => resolve({ code, out, err }));
-    child.stdin.end(input);
-  });
-}
-
-test('edge clearance rejects missing values before measuring maps', async () => {
-  for (const args of [['--maps'], ['--seeds', '--replace']]) {
-    const result = await run('map/tools/edge-clearance.mts', ['--widths', '12', ...args]);
-    assert.equal(result.code, 1);
-    assert.match(result.err, new RegExp(`${args[0]} requires a value`));
-    assert.doesNotMatch(result.err, /generated in|: measured/);
-    assert.equal(result.out, '');
-  }
-});
-
-test('sweep rejects empty or invalid saved workloads before checking, caching or replaying', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'sweep-input-'));
-  try {
-    const file = path.join(dir, 'baseline.json'), cache = path.join(dir, 'cache');
-    for (const [args, cases, reason] of [
-      [['--check', file], [], /provenance\.cases must be a non-empty array/],
-      [['--capture-briefs', file, '--cache', cache], [{ count: 0 }], /cases\[0\]\.count must be a positive integer/],
-      [['--check', file, '--type', 'plant', '--cache', cache], [{ count: 1 }, { count: 1.5 }], /cases\[1\]\.count must be a positive integer/],
-    ]) {
-      writeFileSync(file, JSON.stringify({ provenance: { cases }, entries: {} }));
-      const result = await run('map/tools/cli.mts', ['sweep', ...args]);
-      assert.equal(result.code, 1);
-      assert.match(result.err, reason);
-      assert.equal(result.out, '');
-      assert.equal(existsSync(cache), false);
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test('the CLI generates, saves, reloads and validates a chain map', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'map-tools-'));
-  try {
-    const json = path.join(dir, 'map.json'), bson = path.join(dir, 'layout.bson'), library = path.join(dir, 'library.json');
-    const flags = ['--mode', 'playground', '--zone-width', '2', '--zone-height', '1'];
-    assert.match((await run('map/tools/cli.mts', ['help'])).out, /generate --seed SEED/);
-    const png = path.join(dir, 'map.png'), svg = path.join(dir, 'map.svg');
-    // Flags take `--name value` or `--name=value`.
-    const pictured = await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--out', json, `--png=${png}`, `--svg=${svg}`]);
-    assert.equal(pictured.code, 0, pictured.err);
-    assert.equal(JSON.parse(readFileSync(json, 'utf8')).wire, 8);
-    // Pictures go beside the map, and are the generated map's (#1673).
-    const drawn = picture(generate('cli', SMALL).results);
-    assert.deepEqual(new Uint8Array(readFileSync(png)), picturePng(drawn));
-    assert.equal(readFileSync(svg, 'utf8'), pictureSvg(drawn));
-    assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--layout-only', 'true', '--out', bson])).code, 0);
-    for (const file of [json, bson]) {
-      const checked = await run('map/tools/cli.mts', ['validate', file]);
-      assert.equal(checked.code, 0, checked.err);
-      assert.equal(JSON.parse(checked.out).valid, true);
-    }
-    // A library validates as one, and a map read with another library is refused by name.
-    assert.equal((await run('map/tools/cli.mts', ['library', '--out', library])).code, 0);
-    assert.equal(JSON.parse((await run('map/tools/cli.mts', ['validate', library])).out).valid, true);
-    assert.equal(JSON.parse((await run('map/tools/cli.mts', ['library', '--zone-width', '36', '--zone-height', '18'])).out).name, 'diamond-36x18');
-    const other = JSON.parse(readFileSync(library, 'utf8'));
-    other.tiles = other.tiles.slice().reverse();
-    writeFileSync(library, JSON.stringify(other));
-    const refused = await run('map/tools/cli.mts', ['validate', json, '--library', library]);
-    assert.equal(refused.code, 1);
-    assert.match(refused.err, /made with a different library/);
-    assert.equal((await run('map/tools/cli.mts', ['nope'])).code, 1);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test('the MCP generates a map, validates it, and bounds what it runs', async () => {
