@@ -6,7 +6,7 @@
 //
 // The run steers toward real objectives rather than holding keys blindly: bots compete for the same
 // loot, so a fixed key sequence records a contestant who never finds a blaster and shoots nothing.
-//   node tests/demo.mjs [--seed=4217] [--out=media]
+//   node tests/demo.mjs [--seed=4217] [--out=test-results/demo]
 import { chromium } from '@playwright/test';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -21,7 +21,7 @@ import { cliArgs } from './helpers/args.js';
 const run = promisify(execFile);
 const args = cliArgs();
 const seed = Number(args.get('seed') ?? 4217);
-const outDir = path.resolve(args.get('out') ?? 'media');
+const outDir = path.resolve(args.get('out') ?? 'test-results/demo');
 const frameDir = path.resolve('test-results/demo-frames');
 const WIDTH = 1280, HEIGHT = 720, HUD_TOP = 72;
 
@@ -183,7 +183,7 @@ const mp4 = path.join(outDir, 'last-exit-demo.mp4');
 const gif = path.join(outDir, 'last-exit-demo.gif');
 const palette = path.join(frameDir, 'palette.png');
 await run('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-i', list, '-vf', 'fps=30,scale=1280:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', mp4]);
-// The GIF is the README's, so it takes the closing stretch only and stays small enough to embed.
+// Limit the GIF to the last 20 seconds of the scripted run.
 const seconds = (frames.at(-1).at - frames[0].at) / 1000;
 const gifFrom = Math.max(0, seconds - 20).toFixed(2);
 await run('ffmpeg', ['-y', '-f', 'concat', '-safe', '0', '-ss', gifFrom, '-i', list, '-vf', 'fps=12,scale=600:-2:flags=lanczos,palettegen=max_colors=128', palette]);

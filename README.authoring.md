@@ -22,7 +22,7 @@ After [setup](README.md#host-and-play), run `npm run dev`. Open `/dev/micro` on 
 
 *Try moving the crate one cell closer to the path. Walk both approaches again before deciding which layout to keep.*
 
-**Can’t find an object?** Pick **All sizes**. If its first example fails to build, the picker shows **Footprint unavailable**. You can still select it and edit the parameters. [Region Editor manual](docs/20.5.1-region-editor-manual.md)
+**Can’t find an object?** Open **Browse all…** and pick **All sizes**. If its first example fails to build, the picker shows **Footprint unavailable**. You can still select it and edit the parameters. [Region Editor manual](docs/20.5.1-region-editor-manual.md)
 
 ### Make the layout repeatable
 
