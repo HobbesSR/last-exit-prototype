@@ -1100,6 +1100,11 @@ try {
   // 5. State and privacy survival across palette restyling during partial roof fade and gate memory:
   const restyleState = await page.evaluate(async ({ fixedNow }) => {
     const f = window.witness, s = f.scene;
+    const priorBodies = f.state.bodies;
+    f.state.bodies = [...priorBodies, {
+      id: 'restyle-case', kind: 'prop', x: 950, y: 560, angle: 0, generation: 1,
+      shape: { kind: 'box', hx: 22, hy: 13 }, owner: { kind: 'container', variant: 'gun-case', opened: false },
+    }];
     // Observe `door-closed` in fogged mode so `gateMemory` records it, then step near the door to put `shop-room` roof mid-fade.
     await f.settle({
       palette: 'prototype',
@@ -1114,13 +1119,18 @@ try {
     s.roofs.get('shop-room').alpha = 0.45;
     const actorBefore = s.actors.get('self').container;
     const rememberedBefore = s.gateMemory.size;
-    const keysBefore = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
+    const textureCounts = () => ({
+      gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size,
+      pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size, case: s.caseImages.keys.size,
+    });
+    const keysBefore = textureCounts();
     s.setPalette('neonAftermath');
     const alphaAfterRestyle = s.roofs.get('shop-room').alpha;
     const overheadAlphaAfterRestyle = s.tileCache.groups.get('roof:shop-room').alpha;
-    const keysAfterReset = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
+    const keysAfterReset = textureCounts();
     f.step(16, fixedNow);
-    const keysAfterFrame = { gate: s.gateImages.keys.size, trap: s.trapImages.keys.size, sensor: s.sensorImages.keys.size, pickup: s.pickupImages.keys.size, prop: s.propImages.keys.size };
+    const keysAfterFrame = textureCounts();
+    f.state.bodies = priorBodies;
     return {
       alphaAfterRestyle,
       overheadAlphaAfterRestyle,
@@ -1139,7 +1149,9 @@ try {
   assert.equal(restyleState.sameActorContainer, true, 'palette restyle retains actor containers');
   assert.ok(restyleState.rememberedBefore > 0 && restyleState.rememberedAfter === restyleState.rememberedBefore, 'palette restyle retains gate memory');
   assert.equal(restyleState.occludedStillHidden, true, 'palette restyle never exposes a withheld actor');
-  assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0, pickup: 0, prop: 0 }, 'palette restyle drops cached PointImages textures');
+  assert.ok(restyleState.keysBefore.case > 0, 'the visible case has a cached texture before restyle');
+  assert.deepEqual(restyleState.keysAfterReset, { gate: 0, trap: 0, sensor: 0, pickup: 0, prop: 0, case: 0 }, 'palette restyle drops cached PointImages textures');
+  assert.equal(restyleState.keysAfterFrame.case, restyleState.keysBefore.case, 'the next frame rebuilds the case textures');
   assert.ok(restyleState.keysAfterFrame.gate <= restyleState.keysBefore.gate, 'palette restyle does not accumulate gate texture variants');
   assert.ok(restyleState.keysAfterFrame.trap <= restyleState.keysBefore.trap, 'palette restyle does not accumulate trap texture variants');
   assert.ok(restyleState.keysAfterFrame.sensor <= restyleState.keysBefore.sensor, 'palette restyle does not accumulate sensor texture variants');
