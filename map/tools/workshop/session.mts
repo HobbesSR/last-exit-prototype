@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -222,6 +223,21 @@ export interface SessionStateFile {
   role?: 'contestant' | 'gladiator';
 }
 
+function validateSelection(state: SessionStateFile): void {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('expected a selection object');
+  for (const key of ['activeGallery', 'selectedCaseId'] as const) {
+    if (state[key] !== undefined && typeof state[key] !== 'string') throw new Error(`expected a string for ${key}`);
+  }
+  if (state.role !== undefined && state.role !== 'contestant' && state.role !== 'gladiator')
+    throw new Error('expected contestant or gladiator for role');
+  const camera = state.camera;
+  if (camera === undefined) return;
+  if (!camera || typeof camera !== 'object' || Array.isArray(camera)) throw new Error('expected a camera object');
+  for (const key of ['x', 'y', 'zoom', 'width', 'height'] as const) {
+    if (camera[key] !== undefined && !Number.isFinite(camera[key])) throw new Error(`expected a finite number for camera.${key}`);
+  }
+}
+
 export interface BuildSingleRequest {
   caseId?: string;
   gallery?: string;
@@ -278,7 +294,8 @@ export class WorkshopSession {
   readonly exportsDir: string;
   readonly worker: WarmBuilderWorker;
   readonly productionRenderer: WarmProductionRenderer;
-  private state: SessionStateFile = {};
+  private readonly stateFile: string;
+  private state: SessionStateFile;
   private lastBuiltCache = new Map<string, {
     caseObj: WorkshopCase;
     built?: BuiltRegion;
@@ -299,32 +316,36 @@ export class WorkshopSession {
     fs.mkdirSync(this.pinsDir, { recursive: true });
     fs.mkdirSync(this.artifactsDir, { recursive: true });
     fs.mkdirSync(this.exportsDir, { recursive: true });
-    this.loadState();
+    this.stateFile = path.join(this.sessionDir, 'state.json');
+    this.state = this.loadState();
     this.worker = new WarmBuilderWorker({ rootDir: this.rootDir, ...(options.watchDirs ? { watchDirs: options.watchDirs } : {}) });
     this.productionRenderer = new WarmProductionRenderer();
   }
 
-  private stateFile(): string {
-    return path.join(this.sessionDir, 'state.json');
-  }
-
-  private loadState(): void {
+  private loadState(): SessionStateFile {
     try {
-      if (fs.existsSync(this.stateFile())) {
-        this.state = JSON.parse(fs.readFileSync(this.stateFile(), 'utf8')) as SessionStateFile;
-      }
-    } catch {
-      this.state = {};
+      const state = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')) as SessionStateFile;
+      validateSelection(state);
+      return state;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(`Cannot load Workshop selection ${this.stateFile}: ${reason}. Repair the file or move it aside to reset the selection.`, { cause: error });
     }
   }
 
-  private saveState(): void {
-    fs.writeFileSync(this.stateFile(), JSON.stringify(this.state, null, 2) + '\n');
-  }
-
   setSelection(update: Partial<SessionStateFile>): SessionStateFile {
-    this.state = { ...this.state, ...update };
-    this.saveState();
+    // A long-lived MCP session can share this file with a separate CLI invocation.
+    const next = { ...this.loadState(), ...update };
+    validateSelection(next);
+    const temporary = `${this.stateFile}.${randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(temporary, JSON.stringify(next, null, 2) + '\n', { flag: 'wx' });
+      fs.renameSync(temporary, this.stateFile);
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
+    this.state = next;
     return this.state;
   }
 

@@ -34,6 +34,41 @@ function runMcp(scriptPath, requests) {
   });
 }
 
+test('Workshop restarts preserve selections and refuse unreadable state or failed replacements', async (t) => {
+  const rootDir = await mkdtemp(path.join(os.tmpdir(), 'workshop-state-'));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
+  const open = () => new WorkshopSession({ rootDir });
+  const first = open();
+  const file = path.join(first.sessionDir, 'state.json');
+  assert.deepEqual(first.getSelection(), {});
+  const original = { activeGallery: 'lots', selectedCaseId: 'tiny', camera: { zoom: 1.25 }, role: 'contestant' };
+  first.setSelection(original);
+  await first.close();
+
+  const session = open();
+  t.after(() => session.close());
+  assert.deepEqual(session.getSelection(), original);
+  const bytes = fs.readFileSync(file);
+  t.mock.method(fs, 'readFileSync', () => {
+    throw Object.assign(new Error('read denied'), { code: 'EACCES' });
+  }, { times: 1 });
+  assert.throws(open, /state\.json.*read denied/);
+  t.mock.method(fs, 'renameSync', () => { throw new Error('replace denied'); }, { times: 1 });
+  assert.throws(() => session.setSelection({ activeGallery: 'other' }), /replace denied/);
+  assert.deepEqual(session.getSelection(), original);
+  assert.deepEqual(fs.readFileSync(file), bytes);
+  assert.deepEqual(fs.readdirSync(session.sessionDir).filter(name => name.endsWith('.tmp')), []);
+
+  for (const invalid of ['{', 'null', '[]', '{"camera":{"zoom":"bad"}}']) {
+    await writeFile(file, invalid);
+    assert.throws(open, /state\.json.*move it aside/);
+    assert.throws(() => session.setSelection({ selectedCaseId: 'new' }), /state\.json/);
+    assert.equal(fs.readFileSync(file, 'utf8'), invalid);
+  }
+  await writeFile(file, JSON.stringify({ ...original, activeGallery: 'from-cli' }));
+  assert.deepEqual(session.setSelection({ selectedCaseId: 'new' }), { ...original, activeGallery: 'from-cli', selectedCaseId: 'new' });
+});
+
 test('workshop discovery, filtering, coverage, and representative gallery', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'workshop-discover-'));
   const session = new WorkshopSession({ sessionId: 'discover-test', rootDir: tmp });
