@@ -1,65 +1,127 @@
-# Content Authoring and Developer Labs Guide
+# Create content for Last Exit
 
-Up: [README.md](README.md). This quick-start guide is for content authors building tile and set-piece libraries, region strategies, placeable assemblies, or content presets with Last Exit's procedural generation tools.
+[Host a playtest](README.md#host-and-play) · [Regions](#build-a-region) · [Gladiator kits](#design-a-gladiator-kit) · [Loot](#design-loot) · [Lab catalog](#browser-labs-catalog) · [Command line](#command-line-and-mcp-tools)
 
-## Starting the Developer Portal
+A runner needs three seconds at a charger. Where could they take cover? What could a gladiator do to flush them out? What would make a runner risk a detour for supplies?
 
-Install the prerequisites in the [host quick start](README.md#quick-start-host-and-client), then start the dev server from the repository root.
+You can try a layout in the browser and save it as a design. To make it appear in generated matches, work on the region builder. Kits and loot use match content and simulation code. You can [playtest your work locally](README.md#start-a-game) while [outside contributions are closed](README.md#contributing-and-direction).
 
-```powershell
-npm run dev
-```
+## Build a region
 
-Open `/dev` on the URL printed by the server. The labs share a navigation bar.
+### Give the runner cover
 
-## Browser Labs Catalog
+After [setup](README.md#host-and-play), run `npm run dev`. Open `/dev/micro` on the printed server address. This exercise uses a desktop browser.
 
-Owned by [docs/53.1-map-lab-and-tools.md](docs/53.1-map-lab-and-tools.md) and [docs/20.5-tools-and-next-boundaries.md](docs/20.5-tools-and-next-boundaries.md); shared tool architecture is in [docs/22.8-development-tools.md](docs/22.8-development-tools.md).
+1. Choose **Charging** under **Region type**. Use **Rectangle**, **24 × 18** cells, seed **4217** and loot tier **2**. Choose **Edit in Region Editor**.
+2. Press `M` for **Walk mode**. Shift-click clear ground just inside the west entrance. Walk toward the charger with `WASD` or the arrow keys. Press `Esc` to edit again.
+3. In **Fill** mode, press `S` for **Placeable**. Choose **cover piece**, set **piece** to **crate**, and click an empty cell just above the route, a few cells west of the charger.
+4. Press `M` again. Try the approach as both **Contestant** and **Hunter** using **Walk as**. Can each reach the charger? Check **Region checks** for a blocked path between entrances.
+5. Leave Walk mode and choose **Save JSON**. Use **Import JSON** to reopen the file. The crate should still be in place.
 
-| Lab route | Purpose | Owning docs |
-| --- | --- | --- |
-| **`/dev/map` — Map Lab** | Whole-map generation-chain inspector and editor. **World** previews every pipeline stage (`Layout`, resolved classes, regions, portals, reachability proofs, zone tiers, loot heatmaps, region building drill-downs, and grid vs. bot-mesh routes) and launches matching seeds into a live room. **Placement** records and scrubs WFC placement traces and open-face refusals. **Chain Library** edits and validates version 3 tile designs, segment prescriptions, tile sets, and set pieces. | [53.1](docs/53.1-map-lab-and-tools.md), [51](docs/51-generation-chain.md), [52](docs/52-map-primitives-and-library.md) |
-| **`/dev/micro` — Region Builder Explorer** | Interactive workbench for individual micro region strategies (`depot`, `compound`, `block`, `hut`, `park`, `plant`, `ruins`, `shipyard`, `junkyard`, `refuse`, etc.) over example shapes or `#brief=` links exported from the Map Lab. Inspect building design graphs, space allocations, spans, roofs, and portal clearance routes, and walk the collision geometry as either role (`WASD`, `E` for doors). | [20.5](docs/20.5-tools-and-next-boundaries.md), [54](docs/54-region-types.md), [56](docs/56-buildings.md) |
-| **`/dev/micro/placeables` — Placeables** | Previews every registered placeable's examples, edits its parameters within their specs, and shows its demand, check errors or refusal. | [20.8](docs/20.8-placeables.md), [53.1.1](docs/53.1.1-map-lab.md) |
-| **`/dev/micro/decomposition` — Decomposition Inspector** | Visualizes polyomino region partitioning, neck cuts, candidate footprints, residual scoring, and bounded recursive allocation trees in **Flat** and **Tree** modes. | [19](docs/19-decomposition-design.md), [20.4](docs/20.4-hierarchical-generation.md), [20.5](docs/20.5-tools-and-next-boundaries.md) |
-| **`/dev/micro/generation` — Generation Trace** | Step-by-step walkthrough of a decomposing `block` region across *Region → Decomposition → Generated → Walk* stages. | [20.5](docs/20.5-tools-and-next-boundaries.md), [20.3.5](docs/20.3.5-district-and-core-element-builders.md) |
-| **`/dev/physics` — Physics Playtest** | Local browser workbench for character contact and doorway crowd squeezes, pushable rotated crates and physical loot, the gladiator hook tether, and isolated squish/jelly prototypes, with solver overlays and JSON trace export/rerun. It uses the match tick in a local simulation. | [27.3](docs/27.3-tick-adapters.md#physics-lab-1391), [26](docs/26-recording-contract.md#physics-lab-diagnostic-recordings), [29.1](docs/29.1-physics-design.md) |
+![Region Editor in Fill mode. The selected crate is outlined in yellow above the orange path, just west of the charger. The cover piece settings are on the right.](media/region-cover.png)
 
-## Command-Line and MCP Tools
+*Try moving the crate one cell closer to the path. Walk both approaches again before deciding which layout to keep.*
 
-Run from the repository root (full options in [53.1](docs/53.1-map-lab-and-tools.md) and [20.5](docs/20.5-tools-and-next-boundaries.md)):
+**Can’t find an object?** Open **Browse all…** and pick **All sizes**. If its first example fails to build, the picker shows **Footprint unavailable**. You can still select it and edit the parameters. [Region Editor manual](docs/20.5.1-region-editor-manual.md)
+
+### Make the layout repeatable
+
+The editor saves a reference design. A builder needs to handle many footprints, entrances and seeds. Open the [charging builder](map/micro/strategies/charging.ts) and look for how it reserves standing room around the charger. Express your idea as a rule, such as keeping cover near the approach while leaving the standing area clear.
+
+- **Change a region.** Macro generation supplies a *brief* with the cells, entrances and required sites. A micro builder fills that space and keeps the promised routes open. Region-specific choices live with the builder. Use [the builder SDK](map/micro/sdk.ts) for reusable operations, grouped by scope under `map/micro/sdk/`. [Region types](docs/54-region-types.md) · [Builder structure and art](docs/20.9-builder-structure.md) · [SDK guide](docs/20.3-builders-decomposition.md#the-builder-sdk)
+- **Add an interactive object.** Inspect examples at `/dev/micro/placeables`. Define the object’s footprint, geometry and placement rules. If it moves or reacts to contact, try the relevant interaction in `/dev/physics` and check the live tick too. [Adding a placeable](docs/20.8-placeables.md#adding-one) · [Physics](docs/29.1-physics-design.md) · [Buildings](docs/56-buildings.md)
+- **Change which regions meet.** Open **Chain Library** in `/dev/map`. Follow the tiles and set pieces into [the bundled library](map/macro/content/). [Macro quick start](map/macro/README.md#run) · [Tile library](docs/52-map-primitives-and-library.md) · [Perimeters](docs/52.1-perimeter-authoring.md) · [Zones](docs/55-zone-plans.md)
+
+## Design a gladiator kit
+
+Start with a move and a response. A Striker can close the gap with **Overdrive**. Can a runner see the burst early enough to duck behind the crate?
+
+1. **Try the existing move.** [Host a match](README.md#start-a-game), choose **Gladiator → Striker**, then use `Q` while running. [Watch the replay](README.controls.md#replays) from a nearby contestant’s perspective. [Roles and counterplay](docs/12-player-requirements.md#information-and-counterplay)
+2. **Trace the tuning.** Follow `kits.striker.cooldown` from the [base content](shared/config/content/content-6.json) through [match setup](shared/simulation/tick-match.ts) to [Overdrive in Rust](rust/core/src/tick/movement.rs). The cooldown controls when the next burst is available. [`OVERDRIVE_TICKS`](shared/simulation/rules.ts) controls how long this burst lasts.
+3. **Design the response.** For a new ability, give opponents a visible cue and time to react. Connect the ability to a [simulation ID](shared/enum-tables.ts), implement the action in the tick and decide when bots should use it. Check selection in the lobby, activation and cooldown in play, and the result in a replay. [Types](docs/23-types.md) · [Bot decisions](docs/27.3-tick-adapters.md#core-bot-intent-4e) · [Kit presentation](docs/22.7-content-and-presentation.md#presentation-descriptor)
+
+## Design loot
+
+### Change where supplies appear
+
+On your [development server](README.md#start-a-game), open `/dev/map` and choose **World**. Enter seed `experiment-1`, choose **Generate** and switch on the **Loot** layer. Find a hut. Would you risk going inside for the supplies? Check the route through the doorway and compare it across several seeds.
+
+The [hut builder](map/micro/strategies/hut.ts) chooses **where** to place loot sites and requests the `starter` table. The [loot resolver](shared/simulation/loot-tables.ts) chooses **what** to put there using the site, seed and match catalogue. Look at `starterWeights`. Only tier 1 has a positive weight. Compare that with `general`, whose weights vary across the map. [Loot tables](docs/14.1-equipment-and-loot.md#loot-tables-1466) · [Containers](docs/14.1-equipment-and-loot.md#containers-1468)
+
+### Introduce an item
+
+Start with the [item catalogue](shared/simulation/item-catalogue.ts). Decide what can carry the item, how it stacks, what activates it, and what survives a drop. Check the full-inventory case. Ground pickups and inventory icons share [live art bindings](public/art-catalog.js). Check both views for the same item and tier. [Equipment rules](docs/14.1-equipment-and-loot.md) · [Pickup art](docs/29.4.1-svg-asset-strategy.md#svg-art)
+
+## Try new tuning
+
+Would you still need that crate if charging took two seconds? In a local fork, try a [match content set](shared/config/content/) that changes one number.
+
+1. Create `shared/config/content/content-quick-1.json` with the following contents.
+
+   ```json
+   {
+     "id": "content-quick-1",
+     "extends": "content-22",
+     "channelTicks": 40
+   }
+   ```
+
+2. In the [content loader](shared/config/content.ts), follow the example of `set22`. Import the new file as `setQuick1` and add `'content-quick-1': setQuick1,` to `CONTENT_FILES`.
+3. Add `LAST_EXIT_CONTENT=content-quick-1` to `.env.local` beside `package.json`. Restart `npm run dev`, start a fresh match and time a charge. At 20 ticks per second it now takes two seconds. Try an exit and a medkit too. [All three share the timer](README.forking.md#change-a-rule).
+4. Remove that line and restart the server to compare with the [default set](shared/simulation/content.ts).
+
+The same approach works for kit and loot tuning. A set inherits from its parent via `extends` and replaces **whole top-level fields**. Overriding `kits` means supplying the complete kit table. [Content ownership](docs/22.7-content-and-presentation.md#owners-and-dependency-direction) · [Match content and recordings](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)
+
+## Browser labs catalog
+
+Open `/dev` for the developer portal. All paths below use your running development server.
+
+| Lab | What to try |
+| --- | --- |
+| [Map Lab](docs/53.1.1-map-lab.md) · `/dev/map` | In **World**, measure a route from spawn to exit and inspect a region. In **Placement**, step through tile choices. In **Chain Library**, edit tiles and set pieces. |
+| [Region Builder Explorer](docs/20.5-tools-and-next-boundaries.md#inspect-and-verify) · `/dev/micro` | Generate a region from an example shape or a Map Lab brief. Inspect buildings, roofs and paths through entrances. |
+| [Region Editor](docs/20.5.1-region-editor-manual.md) · `/dev/micro/editor` | Edit the footprint in **Brief**, then compare alternative layouts in **Fill**. |
+| [Placeables](docs/20.8-placeables.md) · `/dev/micro/placeables` | Change an object’s parameters and inspect its footprint or the reason placement failed. |
+| [Decomposition Inspector](docs/20.4-hierarchical-generation.md#bounded-hierarchical-exploration) · `/dev/micro/decomposition` | Compare **Flat** and **Tree** partitions. Invalid refinements identify the leaf and plan. If the work budget runs out, look for the last fully evaluated alternatives. |
+| [Generation Trace](docs/20.5-tools-and-next-boundaries.md) · `/dev/micro/generation` | Step through a `block` region from partitioning to a layout you can walk. |
+| [Physics Playtest](docs/27.3-tick-adapters.md#physics-lab-1391) · `/dev/physics` | Try doorway squeezes, rotated crates and hook tethers. Export and rerun a [diagnostic recording](docs/26-recording-contract.md#physics-lab-diagnostic-recordings). |
+
+## Command-line and MCP tools
+
+### Rebuild the charging example
+
+Run from the repository root in PowerShell. This builds a fresh region and checks its entrances. The editor’s saved design is a separate file.
 
 ```powershell
 New-Item -ItemType Directory -Force -Path test-results | Out-Null
+node tools/micro-region.mjs --type=charging --shape=rectangle --width=24 --height=18 --seed=4217 --out=test-results/charging-4217.json
+node tools/micro-region.mjs --validate=test-results/charging-4217.json
+```
 
-# Macro-to-micro generation chain CLI (map/tools/cli.mts)
+### Compare layouts
+
+Run `node tools/region-workshop.mjs --help` for commands to discover cases, pin a baseline and compare builds. The CLI validates flags before opening a session. The MCP tools reload their warm worker when watched sources change. Start the stdio MCP server with `node tools/mcp.mts`. [Region Workshop](docs/53.1-map-lab-and-tools.md#region-workshop) · [Tool architecture](docs/22.8-development-tools.md)
+
+### Inspect a whole map
+
+Use the same `test-results` directory as above. The first command generates a map. The next two inspect that saved result.
+
+```sh
 node map/tools/cli.mts generate --seed experiment-1 --out test-results/map.json
 node map/tools/cli.mts validate test-results/map.json --diagnose true
-node map/tools/cli.mts batch --seed experiment --count 20
 node map/tools/cli.mts navigation test-results/map.json --out test-results/nav-report.json
-node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json
-
-# Micro region and decomposition CLIs
-node tools/micro-region.mjs --type=compound --shape=hole --width=36 --height=30 --seed=42 --out=test-results/region.json
-node tools/micro-region.mjs --validate=test-results/region.json
-node tools/decompose-region.mjs --shape=neck --out=test-results/decomposition.json
-npm run fill
-
-# Stdio MCP server for map generation and library validation (.agents/mcp_config.json)
-node map/tools/mcp.mts
 ```
 
-Before editing one region builder, capture the baseline briefs from a checkout whose builders match the baseline. This runs the full sweep and stores a local cache; see [Replaying one region type](docs/53.2-the-sweep.md#replaying-one-region-type). The replay is an inner-loop check, not the full sweep required before a PR ([The replay or the full sweep](docs/31-verification.md#the-replay-or-the-full-sweep)).
+For a seed batch, use `node map/tools/cli.mts batch --seed experiment --count 20`. For a partition example, use `node tools/decompose-region.mjs --shape=neck --out=test-results/decomposition.json`. Run `npm run fill` to inspect builder fill. [Map tools](docs/53.1-map-lab-and-tools.md) · [Historical audit checkouts](docs/42-performance-history.md#runnable-tools-and-historical-witnesses)
 
-```powershell
+### Verify a builder change
+
+Before editing a builder, capture briefs from a checkout matching the baseline. This runs a full sweep. Then replay just the relevant region type while iterating.
+
+```sh
 node map/tools/cli.mts sweep --capture-briefs map/tools/fixtures/chain-baseline.json
-# Edit the depot builder, then replay its cached briefs while iterating:
-node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json --type depot
+# After editing the charging builder
+node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json --type charging
 ```
 
-## Authoring Workflow and Content Rules
-
-1. **Understand the two halves:** Macro generation (`map/macro/`, [map/macro/README.md](map/macro/README.md)) places tiles, resolves regions, proves macro reachability, and emits `RegionBrief` records. Micro generation (`map/micro/`) fills each region brief and keeps its portal passability promises. What both share lives in `map/kernel/` ([50](docs/50-map-generation.md)).
-2. **Edit authored data as files or export from the labs.** For bundled tile and set-piece libraries in `map/macro/content/`, start with the [map library](docs/52-map-primitives-and-library.md), [perimeter authoring](docs/52.1-perimeter-authoring.md), and [zone plans](docs/55-zone-plans.md). For the micro builders in `map/micro/`, see [region types](docs/54-region-types.md), [buildings](docs/56-buildings.md), and [placeables](docs/20.8-placeables.md).
-3. **Tune items through match setup.** Presets live in `shared/simulation/content.ts`. The numbered docs cover [current defaults](docs/14-match-rules.md), the [retired loot preset and tier damage multiplier](docs/14.1-equipment-and-loot.md#weapon-quality-l1-443-retired-1427), the [reloading rules and retired ammo preset](docs/14.1-equipment-and-loot.md#reloading), and [how match setup carries item tuning](docs/27.3-tick-adapters.md#live-adapter-3d1).
-4. **Verify and batch content changes.** While iterating on one region builder, follow the [brief-cache capture and replay steps](docs/53.2-the-sweep.md#replaying-one-region-type). Changes to default generated maps follow the [one-bump-per-batch policy](docs/31-verification.md#content-changes-one-bump-per-batch).
+For the full sweep, omit `--type charging`. Use the [changed-area checks](docs/31-verification.md#choosing-checks-by-changed-area) to decide when it’s required. Changes to default generated maps follow the [map content batch policy](docs/31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch). [Brief replay](docs/53.2-the-sweep.md#replaying-one-region-type) · [Build a fork](README.forking.md) · [Contribution policy](README.md#contributing-and-direction)

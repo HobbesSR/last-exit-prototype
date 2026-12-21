@@ -16,14 +16,15 @@ Pre-chain generators retired at the switch-over (#146) are described in the [arc
 
 ## Run
 
-Node 24.15 or newer. No runtime packages are required. Sources are TypeScript,
-and Node runs them directly, so there is no build step and no compiled copy to drift.
+Use Node 24.15 or newer. Node runs the TypeScript sources directly.
+From `map/macro/`, install the development tools and run the suite.
 
 ```powershell
+npm ci
 npm test   # typecheck plus unit and slow quota tests
 ```
 
-The Map Lab (`/dev/map`), CLI, MCP and the chain's seed sweep are in [`map/tools/`](../tools/) ([53.1](../../docs/53.1-map-lab-and-tools.md), [README.authoring.md](../../README.authoring.md)). Run them from the repository root:
+The Map Lab (`/dev/map`), CLI and seed sweep live in [`map/tools/`](../tools/). The [project MCP server](../../tools/mcp.mts) exposes the same map tools. Run these commands from the repository root. [Map tools](../../docs/53.1-map-lab-and-tools.md) · [Authoring guide](../../README.authoring.md)
 
 ```powershell
 node map/tools/cli.mts generate --seed experiment-1 --out map.json
@@ -31,10 +32,8 @@ node map/tools/cli.mts validate map.json --diagnose true
 node map/tools/cli.mts batch --seed experiment --count 20
 node map/tools/cli.mts navigation map.json --out nav-report.json
 node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json
-node map/tools/mcp.mts
+node tools/mcp.mts
 ```
-
-`npm install` only installs development formatting tools.
 
 ## License
 

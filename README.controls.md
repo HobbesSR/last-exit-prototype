@@ -1,58 +1,93 @@
-# Controls, Replays, and Diagnostics
+# Playing Last Exit
 
-Up: [README.md](README.md). See the numbered docs for [match rules and tuning defaults](docs/14-match-rules.md), [visibility rules](docs/15-information-rules.md), and [spectator privacy](docs/24-networking-privacy.md).
+[Join](README.md#join-a-match) · [Host](README.md#host-and-play) · [Contestants](#how-do-i-get-out) · [Gladiators](#how-do-i-catch-a-runner) · [Controls](#match-controls) · [Replays](#replays) · [Diagnostics](#performance-diagnostics)
 
-## Match Controls
+## How do I get out?
+
+1. **Find a battery.** The game also calls it a power cell. Walk over it with a free inventory slot. If you’re full, select something you can leave behind and press `E` or tap the hand button to swap.
+2. **Get one charge.** At the lightning bolt, press `E` or tap the hand button once. Stay still for three seconds until **CHARGING** finishes. One charge is enough to escape, even if the battery can hold more.
+3. **Head east.** At an unused exit, interact again and stay still while **ESCAPING** fills. Each exit takes one contestant. If someone finishes first, look for another green arrow.
+
+![Contestant at a charging station. The yellow progress bar is halfway full and the battery in slot 2 still reads zero.](media/charging.png)
+
+*Watch the bar below the clock. The battery in slot 2 gains a charge only when the bar fills.*
+
+**Why did the bar disappear?** You lose progress if you move, even when someone else pushes you. A stun or losing reach also stops the bar. Get back into position and interact again. You can aim, shoot and take damage while charging. [Power cells and exits](docs/14-match-rules.md#power-cells)
+
+## How do I catch a runner?
+
+Look for runners where they have to stop. At a transit station, press `E` or tap the hand button to take the highlighted route. To pick a different destination, click or tap its ring on the minimap. Look for stations ahead of the wall. [Transit](docs/12-player-requirements.md#transit-route-selection-692)
+
+| Pick a gladiator kit | Use `Q` or the ability button to… |
+| --- | --- |
+| Warden | Fire a shockwave at close range. |
+| Specter | Scan for nearby contestants, even behind cover. |
+| Striker | Trigger a burst of speed to close the gap. |
+| Hook | Launch a tether at an enemy. Press again to release it. |
+
+Eliminated gladiators keep their upgrades. After 20 seconds, you can return as soon as a station is safe. [Roles and counterplay](docs/12-player-requirements.md#roles-in-the-current-prototype) · [Hook](docs/14-match-rules.md#hook-profile-446) · [Redeployment](docs/14-match-rules.md#contestant-pvp-bots-spawns-and-gladiator-respawn)
+
+## Match controls
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
-| Move | `WASD` or arrow keys | Left virtual stick |
-| Aim | Mouse pointer | Right virtual stick |
-| Fire / melee / use selected item | Hold left mouse button | Deflect right stick |
-| Select equipment slot | `1` to `6` | Slot buttons |
-| Move / merge item | Drag between slots, or `M` then destination `1`–`6` | Drag between slots, or **Move / merge** then destination slot |
-| Drop equipment | Drag a slot onto the arena canvas, or `G` for selected slot | Drag a slot onto the arena canvas, or **Drop selected** |
-| Reload (when reloading is enabled) | `R` | **Reload** button |
-| Drop reserve ammo (when reloading is enabled) | Click a reserve chip | Tap a reserve chip |
-| Gladiator kit ability | `Q` | **Ability** button |
-| Interact (door / charge cell / extract / transit) | `E`, or click a transit destination ring when destination selection is enabled | **Hand** button, or tap a transit destination ring when destination selection is enabled |
-| Sneak | Hold `Shift` | Hold **Stealth** (footprints) button |
-| Fullscreen | `F` | Fullscreen button |
-| Toggle In-Match Dev View (`npm run dev`) | `` ` `` (backquote) or top-bar telescope button | Top-bar telescope button |
-| Toggle Profiler Overlay | `P` (or append `?profile=1`) | Append `?profile=1` |
-| Flag lag in the replay | `B` or top-bar flag button | Top-bar flag button |
+| Move | `WASD` or arrow keys | Left stick |
+| Aim | Point the mouse | Right stick |
+| Fire, melee or use the selected item | Hold the left mouse button | Push the right stick |
+| Interact with a gate, pickup, charger, exit or station | `E` | Hand button |
+| Use a tool or kit ability | `Q` | Ability button |
+| Sneak past sensors | Hold `Shift` | Hold **Stealth** |
+| Toggle fullscreen | `F` | Fullscreen button |
 
-Reloading and shared pistol, automatic, and shotgun ammo reserves are enabled in the default content. In the default content, firing an empty weapon starts a reload when compatible reserve ammo is available, and held fire resumes when reloading completes. Reserve ammo appears in the equipment HUD. See [14](docs/14-match-rules.md) for the reload rules.
+### Equipment
 
-### Inventory Gestures
+| Action | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Select an item | `1`–`4` | Tap a slot |
+| Move, swap or merge | Drag between slots, or `M` then the destination number | Drag, or tap **Move / merge** then the destination |
+| Drop an item | Drag it onto the arena, or `G` for the selected slot | Drag it onto the arena, or tap **Drop selected** |
+| Reload | `R` | **Reload** |
+| Drop a whole ammo reserve | Click its ammo chip | Tap its ammo chip |
 
-Drag an occupied slot at least eight pixels to another slot to move, swap, or merge it. Medkits stack, while weapons and power cells take one slot each. Select a medkit, then use the fire input to start healing. Releasing a dragged slot over the arena canvas drops that item beside your character with a one-second self-pickup delay. For non-firearm ground loot, pressing `E` with full ordinary slots swaps the item into your selected slot. In the default content, firearms and tools require `E` or **Hand**. A firearm goes into the first empty ordinary slot, or replaces the selected item when those slots are full. A tool goes into the empty tool slot, or replaces the held tool, which drops where the new one lay (#1741, `content-20`).
+These are the default controls. Some older presets have six ordinary slots (`1`–`6`) or disable reloading. [Match rules](docs/14-match-rules.md#equipment-and-inventory)
 
-Fresh map and container guns come with a full magazine. Picking one up also adds its bonus ammo to the shared reserve, leaving any excess on the ground. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
+**Why did I walk past a gun?** Use `E` or the hand button to take it. A gun fills the first free ordinary slot or replaces your selected item if all four are full. Walk over loose ammo to refill reserves. With compatible ammo, firing an empty gun starts a reload. Keep holding fire to resume shooting. [Reloading](docs/14.1-equipment-and-loot.md#reloading)
 
-## Spectating and In-Match Dev View
+**Where did my tool go?** Tools have their own `Q` slot. Interact to pick one up. A different tool replaces yours and leaves the old one on the ground. Matching throwables can top up a stack. The shield projector works automatically. [Tool pickup](docs/14.1-equipment-and-loot.md#tool-pickup)
 
-- **Directed Spectator View:** The developer/presenter hook `window.arenaSpectate()` in the browser console joins the current room using its owner key, opening an unfogged directed view delayed by 60 simulation ticks (3 seconds) without enabling dev-tool manipulation ([24](docs/24-networking-privacy.md)). The client has no spectator admission button; use the hook from a room-owner session.
-- **In-Match Dev View (`--dev-tools=all|owner`):** Press `` ` `` (backquote) or click the telescope button in the top bar (or open `?room=<id>&dev`) to step into an undelayed, unfogged whole-arena overview:
-  - Drag or use `WASD` to pan; scroll the mouse wheel to zoom (`0` resets to the whole arena).
-  - Click any player or bot to follow them in their own sight (`V` toggles their fog of war; `Esc` stops following).
-  - Follow an active bot by clicking it or choosing it from **Camera focus**, then click **Take over bot**. You enter play with that bot's current position, health, and equipment. If you stepped out from a player, your previous character returns to bot control.
-  - Press `T` to teleport the followed actor, or your own actor when stepped out, to the cursor. Press `Space` to pause and resume the room.
-  - Click the wrench button in the dev bar to open the developer tools overview (`/dev`) in a new tab, leaving the match open.
+**How do I stop bleeding?** Walk over a bandage while bleeding. It stops bleeding immediately and takes no slot. To restore health too, select a medkit and use the fire control. Stay still for three seconds to heal up to 40 HP and stop bleeding. Starting a medkit interrupts charging or escaping. [Healing](docs/14.1-equipment-and-loot.md#bleed-and-healing-loot-1558)
+
+**Can I give someone an item?** Drop it beside you. You have to wait one second to collect it again. Other contestants can take it immediately. [Inventory gestures](docs/14.1-equipment-and-loot.md#inventory-controls)
 
 ## Replays
 
-Completed matches are recorded to compressed archives under `replays/` ([docs/26-recording-contract.md](docs/26-recording-contract.md)). Click the **Replays** (clapperboard) button in the top bar to browse and play saved matches; the room creator can also end a live match early to save immediately.
+Open **Replays** (the clapperboard) in the top bar and choose a saved match. The room creator can also end a match early to save it.
 
-- Playback supports pause/resume, timeline scrubbing, playback speed selection, actor follow with fog toggles, diagnostic event pips along the timeline, and raw archive download.
-- Recording is bounded so storage backpressure never stalls live gameplay; any omitted frames are marked as gaps during playback.
+- Pause or resume with `Space`, scrub the timeline, or change playback speed.
+- Pick an actor to follow. Toggle fog with `V` to compare their view with the whole arena. Try it just before a runner turns a corner. [Sight and concealment](docs/15-information-rules.md)
+- Select a diagnostic marker to jump back before the event, or download the archive. The host stores recordings under `replays/`. Gaps mark frames the recorder had to skip to keep play moving. [Recording limits](docs/26-recording-contract.md#bounded-recording)
 
-## Performance Diagnostics
+## Spectating and in-match dev view
 
-If a live match stutters:
+**Present a live match.** From the room owner’s browser console, run `window.arenaSpectate()`. This opens an unfogged spectator view with a three-second delay. The spectator has no control over the match. [Spectator privacy](docs/24-networking-privacy.md)
 
-1. Press `P` while the slowdown is happening to open the live profiler overlay, and keep playing for at least ten seconds while it is slow.
-2. Press `B` or the top-bar flag button at its worst to add a manual marker to the replay.
-3. While it is still slow, open **Replays → Download performance diagnostics** to save a sanitized JSON report of recent frame times, packet arrival gaps, viewport metrics, renderer state, and actor counts. End the match, then save and download its replay too.
+**Inspect a running game.** On a server with dev tools enabled, use the telescope or press the backquote key to step out of play. You can also open `?room=<id>&dev` on that server. This view shows the arena in real time.
 
-See [docs/42.2-runtime-performance.md](docs/42.2-runtime-performance.md#capture-procedure) for the full capture procedure and [docs/31.2-benchmarks-and-timing-tools.md](docs/31.2-benchmarks-and-timing-tools.md) for headless and browser benchmark commands (`npm run bench`, `npm run bench:client`).
+| In dev view | Action |
+| --- | --- |
+| Pan and zoom | Drag or use `WASD`. Scroll to zoom. Press `0` for the whole arena. |
+| Follow an actor | Click them or use **Camera focus**. Press `V` to toggle fog and `Esc` to stop following. |
+| Take a bot’s place | Follow an active bot and choose **Take over bot**. You inherit its position, health and gear. A bot takes your former seat. |
+| Move an actor to the cursor | Press `T` for the followed actor, or for your own actor if you stepped out and have nobody selected. |
+| Pause or resume the room | Press `Space`. |
+| Open the developer portal | Click the wrench to open the [labs](README.authoring.md#browser-labs-catalog) in another tab. |
+
+## Performance diagnostics
+
+If a live match stutters, capture the slowdown while it’s happening.
+
+1. Press `P` to open the profiler and keep playing for at least ten seconds. On touch devices, add `?profile=1` to the URL before joining. If the URL already contains a `?`, append `&profile=1` instead.
+2. Press `B` or tap the top-bar flag at the worst point. This marks the replay.
+3. Open **Replays → Download performance diagnostics** while it’s still slow. This saves a sanitized JSON report with frame times, packet gaps, viewport, renderer and actor counts. After the match, download the replay too.
+
+[Capture procedure](docs/42.2-runtime-performance.md#capture-procedure) · [Benchmarks](docs/31.2-benchmarks-and-timing-tools.md) · [Host another match](README.md#start-a-game)
