@@ -467,6 +467,7 @@ export class WorkshopSession {
     const useSessionCamera = options.useSessionCamera !== false;
     const renderOpts: WorkshopRenderOptions = options.render ?? { mode: 'none' };
     if (useSessionCamera && renderOpts.camera) this.setSelection({ camera: renderOpts.camera });
+    const camera = renderOpts.camera ?? (useSessionCamera ? this.state.camera : undefined);
 
     const workerReq = {
       brief: effectiveBrief,
@@ -503,7 +504,7 @@ export class WorkshopSession {
       if (renderOpts.mode === 'production') {
         const prod = await this.productionRenderer.renderRegion(res.built, {
           neighbors: caseObj.neighbors,
-          render: { ...renderOpts, camera: renderOpts.camera ?? (useSessionCamera ? this.state.camera : undefined) },
+          render: { ...renderOpts, camera },
           fingerprint: computeRendererFingerprint(this.rootDir),
         });
         const out = path.join(this.artifactsDir, `${prefix}-production.png`);
@@ -522,7 +523,7 @@ export class WorkshopSession {
         role: options.role ?? this.state.role,
         caseId: caseObj.id,
         label: caseObj.label,
-        camera: resolvedCamera ?? renderOpts.camera ?? this.state.camera,
+        camera: resolvedCamera ?? camera,
       }),
       ...(caseObj.mapState ? { mapLab: await labLink(caseObj.mapState) } : {}),
     };

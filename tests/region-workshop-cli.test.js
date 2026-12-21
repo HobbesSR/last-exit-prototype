@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
+import { jsonFromFragment } from '../map/micro/brief-link.ts';
 import { WorkshopSession } from '../map/tools/workshop/session.mts';
 import { WORKSHOP_CASE_VERSION } from '../map/tools/workshop/types.ts';
 
@@ -22,6 +23,7 @@ test('Workshop CLI export leaves replayable bundles at default and explicit dest
     galleryName: gallery,
   });
   const [original] = author.loadGallery(gallery).cases;
+  reviewer.setSelection({ camera: { zoom: 2 } });
   for (const out of [undefined, path.join(author.sessionDir, 'custom', 'case.json')]) {
     const result = spawnSync(process.execPath, [
       'tools/region-workshop.mjs', 'export', '--session', sessionId, '--gallery', gallery, '--case', original.id,
@@ -37,6 +39,9 @@ test('Workshop CLI export leaves replayable bundles at default and explicit dest
     assert.deepEqual(replay.expected, summary.expected);
     assert.ok(replay.expected.briefHash && replay.expected.resultHash);
     assert.equal(replay.matchesExpected, true, replay.staleWarning);
+    const state = await jsonFromFragment('state', new URL(replay.summary.links.microLab).hash);
+    assert.equal(state.camera, undefined);
+    assert.deepEqual(reviewer.getSelection().camera, { zoom: 2 });
   }
 });
 
