@@ -80,7 +80,8 @@ use std::slice;
 /// 97: static trunk marker, outward normal and common draw in container rows (#1978).
 /// 98: each role's hurt, hit and clearance sizes close the setup tuning, replacing the core's own copies (#1982).
 /// 99: interaction reaches, their basis and the respawn rules follow the sizes in the setup tuning (#1982).
-pub const ADAPTER_VERSION: u32 = 101;
+/// 102: trunk faces only carry geometry. All containers use their roll weights and labels (#2064).
+pub const ADAPTER_VERSION: u32 = 102;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

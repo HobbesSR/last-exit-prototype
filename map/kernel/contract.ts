@@ -143,11 +143,11 @@ export function containerFootprint(kind: LootContainerKind, turn: QuarterTurn | 
   const { hx, hy } = CONTAINER_FOOTPRINTS[kind];
   return turn === 1 || turn === 3 ? { hx: hy, hy: hx } : { hx, hy };
 }
-/** A loot spawn point or container a builder places (#1468): it names the table its draw uses. */
+/** A loot spawn point or container a builder places (#1468): it names the schedule its draw uses. */
 export interface LootSite extends Site {
   /** Stable site ID within the map; printable ASCII without `"` or `\`. */
   id?: string;
-  /** Named tier table (`'general' | 'starter'`, `shared/simulation/loot-tables.ts`); the game reweights it at the site's position. */
+  /** Saved chain key for a tier schedule (fixed or spatial, resolved by the live adapter). */
   table: string;
   /** Union of loot labels passed to the resolver. */
   labels?: readonly string[];

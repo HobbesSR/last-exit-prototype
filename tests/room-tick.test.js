@@ -435,6 +435,9 @@ test('a graphless replay restores the opening seats and measurements and reports
   const older = await reconstructReplayStart(legacySetup({ ...archive, schema: 26 }));
   older.dispose();
   for (const schema of [25, SCHEMA + 1]) await assert.rejects(reconstructReplayStart({ ...archive, schema }), /Unsupported replay schema/);
+  await assert.rejects(reconstructReplayStart({ ...archive, schema: 50,
+    map: { ...archive.map, containers: [{ kind: 'trunk', table: 'common', labels: [] }] } }),
+    /predate explicit loot schedules/);
   const priorRules = { ...archive, version: 'last-exit-0.8-physics' };
   assert.equal(recordingFit(priorRules), 'ok', 'stored frames remain playable across the rules change');
   await assert.rejects(reconstructReplayStart(priorRules), /Unsupported replay rules: last-exit-0\.8-physics/);

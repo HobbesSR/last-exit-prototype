@@ -142,6 +142,9 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
   const selectedIds = new Set(ids);
   if (selectedIds.size !== ids.length) throw new RangeError('Duplicate item definition in content');
   const weaponTiers = new Set<string>();
+  for (const id of Object.keys(content.itemLabels ?? {})) {
+    if (!selectedIds.has(id)) throw new RangeError(`Label override for unselected item ${id}`);
+  }
   for (const id of Object.keys(content.itemTiers ?? {})) {
     if (!selectedIds.has(id)) throw new RangeError(`Tier override for unselected item ${id}`);
     if (authoredItems[id]?.kind === 'weapon') throw new RangeError(`Weapon ${id} takes its tier from its definition`);
@@ -150,7 +153,12 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
     if (!Object.hasOwn(authoredItems, id)) throw new RangeError(`Unknown item definition: ${id}`);
     const authored = authoredItems[id]!;
     const tier = content.itemTiers?.[id];
-    const item = tier === undefined ? authored : { ...authored, tier };
+    const labels = content.itemLabels?.[id];
+    const item = {
+      ...authored,
+      tier: tier === undefined ? authored.tier : tier,
+      labels: labels ? [...new Set([...authored.labels, ...labels])] : authored.labels,
+    };
     if (!validTier(item.tier)) {
       throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 0 to 5.`);
     }

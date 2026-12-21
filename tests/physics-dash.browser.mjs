@@ -19,7 +19,7 @@ const makeMap = () => {
     spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
     obstacles: [{ id: 'dash-wall', kind: 'ruin-wall', x: wallX, y: 200, w: 40, h: 200 }],
   });
-  map.containers = [{ id: 'dash-case', x: 540, y: 300, kind: 'starred-case', table: 'general', labels: ['tool'] }];
+  map.containers = [{ id: 'dash-case', x: 540, y: 300, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
   return map;
 };
 const map = makeMap();

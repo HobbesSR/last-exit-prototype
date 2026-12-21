@@ -43,7 +43,7 @@
 //! | Gate | [`GATE_STRIDE`] 8 | id, open, locked, door, position, building option (2) |
 //! | Trap | [`TRAP_STRIDE`] 10 | id, position, heading, ready_at, kind tag (Mine 0, Turret 1, Flame 2, Spider 3), payload (4: Mine spent; Turret aiming; Flame offset, warning, firing; Spider home (2), target option (2)) |
 //! | Station | [`STATION_STRIDE`] 4 | id, kind, position |
-//! | Container | [`CONTAINER_MIN_STRIDE`] 11 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2, Trunk 3 followed by marker, normal and common flag), opened, 6 tier weights (tiers 0–5), key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; trunks have no dynamic body |
+//! | Container | [`CONTAINER_MIN_STRIDE`] 11 and up | id, kind (GunCase 0, StarredCase 1, AmmoCanister 2, Trunk 3 followed by marker and normal), opened, 6 tier weights (tiers 0–5), key (length-prefixed ASCII bytes), a section of label texts. The one variable-length state row; trunks have no dynamic body |
 //! | Barrel | [`BARREL_STRIDE`] 6 | prop id, fuse option (2), igniter entity option (3); its position is its `BodyId::Prop` body's |
 //! | Exit | [`EXTRACTION_WORDS`] 3 | position, slots. The exits are a section of these |
 //! | Blood | [`BLOOD_STRIDE`] 9 | id, from, at, thrown, landed, until, radius (`blood.rs`) |
@@ -1103,11 +1103,10 @@ const CONTAINER_KINDS: [ContainerKind; 3] = [
 
 fn put_container(w: &mut Vec<f64>, id: ContainerId, container: &Container) {
     w.int(id.0);
-    if let ContainerKind::Trunk { at, normal, common } = container.kind {
+    if let ContainerKind::Trunk { at, normal } = container.kind {
         w.int(3_u32);
         w.point(at);
         w.point(normal);
-        w.flag(common);
     } else {
         put_pick(w, &CONTAINER_KINDS, &container.kind);
     }
@@ -1129,11 +1128,7 @@ fn get_container(r: &mut Reader) -> Result<(ContainerId, Container)> {
         if ![[1., 0.], [-1., 0.], [0., 1.], [0., -1.]].contains(&normal) {
             return r.fail("invalid trunk normal");
         }
-        ContainerKind::Trunk {
-            at,
-            normal,
-            common: r.bool()?,
-        }
+        ContainerKind::Trunk { at, normal }
     } else if let Some(&kind) = CONTAINER_KINDS.get(tag) {
         kind
     } else {

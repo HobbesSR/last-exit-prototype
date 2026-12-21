@@ -14,7 +14,7 @@ const content = { ...structuredClone(contentById(CONTENT_ID)),
 const makeMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
     items: [{ id: 'battery', kind: 'cell', x: 500, y: 300, charge: 1, capacity: 2 }] });
-  map.containers = [{ id: 'pulse-case', x: 540, y: 300, kind: 'starred-case', table: 'general', labels: ['tool'] }];
+  map.containers = [{ id: 'pulse-case', x: 540, y: 300, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
   return map;
 };
 const map = makeMap();

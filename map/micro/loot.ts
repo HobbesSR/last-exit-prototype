@@ -2,7 +2,7 @@ import { hypot } from '../../shared/math.ts';
 import { containerFootprint, type CoreElementSite, type LootContainerKind, type LootSite } from '../kernel/contract.ts';
 import { bounds, circle, rect, transform } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
-import type { LootTableName } from '../../shared/simulation/loot-tables.ts';
+import type { LootScheduleName } from '../../shared/simulation/loot-tables.ts';
 import type { Vec2 } from '../../shared/types.ts';
 import { createRegionMask, shapesOverlap } from './geometry.ts';
 import { microMetrics } from './metrics.ts';
@@ -25,7 +25,7 @@ export interface LootCandidate extends Vec2 {
 export interface LootPlacementRequest {
   /** Local tag within the region; combined with `brief.id` to form a globally unique ASCII site ID. */
   id: string;
-  table: LootTableName;
+  table: LootScheduleName;
   labels: readonly string[];
   container?: LootContainerKind;
   /** Spot preference order. Defaults to `['structure-centre', 'alcove', 'hallway-end', 'cover']`. */

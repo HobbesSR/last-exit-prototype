@@ -11,7 +11,7 @@ import { CONTAINER_BODIES, checkContainerIds, trunkContainers } from '../shared/
 import { contentSizes, defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
-import type { LootTableName } from '../shared/simulation/loot-tables.ts';
+import type { LootScheduleName } from '../shared/simulation/loot-tables.ts';
 import { MAX_ARENA_SEED, isArenaSeed } from '../shared/simulation/rules.ts';
 import { firstDifference } from './micro/difference.ts';
 import { regionResultContent } from './kernel/contract.ts';
@@ -23,7 +23,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-11';
+const LIVE_MAP_VERSION = 'chain-live-12';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -181,12 +181,10 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   map.stations.sort((a, b) => a.x - b.x || a.y - b.y);
 
   // Contestants start unarmed: chain-live-8 retired the starter pistols (17.8, #1677).
-  // Every loot site names its table (#1468): a container is rolled when opened, a naked spawn point here.
+  // Every loot site names its schedule (#1468): a container is rolled when opened, a naked spawn point here.
   // stampBuiltMap preserves loot order, so retain site metadata and building ownership by index.
   const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
-  const groundCatalogue = catalogue.map(item => item.tier === 0
-    ? { ...item, labels: [...item.labels, 'common'] } : item);
   const hasTool = catalogue.some(item => item.kind === 'tool');
   const hasBatteryVariants = catalogue.filter(item => item.kind === 'battery').length > 1;
   const containers: Container[] = [];
@@ -194,7 +192,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     const site = lootSites[i]!;
     const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
     const labels = [...(site.labels ?? [])];
-    const table = site.table as LootTableName;
+    const schedule = site.table as LootScheduleName;
     if (site.kind !== undefined) {
       if (site.kind === 'starred-case' && hasTool && !labels.includes('tool')) labels.push('tool');
       // Builders reserved the kind's authored footprint, not the body (#1535); a body that outgrew it needs a new footprint.
@@ -202,10 +200,10 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       const { hx, hy } = CONTAINER_BODIES[site.kind], footprint = CONTAINER_FOOTPRINTS[site.kind];
       if (hx > footprint.hx || hy > footprint.hy) throw new Error(`Live container ${id}: the ${site.kind} body (${hx} by ${hy}) is larger than its footprint (${footprint.hx} by ${footprint.hy}).`);
       if (!canOccupy(map, spot.x, spot.y, Math.min(hx, hy))) throw new Error(`Live container ${id} is obstructed at ${spot.x},${spot.y}.`);
-      containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, table, labels, ...(site.turn ? { turn: site.turn } : {}) });
+      containers.push({ id: id as ContainerId, x: spot.x, y: spot.y, kind: site.kind, schedule, labels, ...(site.turn ? { turn: site.turn } : {}) });
       continue;
     }
-    const rolled = rollLoot(groundCatalogue, map, seed, { id, x: spot.x, y: spot.y, table, labels });
+    const rolled = rollLoot(catalogue, map, seed, { id, x: spot.x, y: spot.y, schedule, labels });
     if (!rolled) continue;
     const itemKind: ItemKind | undefined = rolled.kind === 'weapon' ? 'weapon'
       : rolled.kind === 'battery' ? 'cell'

@@ -137,10 +137,10 @@ export type TrapKind =
 export interface Trap { position: Point; heading: number; readyAt: Tick; kind: TrapKind }
 export interface TrapEntry { id: number; trap: Trap }
 
-/** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its table's tier weights at its place. */
+/** What a container rolls when it opens: `ContainerRoll`. The key is its map ID and `weights` its schedule's tier weights at its place. */
 export type CoreTierWeights = readonly [number, number, number, number, number, number];
 export interface ContainerRoll { key: string; weights: CoreTierWeights; labels: readonly string[] }
-export interface CoreContainer { kind: ContainerKind | 'trunk'; face?: { at: Point; normal: Point; common: boolean }; opened: boolean; roll: ContainerRoll }
+export interface CoreContainer { kind: ContainerKind | 'trunk'; face?: { at: Point; normal: Point }; opened: boolean; roll: ContainerRoll }
 export interface ContainerEntry { id: number; container: CoreContainer }
 
 /**
@@ -675,7 +675,7 @@ function putContainer(w: Writer, e: ContainerEntry): void {
   w.u32(e.id); w.pick(CONTAINER_KINDS, c.kind, 'container kind');
   if (c.kind === 'trunk') {
     if (!c.face) throw new RangeError('Missing trunk face');
-    w.point(c.face.at); w.point(c.face.normal); w.flag(c.face.common);
+    w.point(c.face.at); w.point(c.face.normal);
   }
   w.flag(c.opened);
   w.raw(...c.roll.weights);
@@ -1153,7 +1153,7 @@ function getText(r: Reader): string {
 }
 function getContainer(r: Reader): ContainerEntry {
   const id = r.u32(), kind = r.pick(CONTAINER_KINDS);
-  const face = kind === 'trunk' ? { at: r.point(), normal: r.point(), common: r.bool() } : undefined;
+  const face = kind === 'trunk' ? { at: r.point(), normal: r.point() } : undefined;
   const opened = r.bool();
   const weights: CoreTierWeights = [r.finite(), r.finite(), r.finite(), r.finite(), r.finite(), r.finite()];
   const key = getText(r);

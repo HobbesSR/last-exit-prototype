@@ -24,7 +24,7 @@ const makeMap = () => {
       { id: 'box-bottom', x: 350, y: 370, w: 350, h: 40 },
     ],
   });
-  map.containers = [{ id: 'throwable-case', x: 495, y: 260, kind: 'starred-case', table: 'general', labels: ['tool'] }];
+  map.containers = [{ id: 'throwable-case', x: 495, y: 260, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
   return map;
 };
 const map = makeMap();

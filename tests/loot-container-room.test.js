@@ -14,7 +14,7 @@ import { openArea } from './helpers/arena.js';
 // Loot containers reach players (#1468 slice 1): a room projects each one to the viewers in range as a body whose owner
 // names its kind and whether it is open, never what it rolls; an open reaches the viewer; a nomination opens one.
 
-const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, table: 'starter', labels: ['weapon'] });
+const container = (id, x, y, kind = 'gun-case') => ({ id, x, y, kind, schedule: 'starter', labels: ['weapon'] });
 const withContainers = seed => {
   const map = roomPolicyMap(seed);
   // Runner 0 spawns at (96, 96): one case a few steps away, one starred case on the far side of the map.
