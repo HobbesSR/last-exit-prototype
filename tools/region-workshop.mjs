@@ -20,8 +20,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 const USAGE = `Usage: node tools/region-workshop.mjs <command> [options]
 
 Use --name=value or --name value. Values must be nonempty. The last value wins for repeated options.
-All commands accept --out=FILE to write JSON instead of printing it.
-For a replayable export, omit --out and use the bundlePath in the summary.
+Use --out=FILE to write JSON instead of printing it. For export, --out selects
+the bundle destination and the summary with bundlePath always goes to stdout.
 Boolean switches accept true or false, or omit the value for true.
 --synthetic selects synthetic cases by its presence.
 With --render on build, pin, compare or replay, camera and scene options are
@@ -41,7 +41,7 @@ Commands:
   pin       --name=PIN [--gallery=NAME] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
   compare   --pin=PIN [--gallery=NAME] [--rank-by=navigation|detour|fill|elements|loot|buildMs]
             [--top=5] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
-  export    --case=ID [--gallery=NAME] [--session=ID]
+  export    --case=ID [--gallery=NAME] [--out=FILE] [--session=ID]
   replay    --bundle=FILE [--render=none|schematic|diagnostic|production] [--one-shot] [--session=ID]
   status    [--session=ID]
   bench     [--type=junkyard] [--samples=8] [--production] [--session=ID]
@@ -355,7 +355,7 @@ try {
   }
 
   const json = JSON.stringify(output, null, 2) + '\n';
-  if (flags.has('out')) await writeFile(flags.get('out'), json);
+  if (cmd !== 'export' && flags.has('out')) await writeFile(flags.get('out'), json);
   else process.stdout.write(json);
 } finally {
   await session.close();

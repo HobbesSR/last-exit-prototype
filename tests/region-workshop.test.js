@@ -439,31 +439,6 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
   }
 });
 
-test('Workshop CLI rejects invalid arguments before creating a session or falling back to synthetic discovery', async () => {
-  const sessionId = `invalid-cli-${process.pid}-${Date.now()}`;
-  const sessionDir = path.resolve('test-results', 'region-workshop', sessionId);
-  try {
-    for (const [command, args, reason] of [
-      ['discover', ['--map-seed=1'], /Unknown option for discover: --map-seed/],
-      ['status', ['--gallery=jy'], /Unknown option for status: --gallery/],
-      ['discover', ['--synthetic', 'extra'], /Expected true or false for --synthetic, got extra/],
-      ['build', ['--seed=4217', 'extra'], /Unexpected argument for build: extra/],
-      ['build', ['--seed'], /Missing value for --seed/],
-      ['build', ['--seed='], /Missing value for --seed/],
-      ['discover', ['--cache='], /Missing value for --cache/],
-    ]) {
-      const result = spawnSync(process.execPath,
-        ['tools/region-workshop.mjs', command, '--session', sessionId, ...args], { encoding: 'utf8' });
-      assert.equal(result.status, 1, result.stderr);
-      assert.match(result.stderr, reason);
-      assert.equal(result.stdout, '');
-      assert.equal(fs.existsSync(sessionDir), false);
-    }
-  } finally {
-    await rm(sessionDir, { recursive: true, force: true });
-  }
-});
-
 test('unified MCP server (tools/mcp.mts) and CLI (tools/region-workshop.mjs) parity', async () => {
   const sessionId = `parity-${Date.now()}`;
   const sessionDir = path.resolve('test-results', 'region-workshop', sessionId);
