@@ -127,11 +127,7 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = SCALE.
     if (part.part === 'obstacle') {
       const shape = rotateShape(part.shape);
       if (!shape) return null;
-      const hinge = part.appearance?.freightHinge;
-      if (!hinge) return { ...part, shape };
-      const corners = ['NW', 'NE', 'SE', 'SW'];
-      const freightHinge = corners[(corners.indexOf(hinge) + turns) % 4];
-      return { ...part, shape, appearance: { ...part.appearance, freightHinge } };
+      return rotateObstacle(part, shape, turns);
     }
     if (part.part === 'gate') return { ...part, ...point(part.x, part.y), w: turns % 2 ? part.h : part.w, h: turns % 2 ? part.w : part.h };
     if (part.part === 'reserve') return { ...part, ...box(part.x, part.y, part.w, part.h) };
@@ -141,16 +137,11 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = SCALE.
   });
   if (parts.some(part => !part)) return null;
   if (source.decals?.some(decal => !['N', 'E', 'S', 'W'].includes(decal.side))) return null;
-  if (parts.some(part => part.part === 'obstacle' && part.appearance?.focalRim
-    && !['N', 'E', 'S', 'W'].includes(part.appearance.focalRim.side))) return null;
 
   const newW = turns % 2 ? h : w, newH = turns % 2 ? w : h;
   const rotated = { ...element, x: element.x + (w - newW) / 2, y: element.y + (h - newH) / 2,
     template: { ...source, w: newW, h: newH, parts } };
   if (source.appearance) rotated.template.appearance = rotateAppearance(source.appearance, box, point, turns);
-  rotated.template.parts = rotated.template.parts.map(part => part.part === 'obstacle' && part.appearance?.focalRim
-    ? { ...part, appearance: { ...part.appearance, focalRim: { ...part.appearance.focalRim, side: rotateSide(part.appearance.focalRim.side, turns) } } }
-    : part);
   if (source.decals) rotated.template.decals = source.decals.map(decal => ({
     ...decal, ...box(decal.x, decal.y, decal.w, decal.h),
     side: rotateSide(decal.side, turns),
@@ -195,9 +186,44 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = SCALE.
   return rotated;
 }
 
-function rotateSide(side, turns) {
-  const sides = ['N', 'E', 'S', 'W'];
-  return sides[(sides.indexOf(side) + turns) % 4];
+function rotateSide(side, turns, sides = ['N', 'E', 'S', 'W']) {
+  const index = sides.indexOf(side);
+  return index < 0 ? null : sides[(index + turns) % 4];
+}
+
+function rotateObstacle(part, shape, turns) {
+  const next = { ...part, shape };
+  if (part.interaction) {
+    const side = rotateSide(part.interaction.side, turns);
+    if (!side) return null;
+    next.interaction = { ...part.interaction, side };
+  }
+  if (!part.appearance) return next;
+  const appearance = { ...part.appearance };
+  for (const key of ['car', 'crane']) {
+    if (appearance[key] === undefined) continue;
+    appearance[key] = rotateSide(appearance[key], turns);
+    if (!appearance[key]) return null;
+  }
+  if (appearance.freightHinge) {
+    appearance.freightHinge = rotateSide(appearance.freightHinge, turns, ['NW', 'NE', 'SE', 'SW']);
+    if (!appearance.freightHinge) return null;
+  }
+  if (appearance.focalRim) {
+    const side = rotateSide(appearance.focalRim.side, turns);
+    if (!side) return null;
+    appearance.focalRim = { ...appearance.focalRim, side };
+  }
+  const salvage = appearance.salvage;
+  if (salvage) {
+    // The original two-state flag cannot express a half turn of an asymmetric piece.
+    const start = salvage.angle ?? (salvage.turned ? Math.PI / 2 : 0);
+    if (!Number.isFinite(start)) return null;
+    const full = 2 * Math.PI;
+    const angle = (start % full + turns * Math.PI / 2 + full) % full;
+    appearance.salvage = { ...salvage, turned: false, angle };
+  }
+  return { ...next, appearance };
 }
 
 function rotateAppearance(appearance, box, point, turns) {

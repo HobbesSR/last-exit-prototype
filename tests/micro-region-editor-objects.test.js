@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
+import { salvageAt } from '../map/micro/placeables/salvage.ts';
+import { createGenerationContext } from '../shared/map/context.ts';
+import { placeElement } from '../shared/map/element.ts';
+import { trunkSpill } from '../shared/map/trunk.ts';
+import { trunkContainers } from '../shared/simulation/containers.ts';
 import { filterPlaceableCatalog, pickableIds, placeableCatalog, rotateRegionElement } from '../public/region-editor-objects.js';
 
 test('rotation treats gates as center-anchored and reserves as top-left boxes', () => {
@@ -133,4 +138,49 @@ test('placeable catalog assigns family, tags, and size tier for every pickable p
   );
   assert.deepEqual(filterPlaceableCatalog(catalog, { search: 'checkpoint' }), [], 'a hidden placeable is not found by search');
   assert.ok(filterPlaceableCatalog(catalog, { search: 'slab' }).some(entry => entry.id === 'fallen-slab'));
+});
+
+test('imported vehicles turn with their stamped trunk and boom through save and reload', () => {
+  let car = buildPlaceable('derelict-car', { direction: 'E', table: 'common' }, 40).elements[0];
+  let crane = buildPlaceable('scrap-crane', { direction: 'E' }, 40).elements[0];
+  for (const [front, rear, x, y] of [['S', 'N', 0, -1], ['W', 'E', 1, 0], ['N', 'S', 0, 1], ['E', 'W', -1, 0]]) {
+    car = JSON.parse(JSON.stringify(rotateRegionElement(car)));
+    crane = JSON.parse(JSON.stringify(rotateRegionElement(crane)));
+    assert.equal(crane.template.parts[0].appearance.crane, front);
+    const ctx = createGenerationContext(1);
+    placeElement(ctx, car.template, 100 + car.x, 100 + car.y, { nodeId: 'yard' });
+    const [body] = ctx.map.obstacles;
+    assert.equal(body.appearance.car, front);
+    assert.deepEqual(body.interaction, { kind: 'trunk', side: rear, table: 'common' });
+    const [marker] = trunkContainers(ctx.map.obstacles);
+    assert.deepEqual(marker.normal, { x, y });
+    // Centre (160, 140), half length 50, marker and spill 1 and 30 beyond the face.
+    assert.deepEqual([marker.x, marker.y], [160 + 51 * x, 140 + 51 * y]);
+    assert.deepEqual(trunkSpill(marker), { x: 160 + 80 * x, y: 140 + 80 * y });
+  }
+});
+
+test('imported salvage turns both the polygon and its markings from the authored angle', () => {
+  for (const initial of [0, Math.PI / 2, -0.37]) {
+    let element = initial < 0
+      ? salvageAt('bank', 'bank', 0, { x: 40, y: 40 }, initial, 40)
+      : buildPlaceable('salvage', { piece: 'bank', variant: 0, turned: initial !== 0 }, 40).elements[0];
+    for (let turn = 1; turn <= 4; turn++) {
+      const first = element.template.parts[0].shape.points[0];
+      element = JSON.parse(JSON.stringify(rotateRegionElement(element)));
+      const { shape, appearance } = element.template.parts[0];
+      assert.deepEqual(shape.points[0], { x: -first.y || 0, y: first.x });
+      const expected = (initial + turn * Math.PI / 2) % (2 * Math.PI);
+      assert.ok(Math.abs(appearance.salvage.angle - expected) < 1e-9);
+    }
+  }
+});
+
+test('a hinge and focal rim turn together on the same imported obstacle', () => {
+  const appearance = { freightHinge: 'NW', focalRim: { side: 'N', color: 'sodiumAmber' } };
+  const part = { part: 'obstacle', kind: 'container', shape: { kind: 'rect', x: 0, y: 0, w: 10, h: 20 }, appearance };
+  const element = { x: 0, y: 0, template: { w: 10, h: 20, parts: [part] } };
+  const rotated = rotateRegionElement(element, -1);
+  assert.deepEqual(rotated.template.parts[0].appearance, { freightHinge: 'SW', focalRim: { side: 'W', color: 'sodiumAmber' } });
+  assert.equal(appearance.focalRim.side, 'N');
 });
