@@ -16,16 +16,19 @@
  */
 import os from 'node:os';
 import { readFile, writeFile } from 'node:fs/promises';
-import { WorkshopSession } from '../map/tools/workshop/session.mts';
-import { SYNTHETIC_PRESETS } from '../map/tools/workshop/presets.ts';
 
 const USAGE = `Usage: node tools/region-workshop.mjs <command> [options]
 
+Use --name=value or --name value. Values must be nonempty. The last value wins for repeated options.
 All commands accept --out=FILE to write JSON instead of printing it.
 For a replayable export, omit --out and use the bundlePath in the summary.
+Boolean switches accept true or false, or omit the value for true.
+--synthetic selects synthetic cases by its presence.
+With --render on build, pin, compare or replay, camera and scene options are
+  --zoom=N --width=N --height=N --roofs --fog --canopy-fade --theme=NAME
 
 Commands:
-  discover  --type=junkyard [--synthetic] [--map-seeds=1,2,3] [--cache=DIR] [--file=PATH]
+  discover  [--type=junkyard] [--synthetic] [--map-seeds=1,2,3] [--cache[=DIR]] [--file=PATH]
             [--presets=tiny-lot,typical-lot] [--seeds=1,2,3] (synthetic cases only)
             [--min-cells=N] [--max-cells=N] [--irregular] [--has-holes]
             [--min-portals=N] [--max-portals=N]
@@ -34,7 +37,7 @@ Commands:
             [--parameters='{"k":v}'] [--render=none|schematic|diagnostic|production] [--zoom=N]
             [--role=contestant|gladiator] [--one-shot] [--session=ID]
   inspect   --target=error|route|placement|child [--case=ID] [--gallery=NAME] [--index=N] [--id=STR]
-            [--from=P1 --to=P2] [--trace] [--session=ID]
+            [--type=T --preset=P --seed=N] [--from=P1 --to=P2] [--trace] [--session=ID]
   pin       --name=PIN [--gallery=NAME] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
   compare   --pin=PIN [--gallery=NAME] [--rank-by=navigation|detour|fill|elements|loot|buildMs]
             [--top=5] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
@@ -46,19 +49,47 @@ Commands:
             and 3 warm renders regardless of --samples.
 `;
 
-function parseFlags(argv) {
+const renderOptions = ['render', 'zoom', 'width', 'height', 'roofs', 'fog', 'canopy-fade', 'theme'];
+const caseOptions = ['gallery', 'case', 'type', 'preset', 'seed'];
+const commandOptions = new Map([
+  ['discover', ['type', 'synthetic', 'map-seeds', 'cache', 'file', 'presets', 'seeds', 'min-cells',
+    'max-cells', 'irregular', 'has-holes', 'min-portals', 'max-portals', 'limit', 'gallery']],
+  ['build', [...caseOptions, 'brief', 'parameters', 'role', 'one-shot', ...renderOptions]],
+  ['inspect', [...caseOptions, 'target', 'index', 'id', 'from', 'to', 'trace']],
+  ['pin', ['name', 'gallery', ...renderOptions]],
+  ['compare', ['pin', 'gallery', 'rank-by', 'top', ...renderOptions]],
+  ['export', ['case', 'gallery']],
+  ['replay', ['bundle', 'one-shot', ...renderOptions]],
+  ['status', []],
+  ['bench', ['type', 'samples', 'production']],
+]);
+const switches = new Set(['synthetic', 'irregular', 'has-holes', 'one-shot', 'trace', 'production',
+  'roofs', 'fog', 'canopy-fade']);
+
+function parseFlags(command, argv) {
+  const names = commandOptions.get(command);
+  if (!names) throw new Error(`Unknown command "${command}". Run with --help for usage.`);
   const flags = new Map();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (!arg.startsWith('--')) continue;
+    if (!arg.startsWith('--')) throw new Error(`Unexpected argument for ${command}: ${arg}`);
     const eq = arg.indexOf('=');
-    if (eq >= 0) {
-      flags.set(arg.slice(2, eq), arg.slice(eq + 1));
-    } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
-      flags.set(arg.slice(2), argv[++i]);
-    } else {
-      flags.set(arg.slice(2), 'true');
+    const name = eq < 0 ? arg.slice(2) : arg.slice(2, eq);
+    if (name !== 'session' && name !== 'out' && !names.includes(name)) {
+      throw new Error(`Unknown option for ${command}: --${name}`);
     }
+    let value = eq < 0 ? undefined : arg.slice(eq + 1);
+    if (value === undefined && i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      value = argv[++i];
+    }
+    if (switches.has(name)) {
+      if (value !== undefined && value !== 'true' && value !== 'false') {
+        throw new Error(`Expected true or false for --${name}, got ${value}`);
+      }
+    } else if (value === '' || (value === undefined && name !== 'cache')) {
+      throw new Error(`Missing value for --${name}`);
+    }
+    flags.set(name, value ?? 'true');
   }
   return flags;
 }
@@ -99,7 +130,14 @@ if (!cmd || cmd === '--help' || cmd === '-h') {
   process.exit(0);
 }
 
-const flags = parseFlags(rest);
+let flags;
+try {
+  flags = parseFlags(cmd, rest);
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
+const { WorkshopSession } = await import('../map/tools/workshop/session.mts');
 const session = new WorkshopSession({ sessionId: flags.get('session') ?? 'default' });
 
 try {
@@ -223,6 +261,7 @@ try {
   } else if (cmd === 'status') {
     output = session.status();
   } else if (cmd === 'bench') {
+    const { SYNTHETIC_PRESETS } = await import('../map/tools/workshop/presets.ts');
     const type = flags.get('type') ?? 'junkyard';
     const samples = Number(flags.get('samples') ?? 8);
     const withProduction = flags.get('production') === 'true';
@@ -313,8 +352,6 @@ try {
       representativeGallery6CasesWithSchematicMs: galleryMs,
       ...(production ? { productionRender: production } : {}),
     };
-  } else {
-    throw new Error(`Unknown command "${cmd}". Run with --help for usage.`);
   }
 
   const json = JSON.stringify(output, null, 2) + '\n';
