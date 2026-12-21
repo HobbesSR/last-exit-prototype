@@ -74,6 +74,11 @@ export function makeArenaScene(api) {
       this.pickupImages = new PointImages(this, pickupShadowLayer, pickupLayer, this.art);
       const trapShadowLayer = this.add.container(0, 0), trapLayer = this.add.container(0, 0);
       this.trapImages = new PointImages(this, trapShadowLayer, trapLayer, this.art);
+      // Pool reset order. The world container below sets display order.
+      this.pointPools = [
+        this.pickupImages, this.propImages, this.caseImages,
+        this.gateImages, this.sensorImages, this.trapImages,
+      ];
       this.foreground = this.add.graphics();
       this.actorRoles = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
@@ -139,7 +144,7 @@ export function makeArenaScene(api) {
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
-      this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
+      for (const pool of this.pointPools) pool.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
       // that subject at every viewport/zoom; its authoritative position is bounded.
       this.cameras.main.removeBounds();
@@ -154,7 +159,7 @@ export function makeArenaScene(api) {
       this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
       this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
-      this.pickupImages.reset(); this.propImages.reset(); this.caseImages.reset(); this.gateImages.reset(); this.sensorImages.reset(); this.trapImages.reset();
+      for (const pool of this.pointPools) pool.reset();
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -481,7 +486,7 @@ export function makeArenaScene(api) {
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
         this.actorRoles.clear();
-        for (const pool of [this.propImages, this.caseImages, this.pickupImages, this.gateImages, this.sensorImages, this.trapImages]) { pool.begin(); pool.end(); }
+        for (const pool of this.pointPools) { pool.begin(); pool.end(); }
         stop('render.frame'); endProfileFrame(); return;
       }
       const actorBodies = bodyRelations(state.bodies);
