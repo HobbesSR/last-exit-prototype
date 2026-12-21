@@ -45,23 +45,15 @@ export function validateItemPayload(item: GroundItem | InventoryItem, s: Game): 
   return item.kind === 'access' && 'id' in item;
 }
 
-/** Labels are compatibility metadata, never runtime lookup keys. Forks hold only tentative additions. */
+/** Labels are compatibility metadata, never runtime lookup keys. */
 export interface ItemRegistry {
   ids: Map<string, ItemId>;
   labels: Map<ItemId, ItemLabel>;
-  parent?: ItemRegistry | undefined;
 }
 const registry = (s: Game): ItemRegistry => s.itemIdentities ??= { ids: new Map(), labels: new Map() };
-function lookup<K, V>(r: ItemRegistry | undefined, field: 'ids' | 'labels', key: K): V | undefined {
-  for (; r; r = r.parent) {
-    const value = (r[field] as Map<K, V>).get(key);
-    if (value !== undefined) return value;
-  }
-  return undefined;
-}
-export const itemIdForLabel = (s: Game, label: string): ItemId | undefined => lookup(s.itemIdentities, 'ids', label);
+export const itemIdForLabel = (s: Game, label: string): ItemId | undefined => s.itemIdentities?.ids.get(label);
 export function itemLabel(s: Game, id: ItemId): ItemLabel {
-  const label = lookup<ItemId, ItemLabel>(s.itemIdentities, 'labels', id);
+  const label = s.itemIdentities?.labels.get(id);
   if (label === undefined) throw new Error(`Unregistered item identity ${id}`);
   return label;
 }
@@ -81,20 +73,6 @@ export function registerItemLabel(s: Game, label: string): ItemId {
   const id = next as ItemId, r = registry(s);
   r.ids.set(label, id); r.labels.set(id, label as ItemLabel); s.itemSerial = next + 1;
   return id;
-}
-/** Copy-on-write identity transaction. Discarding this game discards all new labels and both counters. */
-export function forkItemAllocation(s: Game): Game {
-  return { ...s, itemIdentities: { ids: new Map(), labels: new Map(), parent: registry(s) } };
-}
-/** Publish only additions owned by this transaction, including a staged pickup's parent transaction. */
-export function commitItemAllocation(s: Game, stage: Game): void {
-  const target = registry(s), layers: ItemRegistry[] = [];
-  for (let r = stage.itemIdentities; r && r !== target; r = r.parent) layers.push(r);
-  for (const layer of layers.reverse()) {
-    for (const [label, id] of layer.ids) target.ids.set(label, id);
-    for (const [id, label] of layer.labels) target.labels.set(id, label);
-  }
-  s.itemSerial = stage.itemSerial; s.scatterSerial = stage.scatterSerial;
 }
 /** One monotonic numeric domain; legacy allocation labels preserve the independent scatter schedule. */
 export function allocateItemId(s: Game): ItemId {

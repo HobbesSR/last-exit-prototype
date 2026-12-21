@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, createGameRecord, disposePhysics, snapshot } from '../shared/simulation.ts';
-import { allocateItemId, ensureItemIdentity, forkItemAllocation, initializeItemInstances, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
+import { allocateItemId, ensureItemIdentity, initializeItemInstances, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
 import { allocateInCore, ensureInCore, initItemAllocation, nextItemIdInCore } from '../shared/item-allocation-core.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
@@ -56,7 +56,7 @@ test('reload identities validate before normalization mutates records and join t
   }
 });
 
-test('item allocation belongs to each game across core initialization and tentative forks', async () => {
+test('item allocation belongs to each game across core initialization and independent records', async () => {
   const content = { ...defaultContent(), roster: { contestants: ['A'], gladiators: [] }, discovery: false };
   const map = () => arena({ cols: 4, rows: 3, spawns: [{ x: 100, y: 100 }],
     items: [{ id: 'authored', kind: 'cell', charge: 1, x: 300, y: 200 }] }).map;
@@ -93,23 +93,27 @@ test('item allocation belongs to each game across core initialization and tentat
     }]));
     const bound = createGameRecord(17, map(), content, undefined, tracked);
     assert.ok(calls.nextId > 0, 'authored item normalization uses the supplied binding');
-    const fork = forkItemAllocation(bound);
-    assert.equal(fork.itemAllocator, tracked);
-    const serial = bound.itemSerial, scatter = bound.scatterSerial;
-    const id = allocateItemId(fork);
-    assert.equal(id, serial);
-    assert.equal(itemLabel(fork, id), `instance-${scatter}`);
+    assert.equal(bound.itemAllocator, tracked);
+    const serial = game.itemSerial, scatter = game.scatterSerial;
+    const reserved = `instance-${scatter}`;
+    assert.equal(registerItemLabel(bound, reserved), serial);
+    const id = allocateItemId(bound);
+    assert.equal(id, serial + 1);
+    assert.equal(itemLabel(bound, id), `instance-${scatter + 1}`);
     const item = { kind: 'cell', charge: 0 };
-    ensureItemIdentity(fork, item);
+    ensureItemIdentity(bound, item);
+    assert.equal(item.instanceId, id + 1);
     assert.equal(item.lineageId, item.instanceId);
-    assert.equal(registerItemLabel(fork, 'fork-only'), item.instanceId + 1);
+    assert.equal(bound.scatterSerial, scatter + 3);
     assert.equal(calls.allocate, 1);
     assert.equal(calls.ensure, 1);
-    assert.equal(bound.itemSerial, serial);
-    assert.equal(bound.scatterSerial, scatter);
-    assert.equal(itemIdForLabel(bound, 'fork-only'), undefined);
-    assert.equal(itemIdForLabel(bound, `instance-${scatter}`), undefined);
-    assert.equal(itemIdForLabel(fork, 'authored'), itemIdForLabel(bound, 'authored'));
+
+    assert.equal(game.itemSerial, serial);
+    assert.equal(game.scatterSerial, scatter);
+    assert.equal(itemIdForLabel(game, reserved), undefined);
+    assert.equal(allocateItemId(game), serial);
+    assert.equal(itemLabel(game, serial), reserved);
+    assert.equal(itemIdForLabel(bound, 'authored'), itemIdForLabel(game, 'authored'));
   } finally {
     disposePhysics(game);
   }

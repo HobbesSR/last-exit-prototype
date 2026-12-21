@@ -1098,11 +1098,11 @@ export interface ItemAllocator {
 }
 
 export interface Game {
-  /** Private engine binding; enumerable so tentative game copies keep the same allocator. */
+  /** Private core binding supplied before item normalization. */
   itemAllocator?: ItemAllocator | undefined;
-  /** Private match identity registry; staged plans fork it explicitly. */
+  /** Private match identity registry, including labels of consumed items. */
   itemIdentities?: import('./item-instances.ts').ItemRegistry | undefined;
-  /** Temporary compatibility phase: preserves allocation-driven drop geometry (24.4). */
+  /** Legacy phase for reserving instance labels (24.4). */
   scatterSerial?: number | undefined;
   /** L0 deterministic allocation counter; independent of legacy RNG/event IDs. */
   itemSerial?: number | undefined;

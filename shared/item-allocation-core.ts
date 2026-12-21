@@ -3,7 +3,7 @@ import type { Game, InventoryItem, ItemAllocator, ItemId, ItemLabel } from './ty
 
 // A game explicitly binds Rust's item counter operations (27, D6). Bare records
 // retain their synchronous setup path regardless of other games' initialization.
-// Labels and registry parent layers remain JS compatibility metadata.
+// Labels remain JS compatibility metadata.
 interface ItemAllocationExports {
   item_allocation_new(): number;
   item_allocation_input(state: number, len: number): number;
@@ -24,14 +24,8 @@ export const initItemAllocation = (): Promise<ItemAllocator> => loading ??= init
   });
 });
 
-function labelKnown(s: Game, label: string): boolean {
-  for (let r = s.itemIdentities; r; r = r.parent) if (r.ids.has(label)) return true;
-  return false;
-}
 function idKnown(s: Game, id: ItemId | undefined): boolean {
-  if (id === undefined) return false;
-  for (let r = s.itemIdentities; r; r = r.parent) if (r.labels.has(id)) return true;
-  return false;
+  return id !== undefined && !!s.itemIdentities?.labels.has(id);
 }
 function validMetadata(item: InventoryItem): boolean {
   return (item.quality === undefined || Number.isInteger(item.quality) && item.quality >= 1 && item.quality <= 5)
@@ -49,7 +43,7 @@ function run(binding: ItemAllocationBinding, s: Game, mode: number, item?: Inven
   let phase = scatter;
   if (mode !== 2 && valid && (!item || item.instanceId === undefined)
     && Number.isSafeInteger(phase) && phase >= 0) {
-    while (phase < Number.MAX_SAFE_INTEGER && labelKnown(s, `instance-${phase}`)) phase++;
+    while (phase < Number.MAX_SAFE_INTEGER && s.itemIdentities?.ids.has(`instance-${phase}`)) phase++;
   }
   const input = core.item_allocation_input(state, 17) >>> 0;
   new Float64Array(core.memory.buffer, input, 17).set([
