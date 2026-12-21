@@ -554,7 +554,7 @@ export function createAuthorController(host) {
     button.type = 'button';
     button.dataset.kind = id;
     button.append(icon, label);
-    button.addEventListener('click', () => { choose(); syncToolUI(); host.draw(); });
+    button.addEventListener('click', choose);
     return button;
   }
 
@@ -579,11 +579,33 @@ export function createAuthorController(host) {
     $('author-general-pane').hidden = inspectorTab !== 'general';
   }
 
+  const picker = createPlaceablePicker({
+    $, catalog, paletteItem,
+    canOpen: () => !!reference,
+    selectedId: () => toolPlaceableId,
+    preview(id, width, height) {
+      const params = PLACEABLES[id].examples[0];
+      const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
+      return thumbnail(shapes, '#b8ec76', Infinity, width, height);
+    },
+    select(id) {
+      toolPlaceableId = id;
+      toolParams = structuredClone(PLACEABLES[id].examples[0]);
+    },
+    syncToolUI,
+    draw: () => host.draw(),
+    focusCanvas: () => canvas.focus(),
+  });
+
   function buildPalettes() {
     picker.buildPalette();
     $('author-loot-palette').replaceChildren(...['', ...Object.keys(CONTAINER_FOOTPRINTS)].map(kind =>
       paletteItem(kind, lootNames[kind] ?? 'Loose loot', thumbnail([lootFootprint({ x: 0, y: 0, kind })], lootColor(kind), 0.65),
-        () => { lootKind = kind; })));
+        () => {
+          lootKind = kind;
+          syncToolUI();
+          host.draw();
+        })));
   }
 
   function syncBoundaryControls() {
@@ -1458,25 +1480,6 @@ export function createAuthorController(host) {
       next.focus();
     });
   }
-  const picker = createPlaceablePicker({
-    $, catalog, paletteItem,
-    canOpen: () => !!reference,
-    selectedId: () => toolPlaceableId,
-    preview(id, width, height) {
-      const params = PLACEABLES[id].examples[0];
-      const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
-      return thumbnail(shapes, '#b8ec76', Infinity, width, height);
-    },
-    select(id) {
-      toolPlaceableId = id;
-      toolParams = structuredClone(PLACEABLES[id].examples[0]);
-    },
-    syncToolUI,
-    finishDialogSelection() {
-      host.draw();
-      canvas.focus();
-    },
-  });
   $('author-undo').addEventListener('click', () => restoreHistory(undo, redo, 'Undid edit.'));
   $('author-redo').addEventListener('click', () => restoreHistory(redo, undo, 'Redid edit.'));
 

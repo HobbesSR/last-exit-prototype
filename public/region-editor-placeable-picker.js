@@ -1,11 +1,22 @@
 import { filterPlaceableCatalog } from './region-editor-objects.js';
 
 export function createPlaceablePicker({
-  $, catalog, paletteItem, canOpen, selectedId, preview, select, syncToolUI, finishDialogSelection,
+  $, catalog, paletteItem, canOpen, selectedId, preview, select, syncToolUI, draw, focusCanvas,
 }) {
+  function choose(id, dialog = null) {
+    select(id);
+    dialog?.close();
+    syncToolUI();
+    if (dialog) {
+      $('author-placeable-id').querySelector(`[data-kind="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+    draw();
+    if (dialog) focusCanvas();
+  }
+
   function buildPalette() {
     $('author-placeable-id').replaceChildren(...catalog.map(({ id, label }) =>
-      paletteItem(id, label, preview(id), () => select(id))));
+      paletteItem(id, label, preview(id), () => choose(id))));
     const familySelect = $('placeable-filter-family');
     const tagSelect = $('placeable-filter-tag');
     if (familySelect && familySelect.options.length <= 1) {
@@ -65,13 +76,7 @@ export function createPlaceablePicker({
         tags.append(chip);
       }
       card.append(thumbWrap, head, summary, tags);
-      card.addEventListener('click', () => {
-        select(entry.id);
-        $('placeable-picker-dialog').close();
-        syncToolUI();
-        $('author-placeable-id').querySelector(`[data-kind="${entry.id}"]`)?.scrollIntoView({ block: 'nearest' });
-        finishDialogSelection();
-      });
+      card.addEventListener('click', () => choose(entry.id, $('placeable-picker-dialog')));
       return card;
     }));
   }
