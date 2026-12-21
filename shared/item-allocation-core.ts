@@ -43,7 +43,10 @@ function run(binding: ItemAllocationBinding, s: Game, mode: number, item?: Inven
   let phase = scatter;
   if (mode !== 2 && valid && (!item || item.instanceId === undefined)
     && Number.isSafeInteger(phase) && phase >= 0) {
-    while (phase < Number.MAX_SAFE_INTEGER && s.itemIdentities?.ids.has(`instance-${phase}`)) phase++;
+    const ids = s.itemIdentities?.ids;
+    if (ids) {
+      while (phase < Number.MAX_SAFE_INTEGER && ids.has(`instance-${phase}`)) phase++;
+    }
   }
   const input = core.item_allocation_input(state, 17) >>> 0;
   new Float64Array(core.memory.buffer, input, 17).set([
