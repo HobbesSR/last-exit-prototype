@@ -42,20 +42,20 @@ export function placeableCatalog(placeables, buildPlaceableFn, cellSize = SCALE.
   return pickableIds(placeables).map(id => {
     const placeable = placeables[id];
     const meta = PLACEABLE_CATALOG_META[id] ?? { family: 'General', tags: [] };
-    let body = { w: 1, h: 1 };
+    let body = null;
     try {
       const built = buildPlaceableFn(id, placeable.examples[0], cellSize);
       if (built && !('refused' in built)) body = built.demand.body;
-    } catch { /* fall back to 1x1 body */ }
+    } catch { /* An invalid example leaves just this footprint unavailable. */ }
     return {
       id,
       label: meta.label ?? id.replaceAll('-', ' '),
       summary: placeable.summary,
       family: meta.family,
       tags: [...meta.tags],
-      width: body.w,
-      height: body.h,
-      sizeCategory: placeableSizeCategory(body.w, body.h),
+      width: body?.w ?? null,
+      height: body?.h ?? null,
+      sizeCategory: body ? placeableSizeCategory(body.w, body.h) : null,
       rotatable: Boolean(placeable.rotate),
     };
   });

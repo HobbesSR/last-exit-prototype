@@ -14,9 +14,17 @@ export function createPlaceablePicker({
     if (dialog) focusCanvas();
   }
 
+  function examplePreview(entry, width, height) {
+    if (entry.sizeCategory) return preview(entry.id, width, height);
+    const notice = document.createElement('span');
+    notice.textContent = 'Footprint unavailable';
+    notice.title = `${entry.id} · first example`;
+    return notice;
+  }
+
   function buildPalette() {
-    $('author-placeable-id').replaceChildren(...catalog.map(({ id, label }) =>
-      paletteItem(id, label, preview(id), () => choose(id))));
+    $('author-placeable-id').replaceChildren(...catalog.map(entry =>
+      paletteItem(entry.id, entry.label, examplePreview(entry), () => choose(entry.id))));
     const familySelect = $('placeable-filter-family');
     const tagSelect = $('placeable-filter-tag');
     if (familySelect && familySelect.options.length <= 1) {
@@ -56,15 +64,18 @@ export function createPlaceablePicker({
       card.setAttribute('aria-pressed', String(entry.id === selectedId()));
       const thumbWrap = document.createElement('div');
       thumbWrap.className = 'placeable-card-thumb';
-      thumbWrap.append(preview(entry.id, 96, 60));
+      thumbWrap.append(examplePreview(entry, 96, 60));
       const head = document.createElement('div');
       head.className = 'placeable-card-title';
       const title = document.createElement('strong');
       title.textContent = entry.label;
-      const size = document.createElement('span');
-      size.className = 'placeable-card-size';
-      size.textContent = `${entry.width}\u00d7${entry.height}`;
-      head.append(title, size);
+      head.append(title);
+      if (entry.sizeCategory) {
+        const size = document.createElement('span');
+        size.className = 'placeable-card-size';
+        size.textContent = `${entry.width}\u00d7${entry.height}`;
+        head.append(size);
+      }
       const summary = document.createElement('p');
       summary.className = 'placeable-card-summary';
       summary.textContent = entry.summary;

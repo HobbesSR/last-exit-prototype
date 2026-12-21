@@ -13,8 +13,20 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   const errors = [];
   collectBrowserErrors(page, errors, { consoleErrors: text => !text.includes('404') });
-  // The empty canvas offers a pointer- and keyboard-accessible way to start a region.
+  // Only this first editor load sees failed examples. Keep the real SDK for every other build.
+  await page.route('**/map/micro/placeables/index.ts', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      export * from './index.ts?original';
+      import { buildPlaceable as build } from './index.ts?original';
+      export function buildPlaceable(id, params, cellSize) {
+        if (id === 'compound-ring') return { refused: 'no fit' };
+        if (id === 'container-row') throw new RangeError('invalid example');
+        return build(id, params, cellSize);
+      }`,
+  }), { times: 1 });
   await page.goto(`${base}/dev/micro/editor`);
+  // The empty canvas offers a pointer- and keyboard-accessible way to start a region.
   const emptyNewRegion = page.locator('#new-region-empty');
   const backgroundColor = () => emptyNewRegion.evaluate(button => getComputedStyle(button).backgroundColor);
   const restingColor = await backgroundColor();
@@ -26,6 +38,29 @@ try {
     && getComputedStyle(button).outlineStyle === 'solid'), true, 'empty canvas New Region shows keyboard focus');
   await emptyNewRegion.click();
   assert.equal(await page.locator('#new-region-dialog').isVisible(), true, 'empty canvas New Region opens the dialog');
+  await page.locator('#new-region-create').click();
+  await page.locator('[data-author-mode=fill]').click();
+  await page.locator('[data-author-tool=placeable]').click();
+  const palette = page.locator('#author-placeable-id');
+  await page.locator('#author-placeable-picker-scroll').screenshot({ path: 'test-results/editor-example-palette.png' });
+  await palette.locator('[data-kind=container-row]').click();
+  assert.equal(await palette.locator('[data-kind=container-row]').getAttribute('aria-pressed'), 'true');
+  await page.locator('#author-placeable-expand').click();
+  const cards = page.locator('#placeable-dialog-grid');
+  for (const picker of [palette, cards]) {
+    for (const id of ['compound-ring', 'container-row']) {
+      const item = picker.locator(`[data-kind="${id}"]`);
+      assert.match(await item.textContent(), /Footprint unavailable/);
+      assert.equal(await item.locator('canvas, .placeable-card-size').count(), 0);
+    }
+    assert.equal(await picker.locator('[data-kind=cover-piece] canvas').count(), 1);
+  }
+  assert.equal(await cards.locator('[data-kind=cover-piece] .placeable-card-size').textContent(), '1×1');
+  await page.locator('#placeable-picker-dialog').screenshot({ path: 'test-results/editor-example-dialog.png' });
+  await page.locator('#placeable-filter-size').selectOption('small');
+  assert.equal(await cards.locator('[data-kind=compound-ring], [data-kind=container-row]').count(), 0);
+  await cards.locator('[data-kind=cover-piece]').click();
+  assert.equal(await palette.locator('[data-kind=cover-piece]').getAttribute('aria-pressed'), 'true');
 
   await page.goto(`${base}/dev/micro`);
   await page.waitForFunction(() => window.microLabDebug?.().result, null, { timeout: 15000 });
