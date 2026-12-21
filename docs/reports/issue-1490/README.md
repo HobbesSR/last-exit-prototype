@@ -6,7 +6,9 @@ occludes a second rifle when player fog is enabled. The moving rifle keeps a lin
 whose presented position changes while the item record stays in place. An unknown weapon tag
 exercises the procedural fallbacks, and a retained frame exercises historical records.
 
-Run from the repository root with the Rust toolchain and Chrome available. The second argument
+Run from the repository root at `c2009a2d` with the Rust toolchain and Chrome available.
+That revision serves the original `/pickup-art.js` and SVGs the witness loads. The first
+argument below selects the comparison baseline within that checkout. The second argument
 is optional and accepts a local older recording in JSON, NDJSON, or gzip form.
 
 ```text

@@ -54,7 +54,7 @@ async function checkControls(browser, base) {
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/content-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
   const game = createGameRecord(4217, generatedMap(), defaultContent()), me = game.players[0], hunter = game.players.find(p => p.role === 'gladiator');
-  me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 1 }, null, null, null];
+  me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 1 }, { kind: 'bandage', count: 1 }, null, null];
   game.map.gates = [];
   try {
     await page.goto(`${base}/content-fixture`);
@@ -67,6 +67,12 @@ async function checkControls(browser, base) {
       const slots = () => [...$('equipment-slots').children].slice(0, 3).map(b => [b.ariaLabel, b.title]);
       const read = () => ({ slots: slots(), clock: $('clock').textContent, objective: $('objective').textContent });
       hud.render({ ...base, presentation: a }); const first = read();
+      // The inventory image must load the same SVG the ground drawer resolves (#2067).
+      const { ART_ASSETS, pickupBinding } = await import('/art-catalog.js');
+      const ground = pickupBinding({ kind: 'bandage' });
+      const icon = $('equipment-slots').querySelector('[data-slot="3"] img.slot-art');
+      await icon.decode();
+      const bandage = { ground: ART_ASSETS[ground.asset].svg, slot: icon.getAttribute('src') };
       // The same ids and counts under another descriptor: only the labels differ.
       hud.render({ ...base, presentation: b }); const replaced = read();
       const bare = { ...state, duration: undefined };
@@ -165,9 +171,6 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: atTick(18, { hp: 95, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
       const healGain = [health.style.transitionDuration, healBar.style.width, shieldBar.style.width, track.querySelectorAll('.health-chunk').length];
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      // A bandage on the ground has its own art (#1558).
-      const { pickupArt } = await import('/pickup-art.js'), bandageArt = pickupArt({ kind: 'bandage' });
-      const bandage = { texture: bandageArt?.texture, served: bandageArt ? (await fetch(bandageArt.url)).ok : false };
       const gladiator = { ...base, playerId: hunterId };
       hud.render({ ...gladiator, presentation: a }); const kitA = [$('player-name').textContent, $('skill').dataset.tip];
       hud.render({ ...gladiator, presentation: null }); const kitUnknown = [$('player-name').textContent, $('skill').dataset.tip];
@@ -218,7 +221,8 @@ async function checkControls(browser, base) {
       'catch-up heal+hit fills to 70%, holds the chunk preview spanning 70–80% across an unchanged frame, and removes the chunk on inner animationend');
     assert.deepEqual(result.healGain, ['0.25s', '95%', '0%', 0], 'healing previews endpoint immediately, fills smoothly, and keeps shield at 0% width');
     assert.ok(result.shieldTransitions >= 1 && result.bleedTransitions >= 1, 'shield and bleed fire real CSS width transitions across zero boundaries');
-    assert.deepEqual(result.bandage, { texture: 'pickup-bandage', served: true }, 'a ground bandage has its own pickup art');
+    const bandageSvg = '/assets/art/pickup-bandage.svg';
+    assert.deepEqual(result.bandage, { ground: bandageSvg, slot: bandageSvg }, 'ground and inventory use the served bandage art');
     assert.equal(result.waitingHidden, true, 'a waiting frame hides the channel bar');
     assert.equal(result.spectatorHidden, true, 'a view without a local player hides the channel bar');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
