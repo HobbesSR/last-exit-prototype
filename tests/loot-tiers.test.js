@@ -8,7 +8,7 @@ import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, tierFromWeigh
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
-import { LOOT_TIER_TABLES, rollLoot } from '../shared/simulation/loot-tables.ts';
+import { LOOT_SCHEDULES, rollLoot } from '../shared/simulation/loot-tables.ts';
 
 const MIXES = [[70, 25, 5, 0, 0], [35, 45, 18, 2, 0], [10, 30, 40, 18, 2], [0, 10, 30, 45, 15], [0, 0, 10, 40, 50]];
 const arena = () => ({ width: 600, height: 400,
@@ -144,11 +144,11 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
       const siteId = `zone-${col}`;
       const item = rollLoot(catalogue, map, seed, lootSite(siteId, 'general', ['weapon'], col * 100 + 50, 250));
       assert.ok(item, `mix ${mix} has eligible loot`);
-      const expectedTier = tierFromWeights(LOOT_TIER_TABLES.general[mix - 1], itemRoll(seed, JSON.stringify([siteId, 'tier'])));
+      const expectedTier = tierFromWeights(LOOT_SCHEDULES.general[mix - 1], itemRoll(seed, JSON.stringify([siteId, 'tier'])));
       assert.equal(item.tier, expectedTier, `position in mix ${mix} selects its configured tier`);
       counts[item.tier]++;
     }
-    const weights = LOOT_TIER_TABLES.general[mix - 1];
+    const weights = LOOT_SCHEDULES.general[mix - 1];
     for (const [tier, weight] of weights.entries()) {
       if (!weight) assert.equal(counts[tier], 0, `mix ${mix} never selects zero-weight tier ${tier}`);
     }
@@ -159,24 +159,24 @@ test('general loot follows the spatial mix and chooses a tier before sampling it
   for (const seed of seeds) {
     const draw = itemRoll(seed, JSON.stringify([boundarySite.id, 'tier']));
     assert.equal(rollLoot(catalogue, map, seed, { ...boundarySite, x: 99.999 }).tier,
-      tierFromWeights(LOOT_TIER_TABLES.general[0], draw), 'just before the edge uses mix 1');
+      tierFromWeights(LOOT_SCHEDULES.general[0], draw), 'just before the edge uses mix 1');
     assert.equal(rollLoot(catalogue, map, seed, boundarySite).tier,
-      tierFromWeights(LOOT_TIER_TABLES.general[1], draw), 'the edge itself uses mix 2');
+      tierFromWeights(LOOT_SCHEDULES.general[1], draw), 'the edge itself uses mix 2');
   }
 
   const manyTierOne = Array.from({ length: 20 }, (_, i) => lootItem(`a-${String(i).padStart(2, '0')}`, 1, ['weapon']));
   const weightedByTier = [...manyTierOne, lootItem('b', 2, ['weapon'])];
   for (const seed of seeds) {
     const item = rollLoot(weightedByTier, map, seed, lootSite('tier-first', 'general', ['weapon'], 50, 250));
-    const availableWeights = LOOT_TIER_TABLES.general[0].map((weight, tier) => (tier === 1 || tier === 2) ? weight : 0);
+    const availableWeights = LOOT_SCHEDULES.general[0].map((weight, tier) => (tier === 1 || tier === 2) ? weight : 0);
     const expectedTier = tierFromWeights(availableWeights, itemRoll(seed, JSON.stringify(['tier-first', 'tier'])));
     assert.equal(item.tier, expectedTier);
   }
 
   const middleSite = lootSite('fixed-x-middle', 'general', ['weapon'], 50, 250);
   const edgeSite = lootSite(middleSite.id, 'general', ['weapon'], 50, 50);
-  const rowSeed = seeds.find(seed => tierFromWeights(LOOT_TIER_TABLES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
-    !== tierFromWeights(LOOT_TIER_TABLES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
+  const rowSeed = seeds.find(seed => tierFromWeights(LOOT_SCHEDULES.general[0], itemRoll(seed, JSON.stringify([middleSite.id, 'tier'])))
+    !== tierFromWeights(LOOT_SCHEDULES.general[2], itemRoll(seed, JSON.stringify([edgeSite.id, 'tier']))));
   assert.ok(rowSeed !== undefined, 'a seed distinguishes the middle and edge mixes');
   assert.notEqual(
     rollLoot(catalogue, map, rowSeed, middleSite).tier,

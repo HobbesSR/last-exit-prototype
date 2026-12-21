@@ -2,16 +2,14 @@ import { itemRoll, spatialMix, tierFromWeights, virtualZone } from '../loot-tier
 import type { GameMap, Vec2 } from '../types.ts';
 import type { ItemDefinition } from './item-catalogue.ts';
 
-/** Weights for item tiers 0–5 (index 0 is common tier 0, 17.8). */
+/** Weights indexed by item tier, 0–5 (17.8). */
 export type TierWeights = readonly [number, number, number, number, number, number];
-type TierTable = readonly [TierWeights, TierWeights, TierWeights, TierWeights, TierWeights];
+type SpatialSchedule = readonly [TierWeights, TierWeights, TierWeights, TierWeights, TierWeights];
 
-const commonWeights = [1, 0, 0, 0, 0, 0] as const;
-const starterWeights = [0, 1, 0, 0, 0, 0] as const;
-
-/** Rows follow spatial mixes 1–5. Columns give weights for item tiers 0–5. */
-export const LOOT_TIER_TABLES = {
-  common: [commonWeights, commonWeights, commonWeights, commonWeights, commonWeights],
+/** Fixed schedules use one row everywhere. General follows spatial mixes 1–5. */
+export const LOOT_SCHEDULES = {
+  common: [1, 0, 0, 0, 0, 0],
+  starter: [0, 1, 0, 0, 0, 0],
   general: [
     [0, 70, 25, 5, 0, 0],
     [0, 35, 45, 18, 2, 0],
@@ -19,10 +17,9 @@ export const LOOT_TIER_TABLES = {
     [0, 0, 10, 30, 45, 15],
     [0, 0, 0, 10, 40, 50],
   ],
-  starter: [starterWeights, starterWeights, starterWeights, starterWeights, starterWeights],
-} as const satisfies Record<string, TierTable>;
+} as const satisfies Record<string, TierWeights | SpatialSchedule>;
 
-export type LootTableName = keyof typeof LOOT_TIER_TABLES;
+export type LootTableName = keyof typeof LOOT_SCHEDULES;
 
 export interface LootSite extends Vec2 {
   /** Stable within the map, available before any item gets an instance ID. */
@@ -38,10 +35,11 @@ export function rollLoot(
   return drawLoot(catalogue, seed, site.id, siteWeights(map, site), site.labels);
 }
 
-/** The named table's tier weights at a site's position: the row for its 5×5 spatial mix (LR6). */
+/** Resolve a schedule to a single row before drawing (LR6). */
 export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'table'>): TierWeights {
-  if (!Object.hasOwn(LOOT_TIER_TABLES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
-  return LOOT_TIER_TABLES[site.table][spatialMix(virtualZone(map, site)) - 1]!;
+  if (!Object.hasOwn(LOOT_SCHEDULES, site.table)) throw new RangeError(`Unknown loot tier table: ${site.table}`);
+  const schedule = LOOT_SCHEDULES[site.table];
+  return schedule.length === 6 ? schedule : schedule[spatialMix(virtualZone(map, site)) - 1]!;
 }
 
 /**
