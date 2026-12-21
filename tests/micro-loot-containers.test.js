@@ -48,7 +48,7 @@ test('a turned container swaps its footprint on odd turns and starts its unturne
   assert.deepEqual([0, 1, 2, 3, undefined].map(turn => containerFootprint('gun-case', turn)),
     [{ hx, hy }, { hx: hy, hy: hx }, { hx, hy }, { hx: hy, hy: hx }, { hx, hy }]);
   for (const turn of [undefined, 1, 2, 3]) {
-    const body = containerBody({ id: 'c', x: 10, y: 20, kind: 'gun-case', table: 'general', labels: [], ...(turn ? { turn } : {}) });
+    const body = containerBody({ id: 'c', x: 10, y: 20, kind: 'gun-case', schedule: 'general', labels: [], ...(turn ? { turn } : {}) });
     assert.equal(body.angle, (turn ?? 0) * (Math.PI / 2));
     assert.deepEqual(body.shape, { kind: 'box', hx: CONTAINER_BODIES['gun-case'].hx, hy: CONTAINER_BODIES['gun-case'].hy });
   }

@@ -10,12 +10,13 @@ export function trunkContainers(obstacles: readonly Obstacle[]): Trunk[] {
   const trunks: Trunk[] = [];
   for (const o of obstacles) {
     const use = o.interaction;
-    if (use?.kind !== 'trunk' || !use.table) continue;
+    if (use?.kind !== 'trunk' || use.table === undefined) continue;
+    if (!Object.hasOwn(TRUNK_LOOT, use.table)) throw new RangeError(`Unknown trunk loot preset: ${use.table}`);
     const preset = TRUNK_LOOT[use.table];
     const [x, y] = normals[use.side];
     trunks.push({ id: String(o.id) as ContainerId, kind: 'trunk', normal: { x, y },
       x: o.x + o.w / 2 + x * (o.w / 2 + TRUNK_MARKER_OFFSET), y: o.y + o.h / 2 + y * (o.h / 2 + TRUNK_MARKER_OFFSET),
-      schedule: preset.schedule, labels: use.labels ?? preset.labels });
+      schedule: preset.schedule, labels: [...(use.labels ?? preset.labels)] });
   }
   return trunks;
 }

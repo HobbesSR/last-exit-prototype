@@ -157,7 +157,7 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
     const item = {
       ...authored,
       tier: tier === undefined ? authored.tier : tier,
-      labels: labels ? [...authored.labels, ...labels] : authored.labels,
+      labels: labels ? [...new Set([...authored.labels, ...labels])] : authored.labels,
     };
     if (!validTier(item.tier)) {
       throw new RangeError(`Item ${id} has invalid tier ${item.tier}. Expected an integer from 0 to 5.`);

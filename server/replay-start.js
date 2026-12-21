@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, canonicalWeaponType, reserveForFamily } from '../shared/equipment.ts';
+import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, reserveForFamily } from '../shared/equipment.ts';
 import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, LOOT_SCHEDULE_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
@@ -116,12 +116,7 @@ export async function reconstructReplayStart(archive) {
   const measurements = first.state.players.filter(player => player.viewLagTicks !== undefined || player.inputLeadTicks !== undefined);
   const legacy = archive.schema < AMMO_NAMES_SCHEMA;
   const map = structuredClone({ ...archive.map, items: archive.setup.items });
-  if (legacy) {
-    map.items = map.items.map(canonicalItemNames);
-    for (const container of map.containers ?? []) {
-      container.labels = container.labels.map(canonicalWeaponType);
-    }
-  }
+  if (legacy) map.items = map.items.map(canonicalItemNames);
   const renamed = legacy ? {
     ...first.state,
     ...(first.state.items && { items: first.state.items.map(canonicalItemNames) }),

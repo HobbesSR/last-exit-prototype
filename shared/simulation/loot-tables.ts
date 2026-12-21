@@ -38,9 +38,9 @@ export function rollLoot(
 /** Resolve a schedule to a single row before drawing (LR6). */
 export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'schedule'>): TierWeights {
   if (!Object.hasOwn(LOOT_SCHEDULES, site.schedule)) throw new RangeError(`Unknown loot tier schedule: ${site.schedule}`);
-  return site.schedule === 'general'
-    ? LOOT_SCHEDULES.general[spatialMix(virtualZone(map, site)) - 1]!
-    : LOOT_SCHEDULES[site.schedule];
+  const schedule = LOOT_SCHEDULES[site.schedule];
+  // Fixed rows have six tier weights. Spatial schedules have five mix rows.
+  return schedule.length === 6 ? schedule : schedule[spatialMix(virtualZone(map, site)) - 1]!;
 }
 
 /**

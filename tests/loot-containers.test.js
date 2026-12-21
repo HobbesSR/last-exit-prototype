@@ -104,6 +104,22 @@ test('a contestant opens a container through the match: the frames record it and
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
 });
 
+test('trunk presets reject unknown keys and give each trunk independent labels', () => {
+  const car = { id: 'car', x: 0, y: 0, w: 120, h: 60 };
+  const trunks = options => trunkContainers([{ ...car, interaction: { kind: 'trunk', side: 'W', ...options } }]);
+  assert.deepEqual(trunks({}), []);
+  for (const table of ['', 'unknown', 'constructor', '__proto__']) {
+    assert.throws(() => trunks({ table }), RangeError);
+  }
+  const [first] = trunks({ table: 'general' });
+  const [second] = trunks({ table: 'starter' });
+  assert.notEqual(first.labels, second.labels);
+  const labels = [];
+  const [custom] = trunks({ table: 'common', labels });
+  assert.deepEqual(custom.labels, []);
+  assert.notEqual(custom.labels, labels);
+});
+
 test('a static rear marker opens once, projects by map index and rolls only common loot', async t => {
   const car = { id: 'yard:sedan', kind: 'container', x: 170, y: 170, w: 120, h: 60,
     interaction: { kind: 'trunk', side: 'W', table: 'common' } };
@@ -321,6 +337,14 @@ test('content replaces a non-weapon definition\'s tier, and refuses one for a we
   assert.throws(() => itemCatalogue(withTiers({ 'ammo-nope': 2 })), /unselected item/);
   assert.throws(() => itemCatalogue(withTiers({ medkit: 6 })), /invalid tier/);
   assert.throws(() => itemCatalogue(withTiers({ medkit: -1 })), /invalid tier/);
+});
+
+test('content labels extend authored labels once and require a selected item', () => {
+  const selected = contentById('content-22');
+  const catalogue = itemCatalogue({ ...selected, itemLabels: { bandage: ['health', 'common', 'common'] } });
+  assert.deepEqual(catalogue.find(item => item.id === 'bandage').labels, ['consumable', 'health', 'common']);
+  assert.throws(() => itemCatalogue({ ...selected, itemLabels: { missing: ['common'] } }),
+    /Label override for unselected item missing/);
 });
 
 test('content-21 ammo canisters and trunks roll tier-0 ground items through the Rust core (#1826)', async t => {
