@@ -27,6 +27,7 @@ use wtransport::error::ConnectionError;
 use wtransport::tls::Sha256Digest;
 use wtransport::{Connection, Endpoint, Identity, RecvStream, SendStream};
 
+const LINK_VERSION: u64 = 5;
 const MAX_BYTES: usize = 1000;
 const HTTP_PORT: u16 = 3000;
 
@@ -79,8 +80,9 @@ impl Node {
         self.decoder = Decoder::new(1 << 20);
         let (kind, body) = self.next().await;
         assert_eq!(kind, EDGE);
-        let accept =
-            format!("{{\"link\":5,\"httpPort\":{http_port},\"maxMessageBytes\":{MAX_BYTES}}}");
+        let accept = format!(
+            r#"{{"link":{LINK_VERSION},"httpPort":{http_port},"maxMessageBytes":{MAX_BYTES}}}"#
+        );
         self.send(ACCEPT, &[accept.as_bytes()]).await;
         String::from_utf8(body).unwrap()
     }
@@ -416,11 +418,11 @@ async fn repeated_accept_preserves_sessions_and_conflict_reconnects() {
     let session = body[..4].to_vec();
     assert_eq!(node.next().await.0, MESSAGE);
 
-    node.send(
-        ACCEPT,
-        &[br#"{ "maxMessageBytes": 1000, "httpPort": 3000, "link": 5 }"#],
-    )
-    .await;
+    let repeat = |port, limit| {
+        format!(r#"{{ "maxMessageBytes": {limit}, "httpPort": {port}, "link": {LINK_VERSION} }}"#)
+    };
+    node.send(ACCEPT, &[repeat(HTTP_PORT, MAX_BYTES).as_bytes()])
+        .await;
     node.send(DELIVER, &[&session, &[frame::TEXT], b"still alive"])
         .await;
     assert_eq!(
@@ -429,24 +431,25 @@ async fn repeated_accept_preserves_sessions_and_conflict_reconnects() {
     );
     assert_eq!(node.next().await.0, WRITTEN);
 
-    node.send(
-        ACCEPT,
-        &[br#"{"link":5,"httpPort":3001,"maxMessageBytes":1000}"#],
-    )
-    .await;
+    let new_port = HTTP_PORT + 1;
+    node.send(ACCEPT, &[repeat(new_port, MAX_BYTES).as_bytes()])
+        .await;
     assert_eq!(
         closed_with(&connection).await,
         (1001, b"link lost".to_vec())
     );
 
-    let json = node.handshake(3001).await;
+    let json = node.handshake(new_port).await;
     assert_eq!(parse_edge(&json).0, port);
-    let connection = connect(port, &hash, "/arena", Some("http://127.0.0.1:3001"))
-        .await
-        .unwrap();
+    let origin = format!("http://127.0.0.1:{new_port}");
+    let connection = connect(port, &hash, "/arena", Some(&origin)).await.unwrap();
     let (_send, _recv) = open_stream(&connection, &frame::encode(frame::TEXT, &[b"new"])).await;
     assert_eq!(node.next().await.0, OPEN);
     assert_eq!(node.next().await.0, MESSAGE);
+
+    node.send(ACCEPT, &[repeat(new_port, MAX_BYTES + 1).as_bytes()])
+        .await;
+    assert_eq!(closed_with(&connection).await.0, 1001);
 }
 
 #[tokio::test]
