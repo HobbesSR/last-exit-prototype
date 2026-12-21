@@ -58,8 +58,8 @@ for (const [reserve, name] of [
       assert.equal(opening.state.items.length, 2);
       const admitted = opening.state.items.filter(row => row.item.unplacedAt === null);
       assert.equal(admitted.length, 2 - reserve);
-      assert.deepEqual(opening.poses.filter(row => row.body.kind === 'item').map(row => row.body.id),
-        admitted.map(row => row.id));
+      const itemPoses = opening.poses.filter(row => row.body.kind === 'item');
+      assert.deepEqual(new Set(itemPoses.map(row => row.body.id)), new Set(admitted.map(row => row.id)));
 
       const input = { ...emptyInput(), drop: { kind: 'selected' } };
       assert.deepEqual(match.submit(2, [{ type: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
@@ -73,6 +73,10 @@ for (const [reserve, name] of [
         assert.equal(dropped.item.droppedBy, actor);
         assert.equal(dropped.item.unplacedAt, null);
         assert.ok(hasBody);
+        assert.equal(after.poses.length, 3);
+        const waiting = opening.state.items.find(row => row.item.unplacedAt !== null);
+        const stillWaiting = after.state.items.filter(row => row.item.unplacedAt !== null);
+        assert.deepEqual(stillWaiting.map(row => row.id), [waiting.id]);
       } else {
         assert.deepEqual(slot(after), held);
         assert.equal(dropped, undefined);
@@ -83,7 +87,7 @@ for (const [reserve, name] of [
   });
 }
 
-test('content-6 configures a reserve and a dropped item gets a body', async () => {
+test('a solo contestant drops an item with a body using the content-6 reserve', async () => {
   const { s, p } = await room();
   try {
     assert.ok(s.content.worldPhysics.dropReserve > 0, 'the content reserves body slots for drops');
