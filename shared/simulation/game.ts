@@ -9,17 +9,15 @@ import { ownDoors } from './doors.ts';
 import { validateActorPhysics } from './actor-physics.ts';
 import { validateBodyTemplates } from './body-templates.ts';
 import { PHYSICS_VERSION } from './rules.ts';
-import { prepareBotGates } from './bot-routes.ts';
 import type { Game, GameMap, MatchContent, Player } from '../types.ts';
-import { profiling, observe } from '../profiler.ts';
 
 export const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 export const actorId = (p: Player) => `actor:${p.id}`;
 export const ordered = (s: Game) => [...s.players].sort((a, b) => compare(a.id, b.id));
 
 /** Build a match ready to start: `createGameRecord` builds its record, and this validates and pins its content and map
- * and prepares the map caches the core's match reads: sight (`sight-runtime.ts`), collision, the swept geometry and the
- * bots' gates. No physics world is built: the core's match admits every opening body itself, actors included
+ * and prepares collision and sight. Cooperative callers also warm the movement and sight indexes.
+ * No physics world is built: the core's match admits every opening body itself, actors included
  * (`rust/core/src/tick/placement.rs` `place_opening`, #1428). Until the start, the game is the arrangement a scenario
  * edits (27.2 "Test API").
  * `yieldControl` is for private preparation of a caller-owned map; the caller must
@@ -84,11 +82,6 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   ownDoors(s);
   for (const key of ['width', 'height', 'obstacles', 'playableArea', 'gates'] as const) Object.defineProperty(s.map, key, { writable: false, configurable: false });
   if (yieldControl) await yieldControl();
-  if (yieldControl) {
-    const before = profiling() ? performance.now() : undefined;
-    await prepareBotGates(s.map, yieldControl);
-    if (before !== undefined) observe('prepare.botGates', performance.now() - before);
-  }
   Object.defineProperty(s, 'version', { value: PHYSICS_VERSION, enumerable: true, writable: false });
   return s;
 }

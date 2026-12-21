@@ -69,9 +69,8 @@ agents' debate on #1312 agreed it (turns 2 and 3, comments 18374, 18378 and 1838
      plans by portals then plans over the tiles toward its original target, as `legGoal` does today (review 1058).
    - Roof concealment and fallback building footprints are rule data, since they bound what a bot may know. They are
      not presentation.
-   - So is the building relation: which building a gate and a ground item belong to. Contestants group gates by
-     building and skip a building's power cells while a door they last saw there was locked (`botGates`,
-     `shared/simulation/bots.ts`). Setup uses dense slots ordered by building ID, shared by gate rows, ground items
+   - So is the building relation: which building a gate and a ground item belong to. Contestant bots skip a building's
+     power cells while they remember a locked door there (`rust/core/src/tick/bots/objectives.rs`). Setup uses dense slots ordered by building ID, shared by gate rows, ground items
      and remembered items. An absent relation stays absent. A drop creates a ground item without a building slot.
      Gate rows keep map order (#1318). Cosmetic presentation (decals, appearance, roof styling) reaches clients
      through the payload.
