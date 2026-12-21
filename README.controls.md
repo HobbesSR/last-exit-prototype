@@ -9,26 +9,29 @@ Up: [README.md](README.md). See the numbered docs for [match rules and tuning de
 | Move | `WASD` or arrow keys | Left virtual stick |
 | Aim | Mouse pointer | Right virtual stick |
 | Fire / melee / use selected item | Hold left mouse button | Deflect right stick |
-| Select equipment slot | `1` to `6` | Slot buttons |
-| Move / merge item | Drag between slots, or `M` then destination `1`–`6` | Drag between slots, or **Move / merge** then destination slot |
+| Select ordinary equipment | `1`–`4` | Slot buttons |
+| Move / merge item | Drag between slots, or `M` then destination `1`–`4` | Drag between slots, or **Move / merge** then destination slot |
 | Drop equipment | Drag a slot onto the arena canvas, or `G` for selected slot | Drag a slot onto the arena canvas, or **Drop selected** |
 | Reload (when reloading is enabled) | `R` | **Reload** button |
 | Drop reserve ammo (when reloading is enabled) | Click a reserve chip | Tap a reserve chip |
-| Gladiator kit ability | `Q` | **Ability** button |
-| Interact (door / charge cell / extract / transit) | `E`, or click a transit destination ring when destination selection is enabled | **Hand** button, or tap a transit destination ring when destination selection is enabled |
+| Use an active contestant tool or gladiator kit ability | `Q` | **Ability** button |
+| Interact (gate, pickup, charger, exit, transit) | `E` | **Hand** button |
+| Choose a transit destination when enabled | Click a destination ring | Tap a destination ring |
 | Sneak | Hold `Shift` | Hold **Stealth** (footprints) button |
 | Fullscreen | `F` | Fullscreen button |
 | Toggle In-Match Dev View (`npm run dev`) | `` ` `` (backquote) or top-bar telescope button | Top-bar telescope button |
 | Toggle Profiler Overlay | `P` (or append `?profile=1`) | Append `?profile=1` |
 | Flag lag in the replay | `B` or top-bar flag button | Top-bar flag button |
 
-Reloading and shared pistol, automatic, and shotgun ammo reserves are enabled in the default content. In the default content, firing an empty weapon starts a reload when compatible reserve ammo is available, and held fire resumes when reloading completes. Reserve ammo appears in the equipment HUD. See [14](docs/14-match-rules.md) for the reload rules.
+These controls describe the default match. Older presets can offer six ordinary slots (`1`–`6`). At a charger or unused exit, interact once and stay still for three seconds. Moving or being stunned interrupts the action. [Power cells](docs/14-match-rules.md#power-cells)
 
 ### Inventory Gestures
 
-Drag an occupied slot at least eight pixels to another slot to move, swap, or merge it. Medkits stack, while weapons and power cells take one slot each. Select a medkit, then use the fire input to start healing. Releasing a dragged slot over the arena canvas drops that item beside your character with a one-second self-pickup delay. For non-firearm ground loot, pressing `E` with full ordinary slots swaps the item into your selected slot. In the default content, firearms and tools require `E` or **Hand**. A firearm goes into the first empty ordinary slot, or replaces the selected item when those slots are full. A tool goes into the empty tool slot, or replaces the held tool, which drops where the new one lay (#1741, `content-20`).
+Drag an item between ordinary slots to move, swap, or merge it. Drag it onto the arena to drop it beside you. You can pick it back up after one second. To heal, select a medkit and use the fire control. [Inventory controls](docs/14.1-equipment-and-loot.md#inventory-controls)
 
-Fresh map and container guns come with a full magazine. Picking one up also adds its bonus ammo to the shared reserve, leaving any excess on the ground. Player-dropped guns keep their loaded rounds. Walk over loose ammo to pick it up.
+Press `E` or tap **Hand** to take a firearm or tool. A firearm fills an empty ordinary slot. When those slots are full, interact to swap nearby loot into the selected slot. A tool goes into the dedicated `Q` slot, dropping the previous tool if replaced. The shield projector works automatically. [Tool pickup](docs/14.1-equipment-and-loot.md#tool-pickup)
+
+Walk over loose ammo to refill the shared reserve for that weapon family. Firing an empty gun starts a reload if you have compatible ammo. Keep holding fire to resume shooting afterward. [Reloading](docs/14.1-equipment-and-loot.md#reloading)
 
 ## Spectating and In-Match Dev View
 
@@ -45,7 +48,7 @@ Fresh map and container guns come with a full magazine. Picking one up also adds
 Completed matches are recorded to compressed archives under `replays/` ([docs/26-recording-contract.md](docs/26-recording-contract.md)). Click the **Replays** (clapperboard) button in the top bar to browse and play saved matches; the room creator can also end a live match early to save immediately.
 
 - Playback supports pause/resume, timeline scrubbing, playback speed selection, actor follow with fog toggles, diagnostic event pips along the timeline, and raw archive download.
-- Recording is bounded so storage backpressure never stalls live gameplay; any omitted frames are marked as gaps during playback.
+- If storage falls behind, the room keeps playing. The replay marks missing frames as gaps. [Bounded recording](docs/26-recording-contract.md#bounded-recording)
 
 ## Performance Diagnostics
 

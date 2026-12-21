@@ -32,6 +32,7 @@ See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust
 │   ├── room-worker.js            # Room lifecycle inside a worker thread
 │   ├── match.js                  # Room-facing adapter to the core match
 │   ├── map-pool.js               # Worker pool for live map generation
+│   ├── room-recording.js         # Per-room recording lifecycle and replay status
 │   └── replay-writer.js          # Bounded replay writer
 ├── public/                       # Phaser browser client and developer labs
 │   ├── client.js                 # Client startup and room flow
@@ -40,13 +41,15 @@ See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust
 │   ├── arena-scene.js            # Camera, visibility, and drawing layers
 │   ├── replay-controller.js      # Replay playback and scrubbing
 │   ├── dev/                      # Developer Portal navigation and Physics Lab
+│   ├── art-catalog.js            # Art bindings for pickups and other objects
 │   └── assets/                   # Client SVG artwork
 ├── map/                          # Procedural map generation
 │   ├── kernel/                   # Shared grid, geometry, and generation contracts
 │   ├── macro/                    # Tile placement, region layout, and briefs
 │   │   └── content/              # Bundled and versioned diamond libraries
 │   ├── micro/                    # Region builders, buildings, and placeables
-│   ├── tools/                    # Map Lab, CLI, MCP server, and seed sweeps
+│   │   └── sdk.ts                # Public entry point for builder utilities
+│   ├── tools/                    # Map Lab, map CLI, Workshop, and seed sweeps
 │   ├── chain.ts                  # Connects macro and micro generation
 │   └── live.ts                   # Builds playable arenas from generated maps
 ├── docs/                         # Numbered documentation and archive
@@ -55,7 +58,7 @@ See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust
 │   ├── fixtures/                 # Frozen characterization and other test data
 │   ├── helpers/                  # Test harnesses and machine lock
 │   └── slow/                     # Longer simulation and generation tests
-├── tools/                        # Build, verification, and diagnostic scripts
+├── tools/                        # MCP server, authoring CLIs, builds, and checks
 ├── .forgejo/                     # CI workflows
 ├── .agents/                      # Project MCP configuration
 ├── .claude/                      # Claude Code project configuration
@@ -66,18 +69,22 @@ See the numbered docs for [subsystem ownership](docs/22-ownership.md), the [Rust
 ## Architecture Boundaries
 
 - **Match and prediction.** Node prepares match setup from the map, roster, and content. The core creates the live match and admits the opening bodies. The match, waiting yard, and Physics Lab use the same tick. Browser prediction runs through the core's tick solver. [27.3](docs/27.3-tick-adapters.md#the-cutover-3d4d)
-- **Visibility.** The core owns shared roof-concealment and lit-point queries. The browser uses them alongside its own rendering and roof fades. [27](docs/27-rust-path.md#the-state-flip), [29.4](docs/29.4-drawing.md)
-- **Transport.** The browser validates WebTransport and WebSocket offers before opening a connection. On the local Node link, the edge reconnects on ordinary link loss and exits on a malformed or incompatible `ACCEPT`. [24.5](docs/24.5-transport.md#the-link)
+- **Bots and IDs.** The Rust tick produces live bot commands. TypeScript prepares the match and adapts tick data. Kit and effect kinds use numeric IDs in simulation and readable names at content and presentation boundaries. [Shared simulation](docs/22.1-shared-simulation.md#shared-simulation), [types](docs/23-types.md), [tick stages](docs/27.2-tick-architecture.md)
+- **Recording.** Each room owns a recorder that tracks replay status and finalizes the archive. Start there for recording failures and shutdown behavior. [Room recording](docs/22.3-server.md#recording-shutdown-and-empty-rooms)
+- **Visibility and art.** The core supplies sight queries. The browser draws roof fades and uses the same pickup bindings for ground loot and inventory icons. Check the live bindings when changing pickup art. [Drawing](docs/29.4-drawing.md), [SVG bindings](docs/29.4.1-svg-asset-strategy.md#svg-art)
+- **Transport.** The browser validates WebTransport and WebSocket offers. On the local link to Node, the Rust edge ignores an equivalent repeat `ACCEPT`, reconnects if valid parameters conflict, and exits on a malformed or incompatible record. [Transport link](docs/24.5-transport.md#the-link)
 
 ## Before Changing Shared Code
 
 - **Build.** Node runs TypeScript through type stripping. `npm run core:build` builds the WASM module with Cargo. `npm run dev` and `npm run dev:lan` build it through their pre-scripts, and test suites build it through global setup. [27](docs/27-rust-path.md#the-workspace), [23](docs/23-types.md)
 - **Ownership.** Before moving code, check the subsystem contracts and enforced import boundaries in [22](docs/22-ownership.md).
-- **Compatibility.** Preserve fixed-tick order, input ordering, RNG and item ID allocation, and replay compatibility. The frozen characterization fixture guards those contracts across refactors. [27.2](docs/27.2-tick-architecture.md#determinism), [26](docs/26-recording-contract.md), [fixture policy](docs/31-verification.md#the-frozen-fixture)
+- **Compatibility.** Preserve fixed-tick order, input ordering, RNG and item ID allocation, and replay compatibility. The frozen characterization fixture guards those contracts across refactors. [Determinism](docs/27.2-tick-architecture.md#determinism), [recording contract](docs/26-recording-contract.md), [fixture policy](docs/31.3-content-batches-and-recaptures.md#the-frozen-fixture)
 
 ## Verification
 
-Run `npm run check`, `npm run typecheck`, and `npm run brief -- test` for JavaScript and TypeScript changes. For a docs-only change, run `node tools/check-doc-links.mjs` and `npm run brief -- test:set tooling`. Use `node tests/sets.mjs changed` to find suggested test sets for your branch.
+During development, run `node tests/sets.mjs changed` to find the test sets that own the source and test files changed on your branch. Run a suggested set with `npm run brief -- test:set <name>`. [Test sets](docs/31-verification.md#test-sets)
+
+Before a JavaScript or TypeScript PR, run `npm run check`, `npm run typecheck`, and `npm run brief -- test`. For docs alone, run `node tools/check-doc-links.mjs` and `npm run brief -- test:set tooling`.
 
 Use the [changed-area table](docs/31-verification.md#choosing-checks-by-changed-area) to select Rust, map generation, slow, and browser checks. The macro generator has its own suite, `npm run brief -- test:mapgen`. For timings and benchmarks, follow the [benchmark and machine-lock guide](docs/31.2-benchmarks-and-timing-tools.md).
 

@@ -1,10 +1,10 @@
 # Last Exit
 
-**Last Exit** is an asymmetric top-down multiplayer escape game prototype. Eight contestants search a procedurally generated diamond arena for power cells they can charge and extract with. Three gladiators use tracking and mobility kits and a fast-travel network to hunt them as a hazard wall forces the match eastward.
+**Last Exit** is an asymmetric top-down multiplayer escape game prototype. Eight contestants search a procedurally generated diamond arena for batteries to charge and carry to an exit. Three gladiators use tracking and mobility kits and a fast-travel network to hunt them as a hazard wall forces the match eastward.
 
 The prototype supports local and LAN play, match replays, and browser labs for building maps and testing physics.
 
-![A contestant traversing a generated arena with six equipment slots and the power-cell objective, closing on the directed spectator view](media/last-exit-demo.gif)
+![A contestant exploring the arena with four equipment slots and a dedicated tool slot](media/last-exit-demo.gif)
 
 *Live match capture ([media/last-exit-demo.mp4](media/last-exit-demo.mp4), recorded with `npm run demo`).*
 
@@ -24,7 +24,7 @@ On Windows, Rust also needs the **Visual Studio C++ Build Tools** (the "Desktop 
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\setup-windows.ps1
 ```
 
-`npm run setup:windows` runs the same script for anyone who already has npm. Otherwise, install the prerequisites yourself and run:
+`npm run setup:windows` runs the same script if npm is already installed. For manual setup, install the prerequisites and run the first two commands below. **Start the game with `npm run dev` after either setup path.**
 
 ```powershell
 npm ci
@@ -50,8 +50,8 @@ If Windows asks, allow Node.js through the firewall on private networks. The hos
 
 ## How a Match Works
 
-- **Objective.** Find a power cell, press `E` at a charger, and stand still for five seconds to charge it. Carry it east and press `E` at extraction before time runs out or the hazard wall catches you. Contestants compete for three shared extraction slots. [Power cells](docs/14-match-rules.md#power-cells)
-- **Equipment.** Contestants have six inventory slots (`1`–`6`). Drag items to rearrange or drop them. Weapons use finite ammunition. Medkits and shields stack, and each power cell takes its own slot. [Equipment and inventory](docs/14-match-rules.md#equipment-and-inventory)
+- **Objective.** Find a battery. At a charger, press `E` and stay still for three seconds to add a charge. Repeat at an unused exit in the east to escape. Each of the three exits lets one contestant out. [Power cells](docs/14-match-rules.md#power-cells)
+- **Equipment.** Use `1`–`4` to select an item. Drag items to rearrange or drop them. Press `E` to pick up a firearm or tool. Tools have their own slot. Press `Q` to use an active tool. [Equipment and inventory](docs/14-match-rules.md#equipment-and-inventory)
 - **Gladiators.** Choose **Warden**, **Specter**, **Striker**, or **Hook** in the lobby. Use `Q` for your kit ability and `E` at a transit station to fast-travel. If eliminated, you keep your upgrades. After a short wait, you redeploy once a safe station is available. [Transit](docs/14-match-rules.md#transit), [redeployment](docs/14-match-rules.md#contestant-pvp-bots-spawns-and-gladiator-respawn)
 - **Sight.** Roofs hide actors and loot from outside. Windows pass sight and gunfire but block movement and item reach. The contestant minimap shows discovered areas. [Information rules](docs/15-information-rules.md)
 
@@ -61,7 +61,7 @@ Full keyboard, mouse, touch, spectating, replay, and diagnostic controls are in 
 
 ## Development at a Glance
 
-Node hosts rooms at 20 Hz. The Rust core owns the match tick and Rapier 2D physics, and the Phaser client loads the same WebAssembly module for local prediction. The Rust edge handles WebTransport and its WebSocket fallback. TypeScript in `shared/` connects the hosts to the core and defines shared contracts. The generation chain in `map/` builds the arenas. [Architecture](docs/27-rust-path.md#boundaries), [map generation](docs/50-map-generation.md)
+Node hosts rooms at 20 Hz. The Rust core owns the match tick, bot decisions, and Rapier 2D physics, and the Phaser client loads the same WebAssembly module for local prediction. The Rust edge handles WebTransport and its WebSocket fallback. TypeScript in `shared/` connects the hosts to the core and defines shared contracts. The generation chain in `map/` builds the arenas. [Architecture](docs/27-rust-path.md#boundaries), [map generation](docs/50-map-generation.md)
 
 `npm run dev` serves the Developer Portal at `/dev`. Start with the [authoring guide](README.authoring.md) for labs and tools, the [forking guide](README.forking.md) for verification, or the [documentation index](docs/00-index.md) for subsystem details.
 
@@ -71,7 +71,7 @@ Node hosts rooms at 20 Hz. The Rust core owns the match tick and Rapier 2D physi
 
 **Contributions:** External pull requests and contributions are not currently accepted. The public GitHub repository is a read-only mirror of the development repository on Forgejo ([34.1](docs/34.1-worktree-setup-and-github.md#github)).
 
-The next major gameplay effort is the loot rework. Room hosting and development tools are also on the roadmap. [Roadmap](docs/41-roadmap.md), [accepted features](docs/13-accepted-features.md)
+The next design priority is giving each region a distinct layout and placing loot to fit its purpose. Room hosting and development tools are also on the roadmap. [Roadmap](docs/41-roadmap.md#order), [accepted features](docs/13-accepted-features.md)
 
 ---
 
