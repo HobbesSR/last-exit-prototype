@@ -2,13 +2,12 @@ import { packedTilesFor } from '../navigation/knowledge.ts';
 import type { PackedTiles } from '../free-space.ts';
 import { createPortalPlanner, portalGraphOf, regionAt, type PortalGraph, type Reach } from '../navigation/portal-graph.ts';
 import { count } from '../profiler.ts';
-import type { BuildingId, CollisionMap, Gate, GateId, Game, MatchContent, Player, Vec2 } from '../types.ts';
+import type { CollisionMap, Game, MatchContent, Player, Vec2 } from '../types.ts';
 import { hypot } from '../math.ts';
 import { contentSizes } from './content.ts';
 
-// What remains of the TypeScript bot planner (22.6): the tiles and gate tables a match prepares, which the core's planner
-// reads (`rust/core/src/tick/bots/`), and a gladiator's portal legs, which `tools/runtime-map-measure.mjs` and the
-// core's parity check (`tests/core-navigation.test.js`) use until #1349 settles them. The planner itself retired (#1358).
+// Live bots plan in Rust (22.6). TypeScript supplies packed tiles for map generation and
+// retains portal legs for runtime-map measurements and core navigation parity tests.
 
 /**
  * The tiles bots would otherwise build on their first plans, for whoever generates a map to build
@@ -17,46 +16,6 @@ import { contentSizes } from './content.ts';
  */
 export function prebuiltTiles(map: CollisionMap, content: MatchContent): PackedTiles[] {
   return [packedTilesFor(map, contentSizes(content).gladiator)];
-}
-
-export interface BotGateIndex {
-  count: number;
-  byId: Map<GateId, Gate>;
-  byBuilding: Map<BuildingId, Gate[]>;
-}
-const gateIndex = new WeakMap<Gate[], BotGateIndex>();
-export function botGates(map: CollisionMap): BotGateIndex {
-  let index = gateIndex.get(map.gates);
-  if (index?.count !== map.gates.length) {
-    const byId = new Map<GateId, Gate>();
-    const byBuilding = new Map<BuildingId, Gate[]>();
-    for (const g of map.gates) {
-      byId.set(g.id, g);
-      if (g.buildingId !== undefined) {
-        let list = byBuilding.get(g.buildingId);
-        if (!list) byBuilding.set(g.buildingId, list = []);
-        list.push(g);
-      }
-    }
-    gateIndex.set(map.gates, index = { count: map.gates.length, byId, byBuilding });
-  }
-  return index;
-}
-
-/** Prepare the gates' two lookup tables without observing doors or planning. */
-export async function prepareBotGates(map: CollisionMap, yieldControl: () => Promise<void>): Promise<void> {
-  const byId = new Map<GateId, Gate>(), byBuilding = new Map<BuildingId, Gate[]>();
-  for (let i = 0; i < map.gates.length; i++) {
-    const g = map.gates[i]!;
-    byId.set(g.id, g);
-    if (g.buildingId !== undefined) {
-      let list = byBuilding.get(g.buildingId);
-      if (!list) byBuilding.set(g.buildingId, list = []);
-      list.push(g);
-    }
-    if (i % 128 === 127) await yieldControl();
-  }
-  gateIndex.set(map.gates, { count: map.gates.length, byId, byBuilding });
 }
 
 // A gladiator's trip across regions under `hunterPlanning: 'portals'` (#682, 22.6): the portal graph
