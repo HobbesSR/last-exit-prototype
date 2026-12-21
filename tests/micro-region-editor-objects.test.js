@@ -94,6 +94,24 @@ test('rotation turns outline paths with their colliders and keeps along-path dis
   assert.deepEqual(outline.gaps, [{ at: 40, span: 20 }]);
 });
 
+test('failed first examples stay searchable but match no size alongside a real 1×1', () => {
+  const ids = ['compound-ring', 'container-row', 'cover-piece'];
+  const registry = Object.fromEntries(ids.map(id => [id, PLACEABLES[id]]));
+  const catalog = placeableCatalog(registry, (id, params, cellSize) => {
+    if (id === 'compound-ring') return { refused: 'no fit' };
+    if (id === 'container-row') throw new RangeError('invalid example');
+    return buildPlaceable(id, params, cellSize);
+  });
+  assert.deepEqual(catalog.map(e => [e.id, e.width, e.height, e.sizeCategory]), [
+    ['compound-ring', null, null, null],
+    ['container-row', null, null, null],
+    ['cover-piece', 1, 1, 'small'],
+  ]);
+  assert.deepEqual(filterPlaceableCatalog(catalog, { search: 'industrial crate row', tag: 'line' }), [catalog[1]]);
+  assert.deepEqual(filterPlaceableCatalog(catalog, { size: 'small' }), [catalog[2]]);
+  for (const size of ['medium', 'large']) assert.deepEqual(filterPlaceableCatalog(catalog, { size }), []);
+});
+
 test('placeable catalog assigns family, tags, and size tier for every pickable placeable', () => {
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
   // Line-defined and strategy-internal placeables are hidden until #1753 retires them (20.8, #1800).
