@@ -278,6 +278,34 @@ also why map generation is not pinned the way weapons, kits and traps are: the e
 generator's output rather than its settings, and output is the stronger thing to keep. Reconstructing
 an arena from pinned tuning could disagree with what was played; an embedded map cannot.
 
+### Map object model cutover
+
+**Future decision for [29.6](29.6-map-object-model.md), #2065.** Take one breaking cut when the new
+kind names, local poses and relationships first replace the stored representation. This design changes
+no versions today. Use the next available versions at adoption. A legacy `container` box can represent
+a sedan, a shelf or freight. A rotated polygon can already include the turn also stored in its art.
+Neither kind nor local geometry can be recovered reliably from those fields alone.
+
+| Boundary | Decision at adoption |
+| --- | --- |
+| Match archive | Advance `SCHEMA`, write that same `minSchema` and raise `MIN_SCHEMA` to it. Record the full map with stable keys, local geometry, order and capability bindings. Rebuild from that map without rerunning generation. Document the cut in [26.1](26.1-schema-history.md). |
+| Playback and reconstruction | Use the shared header check for viewer and server. Older readers reject new archives as too new. New readers reject pre-cut archives as too old, retaining raw download. Validate the new map before setup. Reject mixed forms, including legacy pose fields, rather than defaulting a missing angle or unknown kind. |
+| Live map | Advance `WIRE_VERSION` for the required JSON map changes even if binary frame tags stay fixed. Check client skew and the public projection under [24](24-networking-privacy.md). Invalidate affected drawing caches under [29.4](29.4-drawing.md). |
+| Saved generation and editing | Advance `CHAIN_WIRE_VERSION`, the region result format, authored reference and delegation snapshot versions together because each can embed changed parts. Refuse old saves with the found and supported versions and rebuild guidance. Version any other lab save embedding those parts at its own boundary. Keep independent macro, library and algorithm versions tied to changes in their own contracts ([53](53-map-artifacts-and-tools.md)). |
+| Core setup and rules | Bump the core adapter when its encoded layout changes, including when supplying the trunk spill displacement. A rename or transform resolved before packing needs no adapter bump by itself. Keep rules and match content versions for equivalent play. Changes to reach, collisions, RNG, ordering or outcomes require a separate gameplay decision and rules review before adoption. |
+
+Migrate checked-in authored sources by producer intent and regenerate derived test arenas, snapshots
+and pins in the adopting change. Check round trips, explicit refusals and setup equivalence. Apply
+[31.3](31.3-content-batches-and-recaptures.md) to the changed sweep output in a **post-freeze** map
+batch with one `REGION_TYPES_VERSION` bump and the sweep recaptured last. Follow [53](53-map-artifacts-and-tools.md)
+for live placement changes. Refresh significant-batch witnesses under 31.3.
+
+Prove behaviour-preserving extraction on the frozen fixture before any format cut. If its embedded
+arenas become unreadable, put that incompatibility in the next physics recapture batch with continuity
+evidence. Until the cut, skip only checks the stale fixture breaks and record their restoration there
+([31.3](31.3-content-batches-and-recaptures.md#the-frozen-fixture)). Generation drift alone leaves
+the fixture intact. This work is outside Foundation Pass 3 and its closure batch.
+
 ## Format and integrity
 
 Each room records a map header and offers every authoritative tick to a bounded gzip writer. Retained frames contain the match frame, spent commands and membership changes. The room omits private bot routes. A recording is advertised only after successful publication. Disk backpressure never pauses tick advancement: incoming frames exceeding the pending-data budget are omitted whole, and subsequent frames can be accepted after the writer drains.

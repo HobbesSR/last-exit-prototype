@@ -4,8 +4,7 @@ How a thing in the arena is described, what the simulation does with that descri
 same description reaches the screen. Read with [22](22-ownership.md) for module ownership and
 [25](25-pacing-and-rendering.md) for frame pacing and camera behaviour.
 Shape construction and element assembly are in [29.3](29.3-shape-construction-and-assembly.md); drawing is in [29.4](29.4-drawing.md).
-The direction for kinds, pose with one rotation, and compound things is
-[17.2.14](17.2.14-map-object-model-direction.md) (#2065). It is not implemented yet.
+For the planned map object model see [29.6](29.6-map-object-model.md). The contracts below describe today's code.
 
 ## One description, three consumers
 
@@ -199,6 +198,7 @@ Any further change must keep the fixed-tick order, the RNG/ID order and the reco
 | [29.4](29.4-drawing.md) | How drawing is cached in tiles, drawing planes, overhead roofs and canopies, palettes and the constraints on art passes |
 | [29.4.2](29.4.2-appearance-and-lighting.md) | The appearance resolver and names, outlines, district lighting and event light (a child of 29.4) |
 | [29.5](29.5-rapier-capabilities.md) | Rapier capability ledger: what the core uses, what it built itself, what could adopt Rapier's own (#1477). Check before building a physical mechanic |
+| [29.6](29.6-map-object-model.md) | Planned map object model, from semantic kinds and local pose to anchored capabilities and flat core tables |
 
 ## Earlier heading links
 
