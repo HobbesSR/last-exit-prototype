@@ -502,6 +502,7 @@ try {
   assert.equal(drafted.drawn.draftPoints, 0, 'Ctrl+A redraws the canvas without the discarded draft');
 
   await page.getByRole('tab', { name: 'General', exact: true }).click();
+  const originalNotes = await page.locator('#author-notes').inputValue();
   await page.locator('#author-notes').fill('Break sight across center with angled L cover.');
 
   await pickTool('placeable');
@@ -551,12 +552,27 @@ try {
     await page.locator('#placeable-dialog-grid .placeable-card').evaluateAll(cards => cards.map(c => c.dataset.kind)),
     ['landmark-site'],
   );
+  await page.locator('#placeable-filter-search').fill('no matching placeable');
+  assert.equal(await page.locator('#placeable-dialog-grid').textContent(), 'No placeables match those filters.');
   await page.locator('#placeable-filter-reset').click();
-  await page.locator('#placeable-dialog-grid [data-kind=house]').click();
+  for (const filter of ['family', 'size', 'tag', 'search']) {
+    assert.equal(await page.locator(`#placeable-filter-${filter}`).inputValue(), '', `reset clears the ${filter} filter`);
+  }
+  await page.locator('#placeable-filter-search').fill('house');
+  const houseCard = page.locator('#placeable-dialog-grid [data-kind=house]');
+  await houseCard.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'preview', 'card selection returns focus to the canvas');
   assert.equal(await page.locator('#placeable-picker-dialog').isVisible(), false, 'choosing a card closes the catalog dialog');
   assert.equal(await page.locator('#author-placeable-selected-name').textContent(), 'house', 'dialog choice updates selected placeable label');
   assert.equal(await page.locator('#author-placeable-id [data-kind=house]').getAttribute('aria-pressed'), 'true', 'dialog choice selects the item in the inline picker');
   assert.equal(await page.locator('#author-placeable-params select[name="door"]').isVisible(), true, 'dialog choice updates the parameter fields');
+  await page.locator('#author-placeable-expand').click();
+  assert.equal(await page.locator('#placeable-filter-search').inputValue(), 'house', 'reopening retains the search');
+  assert.equal(await houseCard.getAttribute('aria-pressed'), 'true', 'the current card is selected on reopen');
+  await page.locator('#placeable-dialog-close').click();
+  await page.locator('#author-undo').click();
+  assert.equal(await page.locator('#author-notes').inputValue(), originalNotes, 'one undo reaches the edit preceding picker use');
+  await page.locator('#author-redo').click();
   await page.locator('#author-placeable-id [data-kind=cover-piece]').click();
   await page.locator('#author-placeable-params select[name="piece"]').selectOption('barrier');
   await clickWorld(6.5 * editorCell, 6.5 * editorCell);
