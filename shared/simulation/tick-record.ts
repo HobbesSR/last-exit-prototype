@@ -1,3 +1,4 @@
+import { kitId, kitName } from '../enum-tables.ts';
 import { emptyInput } from './tick-codec.ts';
 import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, Target } from './tick-codec.ts';
 import type { MatchIds } from './tick-match.ts';
@@ -62,7 +63,7 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
   const observation = (o: Observation): RecordedCommand => {
     switch (o.kind) {
       case 'viewLag': case 'inputLead': return { type: 'observation', kind: o.kind, id: player(o.actor), ticks: o.ticks };
-      case 'join': return { type: 'observation', kind: o.kind, id: player(o.actor), ...(o.kit === undefined ? {} : { kit: o.kit }) };
+      case 'join': return { type: 'observation', kind: o.kind, id: player(o.actor), ...(o.kit === undefined ? {} : { kit: kitName(o.kit) }) };
       case 'leave': return { type: 'observation', kind: o.kind, id: player(o.actor) };
       case 'teleport': return { type: 'observation', kind: 'teleport', body: body(o.body), x: o.to[0], y: o.to[1] };
       // The waiting yard's seat rows: a match never sends them, and the yard is never recorded.
@@ -137,7 +138,7 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
       case 'join': {
         const label = labels.get(row.id);
         return { type: 'observation', observation: { kind: 'join', actor: actor(row.id),
-          ...(row.kit === undefined ? {} : { kit: row.kit }), ...(label === undefined ? {} : { botLabel: label }) } };
+          ...(row.kit === undefined ? {} : { kit: kitId(row.kit) }), ...(label === undefined ? {} : { botLabel: label }) } };
       }
       case 'leave': return { type: 'observation', observation: { kind: 'leave', actor: actor(row.id) } };
       case 'teleport': return { type: 'observation', observation: { kind: 'teleport', body: body(row.body), to: [row.x, row.y] } };

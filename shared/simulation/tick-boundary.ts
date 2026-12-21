@@ -1,3 +1,4 @@
+import { kitId } from '../enum-tables.ts';
 import { finite } from '../numbers.ts';
 import { inputLeadFrom, queueInput, queueSanitizedInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -134,12 +135,13 @@ export function measured(ids: MatchIds, p: Player, roundTripMs: number | null | 
 export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', kit?: Kit, relabeled = false): Inbound | null {
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined) return null;
+  const joinedKit = kind === 'join' && kit !== undefined ? kitId(kit) : undefined;
   resetInput(p);
   reportedLag.set(p, 0);
   // As `resume` and `leave` set it: the core's record agrees at the tick's intake, and no bot command is sent meanwhile.
   p.bot = kind === 'leave';
   return { type: 'observation', observation: kind === 'join'
-    ? { kind, actor, ...(kit === undefined ? {} : { kit }), ...(relabeled ? { botLabel: botLabel(ids.playerOfActor.values(), p.id) } : {}) }
+    ? { kind, actor, ...(joinedKit === undefined ? {} : { kit: joinedKit }), ...(relabeled ? { botLabel: botLabel(ids.playerOfActor.values(), p.id) } : {}) }
     : { kind, actor } };
 }
 

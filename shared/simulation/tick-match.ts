@@ -1,5 +1,5 @@
 import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
-import { TOOL_KINDS } from '../enum-tables.ts';
+import { kitId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
@@ -15,7 +15,7 @@ import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
-import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, encodeInbound, encodeSetup } from './tick-codec.ts';
+import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, effectCode, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
@@ -80,7 +80,7 @@ const PRESENCE: Record<PlayerStatus, Presence> = {
 function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`); }
 
 /** Only gladiators bring a kit into the core match. */
-const kitOf = (p: Player): Kit | null => p.role === 'gladiator' ? p.kit : null;
+const kitOf = (p: Player): KitId | null => p.role === 'gladiator' ? kitId(p.kit) : null;
 
 /**
  * A countdown field becomes a deadline at the game's tick: the old tick decrements in phase 1 of the tick it is about to run
@@ -568,8 +568,8 @@ export class TickMatch {
     return this.#read(pointer, decodeAdmissions);
   }
   /** An effect arranged before the start, drawn until `expiresAt`; in the frame's order, so effect indices agree. */
-  arrangeEffect(kind: number, x: number, y: number, radius: number, expiresAt: Tick): void {
-    if (!this.#core.match_arrange_effect(this.#live(), kind, x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
+  arrangeEffect(kind: EffectId, x: number, y: number, radius: number, expiresAt: Tick): void {
+    if (!this.#core.match_arrange_effect(this.#live(), effectCode(kind), x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
   }
   /** Set up a permanent lab spring between two authored prop numbers. */
   labSpring(a: number, b: number, rest: number, stiffness: number, damping: number, maxForce: number): void {

@@ -12,6 +12,13 @@ The optional `kit` on `JoinMessage`, `MatchMessage` and `ChooseMessage` is a str
 the match's own table. Rosters and recorded commands carry the resolved `Kit`
 ([24](24-networking-privacy.md#wire-protocol-and-middleware-boundary)).
 
+Migrate closed simulation vocabularies one at a time. Kit and effect kind use
+named numeric constants in `shared/enum-tables.ts` (`KitId` and `EffectId`), with
+literal unions derived from the frozen objects for type erasure. Check names
+against the pinned vocabulary on entry to the tick. Content, roster metadata,
+recorded joins, presentation and client controls use readable names.
+[27.3](27.3-tick-adapters.md#live-adapter-3d1) owns the mapping to external codes.
+
 The relational migration ([24.4](24.4-relational-data-model.md), #1147) introduces
 zero-cost numeric brands `PlayerIdx` and `GateIdx` for dense match-local array slots.
 Connection and map-artifact labels remain strings; projected relations are numeric. The item portion (#1150) uses numeric `ItemId` for ground items, inventory identities/lineage, reloads, discovery and item launch associations. `GameMap<ItemLabel>` describes artifact input, `Game.map` holds `GameMap<ItemId>`, and `Snapshot` defaults to numeric `ItemId`; generic item/player records keep these boundaries checked. Immutable publications preserve frame sharing without converting numeric records to legacy labels.
