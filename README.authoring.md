@@ -25,6 +25,10 @@ Owned by [docs/53.1-map-lab-and-tools.md](docs/53.1-map-lab-and-tools.md) and [d
 | **`/dev/micro/generation` — Generation Trace** | Step-by-step walkthrough of a decomposing `block` region across *Region → Decomposition → Generated → Walk* stages. | [20.5](docs/20.5-tools-and-next-boundaries.md), [20.3.5](docs/20.3.5-district-and-core-element-builders.md) |
 | **`/dev/physics` — Physics Playtest** | Local browser workbench for character contact and doorway crowd squeezes, pushable rotated crates and physical loot, the gladiator hook tether, and isolated squish/jelly prototypes, with solver overlays and JSON trace export/rerun. It uses the match tick in a local simulation. | [27.3](docs/27.3-tick-adapters.md#physics-lab-1391), [26](docs/26-recording-contract.md#physics-lab-diagnostic-recordings), [29.1](docs/29.1-physics-design.md) |
 
+The Region Editor's placeable picker and catalog show **Footprint unavailable** when the first example refuses or throws. Select **All sizes** to include those entries, then select a placeable to edit its parameters. See the [editor manual](docs/20.5.1-region-editor-manual.md) and [placeable contract](docs/20.8-placeables.md).
+
+The decomposition explorer stops and identifies the leaf and plan when a refinement is invalid or throws. Work exhaustion retains the last complete frontier. See [hierarchical generation](docs/20.4-hierarchical-generation.md).
+
 ## Command-Line and MCP Tools
 
 Run from the repository root (full options in [53.1](docs/53.1-map-lab-and-tools.md) and [20.5](docs/20.5-tools-and-next-boundaries.md)):
@@ -49,6 +53,8 @@ npm run fill
 node map/tools/mcp.mts
 ```
 
+The [Region Workshop](docs/53.1-map-lab-and-tools.md#region-workshop) discovers cases and supports isolated builds, pinning and comparison through `node tools/region-workshop.mjs` or the `workshop_*` MCP tools. Run a command with `--help` for its options. Options accept `--name=value` or `--name value`; bare boolean switches mean true. Its warm worker reloads when watched sources change. The owning guide describes its fingerprint and reload limits, sessions, examples and diagnostics. The [audit catalog](docs/53.1-map-lab-and-tools.md) identifies retired comparisons and their evidence.
+
 Before editing one region builder, capture the baseline briefs from a checkout whose builders match the baseline. This runs the full sweep and stores a local cache; see [Replaying one region type](docs/53.2-the-sweep.md#replaying-one-region-type). The replay is an inner-loop check, not the full sweep required before a PR ([The replay or the full sweep](docs/31-verification.md#the-replay-or-the-full-sweep)).
 
 ```powershell
@@ -61,5 +67,6 @@ node map/tools/cli.mts sweep --check map/tools/fixtures/chain-baseline.json --ty
 
 1. **Understand the two halves:** Macro generation (`map/macro/`, [map/macro/README.md](map/macro/README.md)) places tiles, resolves regions, proves macro reachability, and emits `RegionBrief` records. Micro generation (`map/micro/`) fills each region brief and keeps its portal passability promises. What both share lives in `map/kernel/` ([50](docs/50-map-generation.md)).
 2. **Edit authored data as files or export from the labs.** For bundled tile and set-piece libraries in `map/macro/content/`, start with the [map library](docs/52-map-primitives-and-library.md), [perimeter authoring](docs/52.1-perimeter-authoring.md), and [zone plans](docs/55-zone-plans.md). For the micro builders in `map/micro/`, see [region types](docs/54-region-types.md), [buildings](docs/56-buildings.md), and [placeables](docs/20.8-placeables.md).
-3. **Tune items through match setup.** Presets live in `shared/simulation/content.ts`. The numbered docs cover [current defaults](docs/14-match-rules.md), the [retired loot preset and tier damage multiplier](docs/14.1-equipment-and-loot.md#weapon-quality-l1-443-retired-1427), the [reloading rules and retired ammo preset](docs/14.1-equipment-and-loot.md#reloading), and [how match setup carries item tuning](docs/27.3-tick-adapters.md#live-adapter-3d1).
-4. **Verify and batch content changes.** While iterating on one region builder, follow the [brief-cache capture and replay steps](docs/53.2-the-sweep.md#replaying-one-region-type). Changes to default generated maps follow the [one-bump-per-batch policy](docs/31-verification.md#content-changes-one-bump-per-batch).
+3. **Build regions with the SDK.** The [builder SDK](docs/20.3-builders-decomposition.md#the-builder-sdk) groups reusable tools by scope under `map/micro/sdk/`, exposed through `map/micro/sdk.ts`. Region-specific content belongs with its builder. Follow the [builder structure and art reading guide](docs/20.9-builder-structure.md) for the work and its visual review.
+4. **Tune items through match setup.** Presets live in `shared/simulation/content.ts`. The numbered docs cover [current defaults](docs/14-match-rules.md), the [retired loot preset and tier damage multiplier](docs/14.1-equipment-and-loot.md#weapon-quality-l1-443-retired-1427), the [reloading rules and retired ammo preset](docs/14.1-equipment-and-loot.md#reloading), and [how match setup carries item tuning](docs/27.3-tick-adapters.md#live-adapter-3d1).
+5. **Verify and batch content changes.** While iterating on one region builder, follow the [brief-cache capture and replay steps](docs/53.2-the-sweep.md#replaying-one-region-type). Choose checks using [verification by changed area](docs/31-verification.md#choosing-checks-by-changed-area). Changes to default generated maps follow the [one-bump-per-batch policy](docs/31-verification.md#content-changes-one-bump-per-batch).
