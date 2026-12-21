@@ -103,7 +103,7 @@ test('geometry in the view window is discovered behind a wall; only line of sigh
   const firstSeen = [...bot.seen];
   discover(sight, bot, map, cellCenter(map, eastCell), undefined, true);
   assert.ok(bot.seen.has(eastCell));
-  assert.deepEqual([...bot.seen].slice(0, firstSeen.length), firstSeen, 'overlapping sight appends new cells in discovery order');
+  assert.deepEqual([...bot.seen].slice(0, firstSeen.length), firstSeen, 'previously seen cells keep their positions after an overlapping sample');
   // Beyond the window, nothing: (1824, 288) is 1536 east of the eye, past half of 2400.
   assert.equal(isDiscovered(memory, map, 1824, 288), false);
 });
