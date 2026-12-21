@@ -74,6 +74,26 @@ test('a whole-size part overlapping another part fails before the progress check
   }), /leaf square with plan 1 \(exploration-midpoint-splits\).*overlaps at cell/);
 });
 
+test('an empty part fails even when the other part covers the parent', t => {
+  assert.throws(() => exploreMidpoint(t, plan => {
+    const [first, second] = plan.pieces;
+    first.cells.push(...second.cells);
+    second.cells = [];
+  }), /leaf square with plan 1 .*Part .* is empty/);
+});
+
+test('a refinement cannot substitute a foreign cell for a parent cell', t => {
+  assert.throws(() => exploreMidpoint(t, plan => {
+    plan.pieces[0].cells[0] = { x: 8, y: 0 };
+  }), /leaf square with plan 1 .*contains foreign cell 8,0/);
+});
+
+test('a refinement reports how many parent cells it drops', t => {
+  assert.throws(() => exploreMidpoint(t, plan => {
+    plan.pieces[0].cells.pop();
+  }), /leaf square with plan 1 .*Missing parent cells: 1\./);
+});
+
 test('a failed refinement copy identifies the leaf and plan and preserves the cause', t => {
   const failure = new Error('copy failed');
   assert.throws(() => exploreMidpoint(t, () => { throw failure; }), {
@@ -128,6 +148,7 @@ test('small and fully reserved regions remain explicit terminals, and split avai
   const cells = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
   const small = exploreDecomposition({ id: 'small', cellSize: 40, cells });
   assert.equal(small.alternatives[0].root.source, 'residual');
+  assert.equal(small.alternatives[0].root.stopReason, 'unassigned residual; no feasible whole generator');
   assert.equal(small.alternatives[0].root.cells.length, 4);
   const reserved = exploreDecomposition({ id: 'reserved', cellSize: 40, cells, reserved: cells });
   assert.equal(reserved.alternatives[0].root.source, 'reserved');

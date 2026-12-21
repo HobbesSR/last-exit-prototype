@@ -65,15 +65,18 @@ function childNodes(plan: DecompositionPlan, parent: ExplorationNode): Explorati
     ...plan.residuals.map(residual => ({ id: residual.id, cells: residual.cells, role: residual.role, source: residual.role as ExplorationSource })),
   ].sort((a, b) => a.id.localeCompare(b.id));
   const parentKeys = keys(parent.cells), seen = new Set<string>();
-  for (const part of parts) for (const cell of part.cells) {
-    const key = cellKey(cell);
-    if (!parentKeys.has(key)) throw new Error(`Part ${part.id} contains foreign cell ${key}.`);
-    if (seen.has(key)) throw new Error(`Part ${part.id} overlaps at cell ${key}.`);
-    seen.add(key);
+  for (const part of parts) {
+    if (!part.cells.length) throw new Error(`Part ${part.id} is empty.`);
+    for (const cell of part.cells) {
+      const key = cellKey(cell);
+      if (!parentKeys.has(key)) throw new Error(`Part ${part.id} contains foreign cell ${key}.`);
+      if (seen.has(key)) throw new Error(`Part ${part.id} overlaps at cell ${key}.`);
+      seen.add(key);
+    }
   }
-  if (seen.size !== parentKeys.size) throw new Error(`Plan drops ${parentKeys.size - seen.size} parent cells.`);
-  // Only an exact cover can be a legitimate stop, even for a whole-size part.
-  if (parts.length < 2 || parts.some(part => !part.cells.length || part.cells.length >= parent.cells.length)) return 'no-progress';
+  if (seen.size !== parentKeys.size) throw new Error(`Missing parent cells: ${parentKeys.size - seen.size}.`);
+  // In an exact cover with nonempty parts, every proper split makes progress.
+  if (parts.length === 1) return 'no-progress';
   return parts.map(part => ({ id: `${parent.id}/${part.id}`, cells: copy(part.cells), role: part.role, ...('generator' in part && part.generator ? { generator: part.generator } : {}), source: part.source,
     children: [], stopReason: part.source === 'reserved' || part.source === 'forbidden' ? 'constrained terminal' : 'retained terminal choice' }));
 }
@@ -177,16 +180,21 @@ export function exploreDecomposition(input: RegionContextInput, options: Explora
   const budget = options.budget ?? new WorkBudget();
   const config = optionsFor(options), parent = createRegionContext(input, budget);
   const owner = wholeOwner(parent.input as RegionContextInput, budget);
-  const parts = [...owner.pieces, ...owner.residuals];
-  const only = parts.length === 1 ? parts[0] : undefined;
-  const initial: ExplorationNode = { id: parent.input.id, cells: copy(parent.input.cells), role: only?.role || 'root', source: 'root', children: [] };
-  if (only && 'generator' in only) { initial.generator = only.generator; initial.stopReason = 'retained terminal choice'; }
-  else if (only) { initial.source = only.role; initial.stopReason = only.role === 'residual' ? 'unassigned residual; no feasible whole generator' : 'constrained terminal'; }
-  else {
-    const children = childNodes(owner, initial);
-    if (children === 'no-progress') throw new Error(`Initial plan ${owner.strategy} cannot partition ${initial.id}.`);
+  const initial: ExplorationNode = { id: parent.input.id, cells: copy(parent.input.cells), role: 'root', source: 'root', children: [] };
+  const initialChildren = childNodes(owner, initial);
+  if (initialChildren === 'no-progress') {
+    const only = owner.pieces.at(0) ?? owner.residuals[0];
+    initial.role = only.role;
+    if ('generator' in only) {
+      initial.generator = only.generator;
+      initial.stopReason = 'retained terminal choice';
+    } else {
+      initial.source = only.role;
+      initial.stopReason = only.role === 'residual' ? 'unassigned residual; no feasible whole generator' : 'constrained terminal';
+    }
+  } else {
     initial.plan = owner;
-    initial.children = children;
+    initial.children = initialChildren;
   }
   const rootHoles = parent.analyze(undefined, budget).holes.length;
   const evaluations = new Map<string, ReturnType<typeof evaluate>>();
