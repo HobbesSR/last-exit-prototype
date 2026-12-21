@@ -352,15 +352,50 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
     scenario
 }
 
+fn bot_attempted_trunk(tick: &CompletedTick) -> bool {
+    let mut inputs = tick.inbound.iter().filter_map(|row| match row {
+        Inbound::Command(Command {
+            actor: A,
+            source: CommandSource::Bot,
+            input,
+            ..
+        }) => Some(input),
+        _ => None,
+    });
+    let input = inputs.next().expect("missing bot command for A");
+    assert!(inputs.next().is_none(), "multiple bot commands for A");
+    input.interact && input.target == Some(Target::Container(CASE))
+}
+
 #[test]
 fn a_bot_does_not_attempt_a_trunk_with_a_visible_blocked_spill() {
     let mut scenario = bot_scenario(&[]);
     add_trunk(&mut scenario, [190., 96.], false);
     obstruct_spill(&mut scenario, [161., 96.]);
     let mut game = scenario.start(50, 200);
+    let trunk = &game.memory[&A].containers[&CASE];
+    let spill = trunk.kind.spill().unwrap();
+    assert!(
+        game.bodies
+            .overlaps_solid_prop(placement::LOOT_RADIUS, spill)
+    );
+    // Check the planner's visibility conditions for the only prop in the arena.
+    let eye = game.position(BodyId::Actor(A)).unwrap();
+    let blocker = game.position(BodyId::Prop(0)).unwrap();
+    assert!(crate::math::distance(eye, blocker) < 620.0);
+    let covers = game.bots.map.covers.as_ref().unwrap();
+    assert!(!covers.conceals(eye, blocker));
+    let (clear, _) = crate::collision::line_clear(
+        &game.sight,
+        &game.sight_gates,
+        (eye[0], eye[1]),
+        (blocker[0], blocker[1]),
+    );
+    assert!(clear);
     let rules = Combat::default();
     for _ in 0..100 {
         let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
+        assert!(!bot_attempted_trunk(&tick));
         assert!(opened(&tick).is_empty());
         assert!(!rejected(&tick, A, Some(Target::Container(CASE))));
     }
@@ -377,6 +412,7 @@ fn a_bot_discovers_and_opens_a_static_trunk_without_a_case_body() {
     for _ in 0..100 {
         let tick = game.step_with_bots(&rules, Some(&rules)).unwrap();
         if opened(&tick) == vec![(A, CASE)] {
+            assert!(bot_attempted_trunk(&tick));
             return;
         }
     }
