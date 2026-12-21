@@ -95,13 +95,15 @@ test('threaded matchmaking reserves the last seat before the worker replies', as
     const first = h.peer(), second = h.peer();
     directory.receive(first.session, { type: 'match' });
     assert.equal(first.session.roomId, room.id);
-    assert.deepEqual(directory.list()[0].open, { contestant: 0, gladiator: 0 });
+    const reserved = directory.list().find(summary => summary.id === room.id);
+    assert.deepEqual(reserved?.open, { contestant: 0, gladiator: 0 });
     directory.receive(second.session, { type: 'match' });
     assert.equal(first.session.playerId, null);
     assert.equal(second.session.playerId, null);
     const other = directory.list().find(summary => summary.id !== room.id);
     assert.ok(other);
     assert.equal(second.session.roomId, other.id);
+    assert.equal(other.open.contestant + other.open.gladiator, capacity - 1);
 
     await until(() => first.session.playerId && second.session.playerId, 'both matchmaking admissions');
     for (const [peer, expected] of [[first, room.id], [second, other.id]]) {
@@ -110,8 +112,10 @@ test('threaded matchmaking reserves the last seat before the worker replies', as
       assert.equal(peer.welcome().ready, false);
     }
   } finally {
+    // Close both rooms first so their threads discard the held result before packing it.
     try { await h.finish(); } finally { maps.resolve(); }
   }
+  assert.deepEqual(h.errors, []);
 });
 
 test(`the directory holds at most ${MAX_ROOMS} rooms, and a finished one frees its place`, async () => {
