@@ -108,6 +108,11 @@ test('trunk presets reject unknown keys and give each trunk independent labels',
   const car = { id: 'car', x: 0, y: 0, w: 120, h: 60 };
   const trunks = options => trunkContainers([{ ...car, interaction: { kind: 'trunk', side: 'W', ...options } }]);
   assert.deepEqual(trunks({}), []);
+  assert.throws(() => trunks({ table: 'general', side: 'NW' }), RangeError);
+  for (const invalid of [{ x: NaN }, { h: 0 }, { w: Infinity }, { r: 30 }, { points: [{ x: 0, y: 0 }] }]) {
+    const interaction = { kind: 'trunk', side: 'W', table: 'general' };
+    assert.throws(() => trunkContainers([{ ...car, ...invalid, interaction }]), RangeError);
+  }
   for (const table of ['', 'unknown', 'constructor', '__proto__']) {
     assert.throws(() => trunks({ table }), RangeError);
   }

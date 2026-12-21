@@ -9,6 +9,10 @@ import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
 import { createAddressedArea } from '../map/micro/addressed.ts';
 import { createRegionMask } from '../map/micro/geometry.ts';
 import { bounds } from '../shared/shape.ts';
+import { createGenerationContext } from '../shared/map/context.ts';
+import { placeElement } from '../shared/map/element.ts';
+import { trunkSpill, TRUNK_CLEARANCE_RADIUS } from '../shared/map/trunk.ts';
+import { trunkContainers } from '../shared/simulation/containers.ts';
 
 const SIZE = 40, EPS = 1e-6;
 const FOLDER = new URL('../map/micro/placeables/', import.meta.url);
@@ -348,6 +352,33 @@ test('derelict car rotates its body and reserves the rear approach', () => {
     params = car.rotate(params);
   }
   assert.equal(params.direction, 'E');
+});
+
+test('the stamped trunk follows the chassis and spills inside its reserved approach', () => {
+  const car = PLACEABLES['derelict-car'];
+  const normals = { E: [-1, 0], S: [0, -1], W: [1, 0], N: [0, 1] };
+  for (const size of [32, 40]) {
+    const ctx = createGenerationContext(1);
+    for (const [direction, [x, y]] of Object.entries(normals)) {
+      const placed = car.build({ direction, table: 'general' }, size);
+      const [element] = placedElements(placed, 'sedan', 5, 7, size);
+      placeElement(ctx, element.template, element.x, element.y, { nodeId: 'yard' });
+      const body = ctx.map.obstacles.at(-1);
+      const [marker] = trunkContainers([body]);
+      assert.deepEqual(marker.normal, { x, y });
+      const halfLength = 1.25 * size;
+      const cx = element.x + element.template.w / 2;
+      const cy = element.y + element.template.h / 2;
+      assert.equal(marker.x, cx + x * (halfLength + 1));
+      assert.equal(marker.y, cy + y * (halfLength + 1));
+      const spill = trunkSpill(marker);
+      assert.deepEqual(spill, { x: cx + x * (halfLength + 30), y: cy + y * (halfLength + 30) });
+      const [, clear] = demandShapes(placed.demand, 5, 7, size);
+      assert.equal(x ? clear.w : clear.h, size === 32 ? 64 : 40);
+      assert.ok(spill.x - TRUNK_CLEARANCE_RADIUS >= clear.x && spill.x + TRUNK_CLEARANCE_RADIUS <= clear.x + clear.w);
+      assert.ok(spill.y - TRUNK_CLEARANCE_RADIUS >= clear.y && spill.y + TRUNK_CLEARANCE_RADIUS <= clear.y + clear.h);
+    }
+  }
 });
 
 test('derelict car retains the selected trunk table when rotated', () => {

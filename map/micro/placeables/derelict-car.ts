@@ -1,6 +1,6 @@
-import { TRUNK_CLEARANCE_RADIUS, TRUNK_LOOT, TRUNK_SPILL_OFFSET } from '../../../shared/map/trunk.ts';
+import { TRUNK_CLEARANCE_RADIUS, TRUNK_LOOT, TRUNK_SPILL_OFFSET, trunkFace } from '../../../shared/map/trunk.ts';
 import { rect } from '../../../shared/shape.ts';
-import type { Side } from '../port-terms.ts';
+import { OPPOSITE, type Side } from '../port-terms.ts';
 import type { Placeable } from './placeable.ts';
 
 /*
@@ -21,23 +21,24 @@ export const DERELICT_CAR = Object.freeze<Placeable<{ direction: Side; table?: k
   build({ direction, table }, size) {
     const horizontal = direction === 'E' || direction === 'W';
     const body = horizontal ? { w: 3, h: 2 } : { w: 2, h: 3 };
-    // The rear face is inset by a quarter cell from the body demand.
-    const depth = table ? Math.max(1, Math.ceil((TRUNK_SPILL_OFFSET + TRUNK_CLEARANCE_RADIUS) / size - .25)) : 1;
-    const clear = {
-      E: { x: -depth, y: 0, w: depth, h: 2 }, W: { x: 3, y: 0, w: depth, h: 2 },
-      S: { x: 0, y: -depth, w: 2, h: depth }, N: { x: 0, y: 3, w: 2, h: depth },
-    };
-    const rear = { E: 'W', S: 'N', W: 'E', N: 'S' } as const;
+    const chassis = horizontal ? { w: 2.5, h: 1.2 } : { w: 1.2, h: 2.5 };
+    const rear = OPPOSITE[direction];
+    const face = trunkFace(chassis, rear);
+    const inset = horizontal ? body.w / 2 - Math.abs(face.x) : body.h / 2 - Math.abs(face.y);
+    const depth = table ? Math.max(1, Math.ceil((TRUNK_SPILL_OFFSET + TRUNK_CLEARANCE_RADIUS) / size - inset)) : 1;
+    const clear = horizontal
+      ? { x: face.normal.x < 0 ? -depth : body.w, y: 0, w: depth, h: body.h }
+      : { x: 0, y: face.normal.y < 0 ? -depth : body.h, w: body.w, h: depth };
     const w = body.w * size, h = body.h * size;
-    const carWidth = (horizontal ? 2.5 : 1.2) * size;
-    const carHeight = (horizontal ? 1.2 : 2.5) * size;
+    const carWidth = chassis.w * size;
+    const carHeight = chassis.h * size;
     const template = { w, h, parts: [{
       part: 'obstacle' as const, kind: 'container' as const,
       shape: rect((w - carWidth) / 2, (h - carHeight) / 2, carWidth, carHeight),
       appearance: { material: 'metal' as const, car: direction },
-      interaction: { kind: 'trunk' as const, side: rear[direction], ...(table ? { table } : {}) },
+      interaction: { kind: 'trunk' as const, side: rear, ...(table ? { table } : {}) },
     }] };
     return { elements: [{ x: 0, y: 0, template }], details: undefined,
-      demand: { body, clear: [clear[direction]] } };
+      demand: { body, clear: [clear] } };
   },
 });

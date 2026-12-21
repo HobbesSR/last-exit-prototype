@@ -1,4 +1,4 @@
-import { TRUNK_LOOT, TRUNK_MARKER_OFFSET } from '../map/trunk.ts';
+import { TRUNK_LOOT, trunkMarker } from '../map/trunk.ts';
 import type { BodySpec } from '../physics/types.ts';
 import { ACTOR_MASS } from './body-templates.ts';
 import type { Container, ContainerId, ContainerKind, Obstacle } from '../types.ts';
@@ -6,16 +6,14 @@ import type { Container, ContainerId, ContainerKind, Obstacle } from '../types.t
 // Append after moving cases so their existing IDs and body order are stable.
 type Trunk = Extract<Container, { kind: 'trunk' }>;
 export function trunkContainers(obstacles: readonly Obstacle[]): Trunk[] {
-  const normals = { E: [1, 0], W: [-1, 0], S: [0, 1], N: [0, -1] } as const;
   const trunks: Trunk[] = [];
   for (const o of obstacles) {
     const use = o.interaction;
     if (use?.kind !== 'trunk' || use.table === undefined) continue;
     if (!Object.hasOwn(TRUNK_LOOT, use.table)) throw new RangeError(`Unknown trunk loot preset: ${use.table}`);
     const preset = TRUNK_LOOT[use.table];
-    const [x, y] = normals[use.side];
-    trunks.push({ id: String(o.id) as ContainerId, kind: 'trunk', normal: { x, y },
-      x: o.x + o.w / 2 + x * (o.w / 2 + TRUNK_MARKER_OFFSET), y: o.y + o.h / 2 + y * (o.h / 2 + TRUNK_MARKER_OFFSET),
+    const { normal, x, y } = trunkMarker(o, use.side);
+    trunks.push({ id: String(o.id) as ContainerId, kind: 'trunk', normal, x, y,
       schedule: preset.schedule, labels: [...(use.labels ?? preset.labels)] });
   }
   return trunks;
