@@ -100,6 +100,10 @@ test('geometry in the view window is discovered behind a wall; only line of sigh
   discover(sight, bot, map, eye, undefined, true);
   assert.ok(bot.seen.has(westCell) && bot.seen.has(eyeCell));
   assert.equal(bot.seen.has(eastCell), false, 'line of sight stops at the wall');
+  const firstSeen = [...bot.seen];
+  discover(sight, bot, map, cellCenter(map, eastCell), undefined, true);
+  assert.ok(bot.seen.has(eastCell));
+  assert.deepEqual([...bot.seen].slice(0, firstSeen.length), firstSeen, 'previously seen cells keep their positions after an overlapping sample');
   // Beyond the window, nothing: (1824, 288) is 1536 east of the eye, past half of 2400.
   assert.equal(isDiscovered(memory, map, 1824, 288), false);
 });

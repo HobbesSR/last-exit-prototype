@@ -4,7 +4,7 @@ import type { CoreSight, DiscoveryTables } from './sight-core.ts';
 import { gateShape, gatesNear } from './gate-index.ts';
 import { insideMap } from './playable-area.ts';
 import { itemsNear } from './simulation/ground-items.ts';
-import { ItemMemory, SeenCells, rememberedItems } from './simulation/bot-memory.ts';
+import { ItemMemory, rememberedItems } from './simulation/bot-memory.ts';
 import { MAX_VIEW_HEIGHT, MAX_VIEW_WIDTH, coverTables } from './view.ts';
 import { nextVersion } from './frame-layers.ts';
 import { count } from './profiler.ts';
@@ -147,7 +147,7 @@ export function discover(
   // The reach window, as the rule visits it; empty for an eye that is not a number.
   let c0 = 0, c1 = -1, r0 = 0, r1 = -1;
   if (lineOfSight) {
-    seen = memory.seen ??= new SeenCells(cols, rows);
+    seen = memory.seen ??= new Set<number>();
     if (ground) {
       items = rememberedItems(memory) ?? (memory.items = new ItemMemory());
       near = itemsNear(ground, eye, radius);
