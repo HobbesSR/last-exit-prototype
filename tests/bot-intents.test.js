@@ -103,5 +103,6 @@ test('a hunting gladiator nominates the distant station only under selectable tr
     assert.ok(Number.isInteger(destination));
     assert.equal(input.transit, transit === 'selectable' ? destination : null);
     if (transit === 'selectable') assert.equal(now(s, bot).x, 2000);
+    else assert.notEqual(now(s, bot).x, 2000, 'no direct trip to the distant station without a nomination');
   }
 });
