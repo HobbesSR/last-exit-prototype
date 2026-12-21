@@ -52,6 +52,8 @@ test('Workshop CLI rejects invalid arguments before creating a session or fallin
       ['build', ['--seed'], /Missing value for --seed/],
       ['build', ['--seed='], /Missing value for --seed/],
       ['discover', ['--cache='], /Missing value for --cache/],
+      ...['0', '-1', '1.5', 'NaN', 'Infinity', '9007199254740992'].map(value =>
+        ['bench', ['--samples', value], /--samples must be a positive safe integer/]),
     ]) {
       const result = spawnSync(process.execPath,
         ['tools/region-workshop.mjs', command, '--session', sessionId, ...args], { encoding: 'utf8' });
