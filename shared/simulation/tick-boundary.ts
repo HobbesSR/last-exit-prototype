@@ -6,10 +6,9 @@ import { viewLagFrom } from './rewind.ts';
 import { emptyInput } from './tick-codec.ts';
 import { botLabel } from './tick-match.ts';
 import { wireIds } from './wire-ids.ts';
-import type { Command, DropSlot, Inbound, Input, Point, Target } from './tick-codec.ts';
+import type { DropSlot, Inbound, Input, Point, Target } from './tick-codec.ts';
 import type { WireIds } from './wire-ids.ts';
 import type { MatchIds, TickMatch } from './tick-match.ts';
-import type { BotIntent } from './bots.ts';
 import type { Game, InputTarget, Kit, Player, PlayerId, PlayerInput, Tick } from '../types.ts';
 
 // The receive boundary of the new tick (docs/27.3 "Node adapter (3d.2)"): what arrives between ticks becomes the inbound
@@ -152,26 +151,6 @@ export function teleported(ids: MatchIds, p: Player, to: Point, active: boolean)
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined || !active || !finite(to[0]) || !finite(to[1])) return null;
   return { type: 'observation', observation: { kind: 'teleport', body: { kind: 'actor', id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
-}
-
-/**
- * Encode a JS reference-planner intent for adapter tests. `utilitySlot` is the core's
- * own field. `discardSlot`, equipment dropped to make room for a cell, is a drop of that slot, which outranks a drop of the
- * selected one (R1 allows one). A transit nomination is sent only under `transit: 'selectable'` content, where the old
- * rules read it. The sequence is one past the last the match spent for the actor, so a seat handed back from a player
- * keeps spending.
- */
-export function botCommand(s: Game, match: TickMatch, p: Player, intent: BotIntent, tick: Tick): Command {
-  const ids = match.ids, actor = ids.actorOfPlayer.get(p.id);
-  if (actor === undefined) throw new RangeError(`tick-boundary: no actor for ${p.id}`);
-  const input = intent.input;
-  // The planner names its preferred slot every tick. Only a change spends R1's slot action.
-  const slot = input.slot === p.selectedSlot ? undefined : input.slot;
-  const drop: DropSlot | null = intent.discardSlot !== undefined ? { kind: 'slot', slot: intent.discardSlot }
-    : input.drop ? { kind: 'selected' } : null;
-  return { actor, source: 'bot', tick, seq: (match.acknowledged(p.id) ?? -1) + 1,
-    input: { ...inputOf(ids, { ...input, slot, drop: false }, undefined, s.content.transit === 'selectable'),
-      utilitySlot: intent.utilitySlot ?? null, drop } };
 }
 
 /**

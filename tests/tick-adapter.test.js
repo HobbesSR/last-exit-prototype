@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
-import { botCommand, inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
+import { inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { emptyInput } from '../shared/simulation/tick-codec.ts';
 import { sanitizeInput } from '../shared/simulation/input.ts';
@@ -235,14 +235,16 @@ test('a seat handoff never spends what the previous connection queued', async ()
     // A resume before tick 1: the new connection numbers from the start.
     boundary.seat(c.id, 'join');
     assert.ok(boundary.input(c.id, { seq: 1, tick: 1, x: 1 }));
-    assert.deepEqual(commands(step()).map(x => x.seq), [1]);
+    assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['player', 1]]);
     for (let i = 0; i < 3; i++) assert.deepEqual(commands(step()), []);
     assert.equal(match.acknowledged(c.id), 1);
     assert.equal(c.lastSeq, 1);
     // Leaving with input queued: only the bot's command is spent.
     assert.ok(boundary.input(c.id, { seq: 50, tick: s.tick + 1, attack: true }));
     boundary.seat(c.id, 'leave');
-    assert.deepEqual(commands(step()).map(x => x.source), ['bot']);
+    assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['bot', 2]]);
+    assert.equal(match.acknowledged(c.id), 2);
+    assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['bot', 3]]);
     assert.equal(c.bot, true);
   });
 });
@@ -306,27 +308,6 @@ test('with discovery off the core keeps no memory to send, as the old game keeps
     // The bots keep the old game's full-map knowledge: no memory is attached.
     assert.ok(s.players.every(p => p.discovery === undefined));
   }, c => { c.discovery = false; });
-});
-
-test('bot intent maps onto the core input', async () => {
-  await run((s, { match }) => {
-    const [c] = s.players;
-    const command = botCommand(s, match, c, { input: { x: 1, y: -1, aim: 2, slot: 1, drop: true, transit: 's1' }, utilitySlot: 1, discardSlot: 3 }, 1);
-    assert.equal(command.source, 'bot');
-    assert.equal(command.seq, 0);
-    assert.deepEqual(command.input.movement, [1, -1]);
-    assert.equal(command.input.slot, 1);
-    assert.equal(command.input.utilitySlot, 1);
-    // The discard outranks the selected-slot drop; transit is sent only under selectable content.
-    assert.deepEqual(command.input.drop, { kind: 'slot', slot: 3 });
-    assert.equal(command.input.transit, null);
-    const attack = botCommand(s, match, c, { input: { slot: 0, attack: true } }, 1);
-    assert.equal(attack.input.slot, null);
-    assert.equal(attack.input.attack, true);
-  });
-  await run((s, { match }) => {
-    assert.equal(botCommand(s, match, s.players[2], { input: { transit: 's1' } }, 1).input.transit, match.ids.transitIndex.get('s1'));
-  }, c => { c.transit = 'selectable'; });
 });
 
 test('a nominated target maps onto the core, through the wire key for an item, and a failed one reaches it unresolved', async () => {

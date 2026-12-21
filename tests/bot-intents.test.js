@@ -3,14 +3,20 @@ import assert from 'node:assert/strict';
 import { disposePhysics } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { arena } from './helpers/arena.js';
-import { stagePhysics } from './helpers/scenario.js';
+import { arena, openField } from './helpers/arena.js';
+import { now, stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
 
 // A bot's intent is a committed command (27.3 "Core bot intent"): the core plans it from the last completed tick and
 // the tick applies it, so what an intent holds is read from the command row the tick took.
 
-test('a bot walking to a cell with a full inventory commits the slot to discard', async t => {
+function stepBot(s, actor) {
+  const rows = stepGame(s).inbound.filter(row => row.type === 'command' && row.command.actor === actor);
+  assert.deepEqual(rows.map(row => row.command.source), ['bot']);
+  return rows[0].command;
+}
+
+test('a bot discards the med stack for a cell while switching between loaded guns', async t => {
   const { map } = arena({ cols: 4, rows: 3, items: [{ id: 'wanted-cell', kind: 'cell', x: 400, y: 200, charge: 0 }] });
   const { s, players: [bot] } = await stagePhysics(map, { actors: [{ role: 'contestant', x: 200, y: 200 }, { role: 'contestant', bot: false, x: 700, y: 500 }] });
   t.after(() => disposePhysics(s));
@@ -24,12 +30,20 @@ test('a bot walking to a cell with a full inventory commits the slot to discard'
   ];
   bot.shield = 75;
   bot.hp = 100;
+  bot.selectedSlot = 2;
   identifyItems(s);
   const { match } = startGame(s), actor = match.ids.actorOfPlayer.get(bot.id);
   // The cell is seen from the first tick, so the bot sets out for it and its first command already discards slot 1.
-  const { input } = stepGame(s).inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
+  const { input, seq } = stepBot(s, actor);
+  assert.equal(seq, 0);
   assert.deepEqual(input.drop, { kind: 'slot', slot: 1 });
+  assert.equal(input.slot, 0);
+  const player = now(s, bot);
+  assert.equal(player.selectedSlot, 0);
+  assert.equal(player.inventory[1], null);
+  assert.equal(player.inventory[2].weaponType, 'rifle');
   assert.ok(input.movement[0] > 0.9, 'toward the cell');
+  assert.equal(stepBot(s, actor).input.slot, null, 'already holding the preferred gun');
 });
 
 test('a bot keeps its last ordinary slot open while pursuing a battery', async t => {
@@ -47,10 +61,47 @@ test('a bot keeps its last ordinary slot open while pursuing a battery', async t
   }
   identifyItems(s);
   const { match } = startGame(s), actor = match.ids.actorOfPlayer.get(bot.id);
-  const botInput = () => stepGame(s).inbound.find(row => row.type === 'command'
-    && row.command.source === 'bot' && row.command.actor === actor).command.input;
-  assert.deepEqual(botInput().drop, { kind: 'slot', slot: 3 });
-  const next = botInput();
+  assert.deepEqual(stepBot(s, actor).input.drop, { kind: 'slot', slot: 3 });
+  const next = stepBot(s, actor).input;
   assert.ok(next.movement[0] > 0.9, 'continues east to the battery, past the closer rifle to the south');
   assert.ok(Math.abs(next.movement[1]) < 0.1);
+});
+
+test('an injured bot requests its medkit through the slot change and uses it on the next tick', async t => {
+  const { map } = arena({ cols: 4, rows: 3 });
+  const { s, players: [bot] } = await stagePhysics(map, {
+    content: contentById('content-7'),
+    actors: [{ role: 'contestant', x: 200, y: 200 }],
+  });
+  t.after(() => disposePhysics(s));
+  bot.hp = 40;
+  bot.inventory[1] = { kind: 'med', count: 2, instanceId: 'held-med', lineageId: 'held-med' };
+  identifyItems(s);
+  const { match } = startGame(s);
+  const actor = match.ids.actorOfPlayer.get(bot.id);
+  const { input } = stepBot(s, actor);
+  assert.deepEqual([input.slot, input.utilitySlot], [1, 1]);
+  assert.equal(now(s, bot).hp, 40, 'the slot change spends the weapon action');
+  const next = stepBot(s, actor).input;
+  assert.deepEqual([next.slot, next.utilitySlot, next.attack], [null, 1, false]);
+  assert.ok(now(s, bot).hp > 40);
+  assert.equal(now(s, bot).inventory[1].count, 1);
+});
+
+test('a hunting gladiator nominates the distant station only under selectable transit', async t => {
+  for (const transit of ['selectable', undefined]) {
+    const stations = [500, 700, 2000].map((x, i) => ({ id: `st${i}`, nodeId: `n${i}`, x, y: 576 }));
+    const { map } = openField(5600, { stations });
+    const { s, players: [bot] } = await stagePhysics(map, {
+      content: { ...contentById('content-10'), hunting: 'front', transit },
+      actors: [{ role: 'gladiator', x: 500, y: 576 }, { role: 'contestant', bot: false, x: 5400, y: 150 }],
+    });
+    t.after(() => disposePhysics(s));
+    const { match } = startGame(s);
+    const { input } = stepBot(s, match.ids.actorOfPlayer.get(bot.id));
+    const destination = match.ids.transitIndex.get('st2');
+    assert.ok(Number.isInteger(destination));
+    assert.equal(input.transit, transit === 'selectable' ? destination : null);
+    if (transit === 'selectable') assert.equal(now(s, bot).x, 2000);
+  }
 });
