@@ -7,7 +7,7 @@
  *
  *   node map/tools/edge-clearance.mts [--widths 12,24,36] [--seeds 1] [--out FILE [--replace]] [--maps DIR]
  *
- * `--maps DIR` reads `size-W-S.json` (or .json.gz) saved maps there instead of generating.
+ * `--maps DIR` reads `size-W-S.json` (or .json.gz) there, generating only missing seeds.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -26,7 +26,16 @@ import { bounds, transform, type Shape } from '../../shared/shape.ts';
 import { segmentShapeDistance } from '../../shared/shape-queries.ts';
 import type { Vec2 } from '../../shared/types.ts';
 
-const arg = (name: string, fallback: string) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]!; };
+const arg = (name: string, fallback: string) => {
+  let first: string | undefined;
+  for (const [i, token] of process.argv.entries()) {
+    if (token !== name) continue;
+    const value = process.argv[i + 1];
+    if (!value?.trim() || value.startsWith('--')) throw new Error(`${name} requires a value`);
+    first ??= value;
+  }
+  return first ?? fallback;
+};
 const widths = arg('--widths', '12,24,36').split(',').map(Number), seeds = arg('--seeds', '1').split(',').map(Number);
 const out = arg('--out', ''), mapsDir = arg('--maps', '');
 // Retained reports are evidence: replacing one must be asked for (as navigation-baseline refuses to).

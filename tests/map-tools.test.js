@@ -155,6 +155,16 @@ function run(file, args = [], input) {
   });
 }
 
+test('edge clearance rejects missing values before measuring maps', async () => {
+  for (const args of [['--maps'], ['--seeds', '--replace']]) {
+    const result = await run('map/tools/edge-clearance.mts', ['--widths', '12', ...args]);
+    assert.equal(result.code, 1);
+    assert.match(result.err, new RegExp(`${args[0]} requires a value`));
+    assert.doesNotMatch(result.err, /generated in|: measured/);
+    assert.equal(result.out, '');
+  }
+});
+
 test('the CLI generates, saves, reloads and validates a chain map', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'map-tools-'));
   try {
