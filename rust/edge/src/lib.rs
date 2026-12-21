@@ -713,7 +713,17 @@ async fn read_link(
             match kind {
                 ACCEPT => {
                     let params = parse_accept(&body)?;
-                    let _ = link.params.set(params);
+                    // parse_accept already requires LINK_VERSION on every record.
+                    if let Err(repeat) = link.params.set(params) {
+                        let existing = link.params.get().unwrap();
+                        if existing != &repeat {
+                            eprintln!(
+                                "last-exit-edge: conflicting ACCEPT, reconnecting: existing={existing:?}, received={repeat:?}"
+                            );
+                            return Ok(());
+                        }
+                        eprintln!("last-exit-edge: ignoring identical ACCEPT");
+                    }
                 }
                 // Nothing else is meaningful before ACCEPT.
                 _ if link.params.get().is_none() => return Ok(()),
