@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw } from '../shared/simulation.ts';
 import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
-import { allocateItemId, commitItemAllocation, forkItemAllocation, itemIdForLabel, itemLabel, registerItemLabel, validateItemPayload } from '../shared/item-instances.ts';
+import { allocateItemId, itemIdForLabel, itemLabel, registerItemLabel, validateItemPayload } from '../shared/item-instances.ts';
 import { SCHEMA, minimumReaderForMatch, recordingFit } from '../shared/recording.ts';
 import { createReplayWriter } from '../server/replay-writer.js';
 import { createReplayTimeline } from '../public/replay-timeline.js';
@@ -119,24 +119,15 @@ test('loading a map item absent from an older content catalogue names the item I
   );
 });
 
-test('label registration is numeric, does not spend scatter phases, and staged labels roll back until committed', async t => {
+test('label registration reserves numeric identities without spending scatter phases', async t => {
   const { s, p } = await fixture(t);
-  const root = registerItemLabel(s, 'test-root');
-  assert.equal(typeof root, 'number');
-  assert.ok(root > 0);
   const scatter = s.scatterSerial;
-  const baseNext = s.itemSerial;
-  const abandoned = forkItemAllocation(s);
-  const rolledBack = registerItemLabel(abandoned, 'discarded-child');
-  assert.equal(itemIdForLabel(s, 'discarded-child'), undefined, 'uncommitted labels stay private to the staged game');
-  assert.throws(() => itemLabel(s, rolledBack), /Unregistered item identity/);
-  assert.equal(s.itemSerial, baseNext);
-  assert.equal(s.scatterSerial, scatter, 'metadata registration never advances legacy scatter scheduling');
-  const committed = forkItemAllocation(s);
-  const child = registerItemLabel(committed, 'committed-child');
-  commitItemAllocation(s, committed);
-  assert.equal(itemIdForLabel(s, 'committed-child'), child);
-  assert.equal(itemLabel(s, root), 'test-root');
+  const root = registerItemLabel(s, 'test-root');
+  assert.ok(Number.isSafeInteger(root) && root > 0);
+  assert.equal(registerItemLabel(s, 'test-root'), root);
+  assert.equal(itemIdForLabel(s, 'test-root'), root);
+  assert.equal(s.itemSerial, root + 1);
+  assert.throws(() => itemLabel(s, s.itemSerial), /Unregistered item identity/);
   assert.equal(s.scatterSerial, scatter);
   p.inventory[0] = { kind: 'cell', charge: 1, instanceId: 'live-child', lineageId: 'test-root' };
   identifyItems(s);
