@@ -37,6 +37,51 @@ test('bounded exploration is deterministic, serializable, and preserves every lo
   for (const alternative of one.alternatives) verifyNode(alternative.root);
 });
 
+// Inject a fault after policy validation, at the point the explorer copies the
+// single midpoint proposal for this leaf. Other context copies stay real.
+function exploreMidpoint(t, changePlan) {
+  const cells = Array.from({ length: 64 }, (_, i) => ({ x: i % 8, y: Math.floor(i / 8) }));
+  const clone = structuredClone;
+  let injected = false;
+  t.mock.method(globalThis, 'structuredClone', (value, options) => {
+    const copy = clone(value, options);
+    if (copy?.strategy === 'exploration-midpoint-splits') {
+      injected = true;
+      changePlan(copy);
+    }
+    return copy;
+  });
+  const result = exploreDecomposition({ id: 'square', cellSize: 40, cells }, { maxDepth: 1 });
+  assert.ok(injected, 'exercised the refinement');
+  return result;
+}
+
+test('a whole-footprint refinement retains the original terminal choice', t => {
+  const result = exploreMidpoint(t, plan => {
+    const second = plan.pieces.pop();
+    plan.pieces[0].cells.push(...second.cells);
+  });
+  assert.equal(result.alternatives.length, 1);
+  const { root } = result.alternatives[0];
+  assert.equal(root.stopReason, 'retained terminal choice');
+  assert.deepEqual(root.children, []);
+  assert.equal(root.plan, undefined);
+});
+
+test('a whole-size part overlapping another part fails before the progress check', t => {
+  assert.throws(() => exploreMidpoint(t, plan => {
+    plan.pieces[0].cells.push(...plan.pieces[1].cells);
+  }), /leaf square with plan 1 \(exploration-midpoint-splits\).*overlaps at cell/);
+});
+
+test('a failed refinement copy identifies the leaf and plan and preserves the cause', t => {
+  const failure = new Error('copy failed');
+  assert.throws(() => exploreMidpoint(t, () => { throw failure; }), {
+    message: /leaf square with plan 1 \(exploration-midpoint-splits\).*copy failed/,
+    cause: failure,
+  });
+});
+
 test('work exhaustion retains complete terminals and reports deterministic accounting', () => {
   const input = decompositionExample('neck');
   assert.throws(() => exploreDecomposition(input, { budget: new WorkBudget(1_000) }), WorkBudgetExceededError);
