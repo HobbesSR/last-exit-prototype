@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { initCore } from '../shared/core.ts';
 import { KitId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
@@ -412,6 +413,29 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
   const s = await game();
   try {
     const { setup, ids } = matchSetup(s);
+    // Only c0 fits in this box. Both c1 and g0 fail, so the reason must name the first of them.
+    const bounds = setup.bounds;
+    setup.bounds = [134, 284, 166, 316];
+    assert.throws(
+      () => new TickMatch(s, setup, ids),
+      /tick-match: the core refused the match setup: no legal opening placement for contestant seat 1 \(word 0\)/,
+    );
+    // Admit both contestants, leaving only the gladiator outside the placement search radius.
+    setup.bounds = [0, 0, 400, 400];
+    assert.throws(
+      () => new TickMatch(s, setup, ids),
+      /no legal opening placement for gladiator seat 0 \(word 0\)/,
+    );
+    const core = await initCore();
+    const prefix = 'no legal opening placement for glad';
+    const buffer = core.core_alloc(prefix.length + 1);
+    try {
+      new Uint8Array(core.memory.buffer, buffer, prefix.length + 1).fill(0);
+      assert.equal(core.match_setup_error_reason(buffer, prefix.length), prefix.length);
+      const bytes = new Uint8Array(core.memory.buffer, buffer, prefix.length + 1);
+      assert.equal(new TextDecoder().decode(bytes), prefix + '\0');
+    } finally { core.core_free(buffer, prefix.length + 1); }
+    setup.bounds = bounds;
     const catalogue = setup.tuning.catalogue;
     setup.tuning.catalogue = catalogue.filter(item => item.id !== 'rifle');
     assert.throws(

@@ -166,11 +166,12 @@ pub const CUE_STRIDE: usize = 4;
 pub const BODY_HEADER: usize = 2 + 23;
 pub const SURFACE_ROW: usize = 11;
 pub const MAX_SPREAD: usize = 8;
-/// Why a buffer did not decode: the word it stopped at and what was wrong.
+/// Why decoding or starting a match failed. Opening placement follows decoding, at word zero.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct CodecError {
     pub at: usize,
     pub what: &'static str,
+    pub opening_actor: Option<ActorId>,
 }
 
 pub type Result<T> = std::result::Result<T, CodecError>;
@@ -193,7 +194,11 @@ impl<'a> Reader<'a> {
     }
 
     fn fail<T>(&self, what: &'static str) -> Result<T> {
-        Err(CodecError { at: self.at, what })
+        Err(CodecError {
+            at: self.at,
+            what,
+            opening_actor: None,
+        })
     }
 
     fn word(&mut self) -> Result<f64> {
@@ -3488,9 +3493,10 @@ impl LiveMatch {
         scenario.planner(planner).place_opening();
         let mut game = scenario
             .try_start(seed, time_limit)
-            .map_err(|_| CodecError {
+            .map_err(|actor| CodecError {
                 at: 0,
-                what: "no legal opening placement for an actor",
+                what: "no legal opening placement",
+                opening_actor: Some(actor),
             })?;
         let start = game.snapshot();
         let mut presented =

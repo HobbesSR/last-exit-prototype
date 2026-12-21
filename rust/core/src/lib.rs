@@ -635,16 +635,10 @@ pub unsafe extern "C" fn discovery_sample(
 // buffer and the map's existing handles, then driven by whole ticks. Every word layout is
 // `tick/codec.rs`'s. Output buffers belong to the match and are valid until its next call.
 
-#[derive(Clone, Copy, Default)]
-struct SetupError {
-    at: usize,
-    reason: &'static str,
-}
+use tick::codec::CodecError;
 
 thread_local! {
-    static LAST_SETUP_ERROR: std::cell::Cell<SetupError> = const {
-        std::cell::Cell::new(SetupError { at: 0, reason: "" })
-    };
+    static LAST_SETUP_ERROR: std::cell::Cell<Option<CodecError>> = const { std::cell::Cell::new(None) };
 }
 
 /// Builds a match from `setup_len` words at `setup` (a `core_alloc` buffer JavaScript filled and
@@ -668,7 +662,7 @@ pub unsafe extern "C" fn match_new(
     discovery_gates: *const sight::GateSet,
     roofs: *const discovery::DiscoveryMap,
 ) -> *mut tick::codec::LiveMatch {
-    LAST_SETUP_ERROR.set(SetupError::default());
+    LAST_SETUP_ERROR.set(None);
     // SAFETY: the caller's contract; a null handle is `None`.
     let (sight_index, gate_set, discovery_map, discovery_index, discovery_gates) = unsafe {
         (
@@ -683,10 +677,11 @@ pub unsafe extern "C" fn match_new(
         (Some(index), Some(gates)) => Some((index, gates)),
         (None, None) => None,
         _ => {
-            LAST_SETUP_ERROR.set(SetupError {
+            LAST_SETUP_ERROR.set(Some(CodecError {
                 at: 0,
-                reason: "mismatched sight handles",
-            });
+                what: "mismatched sight handles",
+                opening_actor: None,
+            }));
             return std::ptr::null_mut();
         }
     };
@@ -694,10 +689,11 @@ pub unsafe extern "C" fn match_new(
         (Some(map), Some(index), Some(gates)) => Some((map, index, gates)),
         (None, _, _) => None,
         _ => {
-            LAST_SETUP_ERROR.set(SetupError {
+            LAST_SETUP_ERROR.set(Some(CodecError {
                 at: 0,
-                reason: "mismatched discovery handles",
-            });
+                what: "mismatched discovery handles",
+                opening_actor: None,
+            }));
             return std::ptr::null_mut();
         }
     };
@@ -710,10 +706,7 @@ pub unsafe extern "C" fn match_new(
     match tick::codec::LiveMatch::new(unsafe { items(setup, setup_len) }, handles) {
         Ok(game) => Box::into_raw(Box::new(game)),
         Err(err) => {
-            LAST_SETUP_ERROR.set(SetupError {
-                at: err.at,
-                reason: err.what,
-            });
+            LAST_SETUP_ERROR.set(Some(err));
             std::ptr::null_mut()
         }
     }
@@ -722,7 +715,7 @@ pub unsafe extern "C" fn match_new(
 /// Word offset of the last `match_new` failure (0 when none or before decoding).
 #[unsafe(no_mangle)]
 pub extern "C" fn match_setup_error_at() -> usize {
-    LAST_SETUP_ERROR.get().at
+    LAST_SETUP_ERROR.get().map_or(0, |err| err.at)
 }
 
 /// Copies up to `cap` UTF-8 bytes of the last `match_new` failure reason into `out` and returns
@@ -732,10 +725,23 @@ pub extern "C" fn match_setup_error_at() -> usize {
 /// `out` points to `cap` writable bytes, or `cap` is zero.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn match_setup_error_reason(out: *mut u8, cap: usize) -> usize {
-    let reason = LAST_SETUP_ERROR.get().reason;
-    if cap == 0 || out.is_null() || reason.is_empty() {
+    let Some(err) = LAST_SETUP_ERROR.get() else {
+        return 0;
+    };
+    if cap == 0 || out.is_null() {
         return 0;
     }
+    let detail;
+    let reason = if let Some(actor) = err.opening_actor {
+        let kind = match actor.kind {
+            tick::ActorKind::Contestant => "contestant",
+            tick::ActorKind::Gladiator => "gladiator",
+        };
+        detail = format!("{} for {kind} seat {}", err.what, actor.seat);
+        detail.as_str()
+    } else {
+        err.what
+    };
     let mut len = reason.len().min(cap);
     while len > 0 && !reason.is_char_boundary(len) {
         len -= 1;
