@@ -59,18 +59,24 @@ function optionsFor(options: ExplorationOptions) {
   return { objective: objective as ExplorationObjective, maxDepth, beamWidth, maxExpansions };
 }
 
-function childNodes(plan: DecompositionPlan, parent: ExplorationNode): ExplorationNode[] {
+function childNodes(plan: DecompositionPlan, parent: ExplorationNode): ExplorationNode[] | 'no-progress' {
   const parts = [
     ...plan.pieces.map(piece => ({ id: piece.id, cells: piece.cells, role: piece.role, generator: piece.generator, source: 'piece' as const })),
     ...plan.residuals.map(residual => ({ id: residual.id, cells: residual.cells, role: residual.role, source: residual.role as ExplorationSource })),
   ].sort((a, b) => a.id.localeCompare(b.id));
   const parentKeys = keys(parent.cells), seen = new Set<string>();
-  if (parts.length < 2 || parts.some(part => !part.cells.length || part.cells.length >= parent.cells.length)) throw new Error('Exploration requires strict geometric progress.');
-  for (const part of parts) for (const cell of part.cells) {
-    const key = cellKey(cell); if (!parentKeys.has(key) || seen.has(key)) throw new Error('Local plan is not a partition of its parent.');
-    seen.add(key);
+  for (const part of parts) {
+    if (!part.cells.length) throw new Error(`Part ${part.id} is empty.`);
+    for (const cell of part.cells) {
+      const key = cellKey(cell);
+      if (!parentKeys.has(key)) throw new Error(`Part ${part.id} contains foreign cell ${key}.`);
+      if (seen.has(key)) throw new Error(`Part ${part.id} overlaps at cell ${key}.`);
+      seen.add(key);
+    }
   }
-  if (seen.size !== parentKeys.size) throw new Error('Local plan drops parent cells.');
+  if (seen.size !== parentKeys.size) throw new Error(`Missing parent cells: ${parentKeys.size - seen.size}.`);
+  // In an exact cover with nonempty parts, every proper split makes progress.
+  if (parts.length === 1) return 'no-progress';
   return parts.map(part => ({ id: `${parent.id}/${part.id}`, cells: copy(part.cells), role: part.role, ...('generator' in part && part.generator ? { generator: part.generator } : {}), source: part.source,
     children: [], stopReason: part.source === 'reserved' || part.source === 'forbidden' ? 'constrained terminal' : 'retained terminal choice' }));
 }
@@ -174,12 +180,22 @@ export function exploreDecomposition(input: RegionContextInput, options: Explora
   const budget = options.budget ?? new WorkBudget();
   const config = optionsFor(options), parent = createRegionContext(input, budget);
   const owner = wholeOwner(parent.input as RegionContextInput, budget);
-  const parts = [...owner.pieces, ...owner.residuals];
-  const only = parts.length === 1 ? parts[0] : undefined;
-  const initial: ExplorationNode = { id: parent.input.id, cells: copy(parent.input.cells), role: only?.role || 'root', source: 'root', children: [] };
-  if (only && 'generator' in only) { initial.generator = only.generator; initial.stopReason = 'retained terminal choice'; }
-  else if (only) { initial.source = only.role; initial.stopReason = only.role === 'residual' ? 'unassigned residual; no feasible whole generator' : 'constrained terminal'; }
-  else { initial.plan = owner; initial.children = childNodes(owner, initial); }
+  const initial: ExplorationNode = { id: parent.input.id, cells: copy(parent.input.cells), role: 'root', source: 'root', children: [] };
+  const initialChildren = childNodes(owner, initial);
+  if (initialChildren === 'no-progress') {
+    const only = owner.pieces.at(0) ?? owner.residuals[0];
+    initial.role = only.role;
+    if ('generator' in only) {
+      initial.generator = only.generator;
+      initial.stopReason = 'retained terminal choice';
+    } else {
+      initial.source = only.role;
+      initial.stopReason = only.role === 'residual' ? 'unassigned residual; no feasible whole generator' : 'constrained terminal';
+    }
+  } else {
+    initial.plan = owner;
+    initial.children = initialChildren;
+  }
   const rootHoles = parent.analyze(undefined, budget).holes.length;
   const evaluations = new Map<string, ReturnType<typeof evaluate>>();
   const evaluated = (root: ExplorationNode) => {
@@ -207,16 +223,20 @@ export function exploreDecomposition(input: RegionContextInput, options: Explora
           const local = localInput(parent, target.node, budget), cacheKey = `${local.cells.map(cellKey).sort().join(';')}|${(local.reserved || []).map(cellKey).sort().join(';')}|${(local.forbidden || []).map(cellKey).sort().join(';')}`;
           let plans = planCache.get(cacheKey); if (!plans) { plans = planPolicies(local, budget); planCache.set(cacheKey, plans); }
           expanded++;
-          for (const plan of plans) try {
+          for (const [index, plan] of plans.entries()) try {
             // Copying the plan and tree is proportional to the retained cell data,
             // not just to the number of explored leaves.
             budget.spend(planCopyWork(plan) * 2 + treeCopyWork(tree.root) * 2);
-            const refined: ExplorationNode = { ...target.node, cells: copy(target.node.cells), plan: structuredClone(plan), children: childNodes(plan, target.node) };
+            const localPlan = structuredClone(plan);
+            const children = childNodes(localPlan, target.node);
+            if (children === 'no-progress') continue;
+            const refined: ExplorationNode = { ...target.node, cells: copy(target.node.cells), plan: localPlan, children };
             const visited = new Set(tree.expandedLeaves); visited.add(target.node.id);
             next.push({ root: replaceNode(tree.root, target.node.id, refined), serial: serial++, expandedLeaves: visited }); changed = true;
           } catch (error) {
             if (error instanceof WorkBudgetExceededError) throw error;
-            /* Non-progressing allocations remain terminal choices. */
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(`Cannot refine leaf ${target.node.id} with plan ${index + 1} (${plan.strategy}): ${reason}`, { cause: error });
           }
           tree.expandedLeaves.add(target.node.id);
         }
