@@ -422,11 +422,12 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
     );
     // Admit both contestants, leaving only the gladiator outside the placement search radius.
     setup.bounds = [0, 0, 400, 400];
+    const core = await initCore();
     assert.throws(
       () => new TickMatch(s, setup, ids),
-      /no legal opening placement for gladiator seat 0 \(word 0\)/,
+      /tick-match: the core refused the match setup: no legal opening placement for gladiator seat 0 \(word 0\)/,
     );
-    const core = await initCore();
+    // Read this failure before another match_new can reset the core's last setup error.
     const prefix = 'no legal opening placement for glad';
     const buffer = core.core_alloc(prefix.length + 1);
     try {
