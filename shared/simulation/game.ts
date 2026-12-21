@@ -37,8 +37,7 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   if (yieldControl) await yieldControl();
   validateActorPhysics(s.content.actorPhysics, s.map);
   validateBodyTemplates(s.content, s.map);
-  // One door list: the records mirror the doors' state, which the core keeps (`doors.ts`), and collision and sight
-  // read the same records as geometry.
+  // Match setup, collision and sight share one gate list so each record has the same index in all three.
   if (s.gates !== s.map.gates) throw new RangeError('gates must be the map gate list');
   if (s.content.dynamicNavigation !== true) throw new RangeError('dynamic navigation required');
   if (!s.content.itemInstances || typeof s.content.itemInstances !== 'object'
@@ -78,7 +77,7 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   }
   for (const gate of s.gates) for (const key of ['id', 'x', 'y', 'w', 'h', 'kind'] as const) Object.defineProperty(gate, key, { writable: false, configurable: false });
   Object.freeze(s.gates);
-  // The doors' state is the core's from here on; the records mirror it (#1214 stage 6a).
+  // Seed the sight masks and pin the setup records. `setDoor` updates both. A started match keeps its own state.
   ownDoors(s);
   for (const key of ['width', 'height', 'obstacles', 'playableArea', 'gates'] as const) Object.defineProperty(s.map, key, { writable: false, configurable: false });
   if (yieldControl) await yieldControl();

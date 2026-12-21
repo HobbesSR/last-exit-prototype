@@ -220,11 +220,11 @@ pub struct MergeRules<'a> {
     projector_catalogue: Option<&'a ItemCatalogue>,
 }
 
-/// Access to the current physics world at an apply boundary.
+/// Read-only access to the current physics world at an apply boundary.
 pub struct ApplyStage<'a> {
     pub tick: Tick,
     pub seed: u64,
-    bodies: &'a mut Bodies,
+    bodies: &'a Bodies,
 }
 
 /// One rule set, called at fixed points by the runner. A mechanic contributes through
@@ -1180,7 +1180,7 @@ impl Match {
             ApplyStage {
                 tick,
                 seed: self.seed,
-                bodies: &mut self.bodies,
+                bodies: &self.bodies,
             },
             &deaths,
             bled,
@@ -1294,7 +1294,7 @@ impl Match {
             ApplyStage {
                 tick,
                 seed: self.seed,
-                bodies: &mut self.bodies,
+                bodies: &self.bodies,
             },
         );
         let removed = &synced.removed;
