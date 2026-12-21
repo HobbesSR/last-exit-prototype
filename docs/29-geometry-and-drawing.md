@@ -4,6 +4,8 @@ How a thing in the arena is described, what the simulation does with that descri
 same description reaches the screen. Read with [22](22-ownership.md) for module ownership and
 [25](25-pacing-and-rendering.md) for frame pacing and camera behaviour.
 Shape construction and element assembly are in [29.3](29.3-shape-construction-and-assembly.md); drawing is in [29.4](29.4-drawing.md).
+The direction for kinds, pose with one rotation, and compound things is
+[17.2.14](17.2.14-map-object-model-direction.md) (#2065). It is not implemented yet.
 
 ## One description, three consumers
 
