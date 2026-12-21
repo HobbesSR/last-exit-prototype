@@ -26,7 +26,28 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `2038-gladiator-clearance` records the gladiator navigation change
+Current checkpoint `2064-loot-schedules` migrates the stored live maps and private trunk
+rows to schema 51 and adapter 102. From `51618bfb`, run `npm run core:build`, then
+`node tools/capture-physics-fixture.mjs --checkpoint=2064-loot-schedules --refresh-arenas`.
+The pin is `content-22` under `last-exit-0.12-physics`. Both maps and graphs compare
+deeply equal to the previous checkpoint after updating the generator to `chain-live-12`,
+renaming container `table` to `schedule` and giving all 17 trunks `['common']`.
+
+All 20 scripted frames and views match. The only differences in the core snapshots
+are the removal of `face.common` and the new `roll.labels` on trunks.
+Seed 9 ends at tick 3567 and differs in the block ending at 100. Seed 4217 ends at
+tick 4649 and differs in blocks ending at 100, 700 and 800. To audit, restore
+`face.common: true` and `roll.labels: []` only in the trunk rows returned by
+`traceActors` for hashing the opening state and completed changes. All 83 bot
+blocks then match `2038-gladiator-clearance`. The new draws agreed with the old
+tier-zero pool for each stored trunk key over seeds 0 through 999 on each of
+`content-20`, `content-21` and `content-22`.
+
+- Arenas SHA-256 `092ddf7804e176e344714def4a29dbcfeb3f2d3ecaecd4f2f9c39cbbe7fef542`
+- Scripted JSON SHA-256 `26b9e3327dee35b59f639db0879d7822fb6ecd3aa4bf840ee76276a4bc5eac0c`
+- Gzip SHA-256 `e617f384d7a9aba8e8c2a05b5cd1a35165ff057463acb68b59db6b85fb37bc4e`
+
+Previous checkpoint `2038-gladiator-clearance` records the gladiator navigation change
 from #2037 on `127a186a` (#2039). The content pin advances to `content-22`. The physics
 rules version stays `last-exit-0.12-physics`. To reproduce from that commit, change
 `CONTENT` in `tests/characterization-physics-scenarios.js` to `content-22`, run
