@@ -19,7 +19,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 
 const USAGE = `Usage: node tools/region-workshop.mjs <command> [options]
 
-Use --name=value or --name value. The last value wins for repeated options.
+Use --name=value or --name value. Values must be nonempty. The last value wins for repeated options.
 All commands accept --out=FILE to write JSON instead of printing it.
 For a replayable export, omit --out and use the bundlePath in the summary.
 Boolean switches accept true or false, or omit the value for true.
@@ -86,7 +86,7 @@ function parseFlags(command, argv) {
       if (value !== undefined && value !== 'true' && value !== 'false') {
         throw new Error(`Expected true or false for --${name}, got ${value}`);
       }
-    } else if (name !== 'cache' && value === undefined) {
+    } else if (value === '' || (value === undefined && name !== 'cache')) {
       throw new Error(`Missing value for --${name}`);
     }
     flags.set(name, value ?? 'true');
