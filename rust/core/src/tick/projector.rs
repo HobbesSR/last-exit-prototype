@@ -29,6 +29,13 @@ impl Projector {
     }
 }
 
+pub(super) fn prepare(state: &mut super::State, tick: Tick) {
+    for (&id, actor) in &mut state.actors {
+        sync(actor, id.kind, tick);
+        advance(actor, tick);
+    }
+}
+
 fn has_power(actor: &Actor) -> bool {
     let reserve = if actor.bot { EXTRACTION_RESERVE } else { 0 };
     actor.inventory.has_charge_above(reserve)

@@ -227,7 +227,16 @@ fn merged_with(
         vitals,
         ..TestEffects::default()
     };
-    apply::merge(state, 9, tick, Some(bleeding), None, &mut effects)
+    apply::merge(
+        state,
+        9,
+        tick,
+        MergeRules {
+            bleeding: Some(bleeding),
+            ..MergeRules::default()
+        },
+        &mut effects,
+    )
 }
 
 fn state_of(ids: &[ActorId]) -> State {

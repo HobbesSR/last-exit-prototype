@@ -29,12 +29,15 @@ fn settle(state: &mut State, tick: Tick, damage: f64) -> Vec<Fact> {
             .vitals
             .push((A, VitalEffect::direct(Entity::Match, damage)));
     }
+    projector::prepare(state, tick);
     apply::merge(
         state,
         9,
         tick,
-        None,
-        Some(&ItemCatalogue::default()),
+        MergeRules {
+            projector_catalogue: Some(&ItemCatalogue::default()),
+            ..MergeRules::default()
+        },
         &mut effects,
     );
     effects.facts

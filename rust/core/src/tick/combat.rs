@@ -609,22 +609,80 @@ impl Mechanics for Combat {
         effects
     }
 
-    fn bleeding(&self) -> Option<Bleeding> {
-        self.rules.bleed.map(|bleed| bleed.bleeding)
-    }
-
-    fn projector_catalogue(&self) -> Option<&ItemCatalogue> {
+    fn before_merge(&self, state: &mut State, tick: Tick) -> MergeRules<'_> {
         let catalogue = &self.items.catalogue;
-        catalogue.get(ToolKind::ShieldProjector.definition_id())?;
-        Some(catalogue)
+        let projector_catalogue = catalogue
+            .get(ToolKind::ShieldProjector.definition_id())
+            .map(|_| catalogue);
+        if projector_catalogue.is_some() {
+            projector::prepare(state, tick);
+        }
+        MergeRules {
+            bleeding: self.rules.bleed.map(|bleed| bleed.bleeding),
+            projector_catalogue,
+        }
     }
 
-    fn blood_rules(&self) -> Option<BloodRules> {
-        self.rules.bleed.map(|bleed| bleed.blood)
+    fn after_merge(
+        &self,
+        state: &mut State,
+        stage: ApplyStage<'_>,
+        deaths: &[Elimination],
+        bled: Vec<(ActorId, f64)>,
+    ) {
+        let tick = stage.tick;
+        // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
+        if let Some(rules) = self.rules.bleed.map(|bleed| bleed.blood) {
+            let stood: Vec<_> = bled
+                .into_iter()
+                .filter_map(|(actor, fullness)| {
+                    Some(blood::Bleeder {
+                        actor,
+                        at: stage.bodies.position(BodyId::Actor(actor))?,
+                        aim: state.actors[&actor].aim,
+                        fullness,
+                    })
+                })
+                .collect();
+            // Walls, closed doors and the map's edge stop a drop, never props or actors.
+            let drops: Vec<_> = stood
+                .into_iter()
+                .map(|bleeder| {
+                    blood::throw(stage.seed, tick, bleeder, rules, |from, to, radius| {
+                        stage.bodies.contact(false, false, from, to, radius)
+                    })
+                })
+                .collect();
+            blood::add(&mut state.blood, &mut state.blood_thrown, drops);
+        }
+        // Death blood bursts from where each eliminated actor stood, before sync removes its body (#1621).
+        if let Some(rules) = self.rules.death_blood {
+            let stood: Vec<_> = deaths
+                .iter()
+                .filter_map(|death| {
+                    Some((
+                        death.actor,
+                        stage.bodies.position(BodyId::Actor(death.actor))?,
+                    ))
+                })
+                .collect();
+            for (actor, at) in stood {
+                let drops =
+                    blood::throw_burst(stage.seed, tick, actor, at, rules, |from, to, radius| {
+                        stage.bodies.contact(false, false, from, to, radius)
+                    });
+                blood::add(&mut state.blood, &mut state.blood_thrown, drops);
+            }
+        }
     }
 
-    fn death_blood_rules(&self) -> Option<DeathBloodRules> {
-        self.rules.death_blood
+    fn finish_apply(&self, state: &mut State, tick: Tick, rules: MergeRules<'_>) {
+        // Claims, placement and stranding can change equipment or presence. Don't advance twice.
+        if rules.projector_catalogue.is_some() {
+            for (&id, actor) in &mut state.actors {
+                projector::sync(actor, id.kind, tick);
+            }
+        }
     }
 
     fn eliminations(

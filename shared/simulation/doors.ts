@@ -1,37 +1,33 @@
 import { sightOf } from './sight-runtime.ts';
 import type { Game, Gate } from '../types.ts';
 
-// A game's door state is the core's (#1214 stage 6a; 27, "The state flip"). The gate set the core's queries read
-// (`shared/sight-core.ts`) holds each door's `open` and `locked` from `createGame` on, and the core's rules write it
-// there: phase 6's interactions and the body sync's refused close. The gate records are its mirror. They keep their
-// identity and their keys' order, so frames, snapshots and the wire read them as before (`frame-gates.ts`), and the
-// change lists' facts are the only writes to them (`writeDoor`). Their door fields are pinned read-only, so a write
-// from anywhere else throws at its site rather than leaving the mirror and the core apart.
+// The sight core owns the game's gate set from `createGame` on. These records supply the match's initial gate
+// state (`tick-match.ts`). `setDoor` updates both the sight masks and these records. A running match owns its
+// own gate state and publishes changes through `tick-frame.ts`. The records keep their identity and key order
+// for setup snapshots. Read-only door fields keep direct writes from bypassing the sight masks.
 
-/** The fields of a gate record that are door state, in the order `interact` writes them. */
+/** Door fields in the order `setDoor` writes them. */
 const DOOR_FIELDS = ['open', 'locked'] as const;
 
 /** Make the game's gate set the doors' owner, then pin the records' door fields. `createGame` calls it once. */
 export function ownDoors(s: Game): void {
   sightOf(s).ownGates(s.map);
   for (const gate of s.gates) for (const key of DOOR_FIELDS) {
-    // Kept configurable, so the mirror can write it; an absent `locked` stays absent until a fact creates it.
+    // Keep the field configurable for `writeDoor`. An absent `locked` stays absent until explicitly set.
     if (Object.hasOwn(gate, key)) Object.defineProperty(gate, key, { writable: false });
   }
 }
 
 /**
- * The mirror's write of one door field, from a fact the core reported. An existing key keeps its place; an absent one
- * is added last, as an assignment would add it, so a record's key order is what the TypeScript rules left.
+ * Write one door field on the TypeScript record. An existing key keeps its place and a new key comes last.
  */
 export function writeDoor<K extends typeof DOOR_FIELDS[number]>(gate: Gate, key: K, value: Gate[K]): void {
   Object.defineProperty(gate, key, { value, writable: false, enumerable: true, configurable: true });
 }
 
 /**
- * A between-tick command (27, D5): set a door's state in the core, then in the mirror, as an interaction writes it
- * (`open`, then `locked`). Tests, tools and labs arrange doors through it; play never calls it. Like a write to the
- * record before stage 6a, it leaves the gate's body to the next synchronization.
+ * Arrange a door on the TypeScript game for setup or a test. Write the sight masks first, then the record.
+ * A match already started from this game keeps its own state.
  */
 export function setDoor(s: Game, index: number, state: { open?: boolean; locked?: boolean }): void {
   const gate = s.gates[index];
