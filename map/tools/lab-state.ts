@@ -138,6 +138,12 @@ export function stateOf(seed: unknown, params: object = {}, experiments: MapExpe
   return mapLabState({ tool: 'map', version: MAP_LAB_STATE_VERSION, seed, params, experiments: mapExperiments(experiments), ...focus });
 }
 
+/** Keep the recipe, draft and extensions when the old view no longer applies. */
+export function withoutMapView(state: MapLabState): MapLabState {
+  const { region, selection, camera, layers, placement, ...recipe } = state;
+  return recipe;
+}
+
 /** The fragment, with its `#`, that carries a state document. */
 export const mapLabFragment = (state: MapLabState): Promise<string> => stateFragment(state);
 

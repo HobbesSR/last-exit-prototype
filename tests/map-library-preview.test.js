@@ -56,7 +56,7 @@ test('library CLI and MCP preview agree with core and return deterministic inlin
     const file = path.join(dir, 'state.json');
     writeFileSync(file, JSON.stringify(state));
     const svg = path.join(dir, 'tile.svg');
-    const cli = await run('map/tools/cli.mts', ['library_preview', '--state', file, '--svg', svg]);
+    const cli = await run('map/tools/cli.mts', ['library_preview', '--state', file, '--svg', svg, '--include-state', 'true']);
     assert.equal(cli.code, 0, cli.err);
     const value = JSON.parse(cli.out);
     const { link, state: returned, ...preview } = value;
@@ -65,7 +65,10 @@ test('library CLI and MCP preview agree with core and return deterministic inlin
     assert.deepEqual(await jsonFromFragment('state', new URL(link).hash), state);
     assert.equal(readFileSync(svg, 'utf8'), pictureSvg(libraryPicture(state)));
     const piece = libraryState(draft(), { section: 'setPieces' });
-    const requests = [state, piece].map((state, i) => ({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params: { name: 'library_preview', arguments: { state, picture: true } } }));
+    const requests = [state, piece].map((state, i) => ({
+      jsonrpc: '2.0', id: i + 1, method: 'tools/call',
+      params: { name: 'library_preview', arguments: { state, picture: true, ...(i ? { includeState: true } : {}) } },
+    }));
     const mcp = await run('map/tools/mcp.mts', [], requests.map(r => JSON.stringify(r)).join('\n') + '\n');
     assert.equal(mcp.code, 0, mcp.err);
     const replies = mcp.out.trim().split('\n').map(JSON.parse);
@@ -74,6 +77,8 @@ test('library CLI and MCP preview agree with core and return deterministic inlin
       assert.equal(result.isError, undefined, JSON.stringify(result));
       const text = JSON.parse(result.content[0].text);
       assert.deepEqual(text.entries, libraryPreview(selection).entries);
+      assert.deepEqual(text.state, i ? selection : undefined);
+      assert.deepEqual(await jsonFromFragment('state', new URL(text.link).hash), selection);
       assert.equal(result.content[1].mimeType, 'image/png');
       assert.deepEqual(Buffer.from(result.content[1].data, 'base64'), Buffer.from(picturePng(libraryPicture(selection))));
     }

@@ -33,10 +33,13 @@ export async function regionResponse(name: string, args: Record<string, unknown>
   if (Buffer.byteLength(JSON.stringify(args)) > MAX_JSON_BYTES) throw new Error('Region request exceeds the tool JSON limit');
   if (name === 'region_build') {
     if (args.picture === true && Number(args.count ?? 1) > MAX_PICTURED_REGION_COUNT) throw new Error(`a pictured region_build takes at most ${MAX_PICTURED_REGION_COUNT} seeds`);
-    const { pictures, state: _mapState, ...result } = regionBuild(args as RegionBuildRequest);
-    const state = regionBuildState(args as RegionBuildRequest, { ...result, pictures, state: _mapState });
-    const value = { ...result, state, link: await regionStateLink(state),
-      ...(!result.stateNote && result.count > 1 && state.tool !== 'map' ? { stateNote: 'The lab link opens the first seed in this batch.' } : {}) };
+    const request = args as RegionBuildRequest;
+    const built = regionBuild(request);
+    const state = regionBuildState(request, built);
+    const { pictures, ...result } = built;
+    if (!state) result.stateNote = 'The first seed failed to build, so there is no lab preview.';
+    else if (result.count > 1 && state.tool !== 'map') result.stateNote = 'The lab link opens the first seed in this batch.';
+    const value = state ? { ...result, state, link: await regionStateLink(state) } : result;
     return args.picture === true ? { images: pictures, value } : value;
   }
   if (name !== 'region_validate') throw new Error(`Unknown region tool ${name}`);

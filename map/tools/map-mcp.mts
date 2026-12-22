@@ -2,7 +2,7 @@
 import { chainMapToJson } from '../macro/src/chain/saving.ts';
 import { MAX_BATCH_COUNT, assertObject, batch, bundledLibrary, chainParams, checkMap, generate, readMap } from './core.ts';
 import { picture, pictureFacts, picturePng } from './picture.ts';
-import { experimentLibrary, mapStateLibrary, mapExperiments, mapLabState, stateOf } from './lab-state.ts';
+import { experimentLibrary, mapStateLibrary, mapExperiments, mapLabState, stateOf, withoutMapView } from './lab-state.ts';
 import { labLink } from './dev-origin.mts';
 
 /** The diagnostic takes about a minute a game map, so a call that runs it is kept short. */
@@ -20,9 +20,9 @@ const experiments = {
 export const MAP_TOOLS = [
   {
     name: 'map_generate',
-    description: 'Generate a deterministic map through the generation chain. Returns it in wire form, with its report and a link that opens it in the Map Lab; with picture, a PNG of the built map or one region and its surroundings, drawn as the Map Lab draws it, with builder loot and container sites.',
+    description: 'Generate a deterministic map from a seed and recipe options or a Map Lab state. Supply exactly one of seed and state. Returns the wire map, report and Map Lab link. With picture, draw the map or a region and its surroundings, with builder loot and container sites.',
     inputSchema: {
-      type: 'object', oneOf: [{ required: ['seed'] }, { required: ['state'] }],
+      type: 'object',
       properties: {
         state: { type: 'object', description: 'Map Lab state document' },
         seed: { type: ['string', 'number'] }, params, library, experiments,
@@ -56,7 +56,11 @@ export const MAP_TOOLS = [
 const optionalObject = (value: unknown, name: string): Args => value === undefined ? {} : assertObject(value, name);
 
 async function mapLink(a: Args, region: string | undefined): Promise<{ link: string } | { linkNote: string }> {
-  if (a.state !== undefined) return { link: await labLink({ ...mapLabState(a.state), ...(region ? { region } : {}) }) };
+  if (a.state !== undefined) {
+    const state = mapLabState(a.state);
+    const refocus = region !== undefined && region !== state.region;
+    return { link: await labLink(refocus ? { ...withoutMapView(state), region } : state) };
+  }
   if (a.library !== undefined) return { linkNote: 'a seed-only link carries no library of its own; supply a Map Lab state to share an edited draft' };
   if (a.cellSize !== undefined) return { linkNote: "the Map Lab builds at the chain's cell size, so a map at another has no link" };
   return { link: await labLink(stateOf(a.seed, optionalObject(a.params, 'params'), mapExperiments(a.experiments), region === undefined ? {} : { region })) };

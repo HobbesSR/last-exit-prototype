@@ -215,8 +215,10 @@ function regionRequestFromState(state: ToolState): RegionBuildRequest {
   return { brief: state.brief as RegionBrief };
 }
 
-/** State for the first run. A batch's later seeds are described in stateNote. */
-export function regionBuildState(request: RegionBuildRequest, result: RegionBuildResult): ToolState {
+/** A stored map can always open. A failed build has no preview, but a built region
+ * that failed its portal check still has a manifest and can be inspected. */
+export function regionBuildState(request: RegionBuildRequest, result: RegionBuildResult): ToolState | undefined {
+  if (!result.state && !result.runs[0].manifest) return undefined;
   const state = request.state === undefined ? undefined : regionToolState(request.state);
   if (result.state) return { ...state, ...result.state, experiments: state?.experiments ?? result.state.experiments } as ToolState;
   if (state?.document && (state.tool === 'micro' || state.tool === 'region-editor')) return state;
