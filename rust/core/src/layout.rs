@@ -131,6 +131,14 @@ impl<'a> Reader<'a> {
         Ok(count)
     }
 
+    /// The words of a value that follows a count of them, for the caller to decode alone.
+    pub(crate) fn framed(&mut self) -> Result<&'a [f64]> {
+        let count = self.count()?;
+        let words = &self.words[self.at..self.at + count];
+        self.at += count;
+        Ok(words)
+    }
+
     pub(crate) fn actor(&mut self) -> Result<ActorId> {
         let word = self.u64()?;
         match actor_from_word(word) {

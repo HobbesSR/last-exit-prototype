@@ -1593,15 +1593,41 @@ fn malformed_setup_is_an_error_and_never_a_panic() {
     assert!(Setup::decode(&[]).is_err());
 }
 
-/// A row whose length runs past the buffer, or is no length, is refused with every row after it.
+/// A length that is no whole count, or runs past the buffer, is refused with every row after it, however well formed they
+/// are: nothing says where the next one starts. Rows before it stand.
 #[test]
 fn a_bad_row_length_refuses_the_rest() {
     let setup = sample_setup().encode();
-    for length in [1e9, -1.0, f64::NAN] {
+    let framed = |seq| {
+        let mut row = encoded(&Inbound::Command(Command {
+            actor: A,
+            source: CommandSource::Player,
+            tick: 1,
+            seq,
+            input: Input::default(),
+        }));
+        row.insert(0, row.len() as f64);
+        row
+    };
+    let flags = |rows: &[f64], count| {
         let mut live = LiveMatch::new(&setup, Handles::default()).expect("a valid setup starts");
-        live.input(2).copy_from_slice(&[length, 0.0]);
-        assert_eq!(live.submit(1, 2), 0);
-        assert_eq!(live.flags(), [0, 0]);
+        live.input(rows.len()).copy_from_slice(rows);
+        live.submit(1, count);
+        live.flags().to_vec()
+    };
+    let (first, second) = (framed(4), framed(5));
+    assert_eq!(flags(&[&first[..], &second].concat(), 2), [1, 1]);
+    let length = first[0];
+    for bad in [length + 0.5, -length, 1e9, f64::NAN, f64::INFINITY] {
+        // In place of a valid row's length.
+        let mut spoiled = first.clone();
+        spoiled[0] = bad;
+        assert_eq!(flags(&spoiled, 1), [0], "{bad} for {length}");
+        assert_eq!(flags(&[&spoiled[..], &second].concat(), 2), [0, 0]);
+        // Alone before a valid row, and between two.
+        assert_eq!(flags(&[&[bad][..], &second].concat(), 2), [0, 0], "{bad}");
+        let between = [&first[..], &[bad], &second].concat();
+        assert_eq!(flags(&between, 3), [1, 0, 0], "{bad} between rows");
     }
 }
 

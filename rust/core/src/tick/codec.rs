@@ -445,20 +445,19 @@ impl LiveMatch {
     }
 
     /// Submits the input buffer's `count` inbound rows for `tick`, one flag per row: 1 when the match queued it. Each row
-    /// follows a count of its words, so one that does not decode is refused with the rest unharmed.
+    /// follows a count of its words, so one that does not decode is refused with the rest unharmed. A bad count refuses its row
+    /// and every one after it.
     pub fn submit(&mut self, tick: Tick, count: usize) -> u32 {
         let Self {
             game, input, flags, ..
         } = self;
         flags.clear();
-        let mut rest = input.as_slice();
-        for _ in 0..count {
-            let row = rest.split_first().and_then(|(&words, after)| {
-                let (row, after) = after.split_at_checked(words as usize)?;
-                rest = after;
-                decode::<Inbound>(row).ok()
-            });
-            flags.push(u8::from(row.is_some_and(|row| game.submit(tick, row))));
+        flags.resize(count, 0);
+        let mut rows = Reader::new(input);
+        for flag in flags.iter_mut() {
+            // Without a sound count, nothing says where the next row starts.
+            let Ok(row) = rows.framed() else { break };
+            *flag = u8::from(decode::<Inbound>(row).is_ok_and(|row| game.submit(tick, row)));
         }
         flags.iter().map(|&queued| u32::from(queued)).sum()
     }
