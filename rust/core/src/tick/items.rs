@@ -1,5 +1,6 @@
 //! Inventory commands and item claims for the staged tick (27.2 R1, R3, R4 and R8).
 
+use crate::layout::Layout;
 use std::collections::BTreeSet;
 
 use crate::grid::Grid;
@@ -13,7 +14,7 @@ const THROW_PROJECTILE_ORDINAL: u32 = 8;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
-#[derive(Default)]
+#[derive(Default, Layout)]
 pub struct ItemRules {
     pub catalogue: ItemCatalogue,
     pub reloading: Option<ReloadTuning>,

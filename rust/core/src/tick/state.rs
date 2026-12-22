@@ -1,3 +1,4 @@
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 
 use super::inventory::{Inventory, Loot, ToolKind};
@@ -147,7 +148,7 @@ pub struct Actor {
     pub statuses: BTreeMap<Status, Window>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum WeaponKind {
     Pistol,
     Rifle,

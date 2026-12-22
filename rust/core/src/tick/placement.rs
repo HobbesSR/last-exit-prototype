@@ -1,3 +1,4 @@
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
@@ -524,6 +525,7 @@ fn distance(a: Point, b: Point) -> f64 {
 }
 
 /// Limits for logical ground items, optional loot bodies and all dynamic bodies.
+#[derive(Layout)]
 pub struct DropTuning {
     pub ground_capacity: usize,
     pub optional_body_capacity: usize,

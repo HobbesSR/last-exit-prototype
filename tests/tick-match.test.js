@@ -68,13 +68,14 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     // Reaches, their basis and the respawn rules come from the content too (#1982 step 3c).
     assert.deepEqual(setup.tuning.reaches, s.content.reaches);
     assert.deepEqual(setup.tuning.respawn, s.content.respawn);
-    assert.equal(setup.tuning.tile, TILE);
+    assert.equal(setup.tuning.interactions.tile, TILE);
     assert.equal(setup.tuning.discoveryCellSize, DISCOVERY_CELL_SIZE);
-    assert.deepEqual(setup.tuning.catalogue.map(item => item.id), s.content.itemIds);
-    const rifle = setup.tuning.catalogue.find(item => item.id === 'rifle');
+    assert.deepEqual(setup.tuning.items.catalogue.map(({ id }) => id), s.content.itemIds);
+    const rifle = setup.tuning.items.catalogue.find(({ id }) => id === 'rifle').item;
     assert.equal(rifle.tier, 1);
     assert.ok(rifle.labels.includes('weapon'));
-    assert.deepEqual(rifle.magazine, s.content.reloading.weapons.rifle);
+    const { family, magazine, reloadTicks } = s.content.reloading.weapons.rifle;
+    assert.deepEqual(rifle.tuning.weapon.magazine, { family, capacity: magazine, reloadTicks });
     assert.deepEqual(setup.bounds, [0, 0, s.map.width, s.map.height]);
     assert.deepEqual(setup.state.items.map(x => x.item.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
     // Every body row is there.
@@ -437,13 +438,13 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
       assert.equal(new TextDecoder().decode(bytes), prefix + '\0');
     } finally { core.core_free(buffer, prefix.length + 1); }
     setup.bounds = bounds;
-    const catalogue = setup.tuning.catalogue;
-    setup.tuning.catalogue = catalogue.filter(item => item.id !== 'rifle');
+    const { catalogue } = setup.tuning.items;
+    setup.tuning.items.catalogue = catalogue.filter(item => item.id !== 'rifle');
     assert.throws(
       () => new TickMatch(s, setup, ids),
       /the core refused the match setup: opening equipment has no matching item definition/,
     );
-    setup.tuning.catalogue = catalogue;
+    setup.tuning.items.catalogue = catalogue;
     setup.bots.roster[0].rank = setup.bots.roster.length + 1;
     assert.throws(
       () => new TickMatch(s, setup, ids),
@@ -465,11 +466,11 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     Object.assign(g, { x: 530, y: 300, bot: false });
     const { setup, ids } = matchSetup(s);
     const b = content.bleed;
-    assert.deepEqual(setup.tuning.rules.bleed, { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP, melee: b.melee,
-      bloodLifetime: b.bloodTicks, flight: { flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 },
+    assert.deepEqual(setup.tuning.rules.bleed, { bleeding: { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP }, melee: b.melee,
+      blood: { lifetime: b.bloodTicks, flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 },
       weapons: ['pistol', 'rifle', 'shotgun', 'smg'].map(w => b.weapons[w] ?? 0) });
-    assert.equal(setup.tuning.interactions.kitChannel, true);
-    assert.ok(setup.tuning.catalogue.some(item => item.kind === 'cure' && item.id === 'bandage'));
+    assert.equal(setup.tuning.items.kitChannel, true);
+    assert.ok(setup.tuning.items.catalogue.some(({ id, item }) => item.tuning.kind === 'cure' && id === 'bandage'));
     match = new TickMatch(s, setup, ids);
     const frames = new TickFrames(s, match);
     const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
@@ -585,8 +586,8 @@ test('content-bleed-2 lowers bleed share to 0.15 with fixed floor 2 while keepin
   try {
     const [c0] = s.players;
     const { setup, ids } = matchSetup(s);
-    assert.equal(setup.tuning.rules.bleed.share, 0.15);
-    assert.equal(setup.tuning.rules.bleed.floor, 2);
+    assert.equal(setup.tuning.rules.bleed.bleeding.share, 0.15);
+    assert.equal(setup.tuning.rules.bleed.bleeding.floor, 2);
     const victim = ids.actorOfPlayer.get(c0.id);
     setup.state.actors.find(a => a.word === victim).actor.bleed = { pending: 20, nextAt: 1, credit: victim };
     match = new TickMatch(s, setup, ids);

@@ -11,6 +11,7 @@ mod drop_planner;
 mod floor_drag;
 mod grid;
 mod item_allocation;
+mod layout;
 mod math;
 mod navigation;
 mod physics;
@@ -81,12 +82,28 @@ use std::slice;
 /// 98: each role's hurt, hit and clearance sizes close the setup tuning, replacing the core's own copies (#1982).
 /// 99: interaction reaches, their basis and the respawn rules follow the sizes in the setup tuning (#1982).
 /// 102: trunk faces only carry geometry. All containers use their roll weights and labels (#2064).
-pub const ADAPTER_VERSION: u32 = 102;
+/// 103: the setup tuning and item catalogue are laid out by their Rust declarations (`layout.rs`, #1493).
+pub const ADAPTER_VERSION: u32 = 103;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
 pub extern "C" fn adapter_version() -> u32 {
     ADAPTER_VERSION
+}
+
+/// Writes the boundary's description (`layout::Boundary::json`, UTF-8) into `out` when it fits `capacity`, and returns its
+/// length. `tools/build-core.mjs` generates the TypeScript half from it; nothing calls it at run time.
+///
+/// # Safety
+/// `out` points at `capacity` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn layout_describe(out: *mut u8, capacity: usize) -> usize {
+    let json = tick::codec::boundary().json();
+    if json.len() <= capacity {
+        // SAFETY: the caller's contract.
+        unsafe { slice::from_raw_parts_mut(out, json.len()) }.copy_from_slice(json.as_bytes());
+    }
+    json.len()
 }
 
 /// The loot draw a container makes (`tick::loot::draw_loot`), exported for tests/loot-containers.test.js's parity check

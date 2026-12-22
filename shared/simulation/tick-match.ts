@@ -1,4 +1,4 @@
-import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
+import { itemCatalogue, throwableTuning, weaponVariant, type ItemDefinition } from './item-catalogue.ts';
 import { EntityId, EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
@@ -17,7 +17,8 @@ import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, effectCode, encodeInbound, encodeSetup } from './tick-codec.ts';
 import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
-  Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
+  Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind } from './tick-codec.ts';
+import type { CatalogueEntry, Combat, ItemTuning } from './tick-layout.generated.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
@@ -141,12 +142,33 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
   }
 }
 
-function tuningOf(s: Game): Tuning {
+/** An authored definition as the core declares it (`rust/core/src/tick/catalogue.rs`). */
+function itemTuning(item: ItemDefinition): ItemTuning {
+  switch (item.kind) {
+    case 'weapon': {
+      const { spec, magazine } = item;
+      return { kind: 'weapon', weapon: { kind: item.weaponType,
+        shot: { bloom: spec.bloom ?? 0, damage: spec.damage, speed: spec.speed, life: spec.life, cooldown: spec.cooldown, spread: spec.spread },
+        capacity: spec.maxAmmo, ammo: spec.ammo, hearingRange: item.hearingRange, ammoFamily: item.ammoFamily,
+        magazine: magazine ? { family: magazine.family, capacity: magazine.magazine, reloadTicks: magazine.reloadTicks } : null } };
+    }
+    case 'battery': return { kind: 'battery', capacity: item.capacity };
+    case 'consumable': return { kind: 'consumable', consumable: { amount: item.amount, stackCapacity: item.stackCapacity, cooldown: item.cooldown } };
+    case 'tool': return { kind: 'tool', cooldown: item.cooldown ?? null, throwable: item.throwable ?? null };
+    case 'cure': return { kind: 'cure' };
+    case 'ammo': return { kind: 'ammo', family: item.family, count: item.count };
+  }
+}
+/** A catalogue as the core takes it, in authored order. */
+export function coreCatalogue(items: readonly ItemDefinition[]): CatalogueEntry[] {
+  return items.map(item => ({ id: item.id, item: { tier: item.tier, labels: item.labels, tuning: itemTuning(item) } }));
+}
+
+function tuningOf(s: Game): Combat {
   const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps, sizes = contentSizes(c);
   // The fixed table includes codes for kits this content may not offer.
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
-    catalogue: itemCatalogue(c),
     movement: {
       // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
       motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
@@ -163,9 +185,12 @@ function tuningOf(s: Game): Tuning {
       wardenCooldown: kit('warden').cooldown,
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
-      bleed: c.bleed ? { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP, melee: c.bleed.melee,
-        bloodLifetime: c.bleed.bloodTicks, flight: c.bleed.flight,
-        weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
+      bleed: c.bleed ? {
+        bleeding: { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP },
+        weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0],
+        melee: c.bleed.melee,
+        blood: { lifetime: c.bleed.bloodTicks, ...c.bleed.flight },
+      } : null,
       deathBlood: c.deathBlood ?? null,
       explosiveBarrel: c.explosiveBarrel ? {
         radius: c.explosiveBarrel.radius,
@@ -179,20 +204,22 @@ function tuningOf(s: Game): Tuning {
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {
+      catalogue: coreCatalogue(itemCatalogue(c)),
+      kitChannel: c.kitChannel ?? false,
       dedicatedToolSlot: c.dedicatedToolSlot ?? false,
       autoReload: c.autoReload ?? false,
       manualWeaponPickup: c.manualWeaponPickup ?? false,
       manualToolPickup: c.manualToolPickup ?? false,
-      reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] : null,
+      reloading: c.reloading ? { reserveCapacity: [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] } : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
-    interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks, kitChannel: c.kitChannel ?? false },
+    interactions: { tile: TILE, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks },
     hazards: {
       mine: { trigger: t.mine.trigger, blast: t.mine.blast, damage: t.mine.damage, worldImpulse: c.worldPhysics.maxImpulse, actorImpulseLimit: a.maxImpulse },
       turret: { ...t.turret },
       flame: { ...t.flame },
       spider: { ...t.spider },
-      burn: c.burn ? { flame: c.burn.flame, wall: c.burn.wall } : null,
+      burn: { flame: c.burn?.flame ?? 0, wall: c.burn?.wall ?? 0 },
     },
     sizes: {
       contestant: { hurt: sizes.contestant.hurt, hit: sizes.contestant.hit, clearance: sizes.contestant.clearance },
@@ -200,7 +227,6 @@ function tuningOf(s: Game): Tuning {
     },
     reaches: { ...c.reaches },
     respawn: { ...c.respawn },
-    tile: TILE,
     discoveryCellSize: DISCOVERY_CELL_SIZE,
   };
 }

@@ -1,3 +1,4 @@
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 
 use super::state::{ActorId, BodyId, ContainerId, GateId, ItemId, Kit, Point, StationId, Tick};
@@ -17,7 +18,7 @@ pub enum Target {
     Unresolved,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum AmmoFamily {
     Pistol,
     Automatic,

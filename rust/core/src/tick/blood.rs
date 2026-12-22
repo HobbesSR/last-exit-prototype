@@ -27,6 +27,7 @@
 //!   per elimination over a lifetime. Every reader of the change list applies the same rule ([`expire`]), so removals
 //!   are not listed.
 
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
@@ -55,7 +56,8 @@ pub struct Bleeder {
 }
 
 /// Fixed for the match. The range is in world units and the full arc is centred opposite the bleeder's aim.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = BloodRules::refused)]
 pub struct BloodRules {
     pub lifetime: Tick,
     pub flight_ticks: Tick,
@@ -64,8 +66,21 @@ pub struct BloodRules {
     pub arc_radians: f64,
 }
 
+impl BloodRules {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.flight_ticks == 0
+            || self.near_distance < 0.0
+            || self.far_distance < self.near_distance
+            || self.arc_radians <= 0.0
+            || self.arc_radians > std::f64::consts::TAU)
+            .then_some("invalid blood flight")
+    }
+}
+
 /// Fixed for the match when death blood fountains are enabled (#1621): `count` drops burst around an eliminated actor.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = DeathBloodRules::refused)]
 pub struct DeathBloodRules {
     pub lifetime: Tick,
     pub count: u32,
@@ -74,6 +89,21 @@ pub struct DeathBloodRules {
     pub far_distance: f64,
     pub min_fullness: f64,
     pub max_fullness: f64,
+}
+
+impl DeathBloodRules {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.count == 0
+            || self.count > 64
+            || self.flight_ticks == 0
+            || self.near_distance < 0.0
+            || self.far_distance < self.near_distance
+            || self.min_fullness < 0.0
+            || self.max_fullness > 1.0
+            || self.max_fullness < self.min_fullness)
+            .then_some("invalid death blood")
+    }
 }
 
 /// One drop thrown at `tick` by `bleeder`. `contact` is the fraction along the cast where a disk of the drop's

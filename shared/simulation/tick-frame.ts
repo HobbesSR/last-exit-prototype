@@ -219,9 +219,9 @@ export class TickFrames {
     for (const { fact } of c.events) {
       if (fact.kind === FactId.placed && fact.placed.kind === EntityId.item) {
         const spawned = c.items.find(e => e.id === fact.placed.id)?.item.loot;
-        const catalogueTierZero = spawned && this.match.setup.tuning.catalogue.some(def => def.tier === 0 && (
-          (spawned.kind === 'bandage' && def.kind === 'cure')
-          || (spawned.kind === 'ammo' && def.kind === 'ammo' && def.family === spawned.family)
+        const catalogueTierZero = spawned && this.match.setup.tuning.items.catalogue.some(({ item: { tier, tuning } }) => tier === 0 && (
+          (spawned.kind === 'bandage' && tuning.kind === 'cure')
+          || (spawned.kind === 'ammo' && tuning.kind === 'ammo' && tuning.family === spawned.family)
         ));
         if (catalogueTierZero) ctx.metadata.set(fact.placed.id, { tier: 0 });
       }

@@ -13,6 +13,7 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+last-exit-layout-derive = { path = "../layout-derive" }
 # Rapier, compiled into the core rather than loaded through rapier.js (docs/27 "Physics", #1192).
 # Default features (2D, f64, std, the block solver) plus `enhanced-determinism`, which routes
 # simba's and parry's math through the `libm` crate; `parallel`, `simd*` and the debug features

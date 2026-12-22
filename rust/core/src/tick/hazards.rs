@@ -1,6 +1,7 @@
 //! Wall exposure and traps read S0 and the solved paths (27.2 R5, R6 and R10).
 
 use crate::grid::Grid;
+use crate::layout::Layout;
 use crate::math::{atan2, cos, hypot, js_round, sin};
 
 use super::combat::{Blast, ExplosiveBarrelRules, extend, hit, resolve_blast};
@@ -54,6 +55,7 @@ impl HazardMap {
     }
 }
 
+#[derive(Layout)]
 pub struct MineTuning {
     pub trigger: f64,
     pub blast: f64,
@@ -62,6 +64,7 @@ pub struct MineTuning {
     pub actor_impulse_limit: f64,
 }
 
+#[derive(Layout)]
 pub struct TurretTuning {
     pub range: f64,
     pub cooldown: Tick,
@@ -70,6 +73,7 @@ pub struct TurretTuning {
     pub life: Tick,
 }
 
+#[derive(Layout)]
 pub struct FlameTuning {
     pub cycle: Tick,
     pub warn_at: Tick,
@@ -80,6 +84,7 @@ pub struct FlameTuning {
     pub damage: f64,
 }
 
+#[derive(Layout)]
 pub struct SpiderTuning {
     pub leash: f64,
     pub acquire: f64,
@@ -92,10 +97,21 @@ pub struct SpiderTuning {
 
 /// The share of each fire source's damage dealt as burn (17.8 "Burn answers", #1558): 0 deals none, 1 deals it all.
 /// Content without burn leaves both at 0, so its hits are wholly direct, as before.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
+#[layout(check = BurnShares::refused)]
 pub struct BurnShares {
     pub flame: f64,
     pub wall: f64,
+}
+
+impl BurnShares {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (![self.flame, self.wall]
+            .iter()
+            .all(|share| (0.0..=1.0).contains(share)))
+        .then_some("burn share outside 0..1")
+    }
 }
 
 impl BurnShares {
@@ -109,6 +125,7 @@ impl BurnShares {
     }
 }
 
+#[derive(Layout)]
 pub struct HazardRules {
     pub mine: MineTuning,
     pub turret: TurretTuning,

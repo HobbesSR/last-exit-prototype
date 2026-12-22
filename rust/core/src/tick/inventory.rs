@@ -1,16 +1,19 @@
 use super::{AmmoFamily, ItemCatalogue, ItemId, ItemRules, Tick, WeaponKind};
+use crate::layout::Layout;
 
 pub const SLOT_COUNT: usize = 6;
 pub const TOOL_SLOT: usize = 4;
 /// Charge a bot keeps for extraction before spending on battery-powered tools.
 pub(super) const EXTRACTION_RESERVE: u32 = 1;
 
+#[derive(Layout)]
 pub struct MagazineTuning {
     pub family: AmmoFamily,
     pub capacity: u32,
     pub reload_ticks: Tick,
 }
 
+#[derive(Layout)]
 pub struct ReloadTuning {
     /// Indexed by ammo family.
     pub reserve_capacity: [u32; 3],

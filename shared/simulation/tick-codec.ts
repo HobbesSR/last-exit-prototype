@@ -1,8 +1,8 @@
-import type { ItemDefinition } from './item-catalogue.ts';
+import { putCombat, type Combat } from './tick-layout.generated.ts';
+import { WordReader, WordWriter } from './words.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
 import { CarriedId, EffectId, EntityId, entityName, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
-import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
 // The TypeScript mirror of `rust/core/src/tick/codec.rs`, which owns the word layout (27.3 "Live adapter (3d.1)"). Every
 // constant here has the Rust name and value, and every row is written and read in the order its module documentation gives.
@@ -367,66 +367,6 @@ export interface MotorSurface {
   drag: number | null;
 }
 
-export interface HookTuning {
-  range: number; speed: number; maxForce: number; stiffness: number; damping: number; pullSpeed: number;
-  duration: Tick; cooldown: Tick; standoff: number; targetDistance: number; breakDistance: number;
-}
-export interface Tuning {
-  catalogue: readonly ItemDefinition[];
-  movement: {
-    motor: { baseSpeed: [number, number]; boost: [number, number]; stun: number; sneak: number; acceleration: number; braking: number };
-    hook: HookTuning;
-    boostDuration: Tick;
-    boostCooldown: Tick;
-  };
-  rules: {
-    /** Warden, Specter, Striker, Hook. */
-    meleeDamage: [number, number, number, number];
-    wardenCooldown: Tick;
-    specterCooldown: Tick;
-    respawnTicks: Tick;
-    hearing: { ticks: Tick; width: number; height: number; cellSize: number } | null;
-    /**
-     * Absent for content without bleed (#1558). Each step drains `share` of what is pending, at least `floor` and at most
-     * the rest; `bound` is a contestant's unmodified maximum health, which caps what is pending (#1570). `weapons` are in
-     * `WEAPONS` order; `bloodLifetime` is a landed decal's.
-     */
-    bleed?: { interval: Tick; share: number; floor: number; bound: number; weapons: [number, number, number, number]; melee: number; bloodLifetime: Tick;
-      flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | null;
-    /** Radial burst of blood splatters on actor elimination (#1621). Absent: none. */
-    deathBlood?: { lifetime: Tick; count: number; flightTicks: Tick; nearDistance: number; farDistance: number; minFullness: number; maxFullness: number } | null;
-    /** Explosive barrel tuning (#1739). Absent: barrel mechanics are off. */
-    explosiveBarrel?: { radius: number; fuseTicks: Tick; chainFuseTicks: Tick; blastRadius: number; damage: number; impulse: number; actorImpulseLimit: number } | null;
-  };
-  items: {
-    dedicatedToolSlot?: boolean;
-    autoReload?: boolean;
-    manualWeaponPickup?: boolean;
-    manualToolPickup?: boolean;
-    reserveCapacity: [number, number, number] | null;
-    drops: { groundCapacity: number; optionalBodyCapacity: number; bodyCapacity: number; dropReserve: number } };
-  interactions: { transitBase: number; transitPerUnit: number; channelTicks: number; kitChannel?: boolean };
-  hazards: {
-    mine: { trigger: number; blast: number; damage: number; worldImpulse: number; actorImpulseLimit: number };
-    turret: { range: number; cooldown: Tick; speed: number; damage: number; life: Tick };
-    flame: { cycle: Tick; warnAt: Tick; fireAt: Tick; interval: Tick; range: number; cone: number; damage: number };
-    spider: { leash: number; acquire: number; step: number; grapple: number; cooldown: Tick; stun: Tick; damage: number };
-    /** The share of the flame's and the hazard wall's damage dealt as burn (#1558 step 5). Absent: none. */
-    burn?: { flame: number; wall: number } | null;
-  };
-  /** Each role's sizes from its content (`contentSizes`, #1982): the core reads them in place of any copy of its own. */
-  sizes: { contestant: TuningSizes; gladiator: TuningSizes };
-  /** Every interaction reach, its basis and the respawn rules from the content (#1982 step 3c): the core reads them in place of any copy of its own. */
-  reaches: ReachRules;
-  respawn: RespawnRules;
-  /** The world distance unit and discovery grid cell size (#1982 step 5). */
-  tile: number;
-  discoveryCellSize: number;
-}
-
-/** The sizes the core takes beyond the physics body: what movement and combat occupy, what a shot contacts, what a route clears. */
-export interface TuningSizes { hurt: number; hit: number; clearance: number }
-
 export interface MatchSetup {
   seed: number;
   timeLimit: Tick;
@@ -442,7 +382,7 @@ export interface MatchSetup {
   entryX?: number;
   bots?: { hearing: boolean; hunting: number; portals: boolean; selectableTransit: boolean; bloodSearch?: boolean;
     roster: readonly (BotLabel & { actor: number; inventory: boolean })[] };
-  tuning: Tuning;
+  tuning: Combat;
   /**
    * Arranged knowledge (27.2 "Test API"), in actor order: what a contestant knows at the start, before the opening
    * discovery. Surveyed cells and remembered doors only (`Scenario::know`). A room arranges none.
@@ -503,9 +443,7 @@ export function effectCode(kind: EffectId): number {
 /** A body row's words before its vertices: the body (2) and `queue_add_body`'s row after its key. */
 export const BODY_HEADER = 2 + 23;
 export const SURFACE_ROW = 11;
-export const MAX_SPREAD = 8;
 
-const SAFE_INTEGER = 2 ** 53;
 const PRESENCE = [PresenceId.pending, PresenceId.active, PresenceId.eliminated, PresenceId.escaped, PresenceId.transit, PresenceId.stranded] as const;
 const KITS = [KitId.warden, KitId.specter, KitId.striker, KitId.hook] as const;
 const EQUIPMENT = [EquipmentId.firearm, EquipmentId.stack, EquipmentId.cell, EquipmentId.tool] as const;
@@ -556,24 +494,14 @@ const pickIndex = <T>(table: readonly T[], value: T, what: string): number => {
   return i < 0 ? bad(`unknown ${what} ${String(value)}`) : i;
 };
 
-/** Words as a plain array, then a `Float64Array`: every integer checked to be exact. */
-export class Writer {
-  readonly words: number[] = [];
+/** The hand-written rows' words, over the generated layouts' (27.5 stage 1 replaces these rows in turn). */
+export class Writer extends WordWriter {
   get length(): number { return this.words.length; }
-  int(value: number): void {
-    if (!Number.isSafeInteger(value) || value < 0 || value > SAFE_INTEGER) bad(`${value} is not a word-exact unsigned integer`);
-    this.words.push(value);
-  }
-  /** A count or index below 2^32 (a Rust `u32` reads back through a range check). */
-  u32(value: number): void {
-    if (!Number.isSafeInteger(value) || value < 0 || value >= 2 ** 32) bad(`${value} does not fit a u32`);
-    this.words.push(value);
-  }
+  int(value: number): void { this.integer(value); }
   /** Float words. Every word is finite: no NaN or infinity stands for a missing value (an option does). */
   raw(...values: number[]): void {
     for (const v of values) { if (!Number.isFinite(v)) bad(`${v} is not a finite word`); this.words.push(v); }
   }
-  flag(value: boolean): void { this.words.push(value ? 1 : 0); }
   point(value: Point): void { this.raw(value[0], value[1]); }
   actor(word: number): void { if (!actorOfWord(word)) bad(`${word} is not an actor word`); this.int(word); }
   entity(value: Entity): void { this.u32(pickIndex(ENTITIES, value.kind, 'entity')); this.int(value.id); }
@@ -735,142 +663,6 @@ export function putState(w: Writer, s: State): void {
   w.u32(s.bloodThrown ?? 0);
 }
 
-function putCatalogue(w: Writer, definitions: readonly ItemDefinition[]): void {
-  const encoder = new TextEncoder();
-  const string = (value: string) => {
-    const bytes = encoder.encode(value);
-    w.u32(bytes.length);
-    for (const byte of bytes) w.u32(byte);
-  };
-  w.u32(definitions.length);
-  for (const item of definitions) {
-    string(item.id);
-    w.u32(item.tier);
-    w.u32(item.labels.length);
-    for (const label of item.labels) string(label);
-    switch (item.kind) {
-      case 'weapon': {
-        const weapon = item.spec;
-        if (weapon.spread.length > MAX_SPREAD) bad('spread exceeds the codec');
-        w.u32(0);
-        w.pick(WEAPONS, item.weaponType, 'weapon');
-        w.raw(weapon.damage, weapon.speed, weapon.bloom ?? 0);
-        w.u32(weapon.life); w.u32(weapon.cooldown); w.u32(weapon.spread.length);
-        w.raw(...weapon.spread);
-        w.u32(weapon.maxAmmo); w.u32(weapon.ammo); w.raw(item.hearingRange); w.pick(FAMILIES, item.ammoFamily, 'family');
-        w.option(3, item.magazine ?? null, magazine => {
-          w.pick(FAMILIES, magazine.family, 'family'); w.u32(magazine.magazine); w.u32(magazine.reloadTicks);
-        });
-        break;
-      }
-      case 'battery':
-        w.u32(1); w.u32(item.capacity);
-        break;
-      case 'consumable':
-        w.u32(2); w.raw(item.amount); w.u32(item.stackCapacity); w.u32(item.cooldown);
-        break;
-      case 'tool':
-        w.u32(3);
-        w.option(1, item.cooldown ?? null, c => w.u32(c));
-        w.option(11, item.throwable ?? null, t => {
-          w.u32(t.stackCapacity); w.u32(t.spawnCount); w.u32(t.cooldown);
-          w.raw(t.speed); w.u32(t.life);
-          w.raw(t.blastRadius, t.damage, t.impulse, t.actorImpulseLimit);
-          w.u32(t.stunTicks); w.flag(t.silent);
-        });
-        break;
-      case 'cure':
-        w.u32(5);
-        break;
-      case 'ammo':
-        w.u32(4); w.pick(FAMILIES, item.family, 'family'); w.u32(item.count);
-        break;
-    }
-  }
-}
-
-/**
- * The words the core's parity-only `loot_draw` export reads (`put_loot_draw`): the seed's low word, the six tier
- * weights (tiers 0–5), the labels, the key and the catalogue. The index it answers is in the supplied catalogue order.
- */
-export function encodeLootDraw(seed: number, weights: readonly number[], labels: readonly string[], key: string, catalogue: readonly ItemDefinition[]): Float64Array {
-  const w = new Writer(), encoder = new TextEncoder();
-  const text = (value: string) => { const bytes = encoder.encode(value); w.u32(bytes.length); for (const byte of bytes) w.u32(byte); };
-  w.u32(seed % 2 ** 32);
-  w.raw(...weights);
-  w.u32(labels.length);
-  for (const label of labels) text(label);
-  text(key);
-  putCatalogue(w, catalogue);
-  return Float64Array.from(w.words);
-}
-
-function putTuning(w: Writer, t: Tuning): void {
-  const m = t.movement, h = m.hook;
-  w.raw(...m.motor.baseSpeed, ...m.motor.boost, m.motor.stun, m.motor.sneak, m.motor.acceleration, m.motor.braking);
-  w.raw(h.range, h.speed, h.maxForce, h.stiffness, h.damping, h.pullSpeed);
-  w.u32(h.duration); w.u32(h.cooldown);
-  w.raw(h.standoff, h.targetDistance, h.breakDistance);
-  w.u32(m.boostDuration); w.u32(m.boostCooldown);
-  putCatalogue(w, t.catalogue);
-  w.raw(...t.rules.meleeDamage);
-  w.u32(t.rules.wardenCooldown); w.u32(t.rules.specterCooldown); w.u32(t.rules.respawnTicks);
-  w.option(4, t.rules.hearing, hearing => {
-    w.u32(hearing.ticks); w.raw(hearing.width, hearing.height, hearing.cellSize);
-  });
-  const i = t.items, d = i.drops;
-  w.flag(i.dedicatedToolSlot ?? false);
-  w.flag(i.autoReload ?? false);
-  w.flag(i.manualWeaponPickup ?? false);
-  w.flag(i.manualToolPickup ?? false);
-  w.option(3, i.reserveCapacity, capacities => {
-    for (const capacity of capacities) w.u32(capacity);
-  });
-  w.u32(d.groundCapacity); w.u32(d.optionalBodyCapacity); w.u32(d.bodyCapacity); w.u32(d.dropReserve);
-  w.raw(t.interactions.transitBase, t.interactions.transitPerUnit); w.u32(t.interactions.channelTicks);
-  w.flag(t.interactions.kitChannel ?? false);
-  w.option(14, t.rules.bleed ?? null, b => {
-    w.u32(b.interval);
-    w.raw(b.share, b.floor, b.bound, ...b.weapons, b.melee);
-    w.u32(b.bloodLifetime);
-    w.u32(b.flight.flightTicks);
-    w.raw(b.flight.nearDistance, b.flight.farDistance, b.flight.arcRadians);
-  });
-  w.option(7, t.rules.deathBlood ?? null, d => {
-    w.u32(d.lifetime);
-    w.u32(d.count);
-    w.u32(d.flightTicks);
-    w.raw(d.nearDistance, d.farDistance, d.minFullness, d.maxFullness);
-  });
-  w.option(7, t.rules.explosiveBarrel ?? null, b => {
-    w.raw(b.radius);
-    w.u32(b.fuseTicks);
-    w.u32(b.chainFuseTicks);
-    w.raw(b.blastRadius, b.damage, b.impulse, b.actorImpulseLimit);
-  });
-  const hz = t.hazards;
-  w.raw(hz.mine.trigger, hz.mine.blast, hz.mine.damage, hz.mine.worldImpulse, hz.mine.actorImpulseLimit, hz.turret.range);
-  w.u32(hz.turret.cooldown);
-  w.raw(hz.turret.speed, hz.turret.damage);
-  w.u32(hz.turret.life);
-  w.u32(hz.flame.cycle); w.u32(hz.flame.warnAt); w.u32(hz.flame.fireAt); w.u32(hz.flame.interval);
-  w.raw(hz.flame.range, hz.flame.cone, hz.flame.damage);
-  w.raw(hz.spider.leash, hz.spider.acquire, hz.spider.step, hz.spider.grapple);
-  w.u32(hz.spider.cooldown); w.u32(hz.spider.stun);
-  w.raw(hz.spider.damage);
-  // Absent when no share burns, as the core writes it, so a setup without burn round-trips to the same words.
-  const burn = hz.burn && (hz.burn.flame || hz.burn.wall) ? hz.burn : null;
-  w.option(2, burn, b => w.raw(b.flame, b.wall));
-  // Each role's sizes close the tuning, contestant then gladiator, each hurt, hit, clearance (`get_tuning`).
-  for (const role of [t.sizes.contestant, t.sizes.gladiator]) w.raw(role.hurt, role.hit, role.clearance);
-  // Then the reaches and the respawn rules: the basis as a flag, the ten reaches in `Reaches` field order, the three respawn rules.
-  const { reaches: r, respawn } = t;
-  w.flag(r.basis === 'edge');
-  w.raw(r.gate, r.extraction, r.charge, r.pickup, r.transit, r.container, r.melee, r.warden, r.specter, r.stunPulse);
-  w.raw(respawn.hazardMargin, respawn.contestantDistance, respawn.clearance);
-  w.raw(t.tile, t.discoveryCellSize);
-}
-
 function putBodies(w: Writer, bodies: readonly BodyRow[]): void {
   w.u32(bodies.length);
   for (const { id, body: b } of bodies) {
@@ -910,7 +702,7 @@ export function encodeSetup(setup: MatchSetup): Float64Array {
   w.option(3, setup.hazardWall, wall => { w.raw(wall.mapWidth); w.u32(wall.graceTicks); w.u32(wall.closeTick); });
   w.option(4, setup.bounds, b => w.raw(...b));
   w.raw(setup.entryX ?? 0);
-  putTuning(w, setup.tuning);
+  putCombat(w, setup.tuning);
   const bots = setup.bots;
   w.flag(bots?.hearing ?? false);
   w.u32(bots?.hunting ?? 0);
@@ -991,38 +783,9 @@ export function encodeInbound(rows: readonly Inbound[]): Float64Array {
 // Reader
 // ---------------------------------------------------------------------------
 
-/** Reads words front to back; every failure throws, naming the word it stopped at. */
-export class Reader {
-  at = 0;
-  readonly words: ArrayLike<number>;
-  constructor(words: ArrayLike<number>) { this.words = words; }
-  get empty(): boolean { return this.at === this.words.length; }
-  fail(what: string): never { throw new RangeError(`tick-codec: ${what} at word ${this.at}`); }
-  word(): number {
-    if (this.at >= this.words.length) this.fail('truncated');
-    return this.words[this.at++]!;
-  }
-  u64(): number {
-    const word = this.word();
-    if (!(word >= 0 && Number.isInteger(word) && word <= SAFE_INTEGER)) { this.at--; this.fail('not an integer'); }
-    return word;
-  }
-  u32(): number {
-    const word = this.u64();
-    if (word >= 2 ** 32) { this.at--; this.fail('integer out of range'); }
-    return word;
-  }
-  bool(): boolean {
-    const word = this.word();
-    if (word !== 0 && word !== 1) { this.at--; this.fail('not a bool'); }
-    return word === 1;
-  }
-  /** A float word, which must be finite. */
-  finite(): number {
-    const word = this.word();
-    if (!Number.isFinite(word)) { this.at--; this.fail('not finite'); }
-    return word;
-  }
+export class Reader extends WordReader {
+  u64(): number { return this.integer(); }
+  bool(): boolean { return this.flag(); }
   point(): Point { return [this.finite(), this.finite()]; }
   count(stride: number): number {
     const count = this.u32();

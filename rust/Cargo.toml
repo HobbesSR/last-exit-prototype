@@ -2,7 +2,7 @@
 # `core` is the simulation crate built to the one WASM binary Node and the browser both load.
 [workspace]
 resolver = "3"
-members = ["edge", "core"]
+members = ["edge", "core", "layout-derive"]
 
 [workspace.package]
 version = "0.0.0"

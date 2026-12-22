@@ -1,5 +1,6 @@
 //! Movement, Overdrive and hook skill rules at the intake and resolve boundaries.
 
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 
@@ -28,9 +29,13 @@ fn drops_tool(input: Input, inventory: &Inventory) -> bool {
     }
 }
 
+#[derive(Layout)]
 pub struct Movement {
     pub motor: MotorTuning,
+    /// The map's surfaces cross in a section of their own (`Setup`), and the index is built from them.
+    #[layout(skip)]
     surfaces: Vec<MotorSurface>,
+    #[layout(skip)]
     surface_index: Grid,
     pub hook: HookTuning,
     pub boost_duration: Tick,

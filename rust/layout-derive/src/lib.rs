@@ -1,0 +1,229 @@
+//! `#[derive(Layout)]` for the records that cross between the core and JavaScript (docs/27.5 stage 1).
+//!
+//! The Rust declaration is the layout. A struct's words are its fields in declaration order. An enum's are a tag, its
+//! variant's position, then that variant's fields. `tools/generate-layouts.mjs` writes the TypeScript half from what
+//! `describe` returns, so neither side restates a field.
+//!
+//! Attributes, all under `#[layout(...)]`:
+//! - on a type, `check = path`: a `fn(&Self) -> Option<&'static str>` run after decoding, whose message refuses the value;
+//! - on a field, `skip`: not carried. Decoding fills it with `Default::default()`;
+//! - on an enum, `ids`: TypeScript carries a variant's number, named by a generated constant, in place of its name;
+//! - on an enum, `kebab`: its variants' TypeScript names are in kebab case, by default camel case.
+//!
+//! A struct of one unnamed field is that field, so an ID type is its number.
+
+use proc_macro::TokenStream;
+use proc_macro2::TokenStream as Tokens;
+use quote::quote;
+use syn::{Attribute, Data, DeriveInput, Error, Fields, Ident, Path, Result, parse_macro_input};
+
+#[proc_macro_derive(Layout, attributes(layout))]
+pub fn derive(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    expand(&input)
+        .unwrap_or_else(Error::into_compile_error)
+        .into()
+}
+
+#[derive(Default)]
+struct Options {
+    check: Option<Path>,
+    skip: bool,
+    ids: bool,
+    kebab: bool,
+}
+
+fn options(attributes: &[Attribute]) -> Result<Options> {
+    let mut found = Options::default();
+    for attribute in attributes.iter().filter(|a| a.path().is_ident("layout")) {
+        attribute.parse_nested_meta(|meta| {
+            if meta.path.is_ident("check") {
+                found.check = Some(meta.value()?.parse()?);
+            } else if meta.path.is_ident("skip") {
+                found.skip = true;
+            } else if meta.path.is_ident("ids") {
+                found.ids = true;
+            } else if meta.path.is_ident("kebab") {
+                found.kebab = true;
+            } else {
+                return Err(meta.error("unknown layout option"));
+            }
+            Ok(())
+        })?;
+    }
+    Ok(found)
+}
+
+/// One set of named fields: how to write, read and describe those that are carried.
+struct Carried<'a> {
+    kept: Vec<&'a Ident>,
+    read: Vec<Tokens>,
+    describe: Vec<Tokens>,
+}
+
+fn carried(fields: &Fields) -> Result<Carried<'_>> {
+    let mut out = Carried {
+        kept: Vec::new(),
+        read: Vec::new(),
+        describe: Vec::new(),
+    };
+    for field in fields {
+        let Some(name) = &field.ident else {
+            return Err(Error::new_spanned(field, "Layout needs named fields"));
+        };
+        if options(&field.attrs)?.skip {
+            out.read
+                .push(quote!(#name: ::core::default::Default::default()));
+            continue;
+        }
+        let (ty, label) = (&field.ty, camel(&name.to_string()));
+        out.kept.push(name);
+        out.read
+            .push(quote!(#name: <#ty as crate::layout::Layout>::get(r)?));
+        out.describe
+            .push(quote!((#label, <#ty as crate::layout::Layout>::describe(types))));
+    }
+    Ok(out)
+}
+
+fn expand(input: &DeriveInput) -> Result<Tokens> {
+    if !input.generics.params.is_empty() {
+        return Err(Error::new_spanned(
+            &input.generics,
+            "Layout takes no generics",
+        ));
+    }
+    let (name, label) = (&input.ident, input.ident.to_string());
+    let Options {
+        check, ids, kebab, ..
+    } = options(&input.attrs)?;
+    let (put, get, describe) = match &input.data {
+        Data::Struct(data) if matches!(&data.fields, Fields::Unnamed(f) if f.unnamed.len() == 1) => {
+            let ty = &data.fields.iter().next().expect("one field").ty;
+            (
+                quote!(crate::layout::Layout::put(&self.0, w)),
+                quote!(Self(<#ty as crate::layout::Layout>::get(r)?)),
+                quote!(<#ty as crate::layout::Layout>::describe(types)),
+            )
+        }
+        Data::Struct(data) => {
+            let Carried {
+                kept,
+                read,
+                describe,
+            } = carried(&data.fields)?;
+            (
+                quote!(#(crate::layout::Layout::put(&self.#kept, w);)*),
+                quote!(Self { #(#read,)* }),
+                quote!(types.record::<Self>(#label, |types| ::std::vec![#(#describe),*])),
+            )
+        }
+        Data::Enum(data) => {
+            let (mut puts, mut gets, mut describes) = (Vec::new(), Vec::new(), Vec::new());
+            for (tag, variant) in data.variants.iter().enumerate() {
+                let (tag, ident) = (tag as u32, &variant.ident);
+                let named = variant_name(&ident.to_string(), kebab);
+                match &variant.fields {
+                    Fields::Unit => {
+                        puts.push(quote!(Self::#ident => crate::layout::Layout::put(&#tag, w)));
+                        gets.push(quote!(#tag => Self::#ident));
+                        describes.push(quote!((#named, ::std::vec![])));
+                    }
+                    Fields::Named(_) => {
+                        let Carried {
+                            kept,
+                            read,
+                            describe,
+                        } = carried(&variant.fields)?;
+                        puts.push(quote!(Self::#ident { #(#kept,)* .. } => {
+                            crate::layout::Layout::put(&#tag, w);
+                            #(crate::layout::Layout::put(#kept, w);)*
+                        }));
+                        gets.push(quote!(#tag => Self::#ident { #(#read,)* }));
+                        describes.push(quote!((#named, ::std::vec![#(#describe),*])));
+                    }
+                    Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
+                        let (ty, field) = (
+                            &fields.unnamed[0].ty,
+                            variant_name(&ident.to_string(), false),
+                        );
+                        puts.push(quote!(Self::#ident(value) => {
+                            crate::layout::Layout::put(&#tag, w);
+                            crate::layout::Layout::put(value, w);
+                        }));
+                        gets.push(
+                            quote!(#tag => Self::#ident(<#ty as crate::layout::Layout>::get(r)?)),
+                        );
+                        describes.push(quote!((#named, ::std::vec![
+                            (#field, <#ty as crate::layout::Layout>::describe(types))
+                        ])));
+                    }
+                    Fields::Unnamed(fields) => {
+                        return Err(Error::new_spanned(
+                            fields,
+                            "a Layout variant takes one value or named fields",
+                        ));
+                    }
+                }
+            }
+            (
+                quote!(match self { #(#puts,)* }),
+                quote!(match r.tag()? { #(#gets,)* _ => return r.refuse_tag() }),
+                quote!(types.choice::<Self>(#label, #ids, |types| ::std::vec![#(#describes),*])),
+            )
+        }
+        Data::Union(_) => return Err(Error::new_spanned(name, "Layout does not take unions")),
+    };
+    let get = match check {
+        Some(check) => quote!({
+            let value = #get;
+            match #check(&value) {
+                Some(why) => r.refuse(why),
+                None => Ok(value),
+            }
+        }),
+        None => quote!(Ok(#get)),
+    };
+    Ok(quote! {
+        #[automatically_derived]
+        impl crate::layout::Layout for #name {
+            fn put(&self, w: &mut ::std::vec::Vec<f64>) { #put }
+            fn get(r: &mut crate::layout::Reader) -> crate::layout::Result<Self> { #get }
+            #[allow(unused_variables)]
+            fn describe(types: &mut crate::layout::Types) -> crate::layout::Type { #describe }
+        }
+    })
+}
+
+/// `max_force` to `maxForce`.
+fn camel(name: &str) -> String {
+    let mut out = String::new();
+    let mut upper = false;
+    for c in name.trim_start_matches("r#").chars() {
+        match c {
+            '_' => upper = true,
+            c if upper => {
+                out.extend(c.to_uppercase());
+                upper = false;
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// `ShotFired` to `shotFired`, or to `shot-fired` with `kebab`.
+fn variant_name(name: &str, kebab: bool) -> String {
+    let mut out = String::new();
+    for (i, c) in name.chars().enumerate() {
+        if i > 0 && c.is_uppercase() && kebab {
+            out.push('-');
+        }
+        if i == 0 || kebab {
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}

@@ -8,7 +8,7 @@ const CELL: f64 = 200.0;
 const MAX_CELLS: f64 = 4096.0;
 
 /// Shapes in a uniform grid. A shape with a box the grid cannot hold goes in `always`.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Grid {
     cells: BTreeMap<(i64, i64), Vec<u32>>,
     always: Vec<u32>,

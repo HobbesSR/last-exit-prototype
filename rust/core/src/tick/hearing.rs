@@ -8,15 +8,24 @@
 //! cue names its listener, so a projection shows each cue only to that listener.
 
 use super::*;
+use crate::layout::Layout;
 
 /// A content's hearing: each weapon's range and how long a cue lasts.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Layout)]
+#[layout(check = Hearing::refused)]
 pub struct Hearing {
     pub ticks: Tick,
     /// The map's extent, which bounds the discovery grid.
     pub width: f64,
     pub height: f64,
     pub cell_size: f64,
+}
+
+impl Hearing {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.cell_size <= 0.0).then_some("hearing cell size must be positive")
+    }
 }
 
 impl Hearing {
