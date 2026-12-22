@@ -245,6 +245,14 @@ pub struct Margin {
     pub late: bool,
 }
 
+impl Margin {
+    /// The ticks to spare, negative when late.
+    pub fn signed(self) -> i32 {
+        let ticks = self.ticks as i32;
+        if self.late { -ticks } else { ticks }
+    }
+}
+
 /// What is fixed about a roster place.
 #[derive(Clone, Debug, Layout)]
 pub struct Place {
@@ -482,10 +490,7 @@ impl Player {
                 shotgun: carried.reserves[2],
             }),
             input_stalled: numbers.input_stalled,
-            input_margin: numbers.input_margin.map(|margin| {
-                let ticks = margin.ticks as i32;
-                if margin.late { -ticks } else { ticks }
-            }),
+            input_margin: numbers.input_margin.map(Margin::signed),
             input_lead_ticks: numbers.input_lead_ticks,
             view_lag_ticks: positive(actor.view_lag).filter(|_| c.handover.is_none()),
             reload: carried.reload.map(|reload| Reload {

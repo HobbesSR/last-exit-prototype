@@ -60,6 +60,11 @@ fn of_counter(key: &Key, counter: u32) -> Key {
 }
 
 impl WireIds {
+    /// From a key as Node writes it.
+    pub fn from_words(key: Option<&[u32]>) -> Self {
+        Self::new(key.map(|key| key.try_into().expect("a wire key is four words")))
+    }
+
     pub fn new(key: Option<Key>) -> Self {
         Self(key.map(|key| [0, 1, 2, 3, 4].map(|counter| of_counter(&key, counter))))
     }

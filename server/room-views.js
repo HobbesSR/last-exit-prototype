@@ -1,10 +1,10 @@
 import { gzipSync } from 'node:zlib';
-import { waitingSeats } from '../shared/simulation/waiting.ts';
+import { waitingMessages, waitingSeats } from '../shared/simulation/waiting.ts';
 import { zoneSizeName } from '../map/live.ts';
 import * as profiler from '../shared/profiler.ts';
 import { stringifyWithMap } from './map-payload.js';
-import { SERVER_MESSAGE, WIRE_VERSION, assertServerMessage, lobbyMessage, stateMessage, seatsMessage } from './protocol.js';
-import { GZIP_FORMAT, wireCodec } from '../shared/wire-schema.ts';
+import { SERVER_MESSAGE, WIRE_VERSION, assertServerMessage, lobbyMessage, seatsMessage } from './protocol.js';
+import { GZIP_FORMAT } from '../shared/wire-schema.ts';
 import { writeVarintTo } from '../shared/wire-codec.ts';
 import { DATAGRAM_PAYLOAD_BYTES } from '../shared/fast-state.ts';
 
@@ -29,16 +29,6 @@ export const send = (session, value) => {
     ? encodeCompressedMessage(json)
     : json;
   return session.deliver(payload);
-};
-/**
- * A `state` message written as a session's join negotiated (24.1): the descriptor codec's bytes, or JSON text
- * for a dev-tools session that asked for it. Above, `send` encodes `welcome` and `ready` as `GZIP_FORMAT`
- * binary frames; every other message stays plain JSON text. A payload is a `Uint8Array` exactly when it is
- * binary, which is how the transport below tells a binary frame from text.
- */
-const writeState = (frame, encoding) => {
-  const message = stateMessage(frame);
-  return encoding === 'json' ? JSON.stringify(message) : wireCodec().encode(message);
 };
 const lobbyPayload = room => lobbyMessage({
   room: room.id, name: room.name, started: room.started, matchmade: !!room.matchmade, size: zoneSizeName(room.size),
@@ -86,12 +76,10 @@ function deliverSeats(session, seats) {
   return true;
 }
 /** Only players receive waiting-yard frames. Watchers wait for the start. */
-export function broadcastWaiting(room, view) {
-  const seats = room.rosterRevisions(waitingSeats(room.waiting));
-  for (const session of room.clients) if (session.playerId) {
-    if (!deliverSeats(session, seats)) continue;
-    session.deliver(writeState({ ...view(room.waiting, session.playerId), rosterRevision: seats.revision }, session.stateEncoding), true);
-  }
+export function broadcastWaiting(room) {
+  const seats = room.rosterRevisions(waitingSeats(room.waiting)), sessions = [...room.clients].filter(session => session.playerId && deliverSeats(session, seats));
+  const messages = waitingMessages(room.waiting, sessions.map(session => ({ id: session.playerId, json: session.stateEncoding === 'json' })), seats.revision);
+  for (const [i, session] of sessions.entries()) session.deliver(messages[i], true);
 }
 /** Whose view a session is sent: its player's place, the match as it stands, or the match as it was a while ago. */
 const watching = (room, session) => session.playerId ? room.match.watching(session.playerId) : { kind: session.dev ? 'dev' : 'spectator' };

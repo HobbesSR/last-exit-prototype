@@ -11,11 +11,13 @@ use last_exit_core::tick::codec::LiveMatch;
 use last_exit_core::tick::{ActorId, Tick, actor_from_word};
 
 use crate::delivery::{Delivery, Session, ViewKey, Watching};
-use crate::frames::{Frame, Frames, MEMBERS, Opening, Recorder};
+use crate::frames::{ActorShapes, Frame, Frames, MEMBERS, Opening, Recorder};
+use crate::ids::WireIds;
 use crate::json::{key, object, text as json};
 use crate::layout::{Boundary, Layout, Writer, decode};
 use crate::records::{Phase, Seat};
-use crate::schema::{self, Event, State};
+use crate::schema::{self, Event, State, StateMessage};
+use crate::yard::{Waiting, YardFrames};
 
 /// How a room starts following a match that has not stepped.
 #[derive(Layout)]
@@ -34,6 +36,21 @@ pub struct Broadcast {
     pub sessions: Vec<Session>,
     pub revision: u32,
     pub delayed_revision: u32,
+}
+
+/// How a room's waiting yard starts, before its match has loaded.
+#[derive(Layout)]
+pub struct YardStart {
+    pub wire_key: Option<Vec<u32>>,
+    pub wire_version: u32,
+}
+
+/// A room's waiting yard.
+pub struct Yard {
+    frames: YardFrames,
+    wire_version: u32,
+    input: Vec<f64>,
+    message: Rc<Vec<u8>>,
 }
 
 pub struct Room {
@@ -109,6 +126,9 @@ static BOUNDARY: LazyLock<String> = LazyLock::new(|| {
         .root::<Vec<Seat>>(Writer::JavaScript)
         .root::<Event>(Writer::JavaScript)
         .root::<Broadcast>(Writer::JavaScript)
+        .root::<YardStart>(Writer::JavaScript)
+        .root::<ActorShapes>(Writer::JavaScript)
+        .root::<Waiting>(Writer::JavaScript)
         .json()
 });
 static MEMBER_NAMES: LazyLock<String> = LazyLock::new(|| MEMBERS.join(","));
@@ -497,4 +517,110 @@ pub unsafe extern "C" fn room_close(room: *mut Room, game: *const LiveMatch) {
             .map(|slot| room.frames.view(game, &frame, slot))
             .collect(),
     );
+}
+
+/// Starts a waiting yard from a [`YardStart`]'s words, which may be anywhere in memory. Null when they do not decode.
+///
+/// # Safety
+/// `words` holds `length` words.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_new(words: *const f64, length: usize) -> *mut Yard {
+    // SAFETY: the caller's contract.
+    let words = unsafe { slice::from_raw_parts(words, length) };
+    let Ok(start) = decode::<YardStart>(words) else {
+        return std::ptr::null_mut();
+    };
+    Box::into_raw(Box::new(Yard {
+        frames: YardFrames::new(WireIds::from_words(start.wire_key.as_deref())),
+        wire_version: start.wire_version,
+        input: Vec::new(),
+        message: Rc::default(),
+    }))
+}
+
+/// # Safety
+/// `yard` came from [`yard_new`], and nothing uses it after.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_free(yard: *mut Yard) {
+    // SAFETY: the caller's contract.
+    drop(unsafe { Box::from_raw(yard) });
+}
+
+/// The yard's input buffer, `words` long.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_input(yard: *mut Yard, words: usize) -> *mut f64 {
+    // SAFETY: the caller's contract.
+    let yard = unsafe { &mut *yard };
+    yard.input.clear();
+    yard.input.resize(words, 0.0);
+    yard.input.as_mut_ptr()
+}
+
+/// The yard's match has loaded: the input buffer holds its [`ActorShapes`]. 0 when they do not decode.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_open(yard: *mut Yard) -> u32 {
+    // SAFETY: the caller's contract.
+    let yard = unsafe { &mut *yard };
+    decode(&yard.input).is_ok_and(|shapes| {
+        yard.frames.open(shapes);
+        true
+    }) as u32
+}
+
+/// Follows the tick the yard's match has just completed.
+///
+/// # Safety
+/// `yard` and `game` are live, and `yard` follows `game`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_take(yard: *mut Yard, game: *const LiveMatch) {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).frames.take(&*game) }
+}
+
+/// Everyone who is there, a [`Waiting`] in the input buffer. 0 when it does not decode.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_people(yard: *mut Yard) -> u32 {
+    // SAFETY: the caller's contract.
+    let yard = unsafe { &mut *yard };
+    decode(&yard.input).is_ok_and(|waiting| {
+        yard.frames.people(waiting);
+        true
+    }) as u32
+}
+
+/// Writes the `state` message for the person at `slot`, as JSON or as the codec's bytes, to `yard_message_bytes`, and returns
+/// its length.
+///
+/// # Safety
+/// `yard` is live, and `game` is the live match it follows, or null before that has loaded and once it is gone.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_message(
+    yard: *mut Yard,
+    game: *const LiveMatch,
+    slot: u32,
+    revision: u32,
+    json: u32,
+) -> usize {
+    // SAFETY: the caller's contract.
+    let (yard, game) = unsafe { (&mut *yard, game.as_ref()) };
+    let state = yard.frames.view(game, slot, revision);
+    yard.message = StateMessage { state }.bytes(yard.wire_version, json != 0);
+    yard.message.len()
+}
+
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_message_bytes(yard: *const Yard) -> *const u8 {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).message.as_ptr() }
 }

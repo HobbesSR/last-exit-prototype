@@ -5,14 +5,14 @@ import { WordWriter } from './words.ts';
 import { PlayerStatusNames } from '../wire-schema.generated.ts';
 import { POTENTIAL_RADIUS } from '../view.ts';
 import { WIRE_VERSION } from '../protocol.ts';
-import { putBroadcast, putEvent, putSeat, putStart, type Broadcast, type Event, type Opening, type Seat, type Shape, type Watching } from './room-layout.generated.ts';
+import { putBroadcast, putEvent, putSeat, putStart, type ActorShapes, type Broadcast, type Event, type Opening, type Seat, type Shape, type Watching } from './room-layout.generated.ts';
 import type { WireIdKey } from './wire-ids.ts';
 import { RecordedState, type RecordedMember } from '../recorded-state.ts';
 import type { CoreExports } from '../core.ts';
 import type { BodyShape } from '../physics/types.ts';
 import type { Inbound, Tick } from './tick-codec.ts';
 import type { TickMatch } from './tick-match.ts';
-import type { Game, GameEventPayload, PlayerStatus } from '../types.ts';
+import type { Game, GameEventPayload, Player, PlayerStatus } from '../types.ts';
 
 // The room crate's side of a match (`rust/room`, docs/27.5): the store that builds each tick's frame from the core's own state.
 // This is its adapter: it writes what only the game record holds (the opening, and who sits where) and reads bytes back.
@@ -55,13 +55,19 @@ const WATCHING = { player: 0, dev: 1, spectator: 2 } as const;
 /** The members `Recorder` names without writing while a tick leaves them alone. */
 const KEPT = new Set(['items', 'gates', 'bodies']);
 
+export const marginOf = ({ inputMargin }: Pick<Player, 'inputMargin'>) => inputMargin === undefined ? null : { ticks: Math.abs(inputMargin), late: inputMargin < 0 };
+export function actorShapesOf(s: Game): ActorShapes {
+  const { actor } = templatesOf(s);
+  return { contestant: shapeOf(actor.contestant.shape), gladiator: shapeOf(actor.gladiator.shape) };
+}
+
 /** What the store starts from: the authored facts the core does not hold. `extraProps` are a lab's shapes after the map's props. */
 function openingOf(s: Game, match: TickMatch, extraProps: readonly BodyShape[], wireKey: WireIdKey | null): Opening {
   const templates = templatesOf(s), { ids } = match;
   return {
     version: s.version, duration: s.timeLimit,
     places: s.players.map((p, slot) => ({ actor: ids.actorAtSlot[slot]!, seat: p.seat ?? null, inventorySlots: p.inventory?.length ?? 0, reserves: p.reserves !== undefined, weapon: p.weapon })),
-    actorShapes: { contestant: shapeOf(templates.actor.contestant.shape), gladiator: shapeOf(templates.actor.gladiator.shape) },
+    actorShapes: actorShapesOf(s),
     lootShape: shapeOf(templates.loot.shape),
     props: [...authoredProps(s).map(p => ({ shape: shapeOf(p.spec.shape), explosive: p.profile === 'explosive-barrel' })), ...extraProps.map(shape => ({ shape: shapeOf(shape), explosive: false }))],
     containerShapes: (s.map.containers ?? []).map(c => c.kind === 'trunk' ? null : { kind: 'box', hx: CONTAINER_BODIES[c.kind].hx, hy: CONTAINER_BODIES[c.kind].hy }),
@@ -144,7 +150,7 @@ export class RoomMatch {
   /** Who holds each place, and the receive boundary's state for them (`tick-boundary.ts`), from the game's roster. */
   #seats(): Seat[] {
     return this.#s.players.map(p => ({ id: p.id, name: p.name, kit: p.kit, consumed: p.lastSeq + 1, inputStalled: p.inputStalled ?? null,
-      inputMargin: p.inputMargin === undefined ? null : { ticks: Math.abs(p.inputMargin), late: p.inputMargin < 0 }, inputLeadTicks: p.inputLeadTicks ?? null }));
+      inputMargin: marginOf(p), inputLeadTicks: p.inputLeadTicks ?? null }));
   }
   #sit(): void {
     if (this.#closed) return;

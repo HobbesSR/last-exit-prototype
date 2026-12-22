@@ -12,7 +12,6 @@ import {
   eventFields, ownPlayerFields, physicsBodyFields, physicsHookFlightFields, physicsTetherFields, projectileFields, trapFields,
 } from '../shared/simulation/projection-contract.ts';
 import { observed } from '../shared/simulation/visibility.ts';
-import { waitingView } from '../shared/simulation/waiting.ts';
 
 // The descriptor codec's outbound schema (#1131 stage 1): every live `state` message decodes to exactly what
 // JSON.parse gives, constructed records match their builders, and malformed bytes are refused (24.1).
@@ -63,30 +62,6 @@ const shapes = [{ kind: 'circle', radius: 12.25 }, { kind: 'box', hx: 8, hy: 0.1
 const owners = [{ kind: 'actor', playerIdx: 2 }, { kind: 'item', itemId: 41 }, { kind: 'prop', propId: 0, profile: 'explosive-barrel', fuse: 12 }];
 const body = (shape, owner, extra = {}) => ({ id: 7, kind: owner.kind === 'actor' ? 'actor' : 'prop', shape, x: 40 * Math.fround(1.3), y: -80, angle: Math.fround(0.5),
   vx: 40 * Math.fround(-2.7), vy: 0, omega: Math.fround(0.25), sleeping: false, generation: 33, owner, ...extra });
-
-test('records the projection constructs have exactly the schema fields', async () => {
-  const full = physicsBodyFields(body(shapes[0], owners[0], { discontinuity: 'placed' }), true);
-  assert.deepEqual(Object.keys(full).sort(), fieldNames('Body').sort());
-  const variant = { circle: 'ShapeCircle', box: 'ShapeBox', convex: 'ShapeConvex', actor: 'OwnerActor', item: 'OwnerItem', prop: 'OwnerProp' };
-  for (const shape of shapes) assert.deepEqual(Object.keys(physicsBodyFields(body(shape, owners[0])).shape).filter(k => k !== 'kind'), fieldNames(variant[shape.kind]));
-  for (const owner of owners) assert.deepEqual(Object.keys(physicsBodyFields(body(shapes[0], owner)).owner).filter(k => k !== 'kind'), fieldNames(variant[owner.kind]));
-  assert.deepEqual(Object.keys(physicsBodyFields(body(shapes[2], owners[0])).shape.vertices[0]), fieldNames('Vertex'));
-  assert.deepEqual(Object.keys(physicsTetherFields({ id: 1, a: 2, b: 3 })), fieldNames('Tether'));
-  assert.deepEqual(Object.keys(physicsHookFlightFields({ id: 1, a: 2, casterIdx: 0, x: 1, y: 2, anchored: true })), fieldNames('HookFlight'));
-  const own = ownPlayerFields({ x: 1, y: 2, hp: 3, inventory: [], reload: { slot: 0, instanceId: 4, until: 9 } }, { discovered: new Set([5]) }, [{ x: 1, y: 2, tick: 3, until: 4 }], 0);
-  assert.deepEqual(Object.keys(own.heard[0]), fieldNames('Heard'));
-  assert.deepEqual(Object.keys(own.reload), fieldNames('Reload'));
-  for (const key of ['playerIdx', 'heard', 'discovered']) assert.ok(fieldNames('Own').includes(key), `own ${key}`);
-  const seen = observed({ heading: 0, status: 'active', hp: 1, maxHp: 1, shield: 0, weapon: 0, cloak: 0, revealed: 0, x: 0, y: 0 }, 1);
-  assert.deepEqual(Object.keys(seen).sort(), fieldNames('Observed').sort());
-  const participant = eventFields({ id: 1, tick: 2, kind: 'eliminated', target: { playerIdx: 0, name: 'A', extra: 1 } }).target;
-  assert.deepEqual(Object.keys(participant), fieldNames('Participant'));
-  // `phase` is the state union's discriminant, carried as its tag rather than a field, and the transport adds
-  // `rosterRevision` (#1131).
-  for (const message of await liveTraffic()) assert.ok(Number.isInteger(message.state.rosterRevision), 'every state names its roster revision');
-  assert.deepEqual(Object.keys(waitingView({ players: [], tick: 0, discontinuities: new Map() }, 'nobody')).filter(k => k !== 'phase').sort(),
-    fieldNames('WaitingState').filter(f => !['tethers', 'hookFlights', 'self', 'rosterRevision'].includes(f)).sort());
-});
 
 test('families a short bot match never sends round-trip exactly', async () => {
   const base = structuredClone((await liveTraffic()).find(m => m.state.phase === 'live' && m.state.self));

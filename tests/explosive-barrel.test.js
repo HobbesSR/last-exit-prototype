@@ -13,7 +13,6 @@ import { rect } from '../shared/shape.ts';
 import { elementPartOutlines } from '../map/tools/drawing.ts';
 import { placeableCatalog } from '../public/region-editor-objects.js';
 import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
-import { waitingView } from '../shared/simulation/waiting.ts';
 import { wireCodec } from '../shared/wire-schema.ts';
 import { TickBoundary } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
@@ -144,8 +143,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
     const wireMsg = {
       type: 'state',
       state: {
-        ...waitingView({ players: [], tick: 10, discontinuities: new Map() }, 'nobody'),
-        rosterRevision: 0,
+        phase: 'waiting', tick: 10, players: [], items: [], gates: [], traps: [], projectiles: [], effects: [], events: [], rosterRevision: 0,
         bodies: { k: 1, all: [projCrate, projBarrel, litProjected] },
       },
     };

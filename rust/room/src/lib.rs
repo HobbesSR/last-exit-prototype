@@ -19,3 +19,4 @@ pub mod records;
 pub mod schema;
 pub mod views;
 pub mod wire;
+pub mod yard;

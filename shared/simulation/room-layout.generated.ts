@@ -145,6 +145,28 @@ export type Watching =
   | { kind: 'dev' }
   | { kind: 'spectator' };
 
+export interface YardStart {
+  wireKey: readonly number[] | null;
+  wireVersion: number;
+}
+
+export interface Waiting {
+  tick: number;
+  people: readonly Person[];
+}
+
+export interface Person {
+  slot: number;
+  actor: number | null;
+  x: number;
+  y: number;
+  heading: number;
+  hp: number;
+  consumed: number;
+  inputStalled: number | null;
+  inputMargin: Margin | null;
+}
+
 export function putStart(w: WordWriter, value: Start): void {
   putOpening(w, value.opening);
   w.u32(value.seats.length);
@@ -409,5 +431,49 @@ export function putWatching(w: WordWriter, value: Watching): void {
       w.u32(2);
       break;
     default: w.unknown(value);
+  }
+}
+
+export function putYardStart(w: WordWriter, value: YardStart): void {
+  if (value.wireKey === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.wireKey.length);
+    for (const item0 of value.wireKey) {
+      w.u32(item0);
+    }
+  }
+  w.u32(value.wireVersion);
+}
+
+export function putWaiting(w: WordWriter, value: Waiting): void {
+  w.u32(value.tick);
+  w.u32(value.people.length);
+  for (const item0 of value.people) {
+    putPerson(w, item0);
+  }
+}
+
+export function putPerson(w: WordWriter, value: Person): void {
+  w.u32(value.slot);
+  if (value.actor === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.integer(value.actor);
+  }
+  w.finite(value.x);
+  w.finite(value.y);
+  w.finite(value.heading);
+  w.finite(value.hp);
+  w.u32(value.consumed);
+  if (value.inputStalled === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.inputStalled);
+  }
+  if (value.inputMargin === null) w.flag(false);
+  else {
+    w.flag(true);
+    putMargin(w, value.inputMargin);
   }
 }

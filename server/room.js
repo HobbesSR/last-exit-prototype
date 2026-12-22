@@ -605,7 +605,7 @@ export function createRoom({
     if (!owed) return;
     state.waitingDebt -= owed * TICK_MS;
     for (let i = 0; i < Math.min(owed, MAX_CATCHUP); i++) stepWaiting(state.waiting);
-    broadcastWaiting(state, waitingView);
+    broadcastWaiting(state);
   }
 
   /** Advance one room's countdowns, idle retirement, waiting yard, or live simulation. */

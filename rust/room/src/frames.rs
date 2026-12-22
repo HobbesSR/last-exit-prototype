@@ -374,9 +374,8 @@ impl Frames {
                 .collect(),
             events: opening.events.clone(),
         };
-        let key = opening.wire_key.as_ref();
         let mut frames = Self {
-            ids: WireIds::new(key.map(|key| key[..].try_into().expect("a wire key is four words"))),
+            ids: WireIds::from_words(opening.wire_key.as_deref()),
             buildings: opening
                 .buildings
                 .iter()

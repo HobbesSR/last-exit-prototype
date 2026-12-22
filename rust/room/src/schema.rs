@@ -142,7 +142,7 @@ pub struct WaitingState {
 }
 
 /// The viewer's own record. A field is absent when the player has none, never null (24.3 proposal 6).
-#[derive(Clone, Json, Wire)]
+#[derive(Clone, Default, Json, Wire)]
 pub struct Own {
     /// Absent for an actor with a body, whose pose is there only (24.4).
     pub x: Option<f64>,
