@@ -1,0 +1,15 @@
+[package]
+name = "last-exit-room"
+description = "The room host's half of the simulation: what a match sends its viewers (docs/27.5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib is the module tools/build-core.mjs reads the wire schema from; rlib lets `cargo test` run natively.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+last-exit-layout-derive = { path = "../layout-derive" }

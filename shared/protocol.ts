@@ -10,7 +10,7 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * Single source of truth for the live wire formats between server and browser (docs/24-networking-privacy.md).
  *
  * Linked contracts (owned in their own modules, not restated here):
- * - Live frame and entity field projections: `shared/simulation/projection-contract.ts`
+ * - Live frame and entity field projections: `rust/room/src/schema.rs`, applied by `shared/simulation/projection-contract.ts`
  * - Keyframe-delta layer encoding (`items`, `gates`, `bodies`, `tethers`): `shared/frame-layers.ts`
  * - Contestant room discovery delta encoding (`me.discovered`): `shared/discovery.ts`
  * - Content display descriptor (`presentation`): `shared/presentation.ts`

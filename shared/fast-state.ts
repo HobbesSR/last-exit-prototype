@@ -1,32 +1,10 @@
 // The fast part of a player view (24.2 "Recommendation", 24.5 stage 3). A view splits by how it changes: the
 // slow layers (items, gates and the viewer's own discovery) stay on the reliable stream as keyframe layers
 // (frame-layers.ts, discovery.ts), and everything else is fast state, sent on datagrams as changes against a
-// frame the client has acknowledged. This module owns where that line falls; the wire schema's `fast`
-// message types what is left (wire-schema.ts).
+// frame the client has acknowledged. The wire schema declares where that line falls and which fields the fast part
+// rounds (`slow`, `envelope` and `grid` in rust/room/src/schema.rs); this module applies it.
 import { KEPT_EVENTS } from './simulation/rules.ts';
-
-/** The view's fields that stay on the reliable stream. Own discovery (`self.discovered`) stays there too. */
-export const SLOW_FIELDS = ['items', 'gates'] as const;
-
-/** 24.1's candidate quanta: world units, radians, and world units per tick (a projectile's dx and dy). */
-export const POSITION_QUANTUM = 1 / 256;
-export const ANGLE_QUANTUM = 2 * Math.PI / 65536;
-export const DISPLACEMENT_QUANTUM = 1 / 256;
-
-/**
- * The fast part's rounded fields, by list and field (24.2 decision 3): only those client prediction does not
- * collide with. The viewer's own record and every body stay exact. Bodies with an item were on decision 3's list,
- * but body poses travel exact (24.3, #1475), and a type rounding some bodies but not others would cost
- * every exact body a byte a field, more than item bodies would save (24.5.1 "Delivery", Quantization). The wire
- * schema types these fields from this table (wire-schema.ts), so the two cannot drift.
- */
-export const FAST_QUANTA: Readonly<Record<string, Readonly<Record<string, number>>>> = Object.freeze({
-  players: { x: POSITION_QUANTUM, y: POSITION_QUANTUM, heading: ANGLE_QUANTUM },
-  traps: { x: POSITION_QUANTUM, y: POSITION_QUANTUM, homeX: POSITION_QUANTUM, homeY: POSITION_QUANTUM, heading: ANGLE_QUANTUM },
-  projectiles: { x: POSITION_QUANTUM, y: POSITION_QUANTUM, dx: DISPLACEMENT_QUANTUM, dy: DISPLACEMENT_QUANTUM },
-  effects: { x: POSITION_QUANTUM, y: POSITION_QUANTUM },
-  hookFlights: { x: POSITION_QUANTUM, y: POSITION_QUANTUM },
-});
+import { FAST_QUANTA, SLOW_FIELDS } from './wire-schema.generated.ts';
 
 /**
  * `value` rounded to the nearest whole multiple of `quantum`, as the codec's `{ grid }` type carries it; never -0.

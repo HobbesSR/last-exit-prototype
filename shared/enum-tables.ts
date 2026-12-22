@@ -3,17 +3,12 @@ import type { AmmoFamily, EffectKind, GameEventPayload, ItemKind, Kit, Phase, Pl
 import type { BodyKind, BodyShape } from './physics/types.ts';
 export const ROLES = Object.freeze(['contestant', 'gladiator'] as const);
 export const KITS = Object.freeze(['warden', 'specter', 'striker', 'hook'] as const);
-export const WEAPONS = Object.freeze(['pistol', 'rifle', 'shotgun', 'smg'] as const);
 export const PHASES = Object.freeze(['live', 'finished'] as const);
-export const AMMO_FAMILIES = Object.freeze(['pistol', 'automatic', 'shotgun'] as const);
-export const ITEM_KINDS = Object.freeze(['weapon', 'med', 'cell', 'access', 'ammo', 'bandage', 'tool'] as const);
-export const TOOL_KINDS = Object.freeze(['grappling-hook', 'shield-projector', 'stun-pulse', 'dash', 'explosive-grenade', 'flashbang', 'concussion-grenade', 'throwing-star'] as const);
-export const BODY_KINDS = Object.freeze(['actor', 'prop', 'static'] as const);
 export const SHAPE_KINDS = Object.freeze(['circle', 'box', 'convex'] as const);
-export const EFFECT_KINDS = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const);
-export const TRAP_KINDS = Object.freeze(['mine', 'turret', 'flame', 'spider'] as const);
-export const EVENT_KINDS = Object.freeze(['pod_powered', 'cell_charged', 'eliminated', 'respawned', 'match_finished', 'shield_cracked', 'stun_pulse'] as const);
-export const PLAYER_STATUSES = Object.freeze(['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit'] as const);
+// The tables messages number their names by, generated from the wire schema (docs/27.5).
+import { AmmoFamilyNames as AMMO_FAMILIES, BodyKindNames as BODY_KINDS, EffectKindNames as EFFECT_KINDS, EventKindNames as EVENT_KINDS, ItemKindNames as ITEM_KINDS,
+  PlayerStatusNames as PLAYER_STATUSES, ToolKindNames as TOOL_KINDS, TrapKindNames as TRAP_KINDS, WeaponNames as WEAPONS } from './wire-schema.generated.ts';
+export { AMMO_FAMILIES, BODY_KINDS, EFFECT_KINDS, EVENT_KINDS, ITEM_KINDS, PLAYER_STATUSES, TOOL_KINDS, TRAP_KINDS, WEAPONS };
 
 // The core's IDs, generated from its declarations (docs/27.5). Records hold the numbers; the names are what a recording, a
 // frame or a message carries, so a number may change with the core and a name may not.

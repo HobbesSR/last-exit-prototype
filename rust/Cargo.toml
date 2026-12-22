@@ -1,8 +1,9 @@
 # The project's Rust workspace (docs/27). `edge` terminates WebTransport (#1095, docs/24.5);
 # `core` is the simulation crate built to the one WASM binary Node and the browser both load.
+# `room` is the room host's crate (docs/27.5): so far only the wire schema, which no host loads.
 [workspace]
 resolver = "3"
-members = ["edge", "core", "layout-derive"]
+members = ["edge", "core", "room", "layout-derive"]
 
 [workspace.package]
 version = "0.0.0"

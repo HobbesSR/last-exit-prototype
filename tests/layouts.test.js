@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CORE_WASM, LAYOUTS, layoutsOf } from '../tools/build-core.mjs';
+import { CORE_WASM, LAYOUTS, ROOM_WASM, WIRE, layoutsOf, wireOf } from '../tools/build-core.mjs';
 import { generateLayouts } from '../tools/generate-layouts.mjs';
 import { WordReader, WordWriter } from '../shared/simulation/words.ts';
 
-test('the committed layouts are the built core\'s', () => {
+test('the committed layouts and wire schema are what the built Rust declares', () => {
   assert.equal(readFileSync(LAYOUTS, 'utf8'), layoutsOf(readFileSync(CORE_WASM)), 'run npm run core:build and commit the result');
+  assert.equal(readFileSync(WIRE, 'utf8'), wireOf(readFileSync(ROOM_WASM)), 'run npm run core:build and commit the result');
 });
 
 /** A boundary holding every kind of type, whose record JavaScript both writes and reads. */
@@ -52,6 +53,7 @@ test('enums that share an ID constant must agree, and only one with a constant m
   const having = types => () => generateLayouts({ types: { ...EVERY.types, ...types }, roots: EVERY.roots });
   assert.throws(having({ Solid: { ids: 'ThingId', choice: [['gate', 2, []]] } }), /disagrees with ThingId/);
   assert.throws(having({ Colour: { ids: null, choice: [['red', 3, []]] } }), /no ids constant/);
+  assert.throws(having({ Rank: { ids: 'RankId', choice: [['low', 0, []], ['high', 2, []]] } }), /leaves a gap in RankId/);
 });
 
 test('a framed value carries its word count', () => {

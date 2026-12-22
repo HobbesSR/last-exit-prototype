@@ -131,7 +131,7 @@ impl Layout for ItemCatalogue {
             let id = String::get(r)?;
             let item = ItemDefinition::get(r)?;
             if id.is_empty() || item.tier > 5 {
-                return r.refuse("invalid item catalogue ID or tier");
+                return r.fail("invalid item catalogue ID or tier");
             }
             if let ItemTuning::Tool {
                 cooldown,
@@ -139,14 +139,14 @@ impl Layout for ItemCatalogue {
             } = &item.tuning
             {
                 if cooldown.is_some() && throwable.is_some() {
-                    return r.refuse("tool cannot set both cooldown and throwable tuning");
+                    return r.fail("tool cannot set both cooldown and throwable tuning");
                 }
                 if (id == "dash" || id == "grappling-hook") && cooldown.is_none() {
-                    return r.refuse("tool cooldown is required");
+                    return r.fail("tool cooldown is required");
                 }
             }
             if !catalogue.insert(id, item) {
-                return r.refuse("duplicate item catalogue ID or weapon kind and tier");
+                return r.fail("duplicate item catalogue ID or weapon kind and tier");
             }
         }
         let based = |weapon: &WeaponDefinition| {
@@ -159,7 +159,7 @@ impl Layout for ItemCatalogue {
             .iter()
             .any(|(_, item)| matches!(&item.tuning, ItemTuning::Weapon(weapon) if !based(weapon)))
         {
-            return r.refuse("weapon definition has no canonical tier-one base");
+            return r.fail("weapon definition has no canonical tier-one base");
         }
         Ok(catalogue)
     }

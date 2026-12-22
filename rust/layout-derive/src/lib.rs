@@ -15,6 +15,10 @@
 //! - on a variant, `tag = 9`: its number, by default its position.
 //!
 //! A struct of one unnamed field is that field, so an ID type is its number.
+//!
+//! `wire.rs` holds `#[derive(Wire)]`, the same idea for what a room sends its viewers.
+
+mod wire;
 
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Tokens;
@@ -32,6 +36,15 @@ pub fn derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// `#[derive(Wire)]` for the room crate's wire schema (`rust/room/src/wire.rs` documents the attributes).
+#[proc_macro_derive(Wire, attributes(wire))]
+pub fn derive_wire(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    wire::expand(&input)
+        .unwrap_or_else(Error::into_compile_error)
+        .into()
+}
+
 #[derive(Default)]
 struct Options {
     check: Option<Path>,
@@ -43,10 +56,14 @@ struct Options {
     tag: Option<u32>,
 }
 
-fn options(attributes: &[Attribute]) -> Result<Options> {
+/// The options in `attributes`, refusing one that means nothing in this position.
+fn options(attributes: &[Attribute], known: &[&str]) -> Result<Options> {
     let mut found = Options::default();
     for attribute in attributes.iter().filter(|a| a.path().is_ident("layout")) {
         attribute.parse_nested_meta(|meta| {
+            if !known.iter().any(|name| meta.path.is_ident(name)) {
+                return Err(meta.error("not a layout option here"));
+            }
             if meta.path.is_ident("check") {
                 found.check = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("skip") {
@@ -59,10 +76,8 @@ fn options(attributes: &[Attribute]) -> Result<Options> {
                 found.ids = Some(meta.value()?.parse::<LitStr>()?.value());
             } else if meta.path.is_ident("value") {
                 found.value = Some(meta.value()?.parse::<LitStr>()?.value());
-            } else if meta.path.is_ident("tag") {
-                found.tag = Some(meta.value()?.parse::<LitInt>()?.base10_parse()?);
             } else {
-                return Err(meta.error("unknown layout option"));
+                found.tag = Some(meta.value()?.parse::<LitInt>()?.base10_parse()?);
             }
             Ok(())
         })?;
@@ -89,7 +104,7 @@ fn carried(fields: &Fields) -> Result<Carried<'_>> {
         };
         let Options {
             skip, name: named, ..
-        } = options(&field.attrs)?;
+        } = options(&field.attrs, &["skip", "name"])?;
         if skip {
             out.read
                 .push(quote!(#name: ::core::default::Default::default()));
@@ -120,7 +135,7 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
         kebab,
         value: value_name,
         ..
-    } = options(&input.attrs)?;
+    } = options(&input.attrs, &["check", "ids", "kebab", "value"])?;
     let (put, get, describe) = match &input.data {
         Data::Struct(data) if matches!(&data.fields, Fields::Unnamed(f) if f.unnamed.len() == 1) => {
             let ty = &data.fields.iter().next().expect("one field").ty;
@@ -146,8 +161,10 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
             let (mut puts, mut gets, mut describes) = (Vec::new(), Vec::new(), Vec::new());
             for (position, variant) in data.variants.iter().enumerate() {
                 let ident = &variant.ident;
-                let tag = options(&variant.attrs)?.tag.unwrap_or(position as u32);
-                let named = variant_name(&ident.to_string(), kebab);
+                let tag = options(&variant.attrs, &["tag"])?
+                    .tag
+                    .unwrap_or(position as u32);
+                let named = variant_name(&ident.to_string(), kebab.then_some('-'));
                 match &variant.fields {
                     Fields::Unit => {
                         puts.push(quote!(Self::#ident => crate::layout::Layout::put(&#tag, w)));
@@ -169,10 +186,10 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                     }
                     Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
                         let ty = &fields.unnamed[0].ty;
-                        let field = options(&fields.unnamed[0].attrs)?
+                        let field = options(&fields.unnamed[0].attrs, &["name"])?
                             .name
                             .or_else(|| value_name.clone())
-                            .unwrap_or_else(|| variant_name(&ident.to_string(), false));
+                            .unwrap_or_else(|| variant_name(&ident.to_string(), None));
                         puts.push(quote!(Self::#ident(value) => {
                             crate::layout::Layout::put(&#tag, w);
                             crate::layout::Layout::put(value, w);
@@ -208,7 +225,7 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
         Some(check) => quote!({
             let value = #get;
             match #check(&value) {
-                Some(why) => r.refuse(why),
+                Some(why) => r.fail(why),
                 None => Ok(value),
             }
         }),
@@ -242,14 +259,14 @@ fn camel(name: &str) -> String {
     out
 }
 
-/// `ShotFired` to `shotFired`, or to `shot-fired` with `kebab`.
-fn variant_name(name: &str, kebab: bool) -> String {
+/// `ShotFired` to `shotFired`, or in lower case with its words apart, as in `shot-fired`.
+fn variant_name(name: &str, separator: Option<char>) -> String {
     let mut out = String::new();
     for (i, c) in name.chars().enumerate() {
-        if i > 0 && c.is_uppercase() && kebab {
-            out.push('-');
+        if i > 0 && c.is_uppercase() {
+            out.extend(separator);
         }
-        if i == 0 || kebab {
+        if i == 0 || separator.is_some() {
             out.extend(c.to_lowercase());
         } else {
             out.push(c);

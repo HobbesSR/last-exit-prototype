@@ -5,7 +5,7 @@ import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
 import { copyTraceArena, scriptedTrace } from './characterization-physics-scenarios.js';
 import { assertWireDomain, wireIds, WIRE_ID_BITS, WIRE_ID_DOMAINS, WIRE_ID_LIMIT } from '../shared/simulation/wire-ids.ts';
-import { WIRE_ID_FIELDS } from '../shared/simulation/projection-contract.ts';
+import { WIRE_ID_FIELDS } from '../shared/wire-schema.generated.ts';
 import { createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { teleport } from '../shared/simulation/dev.ts';
 import { atan2 } from '../shared/math.ts';
@@ -67,7 +67,7 @@ test('a counter outgrowing the outward domain fails loudly, keyed or not', () =>
 const LOCATIONS = {
   item: v => [...v.items ?? [], ...(v.self?.inventory ?? []).filter(Boolean)],
   body: v => v.bodies ?? [],
-  bodyOwner: v => (v.bodies ?? []).map(b => b.owner),
+  ownerItem: v => (v.bodies ?? []).map(b => b.owner),
   tether: v => v.tethers ?? [],
   hookFlight: v => v.hookFlights ?? [],
   projectile: v => v.projectiles ?? [],

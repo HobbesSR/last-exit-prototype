@@ -56,11 +56,6 @@ impl<'a> Reader<'a> {
         })
     }
 
-    /// Refuses a value that was read whole but breaks a rule of its own (`#[layout(check = ...)]`).
-    pub(crate) fn refuse<T>(&self, what: &'static str) -> Result<T> {
-        self.fail(what)
-    }
-
     /// An enum's tag; the derive refuses one no variant has with [`Reader::refuse_tag`].
     pub(crate) fn tag(&mut self) -> Result<u32> {
         self.u32()

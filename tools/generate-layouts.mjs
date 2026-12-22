@@ -41,6 +41,8 @@ export function generateLayouts({ types, roots }) {
       if ((known.get(variant) ?? tag) !== tag || [...known].some(([other, number]) => number === tag && other !== variant)) throw new Error(`${name} disagrees with ${ids} on ${variant}`);
       known.set(variant, tag);
     }
+    // A name's reader checks only that its number is below the count.
+    if (fieldless(name) && choice.some(([, tag], position) => tag !== position)) throw new Error(`${name} leaves a gap in ${ids}`);
   }
   const constant = ([ids, known]) => `export const ${ids} = Object.freeze({\n${[...known].sort((a, b) => a[1] - b[1]).map(([v, tag]) => `  ${quoted(v)}: ${tag},\n`).join('')}} as const);\n`
     + `export type ${ids} = typeof ${ids}[keyof typeof ${ids}];\n`;

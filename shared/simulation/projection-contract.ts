@@ -1,27 +1,17 @@
-// Closed field contracts for live frame projection. New simulation fields require deliberate opt-in.
+// Closed field contracts for live frame projection. New simulation fields require deliberate opt-in, by declaring them in the
+// wire schema (rust/room/src/schema.rs).
 // Iterate source keys so existing serialized field order and optional-field presence are preserved.
 import type { HeardCue, Inventory, ItemKey, Player, Projected, PlayerIdx } from '../types.ts';
 import type { BodyShape, PhysicsBodyView, PhysicsTetherView } from '../physics/types.ts';
+import { WIRE_ID_FIELDS, WIRE_RECORDS } from '../wire-schema.generated.ts';
 import { mapIdField, wireCache, wireIds, type WireIdDomain, type WireIds } from './wire-ids.ts';
 
 /**
- * Outward fields holding an ID from a match-wide counter (#1164, 24.4), each with the counter (domain) it
- * comes from: bodies, tethers, items and `s.serial`. The one list: each projection below maps exactly
- * these through the match's keyed one-to-one function for that domain (wire-ids.ts), and the property
- * test walks them. `playerIdx`, `gateIdx` and `propId` are dense or authored slots, not counters, and are
- * never mapped.
+ * `WIRE_ID_FIELDS` (generated) names the outward fields holding an ID from a match-wide counter (#1164, 24.4), each with the
+ * counter (domain) it comes from: bodies, tethers, items and `s.serial`. Each projection below maps exactly these
+ * through the match's keyed one-to-one function for that domain (wire-ids.ts), and the property test walks them.
+ * `playerIdx`, `gateIdx` and `propId` are dense or authored slots, not counters, and are never mapped.
  */
-export const WIRE_ID_FIELDS = {
-  item: { id: 'item' },
-  body: { id: 'body' },
-  bodyOwner: { itemId: 'item' },
-  tether: { id: 'tether', a: 'body', b: 'body' },
-  hookFlight: { id: 'tether', a: 'body' },
-  projectile: { id: 'serial' },
-  blood: { id: 'blood' },
-  effect: { id: 'serial' },
-  event: { id: 'serial', cell: 'item' },
-} as const satisfies Record<string, Record<string, WireIdDomain>>;
 type IdFields = readonly (readonly [string, WireIdDomain])[];
 const idList = (fields: Readonly<Record<string, WireIdDomain>>): IdFields => Object.entries(fields);
 const IDENTITY = wireIds();
@@ -29,8 +19,11 @@ const mapIds = (record: Record<string, unknown>, fields: IdFields, wire: WireIds
   if (!wire.identity) for (const [field, domain] of fields) mapIdField(record, field, domain, wire);
 };
 
-const projection = (fields: string, ids?: Readonly<Record<string, WireIdDomain>>) => {
-  const allowed = new Set(fields.split(' ')), idFields = ids ? idList(ids) : [];
+/** A record's declared fields (`rust/room/src/schema.rs`), less those its projection builds rather than copies. */
+const declared = (record: keyof typeof WIRE_RECORDS, built: readonly string[] = []): string[] =>
+  WIRE_RECORDS[record].fields.map(f => f.name).filter(name => !built.includes(name));
+const projection = (fields: readonly string[], ids?: Readonly<Record<string, WireIdDomain>>) => {
+  const allowed = new Set(fields), idFields = ids ? idList(ids) : [];
   return <T extends object>(value: T, wire: WireIds = IDENTITY): Projected<T> => {
     const result = {} as Projected<T>;
     for (const key of Object.keys(value) as (keyof T & string)[]) if (allowed.has(key)) result[key] = value[key];
@@ -38,40 +31,24 @@ const projection = (fields: string, ids?: Readonly<Record<string, WireIdDomain>>
     return result;
   };
 };
-// Exported so a wire schema reads its field lists from these declarations, not a second list (24.1).
+// What a frame's projection copies from it. `phase` is the state union's tag, and the rest of a match's record is built.
 // Match constants (`version`, `duration`) stay in snapshots and recordings, but not in frames:
 // a client has them from its welcome or ready, and the content descriptor (24.3 proposal 3, #1131).
-export const FRAME_FIELDS = 'tick phase hazardX slots exitSlots';
-export const frameFields = projection(FRAME_FIELDS);
-/** The viewer's own fields apart from the pose, which an actor with a body carries there only (24.4). */
-export const OWN_STATE_FIELDS = 'hp maxHp shield keys weapon kills level status cooldown railCd cloak revealed boost stun heading lastSeq inputStalled inputMargin inventory selectedSlot reserves reload reloadsCompleted channel bleed burnt bleedDrained hitDamaged respawnAt discovered projector';
+export const frameFields = projection(['tick', 'phase', 'hazardX', 'slots', 'exitSlots']);
+const OWN_BUILT = ['playerIdx', 'heard'];
 /** Optional own fields the engine holds as `null` for none; a projection omits them instead (24.3 proposal 6). */
 const ABSENT_WHEN_NONE = ['reload', 'channel', 'respawnAt'] as const;
-export const OWN_FIELDS = `x y ${OWN_STATE_FIELDS}`;
-const ownFields = projection(OWN_FIELDS);
+const ownFields = projection(declared('Own', OWN_BUILT));
 // An actor with a body carries its pose there only (24.4): built without it rather than copied again (#1163).
-const ownFieldsWithoutPose = projection(OWN_STATE_FIELDS);
-// What one client may learn about another player it can currently see (visibility.ts `observed`, which adds
-// `playerIdx` and, for a player without a body, `x` and `y`). Everything omitted is either private (inventory,
-// ability timers, whether a slot is a bot) or unread by the renderer, so it never leaves the server for anyone
-// but the player it describes. Recordings keep the full state.
-export const OBSERVED = ['heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed'] as const;
-// Fields without a reader are added when something uses them (Corey, 17.4 #17): `droppedBy`, `pickupAfter`,
-// `nodeId`, `instanceId` and `lineageId` left in #1131 stage 3.
-export const ITEM_FIELDS = 'id x y kind weaponType ammo charge capacity count buildingId tier quality family tool';
-export const itemFields = projection(ITEM_FIELDS, WIRE_ID_FIELDS.item);
-export const GATE_FIELDS = 'gateIdx open locked';
-export const TRAP_FIELDS = 'id kind x y homeX homeY heading offset cooldown spent aiming firing warning';
-export const trapFields = projection(TRAP_FIELDS);
-export const PROJECTILE_FIELDS = 'id owner trap x y dx dy life damage tool';
-export const projectileFields = projection(PROJECTILE_FIELDS, WIRE_ID_FIELDS.projectile);
-// Blood's ID is the core's own per-match count (`blood.rs`): its own domain, keyed like the other counters (24.4).
-export const BLOOD_FIELDS = 'id x y fromX fromY thrown landed until radius';
-export const bloodFields = projection(BLOOD_FIELDS, WIRE_ID_FIELDS.blood);
-export const EFFECT_FIELDS = 'id x y kind radius life';
-export const effectFields = projection(EFFECT_FIELDS, WIRE_ID_FIELDS.effect);
-export const EVENT_FIELDS = 'id tick kind actor target source slotsRemaining text cell';
-const projectEvent = projection(EVENT_FIELDS, WIRE_ID_FIELDS.event);
+const ownFieldsWithoutPose = projection(declared('Own', [...OWN_BUILT, 'x', 'y']));
+/** What `observed` (visibility.ts) copies of another player. It adds `playerIdx` and, for one without a body, the pose. */
+export const OBSERVED = declared('Observed', ['playerIdx', 'x', 'y']);
+export const itemFields = projection(declared('Item'), WIRE_ID_FIELDS.item);
+export const trapFields = projection(declared('Trap'));
+export const projectileFields = projection(declared('Projectile'), WIRE_ID_FIELDS.projectile);
+export const bloodFields = projection(declared('Blood'), WIRE_ID_FIELDS.blood);
+export const effectFields = projection(declared('Effect'), WIRE_ID_FIELDS.effect);
+const projectEvent = projection(declared('Event'), WIRE_ID_FIELDS.event);
 export function eventFields(event: import('../types.ts').GameEvent, wire: WireIds = IDENTITY) {
   const result = projectEvent(event, wire);
   for (const key of ['actor', 'target', 'source'] as const) {
@@ -86,7 +63,7 @@ function physicsShapeFields(shape: BodyShape): BodyShape {
   if (shape.kind === 'box') return { kind: 'box', hx: shape.hx, hy: shape.hy };
   return { kind: 'convex', vertices: shape.vertices.map(({ x, y }) => ({ x, y })) };
 }
-const BODY_IDS = idList(WIRE_ID_FIELDS.body), BODY_OWNER_IDS = idList(WIRE_ID_FIELDS.bodyOwner);
+const BODY_IDS = idList(WIRE_ID_FIELDS.body), BODY_OWNER_IDS = idList(WIRE_ID_FIELDS.ownerItem);
 const TETHER_IDS = idList(WIRE_ID_FIELDS.tether), FLIGHT_IDS = idList(WIRE_ID_FIELDS.hookFlight);
 export function physicsBodyFields(body: PhysicsBodyView, full = true, wire: WireIds = IDENTITY): PhysicsBodyView {
   const cache = Object.isFrozen(body) ? wireCache<PhysicsBodyView, PhysicsBodyView>(wire, full ? 'physicsBodyFull' : 'physicsBodyObserved') : undefined;

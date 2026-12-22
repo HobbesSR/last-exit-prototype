@@ -14,13 +14,13 @@ import { createLayerDecoder } from '../shared/frame-layers.ts';
 import { generatedMap, reusedMap } from './helpers/room-harness.js';
 import { archiveText, readArchive, storedDigest } from './helpers/recordings.js';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
-import { ITEM_FIELDS, WIRE_ID_FIELDS } from '../shared/simulation/projection-contract.ts';
+import { WIRE_ID_FIELDS, WIRE_RECORDS } from '../shared/wire-schema.generated.ts';
 
 // A literal key, passed through the server's option rather than mocking its random source (#1164).
 const WIRE_KEY = [0x9e3779b9, 0x7f4a7c15, 0xf39cc060, 0x5ced8f5b], wire = wireIds(WIRE_KEY);
 /** A recorded record as a live view carries it: the declared counter IDs keyed (24, 26). */
 // An item as frames carry it: its declared fields only, since the recording keeps the engine's whole record.
-const ITEM_KEYS = new Set(ITEM_FIELDS.split(' '));
+const ITEM_KEYS = new Set(WIRE_RECORDS.Item.fields.map(f => f.name));
 const declaredItem = record => record && Object.fromEntries(Object.entries(record).filter(([key]) => ITEM_KEYS.has(key)));
 const outward = (kind, record) => {
   const copy = { ...record };

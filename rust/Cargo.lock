@@ -610,6 +610,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "last-exit-room"
+version = "0.0.0"
+dependencies = [
+ "last-exit-layout-derive",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

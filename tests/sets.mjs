@@ -34,7 +34,7 @@ export const SETS = {
     about: 'shapes, clipping, math and free-space meshes every system shares',
     fast: ['shape', 'shape-clipping', 'shape-construction', 'math', 'sight-core', 'collision-core', 'core-wasm-audit', 'layouts', 'free-space', 'map-cell-primitives', 'obstacle-types'],
     browser: ['sight-core'],
-    sources: ['shared/shape*.ts', 'shared/math.ts', 'shared/core.ts', 'shared/sight-core.ts', 'shared/sight.ts', 'tests/helpers/float-digest.js', 'tests/helpers/sight-cases.js', 'tools/build-core.mjs', 'tools/generate-layouts.mjs', 'shared/simulation/words.ts', 'shared/simulation/tick-layout.generated.ts', 'rust/core/**', 'rust/layout-derive/**',
+    sources: ['shared/shape*.ts', 'shared/math.ts', 'shared/core.ts', 'shared/sight-core.ts', 'shared/sight.ts', 'tests/helpers/float-digest.js', 'tests/helpers/sight-cases.js', 'tools/build-core.mjs', 'tools/generate-layouts.mjs', 'tools/generate-wire.mjs', 'shared/simulation/words.ts', 'shared/simulation/tick-layout.generated.ts', 'rust/core/**', 'rust/layout-derive/**', 'rust/room/**',
       // collision-core checks the core's queries against movement.ts, playable-area.ts and shape-queries.ts (#1233).
       'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/playable-area.ts', 'shared/gate-index.ts', 'shared/free-space.ts', 'shared/vector.ts', 'shared/numbers.ts', 'shared/buckets.ts', 'shared/index-heap.ts'],
   },
@@ -75,7 +75,7 @@ export const SETS = {
       'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery', 'loot-container-room'],
     slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
-    sources: ['server/**', 'rust/edge/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts',
+    sources: ['server/**', 'rust/edge/**', 'rust/room/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts',
       'shared/recording-format.ts', 'shared/keyed-list.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
   },
   macro: {
