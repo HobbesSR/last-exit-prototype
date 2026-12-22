@@ -2,18 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { CLOSE_REASON } from '../server/protocol.js';
-import { generatedMap } from './helpers/room-harness.js';
-import { host } from './helpers/room-hosts.js';
+import { host, packedArena } from './helpers/room-hosts.js';
 import { until } from './helpers/until.js';
 
 // The room lifecycle (room.js) run on both hosts of it: every room in this thread, and each on its own
-// worker thread (#1089), through the same scenarios. Maps are the pregenerated arena, never generated here.
+// worker thread (#1089), through the same scenarios. Maps are the pregenerated arena, never generated here, packed
+// with its tiles as the map worker sends one. Rooms given a bare map run in room-hosts-delivery.test.js.
 
 /** A map the test releases or fails when it says. */
 function heldMap() {
   let resolve, reject;
   const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
-  return { promise, release: () => resolve(generatedMap(9)), fail: error => reject(error) };
+  return { promise, release: () => resolve(packedArena()), fail: error => reject(error) };
 }
 
 const laterRoles = service => service.summaries()[0]?.players;
@@ -73,7 +73,7 @@ for (const threads of [false, true]) {
   test(`a resume takes over a seat and closes the old session (${label})`, async () => {
     const h = await host(threads);
     try {
-      const room = h.service.makeRoom(9, false, undefined, generatedMap(9));
+      const room = h.service.makeRoom(9, false, undefined, packedArena());
       await room.ready;
       const owner = h.join(room, { ownerKey: room.ownerKey });
       const other = h.join(room, { role: 'gladiator', name: 'Other' });
@@ -108,7 +108,7 @@ for (const threads of [false, true]) {
     const h = await host(threads);
     try {
       const held = heldMap(), pending = h.service.makeRoom(9, false, undefined, held.promise);
-      const liveRoom = h.service.makeRoom(9, false, undefined, generatedMap(9));
+      const liveRoom = h.service.makeRoom(9, false, undefined, packedArena());
       await liveRoom.ready;
       const owner = h.join(liveRoom, { ownerKey: liveRoom.ownerKey });
       await until(() => owner.has('welcome'), 'welcome');
@@ -128,7 +128,7 @@ for (const threads of [false, true]) {
 test('a room thread that dies unasked tells its players and leaves the directory (threads)', async () => {
   const h = await host(true);
   try {
-    const room = h.service.makeRoom(9, false, undefined, generatedMap(9));
+    const room = h.service.makeRoom(9, false, undefined, packedArena());
     await room.ready;
     const owner = h.join(room, { ownerKey: room.ownerKey });
     await until(() => owner.has('welcome'), 'welcome');
