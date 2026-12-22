@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { containerFootprint } from "../kernel/contract.ts";
 import type { BuiltRegion } from "../micro/types.ts";
-import { CONTAINER_COLOURS, INK, NAKED_LOOT, PARTS, PART_FILL, PORTAL_LINE, SITE_COLOURS, colour, elementPartOutlines, hex, rgb, type Part, type Rgb } from "./drawing.ts";
+import { FEATURES, CONTAINER_COLOURS, INK, NAKED_LOOT, PARTS, PART_FILL, PORTAL_LINE, SITE_COLOURS, colour, elementPartOutlines, hex, rgb, type Part, type Rgb } from "./drawing.ts";
 
 /**
  * Pictures for text agents (22.8 rule 5, #1673): a map's region results, or one region's, drawn as
@@ -105,7 +105,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   const portalWidth = Math.max(0.25, 3 * px), portals: Array<Array<{ x: number; y: number }>> = [];
   for (const result of results) for (const p of result.brief.portals)
     portals.push(p.axis === "h" ? rect(p.x, p.y - portalWidth / 2, p.length, portalWidth) : rect(p.x - portalWidth / 2, p.y, portalWidth, p.length));
-  key(add(rgb(PORTAL_LINE), portals), "portal", PORTAL_LINE);
+  key(add(rgb(PORTAL_LINE), portals), FEATURES.portal.label, PORTAL_LINE);
 
   // Loot sites as the Lab's Loot layer draws them: container footprints outlined, naked points as dots.
   for (const result of results) for (const site of result.loot) {
@@ -117,7 +117,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
       key(add(rgb(CONTAINER_COLOURS[site.kind]), [rect(cx - hx, cy - hy, 2 * hx, 2 * hy)]), site.kind, CONTAINER_COLOURS[site.kind]);
       if (site.kind === "starred-case") add(rgb(NAKED_LOOT), [circle(cx, cy, Math.max(0.12, 1.8 * px))]);
     } else {
-      key(add(rgb(NAKED_LOOT), [circle(cx, cy, Math.max(0.15, 2 * px))]), "loot, naked point", NAKED_LOOT);
+      key(add(rgb(NAKED_LOOT), [circle(cx, cy, Math.max(0.15, 2 * px))]), FEATURES.loot.label, NAKED_LOOT);
     }
   }
   // Core element sites on top, as dots outlined in ink.

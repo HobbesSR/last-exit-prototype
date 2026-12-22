@@ -1,5 +1,5 @@
 import { HTTP_ENDPOINT } from '/shared/protocol.ts';
-import { downloadUrl } from '/download.js';
+import { downloadUrl } from '/interface/download.js';
 import { $, time } from '/ui.js';
 
 // The archive dialog: the list of saved broadcasts, playing or downloading one, and the owner's
@@ -17,8 +17,8 @@ export function createArchiveController({ fetchJSON, watch, canFinish, finish, c
         const details = document.createElement('div'); const title = document.createElement('strong'); title.textContent = `Arena ${r.seed}${r.recording?.complete === false ? ' · PARTIAL' : ''}`;
         const sub = document.createElement('small'); sub.textContent = `${time(r.ticks)} / ${r.escaped} escaped / ${new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
         details.append(title, sub); const actions = document.createElement('div');
-        const play = document.createElement('button'); play.className = 'icon-button'; play.ariaLabel = `Play arena ${r.seed}`; play.innerHTML = icon('play'); play.onclick = () => watch(r.id);
-        const save = document.createElement('button'); save.className = 'icon-button'; save.ariaLabel = `Download arena ${r.seed}`; save.innerHTML = icon('download'); save.onclick = () => download(r.id);
+        const play = document.createElement('button'); play.className = 'ui-icon-button icon-button'; play.ariaLabel = `Play arena ${r.seed}`; play.innerHTML = icon('play'); play.onclick = () => watch(r.id);
+        const save = document.createElement('button'); save.className = 'ui-icon-button icon-button'; save.ariaLabel = `Download arena ${r.seed}`; save.innerHTML = icon('download'); save.onclick = () => download(r.id);
         actions.append(play, save); row.append(details, actions); $('replay-list').append(row);
       }
       icons();

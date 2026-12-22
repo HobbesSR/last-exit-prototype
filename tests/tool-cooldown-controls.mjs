@@ -19,7 +19,7 @@ export async function checkToolCooldownControls(browser, base) {
       const { createHUDController } = await import('/hud-controller.js');
       const { SHIPPED_PRESENTATION, toolCooldownProgress } = await import('/ui.js');
       const $ = id => document.getElementById(id), noop = () => {};
-      const hud = createHUDController({ selectSlot: noop, arrange: noop, skill: noop, interact: noop, drop: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, toggleFullscreen: noop });
+      const hud = createHUDController({ selectSlot: noop, skill: noop, interact: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, toggleFullscreen: noop });
       let me = state.players[0];
       const render = (extra = {}) => hud.render({
         state: {
@@ -37,7 +37,7 @@ export async function checkToolCooldownControls(browser, base) {
         ...(extra.presentation !== undefined ? { presentation: extra.presentation } : {}),
         ...(extra.hz !== undefined ? { hz: extra.hz } : {}),
       });
-      const slot = () => $('equipment-slots').children[4];
+      const slot = () => $('equipment-slots').querySelector('[data-slot="4"]');
       const snap = () => {
         const b = slot(), cd = b.querySelector('.tool-cooldown');
         return {
@@ -50,7 +50,7 @@ export async function checkToolCooldownControls(browser, base) {
           text: cd?.textContent ?? null,
           count: b.querySelector('.slot-count')?.textContent ?? null,
           ariaLabel: b.ariaLabel,
-          title: b.title,
+          title: b.dataset.tip,
           cdDisplay: cd ? getComputedStyle(cd).display : null,
           afterHeight: getComputedStyle(b, '::after').height,
         };

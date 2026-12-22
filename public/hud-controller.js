@@ -1,3 +1,4 @@
+import { bindTooltips } from './interface/tooltip.js';
 import { formatEvent } from '/shared/events.ts';
 import { playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
@@ -125,6 +126,12 @@ export function createHUDController(actions) {
   for (const node of document.querySelectorAll('[data-hud-icon]')) node.outerHTML = hudIcon(node.dataset.hudIcon);
   const listeners = new AbortController(), buttons = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
+  // The same controls serve the full lobby header and the in-match menu. The native
+  // popover handles Escape, light dismissal and returning focus to its invoker.
+  const menu = $('arena-menu');
+  listen(menu, 'click', event => {
+    if (event.target.closest('button, a') && menu.matches(':popover-open')) menu.hidePopover();
+  });
   let drag, dragEnabled = false, lastVital = null, lastReload = null, lastToolCooldown = null;
   const clearReloadVisuals = () => {
     const reloadBtn = $('reload-item');
@@ -204,14 +211,8 @@ export function createHUDController(actions) {
   }
   listen(window, 'blur', cancelDrag);
   listen(document, 'visibilitychange', () => { if (document.hidden) cancelDrag(); });
-  let suppressNextClick = false;
-  document.addEventListener('click', e => {
-    if (suppressNextClick) {
-      suppressNextClick = false;
-      e.preventDefault(); e.stopImmediatePropagation();
-    }
-  }, { capture: true, signal: listeners.signal });
-  for (const [id, action] of [['skill', 'skill'], ['interact', 'interact'], ['drop-item', 'drop'], ['arrange-item', 'arrange'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
+  bindTooltips(listeners.signal);
+  for (const [id, action] of [['skill', 'skill'], ['interact', 'interact'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
     listen($(id), 'click', () => actions[action]?.());
   }
   // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player. Each shows its
@@ -225,52 +226,7 @@ export function createHUDController(actions) {
     listen(chip, 'click', () => actions.dropAmmo?.(family));
     $('ammo-reserves').append(chip); reserveChips.set(family, chip);
   }
-  const showTooltip = (target) => {
-    const tip = $('tooltip'); setText(tip, target.dataset.tip); setHidden(tip, false);
-    const box = target.getBoundingClientRect(); tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, box.left + box.width / 2 - tip.offsetWidth / 2))}px`;
-    tip.style.top = `${box.top > tip.offsetHeight + 14 ? box.top - tip.offsetHeight - 9 : box.bottom + 9}px`;
-  };
-  listen(document, 'pointerover', e => {
-    const target = e.target.closest('[data-tip]'); if (!target || e.pointerType === 'touch') return;
-    showTooltip(target);
-  });
-  listen(document, 'pointerout', e => { if (e.target.closest('[data-tip]') && e.pointerType !== 'touch') setHidden($('tooltip'), true); });
-
-  let touchTipTimeout, activeTouchTip, touchStartX, touchStartY;
-  listen(document, 'pointerdown', e => {
-    if (e.pointerType !== 'touch') return;
-    const target = e.target.closest('[data-tip]');
-    if (!target) return;
-    touchStartX = e.clientX; touchStartY = e.clientY;
-    touchTipTimeout = setTimeout(() => {
-      activeTouchTip = target;
-      showTooltip(target);
-      if (navigator.vibrate) navigator.vibrate(50);
-    }, 500);
-  });
-  const cancelTouchTip = () => {
-    clearTimeout(touchTipTimeout);
-    if (activeTouchTip) { setHidden($('tooltip'), true); activeTouchTip = null; }
-  };
-  listen(document, 'pointerup', e => {
-    if (activeTouchTip && e.pointerType === 'touch') {
-      suppressNextClick = true;
-      setTimeout(() => { suppressNextClick = false; }, 0);
-    }
-    cancelTouchTip();
-  });
-  listen(document, 'pointercancel', cancelTouchTip);
-  listen(document, 'pointermove', e => {
-    if (e.pointerType !== 'touch') return;
-    if (Math.hypot(e.clientX - touchStartX, e.clientY - touchStartY) > 8) {
-      clearTimeout(touchTipTimeout);
-      cancelTouchTip();
-    }
-  });
-  listen(document, 'contextmenu', e => {
-    if (e.target.closest('[data-tip]')) e.preventDefault();
-  });
-  /** The interact button's last full render (label, tip, whether a case hint may take it) and the arena's case hint. */
+  /** The last frame's interaction, combined with the arena's latest sight-dependent hints. */
   let interact = null, caseHint = false, pickupHint = null, trunkHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
   function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
@@ -280,14 +236,29 @@ export function createHUDController(actions) {
     dragEnabled = false;
     // The waiting area before a match (#236) has no clock, objective, loadout or outcome to show.
     const waiting = state.phase === 'waiting';
+    const isPlay = view === 'play';
+    const isOutcome = view === 'outcome';
+    const inMatch = !waiting && (isPlay || (isOutcome && me?.status === 'transit'));
+    menu.toggleAttribute('popover', inMatch);
+    setHidden($('arena-menu-toggle'), !inMatch);
+    setHidden($('minimap-panel'), waiting || !me || !(isPlay || isOutcome));
+    setHidden($('touch-controls'), !isPlay);
+    setHidden($('move-hint'), !isPlay || moveFrom === null);
+    setHidden($('event-feed'), waiting);
+    if (!isPlay) setHidden($('interaction-hint'), true);
     $('arena').classList.toggle('waiting', waiting);
     // A channel belongs to a live match's own player: a waiting frame or a view without one never shows its bar.
-    if (waiting) { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastReload = null; lastToolCooldown = null; setHidden($('channel-bar'), true); return; }
-    if (!me) { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); setHidden($('channel-bar'), true); setHidden($('ammo-panel'), true); setHidden($('arrange-item'), true); setHidden($('objective'), true); setHidden($('equipment-slots'), true); setHidden($('drop-item'), true); }
+    if (waiting || !me) {
+      interact = null;
+      cancelDrag(); clearReloadVisuals(); clearCooldownVisuals();
+      lastReload = null; lastToolCooldown = null;
+      $('health-bar')?.parentElement?.classList.remove('low-hp');
+      for (const id of ['channel-bar', 'ammo-panel', 'objective', 'interaction-hint', 'equipment-slots', 'hazard-warning']) setHidden($(id), true);
+      if (waiting) return;
+    }
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
-    setText($('seed-label'), arenaMap.seed);
     setText($('remaining'), `${state.contestantsActive ?? state.players.filter(p => p.role === 'contestant' && p.status === 'active').length} CONTESTANTS`);
     
     const feedTexts = state.events.slice(-3).map(e => formatEvent(e));
@@ -297,24 +268,19 @@ export function createHUDController(actions) {
       $('event-feed').dataset.feed = feedStr;
     }
     
-    const isPlay = view === 'play';
-    const isOutcome = view === 'outcome';
-
     if (me) {
       const gladiator = me.role === 'gladiator';
       dragEnabled = !gladiator && isPlay && !modalOpen();
       if (!dragEnabled) cancelDrag();
       const cell = carriedCell(me);
-      setHidden($('drop-item'), gladiator || !isPlay);
-      setHidden($('arrange-item'), $('drop-item').hidden);
-      setText($('arrange-item'), moveFrom === null ? 'Move / merge · M' : 'Choose destination · M cancels');
       // Only L2 matches carry reserves; non-L2 content and schema 10–12 recordings show no reload controls.
       const reloadState = !gladiator && isPlay ? reloadProgress(me, state.tick, presentation, lastReload) : null;
       const reloadPct = reloadState ? `${(reloadState.progress * 100).toFixed(1)}%` : null;
       setHidden($('ammo-panel'), gladiator || !isPlay || !me.reserves);
+      setHidden($('reload-item'), $('ammo-panel').hidden);
       if (me.reserves) {
         const reloadBtn = $('reload-item');
-        setText(reloadBtn, reloadState ? 'Reloading…' : 'Reload · R');
+        setText(reloadBtn.lastElementChild, reloadState ? 'LOADING' : 'RELOAD');
         reloadBtn.classList.toggle('reloading', !!reloadState);
         if (reloadPct) reloadBtn.style.setProperty('--reload-progress', reloadPct);
         else reloadBtn.style.removeProperty('--reload-progress');
@@ -323,12 +289,9 @@ export function createHUDController(actions) {
           setText(chip.lastElementChild, String(count));
           chip.disabled = count <= 0;
           const label = count > 0 ? `${chip.dataset.label}: ${count} in reserve. Drop them` : `${chip.dataset.label}: none in reserve`;
-          if (chip.ariaLabel !== label) { chip.ariaLabel = label; chip.title = label; }
+          if (chip.ariaLabel !== label) { chip.ariaLabel = label; chip.dataset.tip = label; }
         }
       }
-      
-      const arr = $('arrange-item');
-      if (arr.getAttribute('aria-pressed') !== String(moveFrom !== null)) arr.setAttribute('aria-pressed', String(moveFrom !== null));
       
       setHidden($('equipment-slots'), gladiator || !isPlay);
       const tool = me.inventory?.[TOOL_SLOT];
@@ -338,14 +301,20 @@ export function createHUDController(actions) {
       const passiveTool = toolHud?.passive ?? false;
       const passiveProjector = hasTool && tool.tool === 'shield-projector';
       const slotCount = me.inventory?.length ?? SLOT_COUNT;
+      // Keep visual and tab order together. The data-slot indices and buttons array
+      // always follow the simulation, including older six-ordinary-slot content.
+      const slots = $('equipment-slots');
+      const dedicatedTool = slotCount === TOOL_LAYOUT_SLOT_COUNT;
+      if (dedicatedTool && slots.firstElementChild !== buttons[TOOL_SLOT]) slots.prepend(buttons[TOOL_SLOT]);
+      if (!dedicatedTool && slots.firstElementChild !== buttons[0]) slots.replaceChildren(...buttons);
       const toolCooldownState = !gladiator && isPlay ? toolCooldownProgress(me, state.tick, presentation, lastToolCooldown) : null;
       const toolCooling = !!toolCooldownState?.cooling;
       const toolReady = !!toolCooldownState && !toolCooldownState.cooling;
       const cooldownPct = toolCooling ? `${(toolCooldownState.progress * 100).toFixed(1)}%` : null;
       let toolName = 'Tool';
-      for (const button of $('equipment-slots').children) {
+      for (const button of buttons) {
         const index = Number(button.dataset.slot), item = me.inventory?.[index];
-        const toolSlot = slotCount === TOOL_LAYOUT_SLOT_COUNT && index === TOOL_SLOT;
+        const toolSlot = dedicatedTool && index === TOOL_SLOT;
         setHidden(button, index >= slotCount);
         button.classList.toggle('tool-slot', toolSlot);
         const display = slotPresentation(item, presentation);
@@ -403,12 +372,12 @@ export function createHUDController(actions) {
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
         const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '') + cooldownText;
-        if (button.title !== title) button.title = title;
+        if (button.dataset.tip !== title) button.dataset.tip = title;
         
         const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);
       }
-      const activeToolKind = slotCount === TOOL_LAYOUT_SLOT_COUNT && hasTool ? tool.tool : null;
+      const activeToolKind = dedicatedTool && hasTool ? tool.tool : null;
       const sameCooldownSpan = lastToolCooldown?.playerId === me.id
         && activeToolKind !== null
         && lastToolCooldown.tool === activeToolKind
@@ -464,8 +433,8 @@ export function createHUDController(actions) {
       const charges = (me.inventory ?? []).reduce((sum, item) => sum + (item?.kind === 'cell' ? item.charge : 0), 0);
       const channelVerb = channel?.kit ? 'HEALING' : channel?.exit === undefined ? 'CHARGING' : 'ESCAPING';
       setText($('objective'), channel ? `${channelVerb} ${percent}% · hold still`
-        : !cell ? 'EXPLORE FOR A POWER CELL · requires one inventory slot'
-        : charges <= 0 ? 'BATTERY EMPTY · find a charging station · E to charge'
+        : !cell ? 'Find a power cell · 1 slot'
+        : charges <= 0 ? 'BATTERY EMPTY · E at a charger'
         : `BATTERY ${charges} CHARGE${charges === 1 ? '' : 'S'} · reach an exit · E to escape`);
       const bar = $('channel-bar');
       setHidden(bar, !channel || gladiator || !isPlay);
@@ -507,8 +476,7 @@ export function createHUDController(actions) {
       
       setText($('health-value'), `${me.hp} HP`);
       setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);
-      setText($('keys'), me.keys); 
-      setText($('weapon'), gladiator ? me.level : me.weapon);
+      setText($('keys'), me.keys);
       
       const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
       const skillTip = skillName + (toolHud?.tipSuffix ?? ' (Q)');
@@ -521,22 +489,30 @@ export function createHUDController(actions) {
       const projectorFill = projector?.capacity > 0 ? Math.max(0, Math.min(100, 100 * projector.shield / projector.capacity)) : 0;
       $('projector-bar').style.width = `${projectorFill}%`;
       $('skill').classList.toggle('passive', passiveTool);
-      setText($('skill-cd'), toolHud?.status ?? (state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY'));
+      const skillStatus = toolHud?.status ?? (state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
+      setText($('skill-cd'), skillStatus);
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
       
       // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.
       const skillDisabled = (toolHud?.disabled ?? (me.cooldown > 0 && !state.hookActive)) || me.status !== 'active';
       if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
       
-      setText($('interact-label'), gladiator ? (me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL') : 'USE');
+      const rail = me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL';
+      // The slot itself shows normal tool cooldowns. Keep kit, rail, charge and
+      // hook feedback available on keyboards without a second set of buttons.
+      const abilityStatus = $('ability-status');
+      setHidden(abilityStatus, !isPlay || !(gladiator || state.hookActive || tool?.tool === 'stun-pulse'));
+      if (!abilityStatus.hidden) {
+        const transitStatus = gladiator && me.railCd ? ` · Rail ${rail}` : '';
+        setText(abilityStatus, `Q · ${skillName} · ${skillStatus}${transitStatus}`);
+      }
       // A proximity hint in map order, deliberately not the simulation's nearest-gate choice (22.7).
       // The client has no match content yet (#1566), so the hint's reach is the shipped default content's.
       const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map', reach: defaultReach('gate', me.role) });
-      if (nearbyDoor) setText($('interact-label'), nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN');
-      
+      const label = nearbyDoor ? (nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN') : gladiator ? rail : 'USE';
       const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';
       // The arena ranks visible containers and pickups against eligible doors (#1978).
-      interact = { label: $('interact-label').textContent, tip: interactTip, caseEligible: !gladiator };
+      interact = { label, tip: interactTip, caseEligible: !gladiator, door: !!nearbyDoor, showHint: isPlay && !channel };
       showInteract();
       
       setHidden($('sneak'), gladiator);
@@ -689,20 +665,30 @@ export function createHUDController(actions) {
       mark(exit, mapArt.exit, { spent });
     });
   }
-  /** The interact button: the last render's label and tip, or the case hint when the arena reports one and nothing outranks it. */
+  /** The touch control and keyboard prompt name the same nearby action. */
   function showInteract() {
     if (!interact) return;
-    const onCase = caseHint && interact.caseEligible;
-    // `pickupHint` reads like 'TAKE tool': the label is the verb, the tip names the item.
-    const [verb, noun] = (!onCase && interact.caseEligible && pickupHint || '').split(' ');
-    if (trunkHint && interact.caseEligible && !onCase && !verb) {
-      setText($('interact-label'), 'TRUNK');
-      $('interact').dataset.tip = 'Open trunk (E)';
-      return;
+    let { label, tip } = interact;
+    const loot = interact.caseEligible && (caseHint || pickupHint || trunkHint);
+    if (loot) {
+      if (caseHint) {
+        label = 'OPEN';
+        tip = 'Open case (E)';
+      } else if (pickupHint) {
+        // A hint like 'TAKE tool' gives the touch label and the keyboard prompt.
+        const [verb, noun] = pickupHint.split(' ');
+        label = verb;
+        tip = `${verb === 'TAKE' ? 'Take' : 'Swap'} ${noun} (E)`;
+      } else {
+        label = 'TRUNK';
+        tip = 'Open trunk (E)';
+      }
     }
-    setText($('interact-label'), onCase ? 'OPEN' : verb || interact.label);
-    const tip = onCase ? 'Open case (E)' : verb ? `${verb === 'TAKE' ? 'Take' : 'Swap'} ${noun} (E)` : interact.tip;
+    setText($('interact-label'), label);
     if ($('interact').dataset.tip !== tip) $('interact').dataset.tip = tip;
+    const hint = $('interaction-hint');
+    setHidden(hint, !interact.showHint || !(loot || interact.door));
+    if (!hint.hidden) setText(hint, tip);
   }
   return {
     drawMinimap,
@@ -719,6 +705,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); }
   };
 }

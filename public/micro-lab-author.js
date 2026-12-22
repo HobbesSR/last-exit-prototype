@@ -1,3 +1,5 @@
+import { CONTAINER_COLOURS, NAKED_LOOT, FEATURES } from '/map/tools/drawing.ts';
+import { chrome } from '/interface/chrome.js';
 import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
 import {
@@ -56,17 +58,15 @@ export function drawWorldShape(ctx, shape, project) {
   ctx.closePath();
 }
 
-export const lootColor = kind => ({
-  'gun-case': '#f0b668', 'starred-case': '#e4a5ed', 'ammo-canister': '#86d5ba',
-})[kind] ?? '#f2ca55';
+export const lootColor = kind => CONTAINER_COLOURS[kind] ?? NAKED_LOOT;
 
 export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, refused = false } = {}) {
   ctx.save();
   ctx.globalAlpha = alpha;
   drawWorldShape(ctx, lootFootprint(site), project);
   const color = lootColor(site.kind);
-  ctx.fillStyle = (refused ? '#ff6b6b' : color) + '55';
-  ctx.strokeStyle = refused ? '#ff6b6b' : selected ? '#fff3bb' : color;
+  ctx.fillStyle = (refused ? REFUSED_COLOR : color) + '55';
+  ctx.strokeStyle = refused ? REFUSED_COLOR : selected ? chrome('accent-hover') : color;
   ctx.lineWidth = selected ? 2.5 : 1.5;
   ctx.fill();
   ctx.stroke();
@@ -80,9 +80,9 @@ export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, 
   ctx.stroke();
   const label = site.table ?? (site.tier != null ? `tier ${site.tier}` : '');
   if (label) {
-    ctx.font = '11px sans-serif';
+    ctx.font = `11px ${chrome('font')}`;
     ctx.textAlign = 'left';
-    ctx.fillStyle = selected ? '#fff3bb' : color;
+    ctx.fillStyle = selected ? chrome('accent-hover') : color;
     ctx.fillText(label, anchor.x + 7, anchor.y - 7);
   }
   ctx.restore();
@@ -97,12 +97,12 @@ const NAME_LISTS = {
 };
 
 /** Refused placements and objects that break a placement rule (#1734). */
-const REFUSED_COLOR = '#ff6b6b';
+const REFUSED_COLOR = FEATURES.refusal.color;
 
 /** A short wrapped note on a dark plate, placed beside the pointer and kept on the canvas. */
 function drawCursorNote(ctx, at, text) {
   ctx.save();
-  ctx.font = '12px sans-serif';
+  ctx.font = `12px ${chrome('font')}`;
   // The canvas is drawn in CSS pixels under the device-pixel scale.
   const { a: sx, d: sy } = ctx.getTransform(), viewWidth = ctx.canvas.width / sx, viewHeight = ctx.canvas.height / sy;
   const lines = [];
@@ -113,11 +113,11 @@ function drawCursorNote(ctx, at, text) {
   }
   const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + 12, height = lines.length * 15 + 8;
   const x = Math.max(4, Math.min(at.x + 14, viewWidth - width - 4)), y = Math.max(4, Math.min(at.y + 14, viewHeight - height - 4));
-  ctx.fillStyle = '#1b0d0ee6';
+  ctx.fillStyle = chrome('backdrop');
   ctx.strokeStyle = REFUSED_COLOR;
   ctx.fillRect(x, y, width, height);
   ctx.strokeRect(x, y, width, height);
-  ctx.fillStyle = '#ffd9d9';
+  ctx.fillStyle = chrome('text');
   ctx.textBaseline = 'top';
   lines.forEach((line, i) => ctx.fillText(line, x + 6, y + 5 + i * 15));
   ctx.restore();
@@ -153,8 +153,8 @@ function setFieldValue(input, value) {
   if (!kind) return;
   const unknown = value !== undefined && value !== '' && !isAppearanceName(kind, value);
   input.classList.toggle('unknown-name', unknown);
-  if (unknown) input.title = `Unknown ${kind} name; the renderer draws it plain.`;
-  else input.removeAttribute('title');
+  if (unknown) input.dataset.tip = `Unknown ${kind} name; the renderer draws it plain.`;
+  else delete input.dataset.tip;
 }
 
 /**
@@ -196,7 +196,7 @@ function renderParamFields(container, placeable, params, onChange) {
   container.replaceChildren();
   for (const spec of placeable.params) {
     const label = document.createElement('label');
-    label.title = spec.summary;
+    label.dataset.tip = spec.summary;
     if (spec.kind === 'boolean') {
       label.className = 'check';
       const input = document.createElement('input');
@@ -586,7 +586,7 @@ export function createAuthorController(host) {
     preview(id, width, height) {
       const params = PLACEABLES[id].examples[0];
       const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
-      return thumbnail(shapes, '#b8ec76', Infinity, width, height);
+      return thumbnail(shapes, chrome('accent'), Infinity, width, height);
     },
     select(id) {
       toolPlaceableId = id;
@@ -777,7 +777,7 @@ export function createAuthorController(host) {
       if (selectedIds.includes(entry.id)) btn.setAttribute('aria-current', 'true');
       const title = document.createElement('span');
       title.textContent = entry.title;
-      btn.append(thumbnail(selectionShapes(entry), entry.kind === 'loot' ? lootColor(entry.item.kind) : '#8cd4a5'), title);
+      btn.append(thumbnail(selectionShapes(entry), entry.kind === 'loot' ? lootColor(entry.item.kind) : chrome('success')), title);
       // A generated template brought in whole is not a way to place a concept: it says so (20.8, #1800).
       if (entry.kind === 'generated') {
         const tag = document.createElement('small');
@@ -790,7 +790,7 @@ export function createAuthorController(host) {
         id.textContent = entry.id;
         btn.append(id);
       }
-      if (entry.item.note) btn.title = entry.item.note;
+      if (entry.item.note) btn.dataset.tip = entry.item.note;
       btn.addEventListener('click', event => { setInspectorTab('tool'); setTool('select'); select(entry.id, event.shiftKey); canvas.focus(); });
       btn.addEventListener('contextmenu', event => {
         event.preventDefault();
@@ -817,7 +817,15 @@ export function createAuthorController(host) {
   function rowButton(text, label, onClick) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = text;
+    if (text === '\u00d7' && globalThis.lucide?.icons?.X) {
+      const icon = globalThis.lucide.createElement(globalThis.lucide.icons.X);
+      icon.setAttribute('aria-hidden', 'true');
+      button.classList.add('ui-icon-button');
+      button.append(icon);
+      button.dataset.tip = label;
+    } else {
+      button.textContent = text;
+    }
     button.setAttribute('aria-label', label);
     button.addEventListener('click', onClick);
     return button;
@@ -940,7 +948,7 @@ export function createAuthorController(host) {
     placementFlags = placementIssues(shownObjects, placementContext());
     warnings = [...compiled.warnings, ...[...placementFlags.values()].flat().map(issue => `Placement: ${issue.text}`)];
     const { type, seed, cells, portals } = reference.brief;
-    $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
+    $('author-brief-summary').textContent = `Seed ${seed} \u00b7 ${cells.length} cells`;
     const generalSummary = $('author-general-summary');
     if (generalSummary) {
       const items = [
@@ -1599,6 +1607,23 @@ export function createAuthorController(host) {
     enterWalkMode() { closeMenu(); runEditor.exit(false); },
     isPointerEditing: () => !!dragAction || boundaryPointer !== null || runEditor.isDragging(),
     enter,
+    clear() {
+      closeMenu();
+      runEditor.exit(false);
+      reference = savedReference = null;
+      selectedIds = [];
+      draftPolygon = [];
+      draftRun = [];
+      dragAction = null;
+      boundaryPointer = null;
+      boundary.setTool(null);
+      undo.length = redo.length = 0;
+      $('author-objects-panel').hidden = true;
+      $('author-panel').hidden = true;
+      $('author-empty-canvas').hidden = false;
+      syncHistory();
+      syncToolUI();
+    },
     getBodyProfile: () => reference?.bodyProfile ?? reference?.brief.bodyProfile ?? 'live',
     getWarnings: () => warnings,
     isDirty: () => !!reference && (JSON.stringify(reference) !== savedReference || draftPolygon.length > 0 || draftRun.length > 0 || boundary.isDrafting()),
@@ -1929,7 +1954,7 @@ export function createAuthorController(host) {
       // While dragged, runs follow the pointer as raw paths; the compiled stand-ins return on drop.
       if (dragAction && !dragAction.marquee) {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         for (const run of fill().runs ?? []) {
           if (!selectedIds.includes(run.id)) continue;
@@ -1953,7 +1978,7 @@ export function createAuthorController(host) {
           i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
         });
         ctx.closePath();
-        ctx.strokeStyle = isSel ? '#f2ca55' : '#8cd4a5';
+        ctx.strokeStyle = isSel ? chrome('warning') : chrome('success');
         ctx.lineWidth = isSel ? 2.5 : 1.5;
         if (!isSel) ctx.setLineDash([5, 4]);
         ctx.stroke();
@@ -1961,9 +1986,9 @@ export function createAuthorController(host) {
         if (isSel && selectedIds.length === 1) {
           for (const pt of poly.points) {
             const p = host.project(pt);
-            ctx.fillStyle = '#f2ca55';
+            ctx.fillStyle = chrome('warning');
             ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
-            ctx.strokeStyle = '#0b1515';
+            ctx.strokeStyle = chrome('bg');
             ctx.lineWidth = 1;
             ctx.strokeRect(p.x - 4, p.y - 4, 8, 8);
           }
@@ -1978,7 +2003,7 @@ export function createAuthorController(host) {
         ctx.strokeStyle = REFUSED_COLOR;
         ctx.fillStyle = REFUSED_COLOR;
         ctx.lineWidth = 2;
-        ctx.font = 'bold 11px sans-serif';
+        ctx.font = `bold 11px ${chrome('font')}`;
         ctx.textAlign = 'left';
         for (const [id, issues] of placementFlags) {
           const shapes = byId.get(id)?.outline;
@@ -2007,7 +2032,7 @@ export function createAuthorController(host) {
           shapes.forEach((shape, idx) => {
             ctx.save();
             drawWorldShape(ctx, shape, host.project);
-            ctx.strokeStyle = idx === 0 ? '#f2ca55' : '#72d8d2';
+            ctx.strokeStyle = idx === 0 ? chrome('warning') : chrome('info');
             ctx.lineWidth = idx === 0 ? 2 : 1.5;
             if (idx > 0) ctx.setLineDash([4, 4]);
             ctx.stroke();
@@ -2015,7 +2040,7 @@ export function createAuthorController(host) {
           });
         } else {
           const tl = host.project({ x: box.x, y: box.y }), br = host.project({ x: box.x + box.w, y: box.y + box.h });
-          ctx.strokeStyle = '#f2ca55';
+          ctx.strokeStyle = chrome('warning');
           ctx.lineWidth = 2;
           ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
@@ -2023,11 +2048,11 @@ export function createAuthorController(host) {
 
       if (sel?.position && sel.kind !== 'loot') {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         if (sel.kind === 'generated') {
           for (const shape of generatedShapes(sel.item.element)) {
-            if (dragAction) ctx.fillStyle = '#f2ca5573';
+            if (dragAction) ctx.fillStyle = `color-mix(in srgb, ${chrome('warning')} 45%, transparent)`;
             drawWorldShape(ctx, shape, host.project);
             if (dragAction) ctx.fill();
             ctx.stroke();
@@ -2041,7 +2066,7 @@ export function createAuthorController(host) {
 
       if (selectedIds.length > 1) {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         for (const entry of selectedEntries()) {
           if (entry.kind === 'polygon' || entry.kind === 'loot') continue;
@@ -2056,8 +2081,8 @@ export function createAuthorController(host) {
       if (dragAction?.marquee) {
         const a = host.project(dragAction.startWorld), b = host.project(dragAction.endWorld);
         ctx.save();
-        ctx.fillStyle = '#72d8d22b';
-        ctx.strokeStyle = '#72d8d2';
+        ctx.fillStyle = `color-mix(in srgb, ${chrome('info')} 17%, transparent)`;
+        ctx.strokeStyle = chrome('info');
         ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
         ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
         ctx.restore();
@@ -2075,18 +2100,18 @@ export function createAuthorController(host) {
               for (const part of el.template.parts) {
                 if (part.part === 'obstacle') {
                   drawWorldShape(ctx, transform(part.shape, cell.x * cellSize + el.x, cell.y * cellSize + el.y), host.project);
-                  ctx.fillStyle = blocked ? REFUSED_COLOR : '#b8ec76';
+                  ctx.fillStyle = blocked ? REFUSED_COLOR : chrome('accent');
                   ctx.fill();
                 } else if (part.part === 'prop') {
                   drawWorldShape(ctx, circle(cell.x * cellSize + el.x + part.x, cell.y * cellSize + el.y + part.y, EXPLOSIVE_BARREL_BODY.radius), host.project);
-                  ctx.fillStyle = blocked ? REFUSED_COLOR : '#e86a42';
+                  ctx.fillStyle = blocked ? REFUSED_COLOR : chrome('warning');
                   ctx.fill();
                 }
               }
             }
             demandShapes(placed.demand, cell.x, cell.y, cellSize).forEach((shape, idx) => {
               drawWorldShape(ctx, shape, host.project);
-              ctx.strokeStyle = blocked ? REFUSED_COLOR : idx === 0 ? '#b8ec76' : '#72d8d2';
+              ctx.strokeStyle = blocked ? REFUSED_COLOR : idx === 0 ? chrome('accent') : chrome('info');
               ctx.lineWidth = 1.5;
               if (idx > 0) ctx.setLineDash([4, 4]);
               ctx.stroke();
@@ -2101,8 +2126,8 @@ export function createAuthorController(host) {
         const path = draftRun.map(p => ({ x: p.x * cellSize, y: p.y * cellSize }));
         const next = hoverWorld ? runVertex(hoverWorld, draftRun[draftRun.length - 1]) : null;
         ctx.save();
-        ctx.strokeStyle = '#b8ec76';
-        ctx.fillStyle = '#b8ec76';
+        ctx.strokeStyle = chrome('accent');
+        ctx.fillStyle = chrome('accent');
         ctx.lineWidth = 2;
         if (path.length) {
           ctx.beginPath();
@@ -2145,12 +2170,12 @@ export function createAuthorController(host) {
           const hp = host.project(snapped);
           ctx.lineTo(hp.x, hp.y);
         }
-        ctx.strokeStyle = '#b8ec76';
+        ctx.strokeStyle = chrome('accent');
         ctx.lineWidth = 2;
         ctx.stroke();
         draftPolygon.forEach((pt, i) => {
           const p = host.project(pt);
-          ctx.fillStyle = i === 0 && draftPolygon.length >= 3 ? '#f2ca55' : '#b8ec76';
+          ctx.fillStyle = i === 0 && draftPolygon.length >= 3 ? chrome('warning') : chrome('accent');
           ctx.beginPath();
           ctx.arc(p.x, p.y, i === 0 ? 5 : 3.5, 0, Math.PI * 2);
           ctx.fill();

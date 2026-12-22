@@ -1,3 +1,4 @@
+import { chrome } from './interface/chrome.js';
 import { PIECE_NAMES, isAppearanceName } from '../shared/appearance-names.ts';
 import { runLength, straightLegs } from '../map/micro/authored-run.ts';
 
@@ -340,7 +341,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
       const open = cell => shown.some(gap => cell >= gap.at && cell < gap.at + gap.span);
       ctx.save();
       // Dim the rest so the run reads as the thing being edited.
-      ctx.fillStyle = 'rgba(6, 14, 14, 0.5)';
+      ctx.fillStyle = chrome('backdrop');
       ctx.fillRect(0, 0, ctx.canvas.width / sx, ctx.canvas.height / sy);
       ctx.lineCap = 'butt';
       let posts = 0;
@@ -352,11 +353,11 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         ctx.lineTo(q.x, q.y);
         if (open(cell)) {
           ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = hovered ? '#fff3bb' : '#f2ca55';
+          ctx.strokeStyle = hovered ? chrome('accent-hover') : chrome('warning');
           ctx.lineWidth = 2;
         } else {
           ctx.setLineDash([]);
-          ctx.strokeStyle = hovered ? '#ffffff' : '#c9d8cf';
+          ctx.strokeStyle = hovered ? chrome('text') : chrome('text-muted');
           ctx.lineWidth = width;
         }
         ctx.stroke();
@@ -368,23 +369,23 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         const p = screenAt(legs, d);
         ctx.beginPath();
         ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-        ctx.fillStyle = '#0b1515';
+        ctx.fillStyle = chrome('bg');
         ctx.fill();
-        ctx.strokeStyle = '#c9d8cf';
+        ctx.strokeStyle = chrome('text-muted');
         ctx.lineWidth = 1.5;
         ctx.stroke();
         posts++;
       }
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = `bold 11px ${chrome('font')}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const label = (name, from, to) => {
         const mid = screenAt(legs, (from + to) / 2);
         const text = isAppearanceName('piece', name) ? name : `${name} ?`;
         const w = ctx.measureText(text).width + 8;
-        ctx.fillStyle = '#0b1515e6';
+        ctx.fillStyle = chrome('backdrop');
         ctx.fillRect(mid.x - w / 2, mid.y - width / 2 - 17, w, 14);
-        ctx.fillStyle = isAppearanceName('piece', name) ? '#fff3bb' : '#ff5fd2';
+        ctx.fillStyle = isAppearanceName('piece', name) ? chrome('accent-hover') : chrome('danger');
         ctx.fillText(text, mid.x, mid.y - width / 2 - 10);
       };
       // Gap ends are handles; a gap dragged shut is marked for removal.
@@ -393,8 +394,8 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         for (const [end, d] of [['start', gap.at], ['end', gap.at + gap.span]]) {
           const p = screenAt(legs, d);
           const hot = [press?.handle, ...(press ? [] : hover?.handles ?? [])].some(handle => handle?.end === end && handle.index === i);
-          ctx.fillStyle = gap.span < 1 ? '#ff6b6b' : hot ? '#ffffff' : '#f2ca55';
-          ctx.strokeStyle = '#0b1515';
+          ctx.fillStyle = gap.span < 1 ? chrome('danger') : hot ? chrome('text') : chrome('warning');
+          ctx.strokeStyle = chrome('bg');
           ctx.lineWidth = 1;
           ctx.fillRect(p.x - 5, p.y - 5, 10, 10);
           ctx.strokeRect(p.x - 5, p.y - 5, 10, 10);
@@ -403,7 +404,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         if (name && gap.span > 0) label(name, gap.at, gap.at + gap.span);
         if (dragged && gap.span < 1) {
           const p = screenAt(legs, gap.at);
-          ctx.fillStyle = '#ff6b6b';
+          ctx.fillStyle = chrome('danger');
           ctx.fillText('remove', p.x, p.y + width / 2 + 12);
         }
       });

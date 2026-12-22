@@ -14,6 +14,22 @@ try {
     .catch(async error => { throw new Error(`${error.message}: ${await page.locator('body').innerText()}\n${errors.join('\n')}`); });
   const initial = await page.locator('#status').textContent();
   assert.match(initial, /bodies/);
+  const share = await page.evaluate(async () => {
+    await devLab.ready;
+    const state = { ...devLab.getState(), extension: { value: 7 } };
+    const { stateFragment } = await import('/map/tools/tool-state.ts');
+    return stateFragment(state);
+  });
+  await page.goto('about:blank');
+  await page.goto(`${base}/dev/physics${share}`);
+  await page.waitForFunction(() => globalThis.devLab);
+  const restored = await page.evaluate(async () => {
+    await devLab.ready;
+    return { state: devLab.getState(), description: devLab.describe(), capture: await devLab.capture() };
+  });
+  assert.deepEqual(restored.state.extension, { value: 7 });
+  assert.equal(restored.description.tick, 0);
+  assert.match(restored.capture, /^data:image\/png/);
   for (const [width, height] of [[1440, 900], [1280, 720]]) {
     await page.setViewportSize({ width, height });
     const layout = await page.evaluate(() => {

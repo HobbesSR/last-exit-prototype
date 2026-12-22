@@ -1,21 +1,22 @@
+import { FEATURES } from '../drawing.ts';
 import type { PlacementSeam, SeamSide } from '../../macro/src/chain/partial-connectivity.ts';
 import type { Slot } from './placement-drawing.ts';
 
 type Style = { colour: string; width: number; dash?: readonly number[] };
 const derived: Partial<Record<PlacementSeam['kind'], Style>> = {
-  'internal-hint': { colour: '#e879c6', width: 2 },
-  blocked: { colour: '#03070a', width: 3 },
-  guaranteed: { colour: '#d7f4d4', width: 1.4 },
-  unresolved: { colour: '#98a7b7', width: 1, dash: [2, 3] },
-  conflict: { colour: '#ff9d4d', width: 2, dash: [3, 2] },
-  outside: { colour: '#596671', width: 1 },
+  'internal-hint': { colour: FEATURES['internal-hint'].color, width: 2 },
+  blocked: { colour: FEATURES['seam-blocked'].color, width: 3 },
+  guaranteed: { colour: FEATURES['guaranteed'].color, width: 1.4 },
+  unresolved: { colour: FEATURES['unresolved'].color, width: 1, dash: [2, 3] },
+  conflict: { colour: FEATURES['conflict'].color, width: 2, dash: [3, 2] },
+  outside: { colour: FEATURES['outside'].color, width: 1 },
 };
 const authored = (side: SeamSide): Style | undefined => {
   if (side.state === 'outside') return undefined;
-  if (side.state === 'unplaced') return { colour: '#98a7b7', width: 1, dash: [2, 3] };
-  if (side.passability === 'not-passable-hint') return { colour: '#03070a', width: 2 };
-  if (side.passability === 'passable') return { colour: '#d7f4d4', width: 1.4 };
-  return { colour: '#98a7b7', width: 1, dash: [2, 3] };
+  if (side.state === 'unplaced') return { colour: FEATURES['unresolved'].color, width: 1, dash: [2, 3] };
+  if (side.passability === 'not-passable-hint') return { colour: FEATURES['blocked'].color, width: 2 };
+  if (side.passability === 'passable') return { colour: FEATURES['passable'].color, width: 1.4 };
+  return { colour: FEATURES['unresolved'].color, width: 1, dash: [2, 3] };
 };
 
 /** Draw canonical segments in style batches; widths and offsets are CSS pixels. */
@@ -68,7 +69,7 @@ export function drawPlacementSkeleton(
 
   // First pass: center-to-center graph connections
   // Tree connections: teal
-  ctx.strokeStyle = '#7adbc188';
+  ctx.strokeStyle = FEATURES['spanning-tree'].color + '88';
   ctx.lineWidth = 2.5 / scale;
   ctx.setLineDash([]);
   ctx.beginPath();
@@ -82,7 +83,7 @@ export function drawPlacementSkeleton(
   ctx.stroke();
 
   // Extra open connections: gold dashed
-  ctx.strokeStyle = '#f7cd8b88';
+  ctx.strokeStyle = FEATURES['extra-open'].color + '88';
   ctx.lineWidth = 2 / scale;
   ctx.setLineDash([3 / scale, 2 / scale]);
   ctx.beginPath();
@@ -97,7 +98,7 @@ export function drawPlacementSkeleton(
 
   // Second pass: boundary seam highlights
   // Tree seams: solid teal
-  ctx.strokeStyle = '#7adbc1';
+  ctx.strokeStyle = FEATURES['spanning-tree'].color;
   ctx.lineWidth = 3 / scale;
   ctx.setLineDash([]);
   ctx.beginPath();
@@ -118,7 +119,7 @@ export function drawPlacementSkeleton(
   ctx.stroke();
 
   // Extra open seams: dashed gold
-  ctx.strokeStyle = '#f7cd8b';
+  ctx.strokeStyle = FEATURES['extra-open'].color;
   ctx.lineWidth = 2.5 / scale;
   ctx.setLineDash([4 / scale, 2 / scale]);
   ctx.beginPath();

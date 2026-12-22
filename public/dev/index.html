@@ -9,28 +9,21 @@
   <script type="module" src="/dev/dev-nav.js"></script>
 </head>
 <body class="ui-page">
-  <main class="portal-container">
-    <span class="ui-eyebrow">Development tools</span>
-    <h1>Developer Portal</h1>
-    <p class="portal-intro">All map generation and physical simulation labs, served directly by the game server.</p>
-
-    <section class="portal-section" aria-labelledby="heading-overview">
-      <h2 id="heading-overview" class="ui-section-heading">Overview</h2>
-      <div class="overview-panel ui-panel">
-        <p>Browse labs by area: whole-map chain inspection under Macro Map, region builders and authoring under Micro Map, and Rapier simulation under Physics.</p>
-        <div class="overview-actions">
-          <a href="/" class="ui-button">Back to Game</a>
-          <a href="/third-party-notices.txt" class="ui-button" target="_blank" rel="noopener" data-notices>Third-Party Notices</a>
-        </div>
-      </div>
-    </section>
-
+  <main class="portal-container" aria-label="Developer tools overview">
     <section class="portal-section" aria-labelledby="heading-macro">
       <h2 id="heading-macro" class="ui-section-heading">Macro Map</h2>
       <div class="grid">
-        <a href="/dev/map" class="card ui-card">
-          <h3>Map Lab</h3>
-          <p>Whole-map generator and chain inspector across World, Placement and Chain Library.</p>
+        <a href="/dev/map#world" class="card ui-card">
+          <h3>World</h3>
+          <p>Generate a map, measure routes and inspect individual regions.</p>
+        </a>
+        <a href="/dev/map#placement" class="card ui-card">
+          <h3>Placement</h3>
+          <p>Step through tile choices and see why a placement failed.</p>
+        </a>
+        <a href="/dev/map#chain-library" class="card ui-card">
+          <h3>Chain Library</h3>
+          <p>Edit tiles and set pieces, then try the draft in World.</p>
         </a>
       </div>
     </section>
@@ -40,36 +33,43 @@
       <div class="grid">
         <a href="/dev/micro" class="card ui-card">
           <h3>Region Builder Explorer</h3>
-          <p>Try every region builder on resizable shapes, inspect its buildings, and walk the result.</p>
+          <p>Try a builder on different shapes and walk the result.</p>
         </a>
         <a href="/dev/micro/editor" class="card ui-card">
           <h3>Region Editor</h3>
-          <p>Place and shape authored region objects with a focused canvas and inspector.</p>
+          <p>Draw a footprint, place objects and compare fills.</p>
         </a>
         <a href="/dev/micro/placeables" class="card ui-card">
           <h3>Placeables</h3>
-          <p>Preview every registered placeable, edit its parameters within their specs, and see its demand or refusal.</p>
+          <p>Adjust parameters and check an object's footprint.</p>
         </a>
         <a href="/dev/micro/decomposition" class="card ui-card">
           <h3>Decomposition</h3>
-          <p>Inspect how large parent regions are partitioned into building footprints.</p>
+          <p>Compare ways to divide a region into smaller pieces.</p>
         </a>
         <a href="/dev/micro/generation" class="card ui-card">
           <h3>Generation Trace</h3>
-          <p>End-to-end trace: decompose a region, generate geometry, and walk it.</p>
+          <p>Follow a block from lots and alleys to a walkable layout.</p>
         </a>
       </div>
     </section>
 
-    <section class="portal-section" aria-labelledby="heading-physics">
-      <h2 id="heading-physics" class="ui-section-heading">Physics</h2>
-      <div class="grid">
-        <a href="/dev/physics" class="card ui-card">
-          <h3>Physics Playtest</h3>
-          <p>Try character contact, physical props and the hook. Export pinned tuning and action traces.</p>
-        </a>
-      </div>
+    <section aria-labelledby="heading-physics">
+      <a href="/dev/physics" class="card ui-card">
+        <h2 id="heading-physics" class="ui-eyebrow">Physics</h2>
+        <p>Test collisions, props and the hook. Export a recording.</p>
+      </a>
     </section>
+    <section aria-labelledby="heading-art">
+      <a href="/dev/art" class="card ui-card">
+        <h2 id="heading-art" class="ui-eyebrow">Appearance</h2>
+        <p>Sample colours, compare wear and adjust lighting.</p>
+      </a>
+    </section>
+    <footer class="overview-actions">
+      <a href="/" class="ui-button">Back to Game</a>
+      <a href="/third-party-notices.txt" class="ui-button" target="_blank" rel="noopener" data-notices>Third-Party Notices</a>
+    </footer>
   </main>
 </body>
 </html>

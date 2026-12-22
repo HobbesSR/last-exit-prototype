@@ -286,7 +286,7 @@ function buildingRoofVentBox(building, ventSize) {
 
 const reportedPieces = new WeakMap();
 
-function recordRunArt(record, art, { outline, binding, thickness, kind = outline.runKind }, ink, resolved, materialFallback, wallCache = null) {
+function recordRunArt(record, { art, ink, overrides }, { outline, binding, thickness, kind = outline.runKind }, resolved, wallCache, materialFallback) {
   const entry = art.get(binding.asset), skin = skinOf(entry, readRunSkin);
   let reported = reportedPieces.get(skin);
   if (!reported) reportedPieces.set(skin, reported = new Set());
@@ -296,7 +296,13 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
   }
   const surface = resolved && { fill: resolved.fill, outline: resolved.outline,
     accent: resolved[runAccent(kind)] };
-  const role = name => resolveArtRole(name, { ink, material: outline.material, materialFallback, surface });
+  const context = { ink, material: outline.material, materialFallback, surface, overrides };
+  // Repeated posts and rails share the same material and swatch expressions for this run.
+  const colors = new Map();
+  const role = name => {
+    if (!colors.has(name)) colors.set(name, resolveArtRole(name, context));
+    return colors.get(name);
+  };
   const params = resolveParams(entry, binding);
   const solid = kind === 'ruin' || kind === 'hedge' || kind === 'pipe';
   recordRun({ record, wallCache: solid ? wallCache : null, contourRole: entry.lod.outer }, outline, skin, role, thickness, params);
@@ -308,8 +314,9 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
  * `label(x, y, text, color, size)`. `priorGroups` carries roof and canopy fades over a restyle; a new
  * map starts them afresh. Returns the roof groups the frame fades and what it reads to fade them.
  */
-export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, priorGroups, label) {
-  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById, art }; let g;
+export function recordStatic(cache, map, style, priorGroups, label) {
+  const { ink, palette, lighting, wear, overrides, art } = style;
+  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, overrides, buildingsById, art }; let g;
   const ground = cache.recordGround.bind(cache);
   const objects = cache.record.bind(cache);
   const roofs = new Map();
@@ -432,14 +439,14 @@ export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, 
   for (const run of runs) {
     const { binding, sample } = run;
     const resolved = sample && resolveObstacleAppearance(sample, map.appearance, artOpts);
-    recordRunArt(binding.plane === 'ground' ? ground : objects, art, run, ink, resolved, undefined, cache);
+    recordRunArt(binding.plane === 'ground' ? ground : objects, style, run, resolved, cache);
   }
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
     const run = colliderRuns.get(o);
     if (run) {
       const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
-      recordRunArt(objects, art, run, ink, resolved, resolved.fill, cache);
+      recordRunArt(objects, style, run, resolved, cache, resolved.fill);
       if (resolved.focalRim && !o.points?.length) {
         drawFocalRim(objects(o.x - 2, o.y - 2, o.x + o.w + 2, o.y + o.h + 2), o, resolved.focalRim);
       }

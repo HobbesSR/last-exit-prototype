@@ -1,3 +1,5 @@
+import { FEATURES } from '/map/tools/drawing.ts';
+import { chrome } from '/interface/chrome.js';
 import { briefShapeErrors } from '/map/micro/brief-validation.ts';
 import { LIMITS, checkedMargins, checkedRegionCells } from '/map/micro/limits.ts';
 import { applyClearConstraints, withClearMargins } from '/map/kernel/margins.ts';
@@ -9,9 +11,9 @@ const key = ({ x, y }) => `${x},${y}`;
 const cellAt = (world, size) => ({ x: Math.floor(world.x / size), y: Math.floor(world.y / size) });
 const segmentKey = (run, i) => run.axis === 'h' ? `h:${run.x + i},${run.y}` : `v:${run.x},${run.y + i}`;
 const runTypes = [
-  { field: 'portals', label: 'portal', color: '#48e5bb' },
-  { field: 'hints', label: 'hint', color: '#f2ad52' },
-  { field: 'internalGuaranteed', label: 'passable run', color: '#60b9ff' },
+  { field: 'portals', ...FEATURES.portal },
+  { field: 'hints', label: 'hint' },
+  { field: 'internalGuaranteed', ...FEATURES.passable },
 ];
 
 /** What a run is called to the author: a hint says its strength. */
@@ -74,7 +76,7 @@ function validInternal(brief) {
 }
 
 /** The stroke for a portal that fails the portal promise, shared with the lab's own portal drawing. */
-export const FAILED_PORTAL = '#ff5a4a';
+export const FAILED_PORTAL = FEATURES.failure.color;
 
 /**
  * The portal touching `index` end to end on the same line and side, or -1. Portals that meet stay two
@@ -402,7 +404,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       }
       // A hint's strength shows in its stroke: strong is solid and thick, weak thin and dashed.
       const hintLine = (run, width = 1) => hintStrength(run) === 'strong'
-        ? line(run, '#f2ad52', 5.5 * width) : line(run, '#f2ad52', 2.5 * width, [6, 4]);
+        ? line(run, FEATURES['strong-hint'].color, 5.5 * width) : line(run, FEATURES['weak-hint'].color, 2.5 * width, [6, 4]);
       const owned = new Set(brief.cells.map(key));
       // A portal ends in a short tick across it and carries its id, so two that meet read as two.
       const portalMarks = (run, color) => {
@@ -414,7 +416,7 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         if (run.id) {
           const inward = side(owned, run.axis, run.x, run.y) === -1 ? -1 : 1;
           const ox = run.axis === 'v' ? -inward : 0, oy = run.axis === 'h' ? -inward : 0;
-          ctx.font = '10px sans-serif'; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+          ctx.font = `10px ${chrome('font')}`; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
           const reach = 11 + (ox ? ctx.measureText(run.id).width / 2 : 0);
           ctx.fillText(run.id, (a.x + b.x) / 2 + ox * reach, (a.y + b.y) / 2 + oy * reach);
         }
@@ -432,27 +434,27 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
         });
       }
       const selectedRun = selected && brief[selected.field]?.[selected.index];
-      if (selectedRun && failed(selected.field, selectedRun)) { line(selectedRun, '#ffffff', 11); line(selectedRun, FAILED_PORTAL, 5); }
-      else if (selectedRun) line(selectedRun, '#ffffff', selected.field === 'hints' && hintStrength(selectedRun) === 'strong' ? 8 : 6);
-      if (selectedRun && selected.field === 'portals') portalMarks(selectedRun, failed(selected.field, selectedRun) ? FAILED_PORTAL : '#ffffff');
+      if (selectedRun && failed(selected.field, selectedRun)) { line(selectedRun, chrome('text'), 11); line(selectedRun, FAILED_PORTAL, 5); }
+      else if (selectedRun) line(selectedRun, chrome('text'), selected.field === 'hints' && hintStrength(selectedRun) === 'strong' ? 8 : 6);
+      if (selectedRun && selected.field === 'portals') portalMarks(selectedRun, failed(selected.field, selectedRun) ? FAILED_PORTAL : chrome('text'));
       if (drag?.cells && !drag.relinquish) {
         const owned = new Set(brief.cells.map(key));
-        ctx.fillStyle = '#65df9c77';
+        ctx.fillStyle = `color-mix(in srgb, ${chrome('success')} 47%, transparent)`;
         for (const c of drag.cells.values()) if (!owned.has(key(c))) ctx.fillRect(...cellBox(c));
-        ctx.fillStyle = '#ef847999';
+        ctx.fillStyle = `color-mix(in srgb, ${chrome('danger')} 60%, transparent)`;
         for (const c of brief.cells) if (!drag.cells.has(key(c))) ctx.fillRect(...cellBox(c));
-      } else if (drag?.start && (!selected || drag.moved)) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), '#ffffff', 5);
+      } else if (drag?.start && (!selected || drag.moved)) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), chrome('text'), 5);
       else if ((tool === 'footprint' || tool === 'relinquish') && hover) {
-        ctx.strokeStyle = '#ffffff88';
+        ctx.strokeStyle = 'color-mix(in srgb, ' + chrome('text') + ' 53%, transparent)';
         ctx.lineWidth = 1;
         ctx.strokeRect(...cellBox(cellAt(hover, size)));
       }
       if (!drag && hover && ['portal', 'hint', 'passable'].includes(tool)) {
         const segment = nearestSegment(brief, hover, tool === 'passable');
-        if (segment) line({ ...segment, length: 1 }, '#ffffff88', 3);
+        if (segment) line({ ...segment, length: 1 }, 'color-mix(in srgb, ' + chrome('text') + ' 53%, transparent)', 3);
       }
       if (outline.length) {
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.strokeStyle = chrome('text'); ctx.lineWidth = 2; ctx.beginPath();
         outline.forEach((p, i) => { const q = project({ x: p.x * size, y: p.y * size }); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
         if (hover) { const q = project(hover); ctx.lineTo(q.x, q.y); }
         ctx.stroke();

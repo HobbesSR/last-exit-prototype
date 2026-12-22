@@ -1,3 +1,4 @@
+import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Developer preview acceptance: run directly with `node tests/micro-lab.browser.mjs`.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -26,6 +27,8 @@ try {
       }`,
   }), { times: 1 });
   await page.goto(`${base}/dev/micro/editor`);
+  await page.evaluate(() => globalThis.devLab.ready);
+  const emptyState = await page.evaluate(() => globalThis.devLab.getState());
   // The empty canvas offers a pointer- and keyboard-accessible way to start a region.
   const emptyNewRegion = page.locator('#new-region-empty');
   const backgroundColor = () => emptyNewRegion.evaluate(button => getComputedStyle(button).backgroundColor);
@@ -39,6 +42,39 @@ try {
   await emptyNewRegion.click();
   assert.equal(await page.locator('#new-region-dialog').isVisible(), true, 'empty canvas New Region opens the dialog');
   await page.locator('#new-region-create').click();
+  const initialEditorState = await page.evaluate(() => globalThis.devLab.getState());
+  // A real editor draft must survive every tab. Keeping the same element
+  // catches a full navigation even when the replacement bar looks identical.
+  const bar = await page.locator('.global-tool-nav').elementHandle();
+  const positions = () => bar.evaluate(nav => [...nav.querySelectorAll('button, a')].map(control => {
+    const { x, y, width, height } = control.getBoundingClientRect();
+    return [x, y, width, height];
+  }));
+  const initialPositions = await positions();
+  for (const [label, tool] of [
+    ['Placeables', 'placeable'], ['Decomposition', 'decomposition'], ['Generation Trace', 'generation'],
+    ['Region Builder Explorer', 'micro'], ['Region Editor', 'region-editor'],
+  ]) {
+    await page.getByRole('link', { name: label, exact: true }).click();
+    await page.waitForFunction(expected => window.devLab?.tool === expected, tool);
+    await page.evaluate(() => window.devLab.ready);
+    if (tool === 'generation') await page.keyboard.press('KeyM'); // The editor's walk shortcut belongs to its own tab.
+    assert.deepEqual(await positions(), initialPositions, `${label} keeps the navigation controls in place`);
+    assert.equal(await page.locator('.app-nav [aria-current]').getAttribute('aria-label'), label);
+  }
+  assert.deepEqual(await page.evaluate(() => window.devLab.getState()), initialEditorState);
+  page.once('dialog', dialog => dialog.dismiss());
+  assert.match(await page.evaluate(async state => {
+    try { await globalThis.devLab.setState(state); return ''; } catch (error) { return error.message; }
+  }, emptyState), /cancelled/i);
+  await page.evaluate(() => window.devLab.ready);
+  assert.equal(await page.locator('#lab-share').innerText(), 'Share', 'declining an import leaves the draft shareable');
+  assert.deepEqual((await page.evaluate(() => globalThis.devLab.getState())).document, initialEditorState.document);
+  page.once('dialog', dialog => dialog.accept());
+  await page.evaluate(state => globalThis.devLab.setState(state), emptyState);
+  assert.equal(await page.locator('#author-empty-canvas').isVisible(), true);
+  await page.evaluate(state => globalThis.devLab.setState(state), initialEditorState);
+  await assertLabStateRoundTrip(page, browser, base, '/dev/micro/editor');
   await page.locator('[data-author-mode=fill]').click();
   await page.locator('[data-author-tool=placeable]').click();
   const palette = page.locator('#author-placeable-id');

@@ -10,6 +10,7 @@ import { mkdir } from 'node:fs/promises';
 import { createMapGenerator } from '../server/map-generator.js';
 import { roomSize } from '../server/protocol.js';
 import { createArenaServer } from '../server/index.js';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { listen } from './helpers/listen.js';
 import { spawnEdge } from './helpers/edge.js';
 import { acquireMachineLock } from './helpers/machine-lock.js';
@@ -157,7 +158,7 @@ try {
   });
   const serverProfile = args.has('server-profile') ? { frames: server.profiler.frameCount(), series: server.profiler.report() } : undefined;
   if (args.has('diagnostics')) {
-    await page.getByRole('button', { name: 'Replays', exact: true }).click();
+    await clickArenaAction(page, 'Replays');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download performance diagnostics', exact: true }).click();
     await mkdir(path.dirname(path.resolve(args.get('diagnostics'))), { recursive: true });

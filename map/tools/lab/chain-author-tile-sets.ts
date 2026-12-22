@@ -81,7 +81,7 @@ export function renderTileSets(root: HTMLElement): void {
       card.type = "button";
       card.className = "tile-card member-card";
       card.dataset.tile = memberId;
-      card.title = `Click to remove "${memberId}" from set`;
+      card.dataset.tip = `Click to remove "${memberId}" from set`;
 
       const name = document.createElement("span");
       name.className = "tile-card-name";
@@ -137,7 +137,7 @@ export function renderTileSets(root: HTMLElement): void {
       card.type = "button";
       card.className = "tile-card available-card";
       card.dataset.tile = t.id;
-      card.title = `Click to add "${t.id}" to set`;
+      card.dataset.tip = `Click to add "${t.id}" to set`;
 
       const name = document.createElement("span");
       name.className = "tile-card-name";

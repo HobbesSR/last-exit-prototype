@@ -5,45 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172a2b">
   <title>Last Exit | Decomposition lab</title>
-  <link rel="stylesheet" href="/decomposition-lab.css">
-  <script type="module" src="/decomposition-lab.js"></script>
+  <link rel="stylesheet" href="/interface/base.css">
+  <link rel="stylesheet" href="/decomposition-lab.css" data-micro-style>
+  <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
+  <script src="/vendor/sat/SAT.js"></script>
+  <script defer src="/vendor/lucide/lucide.min.js"></script>
   <link rel="stylesheet" href="/dev/dev-nav.css">
   <script type="module" src="/dev/dev-nav.js"></script>
+  <script type="module" src="/dev/micro-tabs.js"></script>
+  <script type="module" src="/decomposition-lab.js" data-micro-entry></script>
 </head>
-<body>
-  <main class="lab">
-    <header>
-      <div><span class="eyebrow">DEVELOPMENT TOOL</span><h1>Region decomposition</h1><p>Explore structural allocation proposals. These do not create doors, geometry, or walkable routes.</p></div>
-      <div class="mode-switch" role="group" aria-label="Decomposition mode">
-        <button id="mode-tree" type="button" aria-pressed="true">Tree</button>
-        <button id="mode-flat" type="button" aria-pressed="false">Flat</button>
-      </div>
-    </header>
+<body class="ui-page">
+  <main class="lab" aria-label="Region decomposition">
     <section class="workspace" aria-label="Decomposition workspace">
-      <aside class="settings-panel" aria-label="Settings">
+      <aside class="settings-panel ui-panel" aria-label="Settings">
+        <div class="mode-switch" role="group" aria-label="Decomposition mode">
+          <button id="mode-tree" type="button" aria-pressed="true" class="ui-button">Tree</button>
+          <button id="mode-flat" type="button" aria-pressed="false" class="ui-button">Flat</button>
+        </div>
         <h2>Region input</h2>
         <div class="control-group">
-          <label>Pattern example<select id="shape"><option value="neck">Neck — two large areas joined by a narrow strip</option><option value="ring">Ring — keep the courtyard hole</option><option value="l">L shape — irregular connected ground</option><option value="rectangle">Rectangle — one simple area</option></select><small>Changes both proposals immediately.</small></label>
+          <label>Pattern example<select id="shape" class="ui-select"><option value="neck">Neck — two large areas joined by a narrow strip</option><option value="ring">Ring — keep the courtyard hole</option><option value="l">L shape — irregular connected ground</option><option value="rectangle">Rectangle — one simple area</option></select><small>Changes both proposals immediately.</small></label>
           <label class="file-input">Load RegionContextInput JSON<input id="import" type="file" accept=".json,application/json"><small>Invalid files keep the current context and plans.</small></label>
         </div>
         <div id="tree-settings" class="mode-panel">
           <h2>Tree search</h2>
           <p class="hint">Compare keeping a region whole with subdividing pieces and remainders.</p>
           <div class="control-group">
-            <label>Tree objective<select id="tree-objective"><option value="balanced">Balanced usefulness</option><option value="rooms">Smaller room groups</option><option value="preserve">Preserve large shapes and holes</option></select></label>
-            <label>Maximum tree depth<select id="tree-depth"><option value="1">1 — one allocation</option><option value="2" selected>2 — refine child regions</option><option value="3">3 — refine grandchildren</option></select></label>
-            <label>Retained alternative<select id="tree-alternative"></select></label>
-            <button id="tree-download" type="button" disabled>Download trees JSON</button>
+            <label>Tree objective<select id="tree-objective" class="ui-select"><option value="balanced">Balanced usefulness</option><option value="rooms">Smaller room groups</option><option value="preserve">Preserve large shapes and holes</option></select></label>
+            <label>Maximum tree depth<select id="tree-depth" class="ui-select"><option value="1">1 — one allocation</option><option value="2" selected>2 — refine child regions</option><option value="3">3 — refine grandchildren</option></select></label>
+            <label>Retained alternative<select id="tree-alternative" class="ui-select"></select></label>
+            <button id="tree-download" type="button" disabled class="ui-button">Download trees JSON</button>
           </div>
         </div>
         <div id="flat-settings" class="mode-panel" hidden>
           <h2>Flat proposal</h2>
           <p class="hint">One-level candidate search with its own policy and selection.</p>
           <div class="control-group">
-            <label>Allocation policy<select id="preset"><option value="balanced">Balanced</option><option value="fewer">Prefer fewer pieces</option><option value="islands">Avoid leftover islands</option><option value="custom">Custom values</option></select><small id="preset-help">Three useful pieces, no leftover ground.</small></label>
-            <label>Canvas view<select id="view"><option value="selected">Selected allocation</option><option value="depth">Cell depth</option><option value="candidates">Candidate footprint</option><option value="cuts">Neck cuts</option></select><small id="view-help">Colored cells show the winning allocation.</small></label>
-            <label id="candidate-control" hidden>Candidate footprint<select id="candidate" disabled></select><small>Inspect one competing footprint.</small></label>
-            <div class="actions"><button id="generate" type="button">Recompute now</button><button id="reset" type="button">Reset defaults</button><button id="download" type="button" disabled>Download JSON</button></div>
+            <label>Allocation policy<select id="preset" class="ui-select"><option value="balanced">Balanced</option><option value="fewer">Prefer fewer pieces</option><option value="islands">Avoid leftover islands</option><option value="custom">Custom values</option></select><small id="preset-help">Three useful pieces, no leftover ground.</small></label>
+            <label>Canvas view<select id="view" class="ui-select"><option value="selected">Selected allocation</option><option value="depth">Cell depth</option><option value="candidates">Candidate footprint</option><option value="cuts">Neck cuts</option></select><small id="view-help">Colored cells show the winning allocation.</small></label>
+            <label id="candidate-control" hidden>Candidate footprint<select id="candidate" disabled class="ui-select"></select><small>Inspect one competing footprint.</small></label>
+            <div class="actions"><button id="generate" type="button" class="ui-button">Recompute now</button><button id="reset" type="button" class="ui-button">Reset defaults</button><button id="download" type="button" disabled class="ui-button">Download JSON</button></div>
             <details class="advanced"><summary>Advanced policy</summary><p>These weights guide a bounded search. Changing beam width may leave the same shape selected when its winner is stable.</p><div class="control-group">
               <label>Beam search width<input id="beam-width" type="range" min="1" max="32" step="1" value="8"><output id="beam-width-value" for="beam-width">8</output><small>More alternatives to retain (1–32).</small></label>
               <label>Avoid leftover islands<input id="residual-penalty" type="range" min="0" max="300" step="1" value="10"><output id="residual-penalty-value" for="residual-penalty">10</output><small>Charges each disconnected leftover area.</small></label>
@@ -52,7 +54,7 @@
           </div>
         </div>
       </aside>
-      <section class="preview-panel" aria-label="Active preview">
+      <section class="preview-panel ui-panel" aria-label="Active preview">
         <div id="tree-preview-panel" class="preview-mode">
           <div class="preview-heading"><h2>Tree alternatives</h2><p>Selected branches highlight their terminal descendants.</p></div>
           <div class="preview-surface"><canvas id="tree-preview" width="960" height="620" aria-label="Selected decomposition tree"></canvas></div>
@@ -61,17 +63,17 @@
         <div id="flat-preview-panel" class="preview-mode" hidden>
           <div class="preview-heading"><h2>Flat allocation</h2><p>Selected pieces and candidate footprints.</p></div>
           <div class="preview-surface"><canvas id="preview" width="960" height="620" aria-label="Decomposition plan preview"></canvas></div>
-          <p id="legend" class="preview-caption"><span class="piece">■</span> assigned piece <span class="residual">■</span> residual <span class="reserved">■</span> reserved <span class="forbidden">■</span> forbidden <span class="hole">■</span> empty/hole <span class="interface">━</span> shared seam <span class="opportunity">┄</span> portal opportunity, not a door</p>
+          <p id="legend" class="preview-caption" data-features="piece residual reserved forbidden hole interface opportunity"></p>
         </div>
       </section>
-      <aside class="inspection-panel" aria-label="Selected proposal details">
+      <aside class="inspection-panel ui-panel" aria-label="Selected proposal details">
         <div id="tree-inspector" class="mode-panel">
           <h2>Selected tree</h2><p id="tree-status" role="status">Preparing alternative trees…</p><dl id="tree-score"></dl>
           <h2>Selected decision</h2><p id="tree-detail"></p>
           <h2>Branches</h2><div id="tree-nodes"></div>
         </div>
         <div id="flat-inspector" class="mode-panel" hidden>
-          <h2>Selected pieces</h2><label class="sr-only" for="piece-list">Selected allocation piece</label><select id="piece-list"></select><p class="hint">Choose a piece here or click its colored cells.</p>
+          <h2>Selected pieces</h2><label class="sr-only" for="piece-list">Selected allocation piece</label><select id="piece-list" class="ui-select"></select><p class="hint">Choose a piece here or click its colored cells.</p>
           <h2>Details</h2><div id="piece-inspector">Choose a selected piece or a candidate footprint.</div>
           <h2>Plan</h2><p id="status" role="status">Preparing the balanced allocation…</p><dl id="summary"></dl>
           <h2>Candidate rationale</h2><ul id="diagnostics"></ul>

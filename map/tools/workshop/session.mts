@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { regionResultContent } from '../../kernel/contract.ts';
-import { jsonFragment } from '../../micro/brief-link.ts';
+import { stateFragment } from '../tool-state.ts';
 import { REGION_TYPES_VERSION } from '../../micro/region-types.ts';
 import type { BuildingTrace } from '../../micro/building/trace.ts';
 import type { BuiltRegion, RegionBrief } from '../../micro/types.ts';
@@ -64,7 +64,7 @@ export async function workshopMicroLabLink(
     ...(options.label ? { label: options.label } : {}),
     ...(options.camera ? { camera: options.camera } : {}),
   };
-  const fragment = await jsonFragment('state', state);
+  const fragment = await stateFragment(state);
   return `${devOrigin().replace(/\/+$/, '')}/dev/micro${fragment}`;
 }
 

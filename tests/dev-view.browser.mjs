@@ -2,17 +2,23 @@
 // the room. Separate from browser.mjs so it can be iterated on in seconds rather than minutes.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { canOccupy } from '../shared/movement.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
-import { reusedMap } from './helpers/room-harness.js';
+import { generatedMap, reusedMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { hydrateFrame } from '../shared/relational-frame.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 
 await mkdir('test-results', { recursive: true });
-const { server, base, browser, close } = await serveDevWithBrowser({ roomThreads: false });
+// Keep the lighting and camera scene. For the lobby handoffs, a random Auto
+// seed must not put a full map build between the countdown and the first tick.
+const { server, base, browser, close } = await serveDevWithBrowser({
+  roomThreads: false,
+  generateMap: (seed, size) => seed === 4217 ? generatedMap(seed, size) : reusedMap(seed, size),
+});
 const errors = [];
 const watch = page => {
   collectBrowserErrors(page, errors, { consoleErrors: true });
@@ -40,7 +46,7 @@ try {
 
   // A player steps out to the dev view in place (#246): their socket and slot stay, input stops, and
   // the view is the undelayed directed one. Stepping back returns to their own fogged view.
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed && window.arenaDebug().directed && window.arenaDebug().cameraWidth >= window.arenaDebug().mapWidth);
   const stepped = await page.evaluate(() => ({ ...window.arenaDebug(), hud: document.getElementById('live-hud').hidden }));
   assert.equal(stepped.vision, null); assert.equal(stepped.hud, true);
@@ -67,7 +73,7 @@ try {
   await page.waitForFunction(() => !window.arenaDebug().devFeed && !window.arenaDebug().directed && window.arenaDebug().vision);
   await until(() => body.lastSeq > parked + 3, () => `input resumes after stepping back: ${body.lastSeq} vs ${parked}`);
   assert.equal(room.spectators, 0, 'the dev socket closed');
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(id => window.arenaDebug().devFeed && window.arenaDebug().follow === id && window.arenaDebug().fog === false, far.id);
   assert.equal(await page.evaluate(() => window.arenaDebug().viewer), null, 'stepping back out keeps the same view preference');
   await page.keyboard.press('KeyV');
@@ -77,7 +83,7 @@ try {
   const freeCamera = await page.evaluate(() => window.arenaDebug().camera);
   await page.keyboard.press('Backquote');
   await page.waitForFunction(() => !window.arenaDebug().devFeed && window.arenaDebug().vision);
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(camera => {
     const d = window.arenaDebug();
     return d.devFeed && d.follow === null && d.vision === null && Math.abs(d.camera.x - camera.x) < 1
@@ -107,7 +113,7 @@ try {
   }, { recordings: Object.fromEntries([7, 9].map(n => [`held-${n}`, recording(n)])),
     rows: [7, 9].map(n => ({ id: `held-${n}`, seed: n, ticks: n, escaped: 0, createdAt: Date.now() })) });
   const choose = async length => {
-    if (!await page.evaluate(() => document.getElementById('archive-dialog').open)) await page.getByRole('button', { name: 'Replays', exact: true }).click();
+    if (!await page.evaluate(() => document.getElementById('archive-dialog').open)) await clickArenaAction(page, 'Replays');
     await page.getByRole('button', { name: `Play arena ${length}`, exact: true }).click();
     await page.waitForFunction(id => window.heldReplays[id], `held-${length}`);
   };
@@ -137,7 +143,7 @@ try {
   await page.getByRole('button', { name: 'Exit replay' }).click();
   await settle(7); assert.equal(await shown(), null, 'closing the replay abandons a pending load');
   await choose(7); await closeArchive();
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed);
   await settle(7); assert.equal(await shown(), null, 'stepping out to the dev view abandons a pending load');
   assert.equal(await page.evaluate(() => window.arenaDebug().view), 'dev');
@@ -172,6 +178,16 @@ try {
 
   // A standalone dev tab: undelayed and unfogged, on the whole arena.
   const dev = await browser.newPage(); watch(dev);
+  await dev.addInitScript(() => {
+    let phaser;
+    Object.defineProperty(window, 'Phaser', { configurable: true, get: () => phaser, set(value) {
+      phaser = value;
+      const Game = value.Game;
+      value.Game = class extends Game {
+        constructor(...args) { super(...args); window.devTestGame = this; }
+      };
+    } });
+  });
   await dev.setViewportSize({ width: 1440, height: 1000 });
   await dev.goto(`${base}/?room=${roomId}&dev`);
   await dev.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().tick > 0 && window.arenaDebug().camera, null, { timeout: 15000 });
@@ -252,6 +268,43 @@ try {
   assert.equal(styled.follow, unstyled.follow); assert.equal(styled.actorCount, unstyled.actorCount);
   assert.ok(Math.abs(styled.camera.zoom - unstyled.camera.zoom) < 1e-6, 'restyling leaves the camera alone');
   await dev.locator('#dev-palette').selectOption('signature');
+  // A restyle carries an in-progress roof fade across each art toggle in the same frame.
+  for (const name of ['lighting', 'wear']) {
+    const result = await dev.evaluate(name => {
+      const scene = window.devTestGame.scene.getScene('arena');
+      const roof = [...scene.roofs.values()][0];
+      if (!roof) throw new Error('The test map needs a roof');
+      const id = [...scene.roofs].find(([, group]) => group === roof)[0];
+      roof.alpha = 0.37;
+      const before = window.arenaDebug();
+      const memory = scene.gateMemory, actors = scene.actors, sight = scene.view.sight;
+      let restyles = 0;
+      const record = scene.recordStatic;
+      scene.recordStatic = function(...args) { restyles++; return record.apply(this, args); };
+      try { document.getElementById(`dev-${name}`).click(); } finally { scene.recordStatic = record; }
+      const after = window.arenaDebug();
+      return { before: before[name], after: after[name], restyles,
+        alpha: scene.roofs.get(id)?.alpha, memory: memory === scene.gateMemory,
+        actors: actors === scene.actors, sight: sight === scene.view.sight,
+        saved: localStorage.getItem(`last-exit:${name}`), pressed: document.getElementById(`dev-${name}`).getAttribute('aria-pressed') };
+    }, name);
+    assert.equal(result.before, true); assert.equal(result.after, false);
+    assert.equal(result.restyles, 1, `${name} restyles the scene`);
+    assert.equal(result.alpha, 0.37, `${name} retains a partially faded roof`);
+    assert.ok(result.memory && result.actors && result.sight, `${name} keeps memory, actors and sight`);
+    assert.equal(result.saved, '0'); assert.equal(result.pressed, 'false');
+  }
+  await dev.reload();
+  await dev.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().actorCount > 0);
+  assert.deepEqual(await dev.evaluate(() => [window.arenaDebug().lighting, window.arenaDebug().wear]), [false, false], 'preferences survive reload');
+  const preferences = await browser.newPage(); watch(preferences);
+  await preferences.goto(`${base}/?room=${roomId}&dev&lighting=0&wear=0`);
+  await preferences.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().actorCount > 0);
+  assert.deepEqual(await preferences.evaluate(() => [window.arenaDebug().lighting, window.arenaDebug().wear]), [false, false], 'query options initialize both art modes');
+  await preferences.close();
+  for (const name of ['lighting', 'wear']) await dev.locator(`#dev-${name}`).click();
+  await dev.locator('#dev-focus').selectOption(subject);
+  await dev.waitForFunction(subject => window.arenaDebug().follow === subject, subject);
   // T sends the followed player to the open ground under the cursor (#247).
   const view = await dev.evaluate(() => { const box = document.querySelector('#game canvas').getBoundingClientRect(); return { ...window.arenaDebug(), left: box.left, top: box.top }; });
   const subjectAt = () => stateOf(room.game).players.find(p => p.id === subject), before = subjectAt();
@@ -338,7 +391,7 @@ try {
   // is the dialog's own choice: entering a dev view, or Auto with no preference, must not replace it.
   const named = await (await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"seed":9,"name":"Night shift"}' })).json();
   const browse = async () => {
-    await page.getByRole('button', { name: 'Lobbies', exact: true }).click();
+    await clickArenaAction(page, 'Lobbies');
     const join = page.getByRole('button', { name: 'Join Night shift', exact: true });
     await join.waitFor();
     // Wait out a refresh, so the row is drawn after whatever the last connection did.
@@ -347,7 +400,7 @@ try {
     assert.equal(await page.locator('[data-role][aria-pressed="true"]').getAttribute('data-role'), 'contestant');
   };
   // Moving to another room abandons a replay load begun in this one.
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed);
   await page.keyboard.press('KeyV');
   await page.waitForFunction(() => window.arenaDebug().fog === false);
@@ -426,7 +479,7 @@ try {
 
   await browse();
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, checks: ['step out and back', 'dev view opens undelayed', 'free camera', 'follow in sight', 'fog toggle', 'palette restyle', 'teleport', 'pause and resume', 'browser dev view', 'browser role after dev view and Auto', 'dev view across the start', 'death dialog hidden in dev view and restored'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['step out and back', 'dev view opens undelayed', 'free camera', 'follow in sight', 'fog toggle', 'palette restyle', 'lighting and wear restyle with roof fade', 'art preferences and query options', 'teleport', 'pause and resume', 'browser dev view', 'browser role after dev view and Auto', 'dev view across the start', 'death dialog hidden in dev view and restored'] }));
 } catch (error) { console.error('Browser errors:', errors); throw error; }
 finally { await close(); }
 

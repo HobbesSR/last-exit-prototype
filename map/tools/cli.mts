@@ -6,9 +6,11 @@
 import fs from 'node:fs';
 import { readLibraryFile } from './library-files.mts';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
+import { withoutOffParams } from '../chain.ts';
 import { looksLikeBson } from '../macro/src/bson.ts';
 import { chainMapToBson, chainMapToJson } from '../macro/src/chain/saving.ts';
-import { CHAIN_LIBRARIES, batch, bundledLibrary, chainParams, checkMap, generate, parseJson, readMap, validateLibrary } from './core.ts';
+import { CHAIN_LIBRARIES, batch, chainParams, checkMap, generate, parseJson, readMap, validateLibrary } from './core.ts';
 import type { ToolMap } from './core.ts';
 import { captureBaseline, compareSweep, positiveInteger, runSweep, sweepCases } from './sweep.mts';
 import type { SweepBaseline } from './sweep.mts';
@@ -16,8 +18,10 @@ import { REACH_MODES, captureBriefs, replayBriefs, replayFailed, typesToReplay }
 import type { Reach } from './sweep-briefs.mts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { measureNavigationStructure } from './navigation-structure.ts';
+import { libraryPicture } from './library-picture.ts';
 import { picture, pictureFacts, picturePng, pictureSvg } from './picture.ts';
-import { experimentLibrary, mapExperiments, stateOf } from './lab-state.ts';
+import { mapLabState, mapStateLibrary, mapExperiments, stateExperiments, stateOf, withoutMapView } from './lab-state.ts';
+import { libraryPreviewResult, libraryRequestState } from './library-mcp.mts';
 import { labLink } from './dev-origin.mts';
 
 const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N] [--starter-tools N]';
@@ -31,7 +35,9 @@ Commands:
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
   batch [--count N] [--seed PREFIX] ${PARAM_FLAGS} [--library FILE] [--diagnose true] [--out FILE]
-  library [--zone-width N --zone-height N] [--out FILE]   (the generation chain's library for a zone size, by default 12 x 6)
+  library [--zone-width N --zone-height N] [--out FILE] [--svg FILE --png FILE --entry ID --section tiles|setPieces]   (the generation chain's library for a zone size, by default 12 x 6)
+  library_preview [--library FILE | --state FILE] [--section SECTION --entry ID] [--include-state true] [--svg FILE --png FILE --out FILE]
+  generate --state FILE [--out FILE] [--svg FILE --png FILE]
   sweep [--jobs N] (--out FILE [--count N] | --check FILE)   (per-view content hashes over a pinned seed set)
   sweep [--jobs N] [--cache DIR] --capture-briefs FILE   (cache the baseline's region briefs and what built them, to replay)
   sweep [--jobs N] [--cache DIR] --check FILE --type T[,T] [--reach drifted|all|none]   (rebuild only those region types from the cache)
@@ -110,12 +116,34 @@ function readMapOrLibrary(file: string, library: unknown): { map: ToolMap } | { 
 try {
   const [command = 'help', ...rest] = process.argv.slice(2);
   if (command === 'help' || command === '--help' || command === '-h') process.stdout.write(`${HELP}\n`);
-  else if (command === 'library') {
+  else if (command === 'library' || command === 'library_preview' || command === 'library-preview') {
     const o = options(rest);
-    output(bundledLibrary(chainParams(params(o))), o.out);
+    const state = libraryRequestState({
+      params: params(o),
+      ...(o.library === undefined ? {} : { file: o.library }),
+      ...(o.state === undefined ? {} : { state: parseJson(fs.readFileSync(o.state, 'utf8'), o.state) }),
+      ...(o.section === undefined ? {} : { section: o.section }),
+      ...(o.entry === undefined ? {} : { entry: o.entry }),
+    });
+    const pictured = o.png !== undefined || o.svg !== undefined;
+    if (pictured) {
+      const drawn = libraryPicture(state);
+      if (o.png !== undefined) fs.writeFileSync(o.png, picturePng(drawn));
+      if (o.svg !== undefined) fs.writeFileSync(o.svg, pictureSvg(drawn));
+    }
+    if (command === 'library' && !pictured && o.state === undefined && o.entry === undefined && o.section === undefined) output(state.library, o.out);
+    else output(await libraryPreviewResult(state, o, command === 'library' || flag(o.includeState)), o.out);
   }
   else if (command === 'generate') {
     const o = options(rest);
+    const imported = o.state === undefined ? undefined : mapLabState(parseJson(fs.readFileSync(o.state, 'utf8'), o.state));
+    if (imported !== undefined) {
+      if (o.library !== undefined || o.cellSize !== undefined) throw new Error('--state cannot be combined with --library or --cell-size');
+      o.seed ??= imported.seed;
+      if (imported.experiments.skeleton !== undefined) o.skeleton ??= imported.experiments.skeleton;
+      if (o.skeleton !== 'off' && imported.experiments.skeletonExtraOpen !== undefined) o.skeletonExtraOpen ??= String(imported.experiments.skeletonExtraOpen);
+      if (imported.experiments.shipyardFences !== undefined) o.shipyardFences ??= imported.experiments.shipyardFences;
+    }
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
@@ -126,21 +154,31 @@ try {
       ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
       ...(o.shipyardFences !== undefined ? { shipyardFences: o.shipyardFences } : {}),
     });
-    const library = toggled ? experimentLibrary(bundledLibrary(chainParams(params(o))), experiments) : readLibrary(o.library);
-    const map = generate(o.seed, params(o), library, cellSize);
-    // The Map Lab builds from a bundled library at the chain's cell size, so only such a map has a link (22.8 rule 3).
-    const link = o.library === undefined && cellSize === undefined
-      ? await labLink(stateOf(o.seed, params(o), experiments, o.region === undefined ? {} : { region: o.region })) : undefined;
+    // Keep the complete recipe, including body radii. chainParams resolves CLI aliases last.
+    const recipeParams = chainParams({ ...imported?.params, ...params(o) });
+    const library = toggled || imported !== undefined
+      ? mapStateLibrary({ ...imported, params: recipeParams, experiments })
+      : readLibrary(o.library);
+    const map = generate(o.seed, recipeParams, library, cellSize);
+    // A region id, selected cell or recorded solve belongs to the map that produced it.
+    const recipe = stateOf(o.seed, recipeParams, experiments, o.region === undefined ? {} : { region: o.region });
+    const linkedExperiments = stateExperiments(imported?.experiments, experiments);
+    const resetView = imported && (imported.seed !== recipe.seed
+      || !isDeepStrictEqual(withoutOffParams(imported.params), withoutOffParams(recipe.params))
+      || !isDeepStrictEqual(imported.experiments, linkedExperiments)
+      || (o.region !== undefined && o.region !== imported.region));
+    const base = resetView ? withoutMapView(imported) : imported;
+    const linkedState = { ...base, ...recipe, experiments: linkedExperiments };
+    const link = o.library === undefined && cellSize === undefined ? await labLink(linkedState) : undefined;
     const pictured = o.png !== undefined || o.svg !== undefined;
     if (pictured) {
-      const drawn = picture(map.results, o.region === undefined ? {} : { region: o.region });
+      const drawn = picture(map.results, linkedState.region === undefined ? {} : { region: linkedState.region });
       if (o.png !== undefined) fs.writeFileSync(o.png, picturePng(drawn));
       if (o.svg !== undefined) fs.writeFileSync(o.svg, pictureSvg(drawn));
       // Without --out, the picture's legend and summary go to stdout in place of the map.
       if (o.out === undefined) output({ ...pictureFacts(drawn), ...(link ? { link } : {}) });
     }
-    if (link && (!pictured || o.out !== undefined)) process.stderr.write(`Map Lab: ${link}
-`);
+    if (link && (!pictured || o.out !== undefined)) process.stderr.write(`Map Lab: ${link}\n`);
     if (!pictured || o.out !== undefined) writeMap(map, o.out, o.format, !flag(o.layoutOnly));
   } else if (command === 'validate') {
     const [file, ...flags] = rest;

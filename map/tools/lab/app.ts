@@ -1,3 +1,5 @@
+import { chrome } from "/interface/chrome.js";
+import "./legend.ts";
 /**
  * The Map Lab (53, "Tools"): maps from the generation chain (51), read through
  * `mapViews` (51.12), with the report beside the game's `diagnoseBuiltMap`. It generates, saves and
@@ -13,21 +15,23 @@ import type { ChainParams, PlacedSlot, SetPieceInstance } from "../../macro/src/
 import type { RegionBrief } from "../../kernel/contract.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
+import { installDevLab } from "/dev/dev-lab.js";
 import { briefFragment } from "../../micro/brief-link.ts";
+import { stateFromFragment, validateLabState } from "../tool-state.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import type { RegionNotablePoint } from "../../micro/sdk.ts";
 import type { RouteMeasure, RouteMethod } from "../routes.ts";
 import { liveChainParams, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
 import { MAX_ARENA_SEED } from "../../../shared/simulation/rules.ts";
-import { chainDraft, renderChainLibrary } from "./chain-author.ts";
-import { download } from "./download.ts";
+import { captureLibrary, chainDraft, describeLibrary, getLibraryState, setLibraryState, renderChainLibrary } from "./chain-author.ts";
+import { download } from "/interface/download.js";
 import type { LabReply, LabRequest } from "./worker.ts";
 import { PARTS, addElementParts, partPaths } from "./parts.ts";
 import type { Part } from "./parts.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
-import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment } from "../lab-state.ts";
+import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, stateExperiments } from "../lab-state.ts";
 import type { MapExperiments, MapLabState } from "../lab-state.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
@@ -128,16 +132,18 @@ function showSize(): void {
   select("zoneSize").value = CHAIN_LIBRARIES.some((l) => sizeKey(l.zoneWidth, l.zoneHeight) === key) ? key : "custom";
 }
 
+// A linked recipe can carry body radii (#1982) with no corresponding form fields.
+let recipeBase: ChainParams = DEFAULT_CHAIN_PARAMS;
 function fillParams(params: ChainParams): void {
+  recipeBase = params;
   select("mode").value = params.mode ?? "game";
   for (const name of NUMERIC) input(name).value = String(params[name] ?? "");
   showSize();
 }
 
 function recipeParams(): ChainParams {
-  const raw: Record<string, unknown> = { mode: select("mode").value };
+  const raw: Record<string, unknown> = { ...recipeBase, mode: select("mode").value };
   for (const name of NUMERIC) raw[name] = input(name).value === "" ? undefined : Number(input(name).value);
-  // Loot isn't on the form, so it stays at the defaults.
   return chainParams(raw);
 }
 
@@ -174,10 +180,20 @@ function chosenLibrary(): unknown {
   return experimentLibrary(draft as ChainLibrary, chosenExperiments());
 }
 
+function recipeState(): MapLabState {
+  return mapLabState({
+    tool: "map", version: MAP_LAB_STATE_VERSION, seed: input("seed").value,
+    params: recipeParams(), experiments: chosenExperiments(),
+    ...(select("librarySource").value === "draft" ? { library: structuredClone(chainDraft()) } : {}),
+  });
+}
+
 let solveWorker: Worker | null = null;
+let placementRecipe: MapLabState | undefined;
 const solveView = mountPlacementView($("solveView"), () => {
   try {
     const seed = input("seed").value, params = recipeParams(), library = chosenLibrary() as ChainLibrary;
+    placementRecipe = recipeState();
     const skeletonAlgo = select("skeleton").value;
     solveView.pending(`Seed ${seed} · ${params.mode} · ${params.zoneWidth} × ${params.zoneHeight} · ${library.name} · source ${select("librarySource").value} · largest first${skeletonAlgo !== 'off' ? ` · skeleton ${skeletonAlgo} (+${Math.round((Number(select("skeletonExtraOpen").value) || 0) * 100)}% open)` : ''}`);
     solveWorker = ask(solveWorker, { kind: "placement", seed, params, library }, reply => {
@@ -250,8 +266,8 @@ function renderPlay(): void {
 }
 
 function setStatus(text: string, bad = false): void {
-  $("status").textContent = `World: ${text}`;
-  $("status").style.color = bad ? "#f2b787" : "";
+  $("status").textContent = text;
+  $("status").style.color = bad ? "var(--ui-warning)" : "";
 }
 
 /**
@@ -263,9 +279,8 @@ function generateMap(opened: Partial<MapLabState> = {}): void {
   try {
     request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
     const { region: _region, ...kept } = opened;
-    state = select("librarySource").value === "bundled"
-      ? { state: mapLabState({ ...kept, tool: "map", version: MAP_LAB_STATE_VERSION, seed: request.seed, params: request.params, experiments: chosenExperiments() }) }
-      : { why: "the map was generated from the Chain Library tab's draft, which a link doesn't carry" };
+    const recipe = recipeState();
+    state = { state: { ...kept, ...recipe, experiments: stateExperiments(kept.experiments, recipe.experiments) } };
   } catch (failure) {
     return fail(failure);
   }
@@ -340,6 +355,8 @@ function show(next: ToolMap): void {
   const focus = pendingFocus;
   pendingFocus = null;
   if (focus) focusRegion(focus.region);
+  initialCamera = { ...camera };
+  initialCell = selected;
 }
 
 /** A region a link asked for, applied when its map is shown. */
@@ -375,27 +392,6 @@ function labState(): MapLabState {
   const region = views && selected ? probe(views, selected).region : undefined;
   const { region: _region, ...state } = shared.state;
   return mapLabState({ ...state, ...(region ? { region: region.id } : {}) });
-}
-
-/**
- * Open the view a `#state=` link describes, or the default recipe without one. A link this lab
- * can't read opens nothing, so its refusal stays in view beside the address that caused it.
- */
-async function openFromLink(): Promise<void> {
-  let state: MapLabState | null;
-  try {
-    state = await mapLabStateFromFragment(location.hash);
-  } catch (failure) {
-    fillParams(DEFAULT_CHAIN_PARAMS);
-    return fail(new Error(`the link's state can't be opened: ${failure instanceof Error ? failure.message : String(failure)}`));
-  }
-  fillParams(state?.params ?? DEFAULT_CHAIN_PARAMS);
-  if (!state) return generateMap();
-  input("seed").value = state.seed;
-  select("librarySource").value = "bundled";
-  fillExperiments(state.experiments);
-  pendingFocus = state.region === undefined ? null : { region: state.region };
-  generateMap(state);
 }
 
 /** Rebuild the selected region in a worker, unless it's the one already drilled. */
@@ -526,8 +522,9 @@ function renderLayers(): void {
     toggle.append(box, ` ${layer.label}`, element("span", layer.stage, "stage"));
     const opacity = Object.assign(element("input"), {
       type: "range", id: `layer-${layer.id}-opacity`, min: "0", max: "100", value: String(layer.opacity * 100),
-      title: `${layer.label} opacity`,
+      ariaLabel: `${layer.label} opacity`,
     });
+    opacity.dataset.tip = opacity.ariaLabel;
     opacity.oninput = () => {
       layer.opacity = Number(opacity.value) / 100;
       draw();
@@ -599,7 +596,7 @@ function draw(): void {
           layer.paint?.(g, v, px);
         });
   if (selected) {
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = chrome("text");
     ctx.lineWidth = 2 * px;
     ctx.strokeRect(selected.x, selected.y, 1, 1);
   }
@@ -834,17 +831,10 @@ function renderInspector(): void {
   }));
 }
 
-const tooltip = $("tooltip");
-
-/** The inspector's first lines for the cell under the pointer. */
+/** The shared tooltip follows the pointer over the inspector's current cell. */
 function showTooltip(event: PointerEvent): void {
   const at = cellAt(event);
-  tooltip.hidden = !at;
-  if (!at) return;
-  tooltip.textContent = inspection(at).filter(Boolean).slice(0, 5).join("\n");
-  const box = $("mapView").getBoundingClientRect();
-  tooltip.style.left = `${event.clientX - box.left + 14}px`;
-  tooltip.style.top = `${event.clientY - box.top + 14}px`;
+  canvas.dataset.tip = at ? inspection(at).filter(Boolean).slice(0, 5).join("\n") : "";
 }
 
 // ── Saving and loading ──────────────────────────────────────────────────────
@@ -870,10 +860,10 @@ input("load").onchange = async () => {
 $("generate").onclick = () => generateMap();
 $("copyLink").onclick = async () => {
   try {
-    const state = labState();
+    const state = mapViewState();
     const link = `${location.origin}${location.pathname}${await mapLabFragment(state)}`;
     // The address bar takes the link too, so it is there to copy where the clipboard is refused.
-    history.replaceState(null, "", link);
+    if (!$("worldView").hidden) history.replaceState(history.state, "", link);
     await navigator.clipboard.writeText(link);
     $("linkNote").textContent = `Copied a link to seed ${state.seed}${state.region ? `, region ${state.region}` : ""}.`;
   } catch (failure) {
@@ -922,22 +912,48 @@ input("seed").onkeydown = (event) => {
   if (event.key === "Enter") generateMap();
 };
 
-type Tab = "world" | "chain" | "solve";
+const tabs = ["world", "solve", "chain"] as const;
+type Tab = typeof tabs[number];
+const tabLinks = document.querySelectorAll<HTMLAnchorElement>("a[data-map-tab]");
+
 function showTab(tab: Tab): void {
+  // Copy link replaces this entry's URL. Keep its tab separately so Back and
+  // Forward can return to the live workspace even when the URL holds a snapshot.
+  if (history.state?.mapTab !== tab) history.replaceState({ mapTab: tab }, "");
   if (tab === "solve") syncPlacementControls();
   $("worldView").hidden = tab !== "world";
   $("solveView").hidden = tab !== "solve";
-  $("solveTab").classList.toggle("active", tab === "solve");
   if (tab !== "solve") solveView.hide();
   $("chainViewContainer").hidden = tab !== "chain";
-  $("worldTab").classList.toggle("active", tab === "world");
-  $("chainTab").classList.toggle("active", tab === "chain");
+  for (const link of tabLinks) {
+    const active = link.dataset.mapTab === tab;
+    link.classList.toggle("active", active);
+    link.ariaCurrent = active ? "page" : null;
+  }
   if (tab === "chain") renderChainLibrary();
   else if (tab === "world") resize();
 }
-$("solveTab").onclick = () => showTab("solve");
-$("worldTab").onclick = () => showTab("world");
-$("chainTab").onclick = () => showTab("chain");
+
+// The site map can open a specific tab from another lab. Within the lab, both
+// sets of links switch the existing workspace, keeping the draft and recipe.
+function openLinkedTab(): void {
+  const tab = tabs.find(name => $<HTMLAnchorElement>(`${name}Tab`).hash === location.hash) ?? "world";
+  showTab(tab);
+  if (tab === "world" && !map && !busy) generateMap();
+}
+window.addEventListener("hashchange", () => {
+  if (!location.hash.startsWith("#state=")) openLinkedTab();
+});
+// Switch immediately, including after the inspector or an import changed only
+// the visible view. Keep browser history and native open-in-new-tab shortcuts.
+for (const link of tabLinks) {
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.hash !== location.hash) history.pushState({ mapTab: link.dataset.mapTab }, "", link.hash);
+    openLinkedTab();
+  });
+}
 
 let drag: { x: number; y: number; camera: typeof camera; moved: boolean } | null = null;
 canvas.onpointerdown = (event) => {
@@ -949,7 +965,7 @@ canvas.onpointermove = (event) => {
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
   if (!drag.moved) return;
-  tooltip.hidden = true;
+  delete canvas.dataset.tip;
   camera = { ...drag.camera, x: drag.camera.x + dx, y: drag.camera.y + dy };
   fitted = false;
   draw();
@@ -964,7 +980,7 @@ canvas.onpointerup = (event) => {
   renderInspector();
   draw();
 };
-canvas.onpointerleave = () => (tooltip.hidden = true);
+canvas.onpointerleave = () => { delete canvas.dataset.tip; };
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   const box = canvas.getBoundingClientRect();
@@ -1033,7 +1049,7 @@ window.mapLab = Object.freeze({
     })(),
     play: { href: ($("playInGame") as HTMLAnchorElement).hidden ? null : ($("playInGame") as HTMLAnchorElement).href, note: $("playNote").textContent },
     /** The state Copy link would carry, or why there is none. */
-    state: (() => { try { return labState(); } catch (failure) { return { error: failure instanceof Error ? failure.message : String(failure) }; } })(),
+    state: (() => { try { return mapViewState(); } catch (failure) { return { error: failure instanceof Error ? failure.message : String(failure) }; } })(),
     links: [...$("inspectorLinks").children].map((link) => ({ label: link.textContent, href: (link as HTMLAnchorElement).href || null })),
   }),
   /** Select a cell, as a click on it does. */
@@ -1049,7 +1065,131 @@ window.mapLab = Object.freeze({
 renderInspector();
 renderPlay();
 
-void openFromLink();
+// Keep a compact seed-and-region link for an untouched view. Once the user
+// pans, selects a particular cell or changes a layer, capture those inputs too.
+const defaults = new Map(LAYERS.map(({ id, on, opacity }) => [id, { on, opacity }]));
+let initialCamera = { ...camera };
+let initialCell: { x: number; y: number } | null = null;
+
+function mapViewState(): MapLabState {
+  const { camera: _camera, selection: _selection, layers, placement: _placement, ...state } = labState();
+  const changed = { ...layers };
+  for (const { id, on, opacity } of LAYERS) {
+    const original = defaults.get(id)!;
+    if (on !== original.on || opacity !== original.opacity || changed[id]) changed[id] = { ...changed[id], on, opacity };
+  }
+  const framed = !fitted && (camera.x !== initialCamera.x || camera.y !== initialCamera.y || camera.zoom !== initialCamera.zoom);
+  const picked = selected && (selected.x !== initialCell?.x || selected.y !== initialCell?.y);
+  return {
+    ...state,
+    ...(Object.keys(changed).length ? { layers: changed } : {}),
+    ...(framed || picked || _camera ? { camera: { ..._camera, ...camera } } : {}),
+    ...(selected && (picked || _selection) ? { selection: { ..._selection, ...selected } } : {}),
+  };
+}
+
+function currentState() {
+  if (!$("chainViewContainer").hidden) return getLibraryState();
+  if ($("solveView").hidden) return mapViewState();
+  const { attempt, index, events, seams, camera } = solveView.snapshot();
+  // Pending edits to the seed or library only apply when a new recording is requested.
+  const recipe = events && placementRecipe ? placementRecipe : recipeState();
+  return mapLabState({ ...recipe, camera,
+    placement: { ...recipe.placement, attempt, index, recorded: events > 0, seams: seams.mode } });
+}
+
+async function settled() {
+  while (busy || solveWorker || drill?.pending) await new Promise(requestAnimationFrame);
+  if (error && !$("worldView").hidden) throw new Error(error);
+}
+
+async function applyView(raw: { tool: string }) {
+  if (solveWorker) $("solveCancel").click();
+  if (raw.tool === "library") {
+    setLibraryState(raw);
+    showTab("chain");
+    return;
+  }
+  const state = mapLabState(raw);
+  if (state.library) {
+    if (!validateLibrary(state.library).valid) throw new Error("Invalid map library");
+    setLibraryState({ tool: "library", version: 1, library: state.library, section: "tiles", selectedId: "" });
+  }
+  fillParams(state.params);
+  input("seed").value = state.seed;
+  select("librarySource").value = state.library ? "draft" : "bundled";
+  fillExperiments(state.experiments);
+  if (state.placement) {
+    cancelStaleWorldGeneration();
+    showTab("solve");
+    const { seams, recorded, attempt, index } = state.placement;
+    select("solveSeams").value = seams;
+    select("solveSeams").dispatchEvent(new Event("change"));
+    if (recorded) {
+      $("solveRecord").click();
+      await settled();
+      if (!select("solveAttempt").options.item(attempt)) throw new Error("No such recorded placement attempt");
+      select("solveAttempt").value = String(attempt);
+      select("solveAttempt").dispatchEvent(new Event("change"));
+      if (index > Number(input("solveStep").max)) throw new Error("No such recorded placement step");
+      input("solveStep").value = String(index);
+      input("solveStep").dispatchEvent(new Event("input"));
+    } else {
+      solveView.pending("No recording yet. Mode and library use the World recipe.");
+      solveView.stopped("Record a seed to inspect its solve.");
+    }
+    placementRecipe = state;
+    if (state.camera) solveView.setCamera(state.camera);
+    return;
+  }
+  showTab("world");
+  for (const layer of LAYERS) {
+    const { on, opacity } = state.layers?.[layer.id] ?? defaults.get(layer.id)!;
+    layer.on = on;
+    layer.opacity = opacity;
+  }
+  renderLayers();
+  pendingFocus = state.region === undefined ? null : { region: state.region };
+  generateMap(state);
+  await settled();
+  if (state.selection) {
+    const { x, y } = state.selection;
+    if (!views || x < 0 || y < 0 || x >= views.resolved.width || y >= views.resolved.height) {
+      throw new Error("The selected cell is outside this map");
+    }
+    window.mapLab.select(x, y);
+  }
+  if (state.camera) {
+    camera = { ...state.camera };
+    fitted = false;
+    draw();
+  }
+}
+
+fillParams(DEFAULT_CHAIN_PARAMS);
+installDevLab({
+  get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
+  tools: ["map", "library"],
+  ownsState: true,
+  getState: currentState,
+  setState: applyView,
+  settled,
+  describe: () => $("chainViewContainer").hidden ? window.mapLab.snapshot() : describeLibrary(),
+  capture: () => {
+    if (!$("chainViewContainer").hidden) return captureLibrary();
+    return ($("solveView").hidden ? canvas : $<HTMLCanvasElement>("solveCanvas")).toDataURL();
+  },
+  fromFragment: hash => stateFromFragment(hash, raw =>
+    (raw as { tool?: string } | null)?.tool === "library" ? validateLabState(raw) : mapLabState(raw)),
+  restoreHistoryTab: () => {
+    const tab = tabs.find(name => name === history.state?.mapTab);
+    if (!tab) return false;
+    showTab(tab);
+    return true;
+  },
+  start: openLinkedTab,
+  report: message => fail(new Error(`the link's state can't be opened: ${message}`)),
+});
 
 // ── Resizer ─────────────────────────────────────────────────────────────────
 

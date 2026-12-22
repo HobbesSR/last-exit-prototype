@@ -26,6 +26,7 @@ import {
   applyLightSample,
 } from '../public/appearance.js';
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
+import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -282,13 +283,13 @@ test('hunter kits and contestant headwear meet Tier 1 contrast and role separati
   const mockKits = [{ id: 'custom', name: 'Custom', skill: 'dash', color: 0x123456 }];
   assert.equal(hunterTint({ role: 'gladiator', kit: 'custom' }, mockKits), 0x123456);
 
-  // Tier 1 contrast requirement: all identity hues maintain WCAG contrast >= 1.80 against ground across all themes
+  // Tier 1 identity fills separate from ground across all themes (29.4).
   const gladiatorKits = [wardenTint, specterTint, strikerTint, hookTint];
   const allHues = [...gladiatorKits, UNKNOWN_KIT_COLOR, ...CONTESTANT_SLOTS.headwear.hues];
   for (const [themeId, { colors: theme }] of Object.entries(THEMES)) {
     for (const hue of allHues) {
       const groundContrast = contrast(hue, theme.ground);
-      assert.ok(groundContrast >= 1.80, `[${themeId}] hue 0x${hue.toString(16)} meets Tier 1 ground contrast (${groundContrast.toFixed(2)} >= 1.80)`);
+      assert.ok(assessContrast({ fill: hue, substrate: theme.ground, tier: ROLE_TIERS.actor }).pass, `[${themeId}] hue 0x${hue.toString(16)} meets Tier 1 ground contrast (${groundContrast.toFixed(2)} >= ${READABILITY_TIERS[1].fillMin.toFixed(2)})`);
     }
   }
 
@@ -344,23 +345,6 @@ test('resolvePropAppearance provides bounded virtual lighting on physics props a
   assert.equal(c1, c2, 'getCanonicalFields returns cached sorted array for identical array reference');
 });
 
-// Helper to derive the rendered substrate directly from resolveGroundAppearance ops:
-// - Authored material surfaces (slatePaving) take the 0.38 light scaling from step 1.
-// - All substrates under lighting fields receive the translucent theatrical wash fillRect from step 5.
-function renderSubstrate(sub, theme, field) {
-  const baseColor = sub.colorOf(theme);
-  const items = resolveGroundAppearance({
-    surfaces: sub.isMaterial ? [{ id: 'mat', bounds: field.bounds, material: sub.key }] : [],
-    lighting: { fields: [field] },
-  }, { lighting: true });
-
-  const pavingOp = items.find(i => i.layer === 'paving')?.ops.find(op => op.op === 'fillRect');
-  const surfaceColor = pavingOp ? pavingOp.color : baseColor;
-
-  const washOp = items.find(i => i.layer === 'lighting')?.ops.find(op => op.op === 'fillRect');
-  return washOp ? mix(surfaceColor, washOp.color, washOp.alpha) : surfaceColor;
-}
-
 test('the charging wash separates all lit contestant crowns and the box from concrete in each district (#1882)', () => {
   const bounds = { x: 0, y: 0, w: 144, h: 144 };
   for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan']) {
@@ -385,57 +369,74 @@ test('the charging wash separates all lit contestant crowns and the box from con
     for (const hue of CONTESTANT_SLOTS.headwear.hues) {
       const crown = contestantTint(hue, sample, true);
       const ratio = contrast(crown, ground);
-      assert.ok(ratio >= 1.80, tint + ' actor ' + hue.toString(16) + ' contrast ' + ratio);
+      assert.ok(assessContrast({ fill: crown, substrate: ground, tier: ROLE_TIERS.actor }).pass, tint + ' actor ' + hue.toString(16) + ' contrast ' + ratio);
       const flashedRatio = contrast(liftByEventLight(crown, flash), flashedGround);
-      assert.ok(flashedRatio >= 1.80, tint + ' flashed actor ' + hue.toString(16) + ' contrast ' + flashedRatio);
+      assert.ok(assessContrast({ fill: liftByEventLight(crown, flash), substrate: flashedGround, tier: ROLE_TIERS.actor }).pass, tint + ' flashed actor ' + hue.toString(16) + ' contrast ' + flashedRatio);
     }
-    assert.ok(contrast(prop.fill, ground) >= 1.50, tint + ' box');
+    assert.ok(assessContrast({ fill: prop.fill, substrate: ground, tier: ROLE_TIERS.prop }).pass, tint + ' box');
   }
 });
 
+test('readability assessment preserves fill, composite and subdued tier rules', () => {
+  const assess = (tier, fill, substrate, stroke) => assessContrast({ fill, stroke, substrate, tier });
+  assert.ok(assess(ROLE_TIERS.actor, 0xffffff, 0).pass);
+  assert.ok(!assess(ROLE_TIERS.actor, 0x3a3a3a, 0x222222, 0xffffff).pass, 'identity cannot rely on a stroke');
+  const composite = assess(ROLE_TIERS.prop, 0x3a3a3a, 0x222222, 0xffffff);
+  assert.ok(composite.fillRatio < READABILITY_TIERS[2].fillMin, 'sample exercises the composite allowance');
+  assert.ok(composite.pass);
+  assert.ok(!assess(ROLE_TIERS.prop, 0x3a3a3a, 0x222222, 0x222222).pass, 'composite needs a strong stroke');
+  assert.ok(!assess(ROLE_TIERS.prop, 0x3a3a3a, 0x222222).pass, 'missing stroke cannot rescue the fill');
+  assert.ok(!assess(ROLE_TIERS.prop, 0x333333, 0x222222, 0xffffff).pass, 'stroke cannot rescue a fill below the composite floor');
+  assert.ok(assess(ROLE_TIERS.scorch, 0xeeeeee, 0xffffff).pass);
+  assert.ok(!assess(ROLE_TIERS.scorch, 0xffffff, 0xffffff).pass, 'surface history requires some separation');
+  assert.ok(!assess(ROLE_TIERS.scorch, 0, 0xffffff).pass, 'surface history stays subdued');
+  assert.equal(composite.rule, READABILITY_TIERS[2].rule);
+  assert.equal(assess(ROLE_TIERS.prop, 0xffffff, 0).strokeRatio, null);
+  assert.throws(() => assess(0, 0xffffff, 0), RangeError);
+});
+
+test('appearance matrix emits every custom combination with failures first without mutating inputs', () => {
+  const options = {
+    themes: ['signature'], fields: [],
+    substrates: [{ id: 'dark', color: 0 }, { id: 'light', color: 0xffffff }],
+    subjects: [{ id: 'sample', fill: 0xffffff, stroke: 0, role: 'actor' }],
+    options: { wear: false },
+  };
+  const before = structuredClone(options);
+  const rows = appearanceMatrix(options);
+  assert.deepEqual(rows.map(row => [row.theme, row.field, row.substrate, row.subject, row.lighting, row.assessment.pass]), [
+    ['signature', 'unlit', 'light', 'sample', false, false],
+    ['signature', 'unlit', 'dark', 'sample', false, true],
+  ]);
+  assert.equal(rows[0].assessment.fillRatio, contrast(0xffffff, 0xffffff));
+  assert.deepEqual(options, before);
+  const fields = [{ id: 'candidate', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'sodiumAmber', intensity: 0.45 }];
+  const explicit = appearanceMatrix({ themes: ['signature'], fields });
+  const staged = appearanceMatrix({ themes: ['signature'], options: { overrides: { lighting: { fields } } } });
+  assert.deepEqual(staged, explicit, 'staged field sweep lights each subject and its substrate consistently');
+  const withoutStroke = appearanceMatrix({ themes: ['signature'], fields,
+    subjects: [{ id: 'fill-only', fill: 0x3a3a3a, tier: ROLE_TIERS.prop }] });
+  assert.ok(withoutStroke.every(row => row.stroke === null && row.assessment.strokeRatio === null),
+    'lighting cannot fabricate a composite stroke for a fill-only subject');
+});
+
 test('palette x field contrast sweep for dynamic object virtual lighting (#737, Step 5)', () => {
-  // Evaluates all three lighting fields authored in the witness slice (cobalt, magenta, amber).
-  // Uses canonical sampleSpatialLight with fields centered on the evaluation point.
-  const fields = [
-    { id: 'cobalt-intersection', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'cobaltBlue', intensity: 0.42, falloff: 0 },
-    { id: 'magenta-transit-wash', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'showtimeMagenta', intensity: 0.40, falloff: 0 },
-    { id: 'amber-focal-edge', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'sodiumAmber', intensity: 0.45, falloff: 0 },
-  ];
-
-  const basePropFill = 0x8fa9a0;
-  const basePropStroke = 0xdce8d7;
-
-  const substrates = [
-    { key: 'slatePaving', isMaterial: true, colorOf: () => MATERIAL_SWATCH.slatePaving },
-    { key: 'ground', isMaterial: false, colorOf: theme => theme.colors.ground },
-  ];
-
-  for (const [themeId, theme] of Object.entries(THEMES)) {
-    // 1. Unlit mode across substrates
-    for (const sub of substrates) {
-      const substrateColor = sub.colorOf(theme);
-      const unlitRatio = Number(contrast(basePropFill, substrateColor).toFixed(2));
+  const rows = appearanceMatrix();
+  assert.equal(rows.length, Object.keys(THEMES).length * 8, 'two substrates across unlit and three authored fields');
+  for (const row of rows) {
+    const { assessment, theme, field, substrate } = row;
+    const fillRatio = Number(assessment.fillRatio.toFixed(row.lighting ? 3 : 2));
+    const strokeRatio = Number(assessment.strokeRatio.toFixed(3));
+    if (!row.lighting) {
       assert.ok(
-        unlitRatio >= 1.50,
-        `[${themeId}] unlit prop maintains contrast floor against ${sub.key} (${unlitRatio} >= 1.50)`
+        assessment.fillRatio >= READABILITY_TIERS[2].fillMin,
+        `[${theme}] unlit prop maintains contrast floor against ${substrate} (${fillRatio})`
       );
-    }
-
-    // 2. Lit mode across regional lighting fields and substrates (Tier 2 readability: 29.4)
-    for (const field of fields) {
-      const sample = sampleSpatialLight([field], 50, 50, { lighting: true });
-      const propLit = resolvePropAppearance(basePropFill, basePropStroke, sample, { lighting: true });
-
-      for (const sub of substrates) {
-        const renderedSub = renderSubstrate(sub, theme, field);
-        const fillRatio = Number(contrast(propLit.fill, renderedSub).toFixed(3));
-        const strokeRatio = Number(contrast(propLit.stroke, renderedSub).toFixed(3));
-        const passesTier2 = fillRatio >= 1.50 || (fillRatio >= 1.35 && strokeRatio >= 2.00);
-        assert.ok(
-          passesTier2,
-          `[${themeId}] lit prop in ${field.id} satisfies Tier 2 physical separation against ${sub.key} (fill ${fillRatio}, stroke ${strokeRatio})`
-        );
-      }
+    } else {
+      assert.ok(
+        assessment.pass,
+        `[${theme}] lit prop in ${field} satisfies Tier 2 physical separation against ${substrate} (fill ${fillRatio}, stroke ${strokeRatio})`
+      );
     }
   }
 });
@@ -515,10 +516,10 @@ test('spatial composition across two neighboring areas: normalized blending, bou
   assert.equal(remoteFills.length, 1, 'surface outside all lighting fields emits exactly 1 fillRect without splitting');
 });
 
-test('appearance resolver stays presentation-only: no simulation, server or map code imports it', () => {
+test('appearance and readability stay presentation-only: no simulation, server or map code imports them', () => {
   for (const dir of ['shared', 'server', 'map']) for (const file of readdirSync(dir, { recursive: true })) {
     if (!/\.(m?[jt]s)$/.test(file) || file.includes('node_modules')) continue;
-    assert.ok(!/(?:from|import\()\s*['"][^'"]*\/appearance\.js['"]/.test(readFileSync(path.join(dir, file), 'utf8')), `${dir}/${file} imports appearance.js`);
+    assert.ok(!/(?:from|import\()\s*['"][^'"]*\/(?:appearance|readability|art-state)\.js['"]/.test(readFileSync(path.join(dir, file), 'utf8')), `${dir}/${file} imports a presentation resolver`);
   }
 });
 
@@ -588,10 +589,10 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
         const fillRatio = Number(contrast(res.fill, sub.hex).toFixed(2));
         const edgeRatio = Number(contrast(res.outline, sub.hex).toFixed(2));
         const bestRatio = Math.max(fillRatio, edgeRatio);
-        // Prototype theme defines its own historical baseline (~1.08 on floor); all 5 night palettes satisfy Tier 2 (>= 1.50 fill or composite).
+        // Prototype preserves its historical baseline. All five night palettes satisfy the shared Tier 2 rule.
         if (themeId !== 'prototype') {
           assert.ok(
-            fillRatio >= 1.50 || (fillRatio >= 1.35 && edgeRatio >= 2.00),
+            assessContrast({ fill: res.fill, stroke: res.outline, substrate: sub.hex, tier: ROLE_TIERS.cover }).pass,
             `${themeId} hedge (${appearance ? 'styled' : 'unstyled'}) on ${sub.name}: fill=${fillRatio}, edge=${edgeRatio} must satisfy Tier 2 separation`
           );
         } else {
@@ -609,7 +610,7 @@ test('hedge and ruin-wall obstacles satisfy Tier 2 contrast separation across al
         const edgeRatio = Number(contrast(res.outline, sub.hex).toFixed(2));
         if (themeId !== 'prototype') {
           assert.ok(
-            fillRatio >= 1.50 || (fillRatio >= 1.35 && edgeRatio >= 2.00),
+            assessContrast({ fill: res.fill, stroke: res.outline, substrate: sub.hex, tier: ROLE_TIERS.cover }).pass,
             `${themeId} ruin-wall (${appearance?.material ?? 'unstyled'}) on ${sub.name}: fill=${fillRatio}, edge=${edgeRatio} must satisfy Tier 2 separation`
           );
         } else {

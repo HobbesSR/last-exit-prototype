@@ -1,15 +1,15 @@
 import { createFrameNormalizer, bodyRelations } from '../../shared/relational-frame.ts';
-import { hypot } from '/shared/math.ts';
-import { bodyShape } from '/shared/physics/presentation-geometry.ts';
-import { openPlayableArea } from '/shared/playable-area.ts';
-import { createGame } from '/shared/simulation.ts';
-import { contentById } from '/shared/simulation/content.ts';
-import { HZ } from '/shared/simulation/rules.ts';
-import { closedGateShapes, firstContact, staticShapes } from '/shared/simulation/swept.ts';
-import { TickBoundary } from '/shared/simulation/tick-boundary.ts';
-import { TickFrames } from '/shared/simulation/tick-frame.ts';
-import { matchSetup, TickMatch } from '/shared/simulation/tick-match.ts';
-import { stepTick } from '/shared/simulation/tick-step.ts';
+import { hypot } from '../../shared/math.ts';
+import { bodyShape } from '../../shared/physics/presentation-geometry.ts';
+import { openPlayableArea } from '../../shared/playable-area.ts';
+import { createGame } from '../../shared/simulation.ts';
+import { contentById } from '../../shared/simulation/content.ts';
+import { HZ } from '../../shared/simulation/rules.ts';
+import { closedGateShapes, firstContact, staticShapes } from '../../shared/simulation/swept.ts';
+import { TickBoundary } from '../../shared/simulation/tick-boundary.ts';
+import { TickFrames } from '../../shared/simulation/tick-frame.ts';
+import { matchSetup, TickMatch } from '../../shared/simulation/tick-match.ts';
+import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { SQUISH, squishShell, stepSquish } from './squish-shell.js';
 
 const LAB_FORMAT = 'last-exit-physics-lab-2';
@@ -123,6 +123,7 @@ export class PhysicsLab {
     this.springs = props.map(prop => prop.id).slice(1);
     this.impulses = new Map();
     this.config = copy;
+    this.stateExtensions = undefined;
     this.selected = next.players.find(player => player.role === 'contestant')?.id ?? next.players[0]?.id;
     this.trace = [];
     this.lastImpulse = null;
@@ -261,11 +262,43 @@ export class PhysicsLab {
     if (record?.format !== LAB_FORMAT || !Array.isArray(record.trace) || !Array.isArray(record.frames)
       || record.trace.length > MAX_ACTIONS || record.frames.length > MAX_TICKS + 1) throw new RangeError('invalid lab recording');
     await this.start({ scene: record.scene, seed: record.seed, map: record.map, content: record.content });
+    return this.replay(record, true);
+  }
+  /** A shareable view carries the ordered inputs, never the derived frame history. */
+  getState() {
+    const { scene, seed, content } = this.config;
+    const { acceleration, braking, maxImpulse, maxSpeed, geometry } = content.actorPhysics;
+    const tuning = { acceleration, braking, maxImpulse, maxSpeed, hookCooldown: content.hook.cooldownTicks,
+      contestantBodyRadius: geometry.contestant.bodyRadius, gladiatorBodyRadius: geometry.gladiator.bodyRadius };
+    const trace = this.trace.map(action => action.kind === 'cast'
+      ? { kind: 'cast', aim: action.aim, tick: action.result.tick, actorId: action.result.actorId } : action);
+    return structuredClone({ ...this.stateExtensions, tool: 'physics', version: 1, scene, seed, tuning, trace, selected: this.selected, squish: this.squishTuning });
+  }
+  async loadState(state) {
+    if (state?.tool !== 'physics' || state.version !== 1) throw new Error('Expected physics state version 1');
+    const { scene, seed, tuning = {}, trace = [], selected, squish } = state;
+    if (!Array.isArray(trace) || trace.length > MAX_ACTIONS) throw new RangeError('Invalid physics trace');
+    const config = sceneConfig(scene, seed, tuning);
+    if (squish) this.setSquishTuning(squish);
+    await this.start(config);
+    this.stateExtensions = structuredClone(state);
+    return this.replay({ trace, selected }, false);
+  }
+  describe() {
+    const frame = this.frame();
+    return { scene: this.config.scene, seed: this.config.seed, selected: this.selected,
+      tick: frame.tick, bodies: frame.bodies?.length ?? 0, contacts: this.contacts.at(-1)?.length ?? 0,
+      tethers: frame.tethers?.length ?? 0, actions: this.trace.length, lastCast: this.lastCast,
+      players: frame.players.map(({ id, x, y, role }) => ({ id, x, y, role })) };
+  }
+  replay(record, verify) {
     for (const action of record.trace) {
       if (action.kind === 'cast') {
-        if (action.result?.tick !== this.game.tick || !this.game.players.some(p => p.id === action.result.actorId)) throw new RangeError('invalid ordered cast');
-        this.selected = action.result.actorId;
-        if (JSON.stringify(this.cast(action.aim)) !== JSON.stringify(action.result)) throw new Error('rerun differs from diagnostic cast');
+        if (verify && (!action.result || typeof action.result !== 'object')) throw new RangeError('invalid ordered cast');
+        if ((action.result?.tick ?? action.tick) !== this.game.tick || !this.game.players.some(p => p.id === (action.result?.actorId ?? action.actorId))) throw new RangeError('invalid ordered cast');
+        this.selected = (action.result?.actorId ?? action.actorId);
+        const cast = this.cast(action.aim);
+        if (verify && JSON.stringify(cast) !== JSON.stringify(action.result)) throw new Error('rerun differs from diagnostic cast');
         continue;
       }
       if (action.kind === 'impulse') {
@@ -278,7 +311,8 @@ export class PhysicsLab {
       this.selected = action.actorId;
       this.tick(action.input);
     }
-    if (JSON.stringify(this.frames) !== JSON.stringify(record.frames)) throw new Error('rerun differs from retained frames');
+    if (verify && JSON.stringify(this.frames) !== JSON.stringify(record.frames)) throw new Error('rerun differs from retained frames');
+    if (!verify && record.selected === undefined) return this.frame();
     if (!this.game.players.some(p => p.id === record.selected)) throw new RangeError('invalid selected actor');
     this.selected = record.selected;
     return this.frame();

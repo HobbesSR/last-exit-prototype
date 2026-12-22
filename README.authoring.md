@@ -74,7 +74,7 @@ The same approach works for kit and loot tuning. A set inherits from its parent 
 
 ## Browser labs catalog
 
-Open `/dev` for the developer portal. All paths below use your running development server.
+Open `/dev` and pick a tool group on the right. Click **Overview** to return to the groups or **Last Exit** to open the full site map. All paths below use your running development server.
 
 | Lab | What to try |
 | --- | --- |

@@ -1,7 +1,7 @@
+import { FEATURES } from '/map/tools/drawing.ts';
+
 /** Paint one relinquished square with the Region Editor's purple hatch. */
-const BACKGROUND = 0xb58cff, STROKE = 0xd7b8ff;
 const PITCH = 8, WIDTH = 1.2;
-const cssHex = color => '#' + color.toString(16).padStart(6, '0');
 
 let hatchTile = null;
 const hatchPatterns = new WeakMap();
@@ -14,7 +14,7 @@ function patternFor(ctx) {
     hatchTile = document.createElement('canvas');
     hatchTile.width = hatchTile.height = PITCH;
     const tileContext = hatchTile.getContext('2d');
-    tileContext.strokeStyle = cssHex(STROKE);
+    tileContext.strokeStyle = FEATURES.hatch.color;
     tileContext.lineWidth = WIDTH;
     tileContext.beginPath();
     const bleed = 1, tileEnd = PITCH + bleed;
@@ -31,7 +31,7 @@ function patternFor(ctx) {
 
 export function paintRelinquishedCell(ctx, x, y, size) {
   ctx.save();
-  ctx.fillStyle = cssHex(BACKGROUND) + '40';
+  ctx.fillStyle = FEATURES.relinquished.color + '40';
   ctx.fillRect(x, y, size, size);
   const pattern = patternFor(ctx);
   if (pattern) {

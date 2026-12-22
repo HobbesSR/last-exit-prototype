@@ -1,3 +1,5 @@
+import { stateFragment } from '../map/tools/tool-state.ts';
+import { decomposeRegion } from '../map/tools/authoring.ts';
 // Standalone browser acceptance for the allocation-proposal inspector.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -58,6 +60,22 @@ try {
   await page.getByRole('button', { name: 'Download trees JSON' }).click();
   const treeFile = await treeDownload;
   assert.deepEqual(JSON.parse(await readFile(await treeFile.path(), 'utf8')), trees);
+  await page.evaluate(() => globalThis.devLab.ready);
+  const shared = await page.evaluate(() => globalThis.devLab.getState());
+  shared.future = { retained: true }; shared.options.future = true; shared.tree.future = true;
+  await page.evaluate(state => globalThis.devLab.setState(state), shared);
+  assert.deepEqual(await page.evaluate(() => globalThis.devLab.describe()), { mode: 'tree', result: decomposeRegion(shared) });
+  const unsupported = await page.evaluate(async () => {
+    try { await globalThis.devLab.setState({ ...globalThis.devLab.getState(), version: 2 }); return ''; }
+    catch (error) { return error.message; }
+  });
+  assert.match(unsupported, /Unsupported/);
+  await page.goto('about:blank');
+  await page.goto(`${base}/dev/micro/decomposition${await stateFragment(shared)}`);
+  await page.waitForFunction(() => globalThis.devLab);
+  await page.evaluate(() => globalThis.devLab.ready);
+  assert.deepEqual(await page.evaluate(() => globalThis.devLab.getState()), shared);
+  assert.match(await page.evaluate(() => globalThis.devLab.capture()), /^data:image\/png;base64,/);
   const retainedTree = await page.evaluate(() => window.decompositionTreeDebug());
   await page.getByRole('button', { name: 'Flat', exact: true }).click();
   await page.getByLabel('Canvas view').selectOption('candidates');

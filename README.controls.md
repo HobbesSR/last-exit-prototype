@@ -29,6 +29,8 @@ Eliminated gladiators keep their upgrades. After 20 seconds, you can return as s
 
 ## Match controls
 
+During play, open **Arena menu** in the upper left for recent events, the arena link, replays and lobbies. Fullscreen sits beside the minimap. Press `Esc` to close the menu.
+
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move | `WASD` or arrow keys | Left stick |
@@ -44,8 +46,8 @@ Eliminated gladiators keep their upgrades. After 20 seconds, you can return as s
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Select an item | `1`–`4` | Tap a slot |
-| Move, swap or merge | Drag between slots, or `M` then the destination number | Drag, or tap **Move / merge** then the destination |
-| Drop an item | Drag it onto the arena, or `G` for the selected slot | Drag it onto the arena, or tap **Drop selected** |
+| Move, swap or merge | Drag between slots, or `M` then the destination number | Drag between slots |
+| Drop an item | Drag it onto the arena, or `G` for the selected slot | Drag it onto the arena |
 | Reload | `R` | **Reload** |
 | Drop a whole ammo reserve | Click its ammo chip | Tap its ammo chip |
 
@@ -61,7 +63,7 @@ These are the default controls. Some older presets have six ordinary slots (`1`�
 
 ## Replays
 
-Open **Replays** (the clapperboard) in the top bar and choose a saved match. The room creator can also end a match early to save it.
+Open **Replays** (the clapperboard) and choose a saved match. During play, find it under **Arena menu**. The room creator can also end a match early to save it.
 
 - Pause or resume with `Space`, scrub the timeline, or change playback speed.
 - Pick an actor to follow. Toggle fog with `V` to compare their view with the whole arena. Try it just before a runner turns a corner. [Sight and concealment](docs/15-information-rules.md)
@@ -71,7 +73,7 @@ Open **Replays** (the clapperboard) in the top bar and choose a saved match. The
 
 **Present a live match.** From the room owner’s browser console, run `window.arenaSpectate()`. This opens an unfogged spectator view with a three-second delay. The spectator has no control over the match. [Spectator privacy](docs/24-networking-privacy.md)
 
-**Inspect a running game.** On a server with dev tools enabled, use the telescope or press the backquote key to step out of play. You can also open `?room=<id>&dev` on that server. This view shows the arena in real time.
+**Inspect a running game.** On a server with dev tools enabled, choose **Arena menu → Dev view** or press the backquote key to step out of play. You can also open `?room=<id>&dev` on that server. This view shows the arena in real time.
 
 | In dev view | Action |
 | --- | --- |
@@ -87,7 +89,7 @@ Open **Replays** (the clapperboard) in the top bar and choose a saved match. The
 If a live match stutters, capture the slowdown while it’s happening.
 
 1. Press `P` to open the profiler and keep playing for at least ten seconds. On touch devices, add `?profile=1` to the URL before joining. If the URL already contains a `?`, append `&profile=1` instead.
-2. Press `B` or tap the top-bar flag at the worst point. This marks the replay.
+2. Press `B` or choose **Arena menu → Flag lag here** at the worst point. This marks the replay.
 3. Open **Replays → Download performance diagnostics** while it’s still slow. This saves a sanitized JSON report with frame times, packet gaps, viewport, renderer and actor counts. After the match, download the replay too.
 
 [Capture procedure](docs/42.2-runtime-performance.md#capture-procedure) · [Benchmarks](docs/31.2-benchmarks-and-timing-tools.md) · [Host another match](README.md#start-a-game)

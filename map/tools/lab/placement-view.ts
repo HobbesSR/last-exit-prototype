@@ -1,3 +1,6 @@
+import { FEATURES } from '../drawing.ts';
+import { renderLegend } from './legend.ts';
+import { chrome } from "/interface/chrome.js";
 import type { PlacementRecording } from '../placement-trace.ts';
 import type { PlacementTraceEvent } from '../../macro/src/chain/placement-trace.ts';
 import type { ChainLibrary } from '../../macro/src/chain/library.ts';
@@ -14,18 +17,16 @@ type Refusal = Extract<PlacementTraceEvent, { type: 'refusal' }>;
 /** A recording is a delta log. Seeking backwards rebuilds only the selected attempt. */
 export function mountPlacementView(host: HTMLElement, run: () => void, cancel: () => void) {
   host.innerHTML = `
-    <header class="solve-header"><h1>Placement</h1>
-      <button id="solveRecord" class="primary" type="button">Record placement</button>
-      <button id="solveCancel" type="button" disabled>Cancel</button>
-      <span id="solveStatus" role="status">Record a seed to inspect its solve.</span></header>
-    <div class="solve-recipe-controls">
-      <label>Seed<input id="solveSeed" /></label>
-      <label>Zone size<select id="solveSize"></select></label>
+    <div class="solve-recipe-controls ui-panel">
+      <label>Seed<input id="solveSeed" class="ui-input" /></label>
+      <label>Zone size<select id="solveSize" class="ui-select"></select></label>
       <button id="solveRandom" type="button">New seed</button>
+      <button id="solveRecord" class="ui-button is-primary" type="button" data-tip="Record the current seed and size to replace the displayed attempts">Record placement</button>
+      <button id="solveCancel" type="button" disabled>Cancel</button>
+      <span id="solveStatus" role="status">Record placement to apply seed and size changes.</span>
     </div>
-    <p class="hint">Seed and size edits apply when you press Record placement. The attempt list belongs to the recorded seed.</p>
     <div class="solve-controls">
-      <label>Attempt <select id="solveAttempt" disabled></select></label>
+      <label>Attempt <select id="solveAttempt" class="ui-select" disabled></select></label>
       <button id="solveResult" type="button" disabled>Show result</button>
       <button id="solvePrev" type="button" disabled>← Step</button>
       <button id="solvePlay" type="button" disabled>Play</button>
@@ -33,8 +34,8 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
       <button id="solvePrevRefusal" type="button" disabled>← Refusal</button>
       <button id="solveNextRefusal" type="button" disabled>Refusal →</button>
       <button id="solveFit" type="button">Fit map</button>
-      <label>Events / second <select id="solveSpeed"><option>5</option><option selected>30</option><option>120</option></select></label>
-      <label>Seams <select id="solveSeams"><option value="connectivity">Derived connectivity</option><option value="authored">Both authored sides</option><option value="skeleton">Connectivity skeleton (#883)</option><option value="none">None</option></select></label>
+      <label>Events/s <select id="solveSpeed" aria-label="Events per second" class="ui-select"><option>5</option><option selected>30</option><option>120</option></select></label>
+      <label>Seams <select id="solveSeams" class="ui-select"><option value="connectivity">Derived connectivity</option><option value="authored">Both authored sides</option><option value="skeleton">Connectivity skeleton</option><option value="none">None</option></select></label>
     </div>
     <label class="solve-timeline">Event <input id="solveStep" aria-label="Placement event" type="range" min="0" max="0" value="0" disabled><output id="solvePosition">0 / 0</output></label>
     <div class="solve-metadata">
@@ -44,12 +45,14 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
     <div class="solve-workspace"><div class="solve-canvas-wrap"><canvas id="solveCanvas" aria-label="Placement solve"></canvas></div>
       <aside class="solve-inspector"><h2>At this step</h2><p id="solveCounters"></p><p id="solveEvent"></p><p id="solveHover" class="hint">Hover a slot for its tile and depth.</p>
       <p id="solveSeamDetail" class="hint">Hover a seam to inspect both authored sides and derived connectivity.</p>
-      <h2>Legend</h2><p class="hint">Wheel to zoom / Drag to pan / Fit to reset.</p><p class="hint">Set pieces: blue; fill: colour by depth. Derived seams: pink = hint inside one region; dark = no guaranteed boundary crossing; dotted = unsettled; pale = guaranteed crossing; orange = conflicting prescriptions. Internal region membership connects cells even when a hint is present. Gray outlines face outside the map.</p>
-      <p class="hint">Both authored sides shows two separate strokes: dark hint, pale passable, dotted any/unstated. Hover gives the side values. With no overlay, set pieces are shown as internally open shapes; this is a visual abstraction.</p>
-      <p class="hint">Connectivity skeleton (#883): teal = spanning tree edges; gold dashed = extra open seams; center lines show tree topology.</p>
-      <p class="hint">Refused component: red. Cut faces: cyan dashes. Cause slots: yellow. These are macro prescriptions and connectivity diagnostics.</p>
+      <h2>Legend</h2><p class="hint">Wheel to zoom / Drag to pan / Fit to reset.</p>
+      <p id="solveLegend" class="hint"></p>
+      <p class="hint">Fill varies by depth. A hint inside a region leaves its cells connected.
+        Authored seams show the prescriptions from both sides. Skeleton centre lines show tree topology.</p>
       <pre id="solveDetails"></pre></aside></div>`;
   const el = <T extends HTMLElement = HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
+  renderLegend(el('solveLegend'), ['set-piece', 'internal-hint', 'seam-blocked', 'unresolved',
+    'guaranteed', 'conflict', 'outside', 'passable', 'blocked', 'spanning-tree', 'extra-open', 'refusal', 'face', 'cause']);
   const step = el<HTMLInputElement>('solveStep'), attempts = el<HTMLSelectElement>('solveAttempt');
   const canvas = el<HTMLCanvasElement>('solveCanvas'), ctx = canvas.getContext('2d')!;
   let recording: PlacementRecording | null = null;
@@ -119,7 +122,7 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
     const ratio = devicePixelRatio || 1;
     canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = '#0b1015'; ctx.fillRect(0, 0, box.width, box.height);
+    ctx.fillStyle = chrome('bg'); ctx.fillRect(0, 0, box.width, box.height);
     if (!slots.length) return;
     const minX = Math.min(...slots.map(s => s.x)) * 6, minY = Math.min(...slots.map(s => s.y)) * 6;
     const width = (Math.max(...slots.map(s => s.x)) + 1) * 6 - minX;
@@ -142,11 +145,11 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
       drawnSeams = drawPlacementSeams(ctx, seams, scale, seamMode);
     }
     if (refusal) {
-      ctx.fillStyle = '#ff3c5c88';
+      ctx.fillStyle = FEATURES.refusal.color + '88';
       for (const cell of refusal.cells) ctx.fillRect(cell.x, cell.y, 1, 1);
-      ctx.strokeStyle = '#ffe477'; ctx.lineWidth = 2 / scale;
+      ctx.strokeStyle = FEATURES.cause.color; ctx.lineWidth = 2 / scale;
       for (const cause of refusal.causeSlots) { const slot = slots[cause]; if (slot) ctx.strokeRect(slot.x * 6 + .15, slot.y * 6 + .15, 5.7, 5.7); }
-      ctx.strokeStyle = '#38d9ff'; ctx.lineWidth = 3 / scale; ctx.setLineDash([4 / scale, 2 / scale]);
+      ctx.strokeStyle = FEATURES.face.color; ctx.lineWidth = 3 / scale; ctx.setLineDash([4 / scale, 2 / scale]);
       for (const face of refusal.faces) { ctx.beginPath(); ctx.moveTo(face.a.x, face.a.y); ctx.lineTo(face.b.x, face.b.y); ctx.stroke(); }
       ctx.setLineDash([]);
     }
@@ -273,9 +276,14 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
       this.stopped(`${result.events.length} events in ${(ms / 1000).toFixed(2)} s. ${result.truncated ? 'Trace limit reached: only the retained prefix is scrubbable. ' : ''}${result.error ?? 'Placement succeeded.'}`);
       chooseAttempt();
     },
+    setCamera(camera: { x: number; y: number; zoom: number }) {
+      pan = { x: camera.x, y: camera.y };
+      zoom = camera.zoom;
+      draw();
+    },
     hide: pause,
     recipeEdited: pause,
-    snapshot: () => ({ seed: recording?.seed, events: recording?.events.length ?? 0, attempt: Number(attempts.value), index, depth, stall, iterations, collapsed: tiles.size, event: events[index], truncated: recording?.truncated,
+    snapshot: () => ({ camera: { ...pan, zoom }, seed: recording?.seed, events: recording?.events.length ?? 0, attempt: Number(attempts.value), index, depth, stall, iterations, collapsed: tiles.size, event: events[index], truncated: recording?.truncated,
       seams: { mode: el<HTMLSelectElement>('solveSeams').value, drawn: drawnSeams, counts: Object.fromEntries([...new Set(seams.map(seam => seam.kind))].map(kind => [kind, seams.filter(seam => seam.kind === kind).length])) } }),
   };
 }

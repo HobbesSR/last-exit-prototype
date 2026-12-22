@@ -68,37 +68,39 @@ export async function takeTool(page, timeout = 8000) {
   await page.keyboard.press('e');
 }
 
-/** Assert that the shared dev nav and its active group/sub-tab fit inside their nav bounds and viewport. */
+/** Breadcrumbs, local tabs and Share occupy a single bar, even on narrow lab screens. */
 export async function assertDevNavFits(page, expectedGroup, expectedSub = null) {
-  const nav = await page.evaluate((sub) => {
-    const fits = (el, container) => {
+  const nav = await page.evaluate(() => {
+    const bar = document.querySelector('.global-tool-nav');
+    const bounds = bar.getBoundingClientRect();
+    const fits = el => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && r.left >= container.left - 1 && r.right <= container.right + 1
-        && r.top >= container.top - 1 && r.bottom <= container.bottom + 1 && r.right <= innerWidth + 1;
+      return r.width > 0 && r.height > 0 && r.left >= bounds.left - 1 && r.right <= bounds.right + 1
+        && r.top >= bounds.top - 1 && r.bottom <= bounds.bottom + 1 && r.right <= innerWidth + 1;
     };
-    const topNav = document.querySelector('.global-tool-nav');
-    const topRect = topNav.getBoundingClientRect();
-    const activeTop = topNav.querySelector('.links a.active');
-    const subNav = document.querySelector('.global-tool-wrapper .app-nav');
-    const subRect = subNav?.getBoundingClientRect() ?? null;
-    const activeSub = subNav?.querySelector('a.sub-tab.active') ?? null;
+    const overview = bar.querySelector('.overview-link');
+    const group = bar.querySelector('.current-group') ?? overview;
+    const tabs = [...bar.querySelectorAll('.sub-tab')];
+    const active = bar.querySelector('.sub-tab[aria-current="page"]');
     return {
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
-      activeGroup: activeTop?.textContent.trim() ?? null,
-      activeTopFits: !!activeTop && fits(activeTop, topRect),
-      allTopFit: [...topNav.querySelectorAll('.links a')].every(a => fits(a, topRect)),
-      activeSub: activeSub?.textContent.trim() ?? null,
-      activeSubFits: !sub || (!!activeSub && !!subRect && fits(activeSub, subRect)),
-      allSubFit: !sub || (!!subNav && !!subRect && [...subNav.querySelectorAll('a.sub-tab')].every(a => fits(a, subRect))),
+      singleBar: bar.parentElement.clientHeight === bounds.height && bounds.height <= 50,
+      group: group.textContent.trim(),
+      overview: overview.getAttribute('href'),
+      controlsFit: [bar.querySelector('.site-map-toggle'), overview, group].every(fits)
+        && (group === overview || fits(bar.querySelector('#lab-share'))),
+      active: active?.getAttribute('aria-label') ?? null,
+      tabsFit: tabs.every(tab => {
+        if (innerWidth <= 740 && active && tab !== active && !tab.clientWidth) return true;
+        return fits(tab) && tab.getBoundingClientRect().left >= group.getBoundingClientRect().right;
+      }),
     };
-  }, expectedSub);
+  });
   assert.equal(nav.overflow, false, `no horizontal overflow at ${page.viewportSize()?.width}px`);
-  assert.equal(nav.activeGroup, expectedGroup, 'active top nav group matches');
-  assert.equal(nav.activeTopFits, true, `active top nav tab fits: ${JSON.stringify(nav)}`);
-  assert.equal(nav.allTopFit, true, `all top nav tabs fit: ${JSON.stringify(nav)}`);
-  if (expectedSub) {
-    assert.equal(nav.activeSub, expectedSub, 'active sub-nav tab matches');
-    assert.equal(nav.activeSubFits, true, `active sub-nav tab fits: ${JSON.stringify(nav)}`);
-    assert.equal(nav.allSubFit, true, `all sub-nav tabs fit: ${JSON.stringify(nav)}`);
-  }
+  assert.equal(nav.singleBar, true, 'the lab navigation fits in one compact row');
+  assert.equal(nav.overview, '/dev', 'Overview leads back to the group tabs');
+  assert.equal(nav.group, expectedGroup);
+  assert.equal(nav.controlsFit, true, 'site map, breadcrumb and Share fit inside the bar');
+  assert.equal(nav.active, expectedSub);
+  assert.equal(nav.tabsFit, true, 'tabs fit to the right of the breadcrumb');
 }

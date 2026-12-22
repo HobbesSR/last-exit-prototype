@@ -117,6 +117,22 @@
   color: var(--ui-accent);
 }
 
+.ui-tooltip {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  max-width: min(320px, calc(100vw - 36px));
+  padding: 7px 10px;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-radius);
+  font: 12px/1.5 var(--ui-font);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 12px var(--ui-backdrop);
+}
+
 /* Form controls: a label over its input or select, and a checkbox or radio beside its text. */
 .ui-label {
   display: grid;
@@ -203,7 +219,7 @@
 }
 
 /* The notices modal (notices.js): the licence text, scrolled inside the dialog. */
-.ui-notices-text {
+.ui-notices-text, .ui-document-text {
   max-height: min(60dvh, 640px);
   margin: 0;
   padding: 12px 14px;

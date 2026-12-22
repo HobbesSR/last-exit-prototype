@@ -30,7 +30,24 @@ export async function checkClientControllers(browser, base) {
       let selectionChanges = 0, fullscreenActions = 0, replayActions = 0;
       let inputPlayer = me;
       const input = createInputController({ getPlayer: () => inputPlayer, onSelectionChange: () => selectionChanges++, onToggleFullscreen: () => fullscreenActions++, onToggleReplay: () => replayActions++ });
-      const hud = createHUDController({ selectSlot: input.selectSlot, arrange: input.toggleArrange, skill: input.skill, interact: input.interact, drop: input.drop, moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => fullscreenActions++ });
+      const hud = createHUDController({ selectSlot: input.selectSlot, skill: input.skill, interact: input.interact, moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => fullscreenActions++ });
+      // Lab fields and navigation share the HUD's delegated tooltip.
+      const fixture = document.createElement('div');
+      fixture.innerHTML = '<label data-tip="Help"><input aria-describedby="existing"></label><a data-tip="Home" href="/">Home</a>';
+      document.body.append(fixture);
+      const field = fixture.querySelector('input'), link = fixture.querySelector('a');
+      const menu = (target, pointerType) => target.dispatchEvent(new PointerEvent('contextmenu', { pointerType, bubbles: true, cancelable: true }));
+      field.focus();
+      const tooltip = { described: field.getAttribute('aria-describedby'), text: $('tooltip').textContent,
+        inputMenu: menu(field, 'mouse'), linkMenu: menu(link, 'mouse') };
+      field.blur();
+      tooltip.cleaned = field.getAttribute('aria-describedby');
+      const touch = { pointerType: 'touch', pointerId: 42, bubbles: true };
+      field.dispatchEvent(new PointerEvent('pointerdown', touch));
+      tooltip.touchMenu = menu(field, 'touch');
+      tooltip.mouseDuringTouch = menu(field, 'mouse');
+      field.dispatchEvent(new PointerEvent('pointerup', touch));
+      fixture.remove();
       const key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
       const collect = blocked => input.collectIntent({ blocked, pointerAim: 0.75 });
       key('KeyD'); key('KeyQ'); key('KeyE'); key('KeyG'); key('Digit6');
@@ -163,7 +180,7 @@ export async function checkClientControllers(browser, base) {
 
       render({});
       const slots = [...$('equipment-slots').children].map(b => b.ariaLabel);
-      const slot = index => $('equipment-slots').children[index];
+      const slot = index => $('equipment-slots').querySelector(`[data-slot="${index}"]`);
       // Synthetic events have no native active pointer; real capture is covered by browser.mjs.
       for (const button of $('equipment-slots').children) {
         button.setPointerCapture = () => {}; button.hasPointerCapture = () => false;
@@ -207,7 +224,7 @@ export async function checkClientControllers(browser, base) {
       const pinnedDrop = collect(false), afterPinnedDrop = collect(false);
       input.dropSlot(5); const blockedDragDrop = collect(true);
       document.elementFromPoint = elementFromPoint;
-      $('arrange-item').click(); $('equipment-slots').children[5].click(); $('drop-item').click(); $('interact').click(); $('fullscreen-toggle').click(); key('KeyF');
+      key('KeyM'); slot(5).click(); key('KeyG'); $('interact').click(); $('fullscreen-toggle').click(); key('KeyF');
       const clicked = collect(false);
       inputPlayer = { ...me, inventory: me.inventory.slice(0, 5) };
       render({ state: { ...state, players: [inputPlayer, state.players[1]] } });
@@ -232,18 +249,20 @@ export async function checkClientControllers(browser, base) {
       const afterReset = $('lobby-waiting').textContent;
       lobby.hide();
       const beforeDestroy = { selectionChanges, fullscreenActions, replayActions };
-      input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); $('drop-item').click();
+      input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); key('KeyG');
       const destroyed = collect(false);
       return { first, second, blurred, arranged, blocked, afterBlocked, reset, dialog, hidden, clicked, countingDown, afterReset, draggedMove, draggedDrop, cancelledDrag, tappedSlot, cancelledGestures, pinnedDrop, afterPinnedDrop, blockedDragDrop, destroyed,
         dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, dedicatedLayout, minimapDiscovery, replayTimers,
         deathOutcomeVisible, deathOutcomeHiddenInDev, deathOutcomeHiddenInReplay, deathOutcomeRestored,
         beforeDestroy, afterDestroy: { selectionChanges, fullscreenActions, replayActions }, buttonsAfterDestroy: $('equipment-slots').children.length,
-        sneakReleaseCancelled: sneakRelease.defaultPrevented };
+        tooltip, sneakReleaseCancelled: sneakRelease.defaultPrevented };
     }, { state: snapshot(game), arenaMap: game.map });
     assert.equal(result.deathOutcomeVisible, true, 'death outcome dialogue is visible when eliminated');
     assert.equal(result.deathOutcomeHiddenInDev, true, 'death outcome dialogue is hidden in dev view');
     assert.equal(result.deathOutcomeHiddenInReplay, true, 'death outcome dialogue is hidden in replay view');
     assert.equal(result.deathOutcomeRestored, true, 'death outcome dialogue is restored when leaving dev view');
+    assert.deepEqual(result.tooltip, { described: 'existing tooltip', text: 'Help', cleaned: 'existing',
+      inputMenu: true, linkMenu: true, touchMenu: false, mouseDuringTouch: true });
     assert.equal(result.first.x, 1); assert.equal(result.first.aim, 0.75); assert.equal(result.first.slot, 5);
     assert.equal(result.dedicatedLayout.sixthHidden, true);
     assert.match(result.dedicatedLayout.toolLabel, /^Tool slot \(Q\):/);

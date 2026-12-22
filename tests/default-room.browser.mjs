@@ -61,14 +61,15 @@ try {
   const tierColour = index => slot(index).evaluate(button => button.style.getPropertyValue('--weapon-tier-colour'));
   assert.equal(await tierColour(0), '#6239DC', 'the starter weapon shows tier 1 in its inventory slot');
   assert.equal(await slot(0).locator('.slot-tier-pips i').count(), 1, 'the starter weapon shows one tier pip');
-  await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
+  await page.keyboard.press('KeyM');
+  assert.equal(await page.locator('#move-hint').isVisible(), true);
   await slot(3).click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[3]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 3);
   assert.equal(await tierColour(3), '#6239DC', 'the tier accent follows the weapon to its new slot');
   assert.equal(await tierColour(0), '', 'moving the weapon clears the source slot accent');
   assert.equal(await slot(3).locator('.slot-tier-pips i').count(), 1, 'the pip follows the weapon');
   assert.equal(await slot(0).locator('.slot-tier-pips i').count(), 0, 'the source slot clears its pip');
-  await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
+  await page.keyboard.press('KeyG');
   await page.waitForFunction(() => window.arenaDebug().me.inventory[3] === null, null, { timeout: 8000 });
   assert.equal(await tierColour(3), '', 'dropping the starter weapon clears the slot accent');
   assert.equal(await slot(3).locator('.slot-tier-pips i').count(), 0, 'dropping clears the pip');

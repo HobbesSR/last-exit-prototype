@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Appearance Lab · Last Exit</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/dev/dev-nav.css">
+  <link rel="stylesheet" href="/dev/art-lab.css">
+  <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
+  <script src="/vendor/sat/SAT.js"></script>
+  <script src="/vendor/phaser/phaser.min.js" defer></script>
+  <script src="/vendor/lucide/lucide.min.js" defer></script>
+  <script type="module" src="/dev/dev-nav.js"></script>
+  <script type="module" src="/dev/art-lab.js"></script>
+</head>
+<body class="ui-page">
+  <header class="art-header">
+    <output id="status" role="status">Starting renderer…</output>
+    <button class="ui-button" id="reset">Reset edits</button>
+    <button class="ui-button is-primary" id="export"><i data-lucide="download"></i>Export patch</button>
+  </header>
+  <main aria-label="Appearance Lab">
+    <aside class="ui-panel" aria-label="Scene and styling">
+      <section>
+        <h2 class="ui-eyebrow">Scene</h2>
+        <label class="ui-label">Preset<select class="ui-select" id="scene"></select></label>
+        <label class="ui-label">Theme<select class="ui-select" id="theme"></select></label>
+        <div class="pair">
+          <label class="ui-check"><input type="checkbox" id="lighting">Lighting</label>
+          <label class="ui-check"><input type="checkbox" id="wear">Wear</label>
+          <label class="ui-check"><input type="checkbox" id="fog">Fog</label>
+          <label class="ui-check"><input type="checkbox" id="grayscale">Grayscale</label>
+        </div>
+        <label class="ui-label">Roofs<select class="ui-select" id="roofs"><option value="auto">Automatic</option><option value="closed">Closed</option><option value="open">Open</option></select></label>
+      </section>
+      <section>
+        <h2 class="ui-eyebrow">Palette</h2>
+        <div class="pair palette-source">
+          <label class="ui-label">Edit<select id="scope" class="ui-select"><option value="role">Theme role</option><option value="swatch">Swatch</option></select></label>
+          <label class="ui-label">Colour<input id="colour" type="color" class="ui-input"></label>
+        </div>
+        <select id="role" class="ui-select" aria-label="Colour name"></select>
+        <label class="ui-label">Hex, swatch or mix<input id="expression" class="ui-input" spellcheck="false"></label>
+        <div class="row">
+          <button class="ui-button" id="mix">Mix colours</button>
+          <button class="ui-button" id="revert">Revert</button>
+        </div>
+        <div id="blend" hidden>
+          <select class="ui-select" aria-label="First swatch" id="source"></select>
+          <input type="range" id="ratio" aria-label="Mix ratio" min="0" max="1" step=".01" value=".5">
+          <select class="ui-select" aria-label="Second swatch" id="target"></select>
+        </div>
+      </section>
+      <section>
+        <h2 class="ui-eyebrow">Lighting fields</h2>
+        <label class="ui-check"><input type="checkbox" id="boundaries">Show bounds</label>
+        <select class="ui-select" id="field" aria-label="Lighting field"></select>
+        <div class="row"><button class="ui-button" id="add">Add field</button><button class="ui-button" id="remove">Remove</button></div>
+        <div id="field-controls">
+          <label class="ui-label">Tint<input id="tint" class="ui-input" type="color"></label>
+          <label class="ui-label">Intensity<input id="intensity" type="range" min="0" max="1" step=".01"></label>
+          <label class="ui-label">Falloff<input id="falloff" type="range" min="0" max="400" step="1"></label>
+          <p>Drag the field to move it. Drag its corner to resize.</p>
+        </div>
+      </section>
+    </aside>
+    <div class="workspace">
+      <div class="toolbar row">
+        <select id="zoom" class="ui-select" aria-label="Zoom preset"></select>
+        <button id="out" class="ui-icon-button" aria-label="Zoom out" data-tip="Zoom out"><i data-lucide="minus"></i></button>
+        <button id="in" class="ui-icon-button" aria-label="Zoom in" data-tip="Zoom in"><i data-lucide="plus"></i></button>
+        <button id="home" class="ui-icon-button" aria-label="Reset view" data-tip="Reset view"><i data-lucide="scan"></i></button>
+        <button id="capture" class="ui-button" aria-label="Save PNG" data-tip="Save the rendered scene as PNG"><i data-lucide="camera"></i><span>Save PNG</span></button>
+      </div>
+      <div class="stage">
+        <div id="art-frame"><div id="preview"></div><div id="overlay"></div></div>
+      </div>
+      <div class="caption">Click to pin a probe · Drag to pan · Scroll to zoom</div>
+      <section class="kits">
+        <h2 class="ui-eyebrow">Building comparison</h2>
+        <div class="row">
+          <select class="ui-select" id="kit" aria-label="Building kit"></select>
+          <select class="ui-select" id="tier" aria-label="Decay tier">
+            <option value="">All tiers</option><option>intact</option><option>weathered</option><option>damaged</option>
+          </select>
+          <input class="ui-input" id="seed" type="number" value="585" min="0" aria-label="Kit seed">
+          <button class="ui-button" id="inspect">Inspect</button>
+        </div>
+        <div id="strip" aria-label="Rendered kit comparison"></div>
+      </section>
+    </div>
+    <aside class="ui-panel" aria-label="Readability">
+      <section>
+        <div class="row"><h2 class="ui-eyebrow">Probes</h2><button id="clear" class="ui-button">Clear</button></div>
+        <div id="probes"></div>
+      </section>
+      <section>
+        <h2 class="ui-eyebrow">Contrast matrix</h2>
+        <p id="summary"></p>
+        <p>Sampled colours · Failures first</p>
+        <div id="matrix"></div>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>

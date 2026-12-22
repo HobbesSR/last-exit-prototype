@@ -1,9 +1,12 @@
+import { installDevLab } from './dev-lab.js';
+import { downloadJson } from '/interface/download.js';
+import { chrome } from '/interface/chrome.js';
 import { bodyRelations } from '../../shared/relational-frame.ts';
 import { contentSizes } from '../../shared/simulation/content.ts';
 import { JELLY, PhysicsLab, sceneConfig, TICK_HZ, TICK_MS } from './physics-lab-model.js';
 import { SQUISH } from './squish-shell.js';
 
-const lab = new PhysicsLab();
+let lab = new PhysicsLab();
 const byId = id => document.getElementById(id);
 const canvas = byId('arena'), ctx = canvas.getContext('2d');
 const keys = new Set();
@@ -43,8 +46,8 @@ function shape(body, color, dashed = false) {
 
 function draw() {
   ctx.clearRect(0, 0, 800, 800);
-  ctx.fillStyle = '#263b37'; ctx.fillRect(0, 0, 800, 800);
-  ctx.strokeStyle = '#526c64'; ctx.lineWidth = 1;
+  ctx.fillStyle = chrome('surface'); ctx.fillRect(0, 0, 800, 800);
+  ctx.strokeStyle = chrome('line'); ctx.lineWidth = 1;
   for (let n = 100; n < 800; n += 100) { ctx.beginPath(); ctx.moveTo(n, 0); ctx.lineTo(n, 800); ctx.moveTo(0, n); ctx.lineTo(800, n); ctx.stroke(); }
   const frame = lab.frame(); if (!frame) return;
   ctx.fillStyle = '#667773';
@@ -98,7 +101,7 @@ function draw() {
       shape({ ...body, shape: { kind: 'circle', radius: sizes.hurt } }, '#ff80bb', body.sleeping);
       shape({ ...body, shape: { kind: 'circle', radius: geometry.headRadius } }, '#5be1d8', body.sleeping);
       shape(body, '#ffbc54', body.sleeping);
-      ctx.fillStyle = player?.id === lab.selected ? '#fff' : '#d1e3d8';
+      ctx.fillStyle = player?.id === lab.selected ? chrome('accent') : chrome('text');
       const cooling = player?.kit && player.cooldown > 0 ? ` · skill ${(player.cooldown / TICK_HZ).toFixed(1)} s` : '';
       ctx.fillText(`${player?.id}${cooling}`, body.x + 24, body.y - 20);
     } else shape(body, '#a6b5ff', body.sleeping);
@@ -215,13 +218,13 @@ const impulseValue = () => ({ x: Number(byId('impulse-x').value) || 0, y: Number
 const maxImpulse = () => Number(document.querySelector('[data-tune="maxImpulse"]').value) || 300;
 function drawDial() {
   const { x, y } = impulseValue(), full = maxImpulse(), c = DIAL / 2, over = Math.hypot(x, y) > full + 0.5;
-  dialCtx.clearRect(0, 0, DIAL, DIAL); dialCtx.fillStyle = '#0e191a'; dialCtx.fillRect(0, 0, DIAL, DIAL);
-  dialCtx.strokeStyle = '#49635e'; dialCtx.lineWidth = 1;
+  dialCtx.clearRect(0, 0, DIAL, DIAL); dialCtx.fillStyle = chrome('bg'); dialCtx.fillRect(0, 0, DIAL, DIAL);
+  dialCtx.strokeStyle = chrome('line-strong'); dialCtx.lineWidth = 1;
   for (const r of [DIAL_RADIUS, DIAL_RADIUS / 2]) { dialCtx.beginPath(); dialCtx.arc(c, c, r, 0, Math.PI * 2); dialCtx.stroke(); }
   dialCtx.beginPath(); dialCtx.moveTo(c - DIAL_RADIUS, c); dialCtx.lineTo(c + DIAL_RADIUS, c);
   dialCtx.moveTo(c, c - DIAL_RADIUS); dialCtx.lineTo(c, c + DIAL_RADIUS); dialCtx.stroke();
   const scale = Math.min(1, full / Math.max(Math.hypot(x, y), 1e-9)) * DIAL_RADIUS / full, tip = { x: c + x * scale, y: c + y * scale };
-  dialCtx.strokeStyle = dialCtx.fillStyle = over ? '#ff6b60' : '#9bf09a'; dialCtx.lineWidth = 3;
+  dialCtx.strokeStyle = dialCtx.fillStyle = over ? chrome('danger') : chrome('success'); dialCtx.lineWidth = 3;
   dialCtx.beginPath(); dialCtx.moveTo(c, c); dialCtx.lineTo(tip.x, tip.y); dialCtx.stroke();
   dialCtx.beginPath(); dialCtx.arc(tip.x, tip.y, 5, 0, Math.PI * 2); dialCtx.fill();
 }
@@ -255,9 +258,7 @@ button('play', () => { if (playing) stop(); else play(); });
 byId('speed').addEventListener('change', () => { if (playing) { stop(); play(); } });
 button('export', () => { byId('recording').value = JSON.stringify(lab.export(), null, 2); status('Pinned configuration, ordered trace, and retained frames exported.'); });
 button('download', () => {
-  const data = JSON.stringify(lab.export(), null, 2), url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  const link = document.createElement('a'); link.href = url; link.download = `physics-${lab.config.scene}-${lab.config.seed}-${lab.game.tick}.json`;
-  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJson(`physics-${lab.config.scene}-${lab.config.seed}-${lab.game.tick}.json`, lab.export(), 2);
 });
 button('import', async () => { stop(); await lab.import(JSON.parse(byId('recording').value)); refresh(); status(`Imported and reran ${lab.trace.length} ticks; retained frames match.`); });
 window.addEventListener('keydown', event => {
@@ -287,4 +288,35 @@ canvas.addEventListener('pointermove', event => {
   if (selected) aim = Math.atan2(y - selected.y, x - selected.x);
 });
 window.addEventListener('pagehide', () => { stop(); lab.dispose(); });
-reset().catch(error => status(error.message));
+installDevLab({
+  tool: 'physics',
+  start: reset,
+  getState: () => ({ ...lab.getState(), aim, impulse: impulseValue(), speed: byId('speed').value, showSquish: byId('squish-show').checked }),
+  async setState(state) {
+    // Replay off-screen first. An invalid late action must leave the current match intact.
+    const next = new PhysicsLab();
+    try { await next.loadState(state); }
+    catch (error) { next.dispose(); throw error; }
+    stop();
+    keys.clear();
+    skillPending = interactPending = false;
+    lab.dispose();
+    lab = next;
+    const { scene, seed, tuning, squish } = lab.getState();
+    byId('scene').value = scene;
+    byId('seed').value = seed;
+    for (const field of document.querySelectorAll('[data-tune]')) field.value = tuning[field.dataset.tune];
+    byId('squish-thickness').value = squish.thickness;
+    byId('squish-hold').value = squish.holdTicks;
+    byId('squish-show').checked = state.showSquish !== false;
+    byId('speed').value = state.speed ?? '1';
+    aim = state.aim ?? 0;
+    byId('impulse-x').value = state.impulse?.x ?? 300;
+    byId('impulse-y').value = state.impulse?.y ?? 0;
+    drawDial();
+    refresh();
+  },
+  describe: () => lab.describe(),
+  capture: () => canvas.toDataURL(),
+  report: status,
+});

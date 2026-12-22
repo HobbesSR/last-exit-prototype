@@ -142,18 +142,24 @@ try {
   // The rear is three units closer than the case. Opening it leaves that case available.
   await live.waitForFunction(() => document.getElementById('interact').dataset.tip === 'Open trunk (E)', null, { timeout: 10000 });
   assert.deepEqual(await button(), { label: 'TRUNK', tip: 'Open trunk (E)', hint: false });
+  const prompt = live.locator('#interaction-hint');
+  assert.ok(await prompt.isVisible(), 'keyboard players see the nearby action');
+  assert.equal(await prompt.innerText(), 'Open trunk (E)');
   await live.screenshot({ path: 'test-results/trunk-closed.png' });
   await live.keyboard.press('e');
   await live.waitForFunction(() => window.arenaDebug().caseHint && document.getElementById('interact-label').textContent === 'OPEN', null, { timeout: 10000 });
   await live.screenshot({ path: 'test-results/trunk-open.png' });
   const shown = await button();
   assert.deepEqual(shown, { label: 'OPEN', tip: 'Open case (E)', hint: true });
+  assert.ok(await prompt.isVisible());
+  assert.equal(await prompt.innerText(), 'Open case (E)');
   await live.keyboard.press('e');
   await live.waitForFunction(() => !window.arenaDebug().caseHint, null, { timeout: 10000 });
   const samples = [];
   for (let i = 0; i < 10; i++) { samples.push(await button()); await live.waitForTimeout(50); }
   for (const sample of samples) assert.equal(sample.label === 'OPEN', sample.hint, `the button agrees with the draw: ${JSON.stringify(sample)}`);
   assert.ok(samples.every(sample => !sample.hint && sample.tip !== 'Open case (E)'), 'an opened case is never advertised');
+  assert.ok(await prompt.filter({ hasText: 'Open case (E)' }).isHidden());
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ passed: true, browser: browser.version(), checks: ['four looks drawn and distinct', 'off-camera skipped', 'hint only for shown cases', 'live hint follows the draw and clears on open', 'no page errors'] }));
 } finally { await browser.close(); await server.close(); }

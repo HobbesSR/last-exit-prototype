@@ -1,3 +1,4 @@
+import { setPieceSlots } from "../library-preview.ts";
 /** Set-piece slots, layout painting and class bindings. */
 import type { ChainLibrary, ChainSetPieceSlot } from "../../macro/src/chain/library.ts";
 import { state, select, current, field, choice, paragraph, changed, edited, render } from "./chain-author-shared.ts";
@@ -162,7 +163,7 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
       item.dataset.tileset = id;
       if (id === state.activeLayoutBrush) item.classList.add("active");
       if (index < 9) {
-        item.title = `Select tile set "${id}" (Hotkey: ${index + 1})`;
+        item.dataset.tip = `Select tile set "${id}" (Hotkey: ${index + 1})`;
       }
 
       const swatch = document.createElement("span");
@@ -219,6 +220,7 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
       maxDy = Math.max(maxDy, s.dy + 1);
     }
 
+    const previewSlots = setPieceSlots(state.library, piece.id);
     const cols = maxDx - minDx + 1;
     const rows = maxDy - minDy + 1;
     if (!Number.isSafeInteger(cols * rows) || cols * rows > 10_000) {
@@ -246,7 +248,7 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
           }
           cell.dataset.tileset = slot.tileSetId;
           const tileSet = state.library.tileSets.find((s) => s.id === slot.tileSetId);
-          const memberId = tileSet?.members[0];
+          const memberId = previewSlots[piece.tiles.indexOf(slot)]?.memberId;
           const memberTile = memberId ? state.library.tiles.find((t) => t.id === memberId) : undefined;
           if (memberTile) {
             const thumb = tileThumbnail(memberTile);
@@ -270,14 +272,14 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
             const countSpan = document.createElement("span");
             countSpan.className = "slot-member-count";
             countSpan.textContent = `[${tileSet.members.length}]`;
-            countSpan.title = `Tile set "${slot.tileSetId}" has ${tileSet.members.length} members: ${tileSet.members.join(", ")}`;
+            countSpan.dataset.tip = `Tile set "${slot.tileSetId}" has ${tileSet.members.length} members: ${tileSet.members.join(", ")}`;
             cell.append(countSpan);
           }
-          cell.title = matchingSlots.length > 1
+          cell.dataset.tip = matchingSlots.length > 1
             ? `Warning: ${matchingSlots.length} duplicate slots at (${dx}, ${dy})!\nLeft-click to rotate · Right-click to remove`
             : `Slot (${dx}, ${dy}) · Set: ${slot.tileSetId}${tileSet && tileSet.members.length > 1 ? ` (${tileSet.members.length} members)` : ""} · Rot: ${slot.orientation ?? 0}°\nLeft-click to rotate · Right-click to remove`;
         } else {
-          cell.title = `(${dx}, ${dy})\nLeft-click to place "${state.activeLayoutBrush}"`;
+          cell.dataset.tip = `(${dx}, ${dy})\nLeft-click to place "${state.activeLayoutBrush}"`;
         }
 
         cell.tabIndex = 0;
@@ -427,7 +429,7 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
       linkBtn.type = "button";
       linkBtn.className = "piece-class-link-btn";
       linkBtn.textContent = "Edit class →";
-      linkBtn.title = `Switch to editing set piece class "${spClass.id}"`;
+      linkBtn.dataset.tip = `Switch to editing set piece class "${spClass.id}"`;
       linkBtn.onclick = () => {
         select("chainSection").value = "setPieceClasses";
         state.selectedId = spClass.id;

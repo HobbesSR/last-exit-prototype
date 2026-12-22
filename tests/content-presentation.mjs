@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createArenaServer } from '../server/index.js';
 import { createMapGenerator } from '../server/map-generator.js';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { spawnEdge } from './helpers/edge.js';
 import { listen } from './helpers/listen.js';
 import { createGameRecord, snapshot, VERSION } from '../shared/simulation.ts';
@@ -62,9 +63,9 @@ async function checkControls(browser, base) {
       const { createHUDController } = await import('/hud-controller.js');
       const { fillKitOptions, fillFollowOptions } = await import('/ui.js');
       const $ = id => document.getElementById(id), noop = () => {};
-      const hud = createHUDController({ selectSlot: noop, arrange: noop, skill: noop, interact: noop, drop: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, canDrag: () => false, toggleFullscreen: noop });
+      const hud = createHUDController({ selectSlot: noop, skill: noop, interact: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, canDrag: () => false, toggleFullscreen: noop });
       const base = { state, arenaMap, playerId: state.players[0].id, view: 'play', savedReplay: null, selection: { moveFrom: null }, visibility: { directed: true } };
-      const slots = () => [...$('equipment-slots').children].slice(0, 3).map(b => [b.ariaLabel, b.title]);
+      const slots = () => [...$('equipment-slots').children].slice(0, 3).map(b => [b.ariaLabel, b.dataset.tip]);
       const read = () => ({ slots: slots(), clock: $('clock').textContent, objective: $('objective').textContent });
       hud.render({ ...base, presentation: a }); const first = read();
       // The inventory image must load the same SVG the ground drawer resolves (#2067).
@@ -343,13 +344,13 @@ export async function checkContentPresentation(browser) {
     await dev.route('**/api/replays', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'content-a', seed: 777, ticks: 40, escaped: 0, createdAt: Date.now() }]) }));
     const recording = JSON.stringify(recordingA());
     await dev.route('**/api/replays/content-a', route => route.fulfill({ contentType: 'application/json', body: recording }));
-    await dev.getByRole('button', { name: 'Replays', exact: true }).click();
+    await clickArenaAction(dev, 'Replays');
     await dev.getByRole('button', { name: 'Play arena 777', exact: true }).click();
     await dev.waitForFunction(() => window.arenaDebug().replay && window.arenaDebug().content === 'browser-content-a');
     await dev.evaluate(() => { const b = document.getElementById('replay-play'); if (b.ariaLabel === 'Pause replay') b.click(); });
     await dev.locator('#replay-seek').fill('0');
     const replayView = () => dev.evaluate(() => ({
-      slots: [...document.getElementById('equipment-slots').children].slice(0, 2).map(b => [b.ariaLabel, b.title]),
+      slots: [...document.getElementById('equipment-slots').children].slice(0, 2).map(b => [b.ariaLabel, b.dataset.tip]),
       clock: document.getElementById('clock').textContent,
       follow: [...document.querySelectorAll('#replay-focus optgroup[label="Gladiators"] option')].map(o => o.textContent),
     }));
@@ -379,7 +380,7 @@ export async function checkContentPresentation(browser) {
     assert.deepEqual(await owner.evaluate(() => [document.getElementById('player-name').textContent, document.getElementById('skill').dataset.tip]), ['GUARD', 'Stomp (Q)']);
     assert.match(await owner.locator('#clock').textContent(), /^02:[0-2]\d$/, 'B\'s 3000-tick match');
     // Stepping out to the dev feed labels its roster from that feed's own descriptor.
-    await owner.getByRole('button', { name: 'Dev view', exact: true }).click();
+    await clickArenaAction(owner, 'Dev view');
     await owner.waitForFunction(() => window.arenaDebug().devFeed && [...document.querySelectorAll('#dev-focus option')].some(o => o.textContent === 'Runner / Guard'));
     assert.equal(await owner.evaluate(() => window.arenaDebug().content), 'browser-content-b');
     assert.deepEqual(errors, []);

@@ -107,6 +107,8 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   // An older link's lane-ends toggle and checkpoint preview were adopted or retired by #1656, so they are dropped.
   const older = mapLabState({ ...state, experiments: { ...state.experiments, checkpointEnds: true }, preview: 'crossing' });
   assert.deepEqual(older, state);
+  const extended = { ...state, experiments: { ...state.experiments, futureToggle: { enabled: true } } };
+  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(extended)), extended);
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
   assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
   assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);
@@ -150,6 +152,8 @@ test('region_build builds a type over consecutive seeds, a brief, or a map regio
 test('the MCP generates a map, validates it, and bounds what it runs', async () => {
   const call = (id, name, args) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
   const region = generate('mcp', SMALL).results[0].brief.id;
+  const invalidBrief = regionExample({ type: 'depot', seed: 42 });
+  invalidBrief.portals[0].x = 999;
   const requests = [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
     { jsonrpc: '2.0', method: 'notifications/initialized', params: {} },
@@ -166,6 +170,10 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
     call(13, 'region_build', { map: { seed: 'mcp', params: SMALL }, region }),
     call(14, 'region_build', { type: 'cover', count: 9, picture: true }),
     call(15, 'map_generate', { seed: 'mcp', params: SMALL, library: CHAIN_LIBRARY }),
+    call(16, 'region_build', { brief: invalidBrief, count: 2, picture: true }),
+    call(17, 'map_generate', { state: stateOf('mcp', SMALL), seed: 'other' }),
+    call(18, 'library_validate', {}),
+    call(19, 'library_validate', { library: {}, state: {} }),
     { jsonrpc: '2.0', id: 7, method: 'nope' },
   ];
   // The server answers each line in turn and exits when its input ends, so no wait is guessed.
@@ -174,6 +182,7 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   const body = id => JSON.parse(replies.get(id).result.content[0].text);
   assert.ok(replies.get(1).result.capabilities.tools);
   const toolNames = replies.get(2).result.tools.map(tool => tool.name);
+  for (const tool of replies.get(2).result.tools) assert.equal(tool.inputSchema.oneOf, undefined, tool.name);
   assert.deepEqual(toolNames.slice(0, 6), ['map_generate', 'region_build', 'map_validate', 'library_validate', 'map_batch', 'library_get']);
   assert.ok(toolNames.includes('workshop_discover') && toolNames.includes('workshop_compare'));
   const generated = body(3);
@@ -187,6 +196,8 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   assert.equal(replies.get(5).result.isError, true);
   assert.match(body(5).error, /a diagnosed batch takes at most 5 maps/);
   assert.match(body(6).error, /seed must be a string or number/);
+  assert.match(body(17).error, /state or a map recipe/);
+  for (const id of [18, 19]) assert.match(body(id).error, /exactly one of library and state/);
   assert.equal(body(8).name, 'diamond-24x12');
   assert.match(body(9).error, /no region nowhere in this map/);
   assert.match(body(10).error, /region and includeMap go with picture: true/);
@@ -206,6 +217,13 @@ test('the MCP generates a map, validates it, and bounds what it runs', async () 
   assert.deepEqual(Buffer.from(images[1].data, 'base64'), Buffer.from(picturePng(picture([buildRegion(regionExample({ type: 'cover', seed: 4218 }))]))));
   assert.deepEqual(await opens(body(13).link), stateOf('mcp', SMALL, {}, { region }));
   assert.match(body(14).error, /a pictured region_build takes at most 8 seeds/);
+  // A failure to build a preview must not turn the individual seed reports into a tool error.
+  const failed = body(16);
+  assert.equal(failed.valid, false);
+  assert.deepEqual(failed.runs.map(run => run.seed), [42, 43]);
+  for (const run of failed.runs) assert.match(run.errors[0], /Invalid brief: Portal .*perimeter/);
+  assert.equal(failed.link, undefined);
+  assert.equal(failed.state, undefined);
   assert.equal(replies.get(7).error.code, -32601);
   assert.equal(replies.get(null).error.code, -32700);
 

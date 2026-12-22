@@ -10,7 +10,7 @@ import * as profiler from '/shared/profiler.ts';
 import { CLIENT_MESSAGE, HTTP_ENDPOINT } from '/shared/protocol.ts';
 import { contentById, contentReach } from '/shared/simulation/content.ts';
 import { transitOptions } from '/shared/simulation/transit.ts';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 import { createLobbyController } from '/lobby-controller.js';
 import { createDeployController } from '/deploy-controller.js';
 import { createArchiveController } from '/archive-controller.js';
@@ -39,8 +39,8 @@ const inputController = createInputController({
   onMarkLag: () => markLag()
 });
 const hudController = createHUDController({
-  selectSlot: index => inputController.selectSlot(index), arrange: () => inputController.toggleArrange(),
-  skill: () => inputController.skill(), interact: () => inputController.interact(), drop: () => inputController.drop(),
+  selectSlot: index => inputController.selectSlot(index),
+  skill: () => inputController.skill(), interact: () => inputController.interact(),
   reload: () => inputController.reload(), dropAmmo: family => inputController.dropAmmo(family),
   transit: stationId => inputController.transit(stationId),
   moveSlot: (from, to) => inputController.moveSlot(from, to), dropSlot: from => inputController.dropSlot(from),
@@ -259,6 +259,12 @@ let palette = (() => {
   try { const saved = localStorage.getItem(PALETTE_KEY); if (Object.hasOwn(THEMES, saved ?? '')) return saved; } catch { /* Storage may be unavailable. */ }
   return DEFAULT_THEME;
 })();
+function artPreference(name) {
+  const asked = new URLSearchParams(location.search).get(name);
+  if (asked === '0' || asked === '1') return asked === '1';
+  try { return localStorage.getItem(`last-exit:${name}`) !== '0'; } catch { return true; }
+}
+const artPreferences = { lighting: artPreference('lighting'), wear: artPreference('wear') };
 hudController.setPalette(palette);
 function choosePalette(id) {
   palette = Object.hasOwn(THEMES, id) ? id : DEFAULT_THEME;
@@ -272,6 +278,7 @@ const sight = await initCoreSight();
 const ArenaScene = makeArenaScene({
   sight,
   palette: () => palette,
+  artOptions: () => artPreferences,
   map: () => arenaMap, state: () => presentationFrame(), playerId: () => room.playerId(),
   kits: () => displayPresentation()?.kits,
   presentation: () => displayPresentation(),
@@ -334,6 +341,8 @@ function toggleFullscreen() { if (!document.fullscreenElement) { document.docume
 document.addEventListener('fullscreenchange', () => {
   const isFull = !!document.fullscreenElement;
   $('fullscreen-toggle').classList.toggle('active', isFull);
+  $('fullscreen-toggle').setAttribute('aria-pressed', String(isFull));
+  $('fullscreen-toggle').dataset.tip = isFull ? 'Exit fullscreen (F)' : 'Fullscreen (F)';
   $('fullscreen-toggle').innerHTML = icon(isFull ? 'minimize' : 'maximize');
 });
 function togglePause() {
@@ -425,11 +434,31 @@ const devView = createDevView({
 const watchReplay = id => { devView.leave(); void replayController.watch(id); };
 for (const [id, { label }] of Object.entries(THEMES)) $('dev-palette').add(new Option(label, id));
 $('dev-palette').value = palette;
+for (const name of ['lighting', 'wear']) {
+  const button = $(`dev-${name}`);
+  const refresh = () => {
+    button.classList.toggle('active', artPreferences[name]);
+    button.setAttribute('aria-pressed', String(artPreferences[name]));
+  };
+  refresh();
+  button.onclick = () => {
+    artPreferences[name] = !artPreferences[name];
+    try { localStorage.setItem(`last-exit:${name}`, artPreferences[name] ? '1' : '0'); } catch { /* Storage may be unavailable. */ }
+    scene?.setArtOptions(artPreferences); refresh(); button.blur();
+  };
+}
 $('dev-palette').onchange = event => { choosePalette(event.currentTarget.value); event.currentTarget.blur(); };
 $('watch-match').onclick = () => { if (room.savedReplay()) watchReplay(room.savedReplay().id); };
 icons();
 bindNotices();
 const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: css(themeColors(palette).background), antialias: true, scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: ArenaScene, audio: { noAudio: true }, render: { preserveDrawingBuffer: true } });
+// Entering play removes the header without a window resize. A phone rotation
+// can also report its orientation before the new viewport dimensions settle.
+new ResizeObserver(([{ contentRect: { width, height } }]) => {
+  if (game.canvas && (game.canvas.width !== width || game.canvas.height !== height)) {
+    game.scale.setParentSize(width, height);
+  }
+}).observe($('game'));
 // Phaser's own render pass runs after the scene's update, outside render.frame. It is where Graphics
 // are tessellated and batched, so it must be timed separately or draw cost is invisible here.
 game.events.on('prerender', () => profiler.start('render.draw'));
@@ -464,7 +493,7 @@ window.arenaProfiling = profile.setProfiling;
 // tooling will grow from, and what the tests drive.
 window.arenaSpectate = () => connect({ room: room.roomId(), key: room.ownerKey(), mode: 'spectator' });
 // Read-only inspection surface for reproducible browser smoke tests.
-window.arenaDebug = () => ({ tick: state?.tick, palette, version: state?.version ?? state?.physicsProfile, room: room.roomId(), content: displayPresentation()?.contentId ?? null, directed: directed(), spectating: !!state && !room.playerId(), shots: scene?.shots, caseHint: scene?.caseHint ?? false, me: me(), replay: replayController.active(), follow: director.followId(), dev: devView.active(), devFeed: devView.feeding(), view: currentView(), paused: room.paused(), fog: director.fog(), viewer: director.viewer()?.id ?? null, phase: state?.phase, exitSlots: state?.exitSlots, channel: me()?.channel, actorCount: scene?.actors.size, roofs: scene && [...scene.roofs].map(([id, roof]) => ({ id, visible: roof.visible })), actors: scene && [...scene.actors].map(([id, a]) => ({ id, visible: a.container.visible, x: a.container.x, y: a.container.y, geometry: { visible: a.geometry.visible, scale: a.geometry.scaleX, commands: a.geometry.visible ? a.geometry.commandBuffer : [] } })), markerScale: scene?.marker, aim: inputController.aim(), cameraWidth: scene?.cameras.main.worldView.width, cameraHeight: scene?.cameras.main.worldView.height, camera: scene && { x: scene.cameras.main.worldView.x, y: scene.cameras.main.worldView.y, zoom: scene.cameras.main.zoom }, mapWidth: arenaMap?.width, map: arenaMap && { seed: arenaMap.seed, width: arenaMap.width, height: arenaMap.height, playableArea: arenaMap.playableArea, exit: arenaMap.exit, exits: arenaMap.exits, spawns: arenaMap.spawns, hunterSpawns: arenaMap.hunterSpawns, stations: arenaMap.stations.map(({ x, y }) => ({ x, y })), chargers: arenaMap.chargers.map(({ x, y }) => ({ x, y })) }, vision: scene?.visionPoints, predicted: prediction.predicted() && { x: prediction.predicted().x, y: prediction.predicted().y }, buffer: snapshots.stats(),
+window.arenaDebug = () => ({ tick: state?.tick, palette, lighting: scene?.lighting, wear: scene?.wear, version: state?.version ?? state?.physicsProfile, room: room.roomId(), content: displayPresentation()?.contentId ?? null, directed: directed(), spectating: !!state && !room.playerId(), shots: scene?.shots, caseHint: scene?.caseHint ?? false, me: me(), replay: replayController.active(), follow: director.followId(), dev: devView.active(), devFeed: devView.feeding(), view: currentView(), paused: room.paused(), fog: director.fog(), viewer: director.viewer()?.id ?? null, phase: state?.phase, exitSlots: state?.exitSlots, channel: me()?.channel, actorCount: scene?.actors.size, roofs: scene && [...scene.roofs].map(([id, roof]) => ({ id, visible: roof.visible, alpha: roof.alpha })), actors: scene && [...scene.actors].map(([id, a]) => ({ id, visible: a.container.visible, x: a.container.x, y: a.container.y, geometry: { visible: a.geometry.visible, scale: a.geometry.scaleX, commands: a.geometry.visible ? a.geometry.commandBuffer : [] } })), markerScale: scene?.marker, aim: inputController.aim(), cameraWidth: scene?.cameras.main.worldView.width, cameraHeight: scene?.cameras.main.worldView.height, camera: scene && { x: scene.cameras.main.worldView.x, y: scene.cameras.main.worldView.y, zoom: scene.cameras.main.zoom }, mapWidth: arenaMap?.width, map: arenaMap && { seed: arenaMap.seed, width: arenaMap.width, height: arenaMap.height, playableArea: arenaMap.playableArea, exit: arenaMap.exit, exits: arenaMap.exits, spawns: arenaMap.spawns, hunterSpawns: arenaMap.hunterSpawns, stations: arenaMap.stations.map(({ x, y }) => ({ x, y })), chargers: arenaMap.chargers.map(({ x, y }) => ({ x, y })) }, vision: scene?.visionPoints, predicted: prediction.predicted() && { x: prediction.predicted().x, y: prediction.predicted().y }, buffer: snapshots.stats(),
   discoveredCount: room.discovered().size ?? 0,
   physicsPrediction: prediction.stats(),
   pending: prediction.pendingCount(), inputStalled: me()?.inputStalled ?? null, rtt: room.roundTripMs() });

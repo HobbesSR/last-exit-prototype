@@ -1,3 +1,4 @@
+import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
@@ -13,11 +14,11 @@ import { designsNotUsed, drawAllocation, drawDesignGraph, drawOpenings, drawSpan
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RouteMeasure } from "../routes.ts";
 import { openChainEntry } from "./chain-author.ts";
-import { download } from "./download.ts";
+import { download } from "/interface/download.js";
 import { PARTS, PART_FILL } from "./parts.ts";
 import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords, standInShadowAnchors } from "../standins.ts";
 import { isAppearanceName } from "../../../shared/appearance-names.ts";
-import { CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
+import { FEATURES, SITES, legendEntry, classColour, rgb, CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
 type Context = CanvasRenderingContext2D;
 export type Views = MapViews<RegionElement>;
@@ -141,10 +142,10 @@ function dot(g: Context, x: number, y: number, radius: number): void {
 /** Text on a dark backing, 11 screen pixels high, with its top left at (x, y) in cell units. */
 function tag(g: Context, text: string, x: number, y: number, px: number, fill: string): void {
   const size = 11;
-  g.font = `${size * px}px system-ui, sans-serif`;
+  g.font = `${size * px}px ${chrome("font")}`;
   g.textBaseline = "top";
   const pad = 2 * px, width = g.measureText(text).width;
-  g.fillStyle = "rgb(11 16 21 / 0.78)";
+  g.fillStyle = chrome("backdrop");
   g.fillRect(x, y, width + 2 * pad, size * px + 2 * pad);
   g.fillStyle = fill;
   g.fillText(text, x + pad, y + pad);
@@ -171,9 +172,6 @@ function zoneAt(v: Views, x: number, y: number): Views["zones"][number] | undefi
 
 // ── Layers ──────────────────────────────────────────────────────────────────
 
-const CONTESTANT_ROUTE = "#7fd0ff";
-const HUNTER_ROUTE = "#ff7a6b";
-const SQUEEZE = "#ffe14d";
 
 /** A route as a path, in the built map's coordinates. */
 function routePath(points: Array<{ x: number; y: number }>): Path2D {
@@ -242,9 +240,8 @@ export function createLayers(state: LayerContext): Layer[] {
 
   /** The slot holding a cell, with its set piece instance. */
   const slotOf = (x: number, y: number) => state.slotAt.get(`${Math.floor(x / CHAIN_TILE_SIZE)},${Math.floor(y / CHAIN_TILE_SIZE)}`);
-  const TILE_LINE = "#dfe7ea";
-  const BRIEF_PORTAL = "#ffb35c";
-  const LOT_LINE = "#f4e285";
+  const TILE_LINE = FEATURES.tile.color;
+  const LOT_LINE = FEATURES.lot.color;
   const pieceColour = (setPieceClass: string) => css(colour(setPieceClass, 75, 62));
   /** Labels are drawn once a tile is this many screen pixels across. */
   const LABEL_TILE_PX = 72;
@@ -260,11 +257,11 @@ export function createLayers(state: LayerContext): Layer[] {
   }
 
   /** One part of the built map, filled in its colour. */
-  function partLayer(part: Part, label: string, legend: string): Layer {
+  function partLayer(part: Part, label: string): Layer {
     const fill = PART_FILL[part];
     return {
       id: part, pass: "areas", label, stage: "built", on: true, opacity: 1,
-      legend: () => [[legend, fill]],
+      legend: () => [legendEntry(part)],
       paint: (g) => {
         if (!state.parts) return;
         g.fillStyle = fill;
@@ -276,7 +273,7 @@ export function createLayers(state: LayerContext): Layer[] {
   return [
     {
       id: "layout", pass: "marks", label: "Layout: tiles and set pieces", stage: "layout", on: false, opacity: 1,
-      legend: () => [["tile", TILE_LINE], ...[...new Set(state.map?.layout.setPieces.map((piece) => piece.setPieceClass))]
+      legend: () => [legendEntry("tile"), ...[...new Set(state.map?.layout.setPieces.map((piece) => piece.setPieceClass))]
         .map((name): [string, string] => [`set piece, ${name}`, pieceColour(name)])],
       paint: (g, _, px) => {
         if (!state.map) return;
@@ -326,12 +323,13 @@ export function createLayers(state: LayerContext): Layer[] {
     {
       id: "declared", pass: "areas", label: "Declared classes", stage: "declaredGrid", on: false, opacity: 1,
       cells: (v) => (cell) => v.declaredGrid.cells[cell] || null,
-      colour: (name) => (name === "any" ? [70, 78, 84] : colour(name)),
+      colour: classColour,
       inspect: (v, { cell }) => [`Declared: ${v.declaredGrid.cells[cell] || "outside the mask"}`],
     },
     {
       id: "resolved", pass: "areas", label: "Resolved classes", stage: "resolved", on: false, opacity: 1,
       cells: (v) => (cell) => v.resolved.cells[cell] || null,
+      colour: classColour,
       inspect: (v, { cell }) => (v.resolved.cells[cell] ? [`Resolved: ${v.resolved.cells[cell]}`] : []),
     },
     {
@@ -341,7 +339,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "portals", pass: "marks", label: "Boundaries and portals", stage: "regions", on: true, opacity: 1,
-      legend: () => [["boundary", INK], ["portal", PORTAL_LINE]],
+      legend: () => [["boundary", INK], legendEntry("portal")],
       paint: (g, v, px) => {
         const boundaries = new Path2D(), portals = new Path2D();
         for (const boundary of v.regions.boundaries) runLine(boundaries, boundary.run);
@@ -399,7 +397,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "reducedFill", pass: "areas", label: "Reduced fill: guaranteed clear cells", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["owned cell excluded from geometry fill", "#347b90"]],
+      legend: () => [legendEntry("geometry-clear")],
       cells: (v) => {
         const { width } = v.resolved, excluded = new Set<number>();
         for (const brief of v.briefs) {
@@ -408,7 +406,7 @@ export function createLayers(state: LayerContext): Layer[] {
         }
         return (cell) => excluded.has(cell) ? "guaranteed clear" : null;
       },
-      colour: () => [52, 123, 144, 140],
+      colour: () => [...rgb(FEATURES["geometry-clear"].color), 140],
       inspect: (_, { region, x, y }) => {
         const brief = region && state.briefOf.get(region.id)?.brief;
         if (!brief) return [];
@@ -419,11 +417,11 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "internalGuaranteed", pass: "marks", label: "Internal guaranteed runs", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["internal passability requirement", "#ffac6b"]],
+      legend: () => [legendEntry("passable")],
       paint: (g, v, px) => {
         const lines = new Path2D();
         for (const brief of v.briefs) for (const run of brief.internalGuaranteed ?? []) runLine(lines, run);
-        g.strokeStyle = "#ffac6b";
+        g.strokeStyle = FEATURES["passable"].color;
         g.lineWidth = Math.max(0.12, 2 * px);
         g.stroke(lines);
       },
@@ -434,7 +432,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "briefs", pass: "marks", label: "Briefs: portals, hints and core elements", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["portal, as its region's brief states it", BRIEF_PORTAL], ["strong hint", "#e2807f"], ["weak hint", "#b78e59"], ["core elements assigned", "#ffd166"]],
+      legend: () => [legendEntry("brief-portal"), legendEntry("strong-hint"), legendEntry("weak-hint"), legendEntry("core")],
       paint: (g, v, px) => {
         // Each region's portals and hints are drawn a little inside it, so a shared edge shows
         // both briefs' statements. Portal ids are too long to label; the inspector lists them.
@@ -455,18 +453,18 @@ export function createLayers(state: LayerContext): Layer[] {
           for (const hint of brief?.hints ?? []) addRun(hint.strength === "strong" ? strong : weak, hint, own);
         });
         g.lineCap = "butt";
-        g.strokeStyle = "#b78e59";
+        g.strokeStyle = FEATURES["weak-hint"].color;
         g.lineWidth = Math.max(0.08, 1.25 * px);
         g.stroke(weak);
-        g.strokeStyle = "#e2807f";
+        g.strokeStyle = FEATURES["strong-hint"].color;
         g.lineWidth = Math.max(0.11, 1.75 * px);
         g.stroke(strong);
-        g.strokeStyle = BRIEF_PORTAL;
+        g.strokeStyle = FEATURES["portal"].color;
         g.lineWidth = Math.max(0.12, 2 * px);
         g.stroke(portals);
         for (const { brief, anchor } of state.briefOf.values()) {
           const text = assigned(brief);
-          if (text) tag(g, text, anchor.x, anchor.y, px, "#ffd166");
+          if (text) tag(g, text, anchor.x, anchor.y, px, FEATURES["core"].color);
         }
       },
       inspect: (_, { region }) => {
@@ -486,11 +484,10 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "notablePoints", pass: "marks", label: "Selected region notable points", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["convex corner", "#59d7ff"], ["reflex corner", "#ff8b66"], ["neck", "#f8de62"], ["hole centre", "#db91ff"]],
+      legend: () => [legendEntry("convex-corner"), legendEntry("reflex-corner"), legendEntry("neck"), legendEntry("hole-centre")],
       paint: (g, v, px) => {
-        const colours = { "convex-corner": "#59d7ff", "reflex-corner": "#ff8b66", neck: "#f8de62", "hole-centre": "#db91ff" };
         for (const { point, kind } of state.notablePoints) {
-          g.fillStyle = colours[kind];
+          g.fillStyle = FEATURES[kind].color;
           dot(g, point.x / v.built.cellSize, point.y / v.built.cellSize, 5 * px);
         }
         state.drawnTraces.notablePoints = { points: state.notablePoints.map(({ point, kind }) => ({ kind, x: point.x / v.built.cellSize, y: point.y / v.built.cellSize })) };
@@ -498,7 +495,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "lots", pass: "marks", label: "Drill-down: block lots", stage: "results", on: true, opacity: 1,
-      legend: () => [["lot, a block's child region", LOT_LINE]],
+      legend: () => [legendEntry("lot")],
       paint: (g, _, px) => {
         if (!state.drill || !drillShown()) return;
         g.strokeStyle = LOT_LINE;
@@ -544,7 +541,7 @@ export function createLayers(state: LayerContext): Layer[] {
     traceLayer("openings", "Drill-down: openings", "marks", true, drawOpenings),
     traceLayer("graph", "Drill-down: design graph", "marks", false, drawDesignGraph),
     {
-      ...partLayer("walls", "Building walls and fences", "building wall or chain-link fence"),
+      ...partLayer("walls", "Building walls and fences"),
       inspect: (_, { built }) => {
         if (!built) return [];
         const own = state.parts?.regions.get(built.brief.id);
@@ -554,15 +551,15 @@ export function createLayers(state: LayerContext): Layer[] {
         ];
       },
     },
-    partLayer("ruins", "Ruin walls and rubble", "ruin wall"),
-    partLayer("cover", "Cover", "container, crate, tree or hedge"),
-    partLayer("windows", "Windows", "window"),
-    partLayer("pipes", "Pipe runs", "pipe run"),
-    partLayer("doors", "Doors", "door, closed"),
-    { ...partLayer("roofs", "Roofs", "roof"), on: false, opacity: 0.6 },
+    partLayer("ruins", "Ruin walls and rubble"),
+    partLayer("cover", "Cover"),
+    partLayer("windows", "Windows"),
+    partLayer("pipes", "Pipe runs"),
+    partLayer("doors", "Doors"),
+    { ...partLayer("roofs", "Roofs"), on: false, opacity: 0.6 },
     {
       id: "relinquished", pass: "marks", label: "Relinquished cells", stage: "built", on: true, opacity: 1,
-      legend: () => [["relinquished cell", "#b58cff"]],
+      legend: () => [legendEntry("relinquished")],
       paint: (g, v) => {
         const { cellSize } = v.built;
         g.save();
@@ -615,7 +612,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "loot", pass: "marks", label: "Loot", stage: "built", on: false, opacity: 1,
-      legend: () => [["loot / naked point", NAKED_LOOT], ["gun case", CONTAINER_COLOURS["gun-case"]], ["starred case", CONTAINER_COLOURS["starred-case"]], ["ammo canister", CONTAINER_COLOURS["ammo-canister"]]],
+      legend: () => [legendEntry("loot"), legendEntry("gun-case"), legendEntry("starred-case"), legendEntry("ammo-canister")],
       paint: (g, v, px) => {
         const { cellSize } = v.built;
         for (const region of v.built.regions)
@@ -657,13 +654,13 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "sites", pass: "marks", label: "Core element sites", stage: "built", on: true, opacity: 1,
-      legend: () => Object.entries(SITE_COLOURS),
+      legend: () => SITES.map(legendEntry),
       paint: (g, v, px) => {
         const { cellSize } = v.built;
         for (const region of v.built.regions)
           for (const site of region.coreElements) {
             dot(g, site.x / cellSize, site.y / cellSize, Math.max(0.6, 5 * px));
-            g.fillStyle = SITE_COLOURS[site.kind] ?? "#fff";
+            g.fillStyle = SITE_COLOURS[site.kind] ?? FEATURES.core.color;
             g.fill();
             g.strokeStyle = INK;
             g.lineWidth = px;
@@ -674,7 +671,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "routes", pass: "marks", label: "Routes: contestant and hunter", stage: "built", on: true, opacity: 1,
-      legend: () => [["contestant route", CONTESTANT_ROUTE], ["hunter route", HUNTER_ROUTE], [state.routes?.measure?.method === "mesh" ? "hunter-blocked route legs" : "squeeze, contestant only", SQUEEZE], ["no route", "#ff5a4a"]],
+      legend: () => [legendEntry("route"), legendEntry("hunter-route"), [state.routes?.measure?.method === "mesh" ? "hunter-blocked route legs" : FEATURES.squeeze.label, FEATURES["squeeze"].color], legendEntry("no-route")],
       paint: (g, v, px) => {
         const measure = state.routes?.measure;
         if (!measure) return;
@@ -683,7 +680,7 @@ export function createLayers(state: LayerContext): Layer[] {
         g.scale(1 / cellSize, 1 / cellSize);
         g.lineCap = g.lineJoin = "round";
         // The hunter's wider line goes under the contestant's, so both show where they share ground.
-        for (const [route, colour, width] of [[measure.hunter, HUNTER_ROUTE, 7], [measure.contestant, CONTESTANT_ROUTE, 3]] as const) {
+        for (const [route, colour, width] of [[measure.hunter, FEATURES["hunter-route"].color, 7], [measure.contestant, FEATURES["route"].color, 3]] as const) {
           if (!route.points.length) continue;
           g.strokeStyle = colour;
           g.lineWidth = width * unit;
@@ -691,13 +688,13 @@ export function createLayers(state: LayerContext): Layer[] {
         }
         // A body with no route gets a dashed line straight to the target, so it can't pass unseen.
         if (!measure.contestant.points.length || !measure.hunter.points.length) {
-          g.strokeStyle = "#ff5a4a";
+          g.strokeStyle = FEATURES["failure"].color;
           g.lineWidth = 2 * unit;
           g.setLineDash([8 * unit, 6 * unit]);
           g.stroke(routePath([measure.from, measure.to]));
           g.setLineDash([]);
         }
-        g.strokeStyle = SQUEEZE;
+        g.strokeStyle = FEATURES["squeeze"].color;
         for (const run of measure.squeezes) {
           g.lineWidth = 4 * unit;
           g.stroke(routePath(run));
@@ -707,7 +704,7 @@ export function createLayers(state: LayerContext): Layer[] {
         }
         for (const end of [measure.from, measure.to]) {
           dot(g, end.x, end.y, 7 * unit);
-          g.strokeStyle = "#ffffff";
+          g.strokeStyle = chrome("text");
           g.lineWidth = 2 * unit;
           g.stroke();
         }
@@ -721,7 +718,7 @@ export function createLayers(state: LayerContext): Layer[] {
         const named = defectRegions();
         return (cell) => (state.regionAt[cell]! >= 0 && named.has(state.views!.regions.regions[state.regionAt[cell]!]!.id) ? "defect" : null);
       },
-      colour: () => [235, 70, 60, 120],
+      colour: () => [...rgb(FEATURES.failure.color), 120],
       inspect: (_, { region }) => region ? [
         ...(state.check?.defects ?? []).filter((defect) => defect.regions?.includes(region.id)).map((defect) => `Defect, ${defect.kind}: ${defect.message}`),
         ...(state.diagnosis?.brokenPromises ?? []).filter((broken) => broken.region === region.id).map((broken) => `Broken promise: ${broken.errors.join("; ")}`),
@@ -729,13 +726,13 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "defectSites", pass: "marks", label: "Defect sites", stage: "report", on: true, opacity: 1,
-      legend: () => [["defect at a site", "#ff5a4a"]],
+      legend: () => [legendEntry("site-failure")],
       paint: (g, v, px) => {
         const { cellSize } = v.built;
         for (const defect of state.check?.defects ?? [])
           if (defect.site) {
             dot(g, defect.site.x / cellSize, defect.site.y / cellSize, Math.max(1, 9 * px));
-            g.strokeStyle = "#ff5a4a";
+            g.strokeStyle = FEATURES["failure"].color;
             g.lineWidth = 2 * px;
             g.stroke();
           }

@@ -1,3 +1,6 @@
+import { saveLabPreview } from './lab-preview.mts';
+import { invokeAuthoringTool } from '../map/tools/authoring-mcp.mts';
+import { options } from './options.mjs';
 /** Complete built-region hashes for behavior-preserving placeable extraction (20.8). */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -38,18 +41,33 @@ function entries() {
   return out;
 }
 
-const [mode, file] = process.argv.slice(2);
-if (!['capture', 'check'].includes(mode) || !file) throw new Error('Usage: node tools/placeable-sweep.mjs capture|check <baseline.json>');
-const current = entries();
-if (mode === 'capture') {
-  const baseline = { provenance: { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    types: Object.keys(REGION_TYPES), shapes: Object.keys(shapes), seeds, mapSeeds }, entries: current };
-  writeFileSync(file, JSON.stringify(baseline, null, 2) + '\n');
-  console.log(`${Object.keys(current).length} builds; ${digest(current)}; ${file}`);
+const command = process.argv[2];
+if (command === 'list' || command === 'build' || command?.startsWith('--state=')) {
+  const flags = options(process.argv.slice(command.startsWith('--') ? 2 : 3), ['state', 'id', 'params', 'out', 'png'], argument => `Invalid option ${argument}. Use list or build --id=ID --params=FILE, or --state=FILE.`, { unique: true });
+  const result = await invokeAuthoringTool(command === 'list' ? 'placeable_list' : 'placeable_build', {
+    picture: flags.has('png'),
+    ...(flags.has('state') ? { state: JSON.parse(readFileSync(flags.get('state'), 'utf8')) } : {}),
+    ...(flags.has('id') ? { id: flags.get('id') } : {}),
+    ...(flags.has('params') ? { params: JSON.parse(readFileSync(flags.get('params'), 'utf8')) } : {}),
+    ...(flags.has('out') ? { out: flags.get('out') } : {}),
+  });
+  const value = flags.has('png') ? await saveLabPreview(result, flags.get('png')) : result;
+  process.stdout.write(JSON.stringify(value, null, 2) + '\n');
 } else {
-  const baseline = JSON.parse(readFileSync(file, 'utf8'));
-  const keys = new Set([...Object.keys(baseline.entries), ...Object.keys(current)]);
-  const changed = [...keys].filter(key => stableStringify(current[key]) !== stableStringify(baseline.entries[key]));
-  console.log(`${Object.keys(current).length} builds; ${digest(current)}; ${changed.length} changed`);
-  if (changed.length) { console.error(changed.slice(0, 30).join('\n')); process.exitCode = 1; }
+  const [mode, file] = process.argv.slice(2);
+  if (!['capture', 'check'].includes(mode) || !file) throw new Error('Usage: node tools/placeable-sweep.mjs capture|check <baseline.json>');
+  const current = entries();
+  if (mode === 'capture') {
+    const baseline = { provenance: { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      types: Object.keys(REGION_TYPES), shapes: Object.keys(shapes), seeds, mapSeeds }, entries: current };
+    writeFileSync(file, JSON.stringify(baseline, null, 2) + '\n');
+    console.log(`${Object.keys(current).length} builds; ${digest(current)}; ${file}`);
+  } else {
+    const baseline = JSON.parse(readFileSync(file, 'utf8'));
+    const keys = new Set([...Object.keys(baseline.entries), ...Object.keys(current)]);
+    const changed = [...keys].filter(key => stableStringify(current[key]) !== stableStringify(baseline.entries[key]));
+    console.log(`${Object.keys(current).length} builds; ${digest(current)}; ${changed.length} changed`);
+    if (changed.length) { console.error(changed.slice(0, 30).join('\n')); process.exitCode = 1; }
+  }
+
 }

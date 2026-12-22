@@ -4,13 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Last Exit / Placeables</title>
-    <link rel="stylesheet" href="/map/tools/lab/style.css" />
+    <link rel="stylesheet" href="/interface/base.css" />
+    <link rel="stylesheet" href="/map/tools/lab/style.css" data-micro-style />
+    <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
+    <script src="/vendor/sat/SAT.js"></script>
+    <script defer src="/vendor/lucide/lucide.min.js"></script>
     <link rel="stylesheet" href="/dev/dev-nav.css" />
     <script type="module" src="/dev/dev-nav.js"></script>
-    <script type="module" src="/map/tools/lab/placeables-page.ts"></script>
+    <script type="module" src="/dev/micro-tabs.js"></script>
+    <script type="module" src="/map/tools/lab/placeables-page.ts" data-micro-entry></script>
   </head>
-  <body>
-    <main>
+  <body class="ui-page">
+    <main aria-label="Placeables">
       <div id="placeablesView" class="tab-view"></div>
     </main>
   </body>
