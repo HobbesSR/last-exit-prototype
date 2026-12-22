@@ -335,8 +335,10 @@ export class WorkshopSession {
   }
 
   setSelection(update: Partial<SessionStateFile>): SessionStateFile {
-    // A long-lived MCP session can share this file with a separate CLI invocation.
-    const next = { ...this.loadState(), ...update };
+    // Refuse to overwrite damaged preferences, but keep this session's selection
+    // together even if another CLI or MCP session has saved its own since opening.
+    this.loadState();
+    const next = { ...this.state, ...update };
     validateSelection(next);
     const temporary = `${this.stateFile}.${randomUUID()}.tmp`;
     try {
