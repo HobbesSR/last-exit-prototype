@@ -1,4 +1,4 @@
-import { kitId } from '../enum-tables.ts';
+import { EntityId, kitId, ObservationId, PresenceId, TargetId } from '../enum-tables.ts';
 import { finite } from '../numbers.ts';
 import { inputLeadFrom, queueInput, queueSanitizedInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -34,18 +34,18 @@ function station(ids: MatchIds, id: string | undefined): number | null {
  */
 export function targetOf(ids: MatchIds, t: InputTarget, wire: WireIds): Target | null {
   switch (t.kind) {
-    case 'extraction': return t;
-    case 'gate': return t.gateIdx < ids.gateIds.length ? { kind: 'gate', id: t.gateIdx } : null;
+    case 'extraction': return { kind: TargetId.extraction };
+    case 'gate': return t.gateIdx < ids.gateIds.length ? { kind: TargetId.gate, id: t.gateIdx } : null;
     case 'station': {
       const index = ids.chargerIndex.get(t.id as never) ?? ids.transitIndex.get(t.id as never);
-      return index === undefined ? null : { kind: 'station', id: index };
+      return index === undefined ? null : { kind: TargetId.station, id: index };
     }
     case 'item': {
       let id: number;
       try { id = wire.internal(t.id, 'item'); } catch { return null; }
-      return Number.isSafeInteger(id) && id >= 0 && id <= 0xffffffff ? { kind: 'item', id } : null;
+      return Number.isSafeInteger(id) && id >= 0 && id <= 0xffffffff ? { kind: TargetId.item, id } : null;
     }
-    case 'container': return t.id < ids.containerIds.length ? { kind: 'container', id: t.id } : null;
+    case 'container': return t.id < ids.containerIds.length ? { kind: TargetId.container, id: t.id } : null;
     case 'unresolved': return null;
   }
 }
@@ -66,7 +66,7 @@ export function inputOf(ids: MatchIds, input: PlayerInput, wire: WireIds = wireI
   const dropSlot = input.drop ? input.slot : undefined;
   const drop: DropSlot | null = dropSlot !== undefined ? { kind: 'slot', slot: dropSlot } : input.drop ? { kind: 'selected' } : null;
   return { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true,
-    attack: input.attack === true, skill: input.skill === true, interact: pressed && !unknownStation, target: failed ? { kind: 'unresolved' } : mapped,
+    attack: input.attack === true, skill: input.skill === true, interact: pressed && !unknownStation, target: failed ? { kind: TargetId.unresolved } : mapped,
     slot: dropSlot === undefined ? input.slot ?? null : null, moveSlot: input.moveSlot ? [input.moveSlot.from, input.moveSlot.to] : null,
     drop, reload: input.reload === true,
     dropAmmo: input.dropAmmo ? { family: input.dropAmmo.family, count: input.dropAmmo.count } : null,
@@ -119,9 +119,9 @@ export function measured(ids: MatchIds, p: Player, roundTripMs: number | null | 
   const lag = viewLagFrom(roundTripMs), lead = roundTripMs != null ? inputLeadFrom(roundTripMs) : 0;
   const rows: Inbound[] = [];
   // Compared with the last lag reported, queued or not, so a correction before the next tick is never lost.
-  if (lag !== (reportedLag.get(p) ?? p.viewLagTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: 'viewLag', actor, ticks: lag } });
+  if (lag !== (reportedLag.get(p) ?? p.viewLagTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: ObservationId.viewLag, actor, ticks: lag } });
   reportedLag.set(p, lag);
-  if (lead !== (p.inputLeadTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: 'inputLead', actor, ticks: lead } });
+  if (lead !== (p.inputLeadTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: ObservationId.inputLead, actor, ticks: lead } });
   if (lead > 0) p.inputLeadTicks = lead; else delete p.inputLeadTicks;
   return rows;
 }
@@ -141,8 +141,8 @@ export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', ki
   // As `resume` and `leave` set it: the core's record agrees at the tick's intake, and no bot command is sent meanwhile.
   p.bot = kind === 'leave';
   return { type: 'observation', observation: kind === 'join'
-    ? { kind, actor, ...(joinedKit === undefined ? {} : { kit: joinedKit }), ...(relabeled ? { botLabel: botLabel(ids.playerOfActor.values(), p.id) } : {}) }
-    : { kind, actor } };
+    ? { kind: ObservationId.join, actor, ...(joinedKit === undefined ? {} : { kit: joinedKit }), ...(relabeled ? { botLabel: botLabel(ids.playerOfActor.values(), p.id) } : {}) }
+    : { kind: ObservationId.leave, actor } };
 }
 
 /**
@@ -152,7 +152,7 @@ export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', ki
 export function teleported(ids: MatchIds, p: Player, to: Point, active: boolean): Inbound | null {
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined || !active || !finite(to[0]) || !finite(to[1])) return null;
-  return { type: 'observation', observation: { kind: 'teleport', body: { kind: 'actor', id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
+  return { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
 }
 
 /**
@@ -172,9 +172,9 @@ export class TickBoundary {
   readonly #active = new Set<number>();
   constructor(s: Game, match: TickMatch, wire: WireIds = wireIds()) {
     this.s = s; this.match = match; this.wire = wire;
-    for (const e of match.snapshot().state.actors) if (e.actor.presence === 'active') this.#active.add(e.word);
+    for (const e of match.snapshot().state.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word);
     match.follow(t => {
-      for (const e of t.changes.actors) if (e.actor.presence === 'active') this.#active.add(e.word); else this.#active.delete(e.word);
+      for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word); else this.#active.delete(e.word);
     });
   }
   /** Whether `p` is active as of the last completed tick. */

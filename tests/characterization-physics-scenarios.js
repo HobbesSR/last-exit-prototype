@@ -4,9 +4,9 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot, stateOf } from '../shared/simulation.ts';
-import { kitName } from '../shared/enum-tables.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
+import { namedSnapshot, namedTick } from './helpers/tick-names.js';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { canOccupy, gatesClear } from '../shared/movement.ts';
@@ -40,20 +40,6 @@ export function copyTraceArena(arena) {
   return map;
 }
 
-// The frozen trace stores kit names in both opening actors and subsequent actor changes.
-function traceActors(table) {
-  const actors = table.actors.map(entry => {
-    const { actor } = entry;
-    return actor.kit === null ? entry : { ...entry, actor: { ...actor, kit: kitName(actor.kit) } };
-  });
-  return { ...table, actors };
-}
-
-function traceSnapshot(match) {
-  const snapshot = match.snapshot();
-  return { ...snapshot, state: traceActors(snapshot.state) };
-}
-
 /** One whole bot match: a digest per 100 ticks over every snapshot and three projections. */
 export async function botTrace(seed, arena, observe = () => {}, prepareMap = map => ({ map })) {
   const { map, release, navigation } = await prepareMap(copyTraceArena(arena)), chunks = [];
@@ -62,13 +48,13 @@ export async function botTrace(seed, arena, observe = () => {}, prepareMap = map
     s = await createGame(seed, map, content(), undefined, DEFAULT_LIVE_ZONE_SIZE);
     let digest = createHash('sha256');
     const { match } = startGame(s, navigation);
-    digest.update(JSON.stringify(traceSnapshot(match)));
+    digest.update(JSON.stringify(namedSnapshot(match.snapshot())));
     while (s.phase === 'live') {
       const completed = stepGame(s);
       const frame = snapshot(s);
       observe(s, frame);
       // Opening state plus each core change list covers authority; also pin its public frame and views.
-      digest.update(JSON.stringify({ ...completed, changes: traceActors(completed.changes) }));
+      digest.update(JSON.stringify(namedTick(completed)));
       digest.update(JSON.stringify(frame));
       // Each view is the room's: the core decides the store's own current frame (#1357, review 1135).
       for (const view of currentViews(s, VIEWERS)) digest.update(JSON.stringify(view));
@@ -138,7 +124,7 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
     const capture = label => {
       const frame = snapshot(s);
       observe(s, frame);
-      frames.push({ label, frame, core: traceSnapshot(match), views: currentViews(s, ['human', rival.id, g.id, 'spectator']) });
+      frames.push({ label, frame, core: namedSnapshot(match.snapshot()), views: currentViews(s, ['human', rival.id, g.id, 'spectator']) });
     };
     const carried = (id, kind, fields) => ({ kind, ...fields, instanceId: id, lineageId: id });
     p.inventory = [carried('pistol', 'weapon', { weaponType: 'pistol', ammo: 7 }), carried('med-a', 'med', { count: 2 }),

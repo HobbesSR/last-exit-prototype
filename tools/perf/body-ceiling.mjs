@@ -15,6 +15,7 @@
 // ticks, and the mixed cells whether their mover stayed awake: the witness that the condition held. The awake share
 // says nothing about how dense the contacts were. A cell fails if the match ends or a counted body goes missing.
 // Results are in docs/42.85 (#1469).
+import { EntityId } from '../../shared/enum-tables.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import { serialize, deserialize } from 'node:v8';
 import { createMapGenerator } from '../../server/map-generator.js';
@@ -123,7 +124,7 @@ async function cell(map, size, kind, count, condition) {
     if (condition === 'mixed') core.labSpring(ids.propNumber.get('mover-a'), ids.propNumber.get('mover-b'), 80, 400, 0, 1e6);
     return { core, ids };
   })();
-  const label = (pose) => pose.body.kind === 'prop' ? match.ids.propLabels[pose.body.id] : undefined;
+  const label = (pose) => pose.body.kind === EntityId.prop ? match.ids.propLabels[pose.body.id] : undefined;
   const step = () => { if (!match.core.step()) throw new Error(`${size} ${kind} ${condition} ${count}: the match ended`); };
   try {
     for (let t = 0; t < (awake ? 10 : warmup); t++) step();

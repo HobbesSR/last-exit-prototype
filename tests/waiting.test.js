@@ -5,6 +5,7 @@ import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createWaiting, enterWaiting, changeWaiting, leaveWaiting, waitingInput, waitingSanitizedInput, stepWaiting, waitingView, waitingSeats, waitingConstants } from '../shared/simulation/waiting.ts';
 import { canOccupy } from '../shared/movement.ts';
+import { entityName } from '../shared/enum-tables.ts';
 import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 
 const frames = peer => peer.messages.filter(m => m.type === 'state').map(m => m.state);
@@ -77,7 +78,7 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.deepEqual(w.players.map(p => p.id), ['b']);
     assert.equal(waitingView(w, 'b').bodies.length, 1, 'only the people still there are drawn');
     stepWaiting(w);
-    assert.deepEqual(w.core.match.snapshot().poses.map(p => p.body.kind), ['actor'], "and the leaver's body is gone");
+    assert.deepEqual(w.core.match.snapshot().poses.map(p => entityName(p.body.kind)), ['actor'], "and the leaver's body is gone");
   } finally {
     w.dispose();
   }

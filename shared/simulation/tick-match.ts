@@ -1,5 +1,5 @@
 import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
-import { kitId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
+import { EntityId, EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
@@ -16,7 +16,7 @@ import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, effectCode, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
+import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
@@ -73,8 +73,9 @@ export function botLabel(labels: Iterable<PlayerId>, id: PlayerId): BotLabel {
 }
 const pointOf = (at: { x: number; y: number }): Point => [at.x, at.y];
 
-const PRESENCE: Record<PlayerStatus, Presence> = {
-  active: 'active', eliminated: 'eliminated', escaped: 'escaped', stranded: 'stranded', transit: 'transit', respawning: 'pending',
+const PRESENCE: Record<PlayerStatus, PresenceId> = {
+  active: PresenceId.active, eliminated: PresenceId.eliminated, escaped: PresenceId.escaped, stranded: PresenceId.stranded,
+  transit: PresenceId.transit, respawning: PresenceId.pending,
 };
 
 function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`); }
@@ -101,7 +102,7 @@ function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: num
   const spec = weaponVariant(s.content, type, quality)?.spec ?? s.content.weapons[type];
   if (!spec) refuse(`missing tuning for weapon ${type}`);
   const rounds = item.ammo ?? spec.ammo;
-  return { quality, kind: { kind: 'firearm', weapon: type, rounds } };
+  return { quality, kind: { kind: EquipmentId.firearm, weapon: type, rounds } };
 }
 
 function toolCount(tool: string, count: number | undefined, fallback?: number): number | undefined {
@@ -111,12 +112,12 @@ function toolCount(tool: string, count: number | undefined, fallback?: number): 
 function equipmentOf(s: Game, item: InventoryItem): Equipment {
   const quality = item.quality ?? 1;
   if (item.kind === 'weapon') return weapon(s, item, quality);
-  if (item.kind === 'cell') return { quality, kind: { kind: 'cell', charge: item.charge, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } };
+  if (item.kind === 'cell') return { quality, kind: { kind: EquipmentId.cell, charge: item.charge, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } };
   if (item.kind === 'tool') {
     const count = toolCount(item.tool, item.count);
-    return { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } };
+    return { quality, kind: { kind: EquipmentId.tool, tool: item.tool, ...(count !== undefined ? { count } : {}) } };
   }
-  return { quality, kind: { kind: 'stack', utility: 'medkit', count: item.count } };
+  return { quality, kind: { kind: EquipmentId.stack, utility: 'medkit', count: item.count } };
 }
 
 /** The loot a ground record stands for. */
@@ -128,14 +129,14 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       if (item.family === undefined || item.count === undefined) refuse(`ground ammo ${item.id} lacks its family or count`);
       return { kind: 'ammo', family: item.family, count: item.count };
     case 'weapon': return { kind: 'equipment', equipment: weapon(s, item, quality) };
-    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: 'cell', charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
+    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.cell, charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
     case 'tool': {
       if (!item.tool || !TOOL_KINDS.includes(item.tool)) refuse(`ground tool ${item.id} lacks a valid tool kind`);
       const count = toolCount(item.tool, item.count, 1);
-      return { kind: 'equipment', equipment: { quality, kind: { kind: 'tool', tool: item.tool, ...(count !== undefined ? { count } : {}) } } };
+      return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.tool, tool: item.tool, ...(count !== undefined ? { count } : {}) } } };
     }
     case 'med':
-      return { kind: 'equipment', equipment: { quality, kind: { kind: 'stack', utility: 'medkit', count: item.count ?? 1 } } };
+      return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.stack, utility: 'medkit', count: item.count ?? 1 } } };
     case 'bandage': return { kind: 'bandage' };
   }
 }
@@ -289,7 +290,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     };
     // Every actor's spec: the core gives only active ones a body now, placed where the game put it or nearest it
     // (`place_opening`), and admits the rest from it on a respawn or arrival.
-    bodies.push({ id: { kind: 'actor', id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
+    bodies.push({ id: { kind: EntityId.actor, id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
     return { kind: p.role, seat: word % 2 ** 32, word, actor };
   }).sort((a, b) => a.word - b.word);
 
@@ -325,15 +326,15 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   // --- Props, gates, geometry --------------------------------------------
   props.forEach(({ spec }, i) => bodies.push({
-    id: { kind: 'prop', id: i },
+    id: { kind: EntityId.prop, id: i },
     body: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
   }));
   mapContainers.forEach((container, i) => {
-    if (container.kind !== 'trunk') bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) });
+    if (container.kind !== 'trunk') bodies.push({ id: { kind: EntityId.container, id: i }, body: setupBody(containerBody(container)) });
   });
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
-  s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
-  geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
+  s.gates.forEach((gate, i) => bodies.push({ id: { kind: EntityId.gate, id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
+  geometry.forEach((g, i) => bodies.push({ id: { kind: EntityId.geometry, id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
 
   // --- Records -----------------------------------------------------------
   const gates: GateEntry[] = s.gates.map((g, id) => {

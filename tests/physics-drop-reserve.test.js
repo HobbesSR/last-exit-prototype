@@ -1,3 +1,4 @@
+import { EntityId } from '../shared/enum-tables.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
@@ -58,7 +59,7 @@ for (const [reserve, name] of [
       assert.equal(opening.state.items.length, 2);
       const admitted = opening.state.items.filter(row => row.item.unplacedAt === null);
       assert.equal(admitted.length, 2 - reserve);
-      const itemPoses = opening.poses.filter(row => row.body.kind === 'item');
+      const itemPoses = opening.poses.filter(row => row.body.kind === EntityId.item);
       assert.deepEqual(new Set(itemPoses.map(row => row.body.id)), new Set(admitted.map(row => row.id)));
 
       const input = { ...emptyInput(), drop: { kind: 'selected' } };
@@ -66,7 +67,7 @@ for (const [reserve, name] of [
       match.step();
       const after = match.snapshot();
       const dropped = after.state.items.find(row => row.id === held.id);
-      const hasBody = after.poses.some(({ body }) => body.kind === 'item' && body.id === held.id);
+      const hasBody = after.poses.some(({ body }) => body.kind === EntityId.item && body.id === held.id);
       if (reserve) {
         assert.equal(slot(after), null);
         assert.ok(dropped);

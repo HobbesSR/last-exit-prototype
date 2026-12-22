@@ -1,3 +1,4 @@
+import { EntityId } from '../shared/enum-tables.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, playerView, setInput, snapshot, stateOf, step } from '../shared/simulation.ts';
@@ -85,7 +86,7 @@ test('a contestant opens a container through the match: the frames record it and
   assert.deepEqual(setup.state.containers.map(c => [c.id, c.container.kind, c.container.opened, c.container.roll.key]),
     [[0, 'gun-case', false, 'case-1'], [1, 'starred-case', false, 'case-2']]);
   assert.deepEqual(setup.state.containers[0].container.roll.weights, siteWeights(s.map, s.map.containers[0]));
-  assert.equal(setup.bodies.filter(b => b.id.kind === 'container').length, 2);
+  assert.equal(setup.bodies.filter(b => b.id.kind === EntityId.container).length, 2);
 
   const [a] = s.players;
   setInput(s, a.id, { seq: 1, interact: true });
@@ -136,7 +137,7 @@ test('a static rear marker opens once, projects by map index and rolls only comm
   for (const p of s.players) { p.bot = false; p.input = {}; }
   const { ids, setup } = matchSetup(s);
   assert.equal(ids.containerIndex.get(car.id), 1);
-  assert.deepEqual(setup.bodies.filter(b => b.id.kind === 'container').map(b => b.id.id), [0]);
+  assert.deepEqual(setup.bodies.filter(b => b.id.kind === EntityId.container).map(b => b.id.id), [0]);
   const [a] = s.players;
   setInput(s, a.id, { seq: 1, interact: true, target: { kind: 'container', id: 1 } });
   step(s);
