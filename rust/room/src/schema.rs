@@ -1,9 +1,15 @@
 //! Every record a viewer is sent (docs/24.1, 24.3), declared once. `tools/generate-wire.mjs` writes the descriptor the codec
 //! reads, the projection's field lists and the fast part's constants from it.
 //!
-//! **A field here is disclosed.** The projection copies the fields its record declares and nothing else, so adding one
-//! sends it to every viewer allowed the record. What a viewer may see at all is the projection's decision, not this
-//! file's.
+//! **Disclosure.** Which records a viewer is sent is the projection's decision (`shared/simulation/visibility.ts`). Which of a
+//! record's fields it is sent depends on how the projection makes the record (`shared/simulation/projection-contract.ts`):
+//! - **Copied: a field declared here is disclosed,** with no other change, to everyone sent the record. These are `Own`,
+//!   `Observed`, `Item`, `Trap`, `Projectile`, `Blood`, `Effect` and `Event`. The fields a copy must not take, because
+//!   code there decides them, are listed beside the projection.
+//! - **Built: a field is sent once its builder sets it.** These are all the others. Until then an optional field is
+//!   silently absent, and a required one stops the message from encoding.
+//!
+//! The codec refuses a field that is sent but not declared. A dev session on JSON skips the codec, so there it passes.
 //!
 //! Types follow 24.3's inventory: body poses are exact numbers, counters, ticks and IDs unsigned integers, content-derived
 //! quantities (hit points, shields, cooldowns, radii, damage) exact numbers, and closed vocabularies tables. A table's
@@ -204,7 +210,10 @@ struct Heard {
     until: u32,
 }
 
-/// What a viewer learns about another player it can see now. Everything else about them is private or has no reader.
+/// What a viewer learns about another player it can see now. Everything else about them is private (inventory, ability
+/// timers, whether a slot is a bot) or unread by the renderer, so it never leaves the server for anyone but the player
+/// it describes. This record is copied, so a field added here reaches every opponent in range
+/// (`tests/projection-contract.test.js` pins the list).
 #[derive(Wire)]
 struct Observed {
     player_idx: u32,
@@ -251,7 +260,7 @@ struct Gate {
     locked: bool,
 }
 
-/// Authored traps carry only the fields their kind uses, and `spent` is set only once a mine fires (`tick/hazards.rs`).
+/// No production map places traps yet (24.3). Authored traps carry only the fields their kind uses, and `spent` is set only once a mine fires (`tick/hazards.rs`).
 #[derive(Wire)]
 struct Trap {
     id: String,

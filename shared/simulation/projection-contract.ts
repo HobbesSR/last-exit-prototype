@@ -34,7 +34,9 @@ const projection = (fields: readonly string[], ids?: Readonly<Record<string, Wir
 // What a frame's projection copies from it. `phase` is the state union's tag, and the rest of a match's record is built.
 // Match constants (`version`, `duration`) stay in snapshots and recordings, but not in frames:
 // a client has them from its welcome or ready, and the content descriptor (24.3 proposal 3, #1131).
-export const frameFields = projection(['tick', 'phase', 'hazardX', 'slots', 'exitSlots']);
+const FRAME = ['tick', 'hazardX', 'slots', 'exitSlots'];
+for (const field of FRAME) if (!declared('MatchState').includes(field)) throw new Error(`the wire schema's MatchState has no ${field}`);
+export const frameFields = projection(['phase', ...FRAME]);
 const OWN_BUILT = ['playerIdx', 'heard'];
 /** Optional own fields the engine holds as `null` for none; a projection omits them instead (24.3 proposal 6). */
 const ABSENT_WHEN_NONE = ['reload', 'channel', 'respawnAt'] as const;

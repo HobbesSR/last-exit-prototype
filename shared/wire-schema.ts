@@ -1,8 +1,8 @@
 // The typed schema of the outbound live messages for the descriptor codec (#1131, 24.1, 24.3, 42.54), and how a client reads a
 // server message. The records are declared in rust/room/src/schema.rs and generated into wire-schema.generated.ts
 // (docs/27.5). Records the projection constructs rather than copies (bodies, owners, shapes, tethers, hook flights, heard
-// cues and the waiting frame) are checked against their builders by tests/wire-codec.test.js. Disclosure stays with the
-// projection: this is not a privacy list, only the types of what the projection already sends.
+// cues and the waiting frame) are checked against their builders by tests/wire-codec.test.js. That file says how
+// each record's fields are disclosed.
 import { WIRE_VERSION } from './protocol.ts';
 import { UNITS_PER_METRE } from './physics/units.ts';
 import { gunzip } from './gzip.ts';

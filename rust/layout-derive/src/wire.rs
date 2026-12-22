@@ -30,7 +30,7 @@ fn options(attributes: &[Attribute], known: &[&str]) -> Result<Options> {
                 .map(ToString::to_string)
                 .unwrap_or_default();
             if !known.contains(&name.as_str()) {
-                return Err(meta.error("unknown wire option"));
+                return Err(meta.error("not a wire option here"));
             }
             let text = || Ok::<_, Error>(Some(meta.value()?.parse::<LitStr>()?.value()));
             match name.as_str() {
@@ -75,16 +75,22 @@ fn fields(fields: &Fields) -> Result<Vec<Tokens>> {
             ..
         } = options(&field.attrs, &known)?;
         let (label, ty) = (named.unwrap_or_else(|| camel(&name.to_string())), &field.ty);
-        let (key, counter, grid) = (optional(key), optional(counter), optional(grid));
         let raw = raw.then(|| {
             quote! {
                 assert_eq!(ty, crate::wire::Type::Plain("exact"), "{} is raw but not a number", #label);
                 let ty = crate::wire::Type::Plain("f64");
             }
         });
+        let rounds = grid.is_some().then(|| {
+            quote!(assert!(
+                matches!(ty, crate::wire::Type::Plain("exact" | "f64")), "{} has a grid but is not a number", #label
+            );)
+        });
+        let (key, counter, grid) = (optional(key), optional(counter), optional(grid));
         Ok(quote!({
             let (ty, optional) = <#ty as crate::wire::Wire>::field(schema);
             #raw
+            #rounds
             crate::wire::Field {
                 name: #label, ty, optional, slow: #slow, envelope: #envelope, key: #key, grid: #grid, counter: #counter,
             }
@@ -101,11 +107,28 @@ pub fn expand(input: &DeriveInput) -> Result<Tokens> {
             "Wire takes no generics",
         ));
     }
-    let Options { separator, tag, .. } = options(&input.attrs, &["kebab", "snake", "tag"])?;
+    let known: &[&str] = match &input.data {
+        Data::Enum(data)
+            if data
+                .variants
+                .iter()
+                .all(|v| matches!(v.fields, Fields::Unit)) =>
+        {
+            &["kebab", "snake"]
+        }
+        Data::Enum(_) => &["kebab", "snake", "tag"],
+        _ => &[],
+    };
+    let Options { separator, tag, .. } = options(&input.attrs, known)?;
+    if let Data::Enum(data) = &input.data {
+        for variant in &data.variants {
+            options(&variant.attrs, &[])?;
+        }
+    }
     let describe = match &input.data {
         Data::Struct(data) => {
             let fields = fields(&data.fields)?;
-            quote!(schema.record(#label, |schema| ::std::vec![#(#fields),*]))
+            quote!(schema.record(#label, ::core::any::type_name::<Self>(), |schema| ::std::vec![#(#fields),*]))
         }
         Data::Enum(data)
             if data
@@ -117,7 +140,7 @@ pub fn expand(input: &DeriveInput) -> Result<Tokens> {
                 .variants
                 .iter()
                 .map(|v| variant_name(&v.ident.to_string(), separator));
-            quote!(schema.table(#label, ::std::vec![#(#names.into()),*]))
+            quote!(schema.table(#label, ::core::any::type_name::<Self>(), ::std::vec![#(#names.into()),*]))
         }
         Data::Enum(data) => {
             let mut variants = Vec::new();
@@ -133,7 +156,7 @@ pub fn expand(input: &DeriveInput) -> Result<Tokens> {
                             format!("{label}{}", variant.ident),
                             fields(&variant.fields)?,
                         );
-                        quote!(schema.record(#record, |schema| ::std::vec![#(#fields),*]))
+                        quote!(schema.record(#record, ::core::any::type_name::<Self>(), |schema| ::std::vec![#(#fields),*]))
                     }
                     _ => {
                         return Err(Error::new_spanned(

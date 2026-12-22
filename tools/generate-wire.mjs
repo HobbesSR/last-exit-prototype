@@ -47,7 +47,7 @@ export function generateWire({ enums, records, messages, quanta, slow }) {
   lines.push('});', '', '/** The fields that hold an ID from a match-wide counter, by record, and which counter. */', 'export const WIRE_ID_FIELDS = {');
   for (const [name, fields] of Object.entries(records)) {
     const counted = fields.filter(f => f.counter);
-    if (counted.length && !name.startsWith('Fast')) lines.push(`  ${lower(name)}: ${source(Object.fromEntries(counted.map(f => [f.name, f.counter])))},`);
+    if (counted.length) lines.push(`  ${lower(name)}: ${source(Object.fromEntries(counted.map(f => [f.name, f.counter])))},`);
   }
   lines.push('} as const satisfies Readonly<Record<string, Readonly<Record<string, WireIdDomain>>>>;', '');
   return HEADER + lines.join('\n');

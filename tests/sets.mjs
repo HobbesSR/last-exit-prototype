@@ -54,7 +54,7 @@ export const SETS = {
       'shared-rules', 'content', 'enum-tables', 'events', 'relational-projection', 'wire-ids'],
     slow: ['characterization-physics-bots', 'tick-adapter-match', 'view-live-map', 'reloading'],
     browser: ['hearing', 'transit'],
-    sources: ['shared/simulation*', 'shared/simulation/**', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
+    sources: ['rust/room/**', 'shared/wire-schema.generated.ts', 'shared/simulation*', 'shared/simulation/**', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
       'shared/config/**', 'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
       'shared/frame-layers.ts', 'shared/relational-frame.ts', 'shared/input-clock.ts', 'shared/navigation/**', 'shared/map.ts', 'shared/map/**', 'shared/playable-area.ts', 'shared/types.ts', 'shared/waiting-yard.ts',
       'shared/events.ts', 'shared/item-allocation-core.ts',

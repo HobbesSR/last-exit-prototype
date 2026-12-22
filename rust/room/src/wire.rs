@@ -9,10 +9,13 @@
 //! - [`PerKind`]: a value for each of an enum's kinds.
 //!
 //! [`Fast`] is a record's form in datagrams, from the same declaration. The attributes that decide it are on the fields:
-//! - `slow`: left out, since the reliable stream carries it;
+//! - `slow`: left out, for the reliable stream. That stream's own list is `SLOW_LAYERS` in `server/room-views.js` and the
+//!   `slow` message's record, so a new slow field goes there too;
 //! - `envelope`: left out, since the message carries it beside the record;
 //! - `key = "id"`: a list whose entries are matched by that field, so a delta carries only those that changed;
 //! - `grid = QUANTUM`, on a listed record's field: rounded to a multiple of that quantum.
+//!
+//! One record has a fast form, since `FAST_QUANTA` and `SLOW_FIELDS` name its lists alone.
 //!
 //! `name = "self"` gives a field a name that is not its own in camel case. `counter = "item"` names the match-wide counter an ID comes from, so the projection sends its keyed form
 //! (`shared/simulation/wire-ids.ts`).
@@ -64,6 +67,10 @@ pub struct Field {
 pub struct Schema {
     enums: BTreeMap<&'static str, Vec<String>>,
     records: BTreeMap<String, Vec<Field>>,
+    /// The Rust type each declared record or table came from, since two may not share a name.
+    declared: BTreeMap<String, &'static str>,
+    /// The record with a fast form.
+    fast: Option<String>,
     messages: Vec<(&'static str, u32, String)>,
     /// Each fast list's rounded fields, and the fields left to the reliable stream.
     quanta: BTreeMap<&'static str, Vec<(&'static str, f64)>>,
@@ -78,12 +85,24 @@ impl Schema {
         self.messages.push((name, id, record));
     }
 
-    pub fn table(&mut self, name: &'static str, values: Vec<String>) -> Type {
+    fn declare(&mut self, name: &str, from: &'static str) {
+        let first = *self.declared.entry(name.into()).or_insert(from);
+        assert_eq!(first, from, "two types are named {name}");
+    }
+
+    pub fn table(&mut self, name: &'static str, from: &'static str, values: Vec<String>) -> Type {
+        self.declare(name, from);
         self.enums.insert(name, values);
         Type::Enum(name)
     }
 
-    pub fn record(&mut self, name: &str, fields: impl FnOnce(&mut Self) -> Vec<Field>) -> Type {
+    pub fn record(
+        &mut self,
+        name: &str,
+        from: &'static str,
+        fields: impl FnOnce(&mut Self) -> Vec<Field>,
+    ) -> Type {
+        self.declare(name, from);
         if !self.records.contains_key(name) {
             let fields = fields(self);
             self.records.insert(name.into(), fields);
@@ -94,9 +113,11 @@ impl Schema {
     /// The fast form of a described record.
     fn fast(&mut self, whole: &str) -> Type {
         let name = format!("Fast{whole}");
-        if self.records.contains_key(&name) {
+        if let Some(first) = &self.fast {
+            assert_eq!(first, whole, "two records have a fast form");
             return Type::Record(name);
         }
+        self.fast = Some(whole.into());
         let mut kept = Vec::new();
         for mut field in self.records[whole].clone() {
             if field.slow {
@@ -108,6 +129,7 @@ impl Schema {
             if let Some(key) = field.key {
                 field.ty = self.keyed(&field, key);
             }
+            field.counter = None;
             kept.push(field);
         }
         self.records.insert(name.clone(), kept);
@@ -139,6 +161,8 @@ impl Schema {
             .iter()
             .map(|f| Field {
                 ty: f.grid.map_or_else(|| f.ty.clone(), Type::Grid),
+                // The declared record names it.
+                counter: None,
                 ..f.clone()
             })
             .collect();
@@ -150,6 +174,23 @@ impl Schema {
 
     /// What `tools/generate-wire.mjs` reads.
     pub fn json(&self) -> String {
+        for (name, fields) in &self.records {
+            let fast = self.fast.as_ref() == Some(name) || !self.declared.contains_key(name);
+            for f in fields {
+                let split = f.slow || f.envelope || f.key.is_some();
+                assert!(
+                    fast || !split,
+                    "{name}.{} is split, but {name} has no fast form",
+                    f.name
+                );
+                let rounded = self.records.contains_key(&format!("Fast{name}"));
+                assert!(
+                    f.grid.is_none() || rounded || !self.declared.contains_key(name),
+                    "{name}.{} has a grid, but no keyed list holds {name}",
+                    f.name
+                );
+            }
+        }
         let enums = self.enums.iter().map(|(name, values)| {
             format!(
                 "\"{name}\":[{}]",
@@ -344,7 +385,7 @@ mod tests {
             format!(
                 "{{\"enums\":{{\"Kind\":[\"one\",\"two_words\"]}},\"records\":{{\
                  \"Entry\":[{id},{{\"name\":\"maxX\",\"type\":\"exact\"}},{entry},\
-                 \"FastEntry\":[{id},{{\"name\":\"maxX\",\"type\":{{\"grid\":0.25}}}},{entry},\
+                 \"FastEntry\":[{{\"name\":\"id\",\"type\":\"uint\"}},{{\"name\":\"maxX\",\"type\":{{\"grid\":0.25}}}},{entry},\
                  \"FastWhole\":[{tick},{{\"name\":\"entries\",\"type\":{{\"list\":\"FastEntry\",\"key\":\"id\"}}}}],\
                  \"Whole\":[{tick},{{\"name\":\"items\",\"type\":{{\"layer\":\"Entry\"}}}},\
                  {{\"name\":\"entries\",\"type\":{{\"list\":\"Entry\"}}}},{{\"name\":\"revision\",\"type\":\"uint\"}}]}},\
@@ -359,6 +400,14 @@ mod tests {
     struct Misnamed {
         #[wire(key = "nobody")]
         entries: Vec<Entry>,
+    }
+
+    #[test]
+    #[should_panic(expected = "Entry.maxX has a grid, but no keyed list holds Entry")]
+    fn a_grid_nothing_rounds_by_is_refused() {
+        let mut schema = Schema::default();
+        schema.message::<Entry>("state", 1);
+        schema.json();
     }
 
     #[test]
