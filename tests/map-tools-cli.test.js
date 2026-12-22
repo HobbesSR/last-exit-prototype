@@ -7,13 +7,29 @@ import { generate } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { run } from './helpers/map-tool.js';
 
-test('edge clearance rejects missing values before measuring maps', async () => {
-  for (const args of [['--maps'], ['--seeds', '--replace']]) {
-    const result = await run('map/tools/edge-clearance.mts', ['--widths', '12', ...args]);
-    assert.equal(result.code, 1);
-    assert.match(result.err, new RegExp(`${args[0]} requires a value`));
-    assert.doesNotMatch(result.err, /generated in|: measured/);
-    assert.equal(result.out, '');
+test('edge clearance rejects incomplete options and invalid map directories before measuring', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'edge-clearance-'));
+  try {
+    // The existing report stops generation even if a bad option slips past validation.
+    const file = path.join(dir, 'report.json');
+    writeFileSync(file, 'retained');
+    for (const [args, reason] of [
+      [['--maps'], /--maps requires a value/],
+      [['--seeds', '--widths', '12'], /--seeds requires a value/],
+      [['--maps='], /--maps requires a value/],
+      [['--out=--replace'], /--out requires a value/],
+      [['--maps', path.join(dir, 'missing')], /--maps must name an existing directory/],
+      [[`--maps=${file}`], /--maps must name an existing directory/],
+    ]) {
+      const result = await run('map/tools/edge-clearance.mts', ['--out', file, ...args]);
+      assert.equal(result.code, 1);
+      assert.match(result.err, reason);
+      assert.doesNotMatch(result.err, /generated in|: measured/);
+      assert.equal(result.out, '');
+    }
+    assert.equal(readFileSync(file, 'utf8'), 'retained');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

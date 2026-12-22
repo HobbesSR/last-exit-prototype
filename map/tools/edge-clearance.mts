@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { generate, readMap, type ToolMap } from './core.ts';
 import { chainMapToJson } from '../macro/src/chain/saving.ts';
@@ -29,8 +29,8 @@ import type { Vec2 } from '../../shared/types.ts';
 const arg = (name: string, fallback: string) => {
   let first: string | undefined;
   for (const [i, token] of process.argv.entries()) {
-    if (token !== name) continue;
-    const value = process.argv[i + 1];
+    if (token !== name && !token.startsWith(`${name}=`)) continue;
+    const value = token === name ? process.argv[i + 1] : token.slice(name.length + 1);
     if (!value?.trim() || value.startsWith('--')) throw new Error(`${name} requires a value`);
     first ??= value;
   }
@@ -38,6 +38,9 @@ const arg = (name: string, fallback: string) => {
 };
 const widths = arg('--widths', '12,24,36').split(',').map(Number), seeds = arg('--seeds', '1').split(',').map(Number);
 const out = arg('--out', ''), mapsDir = arg('--maps', '');
+if (mapsDir && (!existsSync(mapsDir) || !statSync(mapsDir).isDirectory())) {
+  throw new Error(`--maps must name an existing directory: ${mapsDir}`);
+}
 // Retained reports are evidence: replacing one must be asked for (as navigation-baseline refuses to).
 if (out && existsSync(out) && !process.argv.includes('--replace')) throw new Error(`${out} exists; pass --replace to overwrite it`);
 const hash = (v: string | Buffer) => createHash('sha256').update(v).digest('hex');
