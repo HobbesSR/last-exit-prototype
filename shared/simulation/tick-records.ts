@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { effectName, EquipmentId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, EquipmentId, FactId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -182,20 +182,20 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
   stage.effects = stage.effects.filter(e => e.life > 0);
   const credited = new Map<number, number>(), effects = new Map(made.map(e => [e.event, e] as const));
   let finished = false;
-  for (const f of facts) if (f.kind === 'killCredited') credited.set(f.target, f.actor);
+  for (const f of facts) if (f.kind === FactId.killCredited) credited.set(f.target, f.actor);
   facts.forEach((f, index) => {
     switch (f.kind) {
-      case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
-      case 'shieldCracked': event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
-      case 'stunPulse': event(stage, { kind: 'stun_pulse', actor: cast.participant(f.actor), cell: f.cell }); break;
-      case 'cellCharged': event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
-      case 'eliminated': {
+      case FactId.escaped: event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
+      case FactId.shieldCracked: event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
+      case FactId.stunPulse: event(stage, { kind: 'stun_pulse', actor: cast.participant(f.actor), cell: f.cell }); break;
+      case FactId.cellCharged: event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
+      case FactId.eliminated: {
         const source = credited.get(f.actor);
         event(stage, { kind: 'eliminated', target: cast.participant(f.actor), ...(source !== undefined ? { source: cast.participant(source) } : {}) });
         break;
       }
-      case 'respawned': event(stage, { kind: 'respawned', actor: cast.participant(f.actor) }); break;
-      case 'finished': event(stage, { kind: 'match_finished' }); finished = true; break;
+      case FactId.respawned: event(stage, { kind: 'respawned', actor: cast.participant(f.actor) }); break;
+      case FactId.finished: event(stage, { kind: 'match_finished' }); finished = true; break;
       default: break;
     }
     const e = effects.get(index);

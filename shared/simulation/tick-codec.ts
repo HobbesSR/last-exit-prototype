@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
-import { CarriedId, EffectId, EquipmentId, KitId, ObservationId, PresenceId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import { CarriedId, EffectId, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -235,53 +235,53 @@ export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, sneak: fa
 
 export type HookRelease = 'cancelled' | 'expired' | 'obstructed' | 'friendlyContact' | 'range' | 'standoff' | 'separation' | 'endpointGone' | 'relocated' | 'snapped';
 export type Rejection =
-  | { kind: 'skillCooldown' } | { kind: 'hookCapacity' } | { kind: 'drop' } | { kind: 'dropAmmo'; family: AmmoFamily }
-  | { kind: 'reload' } | { kind: 'selectSlot' } | { kind: 'moveSlot' }
-  | { kind: 'pickup'; item: number } | { kind: 'swap'; item: number }
-  | { kind: 'interaction'; target: Target | null }
-  | { kind: 'gateLocked'; gate: number } | { kind: 'gateOccupied'; gate: number } | { kind: 'gateContested'; gate: number }
-  | { kind: 'transit'; station: number };
+  | { kind: typeof RejectionId.skillCooldown } | { kind: typeof RejectionId.hookCapacity } | { kind: typeof RejectionId.drop } | { kind: typeof RejectionId.dropAmmo; family: AmmoFamily }
+  | { kind: typeof RejectionId.reload } | { kind: typeof RejectionId.selectSlot } | { kind: typeof RejectionId.moveSlot }
+  | { kind: typeof RejectionId.pickup; item: number } | { kind: typeof RejectionId.swap; item: number }
+  | { kind: typeof RejectionId.interaction; target: Target | null }
+  | { kind: typeof RejectionId.gateLocked; gate: number } | { kind: typeof RejectionId.gateOccupied; gate: number } | { kind: typeof RejectionId.gateContested; gate: number }
+  | { kind: typeof RejectionId.transit; station: number };
 export type Fact =
-  | { kind: 'hit'; source: Entity; target: number }
-  | { kind: 'rejected'; actor: number; reason: Rejection }
-  | { kind: 'eliminated'; actor: number }
-  | { kind: 'respawned'; actor: number }
-  | { kind: 'killCredited'; actor: number; target: number }
-  | { kind: 'assisted'; actor: number; target: number }
-  | { kind: 'killRewarded'; actor: number }
-  | { kind: 'placed'; source: Entity; placed: Entity }
-  | { kind: 'boosted'; actor: number }
-  | { kind: 'shotFired'; actor: number; weapon: WeaponKind }
-  | { kind: 'reloadStarted'; actor: number; readyAt: Tick }
-  | { kind: 'reloaded'; actor: number; weapon: WeaponKind; rounds: number }
-  | { kind: 'pickup'; actor: number; item: number; count: number }
+  | { kind: typeof FactId.hit; source: Entity; target: number }
+  | { kind: typeof FactId.rejected; actor: number; reason: Rejection }
+  | { kind: typeof FactId.eliminated; actor: number }
+  | { kind: typeof FactId.respawned; actor: number }
+  | { kind: typeof FactId.killCredited; actor: number; target: number }
+  | { kind: typeof FactId.assisted; actor: number; target: number }
+  | { kind: typeof FactId.killRewarded; actor: number }
+  | { kind: typeof FactId.placed; source: Entity; placed: Entity }
+  | { kind: typeof FactId.boosted; actor: number }
+  | { kind: typeof FactId.shotFired; actor: number; weapon: WeaponKind }
+  | { kind: typeof FactId.reloadStarted; actor: number; readyAt: Tick }
+  | { kind: typeof FactId.reloaded; actor: number; weapon: WeaponKind; rounds: number }
+  | { kind: typeof FactId.pickup; actor: number; item: number; count: number }
   /** `slots` is what remains at exit `exit` after this escape's slot. */
-  | { kind: 'escaped'; actor: number; cell: number; exit: number; slots: number; remaining: number }
-  | { kind: 'channelStarted'; actor: number; target: ChannelTarget }
-  | { kind: 'channelStopped'; actor: number; target: ChannelTarget }
-  | { kind: 'cellCharged'; actor: number; station: number }
-  | { kind: 'shieldCracked'; actor: number; cell: number }
-  | { kind: 'stunPulse'; actor: number; cell: number }
-  | { kind: 'dashed'; actor: number }
-  | { kind: 'throwableDetonated'; actor: number; tool: ToolKind; at: Point }
-  | { kind: 'barrelExploded'; prop: number; at: Point; radius: number }
-  | { kind: 'containerOpened'; actor: number; container: number }
-  | { kind: 'gateChanged'; actor: number; gate: number; open: boolean }
-  | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean }
-  | { kind: 'transitDeparted'; actor: number; station: number }
-  | { kind: 'transitLanded'; actor: number; station: number }
-  | { kind: 'utilityUsed'; actor: number; utility: Utility }
-  | { kind: 'meleeSwung'; actor: number }
-  | { kind: 'wardenPulsed'; actor: number }
-  | { kind: 'specterScanned'; actor: number }
-  | { kind: 'hookFired'; owner: number }
-  | { kind: 'hookAttached'; owner: number; target: number }
-  | { kind: 'hookReleased'; owner: number; reason: HookRelease }
-  | { kind: 'mineExploded'; trap: number }
-  | { kind: 'spiderGrappled'; trap: number; target: number; at: Point }
-  | { kind: 'heard'; listener: number; at: Point; until: Tick }
-  | { kind: 'contact'; substep: number; a: BodyRef; b: BodyRef; contact: 'started' | 'stopped' }
-  | { kind: 'finished' };
+  | { kind: typeof FactId.escaped; actor: number; cell: number; exit: number; slots: number; remaining: number }
+  | { kind: typeof FactId.channelStarted; actor: number; target: ChannelTarget }
+  | { kind: typeof FactId.channelStopped; actor: number; target: ChannelTarget }
+  | { kind: typeof FactId.cellCharged; actor: number; station: number }
+  | { kind: typeof FactId.shieldCracked; actor: number; cell: number }
+  | { kind: typeof FactId.stunPulse; actor: number; cell: number }
+  | { kind: typeof FactId.dashed; actor: number }
+  | { kind: typeof FactId.throwableDetonated; actor: number; tool: ToolKind; at: Point }
+  | { kind: typeof FactId.barrelExploded; prop: number; at: Point; radius: number }
+  | { kind: typeof FactId.containerOpened; actor: number; container: number }
+  | { kind: typeof FactId.gateChanged; actor: number; gate: number; open: boolean }
+  | { kind: typeof FactId.gateObserved; actor: number; gate: number; open: boolean; locked: boolean }
+  | { kind: typeof FactId.transitDeparted; actor: number; station: number }
+  | { kind: typeof FactId.transitLanded; actor: number; station: number }
+  | { kind: typeof FactId.utilityUsed; actor: number; utility: Utility }
+  | { kind: typeof FactId.meleeSwung; actor: number }
+  | { kind: typeof FactId.wardenPulsed; actor: number }
+  | { kind: typeof FactId.specterScanned; actor: number }
+  | { kind: typeof FactId.hookFired; owner: number }
+  | { kind: typeof FactId.hookAttached; owner: number; target: number }
+  | { kind: typeof FactId.hookReleased; owner: number; reason: HookRelease }
+  | { kind: typeof FactId.mineExploded; trap: number }
+  | { kind: typeof FactId.spiderGrappled; trap: number; target: number; at: Point }
+  | { kind: typeof FactId.heard; listener: number; at: Point; until: Tick }
+  | { kind: typeof FactId.contact; substep: number; a: BodyRef; b: BodyRef; contact: 'started' | 'stopped' }
+  | { kind: typeof FactId.finished };
 export interface GameEvent { id: number; tick: Tick; fact: Fact }
 
 export interface Changes {
@@ -524,6 +524,20 @@ const OBSERVATIONS = [ObservationId.viewLag, ObservationId.inputLead, Observatio
   ObservationId.arrive, ObservationId.depart] as const;
 const CARRIED = [CarriedId.impulse, CarriedId.killReward, CarriedId.gateObserved] as const;
 const CONTAINER_KINDS: readonly CoreContainer['kind'][] = ['gun-case', 'starred-case', 'ammo-canister', 'trunk'];
+
+const REJECTIONS = [
+  RejectionId.skillCooldown, RejectionId.hookCapacity, RejectionId.drop, RejectionId.dropAmmo, RejectionId.reload, RejectionId.selectSlot,
+  RejectionId.moveSlot, RejectionId.pickup, RejectionId.swap, RejectionId.interaction, RejectionId.gateLocked, RejectionId.gateOccupied,
+  RejectionId.gateContested, RejectionId.transit,
+] as const;
+const FACTS = [
+  FactId.hit, FactId.rejected, FactId.eliminated, FactId.respawned, FactId.killCredited, FactId.assisted, FactId.killRewarded,
+  FactId.placed, FactId.boosted, FactId.shotFired, FactId.reloadStarted, FactId.reloaded, FactId.pickup, FactId.escaped,
+  FactId.channelStarted, FactId.channelStopped, FactId.cellCharged, FactId.gateChanged, FactId.gateObserved, FactId.transitDeparted,
+  FactId.transitLanded, FactId.utilityUsed, FactId.meleeSwung, FactId.wardenPulsed, FactId.specterScanned, FactId.hookFired,
+  FactId.hookAttached, FactId.hookReleased, FactId.mineExploded, FactId.spiderGrappled, FactId.heard, FactId.contact, FactId.finished,
+  FactId.containerOpened, FactId.shieldCracked, FactId.stunPulse, FactId.dashed, FactId.throwableDetonated, FactId.barrelExploded,
+] as const;
 
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
@@ -1205,24 +1219,23 @@ export function decodeSnapshot(words: ArrayLike<number>): Snapshot {
 }
 
 function getRejection(r: Reader): Rejection {
-  const tag = r.u32();
+  const kind = r.pick(REJECTIONS);
   return r.padded(3, (): Rejection => {
-    switch (tag) {
-      case 0: return { kind: 'skillCooldown' };
-      case 1: return { kind: 'hookCapacity' };
-      case 2: return { kind: 'drop' };
-      case 3: return { kind: 'dropAmmo', family: r.pick(FAMILIES) };
-      case 4: return { kind: 'reload' };
-      case 5: return { kind: 'selectSlot' };
-      case 6: return { kind: 'moveSlot' };
-      case 7: return { kind: 'pickup', item: r.u32() };
-      case 8: return { kind: 'swap', item: r.u32() };
-      case 9: return { kind: 'interaction', target: r.option(2, () => getTarget(r)) };
-      case 10: return { kind: 'gateLocked', gate: r.u32() };
-      case 11: return { kind: 'gateOccupied', gate: r.u32() };
-      case 12: return { kind: 'gateContested', gate: r.u32() };
-      case 13: return { kind: 'transit', station: r.u32() };
-      default: return r.fail('unknown rejection tag');
+    switch (kind) {
+      case RejectionId.skillCooldown: return { kind };
+      case RejectionId.hookCapacity: return { kind };
+      case RejectionId.drop: return { kind };
+      case RejectionId.dropAmmo: return { kind, family: r.pick(FAMILIES) };
+      case RejectionId.reload: return { kind };
+      case RejectionId.selectSlot: return { kind };
+      case RejectionId.moveSlot: return { kind };
+      case RejectionId.pickup: return { kind, item: r.u32() };
+      case RejectionId.swap: return { kind, item: r.u32() };
+      case RejectionId.interaction: return { kind, target: r.option(2, () => getTarget(r)) };
+      case RejectionId.gateLocked: return { kind, gate: r.u32() };
+      case RejectionId.gateOccupied: return { kind, gate: r.u32() };
+      case RejectionId.gateContested: return { kind, gate: r.u32() };
+      case RejectionId.transit: return { kind, station: r.u32() };
     }
   });
 }
@@ -1231,49 +1244,48 @@ function getTarget(r: Reader): Target {
   return kind === TargetId.extraction || kind === TargetId.unresolved ? { kind } : { kind, id };
 }
 function getFact(r: Reader): Fact {
-  const tag = r.u32();
+  const kind = r.pick(FACTS);
   return r.padded(FACT_PAYLOAD, (): Fact => {
-    switch (tag) {
-      case 0: return { kind: 'hit', source: r.entity(), target: r.actor() };
-      case 1: return { kind: 'rejected', actor: r.actor(), reason: getRejection(r) };
-      case 2: return { kind: 'eliminated', actor: r.actor() };
-      case 3: return { kind: 'respawned', actor: r.actor() };
-      case 4: return { kind: 'killCredited', actor: r.actor(), target: r.actor() };
-      case 5: return { kind: 'assisted', actor: r.actor(), target: r.actor() };
-      case 6: return { kind: 'killRewarded', actor: r.actor() };
-      case 7: return { kind: 'placed', source: r.entity(), placed: r.entity() };
-      case 8: return { kind: 'boosted', actor: r.actor() };
-      case 9: return { kind: 'shotFired', actor: r.actor(), weapon: r.pick(WEAPONS) };
-      case 10: return { kind: 'reloadStarted', actor: r.actor(), readyAt: r.u32() };
-      case 11: return { kind: 'reloaded', actor: r.actor(), weapon: r.pick(WEAPONS), rounds: r.u32() };
-      case 12: return { kind: 'pickup', actor: r.actor(), item: r.u32(), count: r.u32() };
-      case 13: return { kind: 'escaped', actor: r.actor(), cell: r.u32(), exit: r.u32(), slots: r.u32(), remaining: r.u32() };
-      case 14: return { kind: 'channelStarted', actor: r.actor(), target: getChannelTarget(r) };
-      case 15: return { kind: 'channelStopped', actor: r.actor(), target: getChannelTarget(r) };
-      case 16: return { kind: 'cellCharged', actor: r.actor(), station: r.u32() };
-      case 17: return { kind: 'gateChanged', actor: r.actor(), gate: r.u32(), open: r.bool() };
-      case 18: return { kind: 'gateObserved', actor: r.actor(), gate: r.u32(), open: r.bool(), locked: r.bool() };
-      case 19: return { kind: 'transitDeparted', actor: r.actor(), station: r.u32() };
-      case 20: return { kind: 'transitLanded', actor: r.actor(), station: r.u32() };
-      case 21: return { kind: 'utilityUsed', actor: r.actor(), utility: r.pick(UTILITIES) };
-      case 22: return { kind: 'meleeSwung', actor: r.actor() };
-      case 23: return { kind: 'wardenPulsed', actor: r.actor() };
-      case 24: return { kind: 'specterScanned', actor: r.actor() };
-      case 25: return { kind: 'hookFired', owner: r.actor() };
-      case 26: return { kind: 'hookAttached', owner: r.actor(), target: r.actor() };
-      case 27: return { kind: 'hookReleased', owner: r.actor(), reason: r.pick(RELEASES) };
-      case 28: return { kind: 'mineExploded', trap: r.u32() };
-      case 29: return { kind: 'spiderGrappled', trap: r.u32(), target: r.actor(), at: r.point() };
-      case 30: return { kind: 'heard', listener: r.actor(), at: r.point(), until: r.u32() };
-      case 31: return { kind: 'contact', substep: r.u32(), a: r.body(), b: r.body(), contact: r.pick(CONTACTS) };
-      case 32: return { kind: 'finished' };
-      case 33: return { kind: 'containerOpened', actor: r.actor(), container: r.u32() };
-      case 34: return { kind: 'shieldCracked', actor: r.actor(), cell: r.u32() };
-      case 35: return { kind: 'stunPulse', actor: r.actor(), cell: r.u32() };
-      case 36: return { kind: 'dashed', actor: r.actor() };
-      case 37: return { kind: 'throwableDetonated', actor: r.actor(), tool: r.pick(TOOL_KINDS), at: r.point() };
-      case 38: return { kind: 'barrelExploded', prop: r.u32(), at: r.point(), radius: r.u32() };
-      default: return r.fail('unknown fact tag');
+    switch (kind) {
+      case FactId.hit: return { kind, source: r.entity(), target: r.actor() };
+      case FactId.rejected: return { kind, actor: r.actor(), reason: getRejection(r) };
+      case FactId.eliminated: return { kind, actor: r.actor() };
+      case FactId.respawned: return { kind, actor: r.actor() };
+      case FactId.killCredited: return { kind, actor: r.actor(), target: r.actor() };
+      case FactId.assisted: return { kind, actor: r.actor(), target: r.actor() };
+      case FactId.killRewarded: return { kind, actor: r.actor() };
+      case FactId.placed: return { kind, source: r.entity(), placed: r.entity() };
+      case FactId.boosted: return { kind, actor: r.actor() };
+      case FactId.shotFired: return { kind, actor: r.actor(), weapon: r.pick(WEAPONS) };
+      case FactId.reloadStarted: return { kind, actor: r.actor(), readyAt: r.u32() };
+      case FactId.reloaded: return { kind, actor: r.actor(), weapon: r.pick(WEAPONS), rounds: r.u32() };
+      case FactId.pickup: return { kind, actor: r.actor(), item: r.u32(), count: r.u32() };
+      case FactId.escaped: return { kind, actor: r.actor(), cell: r.u32(), exit: r.u32(), slots: r.u32(), remaining: r.u32() };
+      case FactId.channelStarted: return { kind, actor: r.actor(), target: getChannelTarget(r) };
+      case FactId.channelStopped: return { kind, actor: r.actor(), target: getChannelTarget(r) };
+      case FactId.cellCharged: return { kind, actor: r.actor(), station: r.u32() };
+      case FactId.gateChanged: return { kind, actor: r.actor(), gate: r.u32(), open: r.bool() };
+      case FactId.gateObserved: return { kind, actor: r.actor(), gate: r.u32(), open: r.bool(), locked: r.bool() };
+      case FactId.transitDeparted: return { kind, actor: r.actor(), station: r.u32() };
+      case FactId.transitLanded: return { kind, actor: r.actor(), station: r.u32() };
+      case FactId.utilityUsed: return { kind, actor: r.actor(), utility: r.pick(UTILITIES) };
+      case FactId.meleeSwung: return { kind, actor: r.actor() };
+      case FactId.wardenPulsed: return { kind, actor: r.actor() };
+      case FactId.specterScanned: return { kind, actor: r.actor() };
+      case FactId.hookFired: return { kind, owner: r.actor() };
+      case FactId.hookAttached: return { kind, owner: r.actor(), target: r.actor() };
+      case FactId.hookReleased: return { kind, owner: r.actor(), reason: r.pick(RELEASES) };
+      case FactId.mineExploded: return { kind, trap: r.u32() };
+      case FactId.spiderGrappled: return { kind, trap: r.u32(), target: r.actor(), at: r.point() };
+      case FactId.heard: return { kind, listener: r.actor(), at: r.point(), until: r.u32() };
+      case FactId.contact: return { kind, substep: r.u32(), a: r.body(), b: r.body(), contact: r.pick(CONTACTS) };
+      case FactId.finished: return { kind };
+      case FactId.containerOpened: return { kind, actor: r.actor(), container: r.u32() };
+      case FactId.shieldCracked: return { kind, actor: r.actor(), cell: r.u32() };
+      case FactId.stunPulse: return { kind, actor: r.actor(), cell: r.u32() };
+      case FactId.dashed: return { kind, actor: r.actor() };
+      case FactId.throwableDetonated: return { kind, actor: r.actor(), tool: r.pick(TOOL_KINDS), at: r.point() };
+      case FactId.barrelExploded: return { kind, prop: r.u32(), at: r.point(), radius: r.u32() };
     }
   });
 }

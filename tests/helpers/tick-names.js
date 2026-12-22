@@ -1,4 +1,4 @@
-import { carriedName, equipmentName, kitName, observationName, presenceName, targetName } from '../../shared/enum-tables.ts';
+import { carriedName, equipmentName, factName, kitName, observationName, presenceName, rejectionName, targetName } from '../../shared/enum-tables.ts';
 
 // The names the frozen physics trace stores for the core records' numeric IDs (23, 27.3). The trace predates the IDs, so
 // its digests and frames read through this mapping. Each spread keeps the record's key order, which the digests cover.
@@ -21,5 +21,8 @@ const inboundRow = row => row.type === 'command' ? { ...row, command: { ...row.c
     ...(row.observation.kit === undefined ? {} : { kit: kitName(row.observation.kit) }) } }
   : { ...row, carried: { ...row.carried, kind: carriedName(row.carried.kind) } };
 
+const reason = r => ({ ...r, kind: rejectionName(r.kind), ...(r.target ? { target: target(r.target) } : {}) });
+const event = e => ({ ...e, fact: { ...e.fact, kind: factName(e.fact.kind), ...(e.fact.reason ? { reason: reason(e.fact.reason) } : {}) } });
+
 export const namedSnapshot = snapshot => ({ ...snapshot, state: tables(snapshot.state) });
-export const namedTick = completed => ({ ...completed, inbound: completed.inbound.map(inboundRow), changes: tables(completed.changes) });
+export const namedTick = completed => ({ ...completed, inbound: completed.inbound.map(inboundRow), changes: { ...tables(completed.changes), events: completed.changes.events.map(event) } });

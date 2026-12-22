@@ -1,6 +1,6 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
-import { ObservationId, PresenceId } from '../enum-tables.ts';
+import { FactId, ObservationId, PresenceId } from '../enum-tables.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { publishBodies } from './frame-bodies.ts';
@@ -217,7 +217,7 @@ export class TickFrames {
     const ctx = this.ctx, c = t.changes, tick = t.tick, ground = this.#ground as Game, at = poseMap(c.poses);
     this.#tick = tick;
     for (const { fact } of c.events) {
-      if (fact.kind === 'placed' && fact.placed.kind === 'item') {
+      if (fact.kind === FactId.placed && fact.placed.kind === 'item') {
         const spawned = c.items.find(e => e.id === fact.placed.id)?.item.loot;
         const catalogueTierZero = spawned && this.match.setup.tuning.catalogue.some(def => def.tier === 0 && (
           (spawned.kind === 'bandage' && def.kind === 'cure')

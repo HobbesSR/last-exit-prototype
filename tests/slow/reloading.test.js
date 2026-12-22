@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, stateOf } from '../../shared/simulation.ts';
 import { startGame, stepGame } from '../../shared/simulation/tick.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
-import { EquipmentId } from '../../shared/enum-tables.ts';
+import { EquipmentId, FactId } from '../../shared/enum-tables.ts';
 import { itemCatalogue, weaponVariant } from '../../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../../shared/simulation/loot-tables.ts';
 import { generatedMap } from '../helpers/room-harness.js';
@@ -46,13 +46,13 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
     const tick = stepGame(s);
     for (const { fact } of tick.changes.events) {
       // The core emits one shot fact per spent round, including shotgun volleys.
-      if (fact.kind === 'shotFired') shots++;
-      else if (fact.kind === 'reloaded') reloads++;
-      else if (fact.kind === 'pickup' && freshFirearms.has(fact.item)) {
+      if (fact.kind === FactId.shotFired) shots++;
+      else if (fact.kind === FactId.reloaded) reloads++;
+      else if (fact.kind === FactId.pickup && freshFirearms.has(fact.item)) {
         loadedAtPickup += freshFirearms.get(fact.item);
         freshFirearms.delete(fact.item);
       }
-      else if (fact.kind === 'containerOpened') {
+      else if (fact.kind === FactId.containerOpened) {
         assert.equal(opened.has(fact.container), false, `container ${fact.container} opens once`);
         opened.add(fact.container);
         released += expectedRounds(fact.container);

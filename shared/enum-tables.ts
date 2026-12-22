@@ -66,6 +66,24 @@ export const CarriedId = Object.freeze({ impulse: 0, killReward: 1, gateObserved
 export type CarriedId = typeof CarriedId[keyof typeof CarriedId];
 export const { id: carriedId, name: carriedName } = vocabulary(CarriedId, 'carried row');
 
+/** Why the core refused an actor's action. */
+export const RejectionId = Object.freeze({
+  skillCooldown: 0, hookCapacity: 1, drop: 2, dropAmmo: 3, reload: 4, selectSlot: 5, moveSlot: 6, pickup: 7, swap: 8, interaction: 9,
+  gateLocked: 10, gateOccupied: 11, gateContested: 12, transit: 13,
+} as const);
+export type RejectionId = typeof RejectionId[keyof typeof RejectionId];
+export const { id: rejectionId, name: rejectionName } = vocabulary(RejectionId, 'rejection');
+/** What happened in a core tick. The public `GameEvent` kinds made from these keep their names (`EVENT_KINDS`). */
+export const FactId = Object.freeze({
+  hit: 0, rejected: 1, eliminated: 2, respawned: 3, killCredited: 4, assisted: 5, killRewarded: 6, placed: 7, boosted: 8, shotFired: 9,
+  reloadStarted: 10, reloaded: 11, pickup: 12, escaped: 13, channelStarted: 14, channelStopped: 15, cellCharged: 16, gateChanged: 17,
+  gateObserved: 18, transitDeparted: 19, transitLanded: 20, utilityUsed: 21, meleeSwung: 22, wardenPulsed: 23, specterScanned: 24,
+  hookFired: 25, hookAttached: 26, hookReleased: 27, mineExploded: 28, spiderGrappled: 29, heard: 30, contact: 31, finished: 32,
+  containerOpened: 33, shieldCracked: 34, stunPulse: 35, dashed: 36, throwableDetonated: 37, barrelExploded: 38,
+} as const);
+export type FactId = typeof FactId[keyof typeof FactId];
+export const { id: factId, name: factName } = vocabulary(FactId, 'fact');
+
 // Generic bounds reject extra entries; Exclude rejects missing members when a union grows.
 type Missing<T, Entries extends readonly T[]> = Exclude<T, Entries[number]>;
 type Complete<T extends never> = T;

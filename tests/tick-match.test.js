@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initCore } from '../shared/core.ts';
-import { KitId, ObservationId } from '../shared/enum-tables.ts';
+import { FactId, KitId, ObservationId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
 import { TILE } from '../shared/movement.ts';
@@ -352,7 +352,7 @@ test('a gladiator respawning at match start is admitted from its seeded spec', a
     const word = ids.actorOfPlayer.get(g.id), hasPose = () => match.snapshot().poses.some(p => p.body.kind === 'actor' && p.body.id === word);
     assert.equal(hasPose(), false);
     let respawned;
-    for (let i = 0; i < 5 && !respawned; i++) respawned = match.step().changes.events.find(e => e.fact.kind === 'respawned' && e.fact.actor === word);
+    for (let i = 0; i < 5 && !respawned; i++) respawned = match.step().changes.events.find(e => e.fact.kind === FactId.respawned && e.fact.actor === word);
     assert.ok(respawned, 'the gladiator never respawned');
     assert.equal(hasPose(), true);
   } finally { match?.dispose(); disposePhysics(s); }
@@ -621,7 +621,7 @@ test('both opt-in content sets throw a radial elimination burst (#1621, #1633)',
       const tick = match.step();
       const state = match.snapshot().state;
       assert.equal(state.blood?.length, 8, id);
-      assert.ok(tick.changes.events.some(e => e.fact.kind === 'eliminated'), id);
+      assert.ok(tick.changes.events.some(e => e.fact.kind === FactId.eliminated), id);
     } finally { match?.dispose(); disposePhysics(s); }
   }
 });

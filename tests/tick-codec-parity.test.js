@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CarriedId, EffectId, EquipmentId, KitId, ObservationId, PresenceId, TargetId, carriedId, carriedName, effectId, effectName, equipmentId, equipmentName,
-  kitId, kitName, observationId, observationName, presenceId, presenceName, targetId, targetName } from '../shared/enum-tables.ts';
+import { CarriedId, EffectId, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, carriedId, carriedName, effectId, effectName,
+  equipmentId, equipmentName, factId, factName, kitId, kitName, observationId, observationName, presenceId, presenceName, rejectionId, rejectionName,
+  targetId, targetName } from '../shared/enum-tables.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
@@ -293,4 +294,34 @@ test('inbound action tick words map to the named simulation IDs and saved row na
     assert.deepEqual(inboundOfRecorded(ids, recorded), [row]);
   }
   assert.throws(() => targetId('door'), RangeError);
+});
+
+/** The fact a step's one event row decodes to: the fact's tag, then its payload. */
+function decodedFact(tag, ...payload) {
+  const events = 14, row = [1, 2, tag, ...payload, ...Array(codec.FACT_PAYLOAD - payload.length).fill(0)];
+  const { changes } = codec.decodeStep([0, 0, ...emptyChangesAndDiscovery.toSpliced(events, 1, 1, ...row), 0]).completed;
+  assert.equal(changes.events.length, 1);
+  return changes.events[0].fact;
+}
+
+test('fact and rejection tick words map to the named simulation IDs in both directions', () => {
+  const facts = ['hit', 'rejected', 'eliminated', 'respawned', 'killCredited', 'assisted', 'killRewarded', 'placed', 'boosted', 'shotFired',
+    'reloadStarted', 'reloaded', 'pickup', 'escaped', 'channelStarted', 'channelStopped', 'cellCharged', 'gateChanged', 'gateObserved',
+    'transitDeparted', 'transitLanded', 'utilityUsed', 'meleeSwung', 'wardenPulsed', 'specterScanned', 'hookFired', 'hookAttached',
+    'hookReleased', 'mineExploded', 'spiderGrappled', 'heard', 'contact', 'finished', 'containerOpened', 'shieldCracked', 'stunPulse',
+    'dashed', 'throwableDetonated', 'barrelExploded'];
+  assert.deepEqual(Object.keys(FactId).sort(), facts.toSorted());
+  for (const [code, name] of facts.entries()) {
+    assert.deepEqual([factId(name), factName(FactId[name])], [FactId[name], name]);
+    assert.equal(decodedFact(code).kind, FactId[name], name);
+  }
+  assert.throws(() => decodedFact(facts.length), /unknown tag/);
+  const rejections = ['skillCooldown', 'hookCapacity', 'drop', 'dropAmmo', 'reload', 'selectSlot', 'moveSlot', 'pickup', 'swap', 'interaction',
+    'gateLocked', 'gateOccupied', 'gateContested', 'transit'];
+  assert.deepEqual(Object.keys(RejectionId).sort(), rejections.toSorted());
+  for (const [code, name] of rejections.entries()) {
+    assert.deepEqual([rejectionId(name), rejectionName(RejectionId[name])], [RejectionId[name], name]);
+    assert.equal(decodedFact(1, 0, code).reason.kind, RejectionId[name], name);
+  }
+  assert.throws(() => decodedFact(1, 0, rejections.length), /unknown tag/);
 });

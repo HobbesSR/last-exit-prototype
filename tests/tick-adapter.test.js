@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CarriedId, kitId, ObservationId, TargetId } from '../shared/enum-tables.ts';
+import { CarriedId, FactId, factName, kitId, ObservationId, RejectionId, TargetId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
@@ -77,7 +77,7 @@ test('a bot match on the new path holds the frame store records and knowledge eq
     for (let i = 0; i < 240; i++) {
       const t = step();
       if (!t) break;
-      for (const e of t.changes.events) kinds.add(e.fact.kind);
+      for (const e of t.changes.events) kinds.add(factName(e.fact.kind));
       const snap = match.snapshot();
       checkKnowledge(s, match, projection, t.tick);
       const frame = frames.frame(), bodies = checkFrame(frame, snap, t.tick, words);
@@ -290,7 +290,7 @@ test('each escape event reports the slots left over every exit after it', async 
   await run((s, { match, frames }) => {
     const [a, b] = s.players.map(p => match.ids.actorOfPlayer.get(p.id)), tick = s.tick + 1;
     // Two escapes through distinct exits: each exit is spent (slots 0), and the match-wide count falls past each.
-    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: 'escaped', actor, cell: 1, exit, slots: 0, remaining } });
+    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: FactId.escaped, actor, cell: 1, exit, slots: 0, remaining } });
     frames.take({ tick, inbound: [], discontinuities: [], discovery: { gates: [], samples: [] },
       changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], exits: [{ position: [0, 0], slots: 0 }, { position: [1, 0], slots: 0 }, { position: [2, 0], slots: 1 }],
         hazardX: null, removed: [], poses: [], events: [fact(a, 0, 2), fact(b, 1, 1)] } });
@@ -363,8 +363,8 @@ test('the core rejects an unresolved nomination it is sent, and the recording na
     const input = { ...emptyInput(), interact: true, target: { kind: TargetId.unresolved } };
     assert.deepEqual(match.submit(1, [{ type: 'command', command: { actor, source: 'player', tick: 1, seq: 0, input } }]), [true]);
     const t = match.step();
-    assert.ok(t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor
-      && e.fact.reason.kind === 'interaction' && e.fact.reason.target?.kind === TargetId.unresolved), 'rejected');
+    assert.ok(t.changes.events.some(e => e.fact.kind === FactId.rejected && e.fact.actor === actor
+      && e.fact.reason.kind === RejectionId.interaction && e.fact.reason.target?.kind === TargetId.unresolved), 'rejected');
     assert.deepEqual(recordedInbound(match.ids, t.inbound)[0].input, { interact: true, target: { kind: 'unresolved' } });
   });
 });
@@ -383,7 +383,7 @@ test('a malformed nomination from a client reaches the core through validation a
       const t = step();
       const spent = t.inbound.find(row => row.type === 'command' && row.command.actor === actor).command.input;
       assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: TargetId.unresolved } : null, null, [1, 0]], label);
-      const rejected = t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor && e.fact.reason.kind === 'interaction');
+      const rejected = t.changes.events.some(e => e.fact.kind === FactId.rejected && e.fact.actor === actor && e.fact.reason.kind === RejectionId.interaction);
       assert.equal(rejected, interact, label);
       const recorded = recordedInbound(match.ids, t.inbound).find(r => r.id === c.id && r.type === 'command').input;
       assert.deepEqual([recorded.interact, recorded.target], interact ? [true, { kind: 'unresolved' }] : [undefined, undefined], label);
