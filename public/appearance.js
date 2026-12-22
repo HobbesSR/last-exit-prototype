@@ -1040,7 +1040,7 @@ const FIXED_ROLES = Object.freeze({
   material: c => materialOf(c),
   'material.edge': c => mix(materialOf(c), c.ink?.outline ?? U.structuralVoid, 0.6),
   'material.light': c => mix(materialOf(c), 0xffffff, 0.35),
-  'material.dark': c => mix(materialOf(c), U.structuralVoid, 0.55),
+  'material.dark': c => mix(materialOf(c), resolveSwatch('structuralVoid', U.structuralVoid, c.overrides), 0.55),
   // A generated obstacle's own surface, as `resolveObstacleAppearance` (or the theme, unstyled) resolved it.
   surface: c => c.surface?.fill ?? materialOf(c),
   'surface.outline': c => c.surface?.outline ?? c.ink?.outline ?? U.structuralVoid,
@@ -1165,7 +1165,7 @@ export function artRoleKnown(role, ink = themeColors(DEFAULT_THEME)) {
 
 /**
  * Resolve an art role to a colour. `context` carries what a role may depend on: `ink` (the theme's colours),
- * `material` (a material name from the record), `materialFallback` and `variant` (a container's). An unknown role
+ * `material` (a material name from the record), `materialFallback`, staged swatch `overrides` and `variant` (a container's). An unknown role
  * draws the theme's outline ink, the neutral fallback, so a broken file still shows its shape.
  */
 export function resolveArtRole(role, context = {}) {

@@ -22,7 +22,7 @@ const { fadeCovers } = await import('../public/covers.js');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
-const { themeColors } = await import('../public/palette.js');
+const { themeColors, mix } = await import('../public/palette.js');
 const { arena } = await import('./helpers/arena.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
 const { stampBuiltMap } = await import('../map/micro/adapter.ts');
@@ -79,6 +79,24 @@ function depotLot() {
   stampBuiltMap(context, { cellSize: doc.brief.cellSize, regions: [result], pairs: [] }, { x: 0, y: 0 });
   return { map: context.map, outline: context.map.appearance.outlines.find(o => o.id === 'lot-fence') };
 }
+
+test('recordStatic applies material swatch overrides to named fence runs', () => {
+  const { outline } = depotLot();
+  outline.material = 'oxidizedMetal';
+  const { map } = arena({ cols: 8, rows: 8 });
+  map.appearance = { ...map.appearance, outlines: [outline] };
+  const record = overrides => {
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), art: fullCatalog, overrides }, new Map(), () => {});
+    return cache.drawings.flat();
+  };
+  const original = record({});
+  const changed = record({ swatches: { 'urban.oxidizedMetal': '#ff00ff', 'urban.structuralVoid': '#000000' } });
+  assert.ok(!original.some(args => Array.isArray(args) && args.includes(0xff00ff)));
+  assert.ok(changed.some(args => Array.isArray(args) && args.includes(0xff00ff)));
+  const dark = mix(0xff00ff, 0x000000, 0.55);
+  assert.ok(changed.some(args => Array.isArray(args) && args.includes(dark)));
+});
 
 test('case and sensor housings receive the camera pen above marker detail', async () => {
   const { drawContainers, drawSensors } = await import('../public/frame-drawing.js');
