@@ -4,78 +4,84 @@
 // Never allocates game IDs, consumes simulation RNG, modifies `shapeOf`, or reads dynamic state.
 
 import { TRANSIT_ART } from './art-catalog.js';
-import { DEFAULT_THEME, themeColors, mix, contrast, U, L, T, G } from './palette.js';
+import { DEFAULT_THEME, themeColors, mix, contrast, resolveColorExpression, resolveSwatchGroups, U, L, T, G } from './palette.js';
 import { ROOF_FINISHES, expandBuildingStyle } from './building-styles.js';
 
 export const APPEARANCE_RECIPE_VERSION = 2;
 
-// Concrete already receives the field's material tint. Keep the second,
-// translucent pass dark enough for a moving box even under amber district light.
-const groundWashColors = new Map([
-  [T.electricTurquoise, mix(T.electricTurquoise, U.structuralVoid, 0.8)],
-]);
+function materialSwatches({ U, L }) {
+  return {
+    // Urban foundations
+    asphalt: U.nightAsphalt,
+    nightAsphalt: U.nightAsphalt,
+    slatePaving: mix(U.nightAsphalt, U.slateShadow, 0.45),
+    slateShadow: U.slateShadow,
+    concrete: U.coolConcrete,
+    coolConcrete: U.coolConcrete,
+    sidewalk: U.dirtySidewalk,
+    dirtySidewalk: U.dirtySidewalk,
+    warmMasonry: mix(U.weatheredBrick, L.weatheredCoral, 0.35),
+    brick: U.weatheredBrick,
+    weatheredBrick: U.weatheredBrick,
+    stucco: U.dustyStucco,
+    dustyStucco: U.dustyStucco,
+    metal: U.oxidizedMetal,
+    oxidizedMetal: U.oxidizedMetal,
+    vegetation: U.urbanVegetation,
+    urbanVegetation: U.urbanVegetation,
+    structuralVoid: U.structuralVoid,
 
-export const MATERIAL_SWATCH = Object.freeze({
-  // Urban foundations
-  asphalt: U.nightAsphalt,
-  nightAsphalt: U.nightAsphalt,
-  slatePaving: mix(U.nightAsphalt, U.slateShadow, 0.45),
-  slateShadow: U.slateShadow,
-  concrete: U.coolConcrete,
-  coolConcrete: U.coolConcrete,
-  sidewalk: U.dirtySidewalk,
-  dirtySidewalk: U.dirtySidewalk,
-  warmMasonry: mix(U.weatheredBrick, L.weatheredCoral, 0.35),
-  brick: U.weatheredBrick,
-  weatheredBrick: U.weatheredBrick,
-  stucco: U.dustyStucco,
-  dustyStucco: U.dustyStucco,
-  metal: U.oxidizedMetal,
-  oxidizedMetal: U.oxidizedMetal,
-  vegetation: U.urbanVegetation,
-  urbanVegetation: U.urbanVegetation,
-  structuralVoid: U.structuralVoid,
+    // Legacy commercial colors
+    storefrontTeal: L.storefrontTeal,
+    weatheredCoral: L.weatheredCoral,
+    awningsYellow: L.awningsYellow,
+    oldSignRed: L.oldSignRed,
+    dirtyCream: L.dirtyCream,
+    fadedViolet: L.fadedViolet,
+    motelTurquoise: L.motelTurquoise,
+    oldAdvertBlue: L.oldAdvertBlue,
+    fadedMint: L.fadedMint,
+  };
+}
+export const MATERIAL_SWATCH = Object.freeze(materialSwatches({ U, L }));
 
-  // Legacy commercial colors
-  storefrontTeal: L.storefrontTeal,
-  weatheredCoral: L.weatheredCoral,
-  awningsYellow: L.awningsYellow,
-  oldSignRed: L.oldSignRed,
-  dirtyCream: L.dirtyCream,
-  fadedViolet: L.fadedViolet,
-  motelTurquoise: L.motelTurquoise,
-  oldAdvertBlue: L.oldAdvertBlue,
-  fadedMint: L.fadedMint,
-});
-
-export const TINT_SWATCH = Object.freeze({
-  cobaltBlue: T.cobaltBlue,
-  deepStageBlue: T.deepStageBlue,
-  hotOrange: T.hotOrange,
-  sodiumAmber: G.sodiumAmber,
-  showtimeMagenta: T.showtimeMagenta,
-  electricTurquoise: T.electricTurquoise,
-  crimsonRose: T.crimsonRose,
-  ultraviolet: T.ultraviolet,
-  hotPink: T.hotPink,
-  toxicLime: T.toxicLime,
-  signalCyan: G.signalCyan,
-  hazardRed: G.hazardRed,
-  prizeGold: G.prizeGold,
-  extractionMint: G.extractionMint,
-  broadcastPink: G.broadcastPink,
-});
+function tintSwatches({ T, G }) {
+  return {
+    cobaltBlue: T.cobaltBlue,
+    deepStageBlue: T.deepStageBlue,
+    hotOrange: T.hotOrange,
+    sodiumAmber: G.sodiumAmber,
+    showtimeMagenta: T.showtimeMagenta,
+    electricTurquoise: T.electricTurquoise,
+    crimsonRose: T.crimsonRose,
+    ultraviolet: T.ultraviolet,
+    hotPink: T.hotPink,
+    toxicLime: T.toxicLime,
+    signalCyan: G.signalCyan,
+    hazardRed: G.hazardRed,
+    prizeGold: G.prizeGold,
+    extractionMint: G.extractionMint,
+    broadcastPink: G.broadcastPink,
+  };
+}
+export const TINT_SWATCH = Object.freeze(tintSwatches({ T, G }));
 
 /**
  * Resolve a material or tint name (`shared/appearance-names.ts`) to a colour, falling back to `fallback`.
  * A raw 24-bit integer is the legacy read path: map data names its colours (#1697), but an older
  * saved map or recording may still hold a number, so it is drawn rather than dropped.
  */
-export function resolveSwatch(nameOrHex, fallback) {
+export function resolveSwatch(nameOrHex, fallback, overrides = {}) {
+  if (overrides.swatches && Object.keys(overrides.swatches).length) {
+    const groups = resolveSwatchGroups(overrides.swatches);
+    const colors = { ...materialSwatches(groups), ...tintSwatches(groups) };
+    if (Object.hasOwn(colors, nameOrHex)) return colors[nameOrHex];
+  }
   if (typeof nameOrHex === 'number' && Number.isInteger(nameOrHex) && nameOrHex >= 0 && nameOrHex <= 0xffffff) {
     return nameOrHex;
   }
   if (typeof nameOrHex === 'string') {
+    if (Object.keys(overrides).length && /^(#|mix\(|[ULTG]\.|urban\.|legacy\.|theatrical\.|gameplay\.)/.test(nameOrHex)) return resolveColorExpression(nameOrHex, overrides.swatches);
     if (Object.hasOwn(MATERIAL_SWATCH, nameOrHex)) return MATERIAL_SWATCH[nameOrHex];
     if (Object.hasOwn(TINT_SWATCH, nameOrHex)) return TINT_SWATCH[nameOrHex];
   }
@@ -113,7 +119,8 @@ export function resolveArtOptions(options = {}) {
     palette,
     lighting,
     wear,
-    ink: themeColors(palette),
+    ink: themeColors(palette, options.overrides),
+    ...(options.overrides && Object.keys(options.overrides).length ? { overrides: options.overrides } : {}),
   };
 }
 
@@ -128,6 +135,12 @@ function pointToBoxDistance(x, y, box) {
  * Evaluates authored fields at `(x, y)` in canonical `id` order, blending normalized influences
  * with a neutral remainder so overlapping fields never exceed unit weight or depend on array order.
  */
+const DEFAULT_SWATCH_GROUPS = { U, L, T, G };
+/** A staged field list replaces authored lighting without mutating the map. */
+export function lightingFields(mapAppearance, options = {}) {
+  return options.overrides?.lighting?.fields ?? mapAppearance?.lighting?.fields ?? [];
+}
+
 const CANONICAL_FIELDS_CACHE = new WeakMap();
 
 /**
@@ -163,7 +176,7 @@ export function sampleSpatialLight(fields, x, y, options = {}) {
     const maxIntensity = Math.max(0, Math.min(0.85, Number(f.intensity ?? 0.35)));
     const w = maxIntensity * falloffFactor;
     if (w <= 1e-4) continue;
-    const tint = resolveSwatch(f.tint, T.cobaltBlue);
+    const tint = resolveSwatch(f.tint ?? 'cobaltBlue', T.cobaltBlue, options.overrides);
     active.push({ id: f.id, tint, weight: w });
     rawSum += w;
   }
@@ -335,19 +348,21 @@ export function resolveBuildingAppearance(building, mapAppearance, options = {})
 
 function resolveBuildingSurface(building, mapAppearance, options, freightPaint) {
   const art = resolveArtOptions(options);
+  const { U, L, T, G } = options.overrides?.swatches ? resolveSwatchGroups(options.overrides.swatches) : DEFAULT_SWATCH_GROUPS;
+  const swatch = (value, fallback) => resolveSwatch(value, fallback, options.overrides);
   const ink = art.ink;
   const desc = expandBuildingStyle(building?.appearance || null);
-  const fields = mapAppearance?.lighting?.fields || [];
+  const fields = lightingFields(mapAppearance, options);
   const cx = building.x + building.w / 2;
   const cy = building.y + building.h / 2;
   const centerLight = sampleSpatialLight(fields, cx, cy, art);
 
   // 1. Base material & surviving paint
-  const baseFloor = desc?.floorMaterial ? resolveSwatch(desc.floorMaterial, ink.floor) : ink.floor;
+  const baseFloor = desc?.floorMaterial ? swatch(desc.floorMaterial, ink.floor) : ink.floor;
   const roofPaint = desc?.roofPaint ?? freightPaint;
-  const baseRoof = roofPaint ? resolveSwatch(roofPaint, ink.roof) : ink.roof;
+  const baseRoof = roofPaint ? swatch(roofPaint, ink.roof) : ink.roof;
   const baseRoofEave = roofPaint ? mix(baseRoof, ink.background, 0.42) : ink.roofEave;
-  const authoredRim = resolveSwatch(desc?.roofRim, null);
+  const authoredRim = swatch(desc?.roofRim, null);
   const rimPaint = authoredRim ?? baseRoof;
   const baseRoofRim = mix(rimPaint, U.structuralVoid, 0.64);
   const finish = ROOF_FINISHES[desc?.finish] ?? (freightPaint ? ROOF_FINISHES['folded-metal'] : { pitch: 1, highlight: 0 });
@@ -380,7 +395,7 @@ function resolveBuildingSurface(building, mapAppearance, options, freightPaint) 
   let roofSign;
 
   if (desc?.interiorTrim) {
-    const trimColor = applyLightSample(resolveSwatch(desc.interiorTrim, L.storefrontTeal), centerLight, 0.3);
+    const trimColor = applyLightSample(swatch(desc.interiorTrim, L.storefrontTeal), centerLight, 0.3);
     floorMarks.push({
       kind: 'rect',
       layer: 'commercial',
@@ -414,8 +429,8 @@ function resolveBuildingSurface(building, mapAppearance, options, freightPaint) 
   // Roof commercial graphic (large color-blocked sign backing / service block)
   if (desc?.roofSign) {
     const rs = desc.roofSign;
-    const signColor = applyLightSample(resolveSwatch(rs.color, L.weatheredCoral), centerLight, 0.25);
-    const backingColor = applyLightSample(resolveSwatch(rs.backing, U.structuralVoid), centerLight, 0.2);
+    const signColor = applyLightSample(swatch(rs.color, L.weatheredCoral), centerLight, 0.25);
+    const backingColor = applyLightSample(swatch(rs.backing, U.structuralVoid), centerLight, 0.2);
     const sw = Math.min(rs.w ?? 120, Math.max(20, building.w - 32));
     const sh = Math.min(rs.h ?? 24, Math.max(12, building.h - 32));
     const sx = Math.max(building.x + 12, Math.min(building.x + building.w - sw - 12, building.x + (rs.dx ?? 26)));
@@ -425,7 +440,7 @@ function resolveBuildingSurface(building, mapAppearance, options, freightPaint) 
       layer: 'commercial-sign',
       box: { x: sx, y: sy, w: sw, h: sh },
       angle: 0,
-      context: { surface: { fill: signColor, outline: backingColor, accent: resolveSwatch(rs.stripe, L.dirtyCream) } },
+      context: { surface: { fill: signColor, outline: backingColor, accent: swatch(rs.stripe, L.dirtyCream) } },
     };
   }
 
@@ -565,11 +580,13 @@ function resolveBuildingSurface(building, mapAppearance, options, freightPaint) 
  */
 export function resolveObstacleAppearance(obstacle, mapAppearance, options = {}) {
   const art = resolveArtOptions(options);
+  const { U, L, T, G } = options.overrides?.swatches ? resolveSwatchGroups(options.overrides.swatches) : DEFAULT_SWATCH_GROUPS;
+  const swatch = (value, fallback) => resolveSwatch(value, fallback, options.overrides);
   const ink = art.ink;
   const desc = obstacle?.appearance || null;
   const building = obstacle.buildingId ? options.buildingsById?.get(obstacle.buildingId) : null;
   const buildingDesc = expandBuildingStyle(building?.appearance || null);
-  const fields = mapAppearance?.lighting?.fields || [];
+  const fields = lightingFields(mapAppearance, options);
 
   const cx = obstacle.r ? obstacle.x : obstacle.x + (obstacle.w || 0) / 2;
   const cy = obstacle.r ? obstacle.y : obstacle.y + (obstacle.h || 0) / 2;
@@ -588,10 +605,10 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
 
   const isTier2TerrainObstacle = obstacle.kind === 'hedge' || obstacle.kind === 'ruin-wall';
   if (desc?.material) {
-    const swatch = resolveSwatch(desc.material, baseFill);
-    baseFill = isTier2TerrainObstacle ? mix(baseFill, swatch, 0.35) : swatch;
+    const materialColor = swatch(desc.material, baseFill);
+    baseFill = isTier2TerrainObstacle ? mix(baseFill, materialColor, 0.35) : materialColor;
   } else if (obstacle.kind === 'building' && buildingDesc?.wallMaterial) {
-    baseFill = resolveSwatch(buildingDesc.wallMaterial, baseFill);
+    baseFill = swatch(buildingDesc.wallMaterial, baseFill);
   }
 
   if (art.wear && (desc?.wear === 'weathered' || desc?.weathered || buildingDesc?.neglect)) {
@@ -609,7 +626,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
   let focalRim = null;
   if (art.lighting && desc?.focalRim) {
     const rimSide = desc.focalRim.side || 'N';
-    const rimColor = resolveSwatch(desc.focalRim.color, G.sodiumAmber);
+    const rimColor = swatch(desc.focalRim.color, G.sodiumAmber);
     focalRim = { side: rimSide, color: rimColor, alpha: 0.84 };
   }
 
@@ -639,15 +656,18 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
  */
 export function resolveGroundAppearance(mapAppearance, options = {}) {
   const art = resolveArtOptions(options);
-  if (!mapAppearance) return [];
-  const fields = mapAppearance.lighting?.fields || [];
+  const { U, L, T, G } = options.overrides?.swatches ? resolveSwatchGroups(options.overrides.swatches) : DEFAULT_SWATCH_GROUPS;
+  const swatch = (value, fallback) => resolveSwatch(value, fallback, options.overrides);
+  if (!mapAppearance && !options.overrides?.lighting?.fields) return [];
+  mapAppearance ??= {};
+  const fields = lightingFields(mapAppearance, options);
   const items = [];
 
   // 1. Base paving surfaces (service lane, loading apron, sidewalk)
   for (const surf of mapAppearance.surfaces || []) {
     const b = surf.bounds;
     if (!b) continue;
-    const base = resolveSwatch(surf.material, art.ink.ground);
+    const base = swatch(surf.material, art.ink.ground);
     const weathered = art.wear && surf.weathered ? mix(base, U.slateShadow, 0.14) : base;
 
     // Long surfaces crossing lighting fields must be split or sampled spatially rather than tinted solely from their center (29.4).
@@ -714,7 +734,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const light = sampleSpatialLight(fields, cx, cy, art);
     if (mark.kind === 'parking-stripes') {
-      const baseColor = resolveSwatch(mark.color, L.awningsYellow);
+      const baseColor = swatch(mark.color, L.awningsYellow);
       const stripeColor = applyLightSample(art.wear ? mix(baseColor, U.nightAsphalt, 0.18) : baseColor, light, 0.25);
       const count = mark.count ?? 4;
       const step = b.w / count;
@@ -736,8 +756,8 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         ops,
       });
     } else if (mark.kind === 'awning') {
-      const baseCoral = resolveSwatch(mark.color, L.weatheredCoral);
-      const stripeAlt = resolveSwatch(mark.stripeColor, L.dirtyCream);
+      const baseCoral = swatch(mark.color, L.weatheredCoral);
+      const stripeAlt = swatch(mark.stripeColor, L.dirtyCream);
       const coralFill = applyLightSample(art.wear ? mix(baseCoral, U.weatheredBrick, 0.22) : baseCoral, light, 0.28);
       const creamFill = applyLightSample(art.wear ? mix(stripeAlt, U.dirtySidewalk, 0.25) : stripeAlt, light, 0.28);
       const trimColor = mix(coralFill, U.structuralVoid, 0.45);
@@ -768,7 +788,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         ops,
       });
     } else if (mark.kind === 'sign-panel') {
-      const baseColor = resolveSwatch(mark.color, L.storefrontTeal);
+      const baseColor = swatch(mark.color, L.storefrontTeal);
       const fill = applyLightSample(baseColor, light, 0.28);
       const border = mix(fill, U.structuralVoid, 0.45);
       const ops = [
@@ -810,7 +830,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
           mark: { binding: 'mark.drain-stain', box: b, angle: (appearanceUnit(id, 'angle') - 0.5) * 0.3, context: { mark: { outer: stainOuter, core: stainCore } } },
         });
       } else if (w.kind === 'faded-panel') {
-        const panelBase = applyLightSample(resolveSwatch(w.color, L.storefrontTeal), light, 0.25);
+        const panelBase = applyLightSample(swatch(w.color, L.storefrontTeal), light, 0.25);
         const faded = applyLightSample(mix(panelBase, U.coolConcrete, 0.5), light, 0.25);
         items.push({
           layer: 'wear',
@@ -819,9 +839,9 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
           mark: { binding: 'mark.faded-panel', box: b, angle: (appearanceHash(id, 'flip') & 1) ? Math.PI : 0, context: { mark: { base: panelBase, faded } } },
         });
       } else if (w.kind === 'patch-repair') {
-        const basePatch = resolveSwatch(w.color, U.nightAsphalt);
+        const basePatch = swatch(w.color, U.nightAsphalt);
         const patchFill = applyLightSample(mix(basePatch, U.structuralVoid, 0.55), light, 0.25);
-        const seamColor = applyLightSample(resolveSwatch(w.seamColor, U.structuralVoid), light, 0.2);
+        const seamColor = applyLightSample(swatch(w.seamColor, U.structuralVoid), light, 0.2);
         items.push({
           layer: 'wear',
           id,
@@ -829,7 +849,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
           mark: { binding: 'mark.patch-repair', box: b, angle: 0, context: { mark: { fill: patchFill, seam: seamColor } } },
         });
       } else if (w.kind === 'pavement-crack') {
-        const crackColor = applyLightSample(resolveSwatch(w.color, U.structuralVoid), light, 0.2);
+        const crackColor = applyLightSample(swatch(w.color, U.structuralVoid), light, 0.2);
         const chipColor = applyLightSample(U.coolConcrete, light, 0.25);
         items.push({
           layer: 'wear',
@@ -838,7 +858,7 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
           mark: { binding: 'mark.pavement-crack', box: b, angle: (appearanceHash(id, 'flip') & 1) ? Math.PI : 0, context: { mark: { line: crackColor, chip: chipColor } } },
         });
       } else if (w.kind === 'vegetation-patch') {
-        const vegBase = applyLightSample(resolveSwatch(w.color, U.urbanVegetation), light, 0.25);
+        const vegBase = applyLightSample(swatch(w.color, U.urbanVegetation), light, 0.25);
         const vegShadow = mix(vegBase, U.slateShadow, 0.28);
         const vegHighlight = mix(vegBase, L.fadedMint, 0.22);
         items.push({
@@ -868,10 +888,10 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
           mark: { binding: 'mark.scorch-group', box: b, angle: (appearanceUnit(id, 'angle') - 0.5) * 0.4, context: { mark: { ash, soot, ember } } },
         });
       } else if (scar.kind === 'impact-crater') {
-        const pulverizedRim = applyLightSample(resolveSwatch(scar.color, mix(U.coolConcrete, U.dirtySidewalk, 0.35)), light, 0.25);
-        const craterBasin = applyLightSample(resolveSwatch(scar.coreColor, U.structuralVoid), light, 0.2);
+        const pulverizedRim = applyLightSample(swatch(scar.color, mix(U.coolConcrete, U.dirtySidewalk, 0.35)), light, 0.25);
+        const craterBasin = applyLightSample(swatch(scar.coreColor, U.structuralVoid), light, 0.2);
         const craterCore = mix(craterBasin, 0x000000, 0.35);
-        const fractureColor = applyLightSample(resolveSwatch(scar.ejectionColor, U.structuralVoid), light, 0.2);
+        const fractureColor = applyLightSample(swatch(scar.ejectionColor, U.structuralVoid), light, 0.2);
         items.push({
           layer: 'scars',
           id,
@@ -887,14 +907,16 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
     for (const f of fields) {
       const b = f.bounds;
       if (!b) continue;
-      const tint = resolveSwatch(f.tint, T.cobaltBlue);
+      const tint = swatch(f.tint, T.cobaltBlue);
       const washAlpha = Math.max(0.06, Math.min(0.28, (f.intensity ?? 0.32) * 0.52));
+      // Concrete receives the full field tint first. Darken its additional wash for prop separation.
+      const washColor = tint === T.electricTurquoise ? mix(tint, U.structuralVoid, 0.8) : tint;
       const ops = [
-        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: groundWashColors.get(tint) ?? tint, alpha: washAlpha },
+        { op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: washColor, alpha: washAlpha },
       ];
       if (f.focalEdge) {
         const edge = f.focalEdge;
-        const edgeColor = resolveSwatch(edge.color, G.sodiumAmber);
+        const edgeColor = swatch(edge.color, G.sodiumAmber);
         ops.push({
           op: 'fillRect',
           x: edge.x ?? b.x,
@@ -1130,7 +1152,7 @@ const FIXED_ROLES = Object.freeze({
   'decal.door.plain.tread': () => 0xacc6c0,
 });
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
-const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal);
+const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal, c.overrides);
 
 /** The role names a resolver knows, besides `theme.<ink role>`. */
 export const ART_ROLE_NAMES = Object.freeze(Object.keys(FIXED_ROLES));

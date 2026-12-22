@@ -10,7 +10,7 @@ import { noteFrame } from '/diagnostics.js';
 import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
-import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint } from './appearance.js';
+import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint, lightingFields } from './appearance.js';
 import { resolveEventLights, drawEventLights, eventLightAt, liftByEventLight } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
@@ -44,8 +44,10 @@ export function makeArenaScene(api) {
     }
     create() {
       registerActorFrames(this.textures);
-      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME; this.lighting = true; this.wear = true;
-      this.colors = themeColors(this.paletteId); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
+      this.ready = true; this.paletteId = api.palette?.() || DEFAULT_THEME;
+      const artOptions = api.artOptions?.() ?? {};
+      this.lighting = artOptions.lighting !== false; this.wear = artOptions.wear !== false; this.overrides = artOptions.overrides ?? {};
+      this.colors = themeColors(this.paletteId, this.overrides); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       this.art = compileCatalog(id => this.cache.text.get(`art:${id}`));
       this.world = this.add.container(0, 0);
       // Terrain, structures and fixtures are drawn everywhere and dimmed where they are out of sight,
@@ -152,12 +154,13 @@ export function makeArenaScene(api) {
       this.updateCamera();
     }
     /** Draw in another palette or static art mode (11.1, 29.4). Only static drawings are recorded again; sight, memory and actors are kept. */
-    setPalette(id) {
-      this.setArtOptions({ palette: id });
+    setPalette(id, overrides = this.overrides) {
+      this.setArtOptions({ palette: id, overrides });
     }
-    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear } = {}) {
-      this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
-      this.colors = themeColors(palette); this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
+    setArtOptions({ palette = this.paletteId, lighting = this.lighting, wear = this.wear, overrides = this.overrides } = {}) {
+      const colors = themeColors(palette, overrides);
+      this.overrides = overrides; this.paletteId = palette; this.lighting = lighting !== false; this.wear = wear !== false;
+      this.colors = colors; this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
       for (const pool of this.pointPools) pool.reset();
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
@@ -169,7 +172,7 @@ export function makeArenaScene(api) {
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
       this.labels.forEach(l => l.destroy()); this.labels = [];
-      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, art: this.art },
+      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
@@ -397,7 +400,7 @@ export function makeArenaScene(api) {
         }
         if (p.status === 'active' && shown) {
           const { x, y } = actor.container;
-          const sample = artOpts.lighting && canonicalFields.length ? sampleSpatialLight(canonicalFields, x, y) : null;
+          const sample = artOpts.lighting && canonicalFields.length ? sampleSpatialLight(canonicalFields, x, y, artOpts) : null;
           if (actor.look) {
             const lift = eventLights.length ? eventLightAt(eventLights, x, y) : null;
             const paint = (image, slot, crown = false) => {
@@ -551,9 +554,9 @@ export function makeArenaScene(api) {
       const g = this.dynamic; g.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
-      const fields = map.appearance?.lighting?.fields || [];
+      const fields = lightingFields(map.appearance, { overrides: this.overrides });
       const canonicalFields = getCanonicalFields(fields);
-      const artOpts = { palette: this.paletteId, lighting: this.lighting, wear: this.wear, buildingsById: this.buildingsById };
+      const artOpts = { palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, buildingsById: this.buildingsById };
       start('render.world');
       // Event light (#594): only sources that pass the same `lit` rule as the shots and effects drawn
       // below may light anything. Props drawn above the layer take the same lift as the ground beneath.

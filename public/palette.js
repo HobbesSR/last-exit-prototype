@@ -72,8 +72,10 @@ const PROTOTYPE = {
  * A night theme from a dozen choices; the rest derive from them. Each keeps the prototype's value
  * order (dark ground, light walls on dark outlines), which already reads at play zoom.
  */
-function night({ background = U.structuralVoid, ground, floor, wall, outline = U.structuralVoid, fence = U.oxidizedMetal,
-  crates, vegetation = U.urbanVegetation, metal = U.oxidizedMetal, glass = L.motelTurquoise, roof, roofRim, shadeTint }) {
+function nightColors(options, swatches) {
+  const { U, L } = swatches;
+  const { background = U.structuralVoid, ground, floor, wall, outline = U.structuralVoid, fence = U.oxidizedMetal,
+    crates, vegetation = U.urbanVegetation, metal = U.oxidizedMetal, glass = L.motelTurquoise, roof, roofRim, shadeTint } = options;
   const white = 0xffffff;
   return {
     background, ground,
@@ -100,49 +102,70 @@ function night({ background = U.structuralVoid, ground, floor, wall, outline = U
  * Selectable palettes, in menu order. `signature` is the default arena theme (11.1 §5.3, 41.2 step 6, #593); the other
  * scene identities after it are his suggestions, each with roles assigned from its six swatches here.
  */
-export const THEMES = Object.freeze({
-  prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE, groundShadowTiers: PROTOTYPE_SHADOW_TIERS },
-  signature: {
-    label: 'Signature night',
-    // Cool slate asphalt, weathered coral and brick, cobalt illumination, hot amber highlights.
-    colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
-      floor: U.weatheredBrick, wall: L.weatheredCoral, crates: [L.oldSignRed, L.storefrontTeal, L.awningsYellow],
-      roof: mix(U.slateShadow, T.cobaltBlue, 0.3), roofRim: T.hotOrange, shadeTint: T.deepStageBlue }),
-    groundShadowTiers: NIGHT_SHADOW_TIERS,
-  },
-  neonAftermath: {
-    label: 'Neon Aftermath',
-    colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
-      floor: mix(U.nightAsphalt, L.storefrontTeal, 0.35), wall: U.coolConcrete, crates: [L.storefrontTeal, mix(G.broadcastPink, U.nightAsphalt, 0.2), T.hotOrange],
-      roof: mix(U.nightAsphalt, T.cobaltBlue, 0.4), roofRim: T.hotOrange, shadeTint: mix(T.cobaltBlue, U.structuralVoid, 0.5) }),
-    groundShadowTiers: NIGHT_SHADOW_TIERS,
-  },
-  sodiumGraveyard: {
-    label: 'Sodium Graveyard',
-    colors: night({ ground: mix(U.structuralVoid, U.weatheredBrick, 0.2),
-      floor: U.weatheredBrick, wall: mix(U.oxidizedMetal, L.awningsYellow, 0.6), fence: U.oxidizedMetal, crates: [L.awningsYellow, mix(T.electricTurquoise, U.structuralVoid, 0.3), U.oxidizedMetal],
-      roof: mix(U.structuralVoid, U.oxidizedMetal, 0.4), roofRim: T.electricTurquoise, shadeTint: U.structuralVoid }),
-    groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
-  },
-  deadMall: {
-    label: 'Dead Mall District',
-    colors: night({ ground: mix(U.slateShadow, U.structuralVoid, 0.6),
-      floor: mix(L.weatheredCoral, U.slateShadow, 0.45), wall: L.dirtyCream, crates: [L.weatheredCoral, L.motelTurquoise, mix(L.fadedViolet, L.dirtyCream, 0.3)], vegetation: L.fadedMint,
-      roof: mix(U.slateShadow, L.fadedViolet, 0.5), roofRim: L.motelTurquoise, shadeTint: mix(L.fadedViolet, U.structuralVoid, 0.55) }),
-    groundShadowTiers: NIGHT_SHADOW_TIERS,
-  },
-  broadcastLockdown: {
-    label: 'Broadcast Lockdown',
-    colors: night({ ground: mix(U.structuralVoid, T.deepStageBlue, 0.15),
-      floor: mix(U.coolConcrete, T.deepStageBlue, 0.25), wall: U.coolConcrete, crates: [T.crimsonRose, mix(T.deepStageBlue, U.coolConcrete, 0.6), mix(G.prizeGold, U.structuralVoid, 0.3)],
-      roof: mix(U.structuralVoid, T.deepStageBlue, 0.6), roofRim: G.signalCyan, shadeTint: T.deepStageBlue }),
-    groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
-  },
-});
+function makeThemes(swatches) {
+  const { U, L, T, G } = swatches;
+  const night = options => nightColors(options, swatches);
+  return {
+    prototype: { label: 'Prototype (comparison)', colors: PROTOTYPE, groundShadowTiers: PROTOTYPE_SHADOW_TIERS },
+    signature: {
+      label: 'Signature night',
+      // Cool slate asphalt, weathered coral and brick, cobalt illumination, hot amber highlights.
+      colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
+        floor: U.weatheredBrick, wall: L.weatheredCoral, crates: [L.oldSignRed, L.storefrontTeal, L.awningsYellow],
+        roof: mix(U.slateShadow, T.cobaltBlue, 0.3), roofRim: T.hotOrange, shadeTint: T.deepStageBlue }),
+      groundShadowTiers: NIGHT_SHADOW_TIERS,
+    },
+    neonAftermath: {
+      label: 'Neon Aftermath',
+      colors: night({ ground: mix(U.nightAsphalt, U.structuralVoid, 0.45),
+        floor: mix(U.nightAsphalt, L.storefrontTeal, 0.35), wall: U.coolConcrete, crates: [L.storefrontTeal, mix(G.broadcastPink, U.nightAsphalt, 0.2), T.hotOrange],
+        roof: mix(U.nightAsphalt, T.cobaltBlue, 0.4), roofRim: T.hotOrange, shadeTint: mix(T.cobaltBlue, U.structuralVoid, 0.5) }),
+      groundShadowTiers: NIGHT_SHADOW_TIERS,
+    },
+    sodiumGraveyard: {
+      label: 'Sodium Graveyard',
+      colors: night({ ground: mix(U.structuralVoid, U.weatheredBrick, 0.2),
+        floor: U.weatheredBrick, wall: mix(U.oxidizedMetal, L.awningsYellow, 0.6), fence: U.oxidizedMetal, crates: [L.awningsYellow, mix(T.electricTurquoise, U.structuralVoid, 0.3), U.oxidizedMetal],
+        roof: mix(U.structuralVoid, U.oxidizedMetal, 0.4), roofRim: T.electricTurquoise, shadeTint: U.structuralVoid }),
+      groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
+    },
+    deadMall: {
+      label: 'Dead Mall District',
+      colors: night({ ground: mix(U.slateShadow, U.structuralVoid, 0.6),
+        floor: mix(L.weatheredCoral, U.slateShadow, 0.45), wall: L.dirtyCream, crates: [L.weatheredCoral, L.motelTurquoise, mix(L.fadedViolet, L.dirtyCream, 0.3)], vegetation: L.fadedMint,
+        roof: mix(U.slateShadow, L.fadedViolet, 0.5), roofRim: L.motelTurquoise, shadeTint: mix(L.fadedViolet, U.structuralVoid, 0.55) }),
+      groundShadowTiers: NIGHT_SHADOW_TIERS,
+    },
+    broadcastLockdown: {
+      label: 'Broadcast Lockdown',
+      colors: night({ ground: mix(U.structuralVoid, T.deepStageBlue, 0.15),
+        floor: mix(U.coolConcrete, T.deepStageBlue, 0.25), wall: U.coolConcrete, crates: [T.crimsonRose, mix(T.deepStageBlue, U.coolConcrete, 0.6), mix(G.prizeGold, U.structuralVoid, 0.3)],
+        roof: mix(U.structuralVoid, T.deepStageBlue, 0.6), roofRim: G.signalCyan, shadeTint: T.deepStageBlue }),
+      groundShadowTiers: DEEP_NIGHT_SHADOW_TIERS,
+    },
+  };
+}
+
+export const THEMES = Object.freeze(makeThemes({ U, L, T, G }));
 
 export const DEFAULT_THEME = 'signature';
 /** A theme's colors by id, or the default's for an id that names none. */
-export const themeColors = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).colors;
+export function themeColors(id, overrides = {}) {
+  const theme = Object.hasOwn(THEMES, id) ? id : DEFAULT_THEME;
+  const swatches = overrides.swatches ?? {};
+  const source = Object.keys(swatches).length ? makeThemes(resolveSwatchGroups(swatches)) : THEMES;
+  const roles = overrides.themes?.[theme] ?? {};
+  if (!Object.keys(roles).length) return source[theme].colors;
+  const colors = { ...source[theme].colors };
+  for (const [role, value] of Object.entries(roles)) {
+    if (!Object.hasOwn(colors, role)) throw new Error(`Unknown theme role "${role}"`);
+    if (Array.isArray(colors[role])) {
+      if (!Array.isArray(value) || value.length !== colors[role].length) throw new Error(`Expected ${colors[role].length} colors for ${role}`);
+      colors[role] = value.map(expression => resolveColorExpression(expression, swatches));
+    } else colors[role] = resolveColorExpression(value, swatches);
+  }
+  return colors;
+}
 /** A theme's ground shadow tier table (`{ prop, wall, roof }`), or the default theme's. */
 export const groundShadowTiers = id => (Object.hasOwn(THEMES, id) ? THEMES[id] : THEMES[DEFAULT_THEME]).groundShadowTiers;
 /** Resolve one ground shadow tier name (`prop`, `wall`, `roof`) to `{ width, softness, alpha }` in theme `id`. */
@@ -153,3 +176,50 @@ export function groundShadowTier(id, tier) {
 }
 /** `#rrggbb` for CSS and Phaser's string APIs. */
 export const css = c => `#${c.toString(16).padStart(6, '0')}`;
+
+const SWATCH_GROUPS = { U: 'urban', L: 'legacy', T: 'theatrical', G: 'gameplay' };
+/** A swatch has one editable key, including when a CLI supplied a short alias. */
+export function swatchKey(input) {
+  const parts = input.split('.');
+  const group = parts.length === 2 ? SWATCH_GROUPS[parts[0]] ?? parts[0]
+    : Object.values(SWATCH_GROUPS).find(key => Object.hasOwn(SWATCHES[key], input));
+  const name = parts.at(-1);
+  if (!Object.values(SWATCH_GROUPS).includes(group) || !Object.hasOwn(SWATCHES[group], name)) throw new Error(`Unknown swatch "${input}"`);
+  return `${group}.${name}`;
+}
+
+/** Resolve documented swatch names, hex colors and nested mix(a, b, t), without executing code. */
+export function resolveColorExpression(expression, overrides = {}, visiting = new Set()) {
+  if (Number.isInteger(expression) && expression >= 0 && expression <= 0xffffff) return expression;
+  if (typeof expression !== 'string') throw new Error('Expected a color expression');
+  const input = expression.trim();
+  if (/^#[0-9a-f]{6}$/i.test(input)) return parseInt(input.slice(1), 16);
+  const match = /^mix\((.*)\)$/.exec(input);
+  if (match) {
+    let depth = 0, start = 0;
+    const args = [];
+    for (let i = 0; i < match[1].length; i++) {
+      const char = match[1][i];
+      if (char === '(') depth++;
+      if (char === ')') depth--;
+      if (char === ',' && depth === 0) { args.push(match[1].slice(start, i).trim()); start = i + 1; }
+    }
+    args.push(match[1].slice(start).trim());
+    const amount = Number(args[2]);
+    if (depth !== 0 || args.length !== 3 || !args[2] || !Number.isFinite(amount) || amount < 0 || amount > 1) throw new Error(`Invalid mix expression "${input}"`);
+    return mix(resolveColorExpression(args[0], overrides, visiting), resolveColorExpression(args[1], overrides, visiting), amount);
+  }
+  const key = swatchKey(input);
+  const [group, name] = key.split('.');
+  const alias = Object.keys(SWATCH_GROUPS).find(alias => SWATCH_GROUPS[alias] === group);
+  const value = overrides[key] ?? overrides[`${alias}.${name}`] ?? overrides[name];
+  if (value === undefined) return parseInt(SWATCHES[group][name].slice(1), 16);
+  if (visiting.has(key)) throw new Error(`Cyclic swatch override "${key}"`);
+  const next = new Set(visiting); next.add(key);
+  return resolveColorExpression(value, overrides, next);
+}
+
+export function resolveSwatchGroups(overrides = {}) {
+  return Object.fromEntries(Object.entries(SWATCH_GROUPS).map(([alias, group]) => [alias,
+    Object.fromEntries(Object.keys(SWATCHES[group]).map(name => [name, resolveColorExpression(`${group}.${name}`, overrides)]))]));
+}

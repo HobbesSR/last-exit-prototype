@@ -9,7 +9,13 @@ export function bindTooltips(signal) {
   if (!tip.isConnected) document.body.append(tip);
 
   let owner, touch, timer, suppressed;
+  // Equipment counts, cooldowns and paint brushes can change while hovered.
+  const updates = new MutationObserver(() => {
+    if (owner?.isConnected) show(owner);
+    else hide();
+  });
   function hide() {
+    updates.disconnect();
     clearTimeout(timer);
     touch = null;
     owner = null;
@@ -19,7 +25,11 @@ export function bindTooltips(signal) {
     if (!target.dataset.tip) return hide();
     const host = target.closest('dialog[open]') ?? document.body;
     if (tip.parentElement !== host) host.append(tip);
-    owner = target;
+    if (owner !== target) {
+      updates.disconnect();
+      if (!pointer) updates.observe(target, { attributes: true, attributeFilter: ['data-tip'] });
+      owner = target;
+    }
     if (tip.textContent !== target.dataset.tip) tip.textContent = target.dataset.tip;
     tip.hidden = false;
     const box = target.getBoundingClientRect();

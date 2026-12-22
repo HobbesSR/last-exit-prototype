@@ -410,6 +410,14 @@ test('appearance matrix emits every custom combination with failures first witho
   ]);
   assert.equal(rows[0].assessment.fillRatio, contrast(0xffffff, 0xffffff));
   assert.deepEqual(options, before);
+  const fields = [{ id: 'candidate', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'sodiumAmber', intensity: 0.45 }];
+  const explicit = appearanceMatrix({ themes: ['signature'], fields });
+  const staged = appearanceMatrix({ themes: ['signature'], options: { overrides: { lighting: { fields } } } });
+  assert.deepEqual(staged, explicit, 'staged field sweep lights each subject and its substrate consistently');
+  const withoutStroke = appearanceMatrix({ themes: ['signature'], fields,
+    subjects: [{ id: 'fill-only', fill: 0x3a3a3a, tier: ROLE_TIERS.prop }] });
+  assert.ok(withoutStroke.every(row => row.stroke === null && row.assessment.strokeRatio === null),
+    'lighting cannot fabricate a composite stroke for a fill-only subject');
 });
 
 test('palette x field contrast sweep for dynamic object virtual lighting (#737, Step 5)', () => {

@@ -74,14 +74,20 @@ function substrateColor(substrate, art, field, options) {
  * Ratios remain unrounded. Callers may round them for display without changing the tier rules.
  */
 export function appearanceMatrix({
-  themes = THEMES, fields = MATRIX_FIELDS, substrates = MATRIX_SUBSTRATES,
+  themes = THEMES, fields, substrates = MATRIX_SUBSTRATES,
   subjects = MATRIX_SUBJECTS, options = {},
 } = {}) {
   const rows = [];
+  const selectedFields = fields ?? options.overrides?.lighting?.fields ?? MATRIX_FIELDS;
   const themeIds = Array.isArray(themes) ? themes : Object.keys(themes);
   for (const theme of themeIds) {
-    for (const field of [null, ...fields]) {
-      const resolverOptions = { ...options, palette: theme, lighting: field != null && options.lighting !== false };
+    for (const field of [null, ...selectedFields]) {
+      // Each row samples one field. Staged fields select the sweep, while the row's substrate
+      // and subject must receive the same field rather than the whole staged replacement list.
+      const overrides = options.overrides?.lighting?.fields ? {
+        ...options.overrides, lighting: { ...options.overrides.lighting, fields: field ? [field] : [] },
+      } : options.overrides;
+      const resolverOptions = { ...options, overrides, palette: theme, lighting: field != null && options.lighting !== false };
       const art = resolveArtOptions(resolverOptions);
       const bounds = field?.bounds || { x: 0, y: 0, w: 100, h: 100 };
       const light = sampleSpatialLight(field ? [field] : [], bounds.x + bounds.w / 2, bounds.y + bounds.h / 2, art);
@@ -89,6 +95,7 @@ export function appearanceMatrix({
         const renderedSubstrate = substrateColor(substrate, art, field, resolverOptions);
         for (const subject of subjects) {
           const resolved = resolvePropAppearance(subject.fill, subject.stroke, light, resolverOptions);
+          if (subject.stroke == null) resolved.stroke = null;
           rows.push({
             theme, field: field?.id ?? 'unlit', substrate: substrate.id, subject: subject.id,
             lighting: art.lighting, fill: resolved.fill, stroke: resolved.stroke, substrateColor: renderedSubstrate,

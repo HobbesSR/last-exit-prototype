@@ -50,7 +50,7 @@ export async function checkToolCooldownControls(browser, base) {
           text: cd?.textContent ?? null,
           count: b.querySelector('.slot-count')?.textContent ?? null,
           ariaLabel: b.ariaLabel,
-          title: b.title,
+          title: b.dataset.tip,
           cdDisplay: cd ? getComputedStyle(cd).display : null,
           afterHeight: getComputedStyle(b, '::after').height,
         };

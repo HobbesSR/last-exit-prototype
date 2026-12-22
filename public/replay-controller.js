@@ -73,11 +73,11 @@ export function createReplayController({
       pip.style.left = left;
       if (cluster.marks.length === 1) {
         const [mark] = cluster.marks;
-        pip.className = `mark-${mark.kind}`; pip.title = pip.ariaLabel = markLabel(mark);
+        pip.className = `mark-${mark.kind}`; pip.dataset.tip = pip.ariaLabel = markLabel(mark);
         pip.onclick = () => chooseMark(mark);
       } else {
         pip.className = 'mark-cluster'; pip.textContent = String(cluster.marks.length);
-        pip.title = pip.ariaLabel = `${cluster.marks.length} marks near tick ${cluster.tick}`;
+        pip.dataset.tip = pip.ariaLabel = `${cluster.marks.length} marks near tick ${cluster.tick}`;
         pip.onclick = () => openMarkMenu(cluster, left);
       }
       layer.append(pip);

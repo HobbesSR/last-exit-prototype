@@ -308,8 +308,8 @@ function recordRunArt(record, art, { outline, binding, thickness, kind = outline
  * `label(x, y, text, color, size)`. `priorGroups` carries roof and canopy fades over a restyle; a new
  * map starts them afresh. Returns the roof groups the frame fades and what it reads to fade them.
  */
-export function recordStatic(cache, map, { ink, palette, lighting, wear, art }, priorGroups, label) {
-  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, buildingsById, art }; let g;
+export function recordStatic(cache, map, { ink, palette, lighting, wear, overrides, art }, priorGroups, label) {
+  const buildingsById = new Map((map.buildings || []).map(b => [b.id, b])), artOpts = { palette, lighting, wear, overrides, buildingsById, art }; let g;
   const ground = cache.recordGround.bind(cache);
   const objects = cache.record.bind(cache);
   const roofs = new Map();

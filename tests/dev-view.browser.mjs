@@ -172,6 +172,16 @@ try {
 
   // A standalone dev tab: undelayed and unfogged, on the whole arena.
   const dev = await browser.newPage(); watch(dev);
+  await dev.addInitScript(() => {
+    let phaser;
+    Object.defineProperty(window, 'Phaser', { configurable: true, get: () => phaser, set(value) {
+      phaser = value;
+      const Game = value.Game;
+      value.Game = class extends Game {
+        constructor(...args) { super(...args); window.devTestGame = this; }
+      };
+    } });
+  });
   await dev.setViewportSize({ width: 1440, height: 1000 });
   await dev.goto(`${base}/?room=${roomId}&dev`);
   await dev.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().tick > 0 && window.arenaDebug().camera, null, { timeout: 15000 });
@@ -252,6 +262,43 @@ try {
   assert.equal(styled.follow, unstyled.follow); assert.equal(styled.actorCount, unstyled.actorCount);
   assert.ok(Math.abs(styled.camera.zoom - unstyled.camera.zoom) < 1e-6, 'restyling leaves the camera alone');
   await dev.locator('#dev-palette').selectOption('signature');
+  // A restyle carries an in-progress roof fade across each art toggle in the same frame.
+  for (const name of ['lighting', 'wear']) {
+    const result = await dev.evaluate(name => {
+      const scene = window.devTestGame.scene.getScene('arena');
+      const roof = [...scene.roofs.values()][0];
+      if (!roof) throw new Error('The test map needs a roof');
+      const id = [...scene.roofs].find(([, group]) => group === roof)[0];
+      roof.alpha = 0.37;
+      const before = window.arenaDebug();
+      const memory = scene.gateMemory, actors = scene.actors, sight = scene.view.sight;
+      let restyles = 0;
+      const record = scene.recordStatic;
+      scene.recordStatic = function(...args) { restyles++; return record.apply(this, args); };
+      try { document.getElementById(`dev-${name}`).click(); } finally { scene.recordStatic = record; }
+      const after = window.arenaDebug();
+      return { before: before[name], after: after[name], restyles,
+        alpha: scene.roofs.get(id)?.alpha, memory: memory === scene.gateMemory,
+        actors: actors === scene.actors, sight: sight === scene.view.sight,
+        saved: localStorage.getItem(`last-exit:${name}`), pressed: document.getElementById(`dev-${name}`).getAttribute('aria-pressed') };
+    }, name);
+    assert.equal(result.before, true); assert.equal(result.after, false);
+    assert.equal(result.restyles, 1, `${name} restyles the scene`);
+    assert.equal(result.alpha, 0.37, `${name} retains a partially faded roof`);
+    assert.ok(result.memory && result.actors && result.sight, `${name} keeps memory, actors and sight`);
+    assert.equal(result.saved, '0'); assert.equal(result.pressed, 'false');
+  }
+  await dev.reload();
+  await dev.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().actorCount > 0);
+  assert.deepEqual(await dev.evaluate(() => [window.arenaDebug().lighting, window.arenaDebug().wear]), [false, false], 'preferences survive reload');
+  const preferences = await browser.newPage(); watch(preferences);
+  await preferences.goto(`${base}/?room=${roomId}&dev&lighting=0&wear=0`);
+  await preferences.waitForFunction(() => window.arenaDebug?.().dev && window.arenaDebug().actorCount > 0);
+  assert.deepEqual(await preferences.evaluate(() => [window.arenaDebug().lighting, window.arenaDebug().wear]), [false, false], 'query options initialize both art modes');
+  await preferences.close();
+  for (const name of ['lighting', 'wear']) await dev.locator(`#dev-${name}`).click();
+  await dev.locator('#dev-focus').selectOption(subject);
+  await dev.waitForFunction(subject => window.arenaDebug().follow === subject, subject);
   // T sends the followed player to the open ground under the cursor (#247).
   const view = await dev.evaluate(() => { const box = document.querySelector('#game canvas').getBoundingClientRect(); return { ...window.arenaDebug(), left: box.left, top: box.top }; });
   const subjectAt = () => stateOf(room.game).players.find(p => p.id === subject), before = subjectAt();
@@ -426,7 +473,7 @@ try {
 
   await browse();
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, checks: ['step out and back', 'dev view opens undelayed', 'free camera', 'follow in sight', 'fog toggle', 'palette restyle', 'teleport', 'pause and resume', 'browser dev view', 'browser role after dev view and Auto', 'dev view across the start', 'death dialog hidden in dev view and restored'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['step out and back', 'dev view opens undelayed', 'free camera', 'follow in sight', 'fog toggle', 'palette restyle', 'lighting and wear restyle with roof fade', 'art preferences and query options', 'teleport', 'pause and resume', 'browser dev view', 'browser role after dev view and Auto', 'dev view across the start', 'death dialog hidden in dev view and restored'] }));
 } catch (error) { console.error('Browser errors:', errors); throw error; }
 finally { await close(); }
 

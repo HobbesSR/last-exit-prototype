@@ -273,7 +273,7 @@ export function createHUDController(actions) {
           setText(chip.lastElementChild, String(count));
           chip.disabled = count <= 0;
           const label = count > 0 ? `${chip.dataset.label}: ${count} in reserve. Drop them` : `${chip.dataset.label}: none in reserve`;
-          if (chip.ariaLabel !== label) { chip.ariaLabel = label; chip.title = label; }
+          if (chip.ariaLabel !== label) { chip.ariaLabel = label; chip.dataset.tip = label; }
         }
       }
       
@@ -353,7 +353,7 @@ export function createHUDController(actions) {
         if (button.ariaLabel !== ariaLabel) button.ariaLabel = ariaLabel;
         
         const title = display.name + tierLabel + (item?.kind === 'weapon' ? ' · ' + display.count + ' rounds' : item?.kind === 'tool' && display.count ? ' · ' + display.count + ' left' : '') + cooldownText;
-        if (button.title !== title) button.title = title;
+        if (button.dataset.tip !== title) button.dataset.tip = title;
         
         const ariaPressed = String(selectedSlot === index);
         if (button.getAttribute('aria-pressed') !== ariaPressed) button.setAttribute('aria-pressed', ariaPressed);

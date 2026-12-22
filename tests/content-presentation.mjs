@@ -64,7 +64,7 @@ async function checkControls(browser, base) {
       const $ = id => document.getElementById(id), noop = () => {};
       const hud = createHUDController({ selectSlot: noop, arrange: noop, skill: noop, interact: noop, drop: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, canDrag: () => false, toggleFullscreen: noop });
       const base = { state, arenaMap, playerId: state.players[0].id, view: 'play', savedReplay: null, selection: { moveFrom: null }, visibility: { directed: true } };
-      const slots = () => [...$('equipment-slots').children].slice(0, 3).map(b => [b.ariaLabel, b.title]);
+      const slots = () => [...$('equipment-slots').children].slice(0, 3).map(b => [b.ariaLabel, b.dataset.tip]);
       const read = () => ({ slots: slots(), clock: $('clock').textContent, objective: $('objective').textContent });
       hud.render({ ...base, presentation: a }); const first = read();
       // The inventory image must load the same SVG the ground drawer resolves (#2067).
@@ -349,7 +349,7 @@ export async function checkContentPresentation(browser) {
     await dev.evaluate(() => { const b = document.getElementById('replay-play'); if (b.ariaLabel === 'Pause replay') b.click(); });
     await dev.locator('#replay-seek').fill('0');
     const replayView = () => dev.evaluate(() => ({
-      slots: [...document.getElementById('equipment-slots').children].slice(0, 2).map(b => [b.ariaLabel, b.title]),
+      slots: [...document.getElementById('equipment-slots').children].slice(0, 2).map(b => [b.ariaLabel, b.dataset.tip]),
       clock: document.getElementById('clock').textContent,
       follow: [...document.querySelectorAll('#replay-focus optgroup[label="Gladiators"] option')].map(o => o.textContent),
     }));
