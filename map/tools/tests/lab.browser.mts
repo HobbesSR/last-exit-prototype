@@ -5,8 +5,10 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { libraryState, libraryLink, libraryPreview } from "../library-preview.ts";
 import { CHAIN_LIBRARY, chainParams, checkMap, generate, generateMacro } from "../core.ts";
-import { experimentLibrary, mapLabFragment, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
+import { experimentLibrary, mapLabLink, mapLabStateFromFragment, stateOf } from "../lab-state.ts";
+import { jsonFragment } from "../../micro/brief-link.ts";
 import { libraryFingerprint } from "../../macro/src/coding.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import { planBlock } from "../../micro/strategies/block.ts";
@@ -439,6 +441,29 @@ try {
   const cancelled = await snapshot();
   assert.deepEqual([cancelled.diagnosing, cancelled.diagnosis], [false, null]);
   assert.match(await page.locator("#diagnosticBody").innerText(), /Not run/);
+
+  // A text tool's portable draft opens its selected entry and shares all derivations through devLab.
+  const draftKey = "last-exit-chain-library-v3";
+  const linkedLibrary = { ...libraryState(CHAIN_LIBRARY), futureLibraryField: { retained: true } };
+  const libraryTab = await browser.newPage();
+  collectBrowserErrors(libraryTab, errors);
+  await libraryTab.goto(await libraryLink(linkedLibrary, gameUrl), { waitUntil: "domcontentloaded" });
+  await libraryTab.waitForFunction(() => (globalThis as any).devLab?.tool === "library");
+  await libraryTab.evaluate(() => (globalThis as any).devLab.ready);
+  assert.deepEqual(await libraryTab.evaluate(() => (globalThis as any).devLab.getState()), linkedLibrary);
+  assert.deepEqual(await libraryTab.evaluate(() => (globalThis as any).devLab.describe()), libraryPreview(linkedLibrary));
+  assert.match(await libraryTab.evaluate(() => (globalThis as any).devLab.capture()), /^data:image\/png;base64,/);
+  assert.equal(await libraryTab.locator("#chainViewContainer").isVisible(), true);
+  assert.equal(await libraryTab.locator("#chainSelected").textContent(), linkedLibrary.selectedId);
+  const linkedPiece = libraryState(CHAIN_LIBRARY, { section: "setPieces" });
+  await libraryTab.evaluate(async (state: unknown) => {
+    await (globalThis as any).devLab.setState(state);
+    await (globalThis as any).devLab.ready;
+  }, linkedPiece);
+  assert.deepEqual(await libraryTab.evaluate(() => (globalThis as any).devLab.describe()), libraryPreview(linkedPiece));
+  assert.equal(await libraryTab.evaluate((key: string) => localStorage.getItem(key), draftKey), null,
+    "opening library links and applying state leave the saved draft alone");
+  await libraryTab.close();
 
   // The Chain Library tab (51 B1), as it was before the move.
   await page.locator("#chainTab").click();
@@ -2026,7 +2051,6 @@ try {
 
   // Saved Chain Library drafts may be unfinished, but the editor must never render a broken
   // container. Each persistence case gets its own browser context and localStorage.
-  const draftKey = "last-exit-chain-library-v3";
   const starterPage = await browser.newPage();
   collectBrowserErrors(starterPage, errors);
   await starterPage.goto(base, { waitUntil: "domcontentloaded" });
@@ -2316,7 +2340,7 @@ try {
   const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
   // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
-  const focused = { ...linked, region: linkedBrief.id, later: { kept: true } };
+  const focused = { ...linked, region: linkedBrief.id, experiments: { ...linked.experiments, future: true }, later: { kept: true } };
   const statePage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   collectBrowserErrors(statePage, errors);
   await statePage.goto(await mapLabLink(focused, gameUrl), { waitUntil: "domcontentloaded" });
@@ -2324,7 +2348,10 @@ try {
     const lab = (window as any).mapLab?.snapshot();
     return lab && !lab.busy && lab.seed === "sweep-12" && lab.drill && !lab.drill.pending;
   }, null, { timeout: 60000 });
-  const stateView = await statePage.evaluate(() => (window as any).mapLab.snapshot());
+  await statePage.evaluate(() => (globalThis as any).devLab.ready);
+  const stateView = await statePage.evaluate(() => (globalThis as any).devLab.describe());
+  assert.deepEqual(await statePage.evaluate(() => (globalThis as any).devLab.getState()), focused);
+  assert.match(await statePage.evaluate(() => (globalThis as any).devLab.capture()), /^data:image\/png;base64,/);
   assert.equal(stateView.error, "");
   assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
   assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
@@ -2345,6 +2372,17 @@ try {
   assert.match(await copyLink() ?? "", /Copied a link to seed sweep-12/);
   assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the shown map's state");
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
+  const { x, y } = linkedBrief.cells[0]!;
+  const customized = { ...focused, selection: { x, y }, camera: { x: 10, y: 20, zoom: 3 },
+    layers: { layout: { on: true, opacity: 0.45 } } };
+  await statePage.evaluate((value: unknown) => (globalThis as any).devLab.setState(value), customized);
+  const viewState = await statePage.evaluate(() => (globalThis as any).devLab.getState());
+  assert.deepEqual(viewState, customized);
+  await statePage.evaluate((hash: string) => history.replaceState(null, "", hash), await jsonFragment("state", viewState));
+  await statePage.reload();
+  await statePage.evaluate(() => (globalThis as any).devLab.ready);
+  assert.deepEqual(await statePage.evaluate(() => (globalThis as any).devLab.getState()), customized);
+  assert.equal(await statePage.locator("#layer-layout").isChecked(), true);
   // A loaded save carries its own library, so it has no link.
   await statePage.locator("#load").setInputFiles(endsSave);
   await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft-1" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
@@ -2352,7 +2390,7 @@ try {
   await statePage.close();
   // A link this lab can't open builds nothing, and its refusal stays in view.
   const refusedPage = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  await refusedPage.goto(`${base}${await mapLabFragment({ ...focused, version: 2 } as never)}`, { waitUntil: "domcontentloaded" });
+  await refusedPage.goto(`${base}${await jsonFragment("state", { ...focused, version: 2 })}`, { waitUntil: "domcontentloaded" });
   await refusedPage.waitForFunction(() => (window as any).mapLab?.snapshot().error);
   const refused = await refusedPage.evaluate(() => (window as any).mapLab.snapshot());
   // Generation would start in the same task as the refusal, so an idle lab with no map is one that never began.

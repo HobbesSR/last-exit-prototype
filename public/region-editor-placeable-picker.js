@@ -18,7 +18,7 @@ export function createPlaceablePicker({
     if (entry.sizeCategory) return preview(entry.id, width, height);
     const notice = document.createElement('span');
     notice.textContent = 'Footprint unavailable';
-    notice.title = `${entry.id} · first example`;
+    notice.dataset.tip = `${entry.id} · first example`;
     return notice;
   }
 

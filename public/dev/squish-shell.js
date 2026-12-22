@@ -1,6 +1,6 @@
 // Lab-only geometric squish shell for #455 (42.21). It reads the world; it never writes to it, so the
 // solid core, containment, recordings and prediction are untouched. Nothing here is a game rule.
-import { firstContact } from '/shared/simulation/swept.ts';
+import { firstContact } from '../../shared/simulation/swept.ts';
 
 /**
  * Provisional values to tune by feel in the lab, not agreed rules. The default thickness puts a contestant's

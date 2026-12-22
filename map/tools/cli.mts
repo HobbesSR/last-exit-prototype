@@ -8,7 +8,7 @@ import { readLibraryFile } from './library-files.mts';
 import process from 'node:process';
 import { looksLikeBson } from '../macro/src/bson.ts';
 import { chainMapToBson, chainMapToJson } from '../macro/src/chain/saving.ts';
-import { CHAIN_LIBRARIES, batch, bundledLibrary, chainParams, checkMap, generate, parseJson, readMap, validateLibrary } from './core.ts';
+import { CHAIN_LIBRARIES, batch, chainParams, checkMap, generate, parseJson, readMap, validateLibrary } from './core.ts';
 import type { ToolMap } from './core.ts';
 import { captureBaseline, compareSweep, positiveInteger, runSweep, sweepCases } from './sweep.mts';
 import type { SweepBaseline } from './sweep.mts';
@@ -16,9 +16,12 @@ import { REACH_MODES, captureBriefs, replayBriefs, replayFailed, typesToReplay }
 import type { Reach } from './sweep-briefs.mts';
 import { acquireMachineLock } from '../../tests/helpers/machine-lock.js';
 import { measureNavigationStructure } from './navigation-structure.ts';
+import { libraryPicture } from './library-picture.ts';
 import { picture, pictureFacts, picturePng, pictureSvg } from './picture.ts';
-import { experimentLibrary, mapExperiments, stateOf } from './lab-state.ts';
-import { labLink } from './dev-origin.mts';
+import { mapLabState, mapStateLibrary, mapExperiments, stateExperiments, stateOf } from './lab-state.ts';
+import { libraryRequestState } from './library-mcp.mts';
+import { libraryPreview, libraryLink } from './library-preview.ts';
+import { devOrigin, labLink } from './dev-origin.mts';
 
 const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N] [--starter-tools N]';
 const HELP = `last-exit-map: maps from the generation chain (51), built by the game's region types
@@ -31,7 +34,9 @@ Commands:
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
   batch [--count N] [--seed PREFIX] ${PARAM_FLAGS} [--library FILE] [--diagnose true] [--out FILE]
-  library [--zone-width N --zone-height N] [--out FILE]   (the generation chain's library for a zone size, by default 12 x 6)
+  library [--zone-width N --zone-height N] [--out FILE] [--svg FILE --png FILE --entry ID --section tiles|setPieces]   (the generation chain's library for a zone size, by default 12 x 6)
+  library_preview [--library FILE | --state FILE] [--section SECTION --entry ID] [--svg FILE --png FILE --out FILE]
+  generate --state FILE [--out FILE] [--svg FILE --png FILE]
   sweep [--jobs N] (--out FILE [--count N] | --check FILE)   (per-view content hashes over a pinned seed set)
   sweep [--jobs N] [--cache DIR] --capture-briefs FILE   (cache the baseline's region briefs and what built them, to replay)
   sweep [--jobs N] [--cache DIR] --check FILE --type T[,T] [--reach drifted|all|none]   (rebuild only those region types from the cache)
@@ -110,12 +115,40 @@ function readMapOrLibrary(file: string, library: unknown): { map: ToolMap } | { 
 try {
   const [command = 'help', ...rest] = process.argv.slice(2);
   if (command === 'help' || command === '--help' || command === '-h') process.stdout.write(`${HELP}\n`);
-  else if (command === 'library') {
+  else if (command === 'library' || command === 'library_preview' || command === 'library-preview') {
     const o = options(rest);
-    output(bundledLibrary(chainParams(params(o))), o.out);
+    const state = libraryRequestState({
+      params: params(o),
+      ...(o.library === undefined ? {} : { file: o.library }),
+      ...(o.state === undefined ? {} : { state: parseJson(fs.readFileSync(o.state, 'utf8'), o.state) }),
+      ...(o.section === undefined ? {} : { section: o.section }),
+      ...(o.entry === undefined ? {} : { entry: o.entry }),
+    });
+    const pictured = o.png !== undefined || o.svg !== undefined;
+    if (pictured) {
+      const drawn = libraryPicture(state);
+      if (o.png !== undefined) fs.writeFileSync(o.png, picturePng(drawn));
+      if (o.svg !== undefined) fs.writeFileSync(o.svg, pictureSvg(drawn));
+    }
+    if (command === 'library' && !pictured && o.state === undefined && o.entry === undefined && o.section === undefined) output(state.library, o.out);
+    else output({ ...libraryPreview(state, (o.entry === undefined && o.state === undefined) || o.entry === ""), state, link: await libraryLink(state, devOrigin()) }, o.out);
   }
   else if (command === 'generate') {
     const o = options(rest);
+    const imported = o.state === undefined ? undefined : mapLabState(parseJson(fs.readFileSync(o.state, 'utf8'), o.state));
+    if (imported !== undefined) {
+      if (o.library !== undefined || o.cellSize !== undefined) throw new Error('--state cannot be combined with --library or --cell-size');
+      o.seed ??= imported.seed;
+      for (const [key, value] of Object.entries(imported.params)) if (o[key] === undefined) o[key] = String(value);
+      // The CLI aliases are the same fields with shorter names.
+      o.exits ??= String(imported.params.exitCount);
+      o.contestants ??= String(imported.params.contestantCount);
+      o.hunters ??= String(imported.params.hunterCount);
+      if (imported.params.starterToolCount !== undefined) o.starterTools ??= String(imported.params.starterToolCount);
+      if (imported.experiments.skeleton !== undefined) o.skeleton ??= imported.experiments.skeleton;
+      if (imported.experiments.skeletonExtraOpen !== undefined) o.skeletonExtraOpen ??= String(imported.experiments.skeletonExtraOpen);
+      if (imported.region !== undefined && (o.png !== undefined || o.svg !== undefined)) o.region ??= imported.region;
+    }
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
@@ -125,11 +158,15 @@ try {
       ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
       ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
     });
-    const library = toggled ? experimentLibrary(bundledLibrary(chainParams(params(o))), experiments) : readLibrary(o.library);
+    const library = toggled || imported !== undefined
+      ? mapStateLibrary({ ...imported, params: chainParams(params(o)), experiments })
+      : readLibrary(o.library);
     const map = generate(o.seed, params(o), library, cellSize);
-    // The Map Lab builds from a bundled library at the chain's cell size, so only such a map has a link (22.8 rule 3).
-    const link = o.library === undefined && cellSize === undefined
-      ? await labLink(stateOf(o.seed, params(o), experiments, o.region === undefined ? {} : { region: o.region })) : undefined;
+    // State includes draft and experiment inputs. Raw libraries have their own switches.
+    const linkedRegion = o.region ?? imported?.region;
+    const recipe = stateOf(o.seed, params(o), experiments, linkedRegion === undefined ? {} : { region: linkedRegion });
+    const linkedState = { ...imported, ...recipe, experiments: stateExperiments(imported?.experiments, experiments) };
+    const link = o.library === undefined && cellSize === undefined ? await labLink(linkedState) : undefined;
     const pictured = o.png !== undefined || o.svg !== undefined;
     if (pictured) {
       const drawn = picture(map.results, o.region === undefined ? {} : { region: o.region });
@@ -138,8 +175,7 @@ try {
       // Without --out, the picture's legend and summary go to stdout in place of the map.
       if (o.out === undefined) output({ ...pictureFacts(drawn), ...(link ? { link } : {}) });
     }
-    if (link && (!pictured || o.out !== undefined)) process.stderr.write(`Map Lab: ${link}
-`);
+    if (link && (!pictured || o.out !== undefined)) process.stderr.write(`Map Lab: ${link}\n`);
     if (!pictured || o.out !== undefined) writeMap(map, o.out, o.format, !flag(o.layoutOnly));
   } else if (command === 'validate') {
     const [file, ...flags] = rest;

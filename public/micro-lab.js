@@ -1,3 +1,4 @@
+import { installDevLab } from './dev/dev-lab.js';
 import { chrome } from '/interface/chrome.js';
 import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
@@ -9,7 +10,7 @@ import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
 import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
 import { drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from '/map/micro/building/draw.ts';
-import { briefFromFragment, jsonFromFragment } from '/map/micro/brief-link.ts';
+import { briefFromFragment } from '/map/micro/brief-link.ts';
 import { firstDifference } from '/map/micro/difference.ts';
 import { canOccupy } from '/shared/movement.ts';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
@@ -42,12 +43,12 @@ let zoom = 1, pan = { x: 0, y: 0 }, drag = null;
  * map built it and walked at the game's own scale, until a control makes a new example.
  */
 let imported = null;
-let importedReference = null, editorWalk = false, editGates = null;
+let importedReference = null, editorWalk = false, editGates = null, viewerBodyProfile = null;
 const walkActive = () => !editing || editorWalk;
 const editPaused = () => !editing || editorWalk;
 const regionType = () => $('builder').value.slice('region:'.length);
 /** The lab walks its own examples at cell proportions, and an imported brief at its own. */
-const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (imported ? r.bodyProfile ?? r.brief.bodyProfile : 'cell') });
+const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getBodyProfile() : (viewerBodyProfile ?? (imported ? r.bodyProfile ?? r.brief.bodyProfile : 'cell')) });
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {
@@ -107,6 +108,7 @@ function showImported(state, note, reference = null, warnings = []) {
   applyBuiltState(state);
   imported = brief;
   importedReference = reference;
+  viewerBodyProfile = null;
   clearHeldKeys(); resetAvatar(); fitView();
   $('download').disabled = false; $('reset').disabled = false;
   $('status').textContent = `${note} Region ${brief.id}, type ${brief.type}, seed ${brief.seed}. Controls generate a new example.`;
@@ -114,7 +116,7 @@ function showImported(state, note, reference = null, warnings = []) {
   diagnostics(warnings); draw();
 }
 function generate() {
-  imported = importedReference = null;
+  imported = importedReference = viewerBodyProfile = null;
   try {
     applyBuiltState(buildBriefState(briefFromControls()));
     keys.clear(); resetAvatar(); fitView(); $('download').disabled = false; $('reset').disabled = false;
@@ -151,7 +153,7 @@ function portalWarning() {
   if (!promise?.length) return;
   const more = promise.length - 1;
   $('portal-warning-summary').textContent = more ? `${promise[0]} (and ${more} more)` : promise[0];
-  banner.title = promise.join('\n');
+  banner.dataset.tip = promise.join('\n');
 }
 $('portal-warning-details')?.addEventListener('click', () => {
   const checks = document.querySelector('.editor-diagnostics');
@@ -168,7 +170,7 @@ function draw() {
   const spec = specOf(result), cellSize = spec.cellSize;
   drawn = {};
   const bounds = builtBounds(spec), pad = Math.min(44, width / 8, height / 8); scale = zoom * Math.min((width - pad * 2) / bounds.w, (height - pad * 2) / bounds.h); offset = { x: (width - bounds.w * scale) / 2 - bounds.x * scale + pan.x, y: (height - bounds.h * scale) / 2 - bounds.y * scale + pan.y };
-  ctx.fillStyle = '#263c37'; for (const cell of spec.cells) { const p = project({ x: cell.x * cellSize, y: cell.y * cellSize }); ctx.fillRect(p.x + .5, p.y + .5, cellSize * scale - 1, cellSize * scale - 1); }
+  ctx.fillStyle = FEATURES.footprint.color; for (const cell of spec.cells) { const p = project({ x: cell.x * cellSize, y: cell.y * cellSize }); ctx.fillRect(p.x + .5, p.y + .5, cellSize * scale - 1, cellSize * scale - 1); }
   if ($('allocation')?.checked) drawn.allocation = inWorld(drawAllocation);
   if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? FEATURES['hunter-route'].color : FEATURES.route.color; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
   drawParts();
@@ -487,17 +489,10 @@ async function openLinked() {
       showImported(buildBriefState(brief), 'Opened from a link.');
       return true;
     }
-    const ws = await jsonFromFragment('state', location.hash);
-    if (!ws || typeof ws !== 'object') return false;
-    if (ws.tool !== 'region-workshop') return false;
-    if (ws.version !== 1) throw new Error(`unsupported workshop state version ${JSON.stringify(ws.version)}`);
-    if (!ws.brief || !Array.isArray(ws.brief.cells)) throw new Error('workshop state is missing brief');
-    if ((ws.role === 'contestant' || ws.role === 'gladiator') && $('role')) $('role').value = ws.role;
-    showImported(buildBriefState(ws.brief), ws.label ? `Opened workshop case: ${ws.label}.` : 'Opened from a workshop link.');
-    return true;
+    return false;
   } catch (error) { $('status').textContent = `Import rejected: the link's brief can't be read (${error.message}).`; return false; }
 }
-if (!editing) addEventListener('hashchange', openLinked);
+if (!editing) addEventListener('hashchange', () => { if (location.hash.startsWith('#brief=')) void openLinked(); });
 // Draw in CSS pixels while retaining a full-resolution backing store. This keeps
 // labels, strokes, zoom and pointer projection consistent across display scales.
 function resizePreview() {
@@ -517,13 +512,107 @@ function watchDisplayScale() {
   }, { once: true });
 }
 watchDisplayScale();
-if (editing) {
-  try {
+const overlayIds = ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins'].filter(id => $(id));
+const tool = editing ? 'region-editor' : 'micro';
+let extra = {};
+function currentView() {
+  // An imported authored snapshot has geometry but no builder recipe.
+  const snapshot = result && Number.isInteger(result.manifest?.authoredPlaceables) && Number.isInteger(result.manifest?.authoredPolygons);
+  const document = author?.getDownloadPayload()?.data ?? importedReference ?? (snapshot ? importBuiltRegion(result) : null);
+  const source = document ? { document } : result ? { brief: result.brief } : {};
+  return {
+    ...extra, tool, version: 1, ...source,
+    ...(editing ? { walk: editorWalk, fill: Number($('author-fill-select').value) } : {
+      example: { ...extra.example, ...Object.fromEntries(['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier'].map(id => [id, $(id).value])), 'north-port': $('north-port').checked },
+    }),
+    role: $('role').value, bodyProfile: result ? specOf(result).bodyProfile ?? 'live' : 'live',
+    overlays: { ...extra.overlays, ...Object.fromEntries(overlayIds.map(id => [id, $(id).checked])) },
+    camera: { ...extra.camera, zoom, ...pan },
+    walker: avatar && local(avatar),
+    gates: collision?.gates.map(gate => gate.open) ?? [],
+  };
+}
+
+function applyView(state) {
+  const { brief, document, camera, overlays = {}, walker, gates, bodyProfile, role = 'contestant', ...other } = state;
+  if (!['contestant', 'gladiator'].includes(role)) throw new Error('Unknown walker role');
+  if (camera && (![camera.x, camera.y, camera.zoom].every(Number.isFinite) || camera.zoom < 0.5 || camera.zoom > 8)) {
+    throw new Error('Invalid preview camera');
+  }
+  if (walker && ![walker.x, walker.y].every(Number.isFinite)) throw new Error('Invalid walker position');
+  if (gates && (!Array.isArray(gates) || gates.some(open => typeof open !== 'boolean'))) throw new Error('Invalid gate states');
+  if (editing) {
+    if (document ?? brief) {
+      if (!openEditorDocument(document ?? brief, bodyProfile)) throw new Error('Import cancelled');
+    } else {
+      if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) throw new Error('Import cancelled');
+      setEditorWalk(false, false);
+      author.clear();
+      result = collision = avatar = null;
+      traces = []; promise = null; promiseFailures = []; portalRoutes = [];
+      $('buildings').replaceChildren(); $('diagnostics').replaceChildren(); $('ports').replaceChildren();
+      portalWarning();
+    }
+    if (state.fill > 0 && state.fill < $('author-fill-select').options.length) {
+      $('author-fill-select').value = String(state.fill);
+      $('author-fill-select').dispatchEvent(new Event('change'));
+    }
+    if (state.walk && result) setEditorWalk(true, false);
+  } else if (document) {
+    const prepared = prepareAuthoredReference(document);
+    showImported(prepared.state, 'Opened authored state.', document, prepared.compiled.warnings);
+  } else {
+    if (!Array.isArray(brief?.cells)) throw new Error('Missing region brief');
+    const built = buildBriefState(brief);
+    const note = state.tool === 'region-workshop'
+      ? state.label ? `Opened workshop case: ${state.label}.` : 'Opened from a workshop link.'
+      : 'Opened from a link.';
+    showImported(built, note);
+  }
+  if (!editing && state.example) {
+    for (const id of ['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier']) {
+      if (typeof state.example[id] === 'string') $(id).value = state.example[id];
+    }
+    if (typeof state.example['north-port'] === 'boolean') $('north-port').checked = state.example['north-port'];
+  }
+  viewerBodyProfile = bodyProfile === 'cell' || bodyProfile === 'live' ? bodyProfile : null;
+  $('role').value = role;
+  for (const id of overlayIds) if (typeof overlays[id] === 'boolean') $(id).checked = overlays[id];
+  if (camera) {
+    zoom = camera.zoom;
+    pan = { x: camera.x, y: camera.y };
+    $('zoom-level').value = `${Math.round(zoom * 100)}%`;
+  }
+  if (walkActive()) {
+    collision.gates.forEach((gate, i) => { if (gates?.[i] !== undefined) gate.open = gates[i]; });
+    resetAvatar();
+    if (walker) avatar = { role, x: origin.x + walker.x, y: origin.y + walker.y };
+  }
+  extra = { ...other, camera, overlays };
+  draw();
+}
+
+installDevLab({
+  tool, tools: editing ? [tool] : [tool, 'region-workshop'], ownsState: true,
+  getState: currentView, setState: applyView,
+  describe: () => ({
+    id: result?.brief.id, type: result?.brief.type, seed: result?.brief.seed,
+    elements: result?.elements.length ?? 0, loot: result?.loot.length ?? 0,
+    warnings: author?.getWarnings() ?? [], portalErrors: promise, walker: avatar && local(avatar),
+    status: $('status').textContent,
+  }),
+  capture: () => canvas.toDataURL(),
+  report: message => { $('status').textContent = `Import rejected: ${message}`; },
+  start: async () => {
+    if (!editing) {
+      if (!await openLinked()) generate();
+      return;
+    }
     const raw = sessionStorage.getItem(transferKey);
     if (raw) {
       sessionStorage.removeItem(transferKey);
       const transfer = JSON.parse(raw);
       openEditorDocument(transfer.document ?? transfer.result, transfer.bodyProfile);
     }
-  } catch (error) { $('status').textContent = `Import rejected: ${error.message}`; }
-} else if (!await openLinked()) generate();
+  },
+});

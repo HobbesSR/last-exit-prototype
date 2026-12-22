@@ -1,3 +1,4 @@
+import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Region Builder Explorer acceptance: node tests/region-explorer.browser.mjs
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -16,6 +17,7 @@ try {
   await page.goto(`${base}/dev`);
   await page.getByRole('heading', { name: 'Region Builder Explorer' }).click();
   await page.waitForFunction(() => window.microLabDebug?.().result?.brief?.type === 'depot');
+  await assertLabStateRoundTrip(page, browser, base, '/dev/micro');
   const debug = () => page.evaluate(() => window.microLabDebug());
   const selectBuilder = async type => {
     await page.getByLabel('Builder', { exact: true }).selectOption(`region:${type}`);

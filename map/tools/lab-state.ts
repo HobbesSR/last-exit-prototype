@@ -4,11 +4,11 @@
  * this region in focus" and the lab opens it. It runs in Node and the browser alike. The
  * experiment toggles are applied here, once, so the lab, CLI and MCP build the same map.
  */
-import { jsonFragment, jsonFromFragment } from '../micro/brief-link.ts';
+import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { chainParams } from './core.ts';
+import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
 /** Where the game's dev server serves the Map Lab (53.1). */
@@ -35,6 +35,11 @@ export interface MapLabState {
   experiments: MapExperiments;
   /** A region id to select and frame once the map is built. */
   region?: string;
+  camera?: { x: number; y: number; zoom: number };
+  selection?: { x: number; y: number };
+  layers?: Record<string, { on: boolean; opacity: number }>;
+  library?: ChainLibrary;
+  placement?: { attempt: number; index: number; seams: string; recorded: boolean };
   /** Fields a newer lab wrote are kept and ignored (22.8 rule 2). */
   [unknown: string]: unknown;
 }
@@ -74,6 +79,21 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
   };
 }
 
+/** The browser and both text faces apply experiment switches to the same source draft. */
+export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 'experiments'>): ChainLibrary {
+  return experimentLibrary(state.library ?? bundledLibrary(state.params), state.experiments);
+}
+
+/**
+ * A saved view may travel through an older lab. Only send controls this build
+ * understands to the generator, and carry the others back out on the link.
+ */
+export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
+  if (!isObject(value)) throw new Error('experiments must be an object');
+  const { skeleton, skeletonExtraOpen, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen }) };
+}
+
 /** A checked state document. An unsupported tool or version is refused with a reason. */
 export function mapLabState(value: unknown): MapLabState {
   if (!isObject(value)) throw new Error('a Map Lab state must be an object');
@@ -81,6 +101,26 @@ export function mapLabState(value: unknown): MapLabState {
   if (value.version !== MAP_LAB_STATE_VERSION) throw new Error(`this Map Lab reads state version ${MAP_LAB_STATE_VERSION}, not ${JSON.stringify(value.version)}`);
   if (typeof value.seed !== 'string' && typeof value.seed !== 'number') throw new Error('a Map Lab state needs a seed');
   if (value.region !== undefined && typeof value.region !== 'string') throw new Error('region must be a region id');
+  if (value.library !== undefined && !isObject(value.library)) throw new Error('library must be a chain draft');
+  if (value.camera !== undefined && (!isObject(value.camera)
+    || !Number.isFinite(value.camera.x) || !Number.isFinite(value.camera.y)
+    || typeof value.camera.zoom !== "number" || !Number.isFinite(value.camera.zoom) || value.camera.zoom <= 0)) {
+    throw new Error("camera needs finite x, y and positive zoom");
+  }
+  if (value.selection !== undefined && (!isObject(value.selection)
+    || !Number.isSafeInteger(value.selection.x) || !Number.isSafeInteger(value.selection.y))) {
+    throw new Error("selection needs an integer cell");
+  }
+  if (value.layers !== undefined && (!isObject(value.layers) || Object.values(value.layers).some(layer =>
+    !isObject(layer) || typeof layer.on !== "boolean" || typeof layer.opacity !== "number" ||
+    !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1))) throw new Error("invalid layer settings");
+  if (value.placement !== undefined && (!isObject(value.placement) ||
+    !Number.isSafeInteger(value.placement.attempt) || Number(value.placement.attempt) < 0 ||
+    !Number.isSafeInteger(value.placement.index) || Number(value.placement.index) < 0 ||
+    !["connectivity", "authored", "skeleton", "none"].includes(value.placement.seams as string) ||
+    typeof value.placement.recorded !== "boolean")) {
+    throw new Error("invalid placement settings");
+  }
   // The checkpoint previews (`preview`) retired when #1656 adopted the crossing; an older link's is ignored.
   const { preview: _retired, ...rest } = value;
   return {
@@ -89,24 +129,21 @@ export function mapLabState(value: unknown): MapLabState {
     version: MAP_LAB_STATE_VERSION,
     seed: String(value.seed),
     params: chainParams(value.params === undefined ? {} : (value.params as object)),
-    experiments: mapExperiments(value.experiments),
+    experiments: stateExperiments(value.experiments),
   } as MapLabState;
 }
 
 /** The state of a map built from these inputs, as the faces describe it. */
 export function stateOf(seed: unknown, params: object = {}, experiments: MapExperiments = {}, focus: { region?: string } = {}): MapLabState {
-  return mapLabState({ tool: 'map', version: MAP_LAB_STATE_VERSION, seed, params, experiments, ...focus });
+  return mapLabState({ tool: 'map', version: MAP_LAB_STATE_VERSION, seed, params, experiments: mapExperiments(experiments), ...focus });
 }
 
-const KEY = 'state';
-
 /** The fragment, with its `#`, that carries a state document. */
-export const mapLabFragment = (state: MapLabState): Promise<string> => jsonFragment(KEY, state);
+export const mapLabFragment = (state: MapLabState): Promise<string> => stateFragment(state);
 
 /** The state a fragment carries, or null when it carries none. A malformed or unsupported one throws. */
 export async function mapLabStateFromFragment(fragment: string): Promise<MapLabState | null> {
-  const value = await jsonFromFragment(KEY, fragment);
-  return value === null ? null : mapLabState(value);
+  return stateFromFragment(fragment, mapLabState);
 }
 
 /** A link that opens the Map Lab on a state, on the dev server at `origin`. */

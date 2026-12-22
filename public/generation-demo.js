@@ -1,3 +1,4 @@
+import { installDevLab } from './dev/dev-lab.js';
 import { CHILD_COLOURS, CONTAINER_COLOURS, FEATURES, NAKED_LOOT, OBSTACLE_PART, PART_FILL } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
@@ -99,8 +100,47 @@ async function openLinkedOrExample() {
   if (await openLinked()) return;
   const note = $('status').textContent; regenerate('Built the example'); if (location.hash) $('status').textContent = note;
 }
-addEventListener('hashchange', openLinkedOrExample);
-await openLinkedOrExample();
+addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#state=')) void openLinkedOrExample();
+});
+installDevLab({
+  tool: 'generation',
+  start: openLinkedOrExample,
+  getState: () => ({
+    tool: 'generation', version: 1, brief: shown.brief, stage, selectedId, linked,
+    example: { seed: $('seed').value, shape: $('shape').value },
+    role: $('role').value, roofs: $('roofs').checked, routes: $('routes').checked,
+    walker: walker && local(walker), gates: collision.map.gates.map(gate => gate.open),
+  }),
+  setState(state) {
+    if (state.brief?.type !== 'block') throw new Error('Generation Trace needs a block brief');
+    const stageName = state.stage ?? 'walk';
+    if (![...document.querySelectorAll('[data-stage]')].some(item => item.dataset.stage === stageName)) throw new Error('Unknown stage');
+    if (!['contestant', 'gladiator'].includes(state.role ?? 'contestant')) throw new Error('Unknown walker role');
+    if (state.walker && ![state.walker.x, state.walker.y].every(Number.isFinite)) throw new Error('Invalid walker position');
+    show(state.brief);
+    linked = state.linked ?? true;
+    selectedId = result.assignments.find(item => item.pieceId === state.selectedId)?.pieceId ?? result.assignments[0].pieceId;
+    $('role').value = state.role ?? 'contestant';
+    $('seed').value = String(state.example?.seed ?? state.brief.seed);
+    if (state.example?.shape && [...$('shape').options].some(option => option.value === state.example.shape)) $('shape').value = state.example.shape;
+    for (const id of ['routes', 'roofs']) if (typeof state[id] === 'boolean') $(id).checked = state[id];
+    collision.map.gates.forEach((gate, i) => {
+      if (typeof state.gates?.[i] === 'boolean') gate.open = state.gates[i];
+    });
+    populate();
+    setStage(stageName);
+    if (walker && state.walker) {
+      walker.x = state.walker.x + collision.origin.x;
+      walker.y = state.walker.y + collision.origin.y;
+    }
+    $('status').textContent = `Opened block ${state.brief.id} from seed ${state.brief.seed}.`;
+    draw();
+  },
+  describe: () => ({ stage, selectedId, assignments: result.assignments, portals: result.portals.length, active: currentPiece() }),
+  capture: () => canvas.toDataURL(),
+  report: message => { $('status').textContent = message; },
+});
 
 // Match the flexible preview surface in CSS pixels, keeping drawing crisp at display density.
 function resizePreview() {

@@ -1,3 +1,5 @@
+import { stateFragment } from "../tool-state.ts";
+import { placeableBuild } from "../authoring.ts";
 /** Placeables page acceptance (`/dev/micro/placeables`); run from the repository root. */
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -95,6 +97,22 @@ try {
   assert.equal(await placeablesPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no sideways scroll at phone width");
   await placeablesPage.screenshot({ path: `${OUT}/placeables-mobile.png`, fullPage: true });
   assert.deepEqual(placeableErrors, []);
+  await placeablesPage.evaluate(() => (globalThis as any).devLab.ready);
+  const shared = await placeablesPage.evaluate(() => (globalThis as any).devLab.getState());
+  shared.future = { retained: true };
+  await placeablesPage.evaluate(async (state: unknown) => { await (globalThis as any).devLab.setState(state); }, shared);
+  assert.deepEqual(await placeablesPage.evaluate(() => (globalThis as any).devLab.describe()), { id: shared.id, result: placeableBuild(shared) });
+  const unsupported = await placeablesPage.evaluate(async () => {
+    try { await (globalThis as any).devLab.setState({ ...(globalThis as any).devLab.getState(), version: 2 }); return ""; }
+    catch (error) { return (error as Error).message; }
+  });
+  assert.match(unsupported, /Unsupported/);
+  await placeablesPage.goto('about:blank');
+  await placeablesPage.goto(gameUrl + '/dev/micro/placeables' + await stateFragment(shared));
+  await placeablesPage.waitForFunction(() => (globalThis as any).devLab);
+  await placeablesPage.evaluate(() => (globalThis as any).devLab.ready);
+  assert.deepEqual(await placeablesPage.evaluate(() => (globalThis as any).devLab.getState()), shared);
+  assert.match(await placeablesPage.evaluate(() => (globalThis as any).devLab.capture()), /^data:image\/png;base64,/);
   await placeablesPage.goto(gameUrl + '/dev/map', { waitUntil: "domcontentloaded" });
   assert.equal(await placeablesPage.locator("#placeablesTab, #placeablesView").count(), 0, "the Map Lab has no Placeables tab");
   await placeablesPage.close();

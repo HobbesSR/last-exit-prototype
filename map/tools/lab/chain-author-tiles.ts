@@ -1,23 +1,15 @@
+import { chrome } from "/interface/chrome.js";
 import { FEATURES } from "../drawing.ts";
 /** Tile painting, segment editing, thumbnails and portal previews. */
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { ChainTileDesign, PassabilityPrescription, SegmentPrescription } from "../../macro/src/chain/library.ts";
-import { orientDesign } from "../../macro/src/chain/declared-grid.ts";
-import { regions } from "../../macro/src/chain/regions.ts";
-import type { ResolvedLayout } from "../../macro/src/chain/types.ts";
 import {
   state, $, section, current, field, choice, heading, paragraph, csv, numberList,
   changed, edited, closePopup, showPopup, dismissPopupOutside, tileMatches, render,
   type PaintTool, type SegmentBrush,
 } from "./chain-author-shared.ts";
-function hash(s: unknown): number {
-  return [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 0);
-}
-export function classColor(name: string): string {
-  if (name === "open") return "#5a6268";
-  if (name === "any") return "#34495e";
-  return `hsl(${hash(name) % 360} 35% 38%)`;
-}
+import { classColor, tileCells, tilePreview } from "../library-preview.ts";
+export { classColor, tileCells } from "../library-preview.ts";
 function plotLine(
   x0: number,
   y0: number,
@@ -215,10 +207,6 @@ function openSegmentPopup(
 
   dismissPopupOutside(popup);
 }
-export function tileCells(tile: ChainTileDesign): string[] {
-  const oriented = orientDesign(tile, 0);
-  return oriented.cells;
-}
 export function tileThumbnail(t: ChainTileDesign): HTMLElement {
   const figure = document.createElement("figure");
   figure.className = "tile-thumb";
@@ -326,7 +314,7 @@ function galleryCard(t: ChainTileDesign): HTMLButtonElement {
   }
   card.dataset.tile = t.id;
   card.classList.toggle("active", t.id === state.selectedId);
-  card.title = `${t.id} · default ${t.defaultCellClass}${t.labels?.length ? ` · [${t.labels.join(", ")}]` : ""}`;
+  card.dataset.tip = `${t.id} · default ${t.defaultCellClass}${t.labels?.length ? ` · [${t.labels.join(", ")}]` : ""}`;
   card.lastElementChild!.textContent = t.id;
   return card;
 }
@@ -515,13 +503,13 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
       selectEl.value = state.selectedCellClass;
     }
     for (let x = 0; x < colGutterButtons.length; x++) {
-      colGutterButtons[x]!.title = `Paint column ${x} with ${state.selectedCellClass}`;
+      colGutterButtons[x]!.dataset.tip = `Paint column ${x} with ${state.selectedCellClass}`;
     }
     for (let y = 0; y < rowGutterButtons.length; y++) {
-      rowGutterButtons[y]!.title = `Paint row ${y} with ${state.selectedCellClass}`;
+      rowGutterButtons[y]!.dataset.tip = `Paint row ${y} with ${state.selectedCellClass}`;
     }
     for (const pb of patternButtons) {
-      pb.btn.title = `${pb.desc} with ${state.selectedCellClass}`;
+      pb.btn.dataset.tip = `${pb.desc} with ${state.selectedCellClass}`;
     }
   };
 
@@ -531,7 +519,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     btn.className = "chain-swatch-button";
     btn.dataset.class = c;
     btn.classList.toggle("active", c === state.selectedCellClass);
-    btn.title = i < 9 ? `Select brush "${c}" (Hotkey: ${i + 1})` : `Select brush "${c}"`;
+    btn.dataset.tip = i < 9 ? `Select brush "${c}" (Hotkey: ${i + 1})` : `Select brush "${c}"`;
     const dot = document.createElement("span");
     dot.className = "swatch";
     dot.style.background = classColor(c);
@@ -575,7 +563,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     b.type = "button";
     b.dataset.tool = t;
     b.textContent = label;
-    b.title = title;
+    b.dataset.tip = title;
     b.classList.toggle("active", t === state.selectedPaintTool);
     b.onclick = () => {
       state.selectedPaintTool = t;
@@ -644,7 +632,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     const pb = document.createElement("button");
     pb.type = "button";
     pb.textContent = lbl;
-    pb.title = `${title} with ${state.selectedCellClass}`;
+    pb.dataset.tip = `${title} with ${state.selectedCellClass}`;
     pb.onclick = () => {
       setCells(tile, getCoords(), state.selectedCellClass);
       changed();
@@ -656,7 +644,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
   clearBtn.textContent = "Clear painting";
-  clearBtn.title = "Reset all cells to default cell class";
+  clearBtn.dataset.tip = "Reset all cells to default cell class";
   clearBtn.onclick = () => {
     delete tile.cells;
     delete tile.legend;
@@ -675,13 +663,13 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     ["passable", "Passable", FEATURES.passable.color, "Stamp passable crossing guarantee"],
     ["not-passable-hint", "Wall (hint)", FEATURES.blocked.color, "Stamp prefer occupied hint"],
     ["any", "Any", "repeating-linear-gradient(45deg, var(--feature-unset), var(--feature-unset) 2px, transparent 2px, transparent 4px)", "Stamp written deferred any"],
-    ["unstated", "Clear", "#2c464f", "Clear segment passability"],
+    ["unstated", "Clear", chrome("raised"), "Clear segment passability"],
   ];
   for (const [sb, label, swatch, title] of segBrushes) {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.segBrush = sb;
-    b.title = title;
+    b.dataset.tip = title;
     b.classList.toggle("active", state.selectedSegmentBrush === sb && state.selectedPaintTool === "segment");
     const dot = document.createElement("span");
     dot.className = "swatch";
@@ -739,7 +727,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     const pb = document.createElement("button");
     pb.type = "button";
     pb.textContent = lbl;
-    pb.title = title;
+    pb.dataset.tip = title;
     pb.onclick = () => {
       applyPat(tile);
       changed();
@@ -762,7 +750,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     const gb = document.createElement("button");
     gb.type = "button";
     gb.textContent = String(x);
-    gb.title = `Paint column ${x} with ${state.selectedCellClass}`;
+    gb.dataset.tip = `Paint column ${x} with ${state.selectedCellClass}`;
     gb.onclick = () => {
       const coords = Array.from({ length: CHAIN_TILE_SIZE }, (_, y) => ({
         x,
@@ -781,7 +769,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     const gb = document.createElement("button");
     gb.type = "button";
     gb.textContent = String(y);
-    gb.title = `Paint row ${y} with ${state.selectedCellClass}`;
+    gb.dataset.tip = `Paint row ${y} with ${state.selectedCellClass}`;
     gb.onclick = () => {
       const coords = Array.from({ length: CHAIN_TILE_SIZE }, (_, x) => ({
         x,
@@ -814,7 +802,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
     const btn = cellButtons.get(`${x},${y}`)!;
     btn.textContent = cellVal;
     btn.style.background = classColor(cellVal);
-    btn.title = `Cell ${x},${y} · ${cellVal}${cellVal === tile.defaultCellClass ? " (default)" : ""}`;
+    btn.dataset.tip = `Cell ${x},${y} · ${cellVal}${cellVal === tile.defaultCellClass ? " (default)" : ""}`;
   }
 
   for (let y = 0; y < CHAIN_TILE_SIZE; y++)
@@ -866,11 +854,11 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
       } else {
         dot.style.background = classColor(adjacency);
       }
-      dot.title = `Adjacency: ${adjacency}`;
+      dot.dataset.tip = `Adjacency: ${adjacency}`;
       btn.append(dot);
     }
 
-    btn.title = segmentTooltip(key, tile);
+    btn.dataset.tip = btn.ariaLabel = segmentTooltip(key, tile);
   };
 
   for (const axis of ["v", "h"] as const) {
@@ -901,7 +889,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
         updateStageSegmentButton(button, key);
 
         button.addEventListener("pointerenter", () => {
-          hoverReadout.textContent = button.title;
+          hoverReadout.textContent = button.dataset.tip ?? "";
         });
         button.addEventListener("pointerleave", () => {
           hoverReadout.textContent = "";
@@ -1350,63 +1338,19 @@ function renderPreview(tile: ChainTileDesign): void {
     ),
   );
   try {
-    const design = orientDesign(tile, 0);
-    const cells = design.cells.map((id) => (id === "any" ? "open" : id));
-    const segments: ResolvedLayout["segments"] = {};
-    const sameClass: string[] = [],
-      perimeter: string[] = [];
-    for (const [key, prescription] of design.segments) {
-      if (prescription.passability !== "passable" && prescription.passability !== "any") continue;
-      const [axis, coord] = key.split(":");
-      const [x, y] = coord!.split(",").map(Number);
-      const edge =
-        axis === "v"
-          ? x === 0 || x === CHAIN_TILE_SIZE
-          : y === 0 || y === CHAIN_TILE_SIZE;
-      if (edge) {
-        perimeter.push(key);
-        continue;
-      }
-      const first =
-        axis === "v"
-          ? cells[y! * CHAIN_TILE_SIZE + x! - 1]
-          : cells[(y! - 1) * CHAIN_TILE_SIZE + x!];
-      const second = cells[y! * CHAIN_TILE_SIZE + x!];
-      if (first === second) sameClass.push(key);
-      segments[key] = {
-        guarantee: "guaranteed",
-        stated: [prescription.passability, prescription.passability],
-      };
-    }
-    const resolved = {
-      width: CHAIN_TILE_SIZE,
-      height: CHAIN_TILE_SIZE,
-      cells,
-      segments,
-    } as ResolvedLayout;
-    const found = regions(resolved, "chain-author-preview");
+    const { portals, warnings } = tilePreview(tile);
     const list = document.createElement("ul");
-    for (const portal of found.portals) {
+    for (const portal of portals) {
       const item = document.createElement("li");
       item.textContent = `${portal.axis}:${portal.x},${portal.y} · ${portal.length} segment${portal.length === 1 ? "" : "s"} · ${portal.a} ↔ ${portal.b}`;
       list.append(item);
     }
     box.append(
       paragraph(
-        `${found.portals.length} tile-local portal${found.portals.length === 1 ? "" : "s"} derived.`,
+        `${portals.length} tile-local portal${portals.length === 1 ? "" : "s"} derived.`,
       ),
       list,
     );
-    const warnings = [
-      ...sameClass.map(
-        (key) =>
-          `${key}: passable prescription has the same region class on both sides; it forms no external portal, but the internal guarantee still requires a clear margin.`,
-      ),
-      ...perimeter.map(
-        (key) =>
-          `${key}: perimeter passability is provisional; adjacent tile and full layout determine its portal.`,
-      ),
-    ];
     if (warnings.length) {
       const issues = document.createElement("ul");
       issues.className = "chain-warnings";

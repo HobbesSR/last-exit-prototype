@@ -1,6 +1,7 @@
 /** Focused Map Lab placement replay acceptance; run from the repository root. */
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { stateFragment } from '../tool-state.ts';
 import { tracePlacement } from '../placement-trace.ts';
 import { CHAIN_LIBRARY } from '../../chain.ts';
 import { placementSeams } from '../../macro/src/chain/partial-connectivity.ts';
@@ -33,7 +34,11 @@ try {
       }
       return false;
     };
-    return { drawn, colours: [[232, 121, 198], [3, 7, 10], [215, 244, 212], [152, 167, 183], [255, 157, 77], [89, 102, 113]].map((rgb, i) => has(i * 20 + 10, rgb)), sameRegion: has(130, [89, 102, 113]) };
+    // @ts-expect-error Browser-served module is resolved by the lab server.
+    const { FEATURES, rgb } = await import('/map/tools/drawing.ts');
+    const keys = ['internal-hint', 'seam-blocked', 'guaranteed', 'unresolved', 'conflict', 'outside'];
+    return { drawn, colours: keys.map((key, i) => has(i * 20 + 10, rgb(FEATURES[key].color))),
+      sameRegion: has(130, rgb(FEATURES.outside.color)) };
   });
   assert.equal(synthetic.drawn, 6);
   assert.deepEqual(synthetic.colours, [true, true, true, true, true, true], 'derived seam colours are rendered');
@@ -146,6 +151,19 @@ try {
     return high > 70 && high - low > 35 && !(r === 49 && g === 84 && b === 126);
   }), 'non-piece slots have visible, chromatic fill colour');
   await page.screenshot({ path: `${out}/placement-result.png`, fullPage: true });
+  // A recording's link includes the selected attempt/event, camera and seams. Form edits are pending.
+  const view = await page.evaluate(() => (globalThis as any).devLab.getState());
+  await page.locator('#solveSeed').fill('pending-seed');
+  assert.deepEqual(await page.evaluate(() => (globalThis as any).devLab.getState()), view);
+  await page.locator('#solveSeed').fill(view.seed);
+  const replay = await browser.newPage();
+  collectBrowserErrors(replay, errors);
+  await replay.goto(url + '/dev/map' + await stateFragment(view));
+  await replay.evaluate(() => (globalThis as any).devLab.ready);
+  assert.deepEqual(await replay.evaluate(() => (globalThis as any).devLab.getState()), view);
+  assert.equal(await replay.evaluate(() => (globalThis as any).devLab.describe().placement.index), view.placement.index);
+  assert.match(await replay.evaluate(() => (globalThis as any).devLab.capture()), /^data:image\/png;base64,/);
+  await replay.close();
   await page.locator('#solveAttempt').selectOption('0');
   assert.equal((await snapshot()).attempt, 0, 'failed attempt remains selectable');
   assert.equal(await page.locator('#solveMapSummary').innerText(), metadata);

@@ -1,3 +1,4 @@
+import { installDevLab } from './dev-lab.js';
 import { downloadJson } from '/interface/download.js';
 import { chrome } from '/interface/chrome.js';
 import { bodyRelations } from '../../shared/relational-frame.ts';
@@ -5,7 +6,7 @@ import { contentSizes } from '../../shared/simulation/content.ts';
 import { JELLY, PhysicsLab, sceneConfig, TICK_HZ, TICK_MS } from './physics-lab-model.js';
 import { SQUISH } from './squish-shell.js';
 
-const lab = new PhysicsLab();
+let lab = new PhysicsLab();
 const byId = id => document.getElementById(id);
 const canvas = byId('arena'), ctx = canvas.getContext('2d');
 const keys = new Set();
@@ -100,7 +101,7 @@ function draw() {
       shape({ ...body, shape: { kind: 'circle', radius: sizes.hurt } }, '#ff80bb', body.sleeping);
       shape({ ...body, shape: { kind: 'circle', radius: geometry.headRadius } }, '#5be1d8', body.sleeping);
       shape(body, '#ffbc54', body.sleeping);
-      ctx.fillStyle = player?.id === lab.selected ? '#fff' : '#d1e3d8';
+      ctx.fillStyle = player?.id === lab.selected ? chrome('accent') : chrome('text');
       const cooling = player?.kit && player.cooldown > 0 ? ` · skill ${(player.cooldown / TICK_HZ).toFixed(1)} s` : '';
       ctx.fillText(`${player?.id}${cooling}`, body.x + 24, body.y - 20);
     } else shape(body, '#a6b5ff', body.sleeping);
@@ -223,7 +224,7 @@ function drawDial() {
   dialCtx.beginPath(); dialCtx.moveTo(c - DIAL_RADIUS, c); dialCtx.lineTo(c + DIAL_RADIUS, c);
   dialCtx.moveTo(c, c - DIAL_RADIUS); dialCtx.lineTo(c, c + DIAL_RADIUS); dialCtx.stroke();
   const scale = Math.min(1, full / Math.max(Math.hypot(x, y), 1e-9)) * DIAL_RADIUS / full, tip = { x: c + x * scale, y: c + y * scale };
-  dialCtx.strokeStyle = dialCtx.fillStyle = over ? '#ff6b60' : '#9bf09a'; dialCtx.lineWidth = 3;
+  dialCtx.strokeStyle = dialCtx.fillStyle = over ? chrome('danger') : chrome('success'); dialCtx.lineWidth = 3;
   dialCtx.beginPath(); dialCtx.moveTo(c, c); dialCtx.lineTo(tip.x, tip.y); dialCtx.stroke();
   dialCtx.beginPath(); dialCtx.arc(tip.x, tip.y, 5, 0, Math.PI * 2); dialCtx.fill();
 }
@@ -287,4 +288,35 @@ canvas.addEventListener('pointermove', event => {
   if (selected) aim = Math.atan2(y - selected.y, x - selected.x);
 });
 window.addEventListener('pagehide', () => { stop(); lab.dispose(); });
-reset().catch(error => status(error.message));
+installDevLab({
+  tool: 'physics',
+  start: reset,
+  getState: () => ({ ...lab.getState(), aim, impulse: impulseValue(), speed: byId('speed').value, showSquish: byId('squish-show').checked }),
+  async setState(state) {
+    // Replay off-screen first. An invalid late action must leave the current match intact.
+    const next = new PhysicsLab();
+    try { await next.loadState(state); }
+    catch (error) { next.dispose(); throw error; }
+    stop();
+    keys.clear();
+    skillPending = interactPending = false;
+    lab.dispose();
+    lab = next;
+    const { scene, seed, tuning, squish } = lab.getState();
+    byId('scene').value = scene;
+    byId('seed').value = seed;
+    for (const field of document.querySelectorAll('[data-tune]')) field.value = tuning[field.dataset.tune];
+    byId('squish-thickness').value = squish.thickness;
+    byId('squish-hold').value = squish.holdTicks;
+    byId('squish-show').checked = state.showSquish !== false;
+    byId('speed').value = state.speed ?? '1';
+    aim = state.aim ?? 0;
+    byId('impulse-x').value = state.impulse?.x ?? 300;
+    byId('impulse-y').value = state.impulse?.y ?? 0;
+    drawDial();
+    refresh();
+  },
+  describe: () => lab.describe(),
+  capture: () => canvas.toDataURL(),
+  report: status,
+});

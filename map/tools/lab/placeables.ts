@@ -1,8 +1,10 @@
+import { installDevLab } from "/dev/dev-lab.js";
+import { readPlaceableState, placeableBuild, type PlaceableState } from "../authoring.ts";
 import { FEATURES, legendEntry } from "../drawing.ts";
 import { chrome } from "/interface/chrome.js";
 import { DEFAULT_CELL_SIZE } from "../../engines.ts";
-import { PLACEABLES, buildPlaceable } from "../../micro/placeables/index.ts";
-import { demandShapes, placeableErrors, placedElements } from "../../micro/placeables/placeable.ts";
+import { PLACEABLES } from "../../micro/placeables/index.ts";
+import { demandShapes, placedElements } from "../../micro/placeables/placeable.ts";
 import type { ParamSpec, Placeable, Placed, Refusal } from "../../micro/placeables/placeable.ts";
 import { designsNotUsed, drawAllocation, drawOpenings, guidanceNotMet, traceSummary } from "../../micro/building/draw.ts";
 import type { BuildingTrace } from "../../micro/building/trace.ts";
@@ -33,13 +35,7 @@ type Result = { errors: string[] } | Refusal | Placed<unknown>;
 
 /** What `params` build, or why they don't. A defect `build` throws is shown, not swallowed silently. */
 function result(placeable: Placeable<any, unknown>, raw: unknown): Result {
-  const errors = placeableErrors(placeable, raw);
-  if (errors.length) return { errors };
-  try {
-    return buildPlaceable(placeable.id, raw, CELL);
-  } catch (error) {
-    return { errors: [`Defect: ${(error as Error).message}`] };
-  }
+  return placeableBuild({ tool: "placeable", version: 1, id: placeable.id, params: raw, cellSize: CELL });
 }
 
 /** A building placeable's details carry its design, allocation and realization: the trace the drill-down draws. */
@@ -118,7 +114,9 @@ function paint(canvas: HTMLCanvasElement, placed: Placed<unknown>, label: string
 /** An element with properties such as `className`, `type` or `checked`, and children. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Array<Node | string>): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
-  Object.assign(node, props);
+  const { tip, ...attributes } = props;
+  Object.assign(node, attributes);
+  if (typeof tip === "string") node.dataset.tip = tip;
   if (tag === "button") node.classList.add("ui-button");
   if (tag === "select") node.classList.add("ui-select");
   if (tag === "input" && (node as HTMLInputElement).type !== "checkbox") node.classList.add("ui-input");
@@ -136,17 +134,17 @@ function field(spec: ParamSpec, changed: () => void): { control: HTMLElement; sh
   if (spec.kind === "boolean") {
     const input = el("input", { type: "checkbox", name: spec.name });
     input.onchange = () => set(input.checked);
-    return { control: el("label", { className: "placeable-check", title: spec.summary }, input, spec.name), show: () => (input.checked = params[spec.name] === true) };
+    return { control: el("label", { className: "placeable-check", tip: spec.summary }, input, spec.name), show: () => (input.checked = params[spec.name] === true) };
   }
   if (spec.kind === "enum") {
     const select = el("select", { name: spec.name }, ...spec.values.map((v) => el("option", { value: v }, v)));
     select.onchange = () => set(select.value);
-    return { control: el("label", { title: spec.summary }, spec.name, select), show: () => (select.value = String(params[spec.name] ?? "")) };
+    return { control: el("label", { tip: spec.summary }, spec.name, select), show: () => (select.value = String(params[spec.name] ?? "")) };
   }
   // Bounds come from the spec; a number's granularity doesn't, so the browser shouldn't flag any.
   const input = el("input", { type: "number", name: spec.name, min: String(spec.min), max: String(spec.max), step: spec.kind === "int" ? "1" : "any" });
   input.oninput = () => set(input.value.trim() === "" ? undefined : Number(input.value));
-  return { control: el("label", { title: spec.summary }, `${spec.name} (${spec.min}–${spec.max})`, input), show: () => (input.value = String(params[spec.name] ?? "")) };
+  return { control: el("label", { tip: spec.summary }, `${spec.name} (${spec.min}–${spec.max})`, input), show: () => (input.value = String(params[spec.name] ?? "")) };
 }
 
 /** The readout for a result: demand and elements, or what stopped it. */
@@ -165,7 +163,29 @@ function readout(r: Result, label: string): string[] {
  * Builds the tab for the selected placeable. Choosing another placeable builds it again; an
  * edit or a chosen example only updates what depends on the parameters.
  */
+let handleInstalled = false;
+let placeableExtras: Record<string, unknown> = {};
+function getPlaceableState(): PlaceableState {
+  return readPlaceableState({ ...placeableExtras, tool: "placeable", version: 1, id: selected, params, cellSize: CELL, trace: traced });
+}
 export function renderPlaceables(root: HTMLElement): void {
+  if (!handleInstalled) {
+    handleInstalled = true;
+    installDevLab({
+      tool: "placeable",
+      getState: getPlaceableState,
+      setState(raw: unknown) {
+        const next = readPlaceableState(raw);
+        placeableExtras = next;
+        selected = next.id;
+        params = next.params;
+        traced = next.trace;
+        renderPlaceables(root);
+      },
+      describe: () => ({ id: selected, result: placeableBuild(getPlaceableState()) }),
+      capture: () => root.querySelector<HTMLCanvasElement>(".placeable-preview")!.toDataURL("image/png"),
+    });
+  }
   const placeable = PLACEABLES[selected]!;
   const list = el("div", { className: "placeable-list" }, ...ids.map((id) => {
     const p = PLACEABLES[id]!, button = el("button", { type: "button", className: id === selected ? "active" : "" },
@@ -178,7 +198,7 @@ export function renderPlaceables(root: HTMLElement): void {
   const canvas = el("canvas", { className: "placeable-preview" }), out = el("pre"), json = el("pre");
   const cards = placeable.examples.map((example, i) => {
     const r = result(placeable, example), thumb = el("canvas");
-    const card = el("button", { type: "button", title: JSON.stringify(example) }, thumb,
+    const card = el("button", { type: "button", tip: JSON.stringify(example) }, thumb,
       "elements" in r ? `Example ${i + 1}` : `Example ${i + 1}: ${readout(r, placeable.id)[0]}`);
     card.onclick = () => { params = { ...example }; fields.forEach((f) => f.show()); update(); };
     if ("elements" in r) paints.push(() => paint(thumb, r, placeable.id, false));

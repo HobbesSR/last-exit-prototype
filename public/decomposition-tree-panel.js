@@ -1,9 +1,9 @@
+import { FEATURES, PIECE_COLOURS } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
-import { exploreDecomposition } from '/map/micro/decomposition/explore.ts';
+import { decomposeRegion } from '/map/tools/authoring.ts';
 import { downloadJson } from '/interface/download.js';
 
 const $ = id => document.getElementById(id);
-const colors = ['#54c7bb', '#6f9de0', '#d884a8', '#d7a65d', '#a18ada', '#72b777', '#dc7d66', '#70b9d8'];
 const scoreLabels = { generatorFitness: 'Generator fitness', coverage: 'Assigned coverage', roomTargetCloseness: 'Room size preference', pieceComplexity: 'Piece cost', seams: 'Shared boundary cost', residualQuality: 'Residual cost', preservedHoles: 'Intact original holes', largestIntactArea: 'Largest intact piece' };
 let input, inputKey, portfolio, alternativeIndex = 0, selectedId;
 const nodes = root => [root, ...root.children.flatMap(nodes)];
@@ -26,7 +26,7 @@ function renderNodes(root) {
     button.classList.toggle('selected', node.id === selectedId);
     button.setAttribute('aria-pressed', String(node.id === selectedId));
     button.textContent = `${node.children.length ? '▾' : '•'} ${node.source === 'root' ? 'Region' : node.generator || node.role} · ${node.cells.length} cells`;
-    button.title = `${node.id}; depth ${depth}`;
+    button.dataset.tip = `${node.id}; depth ${depth}`;
     button.addEventListener('click', () => { selectedId = node.id; renderSelection(); });
     item.append(button);
     if (node.children.length) { const list = document.createElement('ul'); list.append(...node.children.map(n => render(n, depth + 1))); item.append(list); }
@@ -46,7 +46,7 @@ function draw(root, selected) {
   const selectedCells = new Set(selected.cells.map(key));
   for (const [index, leaf] of leaves(root).entries()) {
     const cells = new Set(leaf.cells.map(key));
-    ctx.fillStyle = leaf.source === 'reserved' ? '#e7b95d' : leaf.source === 'forbidden' ? '#bd6570' : leaf.source === 'residual' ? '#667b93' : colors[index % colors.length];
+    ctx.fillStyle = ['reserved', 'forbidden', 'residual'].includes(leaf.source) ? FEATURES[leaf.source].color : PIECE_COLOURS[index % PIECE_COLOURS.length];
     for (const c of leaf.cells) {
       const p = project(c); ctx.globalAlpha = selectedCells.has(key(c)) ? .9 : .2;
       ctx.fillRect(p.x, p.y, scale, scale);
@@ -82,7 +82,7 @@ function renderSelection() {
 function regenerate() {
   if (!input) return;
   try {
-    portfolio = exploreDecomposition(input, { objective: $('tree-objective').value, maxDepth: Number($('tree-depth').value), beamWidth: 4, maxExpansions: 24 });
+    portfolio = decomposeRegion({ tool: 'decomposition', version: 1, input, mode: 'tree', tree: getTreeState() });
     alternativeIndex = 0; selectedId = portfolio.alternatives[0]?.root.id;
     $('tree-alternative').replaceChildren(...portfolio.alternatives.map((tree, i) => {
       const option = document.createElement('option'); option.value = String(i);
@@ -110,3 +110,21 @@ $('tree-download').addEventListener('click', () => {
   downloadJson(`decomposition-trees-${input.id}.json`, portfolio, 2);
 });
 window.decompositionTreeDebug = () => structuredClone({ portfolio, alternativeIndex, selectedId });
+
+let treeExtras = {};
+export function getTreeState() {
+  return { ...treeExtras, objective: $('tree-objective').value, maxDepth: Number($('tree-depth').value), beamWidth: 4, maxExpansions: 24, alternativeIndex, ...(selectedId === undefined ? {} : { selectedId }) };
+}
+export function setTreeState(next) {
+  const changed = next.objective !== $('tree-objective').value || next.maxDepth !== Number($('tree-depth').value);
+  treeExtras = structuredClone(next);
+  $('tree-objective').value = next.objective;
+  $('tree-depth').value = String(next.maxDepth);
+  if (changed) regenerate();
+  alternativeIndex = next.alternativeIndex < (portfolio?.alternatives.length ?? 0) ? next.alternativeIndex : 0;
+  const tree = selectedTree();
+  selectedId = tree && nodes(tree.root).some(node => node.id === next.selectedId) ? next.selectedId : tree?.root.id;
+  $('tree-alternative').value = String(alternativeIndex);
+  renderSelection();
+}
+export function describeTree() { return structuredClone(portfolio); }

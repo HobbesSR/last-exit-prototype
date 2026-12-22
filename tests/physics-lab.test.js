@@ -44,3 +44,27 @@ test('metrics expose nonfinite state and separate invalid initial placement', ()
   assert.deepEqual(later.details, [{ type: 'nonfinite', id: 'a' }]);
   assert.ok(metrics.summary().initial.actorPenetration > 0);
 });
+
+test('physics tool replays versioned state and preserves extensions', async () => {
+  const { PhysicsLab, sceneConfig } = await import('../public/dev/physics-lab-model.js');
+  const { invokePhysicsTool } = await import('../tools/physics-mcp.mjs');
+  const lab = new PhysicsLab();
+  try {
+    await lab.start(sceneConfig('A', 449));
+    lab.tick({ x: 1 });
+    lab.cast(0);
+    const state = { ...lab.getState(), extension: { value: 3 } };
+    const result = await invokePhysicsTool('physics_run', { state });
+    assert.deepEqual(result.description, lab.describe());
+    assert.deepEqual(result.state.extension, state.extension);
+    assert.match(result.link, /#state=/);
+    await assert.rejects(() => invokePhysicsTool('physics_run', { state: { ...state, version: 2 } }));
+    const recording = lab.export();
+    const cast = recording.trace.find(action => action.kind === 'cast');
+    cast.tick = cast.result.tick;
+    delete cast.result;
+    await assert.rejects(() => lab.import(recording), /invalid ordered cast/);
+  } finally {
+    lab.dispose();
+  }
+});

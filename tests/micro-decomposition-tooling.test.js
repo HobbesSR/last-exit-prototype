@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { decompositionExample, planExample } from '../map/micro/decomposition/example.ts';
+import { stateFromFragment } from '../map/tools/tool-state.ts';
 import { analyzeRegion } from '../map/micro/decomposition/analysis.ts';
 
 test('bounded decomposition analysis accepts translated cells and refuses inexact offsets', () => {
@@ -17,12 +18,18 @@ test('bounded decomposition analysis accepts translated cells and refuses inexac
 });
 
 const cli = (...args) => spawnSync(process.execPath, ['tools/decompose-region.mjs', ...args], { encoding: 'utf8', maxBuffer: 8e6 });
-test('decomposition CLI shares the strategy, validates artifacts, and refuses ambiguous options', () => {
+test('decomposition CLI shares the strategy, validates artifacts, and refuses ambiguous options', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'last-exit-decomposition-'));
   try {
     const file = path.join(dir, 'plan.json'), spec = path.join(dir, 'context.json');
     const made = cli('--shape=ring', '--beam=4', `--out=${file}`);
     assert.equal(made.status, 0, made.stderr);
+    const link = new URL(made.stderr.match(/Decomposition: (\S+)/)[1]);
+    const state = await stateFromFragment(link.hash);
+    assert.equal(link.pathname, '/dev/micro/decomposition');
+    assert.equal(state.mode, 'flat');
+    assert.equal(state.options.beamWidth, 4);
+    assert.equal(state.shape, 'ring');
     const plan = JSON.parse(readFileSync(file, 'utf8'));
     assert.deepEqual(plan, JSON.parse(JSON.stringify(planExample(decompositionExample('ring'), { beamWidth: 4 }))));
     assert.equal(JSON.parse(cli(`--validate=${file}`).stdout).valid, true);

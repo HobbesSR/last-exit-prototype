@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/interface/base.css"><link rel="stylesheet" href="/micro-lab.css">
   <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
   <script src="/vendor/sat/SAT.js"></script>
+  <script defer src="/vendor/lucide/lucide.min.js"></script>
   <script type="module" src="/micro-lab.js"></script>
   <link rel="stylesheet" href="/dev/dev-nav.css">
   <script type="module" src="/map/tools/lab/legend.ts"></script>
@@ -52,7 +53,7 @@
       <section class="preview-panel" aria-label="Region preview and view controls">
         <div class="preview-toolbar">
           <div class="walk-controls"><label>Walk as<select id="role" aria-label="Walk as" class="ui-select"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label><button id="reset" type="button" disabled class="ui-button">Reset walker</button></div>
-          <div class="view-controls" aria-label="Zoom controls"><button id="zoom-in" type="button" aria-label="Zoom in" class="ui-button">+</button><button id="zoom-out" type="button" aria-label="Zoom out" class="ui-button">&minus;</button><button id="fit-view" type="button" class="ui-button">Fit region</button><output id="zoom-level">100%</output></div>
+          <div class="view-controls" aria-label="Zoom controls"><button id="zoom-in" type="button" aria-label="Zoom in" data-tip="Zoom in" class="ui-icon-button"><i data-lucide="plus" aria-hidden="true"></i></button><button id="zoom-out" type="button" aria-label="Zoom out" data-tip="Zoom out" class="ui-icon-button"><i data-lucide="minus" aria-hidden="true"></i></button><button id="fit-view" type="button" class="ui-button">Fit region</button><output id="zoom-level">100%</output></div>
         </div>
         <div class="layer-controls" aria-label="Preview layers">
           <label class="check"><input id="routes" type="checkbox" aria-label="Show clearance routes" checked> Routes</label>

@@ -72,6 +72,28 @@ export const FEATURES = {
   opportunity: feature("portal opportunity, not a door", portal.color),
   body: feature("body", "#a4df47"),
   clear: feature("clear", "#f0b43a"),
+  footprint: feature("region footprint", "#263c37"),
+  "geometry-clear": feature("owned cell excluded from geometry fill", "#347b90"),
+  "convex-corner": feature("convex corner", "#59d7ff"),
+  "reflex-corner": feature("reflex corner", "#ff8b66"),
+  neck: feature("neck", "#f8de62"),
+  "hole-centre": feature("hole centre", "#db91ff"),
+  tile: feature("tile", "#dfe7ea"),
+  lot: feature("lot, a block's child region", "#f4e285"),
+  "class-open": feature("open cell", "#5a6268"),
+  "class-any": feature("any cell class", "#34495e"),
+  "set-piece": feature("set piece", "#31547e"),
+  guaranteed: feature("guaranteed crossing", portal.color),
+  "internal-hint": feature("hint inside one region", "#e879c6"),
+  "seam-blocked": feature("no guaranteed crossing", "#03070a"),
+  unresolved: feature("unsettled", "#98a7b7"),
+  conflict: feature("conflicting prescriptions", failure.color),
+  outside: feature("outside the mask", "#596671"),
+  "spanning-tree": feature("spanning tree", "#7adbc1"),
+  "extra-open": feature("extra open seam", "#f7cd8b"),
+  refusal: feature("refused placement", failure.color),
+  cause: feature("cause slots", "#ffe477"),
+  face: feature("refused faces", "#38d9ff"),
 };
 
 export type Feature = keyof typeof FEATURES;
@@ -136,6 +158,13 @@ export function colour(name: string, saturation = 42, lightness = 40): Rgb {
   let hash = 2166136261;
   for (let i = 0; i < name.length; i++) hash = Math.imul(hash ^ name.charCodeAt(i), 16777619);
   return hsl(((hash >>> 0) % 360) / 360, saturation / 100, lightness / 100);
+}
+
+/** The World and Chain Library tabs and the text previews share the same class colours. */
+export function classColour(name: string): Rgb {
+  if (name === "open") return rgb(FEATURES["class-open"].color);
+  if (name === "any") return rgb(FEATURES["class-any"].color);
+  return colour(name);
 }
 
 export function hsl(h: number, s: number, l: number): Rgb {

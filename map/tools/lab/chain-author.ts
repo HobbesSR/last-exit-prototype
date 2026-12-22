@@ -1,3 +1,6 @@
+import { libraryPicture } from "../library-picture.ts";
+import { hex, INK } from "../drawing.ts";
+import { entrySummary as summarizeEntry, libraryState, readLibraryState, libraryPreview, type LibraryState } from "../library-preview.ts";
 import { validateLibrary } from "../../macro/src/chain/library.ts";
 import type { ChainLibrary, ChainTileDesign } from "../../macro/src/chain/library.ts";
 import { CHAIN_LIBRARIES, CHAIN_LIBRARY } from "../core.ts";
@@ -165,20 +168,7 @@ function showEntries(names: string[]): void {
 }
 /** A short description of an entry beside its ID in the entry list. */
 function entrySummary(id: string): string {
-  // A class whose region type repeats its ID needs no summary.
-  if (section() === "classes") {
-    const type = state.library.cellClasses[id]?.regionType ?? "";
-    return type === id ? "" : type;
-  }
-  const entry = list().find((e) => e.id === id) as any;
-  if (section() === "tileSets") return count(entry?.members?.length ?? 0, "tile");
-  if (section() === "setPieces") return count(entry?.tiles?.length ?? 0, "slot");
-  if (section() === "setPieceClasses")
-    return [entry?.placementRule, typeof entry?.quota === "number" ? `×${entry.quota}` : ""].filter(Boolean).join(" ");
-  return "";
-}
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+  return summarizeEntry(state.library, section(), id);
 }
 /** The entry whose list row was last brought into view, so edits don't scroll the list. */
 let shownEntry = "";
@@ -492,3 +482,45 @@ window.chainLab = Object.freeze({
   }),
 });
 render();
+
+let libraryStateExtras: Record<string, unknown> = {};
+/** A portable draft and current selection, including unrecognized state fields. */
+export function getLibraryState(): LibraryState {
+  return readLibraryState({ ...libraryStateExtras, ...libraryState(state.library, { section: section(), selectedId: state.selectedId }) });
+}
+export function setLibraryState(raw: unknown): void {
+  const next = readLibraryState(raw);
+  libraryStateExtras = next;
+  state.library = next.library;
+  select("chainSection").value = next.section;
+  state.selectedId = next.selectedId;
+  shownEntry = "";
+  // Opening a shared view must leave this browser's saved draft alone until an edit.
+  render();
+}
+/** Draw the selected blueprint from the same shape list used for SVG and inline PNG. */
+export function captureLibrary(): string {
+  const picture = libraryPicture(getLibraryState());
+  const canvas = document.createElement("canvas");
+  canvas.width = picture.width;
+  canvas.height = picture.height;
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = INK;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  for (const shape of picture.shapes) {
+    context.fillStyle = hex(shape.fill);
+    context.globalAlpha = shape.alpha;
+    context.beginPath();
+    for (const ring of shape.rings) {
+      context.moveTo(ring[0]!, ring[1]!);
+      for (let i = 2; i < ring.length; i += 2) context.lineTo(ring[i]!, ring[i + 1]!);
+      context.closePath();
+    }
+    context.fill();
+  }
+  return canvas.toDataURL();
+}
+
+export function describeLibrary() {
+  return libraryPreview(getLibraryState());
+}

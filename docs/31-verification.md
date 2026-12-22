@@ -502,7 +502,8 @@ Choose, per test:
   only when that set is its subject, and then plays a loot-free arena (`roomPolicyMap` or `arena()`); a test of a
   feature the shipped content has runs the shipped content.
 
-`tests/helpers/arena.js` is the one builder for hand-made arenas. `arena()` returns a valid `GameMap` from
+`public/dev/arena.js` is the one builder for hand-made arenas. The Appearance Lab
+imports it directly and `tests/helpers/arena.js` re-exports it for tests and reports. `arena()` returns a valid `GameMap` from
 parameters: size and cell size; a playable area covering the whole map, because a map without one is rejected (#985); an optional corridor of regions with one gap per wall and its portal graph;
 crates scattered from a seed alone; and obstacles, gates, buildings, items, stations, chargers, entry and exit as
 given. Presets such as `openField` are parameter sets of it. A new arena is a parameter set of the builder unless it

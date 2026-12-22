@@ -1,3 +1,4 @@
+import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
@@ -17,7 +18,7 @@ import { download } from "/interface/download.js";
 import { PARTS, PART_FILL } from "./parts.ts";
 import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords, standInShadowAnchors } from "../standins.ts";
 import { isAppearanceName } from "../../../shared/appearance-names.ts";
-import { FEATURES, SITES, legendEntry, CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
+import { FEATURES, SITES, legendEntry, classColour, rgb, CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
 type Context = CanvasRenderingContext2D;
 export type Views = MapViews<RegionElement>;
@@ -141,10 +142,10 @@ function dot(g: Context, x: number, y: number, radius: number): void {
 /** Text on a dark backing, 11 screen pixels high, with its top left at (x, y) in cell units. */
 function tag(g: Context, text: string, x: number, y: number, px: number, fill: string): void {
   const size = 11;
-  g.font = `${size * px}px system-ui, sans-serif`;
+  g.font = `${size * px}px ${chrome("font")}`;
   g.textBaseline = "top";
   const pad = 2 * px, width = g.measureText(text).width;
-  g.fillStyle = "rgb(11 16 21 / 0.78)";
+  g.fillStyle = chrome("backdrop");
   g.fillRect(x, y, width + 2 * pad, size * px + 2 * pad);
   g.fillStyle = fill;
   g.fillText(text, x + pad, y + pad);
@@ -239,8 +240,8 @@ export function createLayers(state: LayerContext): Layer[] {
 
   /** The slot holding a cell, with its set piece instance. */
   const slotOf = (x: number, y: number) => state.slotAt.get(`${Math.floor(x / CHAIN_TILE_SIZE)},${Math.floor(y / CHAIN_TILE_SIZE)}`);
-  const TILE_LINE = "#dfe7ea";
-  const LOT_LINE = "#f4e285";
+  const TILE_LINE = FEATURES.tile.color;
+  const LOT_LINE = FEATURES.lot.color;
   const pieceColour = (setPieceClass: string) => css(colour(setPieceClass, 75, 62));
   /** Labels are drawn once a tile is this many screen pixels across. */
   const LABEL_TILE_PX = 72;
@@ -272,7 +273,7 @@ export function createLayers(state: LayerContext): Layer[] {
   return [
     {
       id: "layout", pass: "marks", label: "Layout: tiles and set pieces", stage: "layout", on: false, opacity: 1,
-      legend: () => [["tile", TILE_LINE], ...[...new Set(state.map?.layout.setPieces.map((piece) => piece.setPieceClass))]
+      legend: () => [legendEntry("tile"), ...[...new Set(state.map?.layout.setPieces.map((piece) => piece.setPieceClass))]
         .map((name): [string, string] => [`set piece, ${name}`, pieceColour(name)])],
       paint: (g, _, px) => {
         if (!state.map) return;
@@ -322,12 +323,13 @@ export function createLayers(state: LayerContext): Layer[] {
     {
       id: "declared", pass: "areas", label: "Declared classes", stage: "declaredGrid", on: false, opacity: 1,
       cells: (v) => (cell) => v.declaredGrid.cells[cell] || null,
-      colour: (name) => (name === "any" ? [70, 78, 84] : colour(name)),
+      colour: classColour,
       inspect: (v, { cell }) => [`Declared: ${v.declaredGrid.cells[cell] || "outside the mask"}`],
     },
     {
       id: "resolved", pass: "areas", label: "Resolved classes", stage: "resolved", on: false, opacity: 1,
       cells: (v) => (cell) => v.resolved.cells[cell] || null,
+      colour: classColour,
       inspect: (v, { cell }) => (v.resolved.cells[cell] ? [`Resolved: ${v.resolved.cells[cell]}`] : []),
     },
     {
@@ -395,7 +397,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "reducedFill", pass: "areas", label: "Reduced fill: guaranteed clear cells", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["owned cell excluded from geometry fill", "#347b90"]],
+      legend: () => [legendEntry("geometry-clear")],
       cells: (v) => {
         const { width } = v.resolved, excluded = new Set<number>();
         for (const brief of v.briefs) {
@@ -404,7 +406,7 @@ export function createLayers(state: LayerContext): Layer[] {
         }
         return (cell) => excluded.has(cell) ? "guaranteed clear" : null;
       },
-      colour: () => [52, 123, 144, 140],
+      colour: () => [...rgb(FEATURES["geometry-clear"].color), 140],
       inspect: (_, { region, x, y }) => {
         const brief = region && state.briefOf.get(region.id)?.brief;
         if (!brief) return [];
@@ -482,11 +484,10 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "notablePoints", pass: "marks", label: "Selected region notable points", stage: "briefs", on: false, opacity: 1,
-      legend: () => [["convex corner", "#59d7ff"], ["reflex corner", "#ff8b66"], ["neck", "#f8de62"], ["hole centre", "#db91ff"]],
+      legend: () => [legendEntry("convex-corner"), legendEntry("reflex-corner"), legendEntry("neck"), legendEntry("hole-centre")],
       paint: (g, v, px) => {
-        const colours = { "convex-corner": "#59d7ff", "reflex-corner": "#ff8b66", neck: "#f8de62", "hole-centre": "#db91ff" };
         for (const { point, kind } of state.notablePoints) {
-          g.fillStyle = colours[kind];
+          g.fillStyle = FEATURES[kind].color;
           dot(g, point.x / v.built.cellSize, point.y / v.built.cellSize, 5 * px);
         }
         state.drawnTraces.notablePoints = { points: state.notablePoints.map(({ point, kind }) => ({ kind, x: point.x / v.built.cellSize, y: point.y / v.built.cellSize })) };
@@ -494,7 +495,7 @@ export function createLayers(state: LayerContext): Layer[] {
     },
     {
       id: "lots", pass: "marks", label: "Drill-down: block lots", stage: "results", on: true, opacity: 1,
-      legend: () => [["lot, a block's child region", LOT_LINE]],
+      legend: () => [legendEntry("lot")],
       paint: (g, _, px) => {
         if (!state.drill || !drillShown()) return;
         g.strokeStyle = LOT_LINE;
@@ -659,7 +660,7 @@ export function createLayers(state: LayerContext): Layer[] {
         for (const region of v.built.regions)
           for (const site of region.coreElements) {
             dot(g, site.x / cellSize, site.y / cellSize, Math.max(0.6, 5 * px));
-            g.fillStyle = SITE_COLOURS[site.kind] ?? "#fff";
+            g.fillStyle = SITE_COLOURS[site.kind] ?? FEATURES.core.color;
             g.fill();
             g.strokeStyle = INK;
             g.lineWidth = px;
@@ -703,7 +704,7 @@ export function createLayers(state: LayerContext): Layer[] {
         }
         for (const end of [measure.from, measure.to]) {
           dot(g, end.x, end.y, 7 * unit);
-          g.strokeStyle = "#ffffff";
+          g.strokeStyle = chrome("text");
           g.lineWidth = 2 * unit;
           g.stroke();
         }
@@ -717,7 +718,7 @@ export function createLayers(state: LayerContext): Layer[] {
         const named = defectRegions();
         return (cell) => (state.regionAt[cell]! >= 0 && named.has(state.views!.regions.regions[state.regionAt[cell]!]!.id) ? "defect" : null);
       },
-      colour: () => [235, 70, 60, 120],
+      colour: () => [...rgb(FEATURES.failure.color), 120],
       inspect: (_, { region }) => region ? [
         ...(state.check?.defects ?? []).filter((defect) => defect.regions?.includes(region.id)).map((defect) => `Defect, ${defect.kind}: ${defect.message}`),
         ...(state.diagnosis?.brokenPromises ?? []).filter((broken) => broken.region === region.id).map((broken) => `Broken promise: ${broken.errors.join("; ")}`),

@@ -107,6 +107,8 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   // An older link's lane-ends toggle and checkpoint preview were adopted or retired by #1656, so they are dropped.
   const older = mapLabState({ ...state, experiments: { ...state.experiments, checkpointEnds: true }, preview: 'crossing' });
   assert.deepEqual(older, state);
+  const extended = { ...state, experiments: { ...state.experiments, futureToggle: { enabled: true } } };
+  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(extended)), extended);
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
   assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
   assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);

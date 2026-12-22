@@ -1,3 +1,4 @@
+import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Standalone acceptance for the decomposition-to-physical-geometry demonstration.
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -15,6 +16,7 @@ try {
   collectBrowserErrors(page, errors, { consoleErrors: text => !text.includes('404') });
   await page.goto(`${base}/dev/micro/generation`);
   await page.waitForFunction(() => window.generationDemoDebug?.().result, null, { timeout: 15000 });
+  await assertLabStateRoundTrip(page, browser, base, '/dev/micro/generation');
   await assert.doesNotReject(() => page.getByText('ownership boundary', { exact: false }).waitFor());
   // With no link, the example controls make a block brief and show what `buildRegion` built for it.
   const initial = await page.evaluate(() => window.generationDemoDebug());
@@ -84,7 +86,7 @@ try {
   await page.keyboard.up('KeyD');
   // A modal has the keyboard (#1778): reading the notices in Walk mode leaves the walker where it is.
   await page.locator('.global-tool-nav a[data-notices]').click();
-  await page.locator('.ui-notices-text').focus();
+  await page.locator('pre.ui-notices-text').focus();
   const reading = await page.evaluate(() => window.generationDemoDebug().walker);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.up('ArrowRight');
   assert.deepEqual(await page.evaluate(() => window.generationDemoDebug().walker), reading, 'keys in the notices modal do not move the walker');

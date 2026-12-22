@@ -439,9 +439,9 @@ export function createBoundaryEditor({ getBrief, updateBrief, draw, project, set
       if (selectedRun && selected.field === 'portals') portalMarks(selectedRun, failed(selected.field, selectedRun) ? FAILED_PORTAL : chrome('text'));
       if (drag?.cells && !drag.relinquish) {
         const owned = new Set(brief.cells.map(key));
-        ctx.fillStyle = '#65df9c77';
+        ctx.fillStyle = `color-mix(in srgb, ${chrome('success')} 47%, transparent)`;
         for (const c of drag.cells.values()) if (!owned.has(key(c))) ctx.fillRect(...cellBox(c));
-        ctx.fillStyle = '#ef847999';
+        ctx.fillStyle = `color-mix(in srgb, ${chrome('danger')} 60%, transparent)`;
         for (const c of brief.cells) if (!drag.cells.has(key(c))) ctx.fillRect(...cellBox(c));
       } else if (drag?.start && (!selected || drag.moved)) line(runBetween(brief, drag.start, drag.world, drag.field === 'internalGuaranteed'), chrome('text'), 5);
       else if ((tool === 'footprint' || tool === 'relinquish') && hover) {

@@ -96,7 +96,7 @@ recorded in [22.1](22.1-shared-simulation.md).
 | 22.5 | Lobbies, matchmaking and rooms: the design for #237, what each part owns and the stages | [22.5](22.5-lobbies-and-matchmaking.md) |
 | 22.6 | Hierarchical navigation (#353): a free-space mesh and the knowledge tiles bots plan over (standard since #920), plus gladiator portal-graph legs (`content-7`, #682); private map knowledge and optimistic bot planning; load the relevant 22.6.x part | [22.6](22.6-hierarchical-navigation.md) |
 | 22.7 | Content/presentation metadata, client configuration, compatibility defaults and shared-rule ownership (#385; implemented in #386) | [22.7](22.7-content-and-presentation.md) |
-| 22.8 | Development tools: one core with lab, CLI and MCP faces, state documents and links, the in-page handle, pictures; appearance tools (#772, design) | [22.8](22.8-development-tools.md) |
+| 22.8 | Development tools: one core with lab, CLI and MCP faces, state documents and links, the in-page handle, pictures; appearance tools (#772) | [22.8](22.8-development-tools.md) |
 
 ## Earlier heading links
 
