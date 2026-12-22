@@ -84,6 +84,13 @@ export const FactId = Object.freeze({
 export type FactId = typeof FactId[keyof typeof FactId];
 export const { id: factId, name: factName } = vocabulary(FactId, 'fact');
 
+/** What an entity, or the body of one, is in the core's records. Presented bodies and their owners keep their names (`BODY_KINDS`). */
+export const EntityId = Object.freeze({
+  actor: 0, item: 1, projectile: 2, hook: 3, gate: 4, trap: 5, station: 6, prop: 7, geometry: 8, match: 9, container: 10, blood: 11,
+} as const);
+export type EntityId = typeof EntityId[keyof typeof EntityId];
+export const { id: entityId, name: entityName } = vocabulary(EntityId, 'entity');
+
 // Generic bounds reject extra entries; Exclude rejects missing members when a union grows.
 type Missing<T, Entries extends readonly T[]> = Exclude<T, Entries[number]>;
 type Complete<T extends never> = T;

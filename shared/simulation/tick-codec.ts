@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
-import { CarriedId, EffectId, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import { CarriedId, EffectId, EntityId, entityName, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -108,10 +108,9 @@ export interface GroundItem {
 }
 export interface GroundEntry { id: number; item: GroundItem }
 
-export type EntityKind = 'actor' | 'item' | 'projectile' | 'hook' | 'gate' | 'trap' | 'station' | 'prop' | 'geometry' | 'match' | 'container' | 'blood';
 /** An entity: `id` is the actor word for an actor and 0 for the match. */
-export interface Entity { kind: EntityKind; id: number }
-export type BodyKind = 'actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'container';
+export interface Entity { kind: EntityId; id: number }
+export type BodyKind = typeof EntityId['actor' | 'item' | 'prop' | 'gate' | 'geometry' | 'container'];
 export interface BodyRef extends Entity { kind: BodyKind }
 
 /** `bleed` is the bleed part a hit adds, present only when positive (#1558). */
@@ -517,8 +516,9 @@ const SOURCES: readonly CommandSource[] = ['player', 'bot'];
 const CONTACTS: readonly ('started' | 'stopped')[] = ['started', 'stopped'];
 const STATUSES: readonly Status[] = ['boost', 'cloak', 'reveal', 'stun'];
 const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated', 'snapped'];
-const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
-const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
+const ENTITIES = [EntityId.actor, EntityId.item, EntityId.projectile, EntityId.hook, EntityId.gate, EntityId.trap, EntityId.station, EntityId.prop,
+  EntityId.geometry, EntityId.match, EntityId.container, EntityId.blood] as const;
+const BODY_KINDS: readonly BodyKind[] = [EntityId.actor, EntityId.item, EntityId.prop, EntityId.gate, EntityId.geometry, EntityId.container];
 const TARGETS = [TargetId.extraction, TargetId.station, TargetId.gate, TargetId.item, TargetId.unresolved, TargetId.container] as const;
 const OBSERVATIONS = [ObservationId.viewLag, ObservationId.inputLead, ObservationId.join, ObservationId.leave, ObservationId.teleport,
   ObservationId.arrive, ObservationId.depart] as const;
@@ -878,7 +878,7 @@ function putBodies(w: Writer, bodies: readonly BodyRow[]): void {
     w.body(id); w.u32(b.kind); w.flag(b.mapGeometry); w.u32(b.shape); w.raw(b.a, b.b, ...b.pose, ...b.material);
     for (const damping of b.damping) w.option(1, damping, value => w.raw(value));
     w.u32(b.groups); w.flag(b.loot); w.raw(b.speedLimit, b.tipRadius);
-    if (b.vertices.length % 2) bad(`body ${id.kind} ${id.id} has an odd vertex word count`);
+    if (b.vertices.length % 2) bad(`body ${entityName(id.kind)} ${id.id} has an odd vertex word count`);
     w.u32(b.vertices.length / 2);
     if (w.length - start !== BODY_HEADER) bad('a body header overran its layout');
     w.raw(...b.vertices);
@@ -888,7 +888,7 @@ function putBodies(w: Writer, bodies: readonly BodyRow[]): void {
 /** Prediction uses the same body specs, with island-local IDs in insertion order. */
 export function encodePredictionBodies(bodies: readonly SetupBody[]): Float64Array {
   const w = new Writer();
-  putBodies(w, bodies.map((body, id) => ({ id: { kind: 'geometry', id }, body })));
+  putBodies(w, bodies.map((body, id) => ({ id: { kind: EntityId.geometry, id }, body })));
   return Float64Array.from(w.words);
 }
 
@@ -1058,7 +1058,7 @@ export class Reader {
   }
   entity(): Entity {
     const kind = this.pick(ENTITIES), id = this.u64();
-    if (kind === 'actor' && !actorOfWord(id)) this.fail('not an actor');
+    if (kind === EntityId.actor && !actorOfWord(id)) this.fail('not an actor');
     return { kind, id };
   }
   body(): BodyRef {
@@ -1536,11 +1536,13 @@ function upsert<T>(rows: readonly T[], changed: readonly T[], idOf: (row: T) => 
   for (const row of changed) byId.set(idOf(row), row);
   return [...byId.values()].sort((a, b) => idOf(a) - idOf(b));
 }
-const BODY_RANK: Record<BodyKind, number> = { actor: 0, item: 1, prop: 2, gate: 3, geometry: 4, container: 5 };
+const BODY_RANK: Record<BodyKind, number> = {
+  [EntityId.actor]: 0, [EntityId.item]: 1, [EntityId.prop]: 2, [EntityId.gate]: 3, [EntityId.geometry]: 4, [EntityId.container]: 5,
+};
 /** Bodies in `BodyId` order: actor, item, prop, gate, geometry, container, then ID. */
 export const bodyOrder = (a: BodyRef, b: BodyRef): number => BODY_RANK[a.kind] - BODY_RANK[b.kind] || a.id - b.id;
-/** A body's key in a map: `kind:id`. */
-export const bodyKey = (body: BodyRef): string => `${body.kind}:${body.id}`;
+/** A body's key in a map: `kind:id`, the kind by name, as the frame store's own lookups spell it. */
+export const bodyKey = (body: BodyRef): string => `${entityName(body.kind)}:${body.id}`;
 
 /**
  * `Snapshot::apply`: the previous tick's snapshot becomes this tick's. Changed records replace whole, removals follow, a
@@ -1555,12 +1557,12 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
   let blood = upsert(expireBlood(s.blood ?? [], tick), changes.blood ?? [], e => e.id);
   let barrels = upsert(s.barrels ?? [], changes.barrels ?? [], e => e.id);
   for (const gone of changes.removed) {
-    if (gone.kind === 'item') items = items.filter(e => e.id !== gone.id);
-    else if (gone.kind === 'projectile') projectiles = projectiles.filter(e => e.id !== gone.id);
-    else if (gone.kind === 'hook') hooks = hooks.filter(e => e.id !== gone.id);
-    else if (gone.kind === 'blood') blood = blood.filter(e => e.id !== gone.id);
-    else if (gone.kind === 'prop') barrels = barrels.filter(e => e.id !== gone.id);
-    else throw new RangeError(`tick-codec: ${gone.kind} is never removed`);
+    if (gone.kind === EntityId.item) items = items.filter(e => e.id !== gone.id);
+    else if (gone.kind === EntityId.projectile) projectiles = projectiles.filter(e => e.id !== gone.id);
+    else if (gone.kind === EntityId.hook) hooks = hooks.filter(e => e.id !== gone.id);
+    else if (gone.kind === EntityId.blood) blood = blood.filter(e => e.id !== gone.id);
+    else if (gone.kind === EntityId.prop) barrels = barrels.filter(e => e.id !== gone.id);
+    else throw new RangeError(`tick-codec: ${entityName(gone.kind)} is never removed`);
   }
   const containers = upsert(s.containers ?? [], changes.containers ?? [], e => e.id);
   const thrown = Math.max(s.bloodThrown ?? 0, (changes.blood?.at(-1)?.id ?? -1) + 1);

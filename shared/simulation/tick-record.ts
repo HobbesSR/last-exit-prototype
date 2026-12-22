@@ -1,4 +1,4 @@
-import { CarriedId, kitId, kitName, ObservationId, observationId, observationName, TargetId, targetId } from '../enum-tables.ts';
+import { CarriedId, EntityId, entityName, kitId, kitName, ObservationId, observationId, observationName, TargetId, targetId } from '../enum-tables.ts';
 import { emptyInput } from './tick-codec.ts';
 import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, Target } from './tick-codec.ts';
 import type { MatchIds } from './tick-match.ts';
@@ -42,8 +42,8 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
     if (id === undefined) throw new RangeError(`tick-record: no player for actor ${actor}`);
     return id;
   };
-  const body = (b: BodyRef): RecordedBody => b.kind === 'actor' ? `actor:${player(b.id)}`
-    : b.kind === 'prop' ? `prop:${ids.propLabels[b.id] ?? b.id}` : `${b.kind}:${b.id}`;
+  const body = (b: BodyRef): RecordedBody => b.kind === EntityId.actor ? `actor:${player(b.id)}`
+    : b.kind === EntityId.prop ? `prop:${ids.propLabels[b.id] ?? b.id}` : `${entityName(b.kind)}:${b.id}`;
   const station = (index: number): string => {
     const s = ids.stations[index];
     if (!s) throw new RangeError(`tick-record: no station ${index}`);
@@ -110,9 +110,9 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
   };
   const body = (label: RecordedBody): BodyRef => {
     const split = label.indexOf(':'), kind = label.slice(0, split), rest = label.slice(split + 1);
-    if (kind === 'actor') return { kind, id: actor(rest as PlayerId) };
-    if (kind === 'prop') return { kind, id: ids.propNumber.get(rest) ?? number(rest, 'prop') };
-    if (kind === 'item' || kind === 'gate' || kind === 'geometry' || kind === 'container') return { kind, id: number(rest, kind) };
+    if (kind === 'actor') return { kind: EntityId.actor, id: actor(rest as PlayerId) };
+    if (kind === 'prop') return { kind: EntityId.prop, id: ids.propNumber.get(rest) ?? number(rest, 'prop') };
+    if (kind === 'item' || kind === 'gate' || kind === 'geometry' || kind === 'container') return { kind: EntityId[kind], id: number(rest, kind) };
     throw new RangeError(`tick-record: invalid body ${label}`);
   };
   const station = (id: string): number => {

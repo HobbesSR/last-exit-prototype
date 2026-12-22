@@ -1,6 +1,6 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
-import { FactId, ObservationId, PresenceId } from '../enum-tables.ts';
+import { EntityId, FactId, ObservationId, PresenceId } from '../enum-tables.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { publishBodies } from './frame-bodies.ts';
@@ -217,7 +217,7 @@ export class TickFrames {
     const ctx = this.ctx, c = t.changes, tick = t.tick, ground = this.#ground as Game, at = poseMap(c.poses);
     this.#tick = tick;
     for (const { fact } of c.events) {
-      if (fact.kind === FactId.placed && fact.placed.kind === 'item') {
+      if (fact.kind === FactId.placed && fact.placed.kind === EntityId.item) {
         const spawned = c.items.find(e => e.id === fact.placed.id)?.item.loot;
         const catalogueTierZero = spawned && this.match.setup.tuning.catalogue.some(def => def.tier === 0 && (
           (spawned.kind === 'bandage' && def.kind === 'cure')
@@ -247,15 +247,15 @@ export class TickFrames {
     if (c.exits.length) { this.#slots = totalSlots(c.exits, this.#slots); this.#exitSlots = Object.freeze(c.exits.map(exit => exit.slots)); }
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
     for (const gone of c.removed) {
-      if (gone.kind === 'item') { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
-      else if (gone.kind === 'projectile') this.#projectiles.delete(gone.id);
-      else if (gone.kind === 'hook') this.hooks.delete(gone.id);
-      else if (gone.kind === 'prop') this.#barrelFuses.delete(gone.id);
+      if (gone.kind === EntityId.item) { const item = groundItem(ground, gone.id as ItemId); if (item) removeItem(ground, item); }
+      else if (gone.kind === EntityId.projectile) this.#projectiles.delete(gone.id);
+      else if (gone.kind === EntityId.hook) this.hooks.delete(gone.id);
+      else if (gone.kind === EntityId.prop) this.#barrelFuses.delete(gone.id);
     }
     // A body that moved with its record unchanged keeps the record and takes the pose. A pose that changed only its
     // rotation, motion or sleep leaves the published record alone.
     const changed = new Map(c.items.map(e => [e.id, e.item] as const));
-    for (const pose of c.poses) if (pose.body.kind === 'item' && !changed.has(pose.body.id)) {
+    for (const pose of c.poses) if (pose.body.kind === EntityId.item && !changed.has(pose.body.id)) {
       const old = groundItem(ground, pose.body.id as ItemId);
       if (old && (old.x !== pose.at[0] || old.y !== pose.at[1])) replaceItem(ground, old, { ...old, x: pose.at[0], y: pose.at[1] });
     }
@@ -271,7 +271,7 @@ export class TickFrames {
     for (const e of c.hooks) this.hooks.set(e.id, e.hook);
     // The core's own removal rule (`blood::expire`), then the tick's written drops (thrown, or landed and settled) by ID,
     // then any lost at touchdown.
-    const lost = new Set(c.removed.filter(gone => gone.kind === 'blood').map(gone => gone.id));
+    const lost = new Set(c.removed.filter(gone => gone.kind === EntityId.blood).map(gone => gone.id));
     const kept = this.#blood.filter(b => bloodRemains(b.until, tick) && !lost.has(b.id));
     if (kept.length !== this.#blood.length || c.blood?.length) {
       const byId = new Map(kept.map(b => [b.id, b] as const));
@@ -289,7 +289,7 @@ export class TickFrames {
     for (const pose of c.poses) {
       const key = bodyKey(pose.body);
       this.poses.set(key, pose); this.#dirty.add(key);
-      if (pose.body.kind === 'actor') this.#at.set(pose.body.id, pose.at);
+      if (pose.body.kind === EntityId.actor) this.#at.set(pose.body.id, pose.at);
     }
     this.#stage.tick = tick;
     if (present(this.#stage, c.events.map(e => e.fact), presented.effects, this.#cast, this.#expiry)) this.#phase = 'finished';
@@ -531,13 +531,13 @@ export class TickFrames {
   /** A body's kind, shape and owner, or null for one the frame does not draw. */
   #describe(body: BodyRef, roster: ReadonlyMap<number, PlayerIdx>): Described | null {
     switch (body.kind) {
-      case 'actor': {
+      case EntityId.actor: {
         const playerIdx = roster.get(body.id);
         if (playerIdx === undefined) return null;
         return { kind: 'actor', shape: this.#shapes.actor[this.s.players[playerIdx]!.role], owner: { kind: 'actor', playerIdx } };
       }
-      case 'item': return { kind: 'prop', shape: this.#shapes.loot, owner: { kind: 'item', itemId: body.id as ItemId } };
-      case 'prop': {
+      case EntityId.item: return { kind: 'prop', shape: this.#shapes.loot, owner: { kind: 'item', itemId: body.id as ItemId } };
+      case EntityId.prop: {
         const shape = this.#shapes.props[body.id];
         if (!shape) throw new RangeError(`tick-frame: prop ${body.id} is not authored`);
         const profile = this.#propProfiles[body.id];
@@ -545,7 +545,7 @@ export class TickFrames {
         return { kind: 'prop', shape, owner: { kind: 'prop', propId: body.id + 1 as PropId,
           ...(profile === 'explosive-barrel' ? { profile, ...(fuse !== null ? { fuse } : {}) } : {}) } };
       }
-      case 'container': {
+      case EntityId.container: {
         const shape = this.#shapes.containers[body.id], kind = this.s.map.containers?.[body.id]?.kind;
         if (!shape || !kind || kind === 'trunk') throw new RangeError(`tick-frame: container ${body.id} is not on the map`);
         return { kind: 'prop', shape, owner: { kind: 'container', containerId: body.id, variant: kind, opened: this.#opened[body.id] ?? false } };

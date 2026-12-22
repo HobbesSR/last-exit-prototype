@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CarriedId, FactId, factName, kitId, ObservationId, RejectionId, TargetId } from '../shared/enum-tables.ts';
+import { EntityId, CarriedId, FactId, factName, kitId, ObservationId, RejectionId, TargetId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
 import { inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
-import { emptyInput } from '../shared/simulation/tick-codec.ts';
+import { bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
 import { sanitizeInput } from '../shared/simulation/input.ts';
 import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
@@ -83,10 +83,10 @@ test('a bot match on the new path holds the frame store records and knowledge eq
       const frame = frames.frame(), bodies = checkFrame(frame, snap, t.tick, words);
       checkRecords(frames, snap, t.tick);
       // A body keeps its ID and generation until it is placed or warped; a placed body is marked on that tick only.
-      const marked = new Map(t.discontinuities.map(d => [`${d.body.kind}:${d.body.id}`, d.kind]));
+      const marked = new Map(t.discontinuities.map(d => [bodyKey(d.body), d.kind]));
       // A body the tick names neither by pose nor by marker, and not placed the tick before, keeps its frozen record
       // (#1374): a frame costs the changed bodies, not the map's.
-      const named = new Set([...t.changes.poses.map(p => `${p.body.kind}:${p.body.id}`), ...marked.keys(), ...wasPlaced]);
+      const named = new Set([...t.changes.poses.map(p => bodyKey(p.body)), ...marked.keys(), ...wasPlaced]);
       for (const [key, body] of bodies) {
         const was = previous.get(key), marker = marked.get(key);
         assert.ok(Object.isFrozen(body) && Object.isFrozen(body.owner), `tick ${t.tick}: ${key} is frozen`);
@@ -151,7 +151,7 @@ test('a hook is a flight on the frame, then a tether from caster to target, and 
 });
 
 test('a body gets a new ID each time it enters the world and a generation renewed only by a warp', () => {
-  const lives = new BodyLives(), actor = { kind: 'actor', id: 7 }, item = { kind: 'item', id: 3 };
+  const lives = new BodyLives(), actor = { kind: EntityId.actor, id: 7 }, item = { kind: EntityId.item, id: 3 };
   const life = key => ({ ...lives.get(key) });
   lives.start(['actor:7']);
   assert.deepEqual(life('actor:7'), { id: 1, generation: 1 });
@@ -275,7 +275,7 @@ test('the boundary takes acknowledgment, margins and observations from the match
     // A dev teleport warps the body before T's solve; one onto another player is refused, as the old dev rule refused it.
     boundary.teleport(c.id, [250, 500]);
     let t = step(), at = now(s, c);
-    assert.ok(t.discontinuities.some(d => d.kind === 'warped' && d.body.kind === 'actor'));
+    assert.ok(t.discontinuities.some(d => d.kind === 'warped' && d.body.kind === EntityId.actor));
     assert.ok(Math.abs(at.x - 250) < 20 && Math.abs(at.y - 500) < 20, `${at.x},${at.y}`);
     const before = [at.x, at.y], onto = now(s, other);
     boundary.teleport(c.id, [onto.x, onto.y]);
@@ -419,8 +419,8 @@ test('a frame records its inbound queue as the recording names it, less the comm
       { type: 'command', command: { actor: word(g.id), source: 'bot', tick: 4, seq: 0, input: emptyInput() } },
       { type: 'observation', observation: { kind: ObservationId.viewLag, actor: word(c.id), ticks: 3 } },
       { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
-      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: 'actor', id: word(g.id) }, to: [10, 20] } },
-      { type: 'carried', carried: { kind: CarriedId.impulse, body: { kind: 'prop', id: 0 }, impulse: [1, 2] } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: word(g.id) }, to: [10, 20] } },
+      { type: 'carried', carried: { kind: CarriedId.impulse, body: { kind: EntityId.prop, id: 0 }, impulse: [1, 2] } },
       { type: 'carried', carried: { kind: CarriedId.gateObserved, actor: word(c.id), gate: 1, open: true, locked: false } },
     ]);
     assert.deepEqual(recorded, [
@@ -446,7 +446,7 @@ test('recorded command and observation rows convert back to the rows the core qu
       { type: 'observation', observation: { kind: ObservationId.join, actor: word(g.id), kit: kitId(g.kit), botLabel } },
       { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
       { type: 'observation', observation: { kind: ObservationId.leave, actor: word(c.id) } },
-      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: 'prop', id: 0 }, to: [10, 20] } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.prop, id: 0 }, to: [10, 20] } },
     ];
     const recorded = JSON.parse(JSON.stringify(recordedInbound(ids, rows)));
     assert.deepEqual(inboundOfRecorded(ids, recorded, new Map([[g.id, botLabel]])), rows);

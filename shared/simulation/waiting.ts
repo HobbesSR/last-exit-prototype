@@ -1,4 +1,4 @@
-import { ObservationId, PresenceId } from '../enum-tables.ts';
+import { EntityId, ObservationId, PresenceId } from '../enum-tables.ts';
 import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { createGame } from './game.ts';
@@ -155,9 +155,9 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
 /** Take one completed tick: who is active, where each body stands, its lifetime, and each person's place and aim. */
 function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
   for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) core.active.add(e.word); else core.active.delete(e.word);
-  for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === 'actor') core.poses.delete(marker.body.id);
+  for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === EntityId.actor) core.poses.delete(marker.body.id);
   core.lives.take(t.discontinuities);
-  for (const pose of t.changes.poses) if (pose.body.kind === 'actor') core.poses.set(pose.body.id, pose);
+  for (const pose of t.changes.poses) if (pose.body.kind === EntityId.actor) core.poses.set(pose.body.id, pose);
   const aims = new Map(t.changes.actors.map(e => [e.word, e.actor.aim] as const));
   for (const p of w.players) {
     const word = w.seats.get(p.id);

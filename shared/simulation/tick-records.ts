@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { effectName, EquipmentId, FactId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, EntityId, EquipmentId, FactId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -156,7 +156,7 @@ export function writeTrap(ctx: Context, trap: Trap, t: CoreTrap, tick: Tick): vo
 }
 
 export function projectileOf(ctx: Context, id: number, p: CoreProjectile, tick: Tick): Projectile {
-  const source = p.source, trap = source.kind === 'trap';
+  const source = p.source, trap = source.kind === EntityId.trap;
   const owner = trap ? ctx.ids.trapIds[source.id]! : ctx.ids.playerOfActor.get(source.id)!;
   return { id, owner, ...(trap ? { trap: true } : {}), ...(p.tool ? { tool: p.tool } : {}), x: p.position[0], y: p.position[1], dx: p.velocity[0], dy: p.velocity[1],
     life: remaining(p.expiresAt, tick), damage: p.damage };

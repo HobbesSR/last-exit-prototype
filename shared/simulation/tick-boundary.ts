@@ -1,4 +1,4 @@
-import { kitId, ObservationId, PresenceId, TargetId } from '../enum-tables.ts';
+import { EntityId, kitId, ObservationId, PresenceId, TargetId } from '../enum-tables.ts';
 import { finite } from '../numbers.ts';
 import { inputLeadFrom, queueInput, queueSanitizedInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -152,7 +152,7 @@ export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', ki
 export function teleported(ids: MatchIds, p: Player, to: Point, active: boolean): Inbound | null {
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined || !active || !finite(to[0]) || !finite(to[1])) return null;
-  return { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: 'actor', id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
+  return { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
 }
 
 /**

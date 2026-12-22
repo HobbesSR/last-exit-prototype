@@ -13,6 +13,8 @@ const { createGame, disposePhysics, joinGame } = await load('shared/simulation.t
 const { startGame } = await load('shared/simulation/tick.ts');
 const { contentById } = await load('shared/simulation/content.ts');
 const { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } = await load('map/live.ts');
+// A checkout from before the numeric kinds (#2137) names them.
+const ACTOR = (await load('shared/enum-tables.ts')).EntityId?.actor ?? 'actor';
 const { arena } = await load('tests/helpers/arena.js');
 
 /** Twelve contestants (so `c10` sorts before `c2`) and two gladiators. */
@@ -54,7 +56,7 @@ async function poses(map, seat = () => {}) {
     // By roster place, so both sides name the same actor whatever its label.
     return s.players.map((p, slot) => {
       const word = ids.actorAtSlot[slot];
-      const pose = snapshot.poses.find(e => e.body.kind === 'actor' && e.body.id === word);
+      const pose = snapshot.poses.find(e => e.body.kind === ACTOR && e.body.id === word);
       return [slot, pose ? pose.at : null];
     });
   } finally { disposePhysics(s); }

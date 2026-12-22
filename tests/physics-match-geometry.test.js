@@ -1,3 +1,4 @@
+import { EntityId } from '../shared/enum-tables.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
@@ -35,7 +36,7 @@ async function start(map, contestants, extra) {
   setup.hazardWall = null; setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
   const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match, props.map(p => p.shape)) };
-  const pose = id => match.snapshot().poses.find(e => e.body.kind === 'prop' && e.body.id === ids.propNumber.get(id));
+  const pose = id => match.snapshot().poses.find(e => e.body.kind === EntityId.prop && e.body.id === ids.propNumber.get(id));
   const step = (walk = {}) => {
     for (const p of s.players) if (walk[p.id]) session.boundary.input(p.id, { seq: s.tick + 1, ...walk[p.id] });
     stepTick(session);

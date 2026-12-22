@@ -1,5 +1,5 @@
 import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
-import { EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
+import { EntityId, EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
@@ -290,7 +290,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     };
     // Every actor's spec: the core gives only active ones a body now, placed where the game put it or nearest it
     // (`place_opening`), and admits the rest from it on a respawn or arrival.
-    bodies.push({ id: { kind: 'actor', id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
+    bodies.push({ id: { kind: EntityId.actor, id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
     return { kind: p.role, seat: word % 2 ** 32, word, actor };
   }).sort((a, b) => a.word - b.word);
 
@@ -326,15 +326,15 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   // --- Props, gates, geometry --------------------------------------------
   props.forEach(({ spec }, i) => bodies.push({
-    id: { kind: 'prop', id: i },
+    id: { kind: EntityId.prop, id: i },
     body: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
   }));
   mapContainers.forEach((container, i) => {
-    if (container.kind !== 'trunk') bodies.push({ id: { kind: 'container', id: i }, body: setupBody(containerBody(container)) });
+    if (container.kind !== 'trunk') bodies.push({ id: { kind: EntityId.container, id: i }, body: setupBody(containerBody(container)) });
   });
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
-  s.gates.forEach((gate, i) => bodies.push({ id: { kind: 'gate', id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
-  geometry.forEach((g, i) => bodies.push({ id: { kind: 'geometry', id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
+  s.gates.forEach((gate, i) => bodies.push({ id: { kind: EntityId.gate, id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
+  geometry.forEach((g, i) => bodies.push({ id: { kind: EntityId.geometry, id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
 
   // --- Records -----------------------------------------------------------
   const gates: GateEntry[] = s.gates.map((g, id) => {

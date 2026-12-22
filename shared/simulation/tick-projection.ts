@@ -1,5 +1,5 @@
 import { start, stop } from '../profiler.ts';
-import { effectId } from '../enum-tables.ts';
+import { effectId, EntityId } from '../enum-tables.ts';
 import { bodyKey } from './tick-codec.ts';
 import { POTENTIAL, assembleView, readFrame, viewerOf, type ReadFrame, type ViewDecision } from './visibility.ts';
 import { wireIds, type WireIds } from './wire-ids.ts';
@@ -68,7 +68,7 @@ export class TickProjection {
     // From here on the core's memory is the knowledge; the game's setup copies would only go stale.
     for (const p of s.players) { delete p.discovery; delete p.heard; }
     // An actor without a body at the start stands where the game put it, as the frame store takes it.
-    const posed = new Set(match.snapshot().poses.flatMap(p => p.body.kind === 'actor' ? [p.body.id] : []));
+    const posed = new Set(match.snapshot().poses.flatMap(p => p.body.kind === EntityId.actor ? [p.body.id] : []));
     s.players.forEach((p, slot) => { const word = match.ids.actorAtSlot[slot]!; if (!posed.has(word)) match.stand(word, p.x, p.y); });
     // Effects a scenario arranged, in the frame's order, drawn for their `life` from the start as the frames draw them, so
     // the core's effect indices are the frame's (review 1132).

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CarriedId, EffectId, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, carriedId, carriedName, effectId, effectName,
+import { EntityId, CarriedId, EffectId, EquipmentId, FactId, KitId, ObservationId, PresenceId, RejectionId, TargetId, carriedId, carriedName, effectId, effectName, entityId, entityName,
   equipmentId, equipmentName, factId, factName, kitId, kitName, observationId, observationName, presenceId, presenceName, rejectionId, rejectionName,
   targetId, targetName } from '../shared/enum-tables.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
@@ -260,7 +260,7 @@ function inboundWords(row) {
 test('inbound action tick words map to the named simulation IDs and saved row names in both directions', () => {
   const ids = { playerOfActor: new Map([[0, 'c']]), actorOfPlayer: new Map([['c', 0]]), stations: [{ id: 's' }], gateIds: ['d'], gateIndex: new Map([['d', 0]]),
     containerIds: ['b'], containerIndex: new Map([['b', 0]]), propLabels: [], propNumber: new Map() };
-  const at = [3, 4], here = { kind: 'actor', id: 0 };
+  const at = [3, 4], here = { kind: EntityId.actor, id: 0 };
   const observations = [['viewLag', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['inputLead', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['join', { actor: 0 }, { id: 'c' }],
     ['leave', { actor: 0 }, { id: 'c' }], ['teleport', { body: here, to: at }, { body: 'actor:c', x: 3, y: 4 }], ['arrive', { actor: 0, at, aim: 1 }], ['depart', { actor: 0 }]];
   for (const [code, [name, fields, saved]] of observations.entries()) {
@@ -324,4 +324,26 @@ test('fact and rejection tick words map to the named simulation IDs in both dire
     assert.equal(decodedFact(1, 0, code).reason.kind, RejectionId[name], name);
   }
   assert.throws(() => decodedFact(1, 0, rejections.length), /unknown tag/);
+});
+
+test('entity and body tick words map to the named simulation IDs in both directions', () => {
+  const entities = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
+  const bodies = new Set(['actor', 'item', 'prop', 'gate', 'geometry', 'container']), removed = 12, discontinuities = 15;
+  assert.deepEqual(Object.keys(EntityId).sort(), entities.toSorted());
+  const step = (at, ...row) => codec.decodeStep([0, 0, ...emptyChangesAndDiscovery.toSpliced(at, 1, 1, ...row), 0]).completed;
+  for (const [code, name] of entities.entries()) {
+    const kind = EntityId[name], w = new codec.Writer();
+    assert.deepEqual([entityId(name), entityName(kind)], [kind, name]);
+    w.entity({ kind, id: 0 });
+    assert.deepEqual(w.words, [code, 0]);
+    assert.deepEqual(step(removed, code, 0).changes.removed, [{ kind, id: 0 }]);
+    // A body is one of six kinds; the frame store looks it up by a named key.
+    if (bodies.has(name)) {
+      assert.deepEqual(step(discontinuities, 0, code, 0, 0).discontinuities, [{ kind: 'placed', body: { kind, id: 0 } }]);
+      assert.equal(codec.bodyKey({ kind, id: 3 }), `${name}:3`);
+    } else {
+      assert.throws(() => step(discontinuities, 0, code, 0, 0), /not a body/);
+      assert.throws(() => w.body({ kind, id: 0 }), /unknown body/);
+    }
+  }
 });
