@@ -30,7 +30,7 @@ export async function checkClientControllers(browser, base) {
       let selectionChanges = 0, fullscreenActions = 0, replayActions = 0;
       let inputPlayer = me;
       const input = createInputController({ getPlayer: () => inputPlayer, onSelectionChange: () => selectionChanges++, onToggleFullscreen: () => fullscreenActions++, onToggleReplay: () => replayActions++ });
-      const hud = createHUDController({ selectSlot: input.selectSlot, arrange: input.toggleArrange, skill: input.skill, interact: input.interact, drop: input.drop, moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => fullscreenActions++ });
+      const hud = createHUDController({ selectSlot: input.selectSlot, skill: input.skill, interact: input.interact, moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => fullscreenActions++ });
       // Lab fields and navigation share the HUD's delegated tooltip.
       const fixture = document.createElement('div');
       fixture.innerHTML = '<label data-tip="Help"><input aria-describedby="existing"></label><a data-tip="Home" href="/">Home</a>';
@@ -180,7 +180,7 @@ export async function checkClientControllers(browser, base) {
 
       render({});
       const slots = [...$('equipment-slots').children].map(b => b.ariaLabel);
-      const slot = index => $('equipment-slots').children[index];
+      const slot = index => $('equipment-slots').querySelector(`[data-slot="${index}"]`);
       // Synthetic events have no native active pointer; real capture is covered by browser.mjs.
       for (const button of $('equipment-slots').children) {
         button.setPointerCapture = () => {}; button.hasPointerCapture = () => false;
@@ -224,7 +224,7 @@ export async function checkClientControllers(browser, base) {
       const pinnedDrop = collect(false), afterPinnedDrop = collect(false);
       input.dropSlot(5); const blockedDragDrop = collect(true);
       document.elementFromPoint = elementFromPoint;
-      $('arrange-item').click(); $('equipment-slots').children[5].click(); $('drop-item').click(); $('interact').click(); $('fullscreen-toggle').click(); key('KeyF');
+      key('KeyM'); slot(5).click(); key('KeyG'); $('interact').click(); $('fullscreen-toggle').click(); key('KeyF');
       const clicked = collect(false);
       inputPlayer = { ...me, inventory: me.inventory.slice(0, 5) };
       render({ state: { ...state, players: [inputPlayer, state.players[1]] } });
@@ -249,7 +249,7 @@ export async function checkClientControllers(browser, base) {
       const afterReset = $('lobby-waiting').textContent;
       lobby.hide();
       const beforeDestroy = { selectionChanges, fullscreenActions, replayActions };
-      input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); $('drop-item').click();
+      input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); key('KeyG');
       const destroyed = collect(false);
       return { first, second, blurred, arranged, blocked, afterBlocked, reset, dialog, hidden, clicked, countingDown, afterReset, draggedMove, draggedDrop, cancelledDrag, tappedSlot, cancelledGestures, pinnedDrop, afterPinnedDrop, blockedDragDrop, destroyed,
         dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, dedicatedLayout, minimapDiscovery, replayTimers,

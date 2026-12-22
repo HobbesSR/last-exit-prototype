@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { arena } from './helpers/arena.js';
 import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
@@ -76,12 +77,17 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   assert.equal(await battery.locator('i').count(), 2);
   assert.equal(await battery.locator('i.filled').count(), 1);
-  assert.match(await page.locator('#event-feed').textContent(), /battery charge.*escape/);
+  const feed = page.locator('#event-feed');
+  assert.ok(await feed.isHidden(), 'recent events leave the arena clear');
   await state('active');
 
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await page.getByRole('button', { name: 'Arena menu', exact: true }).click();
+  assert.ok(await feed.isVisible());
+  assert.match(await feed.innerText(), /battery charge.*escape/);
+  await page.screenshot({ path: 'test-results/arena-menu.png' });
+  await clickArenaAction(page, 'Replays');
   await page.getByRole('button', { name: 'End match & save replay' }).click();
-  await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
+  await page.waitForFunction(() => !document.getElementById('watch-match').disabled);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
   assert.equal(replay.contentId, CONTENT_ID);
   const cracked = replay.frames.find(({ state }) => state.events?.some(event => event.kind === 'shield_cracked'));

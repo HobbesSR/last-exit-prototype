@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createArenaServer } from '../server/index.js';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { listen } from './helpers/listen.js';
 import { roomPolicyMap } from './helpers/room-harness.js';
@@ -44,7 +45,7 @@ try {
   await page.waitForFunction(version => window.arenaDebug().phase === 'live' && window.arenaDebug().version === version, PHYSICS_VERSION);
   assert.ok((await page.evaluate(() => window.arenaDebug())).actors.every(a => !a.geometry.visible),
     'physics match still hides geometry from ordinary players');
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed && window.arenaDebug().actors?.some(a => a.geometry.visible));
   const dev = await page.evaluate(() => { const d = window.arenaDebug(); return { dev: d.dev, marker: d.markerScale, geometry: d.actors[0].geometry }; });
   assert.equal(dev.dev, true);

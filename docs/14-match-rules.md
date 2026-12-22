@@ -303,7 +303,7 @@ Each cell occupies one ordinary equipment slot and never stacks; carrying severa
 
 ## Equipment and inventory
 
-Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. M or Move/merge selects the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit stacks combine up to three and other items swap. Medkits restore 40 HP. Each cell takes one ordinary slot and never stacks.
+Default content has four ordinary slots and an empty dedicated tool slot, inheriting `content-13`'s layout from #1462. Older six-slot sets (`content-6` through `content-12`) remain selectable. The number keys and slot buttons select equipment, and fire/use activates ordinary items. Items use icons with numeric ammo, stack or charge badges, tooltips and accessible names. Press M to select the current item for rearrangement. Choose an ordinary destination with a number key or slot button. Matching medkit stacks combine up to three and other items swap. Medkits restore 40 HP. Each cell takes one ordinary slot and never stacks.
 
 Tools, inventory controls, item instances, weapon quality, bleed and healing loot, loot tables, containers and reloading are in [14.1](14.1-equipment-and-loot.md). Landing anchors for the moved sections:
 

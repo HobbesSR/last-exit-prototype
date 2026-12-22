@@ -6,7 +6,7 @@ export const HUD_ICONS = Object.freeze({
   flag: 'M5 21V4l5-1 5 2 5-1v10l-5 1-5-2-5 1',
   maximize: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   minimize: 'M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6',
-  'maximize-2': 'M5 19 19 5m-7 0h7v7M5 12v7h7',
+  menu: 'M4 6h16M4 12h16M4 18h16',
   pause: 'M6 4h3v16H6zM15 4h3v16h-3z',
   'triangle-alert': 'M12 3 2 21h20ZM12 10v4m0 3v.2',
   'rotate-ccw': 'M3 4v7h7M3 11a9 9 0 1 1 2 7',

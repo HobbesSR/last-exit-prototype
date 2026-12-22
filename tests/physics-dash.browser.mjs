@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { arena } from './helpers/arena.js';
 import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
@@ -19,7 +20,8 @@ const makeMap = () => {
     spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],
     obstacles: [{ id: 'dash-wall', kind: 'ruin-wall', x: wallX, y: 200, w: 40, h: 200 }],
   });
-  map.containers = [{ id: 'dash-case', x: 540, y: 300, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
+  // Keep the pushable case behind the runner so the second dash hits the wall directly.
+  map.containers = [{ id: 'dash-case', x: 460, y: 300, kind: 'starred-case', schedule: 'general', labels: ['tool'] }];
   return map;
 };
 const map = makeMap();
@@ -98,9 +100,9 @@ try {
     `blocked dash reaches and stops outside wall (${liveAfterBlocked.x} vs ${wallX})`,
   );
 
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await page.getByRole('button', { name: 'End match & save replay' }).click();
-  await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
+  await page.waitForFunction(() => !document.getElementById('watch-match').disabled);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
   assert.equal(replay.contentId, CONTENT_ID);
   const dashEffectIds = new Set(replay.frames.flatMap(({ state }) => state.effects ?? [])

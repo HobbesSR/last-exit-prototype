@@ -8,7 +8,7 @@ import { withReloading } from './helpers/reloading-content.js';
 
 // L2 controls (#444): R reloads, M moves/merges, and the reserve chips and Reload button are the touch path.
 export async function checkReloadControls(browser, base) {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ hasTouch: true });
   page.on('pageerror', e => { throw e; });
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/reload-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
@@ -27,12 +27,12 @@ export async function checkReloadControls(browser, base) {
       const $ = id => document.getElementById(id);
       let me = state.players[0];
       const input = createInputController({ getPlayer: () => me, onSelectionChange: () => {}, onToggleFullscreen: () => {}, onToggleReplay: () => {} });
-      const hud = createHUDController({ selectSlot: input.selectSlot, arrange: input.toggleArrange, skill: input.skill, interact: input.interact, drop: input.drop, reload: input.reload, dropAmmo: input.dropAmmo,
+      const hud = createHUDController({ selectSlot: input.selectSlot, skill: input.skill, interact: input.interact, reload: input.reload, dropAmmo: input.dropAmmo,
         moveSlot: input.moveSlot, dropSlot: input.dropSlot, cancelPointerFire: () => input.setPointerFire(false), toggleFullscreen: () => {} });
       const key = code => document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
       const collect = (blocked = false) => input.collectIntent({ blocked, pointerAim: 0 });
       const render = (extra = {}) => hud.render({ state: { ...state, players: [me], ...(extra.tick !== undefined ? { tick: extra.tick } : {}) }, arenaMap, playerId: me.id, view: extra.view ?? 'play', savedReplay: null, selection: input.selection(), visibility: { directed: false }, ...(extra.presentation !== undefined ? { presentation: extra.presentation } : {}) });
-      const panel = () => ({ hidden: $('ammo-panel').hidden, reload: $('reload-item').textContent, arrange: $('arrange-item').textContent,
+      const panel = () => ({ hidden: $('ammo-panel').hidden, reload: $('reload-item').innerText, arranging: !$('move-hint').hidden,
         reloadingBtn: $('reload-item').classList.contains('reloading'),
         slot0Reloading: $('equipment-slots').children[0].classList.contains('reloading'),
         slot0Progress: $('equipment-slots').children[0].style.getPropertyValue('--reload-progress'),
@@ -81,20 +81,20 @@ export async function checkReloadControls(browser, base) {
       return { shown, reloaded, once, arranging, moved, both, blocked, afterBlocked, button, dropped, afterDrop, emptyFamily, reloading, reloadStart, reloadMid, reloadDone, reloadOneRoundFire, cancelledSwap, cancelledSwitch, cancelledDrop, cancelledStun, cancelledDeath, helperMid, replay, legacy };
     }, { state: snapshot(game), arenaMap: game.map });
     assert.equal(result.shown.hidden, false);
-    assert.equal(result.shown.reload, 'Reload · R');
-    assert.equal(result.shown.arrange, 'Move / merge · M');
+    assert.equal(result.shown.reload, 'RELOAD');
+    assert.equal(result.shown.arranging, false);
     assert.deepEqual(result.shown.chips.map(([text, disabled]) => [text, disabled]), [['36', false], ['0', true], ['4', false]]);
     assert.match(result.shown.chips[0][2], /36 in reserve\. Drop them/);
     assert.equal(result.reloaded.reload, true); assert.equal(result.reloaded.moveSlot, undefined);
     assert.equal(Object.hasOwn(result.once, 'reload'), false, 'R is a one-shot press');
-    assert.equal(result.arranging.arrange, 'Choose destination · M cancels');
+    assert.equal(result.arranging.arranging, true);
     assert.deepEqual(result.moved.moveSlot, { from: 0, to: 1 }); assert.equal(Object.hasOwn(result.moved, 'reload'), false, 'M never reloads');
     assert.equal(result.both.reload, true); assert.deepEqual(result.both.moveSlot, { from: 0, to: 2 }, 'R and M in one tick send both; the server orders them');
     assert.equal(Object.hasOwn(result.blocked, 'reload'), false); assert.equal(Object.hasOwn(result.afterBlocked, 'reload'), false, 'a blocked press is discarded');
     assert.equal(result.button.reload, true);
     assert.deepEqual(result.dropped.dropAmmo, { family: 'pistol', count: 36 }); assert.equal(result.afterDrop.dropAmmo, undefined);
     assert.equal(result.emptyFamily.dropAmmo, undefined, 'an empty reserve chip is disabled');
-    assert.equal(result.reloading.reload, 'Reloading…');
+    assert.equal(result.reloading.reload, 'LOADING');
     assert.equal(result.reloadStart.reloadingBtn, true);
     assert.equal(result.reloadStart.slot0Reloading, true);
     assert.equal(result.reloadStart.slot0Progress, '0.0%');

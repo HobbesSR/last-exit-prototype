@@ -2,6 +2,7 @@
 // the room. Separate from browser.mjs so it can be iterated on in seconds rather than minutes.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { canOccupy } from '../shared/movement.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
@@ -45,7 +46,7 @@ try {
 
   // A player steps out to the dev view in place (#246): their socket and slot stay, input stops, and
   // the view is the undelayed directed one. Stepping back returns to their own fogged view.
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed && window.arenaDebug().directed && window.arenaDebug().cameraWidth >= window.arenaDebug().mapWidth);
   const stepped = await page.evaluate(() => ({ ...window.arenaDebug(), hud: document.getElementById('live-hud').hidden }));
   assert.equal(stepped.vision, null); assert.equal(stepped.hud, true);
@@ -72,7 +73,7 @@ try {
   await page.waitForFunction(() => !window.arenaDebug().devFeed && !window.arenaDebug().directed && window.arenaDebug().vision);
   await until(() => body.lastSeq > parked + 3, () => `input resumes after stepping back: ${body.lastSeq} vs ${parked}`);
   assert.equal(room.spectators, 0, 'the dev socket closed');
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(id => window.arenaDebug().devFeed && window.arenaDebug().follow === id && window.arenaDebug().fog === false, far.id);
   assert.equal(await page.evaluate(() => window.arenaDebug().viewer), null, 'stepping back out keeps the same view preference');
   await page.keyboard.press('KeyV');
@@ -82,7 +83,7 @@ try {
   const freeCamera = await page.evaluate(() => window.arenaDebug().camera);
   await page.keyboard.press('Backquote');
   await page.waitForFunction(() => !window.arenaDebug().devFeed && window.arenaDebug().vision);
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(camera => {
     const d = window.arenaDebug();
     return d.devFeed && d.follow === null && d.vision === null && Math.abs(d.camera.x - camera.x) < 1
@@ -112,7 +113,7 @@ try {
   }, { recordings: Object.fromEntries([7, 9].map(n => [`held-${n}`, recording(n)])),
     rows: [7, 9].map(n => ({ id: `held-${n}`, seed: n, ticks: n, escaped: 0, createdAt: Date.now() })) });
   const choose = async length => {
-    if (!await page.evaluate(() => document.getElementById('archive-dialog').open)) await page.getByRole('button', { name: 'Replays', exact: true }).click();
+    if (!await page.evaluate(() => document.getElementById('archive-dialog').open)) await clickArenaAction(page, 'Replays');
     await page.getByRole('button', { name: `Play arena ${length}`, exact: true }).click();
     await page.waitForFunction(id => window.heldReplays[id], `held-${length}`);
   };
@@ -142,7 +143,7 @@ try {
   await page.getByRole('button', { name: 'Exit replay' }).click();
   await settle(7); assert.equal(await shown(), null, 'closing the replay abandons a pending load');
   await choose(7); await closeArchive();
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed);
   await settle(7); assert.equal(await shown(), null, 'stepping out to the dev view abandons a pending load');
   assert.equal(await page.evaluate(() => window.arenaDebug().view), 'dev');
@@ -390,7 +391,7 @@ try {
   // is the dialog's own choice: entering a dev view, or Auto with no preference, must not replace it.
   const named = await (await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"seed":9,"name":"Night shift"}' })).json();
   const browse = async () => {
-    await page.getByRole('button', { name: 'Lobbies', exact: true }).click();
+    await clickArenaAction(page, 'Lobbies');
     const join = page.getByRole('button', { name: 'Join Night shift', exact: true });
     await join.waitFor();
     // Wait out a refresh, so the row is drawn after whatever the last connection did.
@@ -399,7 +400,7 @@ try {
     assert.equal(await page.locator('[data-role][aria-pressed="true"]').getAttribute('data-role'), 'contestant');
   };
   // Moving to another room abandons a replay load begun in this one.
-  await page.getByRole('button', { name: 'Dev view', exact: true }).click();
+  await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(() => window.arenaDebug().devFeed);
   await page.keyboard.press('KeyV');
   await page.waitForFunction(() => window.arenaDebug().fog === false);

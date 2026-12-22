@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { rollLoot } from '../shared/simulation/loot-tables.ts';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { arena } from './helpers/arena.js';
 import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
@@ -128,9 +129,9 @@ try {
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.dataset.occupied === 'false');
   assert.equal(await tool.evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
 
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await page.getByRole('button', { name: 'End match & save replay' }).click();
-  await page.waitForFunction(async id => (await fetch(`/api/replays/${id}`)).ok, id);
+  await page.waitForFunction(() => !document.getElementById('watch-match').disabled);
   const replay = readArchive(await readFile(path.join(replayDir, `${id}.json.gz`)));
   assert.equal(replay.contentId, CONTENT_ID);
   assert.ok(replay.frames.some(({ state }) => state.projectiles?.some(p => p.tool === 'explosive-grenade')),

@@ -39,8 +39,8 @@ const inputController = createInputController({
   onMarkLag: () => markLag()
 });
 const hudController = createHUDController({
-  selectSlot: index => inputController.selectSlot(index), arrange: () => inputController.toggleArrange(),
-  skill: () => inputController.skill(), interact: () => inputController.interact(), drop: () => inputController.drop(),
+  selectSlot: index => inputController.selectSlot(index),
+  skill: () => inputController.skill(), interact: () => inputController.interact(),
   reload: () => inputController.reload(), dropAmmo: family => inputController.dropAmmo(family),
   transit: stationId => inputController.transit(stationId),
   moveSlot: (from, to) => inputController.moveSlot(from, to), dropSlot: from => inputController.dropSlot(from),
@@ -341,6 +341,8 @@ function toggleFullscreen() { if (!document.fullscreenElement) { document.docume
 document.addEventListener('fullscreenchange', () => {
   const isFull = !!document.fullscreenElement;
   $('fullscreen-toggle').classList.toggle('active', isFull);
+  $('fullscreen-toggle').setAttribute('aria-pressed', String(isFull));
+  $('fullscreen-toggle').dataset.tip = isFull ? 'Exit fullscreen (F)' : 'Fullscreen (F)';
   $('fullscreen-toggle').innerHTML = icon(isFull ? 'minimize' : 'maximize');
 });
 function togglePause() {
@@ -450,6 +452,13 @@ $('watch-match').onclick = () => { if (room.savedReplay()) watchReplay(room.save
 icons();
 bindNotices();
 const game = new Phaser.Game({ type: Phaser.AUTO, parent: 'game', backgroundColor: css(themeColors(palette).background), antialias: true, scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' }, scene: ArenaScene, audio: { noAudio: true }, render: { preserveDrawingBuffer: true } });
+// Entering play removes the header without a window resize. A phone rotation
+// can also report its orientation before the new viewport dimensions settle.
+new ResizeObserver(([{ contentRect: { width, height } }]) => {
+  if (game.canvas && (game.canvas.width !== width || game.canvas.height !== height)) {
+    game.scale.setParentSize(width, height);
+  }
+}).observe($('game'));
 // Phaser's own render pass runs after the scene's update, outside render.frame. It is where Graphics
 // are tessellated and batched, so it must be timed separately or draw cost is invisible here.
 game.events.on('prerender', () => profiler.start('render.draw'));

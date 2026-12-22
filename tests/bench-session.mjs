@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { listen } from './helpers/listen.js';
 import { spawnEdge } from './helpers/edge.js';
 import { acquireMachineLock } from './helpers/machine-lock.js';
@@ -84,7 +85,7 @@ try {
   }
   if (held) await page.keyboard.up(held);
   if (diagnostics) {
-    await page.getByRole('button', { name: 'Replays', exact: true }).click();
+    await clickArenaAction(page, 'Replays');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download performance diagnostics', exact: true }).click();
     await (await download).saveAs(diagnostics);

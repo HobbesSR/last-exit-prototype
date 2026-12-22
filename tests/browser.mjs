@@ -1,3 +1,4 @@
+import { clickArenaAction } from './helpers/arena-menu.js';
 import { itemId } from './helpers/item-identity.js';
 import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -142,19 +143,20 @@ try {
   await page.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   assert.equal(await page.locator('#equipment-slots button').count(), 6);
   assert.ok(await page.locator('#equipment-slots button img.slot-art').count() > 0, 'equipment uses icons');
-  await page.getByRole('button', { name: 'Move or merge selected item', exact: true }).click();
-  await page.locator('#equipment-slots button').nth(1).click();
+  await page.screenshot({ path: 'test-results/desktop.png' });
+  await page.keyboard.press('KeyM');
+  await page.locator('#equipment-slots button[data-slot="1"]').click();
   await page.waitForFunction(() => window.arenaDebug().me.inventory[1]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 1);
   await page.keyboard.press('KeyM'); await page.keyboard.press('Digit1');
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0]?.kind === 'weapon' && window.arenaDebug().me.selectedSlot === 0);
-  await page.getByRole('button', { name: 'Drop selected', exact: false }).click();
+  await page.keyboard.press('KeyG');
   await page.waitForFunction(() => window.arenaDebug().me.inventory[0] === null);
   // Real pointer gestures travel through the client, wire validation and fixed tick.
   const inventoryGame = server.rooms.get(ownerRoom).game;
   const inventoryPlayer = inventoryGame.players.find(p => p.id === ownerPlayer);
   await page.waitForFunction(() => window.arenaDebug().me.inventory[3]?.ammo === 7);
   const slotCenter = async index => {
-    const box = await page.locator('#equipment-slots button').nth(index).boundingBox();
+    const box = await page.locator(`#equipment-slots button[data-slot="${index}"]`).boundingBox();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
   const dragInventory = async (from, to) => {
@@ -172,7 +174,27 @@ try {
   const droppedRifle = () => server.rooms.get(ownerRoom).match.snapshot().items.find(item => item.id === itemId(inventoryGame, 'browser-rifle') && item.droppedBy === ownerPlayer);
   for (let waited = 0; !droppedRifle() && waited < 2000; waited += 50) await page.waitForTimeout(50);
   assert.equal(droppedRifle()?.ammo, 7, 'world drag drops the unselected source with its ammunition');
-  await page.screenshot({ path: 'test-results/desktop.png' });
+  // The in-match header must release its height to the world. Open the same controls
+  // by keyboard and check that the menu and its event log leave together on Escape.
+  const menu = page.getByRole('button', { name: 'Arena menu', exact: true });
+  await page.waitForFunction(() => document.querySelector('#game canvas').getBoundingClientRect().height === innerHeight);
+  const layout = await page.evaluate(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const map = rect('#minimap-panel'), slots = rect('#equipment-slots');
+    return {
+      map: map.left > innerWidth / 2 && map.bottom < innerHeight / 2,
+      fullscreen: rect('#fullscreen-toggle').right <= map.left && rect('#fullscreen-toggle').top === map.top,
+      inventory: slots.left > innerWidth / 2 && slots.top > innerHeight / 2,
+      order: [...document.querySelectorAll('#equipment-slots button:not([hidden])')].map(button => Number(button.dataset.slot)),
+      touchActions: rect('#touch-controls').width,
+    };
+  });
+  assert.deepEqual(layout, { map: true, fullscreen: true, inventory: true, order: [4, 0, 1, 2, 3], touchActions: 0 });
+  await menu.press('Space');
+  assert.ok(await page.locator('#archive').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#arena-menu').isHidden());
+  assert.ok(await page.locator('#event-feed').isHidden());
   
   await page.waitForTimeout(200);
   await page.screenshot({ path: 'test-results/arena-overview.png' });
@@ -194,7 +216,7 @@ try {
   const guest = await browser.newPage(); await guest.goto(joinUrl);
   await guest.waitForFunction(() => window.arenaDebug?.().me);
   assert.equal(await guest.evaluate(() => window.arenaDebug().room), await page.evaluate(() => window.arenaDebug().room));
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   // Deliberately stall a frame. Diagnostics must preserve the spike, not Phaser's smoothed delta.
   await page.evaluate(() => { const end = performance.now() + 120; while (performance.now() < end) {} });
   await page.waitForTimeout(100);
@@ -249,7 +271,7 @@ try {
   await page.getByRole('button', { name: 'Download replay', exact: true }).click();
   assert.match((await denseDownloadPromise).suggestedFilename(), /^last-exit-.*\.(nd)?json$/);
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   // Routed archives keep the real map contract while making playback deterministic.
   // The dense fixture covers continuous render time; the sparse one covers omitted
   // frames, which must hold the last retained state rather than extrapolate through
@@ -350,7 +372,7 @@ try {
     `playback tracks wall time: advanced ${clock.ticks} ticks while ${clockExpected.toFixed(1)} elapsed`);
   routedReplay = sparseReplay;
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay();
   await pausePlayback();
   // Seeking into a sparse gap holds tick zero's projectile exactly and tells the
@@ -459,7 +481,7 @@ try {
     assert.equal(await page.evaluate(() => window.minimapActorDots), 0, `${label}: no dynamic actor reaches the minimap`);
   };
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay(); await pausePlayback();
   // Opening starts playback. Browser/render work can pass the subject's first appearance before
   // pause reaches the page, so place this absence check at its declared tick explicitly.
@@ -515,14 +537,14 @@ try {
   assert.ok(omniscient.actors.some(actor => actor.visible), 'fog off shows the other recorded actors');
   assert.ok(await page.evaluate(() => window.minimapActorDots > 0), 'fog off shows recorded actors on the minimap');
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay(); await pausePlayback();
   assert.equal(await page.evaluate(() => window.arenaDebug().fog), true, 'a new replay restores fog');
   routedReplay = { ...denseReplay, frames: [
     absentFrame(5, null, otherPlace), absentFrame(10, firstPlace, otherPlace)
   ], recording: { complete: true, droppedFrames: 0, endTick: 10 } };
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay(); await pausePlayback();
   await seekAbsent(0);
   await page.locator('#replay-focus').selectOption(absentB);
@@ -536,7 +558,7 @@ try {
     { tick: 40, kind: 'manual', playerId: markA }, { tick: 40, kind: 'manual', playerId: markB },
     { tick: 10, kind: 'frame-drop' }] } };
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay();
   await pausePlayback();
   assert.equal(await page.locator('#replay-marks button').count(), 2, 'a cluster pip and a lone pip');
@@ -558,7 +580,7 @@ try {
   }));
   routedReplay = { ...denseReplay, diagnostics: { marks: [{ tick: 10, kind: 'manual', playerId: markA }, { tick: 14, kind: 'manual', playerId: markB }] } };
   await page.getByRole('button', { name: 'Exit replay' }).click();
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await openRoutedReplay();
   await pausePlayback();
   assert.equal(await page.locator('#replay-marks button').count(), 2, 'a wide track keeps nearby ticks apart');
@@ -578,7 +600,7 @@ try {
   await page.getByRole('button', { name: 'Exit replay' }).click();
   // Archives from before schema 10 are refused cleanly and stay downloadable (#953).
   routedReplay = { ...savedRecording, schema: 9, minSchema: 0 };
-  await page.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(page, 'Replays');
   await page.getByRole('button', { name: 'Play arena 4217', exact: true }).first().click();
   await page.waitForFunction(() => /no longer reads/.test(document.getElementById('toast').textContent) && !document.getElementById('toast').hidden);
   assert.match(await page.locator('#toast').textContent(), /This broadcast uses a recording format this build no longer reads\. It can still be downloaded\./);
@@ -587,7 +609,7 @@ try {
   await page.getByRole('button', { name: 'Download arena 4217', exact: true }).first().click();
   assert.match((await oldDownloadPromise).suggestedFilename(), /^last-exit-.*\.(nd)?json$/);
   await page.locator('#archive-dialog .close-dialog').click();
-  await page.getByRole('button', { name: 'Lobbies', exact: true }).click();
+  await clickArenaAction(page, 'Lobbies');
   assert.equal(await page.locator('#tab-join').getAttribute('tabindex'), '0');
   assert.equal(await page.locator('#tab-create').getAttribute('tabindex'), '-1');
   await page.locator('#tab-join').press('ArrowRight');
@@ -612,7 +634,7 @@ try {
   await mobile.mouse.up();
   await mobile.screenshot({ path: 'test-results/mobile.png' });
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await mobile.getByRole('button', { name: 'Lobbies', exact: true }).click();
+  await clickArenaAction(mobile, 'Lobbies');
   await mobile.screenshot({ path: 'test-results/mobile-loadout.png' });
   await mobile.getByRole('button', { name: 'Close', exact: true }).first().click();
   const portraits = await mobile.evaluate(() => [...document.images].filter(i => i.offsetParent !== null)
@@ -636,7 +658,7 @@ try {
   const mobilePlayer = mobileGame.players.find(p => p.id === mobileInfo.me.id);
   await mobile.waitForFunction(() => window.arenaDebug().me.inventory[3]?.ammo === 7 && !window.arenaDebug().me.inventory[2]);
   const touchSlotCenter = async index => {
-    const box = await mobile.locator('#equipment-slots button').nth(index).boundingBox();
+    const box = await mobile.locator(`#equipment-slots button[data-slot="${index}"]`).boundingBox();
     return { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 3 };
   };
   const sourceTouch = await touchSlotCenter(3), targetTouch = await touchSlotCenter(2);
@@ -646,11 +668,11 @@ try {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [targetTouch] });
   await mobile.waitForFunction(() => window.arenaDebug().me.inventory[2]?.ammo === 7 && !window.arenaDebug().me.inventory[3]);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await mobile.locator('#equipment-slots button').nth(0).tap();
+  await mobile.locator('#equipment-slots button[data-slot="0"]').tap();
   await mobile.waitForFunction(() => window.arenaDebug().me.selectedSlot === 0);
   const mobileCanvas = await mobile.locator('#game canvas').boundingBox();
   // #1594: with a firearm selected the ammo panel shows. It must not cover the canvas centre, where the player's own
-  // avatar is drawn, on a tall phone (between the sticks) or a short one (above the slots).
+  // avatar is drawn, including after the phone rotates between landscape and portrait.
   await mobile.waitForFunction(() => !document.querySelector('#ammo-panel').hidden);
   const centreHit = async size => {
     await mobile.setViewportSize(size);
@@ -664,7 +686,7 @@ try {
       return hit === canvas ? 'canvas' : hit?.id || hit?.className || hit?.tagName || null;
     });
   };
-  for (const size of [{ width: 390, height: 500 }, { width: 390, height: 844 }]) {
+  for (const size of [{ width: 390, height: 500 }, { width: 568, height: 320 }, { width: 390, height: 844 }]) {
     assert.equal(await centreHit(size), 'canvas', `ammo panel leaves the canvas centre clear at ${size.width}x${size.height}`);
   }
   const dragSourceTouch = await touchSlotCenter(2);
@@ -828,7 +850,7 @@ try {
   assert.ok(walkedIn.x > interior.x && walkedIn.x < interior.x + interior.w && walkedIn.y > interior.y && walkedIn.y < interior.y + interior.h,
     'opened door and walked into a real building');
   // The art scene is a room of its own, so end its match: a finished room frees its slot under the room cap.
-  await artPage.getByRole('button', { name: 'Replays', exact: true }).click();
+  await clickArenaAction(artPage, 'Replays');
   await artPage.getByRole('button', { name: 'End match & save replay' }).click();
   for (let waited = 0; !artRoom.finished; waited += 50) {
     assert.ok(waited < 10000, 'the art room finishes');
@@ -838,7 +860,7 @@ try {
   // The deploy dialog lists open rooms (#254): a named room is listed to everyone, its Join usable, and a
   // server without a dev tools policy offers no dev view.
   const namedRoom = await (await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"seed":7,"name":"Night shift"}' })).json();
-  await page.getByRole('button', { name: 'Lobbies', exact: true }).click();
+  await clickArenaAction(page, 'Lobbies');
   await page.getByRole('button', { name: 'Join Night shift', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Join Night shift', exact: true }).isEnabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Dev view of Night shift', exact: true }).count(), 0);
@@ -899,7 +921,7 @@ try {
   // A page that has played one arena deploys another whose map cannot be generated (#258): the lobby it
   // was admitted to is gone, so it returns to the deploy dialog, not the last arena's frame.
   holdNextGeneration = true;
-  await wallPage.getByRole('button', { name: 'Lobbies', exact: true }).click();
+  await clickArenaAction(wallPage, 'Lobbies');
   await wallPage.getByRole('tab', { name: 'Create Room', exact: true }).click();
   await wallPage.getByRole('button', { name: 'Deploy', exact: true }).click();
   await wallPage.waitForFunction(() => document.getElementById('lobby-dialog').open && /Generating/.test(document.getElementById('lobby-waiting').textContent))
