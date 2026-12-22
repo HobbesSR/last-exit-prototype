@@ -1,6 +1,6 @@
 // Audits the built core module for what determinism forbids (docs/27 "Physics", #1192).
 //
-// The core's own code is held by rust/core/clippy.toml, but clippy does not lint dependencies, and
+// The core's own code is held by rust/clippy.toml, but clippy does not lint dependencies, and
 // Rapier, nalgebra, parry2d, glam and simba all carry `mul_add` and platform-math paths in their
 // source. What matters is what reaches the module, so this reads the module itself:
 //   - imports: none. A host function (Math.sin, a platform libm) can only enter through one.
@@ -10,7 +10,7 @@
 //     `a * b + c`, so a function so named fails. The transcendentals present are listed with the
 //     crate they come from: compiled into the module, they give every host the same bits.
 //
-//   node tools/core-wasm-audit.mjs     build the core, audit it and print the report
+//   node tools/core-wasm-audit.mjs     build the core and room modules, audit each and print the reports
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -162,16 +162,18 @@ export function auditCore(bytes) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { buildCore } = await import('./build-core.mjs');
-  const report = auditCore(readFileSync(buildCore()));
-  console.log(`${report.functions} functions, ${report.instructions} instructions, ${report.imports} imports`);
-  console.log(`target features: ${report.features.join(' ') || '(none)'}`);
-  console.log(`transcendental functions compiled in (${report.math.length}):`);
-  for (const name of report.math) console.log(`  ${name}`);
-  if (report.problems.length) {
-    console.error(`problems (${report.problems.length}):`);
-    for (const problem of report.problems) console.error(`  ${problem}`);
-    process.exit(1);
+  const { buildCore, ROOM_WASM } = await import('./build-core.mjs');
+  for (const file of [buildCore(), ROOM_WASM]) {
+    const report = auditCore(readFileSync(file));
+    console.log(`${path.basename(file)}: ${report.functions} functions, ${report.instructions} instructions, ${report.imports} imports`);
+    console.log(`target features: ${report.features.join(' ') || '(none)'}`);
+    console.log(`transcendental functions compiled in (${report.math.length}):`);
+    for (const name of report.math) console.log(`  ${name}`);
+    if (report.problems.length) {
+      console.error(`problems (${report.problems.length}):`);
+      for (const problem of report.problems) console.error(`  ${problem}`);
+      process.exit(1);
+    }
+    console.log('no imports, no SIMD, no fused multiply-add');
   }
-  console.log('no imports, no SIMD, no fused multiply-add');
 }

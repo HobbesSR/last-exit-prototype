@@ -416,7 +416,7 @@ THE SOFTWARE.
 Rapier 2D (rapier2d-f64 crate) and its Rust dependencies, compiled into the core's WebAssembly 0.36.1
 License: Apache-2.0
 Source: https://github.com/dimforge/rapier (crates.io rapier2d-f64 0.36.1; dependency licences from rust/Cargo.lock and crates.io, docs/21.1)
-Served as: /shared/core-wasm.generated.ts (the core's WebAssembly, built by tools/build-core.mjs, embedded as base64)
+Served as: /shared/core-wasm.generated.ts and /shared/room-wasm.generated.ts (the core's WebAssembly and the room crate's, which contains it, built by tools/build-core.mjs, embedded as base64)
 
                                  Apache License
                            Version 2.0, January 2004

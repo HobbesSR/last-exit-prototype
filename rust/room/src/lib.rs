@@ -1,7 +1,12 @@
 //! The room host's crate (docs/27.5): what turns a match's ticks into what its viewers are sent.
 //!
-//! So far it holds the wire schema ([`schema`]), which `tools/build-core.mjs` reads from the built module and writes out
-//! for TypeScript. No host loads the module yet, and it does not depend on the core. Stage 3 brings both.
+//! Its module is the one Node loads: linking the core exports every core function too, so a host that has this module needs
+//! no other. The core never depends on this crate, and a browser never loads it, except the Physics Lab's page.
+//!
+//! [`schema`] is the wire schema, which `tools/build-core.mjs` also writes out for TypeScript.
+
+// Linked for its exports even where nothing here names it.
+extern crate last_exit_core;
 
 pub mod schema;
 pub mod wire;

@@ -2,6 +2,7 @@ import { createGameRecord } from './state.ts';
 import type { MapSizeInput } from './content.ts';
 import { prepareMovementGeometry } from '../movement.ts';
 import { prepareSightIndex } from '../sight.ts';
+import { initRoom } from '../core.ts';
 import { initCoreSight } from '../sight-core.ts';
 import { initItemAllocation } from '../item-allocation-core.ts';
 import { attachSight } from './sight-runtime.ts';
@@ -26,6 +27,7 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   // Preparation is private until the factory resolves. Only the server supplies
   // event-loop yields; shared/browser callers retain the ordinary construction path.
   if (yieldControl) { await prepareMovementGeometry(map, yieldControl); await prepareSightIndex(map, yieldControl); }
+  await initRoom(); // the game may be stepped and its views sent, which the core module alone cannot do
   const sight = await initCoreSight();
   const itemAllocator = await initItemAllocation();
   const s = createGameRecord(seed, map, content, sight, itemAllocator, size, timeLimit);

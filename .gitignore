@@ -5,3 +5,4 @@ test-results/
 .env.local
 .forgejo-cache/
 shared/core-wasm.generated.ts
+shared/room-wasm.generated.ts

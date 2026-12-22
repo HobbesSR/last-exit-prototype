@@ -11,7 +11,7 @@ mod drop_planner;
 mod floor_drag;
 mod grid;
 mod item_allocation;
-mod layout;
+pub mod layout;
 mod math;
 mod navigation;
 mod physics;

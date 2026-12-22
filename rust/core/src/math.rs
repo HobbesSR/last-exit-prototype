@@ -4,7 +4,7 @@
 //! module) hold the same digest over both.
 //!
 //! Only IEEE-exact operations are used: `+ - * /`, `sqrt`, `abs`, `floor` and `%`. Never fuse a
-//! multiply and an add (`rust/core/clippy.toml` forbids `mul_add` and the platform's
+//! multiply and an add (`rust/clippy.toml` forbids `mul_add` and the platform's
 //! transcendentals).
 //!
 //! sin, cos and atan2 are ports of fdlibm 5.3 (Sun Microsystems, freely redistributable; see the

@@ -374,7 +374,7 @@ has to leave JavaScript before the state can.
 
 Two checks the move needs, which the core's own guards do not give. Both were done before any adapter (#1192, first
 PR); the results follow each:
-- **The math guard stops at the crate.** `rust/core/clippy.toml` forbids platform transcendentals and `mul_add` in
+- **The math guard stops at the crate.** `rust/clippy.toml` forbids platform transcendentals and `mul_add` in
   our code only; clippy does not lint dependencies. Rapier and its math crates (`nalgebra`, `parry2d`, and what
   they pull in) must be shown to compile to WASM without platform `sin`/`cos` or fused operations, by their
   feature flags or by inspecting the built module.

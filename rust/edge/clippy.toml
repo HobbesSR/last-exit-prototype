@@ -1,0 +1,1 @@
+# The edge does no simulation, so the workspace's determinism guards (../clippy.toml) do not apply to it.
