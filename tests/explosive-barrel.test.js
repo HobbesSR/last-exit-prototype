@@ -12,12 +12,11 @@ import { validatePortalReach } from '../map/micro/portals.ts';
 import { rect } from '../shared/shape.ts';
 import { elementPartOutlines } from '../map/tools/drawing.ts';
 import { placeableCatalog } from '../public/region-editor-objects.js';
-import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
 import { wireCodec } from '../shared/wire-schema.ts';
 import { TickBoundary } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
-import { TickFrames } from '../shared/simulation/tick-frame.ts';
+import { RoomMatch } from '../shared/simulation/room-match.ts';
 import { openArea } from './helpers/arena.js';
 
 const root = new URL('..', import.meta.url).href;
@@ -93,20 +92,18 @@ test('explosive barrel carries profile and fuse through projection and wire code
   setup.wall = null;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
-  const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match) };
+  const session = { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match) };
 
   try {
-    const initial = session.frames.frame();
+    const initial = session.room.frame();
     const rawBarrel = initial.bodies.find(b => b.owner.kind === 'prop' && b.owner.profile === 'explosive-barrel');
     const rawCrate = initial.bodies.find(b => b.owner.kind === 'prop' && b.owner.profile === undefined);
     assert.ok(rawBarrel && rawCrate, 'both barrel and crate present');
 
-    // Projection preserves barrel profile and omits it for ordinary crates.
-    const projBarrel = physicsBodyFields(rawBarrel);
-    const projCrate = physicsBodyFields(rawCrate);
-    assert.equal(projBarrel.owner.profile, 'explosive-barrel');
+    // A view carries the barrel's profile and omits it for ordinary crates.
+    const shown = () => session.room.view({ kind: 'dev' }).bodies.filter(b => b.owner.kind === 'prop');
+    const projBarrel = shown().find(b => b.owner.profile === 'explosive-barrel'), projCrate = shown().find(b => b.owner.profile === undefined);
     assert.equal(projBarrel.owner.fuse, undefined);
-    assert.equal(projCrate.owner.profile, undefined);
     assert.equal(projCrate.owner.fuse, undefined);
 
     const targetHpBefore = initial.players[1].hp;
@@ -118,12 +115,9 @@ test('explosive barrel carries profile and fuse through projection and wire code
         session.boundary.input(s.players[0].id, { seq: tick, attack: true, aim: 0 });
       }
       stepTick(session);
-      const frame = session.frames.frame();
+      const frame = session.room.frame();
       const b = frame.bodies.find(body => body.owner.kind === 'prop' && body.owner.profile === 'explosive-barrel');
-      if (b && !litProjected) {
-        const projected = physicsBodyFields(b);
-        if (projected.owner.fuse != null) litProjected = projected;
-      }
+      if (b) litProjected ??= shown().find(prop => prop.owner.fuse != null);
       if (frame.effects.some(e => e.kind === 'explosion' && e.radius === 160)) {
         sawExplosion = true;
         detonationFrame = frame;
@@ -182,7 +176,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
     assert.equal(litBarrelDraw.rings.filter(mark => mark.x2 != null).length, 6, 'lit barrel has two fans');
 
     stepTick(session);
-    const after = session.frames.frame();
+    const after = session.room.frame();
     const crateAfter = after.bodies.find(b => b.owner.kind === 'prop' && b.owner.profile === undefined);
     assert.ok(crateAfter.y < rawCrate.y - 0.5, `crate pushed north by blast: ${rawCrate.y} -> ${crateAfter.y}`);
   } finally {
@@ -216,7 +210,7 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
   setup.wall = null;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
-  const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match) };
+  const session = { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match) };
 
   try {
     let ignitedAtTick = null;
@@ -225,7 +219,7 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
     let sawExplosion = false;
     for (let tick = 1; tick <= 45; tick++) {
       stepTick(session);
-      const frame = session.frames.frame();
+      const frame = session.room.frame();
       const barrel = frame.bodies.find(b => b.owner.kind === 'prop' && b.owner.profile === 'explosive-barrel');
       const hunter = frame.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === 1);
       if (barrel && hunter && barrel.owner.fuse != null) {

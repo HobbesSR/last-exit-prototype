@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EntityId, CarriedId, FactId, factName, kitId, ObservationId, RejectionId, TargetId } from '../shared/enum-tables.ts';
-import { createGame, disposePhysics } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
 import { inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
@@ -12,20 +12,16 @@ import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
-import { BodyLives } from '../shared/simulation/tick-records.ts';
-import { templatesOf } from '../shared/simulation/body-templates.ts';
-import { TickFrames } from '../shared/simulation/tick-frame.ts';
-import { playerView, projectView, viewSourceOf } from '../shared/simulation/visibility.ts';
 import { createFrameEncoder, createRecordingReader } from '../shared/recording-format.ts';
 import { SCHEMA } from '../shared/recording.ts';
 import { arena } from './helpers/arena.js';
 import { withReloading } from './helpers/reloading-content.js';
-import { checkFrame, checkKnowledge, checkProjection, checkRecords } from './helpers/tick-frame.js';
+import { checkFrame, checkKept, checkKnowledge } from './helpers/tick-frame.js';
 import { now } from './helpers/scenario.js';
 
 // The Node adapter (27.3 "Node adapter (3d.2)"): the receive boundary, bot commands and knowledge, on a small arena, and the
 // frames on that path (27.3 "Frames (3d.3)"), each on an in-process session as a room runs one. What a started game did is
-// read from the frame store (`now`, `stateOf`). The whole-match check on a generated map is
+// read from its frame (`now`, `stateOf`). The whole-match check on a generated map is
 // tests/slow/tick-adapter-match.test.js.
 
 /** A recording's delta store in memory: each frame encoded as the writer stores it and read back as playback reads it. */
@@ -62,35 +58,28 @@ async function run(fn, content) {
   const s = await game(content);
   try {
     const session = startGame(s);
-    await fn(s, session, () => stepTick({ s, ...session }));
+    await fn(s, session, () => stepTick(session));
   } finally { disposePhysics(s); }
 }
 
-test('a bot match on the new path holds the frame store records and knowledge equal to the match snapshot every tick', async () => {
-  await run((s, { match, frames, projection }, step) => {
+test('a bot match holds its frames and views\' knowledge equal to the match every tick', async () => {
+  await run((s, { match, room }, step) => {
     assert.ok(s.players.every(p => p.bot));
     const kinds = new Set(), record = recordingRoundTrip();
-    checkProjection(s, projection, frames.frame(), 0);
     const words = s.players.map(p => match.ids.actorOfPlayer.get(p.id));
-    checkKnowledge(s, match, projection, 0);
-    let previous = checkFrame(frames.frame(), match.snapshot(), 0, words), placed = 0, kept = 0, wasPlaced = new Set();
+    checkKnowledge(s, 0);
+    let previous = checkFrame(room.frame(), match.snapshot(), 0, words), placed = 0;
     for (let i = 0; i < 240; i++) {
       const t = step();
       if (!t) break;
       for (const e of t.changes.events) kinds.add(factName(e.fact.kind));
       const snap = match.snapshot();
-      checkKnowledge(s, match, projection, t.tick);
-      const frame = frames.frame(), bodies = checkFrame(frame, snap, t.tick, words);
-      checkRecords(frames, snap, t.tick);
+      checkKnowledge(s, t.tick);
+      const frame = room.frame(), bodies = checkFrame(frame, snap, t.tick, words);
       // A body keeps its ID and generation until it is placed or warped; a placed body is marked on that tick only.
       const marked = new Map(t.discontinuities.map(d => [bodyKey(d.body), d.kind]));
-      // A body the tick names neither by pose nor by marker, and not placed the tick before, keeps its frozen record
-      // (#1374): a frame costs the changed bodies, not the map's.
-      const named = new Set([...t.changes.poses.map(p => bodyKey(p.id)), ...marked.keys(), ...wasPlaced]);
       for (const [key, body] of bodies) {
         const was = previous.get(key), marker = marked.get(key);
-        assert.ok(Object.isFrozen(body) && Object.isFrozen(body.owner), `tick ${t.tick}: ${key} is frozen`);
-        if (was && !named.has(key)) { kept++; assert.equal(body, was, `tick ${t.tick}: ${key} keeps its record`); }
         assert.equal(body.discontinuity, marker === 'placed' ? 'placed' : undefined, `tick ${t.tick}: ${key}`);
         if (marker === 'placed') { placed++; if (was) assert.notEqual(body.id, was.id); }
         else if (was) {
@@ -99,32 +88,24 @@ test('a bot match on the new path holds the frame store records and knowledge eq
         }
       }
       previous = bodies;
-      wasPlaced = new Set([...marked].flatMap(([key, kind]) => kind === 'placed' ? [key] : []));
-      // The recording stores it and reads it back whole; every player's view projects from it, the core's decision equal
-      // to the TypeScript rules'.
-      assert.deepEqual(record(frame), JSON.parse(JSON.stringify(frame)), `tick ${t.tick}`);
-      checkProjection(s, projection, frame, t.tick);
-      for (const p of s.players) {
-        const view = playerView(s, frame, p.id);
-        assert.equal(view.self.playerIdx, s.players.indexOf(p));
-        assert.equal(typeof view.hookActive, 'boolean');
-      }
+      // The recording stores it and reads it back whole.
+      assert.deepEqual(record(frame), frame, `tick ${t.tick}`);
     }
     // The bots acted: they moved and picked up the loot, and every command they sent was spent. The loot was placed.
     assert.ok(kinds.has('pickup'), [...kinds].join());
     assert.ok(placed >= 4, `${placed} placements`);
-    assert.ok(kept > 0, 'some body kept its record');
     assert.ok(s.tick >= 200);
+    checkKept(s);
   });
 });
 
 test('a hook is a flight on the frame, then a tether from caster to target, and the view of its caster says so', async () => {
-  await run((s, { boundary, frames }, step) => {
+  await run((s, { boundary, room }, step) => {
     const g = s.players.find(p => p.role === 'gladiator'), c = s.players.find(p => p.role === 'contestant'), gi = s.players.indexOf(g);
     boundary.seat(g.id, 'join');
     // Beside the contestants, clear of the locked door between them and the gladiators' spawn. A warp keeps the body's ID
     // and renews its generation, so a viewer does not interpolate across it.
-    const bodyOfG = () => frames.frame().bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === gi);
+    const bodyOfG = () => room.frame().bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === gi);
     const before = bodyOfG();
     assert.ok(boundary.teleport(g.id, [now(s, c).x, now(s, c).y + 150]));
     step();
@@ -135,7 +116,7 @@ test('a hook is a flight on the frame, then a tether from caster to target, and 
       const [at, to] = [now(s, g), now(s, c)];
       boundary.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), skill: seq === 1 });
       step();
-      const frame = frames.frame(), view = playerView(s, frame, g.id);
+      const frame = room.frame(), view = playerView(s, g.id);
       const own = frame.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === gi);
       for (const flight of frame.hookFlights) { flew++; assert.deepEqual([flight.a, flight.casterIdx], [own.id, gi]); }
       for (const tether of frame.tethers) {
@@ -148,39 +129,6 @@ test('a hook is a flight on the frame, then a tether from caster to target, and 
     }
     assert.ok(flew && pulled, `${flew} flights, ${pulled} tethers`);
   }, c => { c.roster.gladiators = [{ name: 'G', kit: 'hook' }]; });
-});
-
-test('a body gets a new ID each time it enters the world and a generation renewed only by a warp', () => {
-  const lives = new BodyLives(), actor = { kind: EntityId.actor, id: 7 }, item = { kind: EntityId.item, id: 3 };
-  const life = key => ({ ...lives.get(key) });
-  lives.start(['actor:7']);
-  assert.deepEqual(life('actor:7'), { id: 1, generation: 1 });
-  lives.take([{ kind: 'placed', body: item }, { kind: 'warped', body: actor }]);
-  assert.deepEqual([life('actor:7'), life('item:3'), lives.placed('item:3'), lives.placed('actor:7')],
-    [{ id: 1, generation: 2 }, { id: 2, generation: 1 }, true, false]);
-  // Left and entered again in one tick: a new lifetime, whatever order the markers came in.
-  lives.take([{ kind: 'placed', body: actor }, { kind: 'removed', body: actor }]);
-  assert.deepEqual([life('actor:7'), lives.placed('item:3')], [{ id: 3, generation: 1 }, false]);
-  // Removed, then readmitted on a later tick.
-  lives.take([{ kind: 'removed', body: item }]);
-  assert.equal(lives.get('item:3'), undefined);
-  lives.take([{ kind: 'placed', body: item }]);
-  assert.deepEqual(life('item:3'), { id: 4, generation: 1 });
-});
-
-test('frames publish frozen shapes of their own, which no frame can change for another or for the loader', async () => {
-  await run((s, { match, frames }, step) => {
-    const template = templatesOf(s).actor.contestant.shape, radius = template.radius;
-    step();
-    const first = frames.frame();
-    step();
-    const second = new TickFrames(s, match).frame(), shape = second.bodies[0].shape;
-    assert.notEqual(shape, template);
-    assert.ok(Object.isFrozen(shape));
-    assert.throws(() => { shape.radius = 99; }, TypeError);
-    assert.equal(first.bodies[0].shape.radius, radius);
-    assert.equal(template.radius, radius);
-  });
 });
 
 test('player input waits in its buffer under 24, and only the tick about to run is submitted', async () => {
@@ -286,25 +234,12 @@ test('the boundary takes acknowledgment, margins and observations from the match
   });
 });
 
-test('each escape event reports the slots left over every exit after it', async () => {
-  await run((s, { match, frames }) => {
-    const [a, b] = s.players.map(p => match.ids.actorOfPlayer.get(p.id)), tick = s.tick + 1;
-    // Two escapes through distinct exits: each exit is spent (slots 0), and the match-wide count falls past each.
-    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: FactId.escaped, actor, cell: 1, exit, slots: 0, remaining } });
-    frames.take({ tick, inbound: [], discontinuities: [], discovery: { gates: [], samples: [] },
-      changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], containers: [], barrels: [], blood: [], exits: [{ position: [0, 0], slots: 0 }, { position: [1, 0], slots: 0 }, { position: [2, 0], slots: 1 }],
-        hazardX: null, removed: [], poses: [], events: [fact(a, 0, 2), fact(b, 1, 1)] } });
-    assert.deepEqual(frames.events().filter(e => e.kind === 'pod_powered').map(e => [e.actor.name, e.slotsRemaining]),
-      [[s.players[0].name, 2], [s.players[1].name, 1]]);
-  });
-});
-
 test('with discovery off the core keeps no memory to send, as the old game keeps none', async () => {
-  await run((s, { match, projection }, step) => {
+  await run((s, _session, step) => {
     assert.ok(s.players.every(p => p.discovery === undefined));
     for (let i = 0; i < 40; i++) {
       const t = step();
-      checkKnowledge(s, match, projection, t.tick);
+      checkKnowledge(s, t.tick);
     }
     // The bots keep the old game's full-map knowledge: no memory is attached.
     assert.ok(s.players.every(p => p.discovery === undefined));
@@ -457,7 +392,7 @@ test('recorded command and observation rows convert back to the rows the core qu
 });
 
 // The core's projection on an arena wider than the potential radius (1693): the view holds what is out of reach apart, so
-// range, arranged effects and a same-tick finish can each disagree with the rules (#1357, review 1132).
+// arranged effects and a same-tick finish each show (#1357, review 1132).
 test("the core's projection keeps arranged effects aligned and redecides when a finish strands contestants within the tick", async () => {
   const { map } = arena({ cols: 14, rows: 3, seed: 11,
     items: [{ id: 'i0', kind: 'med', x: 160, y: 290 }],
@@ -468,49 +403,35 @@ test("the core's projection keeps arranged effects aligned and redecides when a 
   try {
     // Two effects a scenario arranged before the start: one beside C0, one beside the far contestant, which outlives it.
     s.effects = [{ id: 900, x: 150, y: 290, kind: 'scan', radius: 30, life: 6 }, { id: 901, x: 2500, y: 290, kind: 'shock', radius: 30, life: 40 }];
-    const session = startGame(s), { boundary, frames, projection } = session, step = () => stepTick({ s, ...session });
+    const session = startGame(s), { boundary, room } = session, step = () => stepTick(session);
     const [near, far] = s.players;
-    let frame = frames.frame();
-    checkProjection(s, projection, frame, 0);
-    assert.deepEqual(projection.project(frame, near.id).effects.map(e => e.id), [900], 'the far arranged effect is out of reach');
+    assert.deepEqual(playerView(s, near.id).effects.map(e => e.id), [900], 'the far arranged effect is out of reach');
     // C0 picks up the med kit at its feet: a loot effect is made while both arranged ones are drawn.
     boundary.seat(near.id, 'join');
-    let made = false;
-    for (let seq = 1; seq <= 20 && !made; seq++) {
+    let effects = [];
+    for (let seq = 1; seq <= 20 && !effects.some(e => e.kind === 'loot'); seq++) {
       boundary.input(near.id, { seq, interact: true });
       step();
-      frame = frames.frame();
-      checkProjection(s, projection, frame, s.tick);
-      made = frame.effects.some(e => e.kind === 'loot');
+      ({ effects } = room.frame());
+      // Each view's effects are the frame's own, less what is out of reach.
+      assert.deepEqual(playerView(s, near.id).effects, effects.filter(e => e.x < 2000), `tick ${s.tick}`);
+      assert.deepEqual(playerView(s, null).effects, effects, `tick ${s.tick}`);
     }
-    assert.ok(made, 'the pickup made a loot effect');
-    assert.ok(frame.effects.some(e => e.id === 901), 'the far arranged effect is still drawn');
-    // The far contestant is out of the near one's reach: the broadcast's decision leaves it out.
-    projection.decide(s.players.map(p => p.id));
-    assert.ok(!projection.project(frame, near.id).players.some(p => p.playerIdx === 1));
-    // The owner finishes within the tick, stranding active contestants; the final broadcast redecides. A frame captured
-    // before the finish is no longer the core's to decide: projected by the rules, the far contestant is still active and
-    // out of reach (review 1134).
-    const before = frame;
-    frames.end({ strand: true });
-    // The room's path refuses it: the core decided the frame as it was before the finish (review 1136).
-    assert.equal(projection.project(before, near.id), undefined, "the room's path does not decide a capture from before the finish");
-    const earlier = playerView(s, before, near.id);
-    assert.ok(!earlier.players.some(p => p.playerIdx === 1), 'the capture before the finish keeps its active contestant out of reach');
-    assert.deepEqual(earlier, projectView(viewSourceOf(s), before, near.id));
-    frame = frames.frame();
-    assert.equal(frame.players[1].status, 'stranded');
-    const view = projection.project(frame, near.id);
-    assert.ok(view.players.some(p => p.playerIdx === 1), 'a stranded contestant is sent at any range');
-    assert.deepEqual(view, playerView(s, frame, near.id));
-    checkProjection(s, projection, frame, s.tick);
+    assert.ok(effects.some(e => e.kind === 'loot'), 'the pickup made a loot effect');
+    assert.ok(effects.some(e => e.id === 901), 'the far arranged effect is still drawn');
+    // The far contestant is out of the near one's reach until the owner finishes within the tick, which strands it.
+    const seesFar = () => playerView(s, near.id).players.some(p => p.playerIdx === s.players.indexOf(far));
+    assert.equal(seesFar(), false);
+    room.end({ strand: true });
+    assert.equal(room.frame().players[1].status, 'stranded');
+    assert.equal(seesFar(), true, 'a stranded contestant is sent at any range');
   } finally { disposePhysics(s); }
 });
 
 test('blood a bleed throws lands behind the bleeder, reaches frames, views and recordings, and leaves at its lifetime (#1558)', async () => {
   // Test-local bleed: a long pool draining every other tick, and a short decal lifetime, so drops land and leave quickly.
   const LIFETIME = 6;
-  await run((s, { boundary, frames, match, projection }, step) => {
+  await run((s, { boundary, room, match }, step) => {
     const g = s.players.find(p => p.role === 'gladiator'), c = s.players.find(p => p.role === 'contestant');
     // Both held still by their seats: the gladiator strikes until the contestant bleeds, then stops.
     boundary.seat(g.id, 'join'); boundary.seat(c.id, 'join');
@@ -526,13 +447,12 @@ test('blood a bleed throws lands behind the bleeder, reaches frames, views and r
       boundary.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), attack: !struck });
       const t = step();
       if (!t) break;
-      const snap = match.snapshot(), frame = frames.frame();
-      checkRecords(frames, snap, t.tick);
-      checkProjection(s, projection, frame, t.tick);
-      assert.deepEqual(record(frame), JSON.parse(JSON.stringify(frame)), `tick ${t.tick}`);
+      const snap = match.snapshot(), frame = room.frame();
+      assert.deepEqual(record(frame), frame, `tick ${t.tick}`);
+      // Everyone stands in reach, so every view carries the frame's blood.
+      for (const p of [c.id, null]) assert.deepEqual(playerView(s, p).blood, frame.blood, `tick ${t.tick}`);
       // Present only while there is blood, and only what the core holds, in ID order.
       assert.deepEqual((frame.blood ?? []).map(b => b.id), snap.state.blood.map(e => e.id), `tick ${t.tick}`);
-      if (frame.blood) assert.ok(Object.isFrozen(frame.blood));
       for (const drop of frame.blood ?? []) {
         assert.ok(drop.until > t.tick, `tick ${t.tick}: a decal leaves at its until tick`);
         assert.equal(drop.landed - drop.thrown, 4);
@@ -543,6 +463,7 @@ test('blood a bleed throws lands behind the bleeder, reaches frames, views and r
     }
     assert.ok(seen.size >= 3, `${seen.size} drops`);
     assert.ok(gone > 0, 'some decal left');
+    checkKept(s);
   }, content => {
     content.bleed = { intervalTicks: 2, share: 0, floor: 1, weapons: {}, melee: 40, bloodTicks: LIFETIME, flight: contentById('content-18').bleed.flight };
     content.roster.gladiators = [{ name: 'G', kit: 'striker' }];

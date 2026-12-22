@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrameNormalizer, bodyRelations, compactItems, hydrateFrame } from '../shared/relational-frame.ts';
+import { createFrameNormalizer, bodyRelations } from '../shared/relational-frame.ts';
 import { createReplayTimeline } from '../public/replay-timeline.js';
 import { createPhysicsPrediction } from '../public/physics-prediction.js';
 import { createSnapshotBuffer } from '../public/snapshot-buffer.js';
@@ -30,10 +30,6 @@ test('shared source records remain shared across converted frames, including bod
   const moved = normalizer.normalize({ ...frame(3), bodies: [body, { ...loot, x: 60 }] });
   assert.notEqual(moved.items[1], a.items[1]);
   assert.equal(moved.items[1].x, 60); assert.equal(a.items[1].x, 30);
-  const published = [Object.freeze({ id: 9, kind: 'cell', x: 30, y: 50 })];
-  const compact = compactItems(published, [loot]);
-  assert.equal(hydrateFrame({ items: compact, bodies: [loot] }).items, published,
-    'a matching published pose preserves the native ground list and its spatial index');
 });
 
 test('live numeric relations hydrate self, item poses and static gates without retaining private state in roster', () => {

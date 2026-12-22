@@ -6,7 +6,6 @@ import { insideMap } from './playable-area.ts';
 import { itemsNear } from './simulation/ground-items.ts';
 import { ItemMemory, rememberedItems } from './simulation/bot-memory.ts';
 import { MAX_VIEW_HEIGHT, MAX_VIEW_WIDTH, coverTables } from './view.ts';
-import { nextVersion } from './frame-layers.ts';
 import { count } from './profiler.ts';
 import { mapExits } from './map/world.ts';
 import type { CollisionMap, DiscoveryMemory, DiscoveryWire, GameMap, Gate, GateObservation, GroundItem, ItemId, Player, PlayerId, Role, Vec2, World } from './types.ts';
@@ -259,59 +258,6 @@ export function foldDiscovery(
   }
 
   return memory;
-}
-
-export interface EncodedDiscovery {
-  k: number;
-  all: () => DiscoveryWire;
-  changes: DiscoveryWire;
-}
-
-const REKEY_FLOOR = 16;
-
-/**
- * Server discovery encoder, one per contestant view key.
- * Measures newly added cells against the keyframe baseline.
- * Re-keys when the newly added cell count exceeds the rekey floor.
- */
-export function createDiscoveryEncoder(rekeyFloor = REKEY_FLOOR) {
-  let table: { k: number; all: number[]; set: Set<number> } | null = null;
-  /** A new keyframe holding `list`: the whole set under a fresh version, and no changes. */
-  const keyframe = (list: number[]): EncodedDiscovery => {
-    const k = nextVersion(), all = list;
-    table = { k, all, set: new Set(list) };
-    return { k, all: () => ({ k, all }), changes: { k } };
-  };
-
-  return {
-    encode(list: number[]): EncodedDiscovery {
-      if (!table) return keyframe(list);
-
-      const newlyAdded: number[] = [];
-      for (const id of list) {
-        if (!table.set.has(id)) newlyAdded.push(id);
-      }
-
-      if (list.length < table.set.size + newlyAdded.length || newlyAdded.length > rekeyFloor) {
-        count('work.rekey.discovered');
-        return keyframe(list);
-      }
-
-      const currentK = table.k;
-      const currentAll = table.all;
-      const changes: DiscoveryWire = newlyAdded.length > 0 ? { k: currentK, set: newlyAdded } : { k: currentK };
-      const allWire = (): DiscoveryWire => (newlyAdded.length > 0 ? { k: currentK, all: currentAll, set: newlyAdded } : { k: currentK, all: currentAll });
-
-      return {
-        k: currentK,
-        all: allWire,
-        changes,
-      };
-    },
-    reset(): void {
-      table = null;
-    },
-  };
 }
 
 /** Client-side discovery decoder that accumulates keyframe and deltas into a known set. */

@@ -7,6 +7,7 @@ import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot,
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { namedSnapshot, namedTick } from './helpers/tick-names.js';
+import { tracedView } from './helpers/frame-order.js';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
 import { attachPortalGraph, portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { canOccupy, gatesClear } from '../shared/movement.ts';
@@ -56,8 +57,8 @@ export async function botTrace(seed, arena, observe = () => {}, prepareMap = map
       // Opening state plus each core change list covers authority; also pin its public frame and views.
       digest.update(JSON.stringify(namedTick(completed)));
       digest.update(JSON.stringify(frame));
-      // Each view is the room's: the core decides the store's own current frame (#1357, review 1135).
-      for (const view of currentViews(s, VIEWERS)) digest.update(JSON.stringify(view));
+      // Each view is the room's: the core decides it (#1357, review 1135).
+      for (const view of currentViews(s, VIEWERS)) digest.update(JSON.stringify(tracedView(view, frame)));
       if (s.tick % 100 === 0 || s.phase !== 'live') {
         chunks.push({ tick: s.tick, hash: digest.digest('hex') }); digest = createHash('sha256');
       }
@@ -124,7 +125,7 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
     const capture = label => {
       const frame = snapshot(s);
       observe(s, frame);
-      frames.push({ label, frame, core: namedSnapshot(match.snapshot()), views: currentViews(s, ['human', rival.id, g.id, 'spectator']) });
+      frames.push({ label, frame, core: namedSnapshot(match.snapshot()), views: currentViews(s, ['human', rival.id, g.id, 'spectator']).map(view => tracedView(view, frame)) });
     };
     const carried = (id, kind, fields) => ({ kind, ...fields, instanceId: id, lineageId: id });
     p.inventory = [carried('pistol', 'weapon', { weaponType: 'pistol', ammo: 7 }), carried('med-a', 'med', { count: 2 }),

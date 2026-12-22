@@ -148,35 +148,22 @@ test('wire input: L2 commands are validated and absent unless sent, so older inp
 });
 
 test('the owner sees reserves and reload progress; other players and older content do not', async t => {
-  // A med kit on the ground beside them, so a shown item can be removed from a snapshot in place below.
   const map = arena();
-  map.items.push({ id: 'med', kind: 'med', x: 200, y: 260 });
+  map.items.push({ id: 'shells', kind: 'ammo', family: 'shotgun', count: 4, x: 200, y: 260 });
   const { s, p, q } = await fixture(t, undefined, map);
   q.x = p.x + 40;
   p.inventory[0] = pistol(1); p.reserves.pistol = 9;
   tick(s, p, { reload: true });
   const reload = now(s, p).reload;
-  const frame = snapshot(s), own = playerView(s, frame, p.id), other = playerView(s, frame, q.id);
+  const frame = snapshot(s), own = playerView(s, p.id), other = playerView(s, q.id);
   assert.deepEqual(own.players.find(r => r.id === p.id).reserves, { pistol: 9, automatic: 0, shotgun: 0 });
   // Progress names the reloading slot; the item's identity is not sent (#1131 stage 3).
   assert.deepEqual(own.players.find(r => r.id === p.id).reload, { slot: 0, until: reload.until });
   const seen = other.players.find(r => r.id === p.id);
   assert.equal(seen.reserves, undefined); assert.equal(seen.reload, undefined);
-  // Ground ammo keeps its family on the live wire, as in recorded frames. Frames come from the core, so the box is
-  // given to the projection on a frame rather than arranged on the game mid-match. An edited frame is not the core's to
-  // decide, so `playerView` projects it by the rules (#1357, review 1134).
-  const id = Math.max(0, ...frame.items.map(item => item.id)) + 1;
-  const boxed = { ...frame, items: [...frame.items, { id, kind: 'ammo', family: 'shotgun', count: 4, x: q.x, y: q.y }] };
-  const box = playerView(s, boxed, q.id).items.find(item => item.id === id);
-  assert.equal(box.family, 'shotgun');
-  // So is the store's own snapshot edited in place: the snapshot is the caller's, and the rules project it (review 1135).
-  frame.items = [...frame.items, { id, kind: 'ammo', family: 'shotgun', count: 4, x: q.x, y: q.y }];
-  assert.equal(playerView(s, frame, q.id).items.find(item => item.id === id)?.family, 'shotgun', 'an item added in place is shown');
-  const shown = playerView(s, frame, q.id).items.find(item => item.kind === 'med');
-  assert.ok(shown, 'the med kit on the ground is shown');
-  frame.items = frame.items.filter(item => item.id !== shown.id);
-  assert.ok(!playerView(s, frame, q.id).items.some(item => item.id === shown.id), 'an item removed in place is not');
-  const plain = createGameRecord(17, arena(), content(null));
+  // Ground ammo keeps its family on the live wire, as in recorded frames.
+  assert.equal(own.items.find(item => item.kind === 'ammo').family, 'shotgun');
+  const { s: plain } = await fixture(t, null);
   assert.equal(Object.hasOwn(snapshot(plain).players[0], 'reserves'), false);
 });
 
@@ -238,8 +225,8 @@ test('reloadsCompleted tracks 1-round fire-held completions, ignores same-slot s
   assert.equal(after.reloadsCompleted, 1);
 
   const frame = snapshot(s);
-  assert.equal(playerView(s, frame, q.id).self.reloadsCompleted, 1);
-  assert.equal(playerView(s, frame, p.id).players.find(r => r.id === q.id)?.reloadsCompleted, undefined);
+  assert.equal(playerView(s, q.id).self.reloadsCompleted, 1);
+  assert.equal(playerView(s, p.id).players.find(r => r.id === q.id)?.reloadsCompleted, undefined);
 });
 
 test('content-manual-weapon-pickup-1 equips a loaded firearm and adds bundled ammo to reserve (#1607)', async t => {

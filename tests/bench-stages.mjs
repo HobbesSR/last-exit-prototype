@@ -32,7 +32,7 @@ import { prebuiltTiles } from '../shared/simulation/bot-routes.ts';
 import { adoptPackedTiles } from '../shared/free-space.ts';
 import { createMatch } from '../server/match.js';
 import { botCommandDigest } from '../server/bot-recording.js';
-import { framesOf } from '../shared/simulation/tick.ts';
+import { matchOf } from '../shared/simulation/tick.ts';
 import { randomWireIdKey } from '../server/wire-key.js';
 import { remember, broadcast, viewState } from '../server/room-views.js';
 import { createReplayWriter } from '../server/replay-writer.js';
@@ -74,7 +74,7 @@ const discard = () => new Writable({ write(_chunk, _encoding, done) { done(); } 
 const populationTicks = new Set([1, 10, 30, 60, 100, 200, 400, 600]);
 function population(match) {
   const byKind = {}, awakeByKind = {};
-  for (const { id: body, value: { sleeping } } of framesOf(match.diagnosticState).poses.values()) {
+  for (const { id: body, value: { sleeping } } of matchOf(match.diagnosticState).snapshot().poses) {
     byKind[body.kind] = (byKind[body.kind] ?? 0) + 1;
     if (!sleeping) awakeByKind[body.kind] = (awakeByKind[body.kind] ?? 0) + 1;
   }

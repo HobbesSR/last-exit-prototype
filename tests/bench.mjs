@@ -41,7 +41,7 @@ try {
       if (game.phase !== 'live') continue;
       step(game);
       const state = snapshot(game);
-      for (const id of viewers) playerView(game, state, id);
+      for (const id of viewers) playerView(game, id);
     }
     durations.push(performance.now() - before);
     profiler.frame();

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { wireCodec } from '../shared/wire-schema.ts';
 import { WIRE_VERSION } from '../shared/protocol.ts';
-import { createGame, disposePhysics, setInput, step, snapshot, playerView } from '../shared/simulation.ts';
+import { createGame, disposePhysics, setInput, step, playerView } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { targetOf } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
@@ -74,7 +74,7 @@ test('a nomination of a container maps through the boundary and opens it', async
   const [a] = s.players;
   setInput(s, a.id, { seq: 1, interact: true, target: { kind: 'container', id: 0 } });
   step(s);
-  const view = playerView(s, snapshot(s), a.id);
+  const view = playerView(s, a.id);
   assert.deepEqual(containerBodies(view).map(b => [b.owner.containerId, b.owner.opened]), [[0, true], [1, false]]);
   assert.equal(JSON.stringify(view).includes('"roll"'), false);
 });

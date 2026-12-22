@@ -1,7 +1,7 @@
 import { renderedPlayerView as playerView } from './helpers/relational.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics, joinGame, setInput, step, snapshot, } from '../shared/simulation.ts';
+import { disposePhysics, joinGame, setInput, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { openField } from './helpers/arena.js';
 import { roomHarness } from './helpers/room-harness.js';
@@ -31,7 +31,7 @@ test('acknowledgement follows consumption, not arrival', scene(({ s, p }) => {
   // The bug this separation exists to prevent: acknowledging on arrival tells a client its input was
   // applied while it is still queued, and the client then drops it from the inputs it replays.
   assert.equal(p.lastSeq, 7);
-  assert.equal(playerView(s, snapshot(s), p.id).players.find(v => v.id === p.id).lastSeq, 7);
+  assert.equal(playerView(s, p.id).players.find(v => v.id === p.id).lastSeq, 7);
 }));
 
 test('a starved queue repeats movement', scene(({ s, p }) => {
@@ -75,12 +75,12 @@ test('duplicate and out-of-order inputs are refused', scene(({ s, p }) => {
 
 test('the queue is private and never reaches another player', scene(({ s, p }) => {
   setInput(s, p.id, { seq: 1, x: 1 });
-  const view = playerView(s, snapshot(s), s.players[1].id);
+  const view = playerView(s, s.players[1].id);
   const seen = view.players.find(v => v.id === p.id);
   for (const field of ['inputQueue', 'receivedSeq', 'inputStalled', 'inputMargin', 'lastSeq', 'input']) {
     assert.equal(Object.hasOwn(seen, field), false, `${field} is input bookkeeping and stays private`);
   }
-  const own = playerView(s, snapshot(s), p.id).players.find(v => v.id === p.id);
+  const own = playerView(s, p.id).players.find(v => v.id === p.id);
   assert.equal(Object.hasOwn(own, 'inputQueue'), false, 'even its owner is not sent the queue itself');
   assert.equal(Object.hasOwn(own, 'lastSeq'), true, 'only the acknowledgement it reconciles against');
 }));
@@ -119,7 +119,7 @@ test('a resumed slot spends only the new session input, from its own low sequenc
 });
 
 // Tick-stamped input (#1096, 24): the in-process form above stands in for a client with no network.
-const own = (s, p) => playerView(s, snapshot(s), p.id).players.find(v => v.id === p.id);
+const own = (s, p) => playerView(s, p.id).players.find(v => v.id === p.id);
 
 test('a stamped input waits for its own tick and is spent on it', scene(({ s, p }) => {
   const due = s.tick + 3;

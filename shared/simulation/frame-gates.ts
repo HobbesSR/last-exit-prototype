@@ -1,16 +1,15 @@
 import type { Game, Gate, GateState } from '../types.ts';
 import { publishedListText } from './published-list-text.ts';
 
-// Setup snapshots follow the shared-frame model (#655 stage 2, 22.1 "Frames"). `setDoor` edits the game's
-// records in place, so a frame cannot hold those records. Live ticks publish gate state through `tick-frame.ts`.
-// It holds frozen copies instead: one per gate, made again only when that gate's fields differ from it, in a list
-// that is the last frame's list itself when no gate changed. Gates are flat, so a copy is a spread.
+// The gates of a game's map, as its payloads carry them. `setDoor` edits the game's records in place, so a payload holds
+// frozen copies instead: one per gate, made again only when that gate's fields differ from it, in a list that is the last
+// one itself when no gate changed. Gates are flat, so a copy is a spread.
 
 /** Each live gate's last frozen copy. */
 const copies = new WeakMap<Gate, Gate>();
-/** The last frame list made from each live list. */
-const frames = new WeakMap<readonly Gate[], readonly Gate[]>();
-/** Lists a frame holds. Marked, not frozen: V8 walks a frozen array more slowly in `filter` and `JSON.stringify`. */
+/** The last list published from each live list. */
+const lists = new WeakMap<readonly Gate[], readonly Gate[]>();
+/** Lists a payload holds. Marked, not frozen: V8 walks a frozen array more slowly in `filter` and `JSON.stringify`. */
 const published = new WeakSet<readonly (Gate | GateState)[]>();
 
 /** Each copy's keys, read once: a copy is frozen. */
@@ -28,9 +27,9 @@ function current(copy: Gate, gate: Gate): boolean {
   return i === keys.length;
 }
 
-/** The frame's gate list: the last one when no gate changed, else one that shares every unchanged copy. */
+/** The published gate list: the last one when no gate changed, else one that shares every unchanged copy. */
 export function publishGates(s: Game): readonly Gate[] {
-  const live = s.gates, last = frames.get(live), list: Gate[] = new Array(live.length);
+  const live = s.gates, last = lists.get(live), list: Gate[] = new Array(live.length);
   let changed = last?.length !== live.length;
   for (let i = 0; i < live.length; i++) {
     const gate = live[i]!;
@@ -40,17 +39,11 @@ export function publishGates(s: Game): readonly Gate[] {
     if (!changed && last![i] !== copy) changed = true;
   }
   if (!changed) return last!;
-  frames.set(live, list); published.add(list);
+  lists.set(live, list); published.add(list);
   return list;
 }
-
-/** Whether `list` is one `publishGates` made, which never changes. */
-export const publishedGates = (list: readonly Gate[]): boolean => published.has(list);
 
 /** `JSON.stringify(list)`, kept per published list and per copy, since neither changes once made. Any other list is serialized whole. */
 export function gatesJson(list: readonly (Gate | GateState)[]): string {
   return published.has(list) ? publishedListText(list) : JSON.stringify(list);
 }
-
-/** Dynamic-only frame lists share the immutable publication's serialization caching. */
-export function shareGatePublication(list: readonly GateState[]): void { published.add(list); }

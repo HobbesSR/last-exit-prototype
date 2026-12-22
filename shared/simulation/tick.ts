@@ -1,61 +1,68 @@
-import { TickProjection } from './tick-projection.ts';
 import { start, stop } from '../profiler.ts';
-import type { Game, GameEvent, PlayerId } from '../types.ts';
+import { hydrateFrame } from '../relational-frame.ts';
+import { playerSlot } from './relations.ts';
 import { TickBoundary } from './tick-boundary.ts';
 import { RoomMatch } from './room-match.ts';
-import { TickFrames } from './tick-frame.ts';
-import type { FrameRecords } from './tick-frame.ts';
-import { createTickMatch } from './tick-match.ts';
+import { matchSetup, TickMatch, createTickMatch } from './tick-match.ts';
 import { stepTick } from './tick-step.ts';
-import { projectView, registerViewSource, snapshot as setupSnapshot, viewSourceOf, type ViewSource } from './visibility.ts';
-import { wireIds, type WireIdKey } from './wire-ids.ts';
-import type { WireIds } from './wire-ids.ts';
+import type { WireIdKey, WireIds } from './wire-ids.ts';
+import type { Watching } from './room-layout.generated.ts';
+import type { BloodDrop, Game, GameEvent, GroundItem, Player, PlayerId, PlayerIdx, Projectile, Snapshot, Trap } from '../types.ts';
 
 /**
- * Start the authority after the caller finishes arranging the match's initial state. A room reads its roster from the
- * frame store (#1346), and an in-process game is read through `stateOf` (#1345). Both are projected by `projection`: the
- * core decides each player view of the current tick (#1357). `view` is the rules' source for the rest: the match's seats
- * and the knowledge the core sent.
+ * Start the authority after the caller finishes arranging the match's initial state. The core steps it, and the room crate
+ * keeps its frames and decides and writes what its viewers are sent (`room-match.ts`, docs/27.5).
  */
 export function createTickSession(game: Game, { wire, wireKey = null, navigation }: { wire?: WireIds; wireKey?: WireIdKey | null; navigation?: number } = {}) {
   const match = createTickMatch(game, navigation);
   try {
-    const frames = new TickFrames(game, match);
-    framesByGame.set(game, frames);
-    const ids = match.ids, room = new RoomMatch(game, match, { wireKey });
-    roomByGame.set(game, room);
-    // The core decides what each player viewer may receive; the room assembles from the frames (27.2, #1357).
-    const projection = new TickProjection(game, match, frames);
-    const view: ViewSource = { containers: game.map.containers, knowledge: projection, slotOf: id => { const word = ids.actorOfPlayer.get(id); return word === undefined ? undefined : ids.slotOfActor.get(word); } };
-    registerViewSource(game, view);
-    return { match, boundary: new TickBoundary(game, match, wire), frames, room, view, projection };
+    const room = new RoomMatch(game, match, { wireKey });
+    // From here on the core's memory is the knowledge; the game's setup copies would only go stale.
+    for (const p of game.players) { delete p.discovery; delete p.heard; }
+    roomByGame.set(game, { match, room });
+    return { s: game, match, boundary: new TickBoundary(game, match, wire), room };
   } catch (error) { match.dispose(); throw error; }
 }
 
-const roomByGame = new WeakMap<Game, RoomMatch>();
-/** What the room crate keeps of a started game's match: for tests arranging a scenario, never the server. */
-export function roomOf(s: Game): RoomMatch | undefined { return roomByGame.get(s); }
+const roomByGame = new WeakMap<Game, { match: TickMatch; room: RoomMatch }>();
+/** What the room crate keeps of a started game's match, a room's included: for tests arranging a scenario, never the server. */
+export function roomOf(s: Game): RoomMatch | undefined { return roomByGame.get(s)?.room; }
+/** The same game's match, likewise. */
+export function matchOf(s: Game): TickMatch | undefined { return roomByGame.get(s)?.match; }
 
-const framesByGame = new WeakMap<Game, TickFrames>();
-/** The frame store of a started game's session, a room's included: for tests arranging a scenario, never the server. */
-export function framesOf(s: Game): TickFrames | undefined { return framesByGame.get(s); }
-
-/** A started game's state as of its last completed tick: the frame store's records, its phase and that tick's events. */
-export interface TickState extends FrameRecords {
+/** A started game's state as of its last completed tick: its frame's records, each player and item at its place. */
+export interface TickState {
+  tick: number;
   phase: Game['phase'];
+  players: (Player & { playerIdx: PlayerIdx })[];
+  items: GroundItem[];
+  projectiles: Projectile[];
+  gates: { gateIdx: number; open: boolean; locked: boolean }[];
+  /** Each map container's state, in the map's order. */
+  containers: { opened: boolean }[];
+  traps: Trap[];
+  slots: number;
+  /** Each exit's unclaimed slots, in the map's exit order. */
+  exitSlots: number[];
+  hazardX: number;
+  /** Blood in flight and landed, by ID (#1558 step 4). */
+  blood: BloodDrop[];
   events: GameEvent[];
 }
 
 /**
- * The state of a started game, read from the core's output (docs/27.2 "Test API"): for tests and tools, never the
- * server. A record is a copy, so arranging a scenario mid-match goes through commands, not through what this returns.
+ * The state of a started game, read from its last frame (docs/27.2 "Test API"): for tests and tools, never the server. A
+ * record is a copy, so arranging a scenario mid-match goes through commands, not through what this returns.
  */
 export function stateOf(s: Game): TickState {
-  const frames = framesByGame.get(s);
-  if (!frames) throw new Error('stateOf: the game has not started; arrange it on the game itself');
-  const records = frames.records();
-  // Ground records are the store's own until a frame publishes them; the rest are built for this read.
-  return { ...records, items: records.items.map(item => ({ ...item })), phase: frames.phase, events: frames.events() };
+  const room = roomOf(s);
+  if (!room) throw new Error('stateOf: the game has not started; arrange it on the game itself');
+  const { tick, phase, players, items, projectiles, gates, traps, slots, exitSlots, hazardX, blood = [], events, bodies = [], openedTrunks = [] }
+    = hydrateFrame(room.frame()) as unknown as TickState & { bodies?: { owner: { kind: string; containerId?: number; opened?: boolean } }[]; openedTrunks?: number[] };
+  const opened = new Set(openedTrunks);
+  for (const { owner } of bodies) if (owner.kind === 'container' && owner.opened) opened.add(owner.containerId!);
+  const containers = (s.map.containers ?? []).map((_, i) => ({ opened: opened.has(i) }));
+  return { tick, phase, players, items, projectiles, gates, containers, traps, slots, exitSlots, hazardX, blood, events };
 }
 
 const sessions = new WeakMap<Game, ReturnType<typeof createTickSession>>();
@@ -75,32 +82,55 @@ export function stepGame(s: Game) {
   if (s.phase !== 'live') return null;
   const session = startGame(s);
   start('sim.step');
-  try { return stepTick({ s, ...session }); } finally { stop('sim.step'); }
+  try { return stepTick(session); } finally { stop('sim.step'); }
 }
 
-/**
- * These viewers' views of a game's current frame as a room projects them (docs/27.2 "The core's projection"). For a started
- * game it is the frame store's own frame, made once, with every seated player decided by the core in one call and anyone
- * else by the rules, as a broadcast does. For an unstarted game it is the rules' views of its setup. The frame is made here,
- * so no caller can edit what the core decides (review 1135).
- */
-export function currentViews(s: Game, ids: readonly (PlayerId | null | undefined)[], wire: WireIds = wireIds()) {
-  const session = sessions.get(s);
-  if (!session) { const frame = setupSnapshot(s); return ids.map(id => projectView(viewSourceOf(s), frame, id, wire)); }
-  const frame = session.frames.frame();
-  session.projection.decide(ids.filter((id): id is PlayerId => id != null));
-  return ids.map(id => session.projection.project(frame, id, wire) ?? projectView(session.view, frame, id, wire));
+/** What `read` reads of a game's match: its own once started, else one started from its setup for this and thrown away. */
+function reading<T>(s: Game, read: (match: TickMatch, room: RoomMatch) => T): T {
+  const started = roomByGame.get(s);
+  if (started) return read(started.match, started.room);
+  const { setup, ids } = matchSetup(s), match = new TickMatch(s, setup, ids, 0);
+  let room: RoomMatch | undefined;
+  try { return read(match, room = new RoomMatch(s, match)); } finally { room?.dispose(); match.dispose(); }
 }
 
-export function snapshot(s: Game) {
-  const session = sessions.get(s);
-  if (!session) return setupSnapshot(s);
+/** Whose view an ID names: a player's own, or for any other the directed view a non-player is sent. */
+const watchingOf = (s: Game, id: PlayerId | null | undefined): Watching => {
+  const slot = id == null ? undefined : playerSlot(s, id);
+  return slot === undefined ? { kind: 'dev' } : { kind: 'player', slot };
+};
+
+/** These viewers' views of a game's current frame, as a room sends them, with their lists whole: for tests and tools. */
+export function currentViews(s: Game, ids: readonly (PlayerId | null | undefined)[]): Record<string, unknown>[] {
+  return reading(s, (_match, room) => ids.map(id => room.view(watchingOf(s, id))));
+}
+export const playerView = (s: Game, id: PlayerId | null | undefined): Record<string, unknown> => currentViews(s, [id])[0]!;
+
+/** A frame with each first-class bot's remaining route, which the core gives on request: diagnostic, never sent or recorded. */
+export function privateFrame(match: TickMatch, room: RoomMatch): Snapshot {
+  const frame = room.frame();
+  if (match.disposed) return frame;
+  for (const { actor, route } of match.botRoutes()) {
+    const slot = match.ids.slotOfActor.get(actor)!, fields = Object.entries(frame.players[slot]!);
+    // Routes precede the fields only some players have.
+    const at = fields.findIndex(([key]) => key === 'transit' || key === 'aggressor' || key === 'playerIdx');
+    fields.splice(at < 0 ? fields.length : at, 0, ['route', route]);
+    frame.players[slot] = Object.fromEntries(fields) as unknown as Snapshot['players'][number];
+  }
+  return frame;
+}
+
+/** A game's current frame, with its bots' routes: for tests and tools. */
+export function snapshot(s: Game): Snapshot {
   start('sim.snapshot');
-  try { return session.frames.privateFrame(); } finally { stop('sim.snapshot'); }
+  try { return reading(s, privateFrame); } finally { stop('sim.snapshot'); }
 }
 
-/** Disposes the in-process tick session, if one has been started for this game. */
+/** Disposes the in-process tick session, if one has been started for this game. Its last frame and views can still be read. */
 export function disposePhysics(s: Game): void {
-  sessions.get(s)?.match.dispose();
+  const session = sessions.get(s);
+  if (!session || session.match.disposed) return;
+  session.room.close();
+  session.match.dispose();
   sessions.delete(s);
 }

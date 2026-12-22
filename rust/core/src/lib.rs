@@ -84,7 +84,8 @@ use std::slice;
 /// 102: trunk faces only carry geometry. All containers use their roll weights and labels (#2064).
 /// 103: the setup tuning and item catalogue are laid out by their Rust declarations (`layout.rs`, #1493).
 /// 104: so is every other value the match exchanges, and an inbound row follows its word count (#1493).
-pub const ADAPTER_VERSION: u32 = 104;
+/// 105: what a viewer may receive no longer crosses, since the room crate asks the core for it (#1493).
+pub const ADAPTER_VERSION: u32 = 105;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -1019,24 +1020,6 @@ pub unsafe extern "C" fn match_stand(
 ) {
     // SAFETY: the caller's contract.
     unsafe { (*game).stand(actor_word, [x, y]) }
-}
-
-/// What each viewer may receive at the last completed tick and what it has learned: the encoded
-/// admission of the viewers in the input buffer (`match_input`), or null when it does not
-/// decode. The words are `match_output_len` long.
-///
-/// # Safety
-/// `game` is live.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn match_admit(game: *mut tick::codec::LiveMatch) -> *const f64 {
-    // SAFETY: the caller's contract.
-    unsafe {
-        if (*game).admit() {
-            (*game).output().as_ptr()
-        } else {
-            std::ptr::null()
-        }
-    }
 }
 
 /// The last command sequence spent for the actor, or -1.

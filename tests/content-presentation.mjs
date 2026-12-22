@@ -7,7 +7,7 @@ import { createMapGenerator } from '../server/map-generator.js';
 import { clickArenaAction } from './helpers/arena-menu.js';
 import { spawnEdge } from './helpers/edge.js';
 import { listen } from './helpers/listen.js';
-import { createGameRecord, snapshot, VERSION } from '../shared/simulation.ts';
+import { createGame, snapshot, VERSION } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
@@ -37,8 +37,8 @@ function contentA() {
   return c;
 }
 // A recording of content A whose frames state their own duration, which must beat A's descriptor.
-function recordingA() {
-  const content = contentA(), game = createGameRecord(4217, generatedMap(), content), p = game.players[0];
+async function recordingA() {
+  const content = contentA(), game = await createGame(4217, generatedMap(), content), p = game.players[0];
   p.inventory = [{ kind: 'weapon', weaponType: 'pistol', ammo: 0 }, { kind: 'weapon', weaponType: 'rifle' }, null, null, null, null];
   p.selectedSlot = 0;
   const frame = tick => { const state = snapshot(game); state.tick = tick; state.duration = 6000; return { state, commands: [] }; };
@@ -54,7 +54,7 @@ async function checkControls(browser, base) {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/content-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
-  const game = createGameRecord(4217, generatedMap(), defaultContent()), me = game.players[0], hunter = game.players.find(p => p.role === 'gladiator');
+  const game = await createGame(4217, generatedMap(), defaultContent()), me = game.players[0], hunter = game.players.find(p => p.role === 'gladiator');
   me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 1 }, { kind: 'bandage', count: 1 }, null, null];
   game.map.gates = [];
   try {
@@ -342,7 +342,7 @@ export async function checkContentPresentation(browser) {
 
     // Recording A over it, then the map and B's ready arrive behind the recording.
     await dev.route('**/api/replays', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 'content-a', seed: 777, ticks: 40, escaped: 0, createdAt: Date.now() }]) }));
-    const recording = JSON.stringify(recordingA());
+    const recording = JSON.stringify(await recordingA());
     await dev.route('**/api/replays/content-a', route => route.fulfill({ contentType: 'application/json', body: recording }));
     await clickArenaAction(dev, 'Replays');
     await dev.getByRole('button', { name: 'Play arena 777', exact: true }).click();

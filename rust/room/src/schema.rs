@@ -1,8 +1,8 @@
 //! Every record a viewer is sent (docs/24.1, 24.3), declared once. `tools/generate-wire.mjs` writes the descriptor the codec
 //! reads, the projection's field lists and the fast part's constants from it.
 //!
-//! **Disclosure.** Which records a viewer is sent is the projection's decision (`shared/simulation/visibility.ts`). Which of a
-//! record's fields it is sent depends on how the projection makes the record (`shared/simulation/projection-contract.ts`):
+//! **Disclosure.** Which records a viewer is sent is the core's decision (`rust/core/src/tick/admission.rs`). Which of a
+//! record's fields it is sent depends on how `views.rs` makes the record:
 //! - **Copied: a field declared here is disclosed,** with no other change, to everyone sent the record. These are `Own`,
 //!   `Observed`, `Item`, `Trap`, `Projectile`, `Blood`, `Effect` and `Event`. The fields a copy must not take, because
 //!   code there decides them, are listed beside the projection.
@@ -218,7 +218,7 @@ pub struct Heard {
 /// What a viewer learns about another player it can see now. Everything else about them is private (inventory, ability
 /// timers, whether a slot is a bot) or unread by the renderer, so it never leaves the server for anyone but the player
 /// it describes. This record is copied, so a field added here reaches every opponent in range
-/// (`tests/projection-contract.test.js` pins the list).
+/// (`tests/wire-codec.test.js` pins the list).
 #[derive(Clone, Json, Wire)]
 pub struct Observed {
     pub player_idx: u32,

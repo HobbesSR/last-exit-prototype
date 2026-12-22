@@ -57,12 +57,12 @@ for (const id of contents) for (const seed of seeds) {
   }
   const record = frame => {
     hash.update(JSON.stringify(frame));
-    if (views) for (const viewer of [...frame.players.map(p => p.id), null]) viewHash.update(JSON.stringify(match.project(frame, viewer)));
+    if (views) for (const watching of [...frame.players.map((_, slot) => ({ kind: 'player', slot })), { kind: 'dev' }]) viewHash.update(JSON.stringify(match.view(watching)));
     if (args.has('payloads') && ([0, 600, 1200].includes(frame.tick) || match.phase !== 'live')) maps();
   };
   record(match.snapshot());
   let frames = 1;
-  while (match.phase === 'live') { record(match.advance()); frames++; }
+  while (match.phase === 'live') { match.advance(); record(match.frame()); frames++; }
   match.dispose();
   const line = `${id} seed=${seed} frames=${frames} ${hash.digest('hex')}${views ? ` views=${viewHash.digest('hex')}` : ''}${args.has('payloads') ? ` maps=${mapHash.digest('hex')}` : ''}`;
   lines.push(line);

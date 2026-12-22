@@ -1,7 +1,7 @@
 import { itemId } from './helpers/item-identity.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGameRecord, snapshot } from '../shared/simulation.ts';
+import { createGame, snapshot } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { roomPolicyMap } from './helpers/room-harness.js';
 import { withReloading } from './helpers/reloading-content.js';
@@ -14,7 +14,7 @@ export async function checkReloadControls(browser, base) {
   await page.route('**/reload-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
   // The controls need a state to draw, not an engine or a generated map: the shared constructor on open ground,
   // which holds no loot for content-7's catalogue to refuse (#1540).
-  const game = createGameRecord(4217, roomPolicyMap(9), withReloading(contentById('content-7'))), me = game.players[0];
+  const game = await createGame(4217, roomPolicyMap(9), withReloading(contentById('content-7'))), me = game.players[0];
   Object.assign(me, { inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 3, instanceId: itemId(game, 'gun') }, { kind: 'med', count: 1 }, null, null, null, null], selectedSlot: 0,
     reserves: { pistol: 36, automatic: 0, shotgun: 4 } });
   game.players = [me];

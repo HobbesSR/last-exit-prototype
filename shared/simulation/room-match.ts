@@ -1,6 +1,6 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
-import { ObservationId } from '../enum-tables.ts';
+import { effectId, ObservationId } from '../enum-tables.ts';
 import { WordWriter } from './words.ts';
 import { PlayerStatusNames } from '../wire-schema.generated.ts';
 import { POTENTIAL_RADIUS } from '../view.ts';
@@ -12,7 +12,7 @@ import type { CoreExports } from '../core.ts';
 import type { BodyShape } from '../physics/types.ts';
 import type { Inbound, Tick } from './tick-codec.ts';
 import type { TickMatch } from './tick-match.ts';
-import type { Game, GameEventPayload, Player, PlayerStatus } from '../types.ts';
+import type { Game, GameEventPayload, Player, PlayerStatus, Snapshot } from '../types.ts';
 
 // The room crate's side of a match (`rust/room`, docs/27.5): the store that builds each tick's frame from the core's own state.
 // This is its adapter: it writes what only the game record holds (the opening, and who sits where) and reads bytes back.
@@ -61,8 +61,8 @@ export function actorShapesOf(s: Game): ActorShapes {
   return { contestant: shapeOf(actor.contestant.shape), gladiator: shapeOf(actor.gladiator.shape) };
 }
 
-/** What the store starts from: the authored facts the core does not hold. `extraProps` are a lab's shapes after the map's props. */
-function openingOf(s: Game, match: TickMatch, extraProps: readonly BodyShape[], wireKey: WireIdKey | null): Opening {
+/** What the store starts from: the authored facts the core does not hold. `extraProps` are a lab's shapes after the map's props, and a test may shorten `reach`. */
+function openingOf(s: Game, match: TickMatch, extraProps: readonly BodyShape[], wireKey: WireIdKey | null, reach: number): Opening {
   const templates = templatesOf(s), { ids } = match;
   return {
     version: s.version, duration: s.timeLimit,
@@ -78,7 +78,7 @@ function openingOf(s: Game, match: TickMatch, extraProps: readonly BodyShape[], 
     effects: s.effects.map(({ id, x, y, kind, radius, life }) => ({ id, x, y, kind, radius, life })),
     events: s.events.map(e => eventOf(e, e.id, e.tick)),
     slots: s.slots, hazardX: s.hazardX, channelTicks: s.content.channelTicks,
-    reach: POTENTIAL_RADIUS, wireKey,
+    reach, wireKey,
   };
 }
 
@@ -111,16 +111,17 @@ export class RoomMatch {
   readonly #lists = new Map<string, RecordedMember>();
   /** The messages several sessions are sent this broadcast, by their number. */
   readonly #shared = new Map<number, Uint8Array>();
+  #summary: Summary | null = null;
   #closed = false;
 
-  constructor(s: Game, match: TickMatch, { extraProps = [], wireKey = null }: { extraProps?: readonly BodyShape[]; wireKey?: WireIdKey | null } = {}) {
+  constructor(s: Game, match: TickMatch, { extraProps = [], wireKey = null, reach = POTENTIAL_RADIUS }: { extraProps?: readonly BodyShape[]; wireKey?: WireIdKey | null; reach?: number } = {}) {
     this.#s = s; this.#match = match;
     const { core, pointer } = match.handle, room = core as RoomCore;
     if (typeof room.room_new !== 'function') throw new Error('this process loaded the core module, and a match needs the room module (initRoom)');
     this.#core = room;
     this.#names = decoder.decode(new Uint8Array(room.memory.buffer, room.room_text(MEMBER_NAMES), room.room_text_length(MEMBER_NAMES))).split(',');
     const w = new WordWriter();
-    putStart(w, { opening: openingOf(s, match, extraProps, wireKey), seats: this.#seats(), wireVersion: WIRE_VERSION, spectatorDelay: SPECTATOR_DELAY_TICKS });
+    putStart(w, { opening: openingOf(s, match, extraProps, wireKey, reach), seats: this.#seats(), wireVersion: WIRE_VERSION, spectatorDelay: SPECTATOR_DELAY_TICKS });
     const words = w.done(), buffer = room.core_alloc(words.byteLength) >>> 0;
     try {
       new Float64Array(room.memory.buffer, buffer, words.length).set(words);
@@ -128,7 +129,11 @@ export class RoomMatch {
     } finally { room.core_free(buffer, words.byteLength); }
     if (this.#pointer === 0) throw new Error('room-match: the room crate refused the opening');
     live.register(this, { core: room, pointer: this.#pointer }, this);
-    match.follow(() => { this.#sit(); room.room_take(this.#live(), match.handle.pointer); }, (tick, rows) => this.#queued(tick, rows));
+    // What a scenario arranged that the core's setup does not carry: where an actor without a body stands, and effects,
+    // drawn for their `life` from the start as the frames draw them.
+    s.players.forEach((p, slot) => match.stand(match.ids.actorAtSlot[slot]!, p.x, p.y));
+    for (const e of s.effects) match.arrangeEffect(effectId(e.kind), e.x, e.y, e.radius, s.tick + e.life);
+    match.follow(() => { this.#summary = null; this.#sit(); room.room_take(this.#live(), match.handle.pointer); }, (tick, rows) => this.#queued(tick, rows));
   }
 
   #live(): number {
@@ -165,7 +170,7 @@ export class RoomMatch {
   }
 
   /** The room ended the match: it is finished, and with `strand` its active contestants are stranded. */
-  end({ strand = false } = {}): void { this.#core.room_end(this.#live(), this.#match.handle.pointer, strand ? 1 : 0); }
+  end({ strand = false } = {}): void { this.#summary = null; this.#core.room_end(this.#live(), this.#match.handle.pointer, strand ? 1 : 0); }
   /** A scenario's event on the last completed tick, as if the tick had made it: tests arrange with it. */
   arrangeEvent(payload: GameEventPayload): void {
     this.#write(w => putEvent(w, eventOf(payload, 0, 0)));
@@ -190,8 +195,11 @@ export class RoomMatch {
     return new RecordedState(members);
   }
 
+  /** The same state, parsed: for tests, tools and a replay's opening check. The room passes its bytes on. */
+  frame(): Snapshot { return JSON.parse(this.recorded().text) as Snapshot; }
+
   /** Keeps the current frame for spectators, in place of one already kept for its tick. */
-  remember(): void { this.#sit(); this.#core.room_remember(this.#live(), this.#game()); }
+  remember(): void { this.#summary = null; this.#sit(); this.#core.room_remember(this.#live(), this.#game()); }
 
   /**
    * Starts a tick's broadcast to every session there is. Then, in order, `build(index)` gives what the session at `index` is
@@ -233,9 +241,9 @@ export class RoomMatch {
     return JSON.parse(this.#text(this.#core.room_ground(this.#live(), this.#game(), WATCHING[watching])));
   }
   summary(): Summary {
-    this.#sit();
+    if (this.#summary) return this.#summary;
     const at = this.#core.room_summary(this.#live(), this.#game()) >>> 0, words = new Uint32Array(this.#core.memory.buffer, at, 2 + this.#s.players.length);
-    return { phase: words[0] ? 'finished' : 'live', delayedTick: words[1]!, statuses: Array.from(words.subarray(2), status => PlayerStatusNames[status]!) };
+    return this.#summary = { phase: words[0] ? 'finished' : 'live', delayedTick: words[1]!, statuses: Array.from(words.subarray(2), status => PlayerStatusNames[status]!) };
   }
 
   /** The match is about to be disposed: keep its last frame and every place's last view for whoever still asks. */

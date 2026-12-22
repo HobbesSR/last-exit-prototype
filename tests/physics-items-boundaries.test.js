@@ -42,10 +42,11 @@ test('client maps omit crate authoring while recordings retain engine-free physi
   const { map, content } = parts();
   const match = await createMatch(445, undefined, map, content);
   try {
+    match.start();
     assert.equal(Object.hasOwn(match.payloadMap('player'), 'physicsProps'), false);
     assert.equal(Object.hasOwn(match.payloadMap('spectator'), 'physicsProps'), false);
     assert.equal(match.map().physicsProps[0].id, 'hidden');
-    const a = match.snapshot(), b = match.advance();
+    const a = match.snapshot(); match.advance(); const b = match.frame();
     const timeline = createReplayTimeline({ schema: 12, minSchema: 10, map: match.map(), frames: [{ state: a }, { state: b }] });
     // State-only timeline preserves recorded body and item identity across backward seeks.
     assert.deepEqual(timeline.at(b.tick).state.bodies, b.bodies);

@@ -204,7 +204,7 @@ test('a header descriptor is written once and leaves frame bytes and digest unto
 
 test('frames are written byte for byte as JSON.stringify writes them, including kept items, gates and bodies', async t => {
   // A physics match on the room arena, the shipped content and engine (#920).
-  const s = await createGame(4217, generatedMap(), defaultContent()), chunks = [], { room, frames } = startGame(s), advance = () => { step(s); return frames.frame(); };
+  const s = await createGame(4217, generatedMap(), defaultContent()), chunks = [], { room } = startGame(s), advance = () => { step(s); return room.frame(); };
   t.after(() => disposePhysics(s));
   const output = new Writable({ write(chunk, _encoding, next) { chunks.push(Buffer.from(chunk)); next(); } });
   const header = { id: 'ground', seed: 4217 };

@@ -86,24 +86,20 @@ test('stateOf hands out copies of the ground: editing a fresh drop changes no la
   } finally { disposePhysics(s); }
 });
 
-test('a delayed view retains its captured item and body after the live item is consumed', async () => {
+test('a view stops showing an item and its body once the item is consumed', async () => {
   const map = arena(); map.items.push(item('delayed', 'cell', { charge: 41, x: 300, y: 200 }));
   const { s, p } = await game(map);
   try {
-    const owns = (view, id) => view.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === id);
-    // Walk east until the pickup consumes it; the frame before that is the delayed view.
+    const id = itemId(s, 'delayed'), shown = view => [view.items.some(record => record.id === id), view.bodies.some(body => body.owner.kind === 'item' && body.owner.itemId === id)];
+    // Walk east until the pickup consumes it.
     setInput(s, p.id, { seq: 1, x: 1 }); step(s);
-    let captured = snapshot(s);
+    let before = playerView(s, p.id);
     for (let seq = 2; stateOf(s).items.length && seq < 200; seq++) {
-      captured = snapshot(s);
+      before = playerView(s, p.id);
       setInput(s, p.id, { seq, x: 1 }); step(s);
     }
     assert.equal(stateOf(s).items.length, 0, 'the live item was consumed');
-    const id = itemId(s, 'delayed'), current = snapshot(s);
-    assert.ok(playerView(s, captured, p.id).items.some(record => record.id === id), 'the captured item remains available to a delayed view');
-    assert.ok(owns(playerView(s, captured, p.id), id), 'the captured body remains associated');
-    assert.equal(playerView(s, current, p.id).items.some(record => record.id === id), false);
-    assert.equal(owns(playerView(s, current, p.id), id), false);
+    assert.deepEqual([shown(before), shown(playerView(s, p.id))], [[true, true], [false, false]]);
   } finally { disposePhysics(s); }
 });
 

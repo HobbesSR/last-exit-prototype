@@ -7,8 +7,8 @@ import { createGame } from '../../shared/simulation.ts';
 import { contentById } from '../../shared/simulation/content.ts';
 import { HZ } from '../../shared/simulation/rules.ts';
 import { closedGateShapes, firstContact, staticShapes } from '../../shared/simulation/swept.ts';
+import { RoomMatch } from '../../shared/simulation/room-match.ts';
 import { TickBoundary } from '../../shared/simulation/tick-boundary.ts';
-import { TickFrames } from '../../shared/simulation/tick-frame.ts';
 import { matchSetup, TickMatch } from '../../shared/simulation/tick-match.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { SQUISH, squishShell, stepSquish } from './squish-shell.js';
@@ -53,7 +53,7 @@ function startLab(s, props) {
       for (const prop of props.slice(1))
         match.labSpring(core, ids.propNumber.get(prop.id), JELLY.ring, JELLY.stiffness, JELLY.damping, JELLY.maxForce);
     }
-    return { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match, props.map(prop => prop.shape)) };
+    return { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match, { extraProps: props.map(prop => prop.shape) }) };
   } catch (error) { match.dispose(); throw error; }
 }
 
@@ -138,7 +138,7 @@ export class PhysicsLab {
   }
   frame() { return this.frames.at(-1); }
   capture() {
-    const frame = this.session.frames.frame();
+    const frame = this.session.room.frame();
     if (this.springs.length) {
       const bodies = bodyRelations(frame.bodies);
       const core = this.propBody('jelly:core', bodies);
@@ -317,5 +317,5 @@ export class PhysicsLab {
     this.selected = record.selected;
     return this.frame();
   }
-  dispose() { this.session?.match.dispose(); this.session = null; this.game = null; }
+  dispose() { this.session?.room.dispose(); this.session?.match.dispose(); this.session = null; this.game = null; }
 }

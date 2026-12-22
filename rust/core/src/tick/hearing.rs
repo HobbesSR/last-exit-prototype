@@ -1,4 +1,4 @@
-//! Heard gunfire (27.2 R11; 27.1 D27; `shared/simulation/hearing.ts`, #684).
+//! Heard gunfire (27.2 R11; 27.1 D27, #684).
 //!
 //! A shot reveals an area, not an actor. Each listener learns the centre of the discovery cell the
 //! shooter fired from, through walls and roofs, until the cue fades. Resolve emits one

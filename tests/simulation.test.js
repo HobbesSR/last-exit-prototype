@@ -2,8 +2,9 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import { itemId } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, couldSee, POTENTIAL, TILE, DURATION } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, TILE, DURATION } from '../shared/simulation.ts';
 import { startGame } from '../shared/simulation/tick.ts';
+import { POTENTIAL_RADIUS } from '../shared/view.ts';
 import { moveBody } from '../shared/movement.ts';
 import { lineClear } from '../shared/sight.ts';
 import { initCoreSight } from '../shared/sight-core.ts';
@@ -117,7 +118,7 @@ test('directed views are unfogged, player views withhold private fields, and nei
   for (let i = 0; i < 40; i++) step(s);
   const frame = snapshot(s);
   const c = s.players.find(p => p.role === 'contestant');
-  const mine = playerView(s, frame, c.id), directed = playerView(s, frame, 'presenter-1');
+  const mine = playerView(s, c.id), directed = playerView(s, 'presenter-1');
   // A directed view is the one without `self`; neither says which it is, since the client knows how it joined.
   assert.ok(mine.self); assert.equal(Object.hasOwn(directed, 'self'), false);
   for (const view of [mine, directed]) assert.equal(Object.hasOwn(view, 'directed'), false);
@@ -138,35 +139,23 @@ test('directed views are unfogged, player views withhold private fields, and nei
   assert.equal(setInput(s, 'presenter-1', { seq: 1, x: 1 }), false, 'a non-player id has no input authority');
 });
 
-test('historical projections use historical player membership and contestant totals', () => {
-  const s = still(), p = s.players.find(q => q.role === 'contestant');
-  const frame = snapshot(s);
-  p.status = 'eliminated'; p.id = 'replacement';
-  const view = playerView(s, frame, frame.players[0].id);
-  assert.ok(view.self, 'a player view');
-  assert.equal(view.contestantsActive, 8);
-  assert.equal(playerView(s, frame, null).contestantsActive, 8);
-});
-
 test('the server transmits what could become visible while gameplay still turns on true sight', async () => {
   // A contestant close behind solid cover: reachable, but not actually in sight.
   const cover = { id: 'sight-block', x: 660, y: Y - 80, w: 30, h: 160, kind: 'fence' };
   const { s, players: [p, c] } = await scene([gladiator(600), contestant(750)], openField(2400, { obstacles: [cover] }).map);
   try {
     assert.equal(visibleTo(s, p, c), false, 'true sight is blocked by cover');
-    assert.equal(couldSee(p, c), true, 'but it is close enough to matter next tick');
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), true, 'so it is transmitted');
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true, 'so it is transmitted');
     // A cloak can drop the instant its owner fires, so cloaked actors are carried too and hidden client side.
     c.cloak = 40;
     assert.equal(visibleTo(s, p, c), false);
-    assert.equal(couldSee(p, c), true);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true);
     // Beyond the transmit radius nothing is sent at all, cover or no cover.
-    c.cloak = 0; c.x = p.x + POTENTIAL + 10;
-    assert.equal(couldSee(p, c), false);
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), false);
+    c.cloak = 0; c.x = p.x + POTENTIAL_RADIUS + 10;
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), false);
     // A reveal outranks distance entirely, because it makes the target visible to gladiators anywhere.
     c.revealed = 30;
-    assert.equal(couldSee(p, c), true);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true);
   } finally { disposePhysics(s); }
 });
 
@@ -208,7 +197,7 @@ test('live visibility hides distant and cloaked enemies, sensor reveals restore 
     // Out of sight 2000 units off, then in sight at 40.
     p.x = c.x + 2000;
     assert.equal(visibleTo(s, p, c), false);
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), false);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), false);
     p.x = c.x - 40; assert.equal(visibleTo(s, p, c), true);
     c.cloak = 10; assert.equal(visibleTo(s, p, c), false);
     c.revealed = 10; assert.equal(visibleTo(s, p, c), true);

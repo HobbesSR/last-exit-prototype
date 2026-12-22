@@ -1,4 +1,4 @@
-import { viewSourceOf } from '../../shared/simulation/visibility.ts';
+import { matchOf } from '../../shared/simulation/tick.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../../shared/simulation.ts';
 import { createDiscovery, discoveryGrid } from '../../shared/discovery.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
@@ -33,9 +33,10 @@ function settle(s, actors, players) {
  */
 export const now = (s, p) => stateOf(s).players[s.players.indexOf(p)];
 /** The discovery cells `p` has discovered: the core's once started (27.2 "Projection and knowledge"), else as arranged. */
-export const discoveredBy = (s, p) => { const v = viewSourceOf(s); return new Set(v.knowledge.discovered(v.slotOf(p.id)) ?? []); };
-/** The cues `p` hears that last past the game's tick, read as `discoveredBy` reads. */
-export const hears = (s, p) => { const v = viewSourceOf(s); return v.knowledge.heard(v.slotOf(p.id), s.tick); };
+export const discoveredBy = (s, p) => new Set((matchOf(s) ? matchOf(s).memory(p.id) : p.discovery)?.discovered ?? []);
+/** The cues `p` hears that last past the game's tick. */
+export const hears = (s, p) => (matchOf(s)?.heard(p.id).map(({ at: [x, y], tick, until }) => ({ x, y, tick, until })) ?? p.heard ?? [])
+  .filter(cue => cue.until > s.tick);
 
 /** A physics game on `map` with exactly `actors`, each a bot unless `bot: false`; the shipped content unless given. Dispose of it with `disposePhysics`. */
 export async function stagePhysics(map, { seed = 4217, content = defaultContent(), actors }) {

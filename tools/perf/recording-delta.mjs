@@ -181,7 +181,7 @@ let count = 0, fullDigest = createHash('sha256'), fullMax = 0, verified = 0, str
 const kept = { cadence: cadences[Math.floor(cadences.length / 2)] };
 try {
   do {
-    const state = count ? match.advance() : match.snapshot();
+    const state = count ? (match.advance(), match.frame()) : match.frame();
     const t0 = performance.now();
     const line = JSON.stringify({ state, commands: [] });
     stringifyMs.push(performance.now() - t0);
@@ -279,7 +279,7 @@ async function verify(variants) {
   let i = 0, checked = 0;
   try {
     do {
-      const state = i ? again.advance() : again.snapshot();
+      const state = i ? (again.advance(), again.frame()) : again.frame();
       const line = JSON.stringify({ state, commands: [] });
       fresh.update(line + '\n');
       variants.forEach((variant, v) => {

@@ -178,17 +178,15 @@ test('a contestant routes over unknown ground with the same intent until it surv
   assert.fail('the surveyed wall should change the route and movement command');
 });
 
-test('item, door and survey memory stay out of snapshots and every projection', async t => {
-  const { s, p } = await lone();
+test('item, door and survey memory stay out of frames and every view', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent()), [p] = s.players, { match } = startGame(s);
   t.after(() => disposePhysics(s));
-  p.discovery.items.set('remembered-cell', { id: 'remembered-cell', kind: 'cell', x: p.x + 5000, y: p.y });
-  // Door observations and surveyed cells, which navigation's knowledge filter reads (22.6, #423), stay private too.
-  p.discovery.gates = new Map([['remembered-door', { open: false, locked: true }]]);
-  p.discovery.surveyed = new Set([1, 2, 3]);
-  const frame = snapshot(s);
-  for (const secret of ['remembered-cell', 'remembered-door', 'surveyed', 'revision']) {
-    assert.equal(JSON.stringify(frame).includes(secret), false, secret);
-    for (const viewer of s.players) assert.equal(JSON.stringify(playerView(s, frame, viewer.id)).includes(secret), false, viewer.id);
+  stepGame(s);
+  const memory = match.memory(p.id);
+  assert.ok(memory.surveyed.size ?? memory.surveyed.length, 'the bot has surveyed cells, which navigation reads (22.6, #423)');
+  for (const secret of ['surveyed', 'revision', 'memory']) {
+    assert.equal(JSON.stringify(snapshot(s)).includes(`"${secret}"`), false, secret);
+    for (const viewer of s.players) assert.equal(JSON.stringify(playerView(s, viewer.id)).includes(`"${secret}"`), false, viewer.id);
   }
 });
 

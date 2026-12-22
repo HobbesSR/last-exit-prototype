@@ -88,15 +88,15 @@ test("a cue is in its hearer's own projection only, and never in a snapshot", as
     const frame = snapshot(s);
     assert.equal(JSON.stringify(frame).includes('"heard"'), false, 'snapshots and recordings carry no cues');
     for (const viewer of [shooter, near, gladiator]) {
-      const view = playerView(s, frame, viewer.id);
+      const view = playerView(s, viewer.id);
       for (const p of view.players) {
         if (p.id === viewer.id && viewer !== shooter) assert.equal(p.heard.length, 1, viewer.id);
         else assert.equal(p.heard, undefined, `${p.id} in ${viewer.id}'s view`);
       }
     }
-    assert.equal(JSON.stringify(playerView(s, frame, 'spectator')).includes('"heard"'), false);
+    assert.equal(JSON.stringify(playerView(s, 'spectator')).includes('"heard"'), false);
     run(s, { ticks: 80 });
-    assert.equal(playerView(s, snapshot(s), near.id).players.find(p => p.id === near.id).heard, undefined, 'a faded cue leaves the frame');
+    assert.equal(playerView(s, near.id).players.find(p => p.id === near.id).heard, undefined, 'a faded cue leaves the frame');
   } finally { disposePhysics(s); }
 });
 

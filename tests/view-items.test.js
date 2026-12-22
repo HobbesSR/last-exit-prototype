@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { createMatch } from '../server/match.js';
 import { generatedMap } from './helpers/room-harness.js';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { POTENTIAL } from '../shared/simulation/visibility.ts';
+import { POTENTIAL_RADIUS as POTENTIAL } from '../shared/view.ts';
 import { addItems } from '../shared/simulation/ground-items.ts';
 import { distance } from '../shared/simulation/geometry.ts';
 import { itemId } from './helpers/item-identity.js';
 
-// #641: a player's view reads its items through the ground grid. The grid may only spare testing items out of
+// #641: the core finds a view's items through a grid. The grid may only spare testing items out of
 // reach; the potential-visibility rule still decides, so a view holds exactly what the whole-list filter gives:
 // nothing hidden gained, nothing visible lost.
 test('a player view holds exactly the items within potential visibility, in list order (#641)', async () => {
@@ -26,12 +26,13 @@ test('a player view holds exactly the items within potential visibility, in list
       edge.add(id);
       addItems(s, { id, kind: 'med', x: p.x + r * Math.cos(angle), y: p.y + r * Math.sin(angle) });
     }
-    let frame = match.snapshot(), compared = 0, edgeIn = 0, edgeOut = 0;
-    for (let tick = 0; tick < 240 && match.phase === 'live'; tick++, frame = match.advance()) {
+    match.start();
+    let frame = match.frame(), compared = 0, edgeIn = 0, edgeOut = 0;
+    for (let tick = 0; tick < 240 && match.phase === 'live'; tick++, match.advance(), frame = match.frame()) {
       const hydrated = renderedSnapshot(s.map, frame);
       for (const p of hydrated.players) {
         const expected = hydrated.items.filter(i => distance(p, i) < POTENTIAL).map(i => i.id);
-        const view = match.project(frame, p.id), shown = view.items.map(i => i.id);
+        const view = match.view(match.watching(p.id)), shown = view.items.map(i => i.id);
         assert.deepEqual(shown, expected, `tick ${frame.tick} player ${p.id}`);
         const carried = new Set(shown);
         for (const body of view.bodies ?? []) if (body.owner.kind === 'item') assert.ok(carried.has(body.owner.itemId), `body without its item`);
@@ -41,6 +42,6 @@ test('a player view holds exactly the items within potential visibility, in list
     }
     assert.ok(compared > 500 && edgeIn > 0 && edgeOut > 0, 'views were compared on both sides of the edge');
     // The directed view is unculled: every item.
-    assert.deepEqual(match.project(frame, null).items.map(i => i.id), frame.items.map(i => i.id));
+    assert.deepEqual(match.view({ kind: 'dev' }).items.map(i => i.id), frame.items.map(i => i.id));
   } finally { match.dispose(); }
 });

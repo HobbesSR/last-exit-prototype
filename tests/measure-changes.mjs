@@ -36,9 +36,10 @@ const keyed = list => new Map((list ?? []).map((entry, index) => [keyOf(entry, i
 const stats = Object.fromEntries(Object.keys(collections).map(name => [name,
   { size: [], changed: [], added: [], removed: [], everChanged: new Set(), seen: new Set(), fields: {} }]));
 
-let previous = Object.fromEntries(Object.entries(collections).map(([name, pick]) => [name, keyed(pick(match.snapshot()))]));
+let previous = Object.fromEntries(Object.entries(collections).map(([name, pick]) => [name, keyed(pick(match.frame()))]));
 for (let tick = 0; tick < ticks && match.phase === 'live'; tick++) {
-  const frame = match.advance();
+  match.advance();
+  const frame = match.frame();
   for (const [name, pick] of Object.entries(collections)) {
     const current = keyed(pick(frame)), before = previous[name], s = stats[name];
     let changed = 0, added = 0;

@@ -1,7 +1,7 @@
 import { renderedPlayerView as playerView } from './helpers/relational.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameRecord, createGame, disposePhysics, step, snapshot, } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, step, snapshot } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { discoveredBy } from './helpers/scenario.js';
 import { createMatch } from '../server/match.js';
@@ -19,11 +19,10 @@ import {
   createDiscovery,
   discover,
   foldDiscovery,
-  createDiscoveryEncoder,
   createDiscoveryDecoder,
   isDiscovered,
   isFeatureDiscovered,
-  discoveryTables,
+  discoveryTables
 } from '../shared/discovery.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 import { coreSight, initCoreSight } from '../shared/sight-core.ts';
@@ -171,8 +170,9 @@ test('cells beyond DISCOVERY_RADIUS are not discovered', () => {
   assert.equal(isDiscovered(memory, map, 2000, 2000), false);
 });
 
-test('gladiators have no discovery memory', () => {
-  const s = game();
+test('gladiators have no discovery memory', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent());
+  t.after(() => disposePhysics(s));
   const gladiator = s.players.find(p => p.role === 'gladiator');
   assert.ok(gladiator, 'gladiator exists');
   assert.equal(gladiator.discovery, undefined, 'gladiator must not have discovery memory');
@@ -207,8 +207,9 @@ test('discovery is stable under a pure fold over recorded frames', async () => {
   } finally { disposePhysics(s); }
 });
 
-test('discovered field is present only in player own frame projection as plain array', () => {
-  const s = game();
+test('discovered field is present only in player own frame projection as plain array', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent());
+  t.after(() => disposePhysics(s));
   const c0 = s.players[0]; // contestant
   const c1 = s.players[1]; // contestant
   const g0 = s.players.find(p => p.role === 'gladiator');
@@ -219,7 +220,7 @@ test('discovered field is present only in player own frame projection as plain a
   const frame = snapshot(s);
 
   // 1. In c0's own view: c0 has discovered; c1 does not; g0 does not
-  const viewC0 = playerView(s, frame, c0.id);
+  const viewC0 = playerView(s, c0.id);
   const meInView = viewC0.players.find(p => p.id === c0.id);
   assert.ok(meInView.discovered, 'own player projection must carry discovered');
   assert.ok(Array.isArray(meInView.discovered), 'own player projection carries plain array of cell indices');
@@ -235,57 +236,24 @@ test('discovered field is present only in player own frame projection as plain a
   assert.equal(gladiatorInView.discovered, undefined, 'gladiator in view must not carry discovered');
 
   // 2. In spectator view: no player carries discovered
-  const viewSpectator = playerView(s, frame, 'spectator');
+  const viewSpectator = playerView(s, 'spectator');
   for (const p of viewSpectator.players) {
     assert.equal(p.discovered, undefined, 'spectator view must never carry discovered');
   }
 
   // 3. In gladiator own view: gladiator has no discovered
-  const viewG0 = playerView(s, frame, g0.id);
+  const viewG0 = playerView(s, g0.id);
   const gMe = viewG0.players.find(p => p.id === g0.id);
   assert.equal(gMe.discovered, undefined, 'gladiator own projection must not carry discovered');
 });
 
-test('keyframe-then-changes deltas add up to the keyframe', () => {
-  const encoder = createDiscoveryEncoder();
-  const decoder = createDiscoveryDecoder();
-
-  // Baseline keyframe
-  const initial = [1, 2, 3];
-  const encoded0 = encoder.encode(initial);
-  assert.ok(encoded0.k > 0);
-  const initialWire = encoded0.all();
-  assert.deepEqual(initialWire.all, [1, 2, 3]);
-  decoder.decode(initialWire);
-  assert.deepEqual(decoder.known, new Set([1, 2, 3]));
-
-  // Incremental additions
-  const step1 = [1, 2, 3, 4, 5];
-  const encoded1 = encoder.encode(step1);
-  assert.equal(encoded1.k, encoded0.k, 'same keyframe retained when within budget');
-  assert.deepEqual(encoded1.changes.set, [4, 5]);
-  decoder.decode(encoded1.changes);
-  assert.deepEqual(decoder.known, new Set([1, 2, 3, 4, 5]));
-
-  // Exceeding rekey floor triggers new keyframe
-  const many = Array.from({ length: 30 }, (_, i) => i + 1);
-  const encodedMany = encoder.encode(many);
-  assert.ok(encodedMany.k > encoded0.k, 'new process-unique keyframe cut when changes exceed budget');
-  const manyWire = encodedMany.all();
-  assert.deepEqual(manyWire.all, many);
-  decoder.decode(manyWire);
-  assert.deepEqual(decoder.known, new Set(many));
-
-  // Dropping/forgetting cells triggers re-key
-  const dropped = [1, 2];
-  const encodedDrop = encoder.encode(dropped);
-  assert.ok(encodedDrop.k > encodedMany.k, 'dropping cells triggers new keyframe');
-  assert.deepEqual(encodedDrop.all().all, [1, 2]);
-
-  // Plain array replaces known set in decoder
-  const plain = [100, 101];
-  decoder.decode(plain);
-  assert.deepEqual(decoder.known, new Set([100, 101]));
+test('a client adds each change to the keyframe it holds, and a plain array replaces both', () => {
+  const decoder = createDiscoveryDecoder(), after = wire => [...decoder.decode(wire)];
+  assert.deepEqual(after({ k: 1, all: [1, 2, 3] }), [1, 2, 3]);
+  assert.deepEqual(after({ k: 1, set: [4, 5] }), [1, 2, 3, 4, 5]);
+  assert.deepEqual(after({ k: 9, set: [6] }), [1, 2, 3, 4, 5], 'changes against a keyframe it lacks are left');
+  assert.deepEqual(after({ k: 2, all: [1, 2], set: [7] }), [1, 2, 7], 'a new keyframe forgets the old');
+  assert.deepEqual(after([100, 101]), [100, 101]);
 });
 
 test('room broadcast: dropped frames and catch-up batches preserve client discovery', async () => {

@@ -356,7 +356,7 @@ struct Shapes {
 }
 
 impl Frames {
-    /// The frames of a match that has not stepped.
+    /// The frames of a match from here on, whose history until now is the opening's.
     pub fn new(game: &mut LiveMatch, opening: Opening, seats: Vec<SeatText>) -> Self {
         let poses = game.poses();
         let state = game.game().state();
@@ -398,7 +398,7 @@ impl Frames {
             },
             slot_of: slot_of.map(|(place, slot)| (place.actor, slot)).collect(),
             seats,
-            tick: 0,
+            tick: game.last().map_or(0, |step| step.completed.tick),
             phase: Phase::Live,
             stranded: BTreeSet::new(),
             handovers: BTreeMap::new(),
@@ -1077,5 +1077,32 @@ impl Recorder {
         self.kept("bodies", last, &frame.bodies);
         self.member("tethers", &frame.tethers);
         self.member("hookFlights", &frame.hook_flights);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_body_gets_a_new_id_each_time_it_enters_the_world_and_a_generation_renewed_only_by_a_warp()
+    {
+        let (prop, item) = (BodyId::Prop(7), BodyId::Item(ItemId(3)));
+        let mut lives = Lives::start([prop]);
+        let life = |lives: &Lives, body| lives.get(body).map(|life| (life.id, life.generation));
+        assert_eq!(life(&lives, prop), Some((1, 1)));
+        lives.take(&[Marker::Placed(item), Marker::Warped(prop)]);
+        assert_eq!(life(&lives, prop), Some((1, 2)));
+        assert_eq!(life(&lives, item), Some((2, 1)));
+        assert!(lives.placed().iter().eq([&item]));
+        // Left and entered again in one tick: a new lifetime, whatever order the markers came in.
+        lives.take(&[Marker::Placed(prop), Marker::Removed(prop)]);
+        assert_eq!(life(&lives, prop), Some((3, 1)));
+        assert!(lives.placed().iter().eq([&prop]));
+        // Removed, then readmitted on a later tick.
+        lives.take(&[Marker::Removed(item)]);
+        assert_eq!(life(&lives, item), None);
+        lives.take(&[Marker::Placed(item)]);
+        assert_eq!(life(&lives, item), Some((4, 1)));
     }
 }

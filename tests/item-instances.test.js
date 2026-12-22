@@ -168,7 +168,7 @@ test('snapshot is detached; carried identity and the counter stay private', asyn
   const { s, p, q } = await fixture(t);
   p.inventory[0] = { kind: 'cell', charge: 63, instanceId: 'cell-1', lineageId: 'root-1', quality: 5 };
   q.x = 130; q.y = 200;
-  const frame = snapshot(s), own = playerView(s, frame, p.id), other = playerView(s, frame, q.id);
+  const frame = snapshot(s), own = playerView(s, p.id), other = playerView(s, q.id);
   assert.equal(frame.itemSerial, s.itemSerial, 'the outward compatibility field stays on the legacy schedule');
   assert.equal(own.itemSerial, undefined);
   assert.equal(other.itemSerial, undefined);

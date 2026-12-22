@@ -78,7 +78,7 @@ test('spiders grapple either role, release targets beyond the leash, and keep ta
   const { s, p, g, trap } = await fixture('spider');
   try {
     step(s); assert.ok(now(s, p).stun > 0, 'grappled'); assert.ok(now(s, p).hp < 100);
-    const view = playerView(s, snapshot(s), p.id); assert.equal(Object.hasOwn(view.traps[0], 'targetId'), false);
+    const view = playerView(s, p.id); assert.equal(Object.hasOwn(view.traps[0], 'targetId'), false);
     assert.ok(startGame(s).boundary.teleport(p.id, [trap.homeX - 500, now(s, p).y]));
     step(s); assert.equal(stateOf(s).traps[0].targetId, null);
     const crawled = stateOf(s).traps[0];

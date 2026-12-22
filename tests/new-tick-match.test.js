@@ -32,7 +32,7 @@ test('the new path records the inbound queue each tick spent, beside the room\'s
     assert.ok(frame.bodies.length > 0);
     // A measurement between the start and the first tick is that tick's observation.
     match.setViewLag('p1', 200);
-    frame = match.advance();
+    match.advance(); frame = match.frame();
     assert.deepEqual(match.spent().filter(c => c.type !== 'command'), [{ type: 'observation', kind: 'viewLag', id: 'p1', ticks: viewLagFrom(200) },
       ...inputLeadFrom(200) !== inputLeadFrom(40) ? [{ type: 'observation', kind: 'inputLead', id: 'p1', ticks: inputLeadFrom(200) }] : []]);
     // The bots acted, and their commands are derived, not recorded.
@@ -45,7 +45,7 @@ test('the new path records the inbound queue each tick spent, beside the room\'s
     assert.equal(match.acceptInput('p1', { seq: 1, tick: match.tick + 1 }), null, 'a sequence already received is refused');
     assert.ok(Array.isArray(match.setViewLag('p1', 400)));
     assert.ok(match.teleport('p1', 600, 600));
-    frame = match.advance();
+    match.advance(); frame = match.frame();
     const spent = match.spent();
     // What arrived for p1, in the order the core spent it: the observations as they came, then the tick's command.
     assert.deepEqual(spent.filter(c => c.id === 'p1' || c.body === 'actor:p1'), [
@@ -62,7 +62,7 @@ test('the new path records the inbound queue each tick spent, beside the room\'s
     assert.equal(frame.physics, undefined);
     assert.equal(frame.rng, undefined);
     assert.deepEqual(JSON.parse(frameLine(match.recorded(), spent).line), { state: JSON.parse(JSON.stringify(frame)), commands: JSON.parse(JSON.stringify(spent)) });
-    assert.equal(match.project(frame, 'p1').self.playerIdx, frame.players.findIndex(p => p.id === 'p1'));
+    assert.equal(match.view(match.watching('p1')).self.playerIdx, frame.players.findIndex(p => p.id === 'p1'));
 
     // A seat handed to a bot and taken back is an observation each, which mark where its commands are derived instead.
     assert.equal(match.leave('p1'), true);

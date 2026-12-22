@@ -5,14 +5,11 @@ import { wireCodec, readServerMessage } from '../shared/wire-schema.ts';
 import { MissingBaseline } from '../shared/wire-codec.ts';
 import { createLayerDecoder } from '../shared/frame-layers.ts';
 import { createDiscoveryDecoder } from '../shared/discovery.ts';
-import { createEventWindow, createFastHistory, createFastReader, fastFrame, holdItemBodies, keptEvents, quantize, FAST_HISTORY_TICKS, DATAGRAM_PAYLOAD_BYTES, MAX_FAST_DATAGRAM_BYTES } from '../shared/fast-state.ts';
-import { participant } from '../shared/simulation/event-records.ts';
+import { createEventWindow, fastFrame } from './helpers/fast-frame.js';
+import { createFastHistory, createFastReader, holdItemBodies, keptEvents, FAST_HISTORY_TICKS, DATAGRAM_PAYLOAD_BYTES, MAX_FAST_DATAGRAM_BYTES } from '../shared/fast-state.ts';
 import { roomOf } from '../shared/simulation/tick.ts';
 import { KEPT_EVENTS } from '../shared/simulation/rules.ts';
 import { deliversFast } from '../server/room-views.js';
-import { EFFECT_KINDS } from '../shared/enum-tables.ts';
-import { FAST_QUANTA } from '../shared/wire-schema.generated.ts';
-import { UNITS_PER_METRE } from '../shared/physics/units.ts';
 
 // The split delivery (24.5.1 "Stage 3's contracts"): a player session with datagrams is sent its fast state on
 // datagrams, as deltas against the newest frame it acknowledged, and its slow layers on the stream. A fake
@@ -138,7 +135,7 @@ test('through bursts of loss every event reaches the client once, where the last
     each: (i, room) => {
       const match = room.game && roomOf(room.game);
       if (!burst(i) || !match) return;
-      const actor = participant(room.game, room.game.players[0]);
+      const actor = { playerIdx: 0, name: room.game.players[0].name };
       for (let k = 0; k < 2; k++) match.arrangeEvent({ kind: 'respawned', actor });
     },
   });
@@ -168,13 +165,6 @@ test('a reader draws the newest six events, each once, from frames that carry a 
   assert.deepEqual(keptEvents([e(1), e(2)], [e(2), e(3)]), [e(1), e(2), e(3)], 'held once');
   const window = Array.from({ length: 9 }, (_, i) => e(i + 3));
   assert.deepEqual(keptEvents([e(1), e(2), e(3)], window), window.slice(-KEPT_EVENTS), 'the newest six');
-  // The server's window: an event stays for the history's span after its tick, beside the projection's own.
-  const win = createEventWindow(4);
-  assert.deepEqual(win({ tick: 1, events: [e(1, 1)] }).events, [e(1, 1)]);
-  assert.deepEqual(win({ tick: 2, events: [e(2, 2)] }).events, [e(1, 1), e(2, 2)], 'kept after the projection drops it');
-  assert.deepEqual(win({ tick: 5, events: [e(5, 5)] }).events, [e(2, 2), e(5, 5)], 'until four ticks have passed');
-  const frame = { tick: 9, events: [e(5, 5)] };
-  assert.equal(win(frame), frame, 'nothing older kept: the frame itself');
   // The reader: arrivals per call, through a frame before any `slow`, a stale one and a paused re-send.
   const reader = createFastReader();
   const fast = (tick, events) => reader.fast({ rosterRevision: 1, slowVersion: 1, state: { tick, phase: 'live', events } });
@@ -351,38 +341,4 @@ test('health counts the fast messages a session took, by the path each went', as
     assert.ok(!h.service.rooms.has(made.id), 'the room retired');
     assert.deepEqual(counts(), last, 'and its counts are kept (24.2 "Byte budget")');
   } finally { await h.service.close(); }
-});
-
-test('the fast part rounds only the fields prediction does not collide with, so a change within a quantum sends nothing', () => {
-  const self = { x: 10.123456, y: 4.987654, heading: 0.1234567 }, body = { id: 1, x: 10.123456, y: 4.987654, angle: 0.3 };
-  const view = { tick: 9, self, bodies: [body], items: [], gates: [],
-    players: [{ playerIdx: 2, heading: 1000.1 * FAST_QUANTA.players.heading, x: 3.14159 }], projectiles: [{ id: 4, x: 1.3, y: -2.7, dx: 0.33333, dy: -0.1, life: 3 }],
-    effects: [{ id: 5, x: 7.77777, y: 8.88888, radius: 1.2345, life: 4 }], hookFlights: [{ id: 6, a: 1, casterIdx: 2, x: 5.55555, y: -6.66666 }],
-    traps: [{ id: 't', kind: 'turret', x: 1.111, y: 2.5, homeX: 2.222, homeY: -3.333, heading: -0.5555, offset: 0.123 }] };
-  const fast = fastFrame(view);
-  assert.equal(fast.self, self, 'the viewer\'s own record is exact, the projection\'s own');
-  assert.equal(fast.bodies[0], body, 'every body is exact');
-  assert.equal(view.players[0].heading, 1000.1 * FAST_QUANTA.players.heading, 'the view keeps its exact values');
-  for (const [list, quanta] of Object.entries(FAST_QUANTA)) for (const [i, record] of (fast[list] ?? []).entries()) {
-    for (const [field, value] of Object.entries(record)) {
-      const exact = view[list][i][field];
-      if (field in quanta) {
-        assert.equal(value, quantize(exact, quanta[field]), `${list}.${field} is rounded`);
-        assert.ok(Math.abs(value - exact) <= quanta[field] / 2, `${list}.${field} within half a quantum`);
-      } else assert.equal(value, exact, `${list}.${field} is exact`);
-    }
-  }
-  assert.equal(fast.effects[0].radius, 1.2345, 'radius is exact (24.1)');
-  assert.ok(Number.isNaN(quantize(NaN, FAST_QUANTA.players.heading)), 'a bad value stays bad, for the codec to refuse, never 0');
-  assert.deepEqual(Object.keys(FAST_QUANTA).filter(list => !fast[list]?.length), [], 'every rounded list is exercised');
-  // Every rounded list, through the live schema's fast records: the frame rebuilds exactly as rounded.
-  const codec = wireCodec(), state = { tick: 9, phase: 'live', hazardX: 0, slots: 0, exitSlots: [0, 1, 1], contestantsActive: 1,
-    players: [{ playerIdx: 2, heading: fast.players[0].heading, status: 'active', hp: 100, maxHp: 100, shield: 0, weapon: 1, cloak: 0, revealed: 0, x: fast.players[0].x, y: 0 }],
-    traps: fast.traps, projectiles: [{ ...fast.projectiles[0], owner: 'p', damage: 5 }], effects: [{ ...fast.effects[0], kind: EFFECT_KINDS[0] }], hookFlights: fast.hookFlights };
-  const sent = { type: 'fast', rosterRevision: 1, slowVersion: 1, state };
-  assert.deepEqual(codec.decode(codec.encode(sent)), sent);
-  assert.throws(() => codec.encode({ ...sent, state: { ...state, hookFlights: view.hookFlights } }), /not on the grid/, 'an unrounded value is refused');
-  // A heading moving within its quantum is no change (fast-delta.test.js rebuilds real rounded frames through the schema).
-  const nudged = fastFrame({ ...view, players: [{ ...view.players[0], heading: view.players[0].heading + FAST_QUANTA.players.heading / 8 }] });
-  assert.deepEqual(nudged.players, fast.players);
 });

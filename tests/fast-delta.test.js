@@ -4,7 +4,7 @@ import { roomHarness } from './helpers/room-harness.js';
 import { wireCodec } from '../shared/wire-schema.ts';
 import { against, createDescriptorCodec, FORMAT, MissingBaseline } from '../shared/wire-codec.ts';
 import { createLayerDecoder } from '../shared/frame-layers.ts';
-import { fastFrame } from '../shared/fast-state.ts';
+import { fastFrame } from './helpers/fast-frame.js';
 
 // The codec's deltas (24.5 stage 3, wire-codec.ts "Deltas"): a player view's fast part, written as changes
 // against an earlier frame the reader holds, rebuilds that frame exactly. fast-delivery.test.js covers sending it.

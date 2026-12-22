@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { WIRE_RECORDS } from '../shared/wire-schema.generated.ts';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 import { roomHarness } from './helpers/room-harness.js';
@@ -8,10 +9,6 @@ import { gunzip } from '../shared/gzip.ts';
 import { createDescriptorCodec, FORMAT } from '../shared/wire-codec.ts';
 import { WIRE_VERSION } from '../shared/protocol.ts';
 import { TOOL_SLOT } from '../shared/equipment.ts';
-import {
-  eventFields, ownPlayerFields, physicsBodyFields, physicsHookFlightFields, physicsTetherFields, projectileFields, trapFields,
-} from '../shared/simulation/projection-contract.ts';
-import { observed } from '../shared/simulation/visibility.ts';
 
 // The descriptor codec's outbound schema (#1131 stage 1): every live `state` message decodes to exactly what
 // JSON.parse gives, constructed records match their builders, and malformed bytes are refused (24.1).
@@ -61,30 +58,30 @@ test('every live state message of a room decodes to what JSON gives, in a fracti
 const shapes = [{ kind: 'circle', radius: 12.25 }, { kind: 'box', hx: 8, hy: 0.1 }, { kind: 'convex', vertices: [{ x: 0, y: 0 }, { x: 4.5, y: -3 }, { x: 0.1, y: 7 }] }];
 const owners = [{ kind: 'actor', playerIdx: 2 }, { kind: 'item', itemId: 41 }, { kind: 'prop', propId: 0, profile: 'explosive-barrel', fuse: 12 }];
 const body = (shape, owner, extra = {}) => ({ id: 7, kind: owner.kind === 'actor' ? 'actor' : 'prop', shape, x: 40 * Math.fround(1.3), y: -80, angle: Math.fround(0.5),
-  vx: 40 * Math.fround(-2.7), vy: 0, omega: Math.fround(0.25), sleeping: false, generation: 33, owner, ...extra });
+  generation: 33, owner, ...(owner.kind === 'actor' ? {} : { vx: 40 * Math.fround(-2.7), vy: 0 }), ...extra });
 
 test('families a short bot match never sends round-trip exactly', async () => {
   const base = structuredClone((await liveTraffic()).find(m => m.state.phase === 'live' && m.state.self));
   const state = base.state;
-  state.bodies = { k: 9, all: [...shapes.flatMap(shape => owners.map(owner => physicsBodyFields(body(shape, owner), owner.kind !== 'actor')))],
-    set: [physicsBodyFields(body(shapes[1], owners[1], { discontinuity: 'placed' }))], drop: [3, 1048575] };
+  state.bodies = { k: 9, all: shapes.flatMap(shape => owners.map(owner => body(shape, owner))),
+    set: [body(shapes[1], owners[1], { discontinuity: 'placed' })], drop: [3, 1048575] };
   delete state.bodies.set[0].shape; // a change set omits a shape its keyframe holds (24.4)
-  state.tethers = [physicsTetherFields({ id: 5, a: 7, b: 8 })];
-  state.hookFlights = [physicsHookFlightFields({ id: 5, a: 7, casterIdx: 2, x: 10.123456789, y: -4, anchored: true })];
+  state.tethers = [{ id: 5, a: 7, b: 8 }];
+  state.hookFlights = [{ id: 5, a: 7, casterIdx: 2, x: 10.123456789, y: -4, anchored: true }];
   state.predictionTethered = true; state.hookActive = true;
   // Traps as authored carry only their kind's fields; `spent` appears only once a mine has fired (rust/core/src/tick/hazards.rs).
   state.traps = [
-    { id: 'trap-1', kind: 'turret', x: 3, y: 4.5, homeX: 3, homeY: 4, heading: Math.PI / 3, offset: 2, cooldown: 7.5, aiming: true, firing: false, warning: true, targetId: 'c0' },
+    { id: 'trap-1', kind: 'turret', x: 3, y: 4.5, homeX: 3, homeY: 4, heading: Math.PI / 3, offset: 2, cooldown: 7.5, aiming: true, firing: false, warning: true },
     { id: 'trap-mine', kind: 'mine', x: 580, y: 525, heading: 0 }, { id: 'trap-spent', kind: 'mine', x: 1, y: 2, heading: 0, cooldown: 0, offset: 0, spent: true },
     { id: 'trap-spider', kind: 'spider', x: 640, y: 525, homeX: 640, homeY: 525, heading: 0.4 },
     { id: 'trap-flame', kind: 'flame', x: 770, y: 525, heading: -Math.PI / 2, warning: true, firing: false },
-  ].map(trap => trapFields(trap));
-  state.projectiles = [projectileFields({ id: 3, owner: 'trap-1', trap: true, x: 1 / 3, y: 2, dx: Math.cos(1) * 35, dy: Math.sin(1) * 35, life: 4, damage: 10.8 })];
+  ];
+  state.projectiles = [{ id: 3, owner: 'trap-1', trap: true, x: 1 / 3, y: 2, dx: Math.cos(1) * 35, dy: Math.sin(1) * 35, life: 4, damage: 10.8 }];
   state.events = [
     { kind: 'pod_powered', actor: { playerIdx: 0, name: 'Mica' }, slotsRemaining: 2 }, { kind: 'cell_charged', actor: { playerIdx: 1, name: 'Ω' } },
     { kind: 'eliminated', target: { playerIdx: 1, name: 'Rook' }, source: { playerIdx: 0, name: 'Mica' } }, { kind: 'eliminated', target: { playerIdx: 3, name: 'x' } },
     { kind: 'respawned', actor: { playerIdx: 1, name: 'Rook' } }, { kind: 'match_finished' },
-  ].map((e, i) => eventFields({ id: i + 1, tick: 100 + i, ...e }));
+  ].map((e, i) => ({ id: i + 1, tick: 100 + i, ...e }));
   state.effects = [{ id: 9, x: 41.62, y: 3134, kind: 'slash', radius: 30, life: 12 }];
   state.self = { ...state.self, hp: 87.04, shield: 12.5, heading: -2.5, lastSeq: -1, inputMargin: -3, inputStalled: 2,
     inventory: [null, { id: 4, kind: 'weapon', weaponType: 'rifle', ammo: 30, quality: 2 }, null], selectedSlot: 1,
@@ -95,19 +92,19 @@ test('families a short bot match never sends round-trip exactly', async () => {
   state.self.projector = { state: 'active', shield: 35.5, capacity: 50 };
   state.self.inventory[0] = { kind: 'cell', charge: 2, capacity: 3 };
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'shield-projector' };
-  state.events.push(eventFields({ id: 20, tick: 110, kind: 'shield_cracked', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 }));
+  state.events.push({ id: 20, tick: 110, kind: 'shield_cracked', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 });
   const message = { type: 'state', state };
   assert.deepEqual(roundTrip(message), message);
   // The stun pulse travels in the tool slot, as a ring effect, and as an event.
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'stun-pulse' };
   state.effects.push({ id: 10, x: 42, y: 3134, kind: 'stun-pulse', radius: 30, life: 12 });
-  state.events.push(eventFields({ id: 21, tick: 111, kind: 'stun_pulse', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 }));
+  state.events.push({ id: 21, tick: 111, kind: 'stun_pulse', actor: { playerIdx: 0, name: 'Mica' }, cell: 8 });
   assert.deepEqual(roundTrip(message), message);
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'dash' };
   state.effects.push({ id: 11, x: 52, y: 3134, kind: 'dash', radius: 42, life: 12 });
   assert.deepEqual(roundTrip(message), message);
   state.self.inventory[TOOL_SLOT] = { kind: 'tool', tool: 'explosive-grenade', count: 2 };
-  state.projectiles.push(projectileFields({ id: 4, owner: 'p1', tool: 'explosive-grenade', x: 12, y: 34, dx: 24, dy: 0, life: 18, damage: 50 }));
+  state.projectiles.push({ id: 4, owner: 'p1', tool: 'explosive-grenade', x: 12, y: 34, dx: 24, dy: 0, life: 18, damage: 50 });
   state.effects.push({ id: 12, x: 64, y: 3134, kind: 'explosion', radius: 120, life: 12 });
   state.effects.push({ id: 13, x: 74, y: 3134, kind: 'flash', radius: 140, life: 12 });
   state.effects.push({ id: 14, x: 84, y: 3134, kind: 'concussion', radius: 130, life: 12 });
@@ -138,7 +135,7 @@ test('numbers, strings and absence keep their exact JSON meaning', async () => {
     const decoded = roundTrip(withSelf({ hp })).state.self.hp;
     assert.ok(Object.is(decoded, JSON.parse(JSON.stringify(hp))), `hp ${hp} decoded as ${decoded}`);
   }
-  const f64Pose = physicsBodyFields(body(shapes[0], owners[0], { x: 0.1, y: -42.125, angle: 0.1, vx: 123.456, vy: -0.3 }));
+  const f64Pose = body(shapes[0], owners[0], { x: 0.1, y: -42.125, angle: 0.1, vx: 123.456, vy: -0.3 });
   assert.deepEqual(roundTrip({ type: 'state', state: { ...base.state, bodies: [f64Pose] } }).state.bodies[0], f64Pose);
   // Lone surrogates survive in their own form; well-formed text of any script travels as UTF-8.
   for (const name of ['', 'Rook', 'Ωmega 漢字 🙂', '\uD800', 'a\uDC00b', 'x'.repeat(200)]) {
@@ -166,7 +163,7 @@ test('values outside the schema are refused on encode', async () => {
     ['a fractional counter', s => { s.tick = 1.5; }],
     ['a negative counter', s => { s.contestantsActive = -1; }],
     ['an unknown phase', s => { s.phase = 'paused'; }],
-    ['a non-finite body pose', s => { s.bodies = [physicsBodyFields(body(shapes[0], owners[0], { x: Infinity }))]; }],
+    ['a non-finite body pose', s => { s.bodies = [body(shapes[0], owners[0], { x: Infinity })]; }],
     ['an unknown layer key', s => { s.items = { k: 1, extra: [] }; }],
     ['null where none is declared', s => { s.self.hp = null; }],
   ]) assert.throws(variant(change), TypeError, why);
@@ -323,4 +320,11 @@ test('effect wire enum retains its published byte ordinals', () => {
     assert.deepEqual(effectKind.encode({ type: 'm', v: name }), bytes);
     assert.deepEqual(effectKind.decode(bytes), { type: 'm', v: name });
   }
+});
+
+test('an opponent is sent exactly these fields', () => {
+  // Written out, not read from the schema: every field declared there reaches each opponent in range, so one that
+  // belongs here is added on purpose.
+  const sent = ['playerIdx', 'heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed', 'x', 'y'];
+  assert.deepEqual(WIRE_RECORDS.Observed.fields.map(f => f.name).sort(), sent.toSorted());
 });

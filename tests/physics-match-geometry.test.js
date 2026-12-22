@@ -8,7 +8,7 @@ import { physicsSpeedLimit } from '../shared/physics/motion-limits.ts';
 import { TickBoundary } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
-import { TickFrames } from '../shared/simulation/tick-frame.ts';
+import { RoomMatch } from '../shared/simulation/room-match.ts';
 import { templatesOf } from '../shared/simulation/body-templates.ts';
 import { openArea } from './helpers/arena.js';
 
@@ -35,7 +35,7 @@ async function start(map, contestants, extra) {
   const { setup, ids } = matchSetup(s, props);
   setup.wall = null; setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
-  const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match, props.map(p => p.shape)) };
+  const session = { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match, { extraProps: props.map(p => p.shape) }) };
   const pose = id => match.snapshot().poses.find(e => e.id.kind === EntityId.prop && e.id.id === ids.propNumber.get(id)).value;
   const step = (walk = {}) => {
     for (const p of s.players) if (walk[p.id]) session.boundary.input(p.id, { seq: s.tick + 1, ...walk[p.id] });

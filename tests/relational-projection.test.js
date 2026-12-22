@@ -18,7 +18,7 @@ test('wire self/observed records use numeric relations, one pose and dynamic-onl
   try {
     match.join('session', 'contestant', 'runner', 'First');
     match.advance(); // the core's frames carry pose on bodies; an unstarted game's carry it on the records
-    const captured = match.snapshot(), view = match.project(captured, 'session');
+    const captured = match.snapshot(), view = match.view(match.watching('session'));
     assert.equal(view.self.playerIdx, 0);
     assert.deepEqual(view.players.map(p => p.playerIdx), [1]);
     for (const p of [view.self, ...view.players]) {

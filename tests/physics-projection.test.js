@@ -1,21 +1,19 @@
 import test from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, step, snapshot, playerView, PHYSICS_VERSION } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { POTENTIAL } from '../shared/simulation/visibility.ts';
 import { minimumReaderForMatch, MIN_SCHEMA, SCHEMA } from '../shared/recording.ts';
 import { createMatch } from '../server/match.js';
 import { createRoomService } from '../server/room-service.js';
-import { createLayerEncoder } from '../shared/frame-layers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 
 const content = () => ({ ...structuredClone(contentById('content-7')), roster: { contestants: ['A'], gladiators: [] } });
 const arena = () => ({ width: 600, height: 400, playableArea: openArea(600, 400, 100),
   obstacles: [], gates: [], hazards: [], spawns: [{ x: 100, y: 200 }], stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
-const body = (id, x, y, shape = { kind: 'circle', radius: 5 }, extra = {}) => ({ id, owner: { kind: 'prop', propId: id }, kind: 'prop', shape, x, y, angle: 0.4, vx: 2, vy: -3, omega: 0.2, sleeping: false, generation: 4, ...extra });
 
-test('a moving loot body changes recorded and projected item layers without mutating gameplay during capture', async () => {
+test('a moving loot body changes the body layer and leaves its item record alone', async () => {
   const game = await createGame(1, arena(), content());
   try {
     const me = game.players[0]; me.bot = false;
@@ -23,21 +21,16 @@ test('a moving loot body changes recorded and projected item layers without muta
     identifyItems(game);
     me.selectedSlot = 0;
     setInput(game, me.id, { seq: 1, drop: true }); step(game);
-    const encoder = createLayerEncoder(), initial = encoder.encode(playerView(game, snapshot(game), me.id));
-    const before = snapshot(game).bodies.find(b => b.owner.kind === 'item');
-    let moved, captured, projected;
-    for (let seq = 2; seq < 12; seq++) {
+    const ground = () => snapshot(game).items, body = view => view.bodies.find(b => b.owner.kind === 'item');
+    const first = playerView(game, me.id), before = ground();
+    let view = first;
+    for (let seq = 2; seq < 12 && isDeepStrictEqual(body(view), body(first)); seq++) {
       setInput(game, me.id, { seq }); step(game);
-      captured = snapshot(game); projected = playerView(game, captured, me.id);
-      moved = encoder.encode(projected);
-      if (moved.bodies.changes?.set?.some(b => b.owner.kind === 'item')) break;
+      view = playerView(game, me.id);
     }
-    const now = captured.bodies.find(b => b.owner.kind === 'item');
-    assert.ok(now.x !== before.x || now.y !== before.y, 'the dropped loot body moved');
-    assert.equal('x' in captured.items[0], false);
-    assert.equal('x' in projected.items[0], false);
-    assert.equal(moved.items.k, initial.items.k);
-    assert.equal(moved.items.changes.set, undefined, 'physical movement changes only the body layer');
+    assert.ok(body(view).x !== body(first).x || body(view).y !== body(first).y, 'the dropped loot body moved');
+    for (const items of [ground(), view.items]) assert.equal('x' in items[0], false);
+    assert.deepEqual([ground(), view.items], [before, first.items], 'physical movement changes only the body layer');
   } finally { disposePhysics(game); }
 });
 
@@ -45,7 +38,7 @@ test('real physics snapshot is detached and its public body is a closed display 
   const game = await createGame(1, arena(), content());
   try {
     step(game);
-    const frame = snapshot(game), own = frame.players[0], view = playerView(game, frame, own.id);
+    const frame = snapshot(game), own = frame.players[0], view = playerView(game, own.id);
     assert.equal(frame.version, PHYSICS_VERSION);
     assert.equal(frame.physics, undefined);
     assert.equal(frame.bodies.some(b => b.kind === 'static'), false);
@@ -56,58 +49,6 @@ test('real physics snapshot is detached and its public body is a closed display 
     // The view is the recorded body less the angular velocity and sleep no client reads (#1131 stage 3).
     assert.deepEqual(view.bodies, frame.bodies.map(({ omega, sleeping, ...shown }) => shown));
     assert.deepEqual(view.tethers, []);
-    // Body records are kept from frame to frame, so they are frozen: no frame can change another's (#1374).
-    assert.throws(() => { frame.bodies[0].vx = 999; }, TypeError);
-    assert.notEqual(snapshot(game).bodies[0].vx, 999);
-  } finally { disposePhysics(game); }
-});
-
-test('projection gates actors, prop bounds, item associations and both tether endpoints from the stored frame', async () => {
-  const game = await createGame(1, arena(), content());
-  try {
-    step(game);
-    const frame = snapshot(game), own = frame.players[0];
-    own.x = 100; own.y = 200;
-    const near = { ...own, id: 'near', playerIdx: 1, x: 110, y: 200, status: 'active' };
-    const far = { ...own, id: 'far', playerIdx: 2, x: POTENTIAL + 500, y: 200, status: 'active' };
-    frame.players.push(near, far);
-    // A frame's ground list is shared and frozen (22.1 "Frames"), so the scenario gets its own.
-    frame.items = [...frame.items, { id: 'loot', x: 120, y: 200 }, { id: 'hidden-loot', x: POTENTIAL + 500, y: 200 }];
-    const ownBody = { ...frame.bodies[0], x: 100, y: 200, vx: 7, generation: 8, secret: 'own-secret', shape: { ...frame.bodies[0].shape, backend: 'shape-secret' } };
-    const nearBody = body('actor:near', 110, 200, undefined, { kind: 'actor', owner: { kind: 'actor', playerIdx: 1 }, pendingForce: 'private' });
-    const farBody = body('actor:far', far.x, far.y, undefined, { kind: 'actor', owner: { kind: 'actor', playerIdx: 2 } });
-    const edge = body('edge', POTENTIAL + 103, 200, { kind: 'circle', radius: 110 });
-    const hidden = body('hidden', POTENTIAL + 130, 200, { kind: 'box', hx: 2, hy: 3 });
-    const loot = body('item:loot', 120, 200, undefined, { owner: { kind: 'item', itemId: 'loot' } });
-    const hiddenLoot = body('item:hidden-loot', POTENTIAL + 500, 200, undefined, { owner: { kind: 'item', itemId: 'hidden-loot' } });
-    const orphan = body('item:orphan', 120, 200, undefined, { owner: { kind: 'item', itemId: 'orphan' } });
-    frame.secretSetting = 'settings-secret';
-    frame.bodies = [ownBody, nearBody, farBody, edge, hidden, loot, hiddenLoot, orphan];
-    frame.tethers = [{ id: 'shown', a: ownBody.id, b: nearBody.id, anchor: 'private' }, { id: 'hidden', a: ownBody.id, b: farBody.id }, { id: 'orphan', a: ownBody.id, b: orphan.id }];
-    const view = playerView(game, frame, own.id);
-    assert.deepEqual(view.bodies.map(b => b.id), [ownBody.id, nearBody.id, edge.id, loot.id]);
-    assert.deepEqual(view.tethers, [{ id: 'shown', a: ownBody.id, b: nearBody.id }]);
-    assert.equal(view.bodies[0].vx, 7);
-    assert.equal(view.bodies[0].generation, 8);
-    const seenOpponent = view.bodies.find(b => b.id === nearBody.id);
-    for (const key of ['omega', 'sleeping']) {
-      for (const id of [near.id, null]) assert.equal(Object.hasOwn(playerView(game, frame, id).bodies.find(b => b.id === nearBody.id), key), false, `no view carries ${key}`);
-      assert.equal(frame.bodies.find(b => b.id === nearBody.id)[key], nearBody[key], `recorded body retains ${key}`);
-    }
-    for (const key of ['vx', 'vy']) {
-      assert.equal(Object.hasOwn(seenOpponent, key), false, `observed actor omits ${key}`);
-      assert.equal(playerView(game, frame, near.id).bodies.find(b => b.id === nearBody.id)[key], nearBody[key], `own body retains ${key}`);
-      assert.equal(playerView(game, frame, null).bodies.find(b => b.id === nearBody.id)[key], nearBody[key], `directed body retains ${key}`);
-      assert.equal(frame.bodies.find(b => b.id === nearBody.id)[key], nearBody[key], `recorded body retains ${key}`);
-    }
-    assert.equal(view.physics, undefined);
-    const wire = JSON.stringify(view);
-    for (const secret of ['own-secret', 'shape-secret', 'private', 'settings-secret', 'actor:far', 'item:hidden-loot', 'item:orphan']) assert.equal(wire.includes(secret), false, secret);
-
-    // Delayed projection reads the captured frame, never the live positions after it was captured.
-    game.players[0].x = far.x; game.players[0].y = far.y;
-    const delayed = playerView(game, frame, own.id);
-    assert.deepEqual(delayed.bodies.map(b => b.id), view.bodies.map(b => b.id));
   } finally { disposePhysics(game); }
 });
 

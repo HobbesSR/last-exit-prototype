@@ -12,6 +12,7 @@ import { matchSetup, TickMatch } from './tick-match.ts';
 import { initRoom } from '../core.ts';
 import { marginOf } from './room-match.ts';
 import { RoomYard } from './room-yard.ts';
+import type { WaitingMap } from '../waiting-yard.ts';
 import type { WireIdKey } from './wire-ids.ts';
 import type { CompletedTick, Inbound, Observation, Point } from './tick-codec.ts';
 import type { GameMap, Kit, MatchContent, Player, PlayerId, PlayerIdx, PlayerInput, Role, Tick, Game } from '../types.ts';
@@ -36,8 +37,6 @@ export const waitingConstants = () => predictionConstants(PHYSICS_VERSION, ACTOR
 /** The largest tick the core counts to: the yard runs until the start, never to a time limit. */
 const YARD_TIME_LIMIT = 2 ** 32 - 1;
 
-/** A waiting area: a map with no exit, entry or objectives, since nothing happens there but walking. */
-export type WaitingMap = Omit<GameMap, 'exit' | 'entry'>;
 
 /** How many people of each role the yard has seats for: the room's roster. */
 export interface WaitingCapacity { contestants: number; gladiators: number }

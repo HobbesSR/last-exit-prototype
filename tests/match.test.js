@@ -27,7 +27,7 @@ test('experimental match owns, isolates and disposes its world while retaining d
     assert.equal(b.tick, 0);
     assert.equal(a.snapshot().players[0].lastSeq, 1);
     assert.equal(a.snapshot().physics, undefined);
-    assert.equal('physics' in a.project(a.snapshot(), 'human'), false, 'private engine state never enters live projection');
+    assert.equal('physics' in a.view(a.watching('human')), false, 'private engine state never enters live projection');
     a.dispose(); a.dispose();
     assert.throws(() => a.advance(), /disposed/);
     const frame = a.snapshot(); frame.players[0].hp = 0;
@@ -65,24 +65,16 @@ test('prepared map payloads match detached map queries before the start', async 
       assert.deepEqual(payload, expected);
       return payload;
     };
-    const stripped = source => {
-      const copy = structuredClone({ ...source, traps: [] });
-      delete copy.physicsProps;
-      return copy;
-    };
     const initial = check('recording', match.map());
     assert.equal(typeof match.diagnosticState.items[0].id, 'number');
     assert.equal(initial.items[0].id, match.diagnosticState.items[0].id, 'delivered and recorded maps carry numeric item relations');
     assert.equal(old.items[0].id, initial.items[0].id, 'frames and map delivery share numeric item identity');
-    check('player', stripped(match.map()));
+    assert.throws(() => match.payloadMap('player'), /has started/);
     // Doors change through the core that keeps their state (#1214 stage 6a).
     setDoor(match.diagnosticState, 0, { open: true });
     replaceItem(match.diagnosticState, match.diagnosticState.items[0], { ...match.diagnosticState.items[0], x: 420 });
     match.diagnosticState.traps.push({ id: 'private-trap', x: 20, y: 20 });
     const current = check('recording', match.map());
-    const shown = check('player', stripped(match.map()));
-    assert.deepEqual(shown.traps, []);
-    assert.equal('physicsProps' in shown, false);
     assert.equal(initial.gates[0].open, false);
     assert.equal(initial.items[0].x, 400);
     assert.deepEqual(initial.traps, []);
@@ -90,12 +82,10 @@ test('prepared map payloads match detached map queries before the start', async 
     assert.throws(() => current.items.pop(), TypeError);
     assert.throws(() => current.items[0].x = 0, TypeError);
     assert.equal(match.map().items[0].x, 420);
-    const finalFrame = match.snapshot();
     match.dispose();
     assert.throws(() => match.payloadMap('recording'), /disposed/);
     assert.throws(() => match.payloadMap('player'), /disposed/);
     assert.equal(match.map().items[0].x, 420);
-    assert.equal(match.snapshot().tick, finalFrame.tick);
   } finally { match.dispose(); }
 });
 
@@ -103,7 +93,7 @@ test('prepared map payloads match detached map queries before the start', async 
 test('a started match seats joins and builds the live map from the core, not from the game', async () => {
   const fourContestants = { ...content(), roster: { contestants: ['A', 'B', 'C', 'D'], gladiators: [] } };
   const map = { ...arena(200), gates: [{ id: 'gate', x: 700, y: 100, w: 20, h: 20, kind: 'door', open: false, locked: false }],
-    spawns: [{ x: 100, y: 100 }, { x: 100, y: 300 }, { x: 300, y: 100 }, { x: 300, y: 300 }], items: [{ id: 'cell', x: 500, y: 200, kind: 'cell', charge: 0 }] };
+    spawns: [{ x: 100, y: 100 }, { x: 100, y: 300 }, { x: 300, y: 100 }, { x: 300, y: 300 }], items: [{ id: 'cell', x: 500, y: 200, kind: 'cell', charge: 0 }], physicsProps: [{ id: 'authored', x: 500, y: 320, profile: 'crate' }] };
   const match = await createMatch(1, undefined, map, fourContestants), game = match.diagnosticState;
   try {
     game.players[0].status = 'eliminated';
@@ -122,9 +112,10 @@ test('a started match seats joins and builds the live map from the core, not fro
 
     replaceItem(game, game.items[0], { ...game.items[0], x: 999 });
     setDoor(game, 0, { open: true });
-    const [held] = stateOf(game).items, live = match.payloadMap('live', match.frame());
+    const [held] = stateOf(game).items, live = match.payloadMap('player');
     assert.deepEqual([live.items[0].id, live.items[0].x, live.items[0].y], [held.id, held.x, held.y], 'the live map has each item where the match has it');
     assert.equal(live.gates[0].open, false, 'and each gate as the match has it');
+    assert.deepEqual([live.traps, 'physicsProps' in live], [[], false], 'traps come with each view, and prop bodies with theirs');
     assert.deepEqual(match.map().items.map(i => i.x), [held.x]);
     game.traps.push({ id: 'stale-trap', x: 20, y: 20 });
     assert.deepEqual(match.map().traps, match.frame().traps, 'the map query has the traps as the match has them');
@@ -191,7 +182,7 @@ test('cooperative physics preparation yields between static geometry batches wit
       const a = snapshot(synchronous), b = snapshot(cooperative);
       assert.equal(b.tick, tick);
       assert.deepEqual(b, a, `frame after tick ${tick}`);
-      assert.deepEqual(playerView(cooperative, b, 'c0'), playerView(synchronous, a, 'c0'), `projection after tick ${tick}`);
+      assert.deepEqual(playerView(cooperative, 'c0'), playerView(synchronous, 'c0'), `projection after tick ${tick}`);
     }
   } finally { disposePhysics(synchronous); if (cooperative) disposePhysics(cooperative); }
 });
@@ -228,7 +219,7 @@ test('mask contact remains contained at a distant live-map corner without leakin
       assert.ok(insideMap(s.map, p.x, p.y, s.content.actorPhysics.geometry.contestant.bodyRadius - 0.05), 'contact stays within solver slop');
     }
     const frame = snapshot(s);
-    assert.equal('physics' in playerView(s, frame, p.id), false);
+    assert.equal('physics' in playerView(s, p.id), false);
     assert.equal(frame.physics, undefined);
     assert.ok(frame.bodies.some(body => body.owner.kind === 'actor'));
   } finally { disposePhysics(s); }

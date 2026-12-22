@@ -2,13 +2,13 @@
 export { TILE } from './movement.ts';
 export { VERSION, HZ, DURATION, GLADIATOR_RESPAWN_TICKS, HAZARD_GRACE_TICKS, KITS } from './simulation/rules.ts';
 export { createGameRecord, joinGame, setInput } from './simulation/state.ts';
-export { POTENTIAL, couldSee, visibleTo, playerView } from './simulation/visibility.ts';
+export { visibleTo } from './simulation/visibility.ts';
 import type { Game } from './types.ts';
 import { PHYSICS_VERSION } from './simulation/rules.ts';
 import { stepGame } from './simulation/tick.ts';
 export { createGame } from './simulation/game.ts';
 export { PHYSICS_VERSION } from './simulation/rules.ts';
-export { currentViews, disposePhysics, snapshot, stateOf } from './simulation/tick.ts';
+export { currentViews, disposePhysics, playerView, snapshot, stateOf } from './simulation/tick.ts';
 
 /**
  * Advance a match one tick. Only a physics game steps: `createGameRecord` builds the record a game

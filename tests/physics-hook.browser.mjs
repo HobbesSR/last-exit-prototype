@@ -21,7 +21,7 @@ async function scenario() {
     game.players.forEach(p => { p.bot = false; });
     const trace = [], views = [], states = [];
     const capture = () => {
-      const frame = snapshot(game), view = playerView(game, frame, 'c0');
+      const frame = snapshot(game), view = playerView(game, 'c0');
       states.push(frame);
       views.push(view);
       trace.push({ tick: frame.tick, flight: frame.hookFlights, projected: view.hookFlights,
