@@ -39,7 +39,7 @@ type Point = { x: number; y: number };
 type Leg = { a: Point; b: Point; length: number; start: number };
 type Measured = { legs: Leg[]; total: number; closed: boolean };
 
-export const STAND_IN_COLOURS = { path: "#72d8d2", selected: "#f2ca55", gap: "#ff9d5c", piece: "#b8ec76", warn: "#ff4fd8", shadow: "#f4bce2" };
+export const STAND_IN_COLOURS = { path: "#72d8d2", gap: "#ff9d5c", piece: "#b8ec76", warn: "#ff4fd8", shadow: "#f4bce2" };
 const BACKING = "#0b1515";
 
 /** Measure an outline's legs so a distance along the path maps to a point and a direction. */
@@ -180,7 +180,7 @@ export function standInShadowAnchors(elements: readonly RegionElement[]): Point[
 
 /** Draw the outline markings and return their counts for the labs' debug views. */
 export function drawStandIns(g: StandInPen, elements: readonly RegionElement[], px: number,
-  { selected = new Set<string>(), shadowAnchors = standInShadowAnchors(elements) }: { selected?: ReadonlySet<string>; shadowAnchors?: readonly Point[] } = {}): StandInsDrawn {
+  { selected = new Set<string>(), selectionColor = "#fff", shadowAnchors = standInShadowAnchors(elements) }: { selected?: ReadonlySet<string>; selectionColor?: string; shadowAnchors?: readonly Point[] } = {}): StandInsDrawn {
   const drawn: StandInsDrawn = { outlines: 0, walls: 0, arrows: 0, joints: 0, gaps: 0, pieces: 0, flagged: 0, anchors: [] };
   const C = STAND_IN_COLOURS;
   g.save();
@@ -200,7 +200,7 @@ export function drawStandIns(g: StandInPen, elements: readonly RegionElement[], 
     const measured = measure(points, closed), around = twiceRound(measured);
     const stretches = solidStretches(measured.total, outline.gaps ?? [], closed);
     const flagged = outlineNameIssues(outline).length > 0;
-    const colour = flagged ? C.warn : selected.has(owner) ? C.selected : C.path;
+    const colour = flagged ? C.warn : selected.has(owner) ? selectionColor : C.path;
     if (flagged) drawn.flagged++;
 
     g.strokeStyle = colour;

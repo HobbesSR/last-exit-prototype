@@ -1,3 +1,4 @@
+import { FEATURES } from "../drawing.ts";
 /** Tile painting, segment editing, thumbnails and portal previews. */
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { ChainTileDesign, PassabilityPrescription, SegmentPrescription } from "../../macro/src/chain/library.ts";
@@ -671,9 +672,9 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
   const segBrushGroup = document.createElement("div");
   segBrushGroup.className = "chain-tool-group chain-seg-brushes";
   const segBrushes: Array<[SegmentBrush, string, string, string]> = [
-    ["passable", "Passable", "#83d7a4", "Stamp passable crossing guarantee"],
-    ["not-passable-hint", "Wall (hint)", "#e2807f", "Stamp prefer occupied hint"],
-    ["any", "Any", "repeating-linear-gradient(45deg, #78909d, #78909d 2px, transparent 2px, transparent 4px)", "Stamp written deferred any"],
+    ["passable", "Passable", FEATURES.passable.color, "Stamp passable crossing guarantee"],
+    ["not-passable-hint", "Wall (hint)", FEATURES.blocked.color, "Stamp prefer occupied hint"],
+    ["any", "Any", "repeating-linear-gradient(45deg, var(--feature-unset), var(--feature-unset) 2px, transparent 2px, transparent 4px)", "Stamp written deferred any"],
     ["unstated", "Clear", "#2c464f", "Clear segment passability"],
   ];
   for (const [sb, label, swatch, title] of segBrushes) {

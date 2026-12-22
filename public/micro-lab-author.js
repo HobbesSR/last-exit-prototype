@@ -1,3 +1,4 @@
+import { CONTAINER_COLOURS, NAKED_LOOT } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
@@ -57,9 +58,7 @@ export function drawWorldShape(ctx, shape, project) {
   ctx.closePath();
 }
 
-export const lootColor = kind => ({
-  'gun-case': '#f0b668', 'starred-case': '#e4a5ed', 'ammo-canister': '#86d5ba',
-})[kind] ?? '#f2ca55';
+export const lootColor = kind => CONTAINER_COLOURS[kind] ?? NAKED_LOOT;
 
 export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, refused = false } = {}) {
   ctx.save();
@@ -67,7 +66,7 @@ export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, 
   drawWorldShape(ctx, lootFootprint(site), project);
   const color = lootColor(site.kind);
   ctx.fillStyle = (refused ? '#ff6b6b' : color) + '55';
-  ctx.strokeStyle = refused ? '#ff6b6b' : selected ? '#fff3bb' : color;
+  ctx.strokeStyle = refused ? '#ff6b6b' : selected ? chrome('accent-hover') : color;
   ctx.lineWidth = selected ? 2.5 : 1.5;
   ctx.fill();
   ctx.stroke();
@@ -83,7 +82,7 @@ export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, 
   if (label) {
     ctx.font = `11px ${chrome('font')}`;
     ctx.textAlign = 'left';
-    ctx.fillStyle = selected ? '#fff3bb' : color;
+    ctx.fillStyle = selected ? chrome('accent-hover') : color;
     ctx.fillText(label, anchor.x + 7, anchor.y - 7);
   }
   ctx.restore();
@@ -587,7 +586,7 @@ export function createAuthorController(host) {
     preview(id, width, height) {
       const params = PLACEABLES[id].examples[0];
       const shapes = selectionShapes({ kind: 'placeable', item: { placeableId: id, params, cell: { x: 0, y: 0 } } });
-      return thumbnail(shapes, '#b8ec76', Infinity, width, height);
+      return thumbnail(shapes, chrome('accent'), Infinity, width, height);
     },
     select(id) {
       toolPlaceableId = id;
@@ -1930,7 +1929,7 @@ export function createAuthorController(host) {
       // While dragged, runs follow the pointer as raw paths; the compiled stand-ins return on drop.
       if (dragAction && !dragAction.marquee) {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         for (const run of fill().runs ?? []) {
           if (!selectedIds.includes(run.id)) continue;
@@ -1954,7 +1953,7 @@ export function createAuthorController(host) {
           i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
         });
         ctx.closePath();
-        ctx.strokeStyle = isSel ? '#f2ca55' : '#8cd4a5';
+        ctx.strokeStyle = isSel ? chrome('warning') : '#8cd4a5';
         ctx.lineWidth = isSel ? 2.5 : 1.5;
         if (!isSel) ctx.setLineDash([5, 4]);
         ctx.stroke();
@@ -1962,7 +1961,7 @@ export function createAuthorController(host) {
         if (isSel && selectedIds.length === 1) {
           for (const pt of poly.points) {
             const p = host.project(pt);
-            ctx.fillStyle = '#f2ca55';
+            ctx.fillStyle = chrome('warning');
             ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
             ctx.strokeStyle = '#0b1515';
             ctx.lineWidth = 1;
@@ -2008,7 +2007,7 @@ export function createAuthorController(host) {
           shapes.forEach((shape, idx) => {
             ctx.save();
             drawWorldShape(ctx, shape, host.project);
-            ctx.strokeStyle = idx === 0 ? '#f2ca55' : '#72d8d2';
+            ctx.strokeStyle = idx === 0 ? chrome('warning') : '#72d8d2';
             ctx.lineWidth = idx === 0 ? 2 : 1.5;
             if (idx > 0) ctx.setLineDash([4, 4]);
             ctx.stroke();
@@ -2016,7 +2015,7 @@ export function createAuthorController(host) {
           });
         } else {
           const tl = host.project({ x: box.x, y: box.y }), br = host.project({ x: box.x + box.w, y: box.y + box.h });
-          ctx.strokeStyle = '#f2ca55';
+          ctx.strokeStyle = chrome('warning');
           ctx.lineWidth = 2;
           ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
         }
@@ -2024,11 +2023,11 @@ export function createAuthorController(host) {
 
       if (sel?.position && sel.kind !== 'loot') {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         if (sel.kind === 'generated') {
           for (const shape of generatedShapes(sel.item.element)) {
-            if (dragAction) ctx.fillStyle = '#f2ca5573';
+            if (dragAction) ctx.fillStyle = `color-mix(in srgb, ${chrome('warning')} 45%, transparent)`;
             drawWorldShape(ctx, shape, host.project);
             if (dragAction) ctx.fill();
             ctx.stroke();
@@ -2042,7 +2041,7 @@ export function createAuthorController(host) {
 
       if (selectedIds.length > 1) {
         ctx.save();
-        ctx.strokeStyle = '#f2ca55';
+        ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         for (const entry of selectedEntries()) {
           if (entry.kind === 'polygon' || entry.kind === 'loot') continue;
@@ -2076,7 +2075,7 @@ export function createAuthorController(host) {
               for (const part of el.template.parts) {
                 if (part.part === 'obstacle') {
                   drawWorldShape(ctx, transform(part.shape, cell.x * cellSize + el.x, cell.y * cellSize + el.y), host.project);
-                  ctx.fillStyle = blocked ? REFUSED_COLOR : '#b8ec76';
+                  ctx.fillStyle = blocked ? REFUSED_COLOR : chrome('accent');
                   ctx.fill();
                 } else if (part.part === 'prop') {
                   drawWorldShape(ctx, circle(cell.x * cellSize + el.x + part.x, cell.y * cellSize + el.y + part.y, EXPLOSIVE_BARREL_BODY.radius), host.project);
@@ -2087,7 +2086,7 @@ export function createAuthorController(host) {
             }
             demandShapes(placed.demand, cell.x, cell.y, cellSize).forEach((shape, idx) => {
               drawWorldShape(ctx, shape, host.project);
-              ctx.strokeStyle = blocked ? REFUSED_COLOR : idx === 0 ? '#b8ec76' : '#72d8d2';
+              ctx.strokeStyle = blocked ? REFUSED_COLOR : idx === 0 ? chrome('accent') : '#72d8d2';
               ctx.lineWidth = 1.5;
               if (idx > 0) ctx.setLineDash([4, 4]);
               ctx.stroke();
@@ -2102,8 +2101,8 @@ export function createAuthorController(host) {
         const path = draftRun.map(p => ({ x: p.x * cellSize, y: p.y * cellSize }));
         const next = hoverWorld ? runVertex(hoverWorld, draftRun[draftRun.length - 1]) : null;
         ctx.save();
-        ctx.strokeStyle = '#b8ec76';
-        ctx.fillStyle = '#b8ec76';
+        ctx.strokeStyle = chrome('accent');
+        ctx.fillStyle = chrome('accent');
         ctx.lineWidth = 2;
         if (path.length) {
           ctx.beginPath();
@@ -2146,12 +2145,12 @@ export function createAuthorController(host) {
           const hp = host.project(snapped);
           ctx.lineTo(hp.x, hp.y);
         }
-        ctx.strokeStyle = '#b8ec76';
+        ctx.strokeStyle = chrome('accent');
         ctx.lineWidth = 2;
         ctx.stroke();
         draftPolygon.forEach((pt, i) => {
           const p = host.project(pt);
-          ctx.fillStyle = i === 0 && draftPolygon.length >= 3 ? '#f2ca55' : '#b8ec76';
+          ctx.fillStyle = i === 0 && draftPolygon.length >= 3 ? chrome('warning') : chrome('accent');
           ctx.beginPath();
           ctx.arc(p.x, p.y, i === 0 ? 5 : 3.5, 0, Math.PI * 2);
           ctx.fill();

@@ -353,7 +353,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         ctx.lineTo(q.x, q.y);
         if (open(cell)) {
           ctx.setLineDash([4, 4]);
-          ctx.strokeStyle = hovered ? '#fff3bb' : '#f2ca55';
+          ctx.strokeStyle = hovered ? chrome('accent-hover') : chrome('warning');
           ctx.lineWidth = 2;
         } else {
           ctx.setLineDash([]);
@@ -385,7 +385,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         const w = ctx.measureText(text).width + 8;
         ctx.fillStyle = chrome('backdrop');
         ctx.fillRect(mid.x - w / 2, mid.y - width / 2 - 17, w, 14);
-        ctx.fillStyle = isAppearanceName('piece', name) ? '#fff3bb' : '#ff5fd2';
+        ctx.fillStyle = isAppearanceName('piece', name) ? chrome('accent-hover') : '#ff5fd2';
         ctx.fillText(text, mid.x, mid.y - width / 2 - 10);
       };
       // Gap ends are handles; a gap dragged shut is marked for removal.
@@ -394,7 +394,7 @@ export function createRunEditor({ getRun, getCellSize, project, editRun, draw, s
         for (const [end, d] of [['start', gap.at], ['end', gap.at + gap.span]]) {
           const p = screenAt(legs, d);
           const hot = [press?.handle, ...(press ? [] : hover?.handles ?? [])].some(handle => handle?.end === end && handle.index === i);
-          ctx.fillStyle = gap.span < 1 ? '#ff6b6b' : hot ? '#ffffff' : '#f2ca55';
+          ctx.fillStyle = gap.span < 1 ? '#ff6b6b' : hot ? '#ffffff' : chrome('warning');
           ctx.strokeStyle = chrome('bg');
           ctx.lineWidth = 1;
           ctx.fillRect(p.x - 5, p.y - 5, 10, 10);

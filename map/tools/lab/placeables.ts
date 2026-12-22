@@ -1,3 +1,4 @@
+import { FEATURES, legendEntry } from "../drawing.ts";
 import { chrome } from "/interface/chrome.js";
 import { DEFAULT_CELL_SIZE } from "../../engines.ts";
 import { PLACEABLES, buildPlaceable } from "../../micro/placeables/index.ts";
@@ -17,7 +18,7 @@ import { PARTS, PART_FILL, addElementParts, partPaths } from "./parts.ts";
 
 /** Previews build at the brief's default cell size, as a region would. */
 const CELL = DEFAULT_CELL_SIZE;
-const BODY = "#c8f185", CLEAR = "#f2b787";
+const BODY = FEATURES.body.color, CLEAR = FEATURES.clear.color;
 
 const ids = Object.keys(PLACEABLES);
 let selected = ids[0]!;
@@ -212,7 +213,7 @@ export function renderPlaceables(root: HTMLElement): void {
           el("label", { className: "placeable-check" }, traceToggle, "Building trace: spaces, allocation and openings"),
           canvas,
           el("div", { className: "placeable-legend" },
-            ...[["body", BODY], ["clear", CLEAR], ...PARTS.map((part) => [part, PART_FILL[part]])].map(([name, colour]) => {
+            ...[legendEntry("body"), legendEntry("clear"), ...PARTS.map(legendEntry)].map(([name, colour]) => {
               const swatch = el("i");
               swatch.style.background = colour!;
               return el("span", {}, swatch, name!);

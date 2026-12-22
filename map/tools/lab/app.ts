@@ -1,3 +1,5 @@
+import { chrome } from "/interface/chrome.js";
+import "./legend.ts";
 /**
  * The Map Lab (53, "Tools"): maps from the generation chain (51), read through
  * `mapViews` (51.12), with the report beside the game's `diagnoseBuiltMap`. It generates, saves and
@@ -598,7 +600,7 @@ function draw(): void {
           layer.paint?.(g, v, px);
         });
   if (selected) {
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = chrome("text");
     ctx.lineWidth = 2 * px;
     ctx.strokeRect(selected.x, selected.y, 1, 1);
   }

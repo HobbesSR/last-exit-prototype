@@ -1,7 +1,7 @@
 import { chrome } from '/interface/chrome.js';
 import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
-import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
+import { FEATURES, SITE_COLOURS, PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
 import { FAILED_PORTAL } from './region-editor-boundary.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
@@ -170,14 +170,14 @@ function draw() {
   const bounds = builtBounds(spec), pad = Math.min(44, width / 8, height / 8); scale = zoom * Math.min((width - pad * 2) / bounds.w, (height - pad * 2) / bounds.h); offset = { x: (width - bounds.w * scale) / 2 - bounds.x * scale + pan.x, y: (height - bounds.h * scale) / 2 - bounds.y * scale + pan.y };
   ctx.fillStyle = '#263c37'; for (const cell of spec.cells) { const p = project({ x: cell.x * cellSize, y: cell.y * cellSize }); ctx.fillRect(p.x + .5, p.y + .5, cellSize * scale - 1, cellSize * scale - 1); }
   if ($('allocation')?.checked) drawn.allocation = inWorld(drawAllocation);
-  if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? '#e9ad59' : '#72d8d2'; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
+  if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? FEATURES['hunter-route'].color : FEATURES.route.color; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
   drawParts();
-  for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
+  for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? FEATURES['open-door'].color : PART_FILL.doors; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (!editing) for (const loot of result.loot) drawLootSite(ctx, loot, project);
   else if (editPaused()) author.drawLoot(ctx);
-  for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = `12px ${chrome('font')}`; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
+  for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = SITE_COLOURS[site.kind] ?? FEATURES.core.color; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = chrome('text'); ctx.font = `12px ${chrome('font')}`; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   const failing = new Set(promiseFailures.map(failure => failure.portal));
-  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
+  for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : FEATURES.portal.color, failing.has(portal.id) ? 6 : 4);
   const failedStands = drawFailedStands();
   if (editing) drawn.failedStands = failedStands;
   if ($('spans')?.checked) drawn.spans = inWorld(drawSpans);
@@ -186,10 +186,10 @@ function draw() {
   // Stand-ins read the compiled outline records only, so the walk view and the editor share one drawing.
   if (editing || $('standins')?.checked) {
     const state = editPaused() ? {} : author.standInState();
-    if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected }));
+    if (!state.hidden) drawn.standIns = inWorldDraw(px => drawStandIns(ctx, result.elements, px, { selected: state.selected, selectionColor: chrome('warning') }));
   }
   if (!editPaused()) Object.assign(drawn, author.drawOverlay(ctx));
-  if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? '#ed7770' : '#8ee1e0'; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
+  if (avatar) { const p = project(local(avatar)); ctx.fillStyle = avatar.role === 'gladiator' ? FEATURES['hunter-walker'].color : FEATURES.walker.color; ctx.beginPath(); ctx.arc(p.x, p.y, walkerRadius() * scale, 0, Math.PI * 2); ctx.fill(); }
 }
 /** Ring each hunter stand that failed the portal promise, at the hunter's clearance. */
 function drawFailedStands() {

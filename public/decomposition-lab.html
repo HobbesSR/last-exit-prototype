@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/interface/base.css"><link rel="stylesheet" href="/decomposition-lab.css">
   <script type="module" src="/decomposition-lab.js"></script>
   <link rel="stylesheet" href="/dev/dev-nav.css">
+  <script type="module" src="/map/tools/lab/legend.ts"></script>
   <script type="module" src="/dev/dev-nav.js"></script>
 </head>
 <body class="ui-page">
@@ -61,7 +62,7 @@
         <div id="flat-preview-panel" class="preview-mode" hidden>
           <div class="preview-heading"><h2>Flat allocation</h2><p>Selected pieces and candidate footprints.</p></div>
           <div class="preview-surface"><canvas id="preview" width="960" height="620" aria-label="Decomposition plan preview"></canvas></div>
-          <p id="legend" class="preview-caption"><span class="piece">■</span> assigned piece <span class="residual">■</span> residual <span class="reserved">■</span> reserved <span class="forbidden">■</span> forbidden <span class="hole">■</span> empty/hole <span class="interface">━</span> shared seam <span class="opportunity">┄</span> portal opportunity, not a door</p>
+          <p id="legend" class="preview-caption" data-features="piece residual reserved forbidden hole interface opportunity"></p>
         </div>
       </section>
       <aside class="inspection-panel" aria-label="Selected proposal details">

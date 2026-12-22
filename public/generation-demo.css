@@ -29,13 +29,6 @@ button:focus-visible,canvas:focus-visible{outline:2px solid var(--ui-accent);out
 .canvas-wrap{min-width:0;min-height:0;overflow:hidden}
 .canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none}
 .legend,.walk-note{padding:6px 10px;border-top:1px solid var(--ui-line);color:var(--ui-text-muted);font-size:.72rem;line-height:1.4}
-.legend i{display:inline-block;width:9px;height:9px;margin-right:3px;border-radius:2px}
-.owned{background:var(--feature-owned)}
-.wall{background:var(--feature-wall)}
-.gate{background:var(--feature-gate)}
-.loot{background:var(--feature-loot)}
-.portal{background:var(--feature-portal)}
-.walker{background:var(--feature-walker)}
 aside select{width:100%;margin-top:7px}
 dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;font-size:.78rem}
 dt{color:var(--ui-text-muted)}

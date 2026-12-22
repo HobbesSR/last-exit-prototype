@@ -11,7 +11,8 @@
     <script src="/vendor/sat/SAT.js"></script>
     <script type="module" src="/micro-lab.js"></script>
     <link rel="stylesheet" href="/dev/dev-nav.css">
-    <script type="module" src="/dev/dev-nav.js"></script>
+    <script type="module" src="/map/tools/lab/legend.ts"></script>
+  <script type="module" src="/dev/dev-nav.js"></script>
   </head>
   <body class="ui-page region-builder-page region-editor-page" data-region-editor>
     <main class="lab region-builder region-editor">
@@ -113,7 +114,7 @@
           </div>
           <div class="editor-canvas-footer"><span id="author-hint">Select a tool to begin editing.</span><span id="walk-note" hidden>WASD or arrows to move, E to operate doors, Shift-click to place the walker and Esc to return to editing.</span><span>Scroll to zoom <i></i> <span id="pan-note">Space + drag to pan</span></span>
           </div>
-          <div class="preview-caption"><p id="legend"><span class="legend-loot">●</span> Loot <span class="legend-portal">&#9473;</span> Portal <span class="legend-passable">&#9473;</span> Passable <span class="legend-hint">&#9473;</span> Strong hint <span class="legend-hint">&#9548;</span> Weak hint <span class="legend-relinquished">&#9640;</span> Relinquished cell <span class="legend-route">━</span> Clearance route <span class="legend-door">■</span> Door</p>
+          <div class="preview-caption"><p id="legend" data-features="loot portal passable strong-hint weak-hint relinquished route hunter-route doors"></p>
           </div>
         </section>
         <aside class="editor-inspector" aria-label="Tool and general inspector" data-edit-only>

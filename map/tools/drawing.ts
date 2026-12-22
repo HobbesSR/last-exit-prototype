@@ -17,26 +17,88 @@ export type Rgb = [number, number, number];
 /** What a built element's parts are, each drawn in a colour of its own: by the World tab's layers and the Placeables tab. */
 export type Part = "walls" | "ruins" | "cover" | "windows" | "pipes" | "doors" | "roofs";
 export const PARTS: Part[] = ["walls", "ruins", "cover", "windows", "pipes", "doors", "roofs"];
-// Chain maps place every door closed and unlocked (micro's adapter), so one colour says it.
-export const PART_FILL: Record<Part, string> = {
-  walls: "#c3ccc7", ruins: "#9b8a72", cover: "#6e9a72", windows: "#6fc8ff", pipes: "#c79a5b", doors: "#d66955", roofs: "#7a4f74",
+/** One key for the paint and its legend (22.8). Fixed game colours match MINIMAP_ART
+ * and appearance.js. The game never imports a dev tool, nor the tool a theme. */
+const feature = (label: string, color: string) => ({ label, color });
+const portal = feature("portal", "#55f0b1");
+const contestant = feature("contestant route", "#36d6e7");
+const hunter = feature("hunter route", "#ff7d8a");
+const failure = feature("failed portal", "#e04545");
+export const FEATURES = {
+  portal,
+  "brief-portal": feature("portal, as its region's brief states it", portal.color),
+  passable: feature("passable run", "#60b9ff"),
+  "strong-hint": feature("strong hint", "#f0b43a"),
+  "weak-hint": feature("weak hint", "#c69a49"),
+  blocked: feature("wall hint", "#e2807f"),
+  unset: feature("any", "#78909d"),
+  relinquished: feature("relinquished cell", "#b58cff"),
+  hatch: feature("relinquished hatch", "#d7b8ff"),
+  failure,
+  "no-route": feature("no route", failure.color),
+  "site-failure": feature("defect at a site", failure.color),
+  route: contestant,
+  "hunter-route": hunter,
+  squeeze: feature("squeeze, contestant only", "#ffe06b"),
+  core: feature("core elements assigned", "#ffe06b"),
+  spawn: feature("spawn", contestant.color),
+  "hunter-spawn": feature("hunter-spawn", hunter.color),
+  exit: feature("exit", "#a6e5dc"),
+  charger: feature("charger", "#ffe98a"),
+  warp: feature("transit station", "#9bd6e6"),
+  "starter-tool": feature("starter tool", "#8eddeb"),
+  loot: feature("loot", "#ffe06b"),
+  "gun-case": feature("gun case", "#b9c7b8"),
+  "starred-case": feature("starred case", "#f2d27a"),
+  "ammo-canister": feature("ammo canister", "#e2c58a"),
+  walls: feature("building wall or chain-link fence", "#c3ccc7"),
+  ruins: feature("ruin wall", "#9b8a72"),
+  cover: feature("container, crate, tree or hedge", "#6e9a72"),
+  windows: feature("window", "#6fc8ff"),
+  pipes: feature("pipe run", "#c79a5b"),
+  doors: feature("door, closed", "#d66955"),
+  "open-door": feature("door, open", "#6abf87"),
+  roofs: feature("roof", "#7a4f74"),
+  walker: feature("walker", "#8ee1e0"),
+  "hunter-walker": feature("hunter", hunter.color),
+  owned: feature("owned child region", "#527b79"),
+  "owned-edge": feature("ownership boundary", "#d7eee6"),
+  piece: feature("assigned piece", "#54c7bb"),
+  residual: feature("residual", "#667b93"),
+  reserved: feature("reserved", "#e7b95d"),
+  forbidden: feature("forbidden", "#bd6570"),
+  hole: feature("empty/hole", "#1b3131"),
+  interface: feature("shared seam", "#f3dd8a"),
+  opportunity: feature("portal opportunity, not a door", portal.color),
+  body: feature("body", "#a4df47"),
+  clear: feature("clear", "#f0b43a"),
 };
+
+export type Feature = keyof typeof FEATURES;
+export function legendEntry(key: Feature): [string, string] {
+  const { label, color } = FEATURES[key];
+  return [label, color];
+}
+
+function colours<K extends Feature>(keys: readonly K[]): Record<K, string> {
+  return Object.fromEntries(keys.map(key => [key, FEATURES[key].color])) as Record<K, string>;
+}
+
+export const PART_FILL = colours(PARTS);
+export const PORTAL_LINE = FEATURES.portal.color;
+export const SITES = ["spawn", "hunter-spawn", "exit", "charger", "warp", "starter-tool"] as const;
+export const SITE_COLOURS: Record<string, string> = colours(SITES);
+export const NAKED_LOOT = FEATURES.loot.color;
+export const CONTAINER_COLOURS: Record<LootContainerKind, string> = colours(["gun-case", "starred-case", "ammo-canister"]);
+export const PIECE_COLOURS = [FEATURES.piece.color, "#6f9de0", "#d884a8", "#d7a65d", "#a18ada", "#72b777", "#dc7d66", "#70b9d8"];
+export const CHILD_COLOURS = [FEATURES.owned.color, "#6d6a93", "#8a7553", "#486f5d", "#805969", "#5d7892"];
 /** Every obstacle kind's part, so a new kind can't be drawn as nothing. */
-const OBSTACLE_PART: Record<ObstacleKind, Part> = {
+export const OBSTACLE_PART: Record<ObstacleKind, Part> = {
   building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes",
 };
 
 /** The map's backdrop, also the outline drawn round marks. */
 export const INK = "#0b1015";
-export const PORTAL_LINE = "#e9f7c4";
-export const SITE_COLOURS: Record<string, string> = {
-  spawn: "#7fd0ff", "hunter-spawn": "#ff7a6b", exit: "#c8f185", charger: "#ffd166", warp: "#c39bff", "starter-tool": "#5ee0b5",
-};
-/** A naked loot point, and each container kind. */
-export const NAKED_LOOT = "#f2ca55";
-export const CONTAINER_COLOURS: Record<LootContainerKind, string> = {
-  "gun-case": "#58c4dd", "starred-case": "#ff7eb6", "ammo-canister": "#d7ae70",
-};
 
 /**
  * An element's colliders and gates (`elementShapes`) and roofs (an enclosing element's

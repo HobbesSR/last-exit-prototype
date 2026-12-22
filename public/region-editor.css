@@ -935,10 +935,6 @@ body.region-editor-page {
   overflow-wrap: anywhere;
 }
 
-.region-editor .legend-portal { color: var(--feature-portal); }
-.region-editor .legend-hint { color: var(--feature-strong-hint); }
-.region-editor .legend-passable { color: var(--feature-passable); }
-.region-editor .legend-relinquished { color: var(--feature-relinquished); }
 
 .region-editor .mode-toggle button {
   font-size: .76rem;
