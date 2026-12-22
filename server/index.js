@@ -55,16 +55,16 @@ function printListeningUrls(host, port, policy) {
  * `edgeLink` is the loopback TCP port (0 for any) where the Rust edge connects (24.5).
  * `content` supplies new rooms' content for tests. `contentId` pins a shipped set for rooms and map workers.
  */
-export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, buildingStyles = undefined, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, regionParams = undefined, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
   if (content && contentId) throw new Error('Choose either content or contentId.');
   const selectedContent = contentId ? contentById(contentId) : undefined;
   profiler.enable(profile);
   const policy = devToolsPolicy(devTools);
   const replays = await createFileReplayStore(replayDir);
   // Maps are generated on a worker thread, so creating a room never stalls the others (#253).
-  const maps = generateMap ? null : createMapGenerator(selectedContent, buildingStyles);
+  const maps = generateMap ? null : createMapGenerator(selectedContent, regionParams);
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
-  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, buildingStyles) : null;
+  const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, regionParams) : null;
   const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
   const service = createRoomService({ replays, devTools: policy, content: selectedContent ? () => selectedContent : content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
   const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
@@ -159,13 +159,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
   const stylePrefix = '--building-styles=';
   const args = process.argv.slice(2);
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix));
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override.`);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix) && arg !== '--shipyard-fences=strong');
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, or --shipyard-fences=strong for the #2050 preview.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
   if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, buildingStyles });
+  const shipyardFences = args.includes('--shipyard-fences=strong') ? 'strong' : undefined;
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, shipyardFences } });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

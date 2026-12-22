@@ -5,6 +5,7 @@ import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
+import { factName } from '../../shared/enum-tables.ts';
 import { copyTraceArena } from '../characterization-physics-scenarios.js';
 import { startGame } from '../../shared/simulation/tick.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
@@ -31,7 +32,7 @@ function play() {
       const words = s.players.map(p => match.ids.actorOfPlayer.get(p.id));
       let t;
       while ((t = stepTick({ s, ...session }))) {
-        for (const e of t.changes.events) facts.set(e.fact.kind, (facts.get(e.fact.kind) ?? 0) + 1);
+        for (const e of t.changes.events) { const kind = factName(e.fact.kind); facts.set(kind, (facts.get(kind) ?? 0) + 1); };
         // Memory is decoded for those the tick's discovery names, and for everyone every hundredth tick and at the end.
         const learned = new Set([...t.discovery.gates, ...t.discovery.samples].map(x => x.actor));
         const whole = t.tick % 100 === 0 || s.phase !== 'live';

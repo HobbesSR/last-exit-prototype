@@ -1,3 +1,4 @@
+import { EntityId, ObservationId, PresenceId } from '../enum-tables.ts';
 import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { createGame } from './game.ts';
@@ -104,7 +105,7 @@ async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ 
   setup.state.exits = [];
   setup.state.items = [];
   setup.bots = { ...setup.bots!, roster: [] };
-  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: 'pending', respawnAt: null, bot: false };
+  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: PresenceId.pending, respawnAt: null, bot: false };
   // Nobody is a bot, so the match needs no navigation.
   const match = new TickMatch(game, setup, ids, 0);
   const t = templatesOf(game);
@@ -153,10 +154,10 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
 
 /** Take one completed tick: who is active, where each body stands, its lifetime, and each person's place and aim. */
 function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
-  for (const e of t.changes.actors) if (e.actor.presence === 'active') core.active.add(e.word); else core.active.delete(e.word);
-  for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === 'actor') core.poses.delete(marker.body.id);
+  for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) core.active.add(e.word); else core.active.delete(e.word);
+  for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === EntityId.actor) core.poses.delete(marker.body.id);
   core.lives.take(t.discontinuities);
-  for (const pose of t.changes.poses) if (pose.body.kind === 'actor') core.poses.set(pose.body.id, pose);
+  for (const pose of t.changes.poses) if (pose.body.kind === EntityId.actor) core.poses.set(pose.body.id, pose);
   const aims = new Map(t.changes.actors.map(e => [e.word, e.actor.aim] as const));
   for (const p of w.players) {
     const word = w.seats.get(p.id);
@@ -186,7 +187,7 @@ function seat(w: Waiting, p: Player): void {
     if (taken.has(word)) continue;
     w.seats.set(p.id, word);
     // The body faces the person's own way, not the seat's last occupant's.
-    observe(w, { kind: 'arrive', actor: word, at: [p.x, p.y], aim: p.heading });
+    observe(w, { kind: ObservationId.arrive, actor: word, at: [p.x, p.y], aim: p.heading });
     return;
   }
 }
@@ -198,7 +199,7 @@ function unseat(w: Waiting, id: PlayerId): void {
   if (word === undefined) return;
   w.seats.delete(id);
   w.released.add(word);
-  observe(w, { kind: 'depart', actor: word });
+  observe(w, { kind: ObservationId.depart, actor: word });
 }
 
 /**
@@ -234,7 +235,7 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     w.players[w.players.indexOf(old)] = p;
     if (!continuing) w.carried.delete(id);
     if (old.role !== role) unseat(w, id);
-    else if (!continuing && w.seats.has(id)) observe(w, { kind: 'join', actor: w.seats.get(id)! });
+    else if (!continuing && w.seats.has(id)) observe(w, { kind: ObservationId.join, actor: w.seats.get(id)! });
   } else {
     w.players.push(p);
     let slot = 0;

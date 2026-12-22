@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { generate } from '../map/tools/core.ts';
-import { mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { mapLabStateFromFragment, mapStateLibrary, stateOf } from '../map/tools/lab-state.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { run } from './helpers/map-tool.js';
 
@@ -63,7 +63,7 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
     assert.match((await run('map/tools/cli.mts', ['help'])).out, /generate --seed SEED/);
     const png = path.join(dir, 'map.png'), svg = path.join(dir, 'map.svg');
     const file = path.join(dir, 'state.json');
-    const recipe = { ...stateOf('cli', { mode: 'playground', zoneWidth: 2, zoneHeight: 1 }), future: true };
+    const recipe = { ...stateOf('cli', { mode: 'playground', zoneWidth: 2, zoneHeight: 1 }, { shipyardFences: 'strong' }), future: true };
     // Changing seed must reset the picture and link without losing extensions from the state.
     writeFileSync(file, JSON.stringify({ ...recipe, seed: 'earlier', region: 'open@24,0',
       selection: { x: 24, y: 0 }, camera: { x: 30, y: 20, zoom: 3 }, layers: {},
@@ -74,7 +74,7 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
     assert.deepEqual(await mapLabStateFromFragment(new URL(link).hash), recipe);
     assert.equal(JSON.parse(readFileSync(json, 'utf8')).wire, 8);
     // Pictures go beside the map, and are the generated map's (#1673).
-    const drawn = picture(generate('cli', recipe.params).results);
+    const drawn = picture(generate('cli', recipe.params, mapStateLibrary(recipe)).results);
     assert.deepEqual(new Uint8Array(readFileSync(png)), picturePng(drawn));
     assert.equal(readFileSync(svg, 'utf8'), pictureSvg(drawn));
     assert.equal((await run('map/tools/cli.mts', ['generate', '--seed', 'cli', ...flags, '--layout-only', 'true', '--out', bson])).code, 0);

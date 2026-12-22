@@ -152,6 +152,7 @@ function chosenExperiments(): MapExperiments {
   const skeleton = select("skeleton").value;
   return mapExperiments({
     skeleton,
+    shipyardFences: select("shipyardFences").value,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
   });
 }
@@ -159,6 +160,7 @@ function chosenExperiments(): MapExperiments {
 /** Set the World tab's experiment controls to `experiments`, each off when omitted. */
 function fillExperiments(experiments: MapExperiments): void {
   select("skeleton").value = experiments.skeleton ?? "off";
+  select("shipyardFences").value = experiments.shipyardFences ?? "all";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
   // The menu's values are written as authored ("0.30"), so match by number.
   const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));
@@ -245,8 +247,7 @@ $("solveRandom").onclick = () => {
 function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
-  select("skeleton").value = "off";
-  select("skeletonExtraOpen").disabled = true;
+  fillExperiments({});
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();

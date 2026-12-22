@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { effectName, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, EntityId, EquipmentId, FactId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -21,7 +21,8 @@ import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player,
 //   through `MatchIds`.
 
 const STATUS: Record<Actor['presence'], PlayerStatus> = {
-  pending: 'respawning', active: 'active', eliminated: 'eliminated', escaped: 'escaped', transit: 'transit', stranded: 'stranded',
+  [PresenceId.pending]: 'respawning', [PresenceId.active]: 'active', [PresenceId.eliminated]: 'eliminated',
+  [PresenceId.escaped]: 'escaped', [PresenceId.transit]: 'transit', [PresenceId.stranded]: 'stranded',
 };
 
 /** What a ground record carries that the core does not: generation metadata, kept by ID. */
@@ -64,10 +65,10 @@ function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]
 function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<string, unknown> {
   const quality = e.quality === 1 ? {} : { quality: e.quality };
   switch (e.kind.kind) {
-    case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
-    case 'cell': return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
-    case 'tool': return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
-    case 'stack': return { kind: 'med', count: e.kind.count, ...quality };
+    case EquipmentId.firearm: return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
+    case EquipmentId.cell: return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
+    case EquipmentId.tool: return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
+    case EquipmentId.stack: return { kind: 'med', count: e.kind.count, ...quality };
   }
 }
 function lootFields(loot: Loot): Record<string, unknown> {
@@ -155,7 +156,7 @@ export function writeTrap(ctx: Context, trap: Trap, t: CoreTrap, tick: Tick): vo
 }
 
 export function projectileOf(ctx: Context, id: number, p: CoreProjectile, tick: Tick): Projectile {
-  const source = p.source, trap = source.kind === 'trap';
+  const source = p.source, trap = source.kind === EntityId.trap;
   const owner = trap ? ctx.ids.trapIds[source.id]! : ctx.ids.playerOfActor.get(source.id)!;
   return { id, owner, ...(trap ? { trap: true } : {}), ...(p.tool ? { tool: p.tool } : {}), x: p.position[0], y: p.position[1], dx: p.velocity[0], dy: p.velocity[1],
     life: remaining(p.expiresAt, tick), damage: p.damage };
@@ -181,20 +182,20 @@ export function present(stage: Stage, facts: readonly Fact[], made: readonly Mad
   stage.effects = stage.effects.filter(e => e.life > 0);
   const credited = new Map<number, number>(), effects = new Map(made.map(e => [e.event, e] as const));
   let finished = false;
-  for (const f of facts) if (f.kind === 'killCredited') credited.set(f.target, f.actor);
+  for (const f of facts) if (f.kind === FactId.killCredited) credited.set(f.target, f.actor);
   facts.forEach((f, index) => {
     switch (f.kind) {
-      case 'escaped': event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
-      case 'shieldCracked': event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
-      case 'stunPulse': event(stage, { kind: 'stun_pulse', actor: cast.participant(f.actor), cell: f.cell }); break;
-      case 'cellCharged': event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
-      case 'eliminated': {
+      case FactId.escaped: event(stage, { kind: 'pod_powered', actor: cast.participant(f.actor), slotsRemaining: f.remaining }); break;
+      case FactId.shieldCracked: event(stage, { kind: 'shield_cracked', actor: cast.participant(f.actor), cell: f.cell }); break;
+      case FactId.stunPulse: event(stage, { kind: 'stun_pulse', actor: cast.participant(f.actor), cell: f.cell }); break;
+      case FactId.cellCharged: event(stage, { kind: 'cell_charged', actor: cast.participant(f.actor) }); break;
+      case FactId.eliminated: {
         const source = credited.get(f.actor);
         event(stage, { kind: 'eliminated', target: cast.participant(f.actor), ...(source !== undefined ? { source: cast.participant(source) } : {}) });
         break;
       }
-      case 'respawned': event(stage, { kind: 'respawned', actor: cast.participant(f.actor) }); break;
-      case 'finished': event(stage, { kind: 'match_finished' }); finished = true; break;
+      case FactId.respawned: event(stage, { kind: 'respawned', actor: cast.participant(f.actor) }); break;
+      case FactId.finished: event(stage, { kind: 'match_finished' }); finished = true; break;
       default: break;
     }
     const e = effects.get(index);

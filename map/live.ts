@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withoutOffParams } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withRegionParams, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
@@ -60,6 +60,14 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
   return {};
 }
 
+/** Builder parameters a server can hand to every region of its live maps. */
+export interface LiveRegionParams {
+  /** Styles by building class (56). */
+  buildingStyles?: string | undefined;
+  /** `strong` leaves a shipyard's weak hints unfenced (#2050, experimental). */
+  shipyardFences?: 'strong' | undefined;
+}
+
 /** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
 export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
   return chainParams({
@@ -75,18 +83,15 @@ export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
-  buildingStyles?: string,
+  regionParams: LiveRegionParams = {},
 ): GameMap {
   const params = liveChainParams(content, size);
-  const library = buildingStyles ? structuredClone(bundledLibrary(params)) : undefined;
-  if (buildingStyles && library) {
-    for (const cls of Object.values(library.cellClasses)) {
-      cls.params = { buildingStyles, ...cls.params };
-    }
-  }
+  const given = Object.fromEntries(Object.entries(regionParams).filter(([, value]) => value));
+  const library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
-  if (buildingStyles) map.generator = LIVE_MAP_VERSION + '-styles';
+  if (given.buildingStyles) map.generator += '-styles';
+  if (given.shipyardFences) map.generator += '-shipyard-fences';
   return map;
 }
 

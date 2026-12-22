@@ -12,11 +12,17 @@ The optional `kit` on `JoinMessage`, `MatchMessage` and `ChooseMessage` is a str
 the match's own table. Rosters and recorded commands carry the resolved `Kit`
 ([24](24-networking-privacy.md#wire-protocol-and-middleware-boundary)).
 
-Migrate closed simulation vocabularies one at a time. Kit and effect kind use
-named numeric constants in `shared/enum-tables.ts` (`KitId` and `EffectId`), with
-literal unions derived from the frozen objects for type erasure. Check names
-against the pinned vocabulary on entry to the tick. Content, roster metadata,
-recorded joins, presentation and client controls use readable names.
+Migrate closed simulation vocabularies one at a time. Migrated ones use
+named numeric constants in `shared/enum-tables.ts`, with literal unions derived
+from the frozen objects for type erasure: kit, effect, actor presence, equipment,
+interaction target, observation, carried row, fact, rejection and entity (which
+covers bodies). `vocabulary` makes each one's checked lookups in both directions.
+Check names against the pinned vocabulary on entry to the tick. Content, roster
+metadata, recorded rows, public events, presented bodies, presentation and client
+controls use readable names. An ID can be 0, so test an optional one against
+`undefined` or `null`, not for truth. The core records' other tags (loot, weapon,
+tool, ammunition, hook phase, trap, station, container and channel target, and the
+inbound row's own type) are still names.
 [27.3](27.3-tick-adapters.md#live-adapter-3d1) owns the mapping to external codes.
 
 The relational migration ([24.4](24.4-relational-data-model.md), #1147) introduces

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { kitId } from '../shared/enum-tables.ts';
+import { EntityId, CarriedId, FactId, factName, kitId, ObservationId, RejectionId, TargetId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
 import { inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
-import { emptyInput } from '../shared/simulation/tick-codec.ts';
+import { bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
 import { sanitizeInput } from '../shared/simulation/input.ts';
 import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
@@ -77,16 +77,16 @@ test('a bot match on the new path holds the frame store records and knowledge eq
     for (let i = 0; i < 240; i++) {
       const t = step();
       if (!t) break;
-      for (const e of t.changes.events) kinds.add(e.fact.kind);
+      for (const e of t.changes.events) kinds.add(factName(e.fact.kind));
       const snap = match.snapshot();
       checkKnowledge(s, match, projection, t.tick);
       const frame = frames.frame(), bodies = checkFrame(frame, snap, t.tick, words);
       checkRecords(frames, snap, t.tick);
       // A body keeps its ID and generation until it is placed or warped; a placed body is marked on that tick only.
-      const marked = new Map(t.discontinuities.map(d => [`${d.body.kind}:${d.body.id}`, d.kind]));
+      const marked = new Map(t.discontinuities.map(d => [bodyKey(d.body), d.kind]));
       // A body the tick names neither by pose nor by marker, and not placed the tick before, keeps its frozen record
       // (#1374): a frame costs the changed bodies, not the map's.
-      const named = new Set([...t.changes.poses.map(p => `${p.body.kind}:${p.body.id}`), ...marked.keys(), ...wasPlaced]);
+      const named = new Set([...t.changes.poses.map(p => bodyKey(p.body)), ...marked.keys(), ...wasPlaced]);
       for (const [key, body] of bodies) {
         const was = previous.get(key), marker = marked.get(key);
         assert.ok(Object.isFrozen(body) && Object.isFrozen(body.owner), `tick ${t.tick}: ${key} is frozen`);
@@ -151,7 +151,7 @@ test('a hook is a flight on the frame, then a tether from caster to target, and 
 });
 
 test('a body gets a new ID each time it enters the world and a generation renewed only by a warp', () => {
-  const lives = new BodyLives(), actor = { kind: 'actor', id: 7 }, item = { kind: 'item', id: 3 };
+  const lives = new BodyLives(), actor = { kind: EntityId.actor, id: 7 }, item = { kind: EntityId.item, id: 3 };
   const life = key => ({ ...lives.get(key) });
   lives.start(['actor:7']);
   assert.deepEqual(life('actor:7'), { id: 1, generation: 1 });
@@ -253,11 +253,11 @@ test('a seat handoff never spends what the previous connection queued', async ()
 test('the boundary takes acknowledgment, margins and observations from the match', async () => {
   await run((s, { match, boundary }, step) => {
     const [c, other] = s.players;
-    const lagOf = rows => rows.find(r => r.observation.kind === 'viewLag')?.observation.ticks;
+    const lagOf = rows => rows.find(r => r.observation.kind === ObservationId.viewLag)?.observation.ticks;
     // Hand the seat to a connection: the join is an observation, and the core clears the bot flag.
-    assert.deepEqual(boundary.seat(c.id, 'join'), { type: 'observation', observation: { kind: 'join', actor: match.ids.actorOfPlayer.get(c.id) } });
+    assert.deepEqual(boundary.seat(c.id, 'join'), { type: 'observation', observation: { kind: ObservationId.join, actor: match.ids.actorOfPlayer.get(c.id) } });
     const rows = boundary.roundTrip(c.id, 200), committed = lagOf(rows);
-    assert.deepEqual(rows.map(r => r.observation.kind), ['viewLag', 'inputLead']);
+    assert.deepEqual(rows.map(r => r.observation.kind), [ObservationId.viewLag, ObservationId.inputLead]);
     assert.ok(boundary.input(c.id, { seq: 0, tick: 1, x: 1 }));
     step();
     assert.equal(c.bot, false);
@@ -275,7 +275,7 @@ test('the boundary takes acknowledgment, margins and observations from the match
     // A dev teleport warps the body before T's solve; one onto another player is refused, as the old dev rule refused it.
     boundary.teleport(c.id, [250, 500]);
     let t = step(), at = now(s, c);
-    assert.ok(t.discontinuities.some(d => d.kind === 'warped' && d.body.kind === 'actor'));
+    assert.ok(t.discontinuities.some(d => d.kind === 'warped' && d.body.kind === EntityId.actor));
     assert.ok(Math.abs(at.x - 250) < 20 && Math.abs(at.y - 500) < 20, `${at.x},${at.y}`);
     const before = [at.x, at.y], onto = now(s, other);
     boundary.teleport(c.id, [onto.x, onto.y]);
@@ -290,7 +290,7 @@ test('each escape event reports the slots left over every exit after it', async 
   await run((s, { match, frames }) => {
     const [a, b] = s.players.map(p => match.ids.actorOfPlayer.get(p.id)), tick = s.tick + 1;
     // Two escapes through distinct exits: each exit is spent (slots 0), and the match-wide count falls past each.
-    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: 'escaped', actor, cell: 1, exit, slots: 0, remaining } });
+    const fact = (actor, exit, remaining) => ({ id: 0, tick, fact: { kind: FactId.escaped, actor, cell: 1, exit, slots: 0, remaining } });
     frames.take({ tick, inbound: [], discontinuities: [], discovery: { gates: [], samples: [] },
       changes: { actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], exits: [{ position: [0, 0], slots: 0 }, { position: [1, 0], slots: 0 }, { position: [2, 0], slots: 1 }],
         hazardX: null, removed: [], poses: [], events: [fact(a, 0, 2), fact(b, 1, 1)] } });
@@ -315,22 +315,22 @@ test('a nominated target maps onto the core, through the wire key for an item, a
   await run((s, { match }) => {
     const ids = match.ids, wire = wireIds([1, 2, 3, 4]), outward = wire.id(7, 'item');
     const target = t => inputOf(ids, { interact: true, target: t }, wire);
-    assert.deepEqual(target({ kind: 'extraction' }).target, { kind: 'extraction' });
-    assert.deepEqual(target({ kind: 'gate', gateIdx: 1 }).target, { kind: 'gate', id: 1 });
-    assert.deepEqual(target({ kind: 'station', id: 'c0' }).target, { kind: 'station', id: ids.chargerIndex.get('c0') });
-    assert.deepEqual(target({ kind: 'station', id: 's1' }).target, { kind: 'station', id: ids.transitIndex.get('s1') });
-    assert.deepEqual(target({ kind: 'item', id: outward }).target, { kind: 'item', id: 7 });
+    assert.deepEqual(target({ kind: 'extraction' }).target, { kind: TargetId.extraction });
+    assert.deepEqual(target({ kind: 'gate', gateIdx: 1 }).target, { kind: TargetId.gate, id: 1 });
+    assert.deepEqual(target({ kind: 'station', id: 'c0' }).target, { kind: TargetId.station, id: ids.chargerIndex.get('c0') });
+    assert.deepEqual(target({ kind: 'station', id: 's1' }).target, { kind: TargetId.station, id: ids.transitIndex.get('s1') });
+    assert.deepEqual(target({ kind: 'item', id: outward }).target, { kind: TargetId.item, id: 7 });
     // R8 never falls through to another target: a nomination of nothing reaches the core unresolved, which rejects it.
     for (const t of [{ kind: 'gate', gateIdx: 9 }, { kind: 'station', id: 'nowhere' }]) {
-      assert.deepEqual([target(t).interact, target(t).target], [true, { kind: 'unresolved' }], JSON.stringify(t));
+      assert.deepEqual([target(t).interact, target(t).target], [true, { kind: TargetId.unresolved }], JSON.stringify(t));
     }
     assert.deepEqual([inputOf(ids, { interact: true }).interact, inputOf(ids, { interact: true }).target], [true, null]);
     // A failed nomination allows no other gesture, not even a valid rail destination; movement and combat stand.
     const failed = inputOf(ids, { x: 1, attack: true, interact: true, transit: 's1', target: { kind: 'station', id: 'nowhere' } }, wire);
-    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, { kind: 'unresolved' }, null, [1, 0], true]);
+    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, { kind: TargetId.unresolved }, null, [1, 0], true]);
     // Unpressed, it still takes the rail away; the core asks nothing and rejects nothing.
     const quiet = inputOf(ids, { transit: 's1', target: { kind: 'gate', gateIdx: 9 } }, wire);
-    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, { kind: 'unresolved' }, null]);
+    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, { kind: TargetId.unresolved }, null]);
     assert.equal(inputOf(ids, { interact: true, transit: 's1' }).transit, ids.transitIndex.get('s1'), 'no nomination, so the rail stands');
     const rail = { interact: true, transit: 'nowhere', x: 1, attack: true };
     const refused = inputOf(ids, rail);
@@ -352,7 +352,7 @@ test('a nominated target maps onto the core, through the wire key for an item, a
   }
   await run((s, { match }) => {
     const input = inputOf(match.ids, sanitizeInput({ interact: true, target: { kind: 'door' } }, 1));
-    assert.deepEqual([input.interact, input.target], [true, { kind: 'unresolved' }]);
+    assert.deepEqual([input.interact, input.target], [true, { kind: TargetId.unresolved }]);
   });
   assert.equal(sanitizeInput({ interact: true, transit: 's1' }, 1).transit, 's1');
 });
@@ -360,11 +360,11 @@ test('a nominated target maps onto the core, through the wire key for an item, a
 test('the core rejects an unresolved nomination it is sent, and the recording names it', async () => {
   await run((s, { match }) => {
     const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-    const input = { ...emptyInput(), interact: true, target: { kind: 'unresolved' } };
+    const input = { ...emptyInput(), interact: true, target: { kind: TargetId.unresolved } };
     assert.deepEqual(match.submit(1, [{ type: 'command', command: { actor, source: 'player', tick: 1, seq: 0, input } }]), [true]);
     const t = match.step();
-    assert.ok(t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor
-      && e.fact.reason.kind === 'interaction' && e.fact.reason.target?.kind === 'unresolved'), 'rejected');
+    assert.ok(t.changes.events.some(e => e.fact.kind === FactId.rejected && e.fact.actor === actor
+      && e.fact.reason.kind === RejectionId.interaction && e.fact.reason.target?.kind === TargetId.unresolved), 'rejected');
     assert.deepEqual(recordedInbound(match.ids, t.inbound)[0].input, { interact: true, target: { kind: 'unresolved' } });
   });
 });
@@ -382,8 +382,8 @@ test('a malformed nomination from a client reaches the core through validation a
       assert.ok(boundary.sanitizedInput(c.id, input), 'admitted');
       const t = step();
       const spent = t.inbound.find(row => row.type === 'command' && row.command.actor === actor).command.input;
-      assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: 'unresolved' } : null, null, [1, 0]], label);
-      const rejected = t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor && e.fact.reason.kind === 'interaction');
+      assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: TargetId.unresolved } : null, null, [1, 0]], label);
+      const rejected = t.changes.events.some(e => e.fact.kind === FactId.rejected && e.fact.actor === actor && e.fact.reason.kind === RejectionId.interaction);
       assert.equal(rejected, interact, label);
       const recorded = recordedInbound(match.ids, t.inbound).find(r => r.id === c.id && r.type === 'command').input;
       assert.deepEqual([recorded.interact, recorded.target], interact ? [true, { kind: 'unresolved' }] : [undefined, undefined], label);
@@ -413,15 +413,15 @@ test('the core opens with the discovery the old game makes when it creates a pla
 test('a frame records its inbound queue as the recording names it, less the commands of first-class bots', async () => {
   await run((s, { match }) => {
     const ids = match.ids, [c, , g] = s.players, word = id => ids.actorOfPlayer.get(id);
-    const input = { ...emptyInput(), movement: [1, 0], attack: true, target: { kind: 'gate', id: 0 }, transit: ids.transitIndex.get('s1') };
+    const input = { ...emptyInput(), movement: [1, 0], attack: true, target: { kind: TargetId.gate, id: 0 }, transit: ids.transitIndex.get('s1') };
     const recorded = recordedInbound(ids, [
       { type: 'command', command: { actor: word(c.id), source: 'player', tick: 4, seq: 9, input } },
       { type: 'command', command: { actor: word(g.id), source: 'bot', tick: 4, seq: 0, input: emptyInput() } },
-      { type: 'observation', observation: { kind: 'viewLag', actor: word(c.id), ticks: 3 } },
-      { type: 'observation', observation: { kind: 'join', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'teleport', body: { kind: 'actor', id: word(g.id) }, to: [10, 20] } },
-      { type: 'carried', carried: { kind: 'impulse', body: { kind: 'prop', id: 0 }, impulse: [1, 2] } },
-      { type: 'carried', carried: { kind: 'gateObserved', actor: word(c.id), gate: 1, open: true, locked: false } },
+      { type: 'observation', observation: { kind: ObservationId.viewLag, actor: word(c.id), ticks: 3 } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: word(g.id) }, to: [10, 20] } },
+      { type: 'carried', carried: { kind: CarriedId.impulse, body: { kind: EntityId.prop, id: 0 }, impulse: [1, 2] } },
+      { type: 'carried', carried: { kind: CarriedId.gateObserved, actor: word(c.id), gate: 1, open: true, locked: false } },
     ]);
     assert.deepEqual(recorded, [
       { type: 'command', id: c.id, source: 'player', tick: 4, seq: 9, input: { movement: [1, 0], attack: true, target: { kind: 'gate', id: 'd0' }, transit: 's1' } },
@@ -440,17 +440,17 @@ test('recorded command and observation rows convert back to the rows the core qu
     const botLabel = { rank: 1, opportunistic: true };
     const rows = [
       { type: 'command', command: { actor: word(c.id), source: 'player', tick: 4, seq: 9, input: { ...emptyInput(), movement: [1, -0.5], aim: 0.25,
-        target: { kind: 'gate', id: 1 }, transit: ids.transitIndex.get('s1'), drop: { kind: 'slot', slot: 2 } } } },
-      { type: 'command', command: { actor: word(g.id), source: 'player', tick: 4, seq: 0, input: { ...emptyInput(), target: { kind: 'station', id: ids.chargerIndex.get('c0') } } } },
-      { type: 'observation', observation: { kind: 'inputLead', actor: word(c.id), ticks: 2 } },
-      { type: 'observation', observation: { kind: 'join', actor: word(g.id), kit: kitId(g.kit), botLabel } },
-      { type: 'observation', observation: { kind: 'join', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'leave', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'teleport', body: { kind: 'prop', id: 0 }, to: [10, 20] } },
+        target: { kind: TargetId.gate, id: 1 }, transit: ids.transitIndex.get('s1'), drop: { kind: 'slot', slot: 2 } } } },
+      { type: 'command', command: { actor: word(g.id), source: 'player', tick: 4, seq: 0, input: { ...emptyInput(), target: { kind: TargetId.station, id: ids.chargerIndex.get('c0') } } } },
+      { type: 'observation', observation: { kind: ObservationId.inputLead, actor: word(c.id), ticks: 2 } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(g.id), kit: kitId(g.kit), botLabel } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.leave, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.prop, id: 0 }, to: [10, 20] } },
     ];
     const recorded = JSON.parse(JSON.stringify(recordedInbound(ids, rows)));
     assert.deepEqual(inboundOfRecorded(ids, recorded, new Map([[g.id, botLabel]])), rows);
-    const carried = recordedInbound(ids, [{ type: 'carried', carried: { kind: 'killReward', actor: word(c.id) } }]);
+    const carried = recordedInbound(ids, [{ type: 'carried', carried: { kind: CarriedId.killReward, actor: word(c.id) } }]);
     assert.throws(() => inboundOfRecorded(ids, carried), /carried rows are regenerated/);
     assert.throws(() => inboundOfRecorded(ids, [{ ...recorded[0], id: 'nobody' }]), /no actor for player nobody/);
   });

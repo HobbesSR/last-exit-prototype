@@ -4,7 +4,7 @@ import {
   attestPortalConnectivity,
   connectedBays, largestRectangle, createFillMask, createLootField, expectPlaced, placedElements,
   reachPerimeter, draw, builtRegion, type BuiltRegion, type RegionBrief, type RegionElement,
-  liveCord, portalApproaches, unfilledRegion,
+  liveCord, hintsOfStrength, portalApproaches, unfilledRegion,
 } from '../sdk.ts';
 import { OPEN_FREIGHT, type OpenFreightParams } from '../placeables/open-freight.ts';
 import { SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-container.ts';
@@ -83,9 +83,20 @@ function freightLoot(brief: RegionBrief, elements: RegionElement[], loads: Load[
   return [...field.placed];
 }
 
+/**
+ * The perimeter hints that take chain-link. Experimental, off by default (#2050, 54.3): with the
+ * `shipyardFences` parameter at `strong`, stretches only one side suggested walling stay open.
+ */
+function fencedHints(brief: RegionBrief) {
+  const fences = brief.parameters?.shipyardFences;
+  if (fences === undefined) return brief.hints ?? [];
+  if (fences !== 'strong') throw new Error(`shipyardFences must be strong when given, not ${JSON.stringify(fences)}.`);
+  return hintsOfStrength(brief, 'strong').hints ?? [];
+}
+
 /** One portal proof covers every bay, including turns between irregular arms. */
 export function buildShipyard(brief: RegionBrief): BuiltRegion {
-  const size = brief.cellSize;
+  const size = brief.cellSize, runs = fencedHints(brief);
   const coordinator = liveCord(brief, 'Shipyard');
   const stage = coordinator.stage();
   const offered: Load[] = [];
@@ -115,6 +126,7 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   const bypass = loads.map(({ x, y, alongX, length }) => rect((x - EDGE) * size, (y - EDGE) * size,
     ((alongX ? length : WIDTH) + 2 * EDGE) * size, ((alongX ? WIDTH : length) + 2 * EDGE) * size));
   const fence = reachPerimeter(coordinator, brief, {
+    runs,
     kind: 'chain-link', thickness: 0.125, minLength: 2, label: 'yard-edge-wall',
     avoid: [...portalApproaches(brief, 'Shipyard'), ...bypass],
   });

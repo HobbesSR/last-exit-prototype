@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initCore } from '../shared/core.ts';
-import { KitId } from '../shared/enum-tables.ts';
+import { EntityId, entityName, FactId, KitId, ObservationId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
 import { TILE } from '../shared/movement.ts';
@@ -79,7 +79,7 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     assert.deepEqual(setup.state.items.map(x => x.item.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
     // Every body row is there.
     const kinds = new Map();
-    for (const { id } of setup.bodies) kinds.set(id.kind, (kinds.get(id.kind) ?? 0) + 1);
+    for (const { id } of setup.bodies) kinds.set(entityName(id.kind), (kinds.get(entityName(id.kind)) ?? 0) + 1);
     assert.equal(kinds.get('actor'), s.players.length);
     // Every ground item starts unplaced, with no body row: the new tick admits them at T1.
     assert.equal(kinds.get('item'), undefined);
@@ -92,7 +92,7 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
       assert.equal(body.vertices.length % 2, 0);
       for (const d of body.damping) assert.ok(d === null || Number.isFinite(d));
     }
-    assert.ok(setup.bodies.some(b => b.id.kind === 'actor' && b.body.damping[0] === null));
+    assert.ok(setup.bodies.some(b => b.id.kind === EntityId.actor && b.body.damping[0] === null));
   } finally { disposePhysics(s); }
 });
 
@@ -107,7 +107,7 @@ for (const [kind, expected] of [
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    const source = { kind: 'actor', id: setup.state.actors[0].word };
+    const source = { kind: EntityId.actor, id: setup.state.actors[0].word };
     for (const [id, tool] of [[1, undefined], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
       setup.state.projectiles.push({ id, projectile: { source, tool, position: [470, 120], velocity: [60, 0],
         damage: 1, activeFrom: 0, expiresAt: 20 } });
@@ -123,7 +123,7 @@ test('the live tick passes a shot through chain-link and stops thrown tools', as
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    const source = { kind: 'actor', id: setup.state.actors[0].word };
+    const source = { kind: EntityId.actor, id: setup.state.actors[0].word };
     for (const [id, tool] of [[1, undefined], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
       setup.state.projectiles.push({ id, projectile: { source, tool, position: [470, 120], velocity: [60, 0],
         damage: 1, activeFrom: 0, expiresAt: 20 } });
@@ -231,15 +231,15 @@ test('the match snapshot at tick 0 is the setup state', async () => {
     const at = (kind, id) => snap.poses.find(p => p.body.kind === kind && p.body.id === id)?.at;
     for (const e of snap.state.actors) {
       const p = s.players[[...ids.actorOfPlayer.values()].indexOf(e.word)];
-      assert.ok(Math.abs(at('actor', e.word)[0] - p.x) < 1e-3 && Math.abs(at('actor', e.word)[1] - p.y) < 1e-3);
+      assert.ok(Math.abs(at(EntityId.actor, e.word)[0] - p.x) < 1e-3 && Math.abs(at(EntityId.actor, e.word)[1] - p.y) < 1e-3);
     }
-    assert.ok(at('prop', 0) && at('prop', 1));
-    assert.ok(!snap.poses.some(p => p.body.kind === 'item'));
+    assert.ok(at(EntityId.prop, 0) && at(EntityId.prop, 1));
+    assert.ok(!snap.poses.some(p => p.body.kind === EntityId.item));
   });
 });
 
 /** The match's opening poses, before any step: the placement, not the solver, decides them. */
-const openingAt = (match, ids, p) => match.snapshot().poses.find(q => q.body.kind === 'actor' && q.body.id === ids.actorOfPlayer.get(p.id)).at;
+const openingAt = (match, ids, p) => match.snapshot().poses.find(q => q.body.kind === EntityId.actor && q.body.id === ids.actorOfPlayer.get(p.id)).at;
 
 test('two contestants arranged on one point: the first roster place keeps it, whoever joined, with or without a bot roster', async () => {
   for (const roster of ['kept', 'empty']) {
@@ -302,8 +302,8 @@ test('items are admitted by T1 under the reserve rule, and the match ends at its
     assert.equal(first.tick, 1);
     const placed = first.changes.items.filter(x => x.item.unplacedAt === null).length;
     assert.equal(placed, 2);
-    assert.equal(first.discontinuities.filter(d => d.kind === 'placed' && d.body.kind === 'item').length, 2);
-    assert.equal(match.snapshot().poses.filter(p => p.body.kind === 'item').length, 2);
+    assert.equal(first.discontinuities.filter(d => d.kind === 'placed' && d.body.kind === EntityId.item).length, 2);
+    assert.equal(match.snapshot().poses.filter(p => p.body.kind === EntityId.item).length, 2);
     let steps = 1;
     while (match.step()) steps++;
     assert.equal(steps, 40);
@@ -320,11 +320,11 @@ test('a queued client command and derived bot commands each spend one input per 
   await live((match, setup, ids, s) => {
     const [c] = s.players, actor = ids.actorOfPlayer.get(c.id);
     const command = (tick, seq, input) => ({ type: 'command', command: { actor, source: 'player', tick, seq, input: { ...emptyInput(), ...input } } });
-    const x = () => match.snapshot().poses.find(p => p.body.kind === 'actor' && p.body.id === actor).at[0];
+    const x = () => match.snapshot().poses.find(p => p.body.kind === EntityId.actor && p.body.id === actor).at[0];
     const before = x();
     // The right tick is queued; a stale tick, or a command stamped for another tick, is refused.
     const accepted = command(1, 1, { movement: [1, 0], aim: 0.5 });
-    assert.deepEqual(match.submit(1, [{ type: 'observation', observation: { kind: 'join', actor } }, accepted, command(2, 2, {})]), [true, true, false]);
+    assert.deepEqual(match.submit(1, [{ type: 'observation', observation: { kind: ObservationId.join, actor } }, accepted, command(2, 2, {})]), [true, true, false]);
     assert.deepEqual(match.submit(0, [command(0, 4, {})]), [false]);
     const tick = match.step();
     const inputs = tick.inbound.filter(row => row.type === 'command');
@@ -347,12 +347,12 @@ test('a gladiator respawning at match start is admitted from its seeded spec', a
     // Respawn keeps 1,000 units from contestants: put them at the west edge, beyond that of station s1.
     for (const c of s.players.slice(0, 2)) Object.assign(c, { x: 60, y: 300 });
     const { setup, ids } = matchSetup(s);
-    assert.ok(setup.bodies.some(b => b.id.kind === 'actor' && b.id.id === ids.actorOfPlayer.get(g.id)));
+    assert.ok(setup.bodies.some(b => b.id.kind === EntityId.actor && b.id.id === ids.actorOfPlayer.get(g.id)));
     match = new TickMatch(s, setup, ids);
-    const word = ids.actorOfPlayer.get(g.id), hasPose = () => match.snapshot().poses.some(p => p.body.kind === 'actor' && p.body.id === word);
+    const word = ids.actorOfPlayer.get(g.id), hasPose = () => match.snapshot().poses.some(p => p.body.kind === EntityId.actor && p.body.id === word);
     assert.equal(hasPose(), false);
     let respawned;
-    for (let i = 0; i < 5 && !respawned; i++) respawned = match.step().changes.events.find(e => e.fact.kind === 'respawned' && e.fact.actor === word);
+    for (let i = 0; i < 5 && !respawned; i++) respawned = match.step().changes.events.find(e => e.fact.kind === FactId.respawned && e.fact.actor === word);
     assert.ok(respawned, 'the gladiator never respawned');
     assert.equal(hasPose(), true);
   } finally { match?.dispose(); disposePhysics(s); }
@@ -621,7 +621,7 @@ test('both opt-in content sets throw a radial elimination burst (#1621, #1633)',
       const tick = match.step();
       const state = match.snapshot().state;
       assert.equal(state.blood?.length, 8, id);
-      assert.ok(tick.changes.events.some(e => e.fact.kind === 'eliminated'), id);
+      assert.ok(tick.changes.events.some(e => e.fact.kind === FactId.eliminated), id);
     } finally { match?.dispose(); disposePhysics(s); }
   }
 });

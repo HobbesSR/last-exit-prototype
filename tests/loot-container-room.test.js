@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { TargetId } from '../shared/enum-tables.ts';
 import assert from 'node:assert/strict';
 import { roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { wireCodec } from '../shared/wire-schema.ts';
@@ -66,7 +67,7 @@ test('a nomination of a container maps through the boundary and opens it', async
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
   const { ids } = matchSetup(s);
-  assert.deepEqual(targetOf(ids, { kind: 'container', id: 1 }, wireIds()), { kind: 'container', id: 1 });
+  assert.deepEqual(targetOf(ids, { kind: 'container', id: 1 }, wireIds()), { kind: TargetId.container, id: 1 });
   assert.equal(targetOf(ids, { kind: 'container', id: 2 }, wireIds()), null, 'a container the map lacks names nothing');
   assert.deepEqual(sanitizeInput({ seq: 1, interact: true, target: { kind: 'container', id: 0 } }, 1).target, { kind: 'container', id: 0 });
   assert.equal(sanitizeInput({ seq: 1, interact: true, target: { kind: 'container', id: -1 } }, 1).target.kind, 'unresolved');

@@ -45,6 +45,13 @@ export function generate(seed: unknown, params: object = {}, library?: unknown, 
   return generateChainMap(seedText(seed), resolved, checkedLibrary(library ?? bundledLibrary(resolved)), cellSize, GAME_ENGINES);
 }
 
+/** The library with `params` handed to every region's builder, under whatever a class states itself. */
+export function withRegionParams(library: ChainLibrary, params: Record<string, string>): ChainLibrary {
+  const cellClasses = Object.fromEntries(Object.entries(library.cellClasses)
+    .map(([name, cls]) => [name, { ...cls, params: { ...params, ...cls.params } }]));
+  return { ...library, cellClasses };
+}
+
 /**
  * Macro's layer of `generate` alone (#821): the same Layout, with no region built. Its views
  * through the briefs are those `generate` gives for the same arguments; it has no built map or

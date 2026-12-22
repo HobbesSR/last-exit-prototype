@@ -1,3 +1,4 @@
+import { EntityId } from '../shared/enum-tables.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics } from '../shared/simulation.ts';
@@ -33,7 +34,7 @@ test('a respawn takes the westmost clear station', async () => {
     g.status = 'respawning'; g.respawnAt = s.tick + 1;
     // The match's own record of the landing: the body is placed (the arrangement's serial no longer follows the match).
     const { discontinuities } = stepGame(s); const landed = now(s, g);
-    assert.deepEqual([landed.status, landed.x, landed.y, discontinuities.some(d => d.kind === 'placed' && d.body.kind === 'actor')],
+    assert.deepEqual([landed.status, landed.x, landed.y, discontinuities.some(d => d.kind === 'placed' && d.body.kind === EntityId.actor)],
       ['active', 1800, 150, true]);
   } finally { disposePhysics(s); }
 });

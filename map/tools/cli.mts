@@ -30,7 +30,7 @@ const HELP = `last-exit-map: maps from the generation chain (51), built by the g
 Commands:
   generate --seed SEED ${PARAM_FLAGS} [--cell-size N] [--library FILE] [--layout-only true] [--out FILE] [--format json|bson]
            [--png FILE] [--svg FILE] [--region ID]   (a picture of the built map, or of one region and its surroundings)
-           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]]   (the Map Lab's experiment toggles)
+           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]] [--shipyard-fences all|strong]   (the Map Lab's experiment toggles)
            A link that opens the map in the Map Lab goes to stderr, or with a picture and no --out, into its facts.
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
@@ -142,15 +142,17 @@ try {
       o.seed ??= imported.seed;
       if (imported.experiments.skeleton !== undefined) o.skeleton ??= imported.experiments.skeleton;
       if (o.skeleton !== 'off' && imported.experiments.skeletonExtraOpen !== undefined) o.skeletonExtraOpen ??= String(imported.experiments.skeletonExtraOpen);
+      if (imported.experiments.shipyardFences !== undefined) o.shipyardFences ??= imported.experiments.shipyardFences;
     }
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
-    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined;
+    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined || o.shipyardFences !== undefined;
     if (toggled && o.library !== undefined) throw new Error('the experiment toggles apply to the bundled library; drop --library or the toggles');
     const experiments = mapExperiments({
       ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
       ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
+      ...(o.shipyardFences !== undefined ? { shipyardFences: o.shipyardFences } : {}),
     });
     // Keep the complete recipe, including body radii. chainParams resolves CLI aliases last.
     const recipeParams = chainParams({ ...imported?.params, ...params(o) });
@@ -160,13 +162,13 @@ try {
     const map = generate(o.seed, recipeParams, library, cellSize);
     // A region id, selected cell or recorded solve belongs to the map that produced it.
     const recipe = stateOf(o.seed, recipeParams, experiments, o.region === undefined ? {} : { region: o.region });
+    const linkedExperiments = stateExperiments(imported?.experiments, experiments);
     const resetView = imported && (imported.seed !== recipe.seed
       || !isDeepStrictEqual(withoutOffParams(imported.params), withoutOffParams(recipe.params))
-      || imported.experiments.skeleton !== experiments.skeleton
-      || imported.experiments.skeletonExtraOpen !== experiments.skeletonExtraOpen
+      || !isDeepStrictEqual(imported.experiments, linkedExperiments)
       || (o.region !== undefined && o.region !== imported.region));
     const base = resetView ? withoutMapView(imported) : imported;
-    const linkedState = { ...base, ...recipe, experiments: stateExperiments(imported?.experiments, experiments) };
+    const linkedState = { ...base, ...recipe, experiments: linkedExperiments };
     const link = o.library === undefined && cellSize === undefined ? await labLink(linkedState) : undefined;
     const pictured = o.png !== undefined || o.svg !== undefined;
     if (pictured) {
