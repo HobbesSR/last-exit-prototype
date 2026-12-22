@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DEV_NAV_GROUPS, resolveDevNavRoute } from '../public/dev/dev-nav.js';
 
-test('dev nav defines the four top-level groups in order', () => {
+test('dev nav defines the five top-level groups in order', () => {
   assert.deepEqual(
     DEV_NAV_GROUPS.map((group) => group.label),
-    ['Overview', 'Macro Map', 'Micro Map', 'Physics'],
+    ['Overview', 'Macro Map', 'Micro Map', 'Physics', 'Appearance'],
   );
   const micro = DEV_NAV_GROUPS.find((group) => group.id === 'micro');
   assert.deepEqual(
@@ -28,6 +28,7 @@ test('dev nav resolves every dev route into its group and sub-page', () => {
     ['/dev/micro/placeables', 'micro', '/dev/micro/placeables'],
     ['/dev/micro/decomposition', 'micro', '/dev/micro/decomposition'],
     ['/dev/micro/generation', 'micro', '/dev/micro/generation'],
+    ['/dev/art', 'art', null],
     ['/dev/physics', 'physics', null],
     ['/dev/physics-lab.html', 'physics', null],
   ]) {
@@ -37,7 +38,7 @@ test('dev nav resolves every dev route into its group and sub-page', () => {
   }
 });
 
-test('dev portal groups pages under Overview, Macro Map, Micro Map, and Physics', async () => {
+test('dev portal groups pages under Overview, Macro Map, Micro Map, Physics and Appearance', async () => {
   const html = await readFile('public/dev/index.html', 'utf8');
   const sections = [...html.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)].map((match) => {
     const block = match[1];
@@ -48,7 +49,7 @@ test('dev portal groups pages under Overview, Macro Map, Micro Map, and Physics'
 
   assert.deepEqual(
     sections.map((section) => section.heading),
-    ['Overview', 'Macro Map', 'Micro Map', 'Physics'],
+    ['Overview', 'Macro Map', 'Micro Map', 'Physics', 'Appearance'],
   );
   assert.deepEqual(sections[1].hrefs, ['/dev/map']);
   assert.deepEqual(sections[2].hrefs, [
@@ -59,6 +60,7 @@ test('dev portal groups pages under Overview, Macro Map, Micro Map, and Physics'
     '/dev/micro/generation',
   ]);
   assert.deepEqual(sections[3].hrefs, ['/dev/physics']);
+  assert.deepEqual(sections[4].hrefs, ['/dev/art']);
 });
 
 test('every dev page loads the shared dev nav assets', async () => {
@@ -69,6 +71,7 @@ test('every dev page loads the shared dev nav assets', async () => {
     'public/region-editor.html',
     'public/decomposition-lab.html',
     'public/generation-demo.html',
+    'public/dev/art.html',
     'public/dev/physics-lab.html',
     'map/tools/lab/placeables.html',
   ]) {

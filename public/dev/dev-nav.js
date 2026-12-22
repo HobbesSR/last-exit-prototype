@@ -39,6 +39,13 @@ export const DEV_NAV_GROUPS = [
       path.startsWith('/dev/physics/'),
     items: [],
   },
+  {
+    id: 'art',
+    label: 'Appearance',
+    href: '/dev/art',
+    matches: path => path === '/dev/art' || path === '/dev/art.html',
+    items: [],
+  },
 ];
 
 export function normalizeDevPath(pathname) {
@@ -83,7 +90,7 @@ export function renderDevNav() {
 
   nav.innerHTML = `
     <div class="brand-breadcrumbs">
-      <a href="/" title="Back to Game">LAST EXIT</a>
+      <a href="/" data-tip="Back to Game">LAST EXIT</a>
       <span class="divider">/</span>
       ${renderBreadcrumbs(group, activeItem)}
     </div>

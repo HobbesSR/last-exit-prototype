@@ -82,8 +82,9 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
   // The configuration those modules read at run time (#1982), as JSON modules.
   app.get(/^\/shared\/config\/(?:[\w-]+\/)*[\w-]+\.json$/, (req, res) => res.type('application/json').sendFile(path.join(ROOT, req.path)));
 
-  // Local physics diagnostics are developer-only even via their static filenames.
-  app.use(['/dev/physics', '/dev/physics-lab.html', '/dev/physics-lab.js', '/dev/physics-lab-model.js', '/dev/squish-shell.js'],
+  // Developer-only diagnostics stay gated even via their static filenames.
+  app.use(['/dev/art', '/dev/art.html', '/dev/art-lab.css', '/dev/art-lab.js', '/dev/art-preview.js', '/dev/art-scene.js', '/dev/arena.js',
+    '/dev/physics-lab.css', '/dev/physics', '/dev/physics-lab.html', '/dev/physics-lab.js', '/dev/physics-lab-model.js', '/dev/squish-shell.js'],
     (req, res, next) => policy === 'none' ? res.sendStatus(404) : next());
 
   if (policy !== 'none') {
@@ -100,6 +101,7 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     // The top-level map files the lab imports (chain.ts, engines.ts and so on).
     app.get(/^\/map\/[^/]+\.ts$/, serveSharedModules(ROOT, true));
     app.get('/dev', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/index.html')));
+    app.get('/dev/art', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/art.html')));
     app.get('/dev/physics', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/physics-lab.html')));
     app.get('/dev/map', (req, res) => res.sendFile(path.join(ROOT, 'map/tools/lab/index.html')));
     app.get('/dev/micro', (req, res) => res.sendFile(path.join(ROOT, 'public/micro-lab.html')));

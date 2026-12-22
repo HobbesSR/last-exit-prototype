@@ -219,7 +219,7 @@
 }
 
 /* The notices modal (notices.js): the licence text, scrolled inside the dialog. */
-.ui-notices-text {
+.ui-notices-text, .ui-document-text {
   max-height: min(60dvh, 640px);
   margin: 0;
   padding: 12px 14px;

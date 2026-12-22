@@ -28,7 +28,7 @@ test('chrome colours derive from the swatches', () => {
 
 test('pages on the shared chrome use no colours of their own', () => {
   for (const file of [
-    'public/interface/base.css', 'public/dev/dev-nav.css', 'public/dev/portal.css', 'public/dev/physics-lab.css',
+    'public/interface/base.css', 'public/dev/dev-nav.css', 'public/dev/portal.css', 'public/dev/physics-lab.css', 'public/dev/art-lab.css',
     'public/style.css', 'public/touch.css', 'public/micro-lab.css', 'public/region-editor.css',
     'public/generation-demo.css', 'public/decomposition-lab.css', 'map/tools/lab/style.css',
   ])

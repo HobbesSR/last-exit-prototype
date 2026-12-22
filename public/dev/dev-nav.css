@@ -133,7 +133,7 @@
   border-bottom-color: var(--ui-accent);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   .global-tool-nav {
     flex-wrap: wrap;
     height: auto;
@@ -178,3 +178,13 @@
     margin-right: 0;
   }
 }
+
+.global-tool-nav #lab-share {
+  align-self: center;
+  min-height: 30px;
+  padding: 0 10px;
+}
+.global-tool-nav #lab-share.lab-error { color: var(--ui-warning); }
+.lab-share-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.lab-share-dialog .ui-dialog-actions { flex-wrap: wrap; }
+.lab-share-dialog #lab-message { color: var(--ui-text-muted); font-size: .85rem; }
