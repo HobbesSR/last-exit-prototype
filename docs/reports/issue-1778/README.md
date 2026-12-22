@@ -22,7 +22,7 @@ is captured can vary.
 | `dev-view.png` | Dev controls in the seed 4217 room, 1440 × 1000 after testing lighting, wear and camera follow |
 | `map-lab/workspace-1440x900.png` | Map Lab World, `last-exit-001`, fitted view at 1440 × 900 |
 | `map-lab/authoring-1440.png` | Chain Library authoring workspace at 1440 × 900 |
-| `region-workspace-1440.png` | Explorer, stair-shaped charging region, 32 × 24 cells, seed 0 and loot tier 4, 1440 × 900 at DPR 2 |
+| `region-workspace-1440.png` | Explorer, stair-shaped open region after placing the walker, 32 × 24 cells, seed 0 and loot tier 4, 1440 × 900 at DPR 2 |
 | `micro-lab-author-run-edit.png` | Region Editor, wall run with a named piece and two gaps, 1200 × 900 |
 | `physics-playtest-desktop-1440x900.png` | Physics Lab after reopening the initial tick through a state link, 1440 × 900 |
 | `art-lab/workspace.png` | Appearance lab, witness scene and signature theme, 1440 × 960 |
