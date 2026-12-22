@@ -7,85 +7,38 @@
   <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
   <link rel="stylesheet" href="/dev/dev-nav.css">
   <script type="module" src="/dev/dev-nav.js"></script>
-  <style>
-    :root { color-scheme: dark; font: 14px Inter, Segoe UI, system-ui, sans-serif; background: #101b1c; color: #e7f2ec; }
-    * { box-sizing: border-box; }
-    body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-    main { flex: 1; min-height: 0; padding: 10px 18px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 9px; }
-    h1, h2, p { margin: 0; } h1 { font-size: 1.4rem; } h2 { font-size: .88rem; }
-    .eyebrow { font-size: .7rem; letter-spacing: .14em; color: #b8ec76; }
-    .heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .heading p, .hint { color: #9eb4ae; font-size: .8rem; line-height: 1.5; }
-    .actions { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #192929; border: 1px solid #34504d; border-radius: 9px; }
-    .actions .hint { margin-left: auto; }
-    button, input, select, textarea { font: inherit; color: inherit; background: #0e191a; border: 1px solid #49635e; border-radius: 6px; padding: 7px 8px; min-width: 0; max-width: 100%; }
-    button { cursor: pointer; background: #223534; } button:hover { background: #2c4540; border-color: #a9cd8f; }
-    :focus-visible { outline: 2px solid #b8ec76; outline-offset: 2px; }
-    #reset { background: #b8ec76; color: #14221f; border-color: #b8ec76; font-weight: 700; }
-    .workspace { min-height: 0; display: grid; grid-template-columns: 235px minmax(0, 1fr) 285px; gap: 10px; }
-    .panel { min-width: 0; min-height: 0; background: #172626; border: 1px solid #34504d; border-radius: 10px; }
-    .parameters, .inspector { overflow: auto; padding: 13px; }
-    .group + .group { border-top: 1px solid #34504d; margin-top: 16px; padding-top: 16px; }
-    h2, legend { color: #b8ec76; margin-bottom: 10px; }
-    label { display: grid; gap: 5px; font-size: .78rem; color: #adc1ba; margin-bottom: 11px; }
-    label input, label select { width: 100%; color: #eef6ee; }
-    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .button-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .parameters .button-row button { flex: 1; }
-    .preview { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
-    .preview-bar { padding: 10px 12px; border-bottom: 1px solid #34504d; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-    .preview-bar h2 { margin: 0; color: #e7f2ec; } .badge { color: #9eb4ae; font-size: .73rem; }
-    .arena-surface { min-height: 0; min-width: 0; display: grid; place-items: center; background: #0a1112; container-type: size; padding: 8px; }
-    canvas { display: block; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); background: #263b37; touch-action: none; }
-    #squish { margin-top: 14px; }
-    .check { display: flex; align-items: center; gap: 8px; } .check input { width: auto; }
-    #impulse-dial { width: 140px; height: 140px; margin: 0 auto 10px; border-radius: 50%; cursor: crosshair; }
-    .caption { border-top: 1px solid #34504d; padding: 8px 12px; }
-    output { display: block; font-size: .78rem; color: #abdacc; line-height: 1.4; font-variant-numeric: tabular-nums; }
-    .caption .hint { font-size: .73rem; margin-top: 4px; }
-    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { font-size: .88rem; font-weight: 600; padding: 0; }
-    .inspector .hint { margin-bottom: 10px; }
-    details { border-top: 1px solid #34504d; padding-top: 12px; margin-top: 14px; }
-    summary { cursor: pointer; color: #b8ec76; font-size: .85rem; margin-bottom: 10px; }
-    textarea { width: 100%; height: 155px; resize: vertical; font: .75rem ui-monospace, monospace; margin-top: 8px; }
-    .legend { font-size: .78rem; color: #adc1ba; line-height: 1.6; } .legend b { margin-right: 8px; }
-    @media (max-width: 1100px) and (min-width: 801px) { .workspace { grid-template-columns: 200px minmax(0, 1fr) 245px; } main { padding: 9px; } }
-    @media (max-width: 800px) {
-      body { height: auto; min-height: 100dvh; overflow: auto; } main { display: flex; flex-direction: column; padding: 12px; }
-      .heading { display: block; } .heading p { margin-top: 5px; } .actions { flex-wrap: wrap; } .actions .hint { margin-left: 0; }
-      .workspace { display: flex; flex-direction: column; } .preview { order: -1; height: 520px; } .parameters, .inspector { overflow: visible; }
-    }
-  </style>
+  <link rel="stylesheet" href="/interface/base.css">
+  <link rel="stylesheet" href="/dev/physics-lab.css">
 </head>
-<body>
+<body class="ui-page">
   <main>
     <header class="heading">
-      <div><span class="eyebrow">SIMULATION WORKBENCH</span><h1>Physics playtest lab</h1></div>
+      <div><span class="eyebrow ui-eyebrow">SIMULATION WORKBENCH</span><h1>Physics playtest lab</h1></div>
       <p>Local, isolated content-6 simulation &middot; 20 Hz fixed ticks</p>
     </header>
     <div class="actions" aria-label="Simulation actions">
-      <button id="reset">Start / Reset</button><button id="step">Step tick</button><button id="play">Play</button>
-      <select id="speed" aria-label="Playback speed"><option value="1">1&times; (live rate)</option><option value="0.5">&frac12;&times; slow</option><option value="0.25">&frac14;&times; slow</option></select>
+      <button id="reset" class="ui-button">Start / Reset</button><button id="step" class="ui-button">Step tick</button><button id="play" class="ui-button">Play</button>
+      <select id="speed" aria-label="Playback speed" class="ui-select"><option value="1">1&times; (live rate)</option><option value="0.5">&frac12;&times; slow</option><option value="0.25">&frac14;&times; slow</option></select>
       <span class="hint">Scene, seed and tuning apply on Reset.</span>
     </div>
     <div class="workspace">
       <section class="panel parameters" aria-label="Scene and actor controls">
         <div class="group">
           <h2>Scene</h2>
-          <label>Scenario<select id="scene"><option value="A">A &middot; Collision and crowd</option><option value="B">B &middot; Physical prop</option><option value="C">C &middot; Hook</option><option value="D">D &middot; Squeeze gauntlet</option><option value="E">E &middot; Jelly</option></select></label>
-          <label>Seed<input id="seed" type="number" min="0" step="1" value="449"></label>
+          <label>Scenario<select id="scene" class="ui-select"><option value="A">A &middot; Collision and crowd</option><option value="B">B &middot; Physical prop</option><option value="C">C &middot; Hook</option><option value="D">D &middot; Squeeze gauntlet</option><option value="E">E &middot; Jelly</option></select></label>
+          <label>Seed<input id="seed" type="number" min="0" step="1" value="449" class="ui-input"></label>
         </div>
         <div class="group">
           <h2>Actor</h2>
-          <label>Selected actor<select id="actor"></select></label>
-          <div class="button-row"><button id="skill" title="The same as pressing Q on the arena">Skill next tick</button><button id="cast" title="A look-ahead along your aim; nothing moves">Cast ahead</button></div>
+          <label>Selected actor<select id="actor" class="ui-select"></select></label>
+          <div class="button-row"><button id="skill" title="The same as pressing Q on the arena" class="ui-button">Skill next tick</button><button id="cast" title="A look-ahead along your aim; nothing moves" class="ui-button">Cast ahead</button></div>
           <p class="hint">Cast ahead shows where a wall or crate would stop you, 200 units along your aim. A look-ahead only.</p>
         </div>
         <div class="group">
           <h2>Impulse</h2>
           <canvas id="impulse-dial" width="140" height="140" role="img" aria-label="Impulse direction and strength. Click or drag to set it."></canvas>
-          <div class="pair"><label>X<input id="impulse-x" type="number" value="300" step="10"></label><label>Y<input id="impulse-y" type="number" value="0" step="10"></label></div>
-          <button id="impulse">Queue impulse</button>
+          <div class="pair"><label>X<input id="impulse-x" type="number" value="300" step="10" class="ui-input"></label><label>Y<input id="impulse-y" type="number" value="0" step="10" class="ui-input"></label></div>
+          <button id="impulse" class="ui-button">Queue impulse</button>
           <p class="hint">Click or drag the circle to aim it: the rim is the Max impulse tuning, the centre is none. Applies to the selected actor on the next tick. With the arena focused, press I to queue it.</p>
         </div>
       </section>
@@ -96,25 +49,25 @@
       </section>
       <aside class="panel inspector" aria-label="Tuning, recording and help">
         <fieldset id="tuning"><legend>Character tuning</legend>
-          <label>Acceleration <input data-tune="acceleration" type="number" min="1" max="100000" step="1"></label>
-          <label>Braking <input data-tune="braking" type="number" min="1" max="100000" step="1"></label>
-          <label>Max impulse <input data-tune="maxImpulse" type="number" min="1" max="100000" step="1"></label>
-          <label>Max speed <input data-tune="maxSpeed" type="number" min="1" max="100000" step="1"></label>
-          <label>Contestant body radius <input data-tune="contestantBodyRadius" type="number" min="1" max="100" step="0.1"></label>
-          <label>Gladiator body radius <input data-tune="gladiatorBodyRadius" type="number" min="1" max="100" step="0.1"></label>
-          <label>Hook cooldown (ticks, 20 = 1 s) <input data-tune="hookCooldown" type="number" min="1" max="100000" step="1"></label>
+          <label>Acceleration <input data-tune="acceleration" type="number" min="1" max="100000" step="1" class="ui-input"></label>
+          <label>Braking <input data-tune="braking" type="number" min="1" max="100000" step="1" class="ui-input"></label>
+          <label>Max impulse <input data-tune="maxImpulse" type="number" min="1" max="100000" step="1" class="ui-input"></label>
+          <label>Max speed <input data-tune="maxSpeed" type="number" min="1" max="100000" step="1" class="ui-input"></label>
+          <label>Contestant body radius <input data-tune="contestantBodyRadius" type="number" min="1" max="100" step="0.1" class="ui-input"></label>
+          <label>Gladiator body radius <input data-tune="gladiatorBodyRadius" type="number" min="1" max="100" step="0.1" class="ui-input"></label>
+          <label>Hook cooldown (ticks, 20 = 1 s) <input data-tune="hookCooldown" type="number" min="1" max="100000" step="1" class="ui-input"></label>
         </fieldset>
         <p class="hint">Copied match-pinned values. Reset creates a fresh world with these settings.</p>
         <fieldset id="squish">
           <legend>Squish shell (lab only)</legend>
           <label class="check"><input id="squish-show" type="checkbox" checked> Show shell and crush state</label>
-          <label>Shell thickness beyond the body (units) <input id="squish-thickness" type="number" min="1" max="60" step="1"></label>
-          <label>Crush after held (ticks) <input id="squish-hold" type="number" min="1" max="200" step="1"></label>
+          <label>Shell thickness beyond the body (units) <input id="squish-thickness" type="number" min="1" max="60" step="1" class="ui-input"></label>
+          <label>Crush after held (ticks) <input id="squish-hold" type="number" min="1" max="200" step="1" class="ui-input"></label>
           <p class="hint">A soft outline around each solid body, flattened by whatever is closest in each direction, read the same tick. Crushed means two opposite sides are flattened to the body for the hold time. Applies live, is not recorded, and changes nothing in the simulation. Try scene D: select c1 and push c0 into a wall.</p>
         </fieldset>
         <details open>
           <summary>Recording</summary>
-          <div class="button-row"><button id="export">Export JSON</button><button id="download">Download JSON</button><button id="import">Import and rerun</button></div>
+          <div class="button-row"><button id="export" class="ui-button">Export JSON</button><button id="download" class="ui-button">Download JSON</button><button id="import" class="ui-button">Import and rerun</button></div>
           <textarea id="recording" aria-label="Pinned lab recording JSON" spellcheck="false"></textarea>
           <p class="hint">Import reruns ordered actions and checks retained frames.</p>
         </details>

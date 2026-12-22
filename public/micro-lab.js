@@ -1,3 +1,4 @@
+import { chrome } from '/interface/chrome.js';
 import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
 import { PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
@@ -162,7 +163,7 @@ function worldPoint(point) { return { x: (point.x - offset.x) / scale, y: (point
 function draw() {
   const { width, height } = surface;
   ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-  ctx.clearRect(0, 0, width, height); ctx.fillStyle = '#0b1515'; ctx.fillRect(0, 0, width, height);
+  ctx.clearRect(0, 0, width, height); ctx.fillStyle = chrome('bg'); ctx.fillRect(0, 0, width, height);
   if (!result) return;
   const spec = specOf(result), cellSize = spec.cellSize;
   drawn = {};
@@ -174,7 +175,7 @@ function draw() {
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? '#6abf87' : '#d66955'; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (!editing) for (const loot of result.loot) drawLootSite(ctx, loot, project);
   else if (editPaused()) author.drawLoot(ctx);
-  for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
+  for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = '#a9a2ff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = '#ddd9ff'; ctx.font = `12px ${chrome('font')}`; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   const failing = new Set(promiseFailures.map(failure => failure.portal));
   for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : '#e9f7c4', failing.has(portal.id) ? 6 : 4);
   const failedStands = drawFailedStands();
@@ -228,7 +229,7 @@ function drawParts() {
       const into = part === 'roofs' ? roofPath : new Path2D();
       for (const ring of rings) { ring.forEach((p, i) => i ? into.lineTo(p.x, p.y) : into.moveTo(p.x, p.y)); into.closePath(); }
       if (part === 'roofs') { if (roofs && element.template.roofs?.length) drawn.roofCells += rings.length; return; }
-      ctx.fillStyle = PART_FILL[part]; ctx.fill(into); ctx.strokeStyle = '#0b1515'; ctx.lineWidth = px; ctx.stroke(into);
+      ctx.fillStyle = PART_FILL[part]; ctx.fill(into); ctx.strokeStyle = chrome('bg'); ctx.lineWidth = px; ctx.stroke(into);
     });
     // Roofs over every part, at the Map Lab's roof opacity.
     if (roofs) { ctx.globalAlpha = 0.6; ctx.fillStyle = PART_FILL.roofs; ctx.fill(roofPath); }

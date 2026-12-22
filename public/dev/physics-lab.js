@@ -1,3 +1,4 @@
+import { chrome } from '/interface/chrome.js';
 import { bodyRelations } from '../../shared/relational-frame.ts';
 import { contentSizes } from '../../shared/simulation/content.ts';
 import { JELLY, PhysicsLab, sceneConfig, TICK_HZ, TICK_MS } from './physics-lab-model.js';
@@ -43,8 +44,8 @@ function shape(body, color, dashed = false) {
 
 function draw() {
   ctx.clearRect(0, 0, 800, 800);
-  ctx.fillStyle = '#263b37'; ctx.fillRect(0, 0, 800, 800);
-  ctx.strokeStyle = '#526c64'; ctx.lineWidth = 1;
+  ctx.fillStyle = chrome('surface'); ctx.fillRect(0, 0, 800, 800);
+  ctx.strokeStyle = chrome('line'); ctx.lineWidth = 1;
   for (let n = 100; n < 800; n += 100) { ctx.beginPath(); ctx.moveTo(n, 0); ctx.lineTo(n, 800); ctx.moveTo(0, n); ctx.lineTo(800, n); ctx.stroke(); }
   const frame = lab.frame(); if (!frame) return;
   ctx.fillStyle = '#667773';
@@ -215,8 +216,8 @@ const impulseValue = () => ({ x: Number(byId('impulse-x').value) || 0, y: Number
 const maxImpulse = () => Number(document.querySelector('[data-tune="maxImpulse"]').value) || 300;
 function drawDial() {
   const { x, y } = impulseValue(), full = maxImpulse(), c = DIAL / 2, over = Math.hypot(x, y) > full + 0.5;
-  dialCtx.clearRect(0, 0, DIAL, DIAL); dialCtx.fillStyle = '#0e191a'; dialCtx.fillRect(0, 0, DIAL, DIAL);
-  dialCtx.strokeStyle = '#49635e'; dialCtx.lineWidth = 1;
+  dialCtx.clearRect(0, 0, DIAL, DIAL); dialCtx.fillStyle = chrome('bg'); dialCtx.fillRect(0, 0, DIAL, DIAL);
+  dialCtx.strokeStyle = chrome('line-strong'); dialCtx.lineWidth = 1;
   for (const r of [DIAL_RADIUS, DIAL_RADIUS / 2]) { dialCtx.beginPath(); dialCtx.arc(c, c, r, 0, Math.PI * 2); dialCtx.stroke(); }
   dialCtx.beginPath(); dialCtx.moveTo(c - DIAL_RADIUS, c); dialCtx.lineTo(c + DIAL_RADIUS, c);
   dialCtx.moveTo(c, c - DIAL_RADIUS); dialCtx.lineTo(c, c + DIAL_RADIUS); dialCtx.stroke();

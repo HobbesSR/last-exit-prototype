@@ -1,3 +1,4 @@
+import { chrome } from '/interface/chrome.js';
 import { PLACEABLES, buildPlaceable } from '/map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors } from '/map/micro/placeables/placeable.ts';
 import {
@@ -80,7 +81,7 @@ export function drawLootSite(ctx, site, project, { selected = false, alpha = 1, 
   ctx.stroke();
   const label = site.table ?? (site.tier != null ? `tier ${site.tier}` : '');
   if (label) {
-    ctx.font = '11px sans-serif';
+    ctx.font = `11px ${chrome('font')}`;
     ctx.textAlign = 'left';
     ctx.fillStyle = selected ? '#fff3bb' : color;
     ctx.fillText(label, anchor.x + 7, anchor.y - 7);
@@ -102,7 +103,7 @@ const REFUSED_COLOR = '#ff6b6b';
 /** A short wrapped note on a dark plate, placed beside the pointer and kept on the canvas. */
 function drawCursorNote(ctx, at, text) {
   ctx.save();
-  ctx.font = '12px sans-serif';
+  ctx.font = `12px ${chrome('font')}`;
   // The canvas is drawn in CSS pixels under the device-pixel scale.
   const { a: sx, d: sy } = ctx.getTransform(), viewWidth = ctx.canvas.width / sx, viewHeight = ctx.canvas.height / sy;
   const lines = [];
@@ -113,11 +114,11 @@ function drawCursorNote(ctx, at, text) {
   }
   const width = Math.max(...lines.map(line => ctx.measureText(line).width)) + 12, height = lines.length * 15 + 8;
   const x = Math.max(4, Math.min(at.x + 14, viewWidth - width - 4)), y = Math.max(4, Math.min(at.y + 14, viewHeight - height - 4));
-  ctx.fillStyle = '#1b0d0ee6';
+  ctx.fillStyle = chrome('backdrop');
   ctx.strokeStyle = REFUSED_COLOR;
   ctx.fillRect(x, y, width, height);
   ctx.strokeRect(x, y, width, height);
-  ctx.fillStyle = '#ffd9d9';
+  ctx.fillStyle = chrome('text');
   ctx.textBaseline = 'top';
   lines.forEach((line, i) => ctx.fillText(line, x + 6, y + 5 + i * 15));
   ctx.restore();
@@ -1978,7 +1979,7 @@ export function createAuthorController(host) {
         ctx.strokeStyle = REFUSED_COLOR;
         ctx.fillStyle = REFUSED_COLOR;
         ctx.lineWidth = 2;
-        ctx.font = 'bold 11px sans-serif';
+        ctx.font = `bold 11px ${chrome('font')}`;
         ctx.textAlign = 'left';
         for (const [id, issues] of placementFlags) {
           const shapes = byId.get(id)?.outline;

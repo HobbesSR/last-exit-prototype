@@ -1,3 +1,4 @@
+import { chrome } from '/interface/chrome.js';
 import { exploreDecomposition } from '/map/micro/decomposition/explore.ts';
 import { downloadJson } from '/download.js';
 
@@ -36,7 +37,7 @@ function renderNodes(root) {
 
 function draw(root, selected) {
   const canvas = $('tree-preview'), ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#0a1112'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = chrome('bg'); ctx.fillRect(0, 0, canvas.width, canvas.height);
   const xs = root.cells.map(c => c.x), ys = root.cells.map(c => c.y), minX = Math.min(...xs), minY = Math.min(...ys);
   const w = Math.max(...xs) - minX + 1, h = Math.max(...ys) - minY + 1;
   const scale = Math.min((canvas.width - 80) / w, (canvas.height - 80) / h);
@@ -49,10 +50,10 @@ function draw(root, selected) {
     for (const c of leaf.cells) {
       const p = project(c); ctx.globalAlpha = selectedCells.has(key(c)) ? .9 : .2;
       ctx.fillRect(p.x, p.y, scale, scale);
-      ctx.strokeStyle = '#102322'; ctx.lineWidth = .5; ctx.strokeRect(p.x, p.y, scale, scale);
+      ctx.strokeStyle = chrome('line'); ctx.lineWidth = .5; ctx.strokeRect(p.x, p.y, scale, scale);
     }
     ctx.globalAlpha = selectedCells.has(key(leaf.cells[0])) ? 1 : .3;
-    ctx.strokeStyle = '#e6eee3'; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = chrome('accent'); ctx.lineWidth = 2; ctx.beginPath();
     for (const c of leaf.cells) {
       const p = project(c);
       if (!cells.has(`${c.x},${c.y - 1}`)) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + scale, p.y); }
