@@ -3,25 +3,16 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { saveLabPreview } from './lab-preview.mts';
 import { invokePhysicsTool } from './physics-mcp.mjs';
+import { options } from './options.mjs';
 
 export async function runPhysicsCli(argv) {
-  const options = {};
-  let png;
-  for (let i = 0; i < argv.length; i++) {
-    const flag = argv[i];
-    const eq = flag.indexOf('=');
-    const name = flag.slice(2, eq < 0 ? undefined : eq);
-    if (!flag.startsWith('--')) throw new Error(`Unexpected argument ${flag}`);
-    const value = eq < 0 ? argv[++i] : flag.slice(eq + 1);
-    if (value === undefined) throw new Error(`Missing value for --${name}`);
-    if (name === 'state') options.state = JSON.parse(await readFile(value, 'utf8'));
-    else if (name === 'scene') options.scene = value;
-    else if (name === 'seed') options.seed = Number(value);
-    else if (name === 'png') png = value;
-    else if (name === 'out') options.out = value;
-    else throw new Error(`Unknown option --${name}`);
-  }
-  const result = await invokePhysicsTool('physics_run', { ...options, picture: !!png });
+  const args = options(argv, ['state', 'scene', 'seed', 'png', 'out'],
+    flag => `Invalid option ${flag}. Use --scene=A --seed=449 or --state=lab.json, with --png=view.png or --out=report.json.`, { unique: true });
+  const png = args.get('png');
+  const request = { scene: args.get('scene'), out: args.get('out'), picture: !!png };
+  if (args.has('state')) request.state = JSON.parse(await readFile(args.get('state'), 'utf8'));
+  if (args.has('seed')) request.seed = Number(args.get('seed'));
+  const result = await invokePhysicsTool('physics_run', request);
   return png ? saveLabPreview(result, png) : result;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

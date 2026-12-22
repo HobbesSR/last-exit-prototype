@@ -26,8 +26,9 @@ test('direct, CLI and MCP art tools agree for all sampled-color commands', async
 });
 
 test('CLI executable returns the shared contrast result', async () => {
-  const args = { fill: '#ffffff', substrate: '#000000', tier: 1 };
-  const output = execFileSync(process.execPath, ['tools/art.mjs', 'contrast', `--args=${JSON.stringify(args)}`], { encoding: 'utf8' });
+  const args = { fill: 'U.nightAsphalt', substrateRole: 'ground', tier: 2 };
+  const output = execFileSync(process.execPath, ['tools/art.mjs', 'contrast', '--fill=U.nightAsphalt',
+    '--substrate-role=ground', '--tier=2'], { encoding: 'utf8' });
   assert.deepEqual(JSON.parse(output), await invokeArtTool('art_contrast', args));
 });
 
