@@ -96,7 +96,7 @@ function fencedHints(brief: RegionBrief) {
 
 /** One portal proof covers every bay, including turns between irregular arms. */
 export function buildShipyard(brief: RegionBrief): BuiltRegion {
-  const size = brief.cellSize;
+  const size = brief.cellSize, runs = fencedHints(brief);
   const coordinator = liveCord(brief, 'Shipyard');
   const stage = coordinator.stage();
   const offered: Load[] = [];
@@ -126,7 +126,7 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   const bypass = loads.map(({ x, y, alongX, length }) => rect((x - EDGE) * size, (y - EDGE) * size,
     ((alongX ? length : WIDTH) + 2 * EDGE) * size, ((alongX ? WIDTH : length) + 2 * EDGE) * size));
   const fence = reachPerimeter(coordinator, brief, {
-    runs: fencedHints(brief),
+    runs,
     kind: 'chain-link', thickness: 0.125, minLength: 2, label: 'yard-edge-wall',
     avoid: [...portalApproaches(brief, 'Shipyard'), ...bypass],
   });

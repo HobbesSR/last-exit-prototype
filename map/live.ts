@@ -65,7 +65,7 @@ export interface LiveRegionParams {
   /** Styles by building class (56). */
   buildingStyles?: string | undefined;
   /** `strong` leaves a shipyard's weak hints unfenced (#2050, experimental). */
-  shipyardFences?: string | undefined;
+  shipyardFences?: 'strong' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */

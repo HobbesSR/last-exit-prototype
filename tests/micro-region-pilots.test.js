@@ -64,5 +64,7 @@ test('shipyard turns rows into both arms, keeps case access and leaves thin grou
   assert.equal(result.loot.length, result.manifest.loads - result.manifest.sealed);
   checkAccess(result);
   assert.deepEqual(buildRegion({ ...input, cells: [...input.cells].reverse() }).elements, result.elements);
-  assert.equal(buildRegion(yard('thin', 7, cellsOf(25, 7), [])).elements.length, 0);
+  const thin = yard('thin', 7, cellsOf(25, 7), []);
+  assert.equal(buildRegion(thin).elements.length, 0);
+  assert.throws(() => buildRegion({ ...thin, parameters: { shipyardFences: 'weak' } }), /shipyardFences must be strong/, 'a yard with no loads still checks it');
 });

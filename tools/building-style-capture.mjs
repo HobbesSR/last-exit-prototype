@@ -53,7 +53,7 @@ try {
       <script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>`,
   }));
   for (const seed of seeds) {
-    const maps = { defaults: generateLiveMap(seed), styles: generateLiveMap(seed, undefined, undefined, styles) };
+    const maps = { defaults: generateLiveMap(seed), styles: generateLiveMap(seed, undefined, undefined, { buildingStyles: styles }) };
     const shots = cameras(maps.styles, maps.defaults);
     counts.seeds[seed] = shots;
     const files = [];
