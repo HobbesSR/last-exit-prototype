@@ -34,6 +34,14 @@ export const briefNodeOptions = (inherited = '', { inflight = false } = {}) => {
 // option and refuse it, which --silent hides.
 export const npmArgs = (script, extra = []) => ['run', '--silent', script, ...(extra.length && extra[0] !== '--' ? ['--', ...extra] : extra)];
 
+export function briefLockMode(script, extra, budgetMode) {
+  if (script === 'test:times') return null; // The timing runner owns its lock.
+  const command = extra[0] === '--' ? extra[1] : extra[0];
+  if (script === 'workshop' && command === 'bench') return 'exclusive';
+  if (['bench', 'bench:client', 'bench:stages'].includes(script)) return 'exclusive';
+  return budgetMode === 'enforce' || budgetMode === 'report' ? 'exclusive' : 'shared';
+}
+
 export function parseMs(value, fallback) {
   if (value === undefined || value === '') return fallback;
   const trimmed = String(value).trim();
@@ -170,9 +178,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     Math.max(1_000, Math.min(30_000, Math.floor((stallMs || fileTimeoutMs || 30_000) / 3))));
 
   // BRIEF_SCRIPT names the reporter's timing record, so each script keeps its own history.
-  const EXCLUSIVE_SCRIPTS = new Set(['bench', 'bench:client', 'bench:stages']);
-  const budgetMode = process.env.BUILD_BUDGETS;
-  const lockMode = script === 'test:times' ? null : (EXCLUSIVE_SCRIPTS.has(script) || budgetMode === 'enforce' || budgetMode === 'report' ? 'exclusive' : 'shared');
+  const extra = process.argv.slice(3);
+  const lockMode = briefLockMode(script, extra, process.env.BUILD_BUDGETS);
   const lock = lockMode ? await acquireMachineLock('bench', { mode: lockMode }) : null;
   let watchdog = null;
   try {
@@ -185,7 +192,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       ...(inflightDir ? { BRIEF_INFLIGHT_DIR: inflightDir } : {}),
       ...(lock && !lock.inherited && !lock.skippedCi ? { [LOCK_ENV]: lockMode } : {}),
     };
-    const args = npmArgs(script, process.argv.slice(3));
+    const args = npmArgs(script, extra);
     const npm = process.env.npm_execpath;
     const child = npm
       ? spawn(process.execPath, [npm, ...args], { stdio: 'inherit', env })

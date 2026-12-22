@@ -16,12 +16,13 @@
  */
 import os from 'node:os';
 import { readFile, writeFile } from 'node:fs/promises';
+import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 
 const USAGE = `Usage: node tools/region-workshop.mjs <command> [options]
 
 Use --name=value or --name value. Values must be nonempty. The last value wins for repeated options.
-All commands accept --out=FILE to write JSON instead of printing it.
-For a replayable export, omit --out and use the bundlePath in the summary.
+Use --out=FILE to write JSON instead of printing it. For export, --out selects
+the bundle destination and the summary with bundlePath always goes to stdout.
 Boolean switches accept true or false, or omit the value for true.
 --synthetic selects synthetic cases by its presence.
 With --render on build, pin, compare or replay, camera and scene options are
@@ -41,10 +42,11 @@ Commands:
   pin       --name=PIN [--gallery=NAME] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
   compare   --pin=PIN [--gallery=NAME] [--rank-by=navigation|detour|fill|elements|loot|buildMs]
             [--top=5] [--render=none|schematic|diagnostic|production] [--zoom=N] [--session=ID]
-  export    --case=ID [--gallery=NAME] [--session=ID]
+  export    --case=ID [--gallery=NAME] [--out=FILE] [--session=ID]
   replay    --bundle=FILE [--render=none|schematic|diagnostic|production] [--one-shot] [--session=ID]
   status    [--session=ID]
   bench     [--type=junkyard] [--samples=8] [--production] [--session=ID]
+            Samples must be a positive safe integer. The benchmark takes the exclusive machine lock.
             large-irregular runs at most 5 samples. --production adds a cold render
             and 3 warm renders regardless of --samples.
 `;
@@ -91,19 +93,27 @@ function parseFlags(command, argv) {
     }
     flags.set(name, value ?? 'true');
   }
+  if (command === 'bench') {
+    const raw = flags.get('samples') ?? '8';
+    const samples = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(samples) || samples < 1)
+      throw new Error('--samples must be a positive safe integer');
+    flags.set('samples', samples);
+  }
   return flags;
 }
 
 function stats(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const n = sorted.length;
-  const pick = (p) => sorted[Math.min(n - 1, Math.floor(p * (n - 1)))] ?? 0;
+  if (!n) throw new Error('Cannot report Workshop timings without samples');
+  const pick = (p) => sorted[Math.floor(p * (n - 1))];
   return {
     samples: n,
-    minMs: Number((sorted[0] ?? 0).toFixed(2)),
+    minMs: Number(sorted[0].toFixed(2)),
     medianMs: Number(pick(0.5).toFixed(2)),
     p95Ms: Number(pick(0.95).toFixed(2)),
-    maxMs: Number((sorted[n - 1] ?? 0).toFixed(2)),
+    maxMs: Number(sorted[n - 1].toFixed(2)),
   };
 }
 
@@ -139,6 +149,7 @@ try {
 }
 const { WorkshopSession } = await import('../map/tools/workshop/session.mts');
 const session = new WorkshopSession({ sessionId: flags.get('session') ?? 'default' });
+let benchLock;
 
 try {
   let output;
@@ -263,62 +274,75 @@ try {
   } else if (cmd === 'bench') {
     const { SYNTHETIC_PRESETS } = await import('../map/tools/workshop/presets.ts');
     const type = flags.get('type') ?? 'junkyard';
-    const samples = Number(flags.get('samples') ?? 8);
+    const samples = flags.get('samples');
     const withProduction = flags.get('production') === 'true';
+    const firstSeed = 4217;
+    benchLock = await acquireMachineLock('bench', { mode: 'exclusive' });
+
+    // Failed dispatches carry zero check/render times. Never count those as measurements.
+    async function measuredBuild(request, expectedCount = 1) {
+      const { summaries } = await session.build(request);
+      if (summaries.length !== expectedCount)
+        throw new Error(`Expected ${expectedCount} Workshop cases, got ${summaries.length}`);
+      for (const summary of summaries) {
+        if (!summary.resultHash) throw new Error(`${summary.caseId}: ${summary.error ?? 'no build result'}`);
+      }
+      return summaries;
+    }
+
+    async function sample(preset, offset, mode = 'none') {
+      const [summary] = await measuredBuild({ type, preset, seed: firstSeed + offset, render: { mode } });
+      return summary.timings;
+    }
 
     // 1. Cold worker start + first build
     const cold0 = performance.now();
-    const first = await session.build({ type, preset: 'typical-lot', seed: 4217, render: { mode: 'none' } });
+    const first = await sample('typical-lot', 0);
     const coldFirstMs = Number((performance.now() - cold0).toFixed(2));
 
     // 2. Warm single-case rebuild + validation (typical 24x18)
     const warmBuildMs = [], warmCheckMs = [], warmTotalMs = [];
     for (let i = 0; i < samples; i++) {
-      const r = await session.build({ type, preset: 'typical-lot', seed: 4217 + i, render: { mode: 'none' } });
-      const s = r.summaries[0];
-      warmBuildMs.push(s.timings.buildMs);
-      warmCheckMs.push(s.timings.checkMs);
-      warmTotalMs.push(s.timings.totalMs);
+      const timing = await sample('typical-lot', i);
+      warmBuildMs.push(timing.buildMs);
+      warmCheckMs.push(timing.checkMs);
+      warmTotalMs.push(timing.totalMs);
     }
 
     // 3. Large irregular case (36x28 stair)
     const largeBuildMs = [], largeCheckMs = [], largeTotalMs = [];
     for (let i = 0; i < Math.min(samples, 5); i++) {
-      const r = await session.build({ type, preset: 'large-irregular', seed: 4217 + i, render: { mode: 'none' } });
-      const s = r.summaries[0];
-      largeBuildMs.push(s.timings.buildMs);
-      largeCheckMs.push(s.timings.checkMs);
-      largeTotalMs.push(s.timings.totalMs);
+      const timing = await sample('large-irregular', i);
+      largeBuildMs.push(timing.buildMs);
+      largeCheckMs.push(timing.checkMs);
+      largeTotalMs.push(timing.totalMs);
     }
 
     // 4. Warm schematic & diagnostic rendering
     const schematicRenderMs = [], diagnosticRenderMs = [];
     for (let i = 0; i < samples; i++) {
-      const s1 = (await session.build({ type, preset: 'typical-lot', seed: 4217 + i, render: { mode: 'schematic' } })).summaries[0];
-      const s2 = (await session.build({ type, preset: 'typical-lot', seed: 4217 + i, render: { mode: 'diagnostic' } })).summaries[0];
-      schematicRenderMs.push(s1.timings.renderMs);
-      diagnosticRenderMs.push(s2.timings.renderMs);
+      schematicRenderMs.push((await sample('typical-lot', i, 'schematic')).renderMs);
+      diagnosticRenderMs.push((await sample('typical-lot', i, 'diagnostic')).renderMs);
     }
 
     // 5. Representative 6-preset gallery
     session.discover({
-      sources: [{ kind: 'synthetic', types: [type], presets: SYNTHETIC_PRESETS.map((p) => p.id), seeds: [4217] }],
+      sources: [{ kind: 'synthetic', types: [type], presets: SYNTHETIC_PRESETS.map((p) => p.id), seeds: [firstSeed] }],
       galleryName: 'bench-gallery',
     });
     const gal0 = performance.now();
-    await session.build({ gallery: 'bench-gallery', render: { mode: 'schematic' } });
+    const gallery = await measuredBuild({ gallery: 'bench-gallery', render: { mode: 'schematic' } }, SYNTHETIC_PRESETS.length);
     const galleryMs = Number((performance.now() - gal0).toFixed(2));
 
     // 6. Optional warm production rendering (headless Chrome + makeArenaScene)
     let production = null;
     if (withProduction) {
       const pCold0 = performance.now();
-      await session.build({ type, preset: 'typical-lot', seed: 4217, render: { mode: 'production' } });
+      await sample('typical-lot', 0, 'production');
       const prodColdMs = Number((performance.now() - pCold0).toFixed(2));
       const prodWarmMs = [];
       for (let i = 1; i <= 3; i++) {
-        const r = await session.build({ type, preset: 'typical-lot', seed: 4217 + i, render: { mode: 'production' } });
-        prodWarmMs.push(r.summaries[0].timings.renderMs);
+        prodWarmMs.push((await sample('typical-lot', i, 'production')).renderMs);
       }
       production = { coldFirstMs: prodColdMs, warmRender: stats(prodWarmMs) };
     }
@@ -332,10 +356,12 @@ try {
         node: process.version,
       },
       type,
+      workload: { samples, firstSeed, galleryCaseIds: gallery.map(s => s.caseId) },
+      contention: benchLock.contention(),
       coldStart: {
         workerSpawnMs: session.worker.lastColdStartMs,
         firstCallTotalMs: coldFirstMs,
-        firstBuildMs: first.summaries[0].timings.buildMs,
+        firstBuildMs: first.buildMs,
       },
       warmTypical24x18: {
         build: stats(warmBuildMs),
@@ -355,8 +381,12 @@ try {
   }
 
   const json = JSON.stringify(output, null, 2) + '\n';
-  if (flags.has('out')) await writeFile(flags.get('out'), json);
+  if (cmd !== 'export' && flags.has('out')) await writeFile(flags.get('out'), json);
   else process.stdout.write(json);
 } finally {
-  await session.close();
+  try {
+    await session.close();
+  } finally {
+    benchLock?.release();
+  }
 }

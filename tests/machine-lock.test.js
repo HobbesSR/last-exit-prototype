@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { briefLockMode } from './brief.mjs';
 import { acquireMachineLock, LOCK_ENV, startContentionSample } from './helpers/machine-lock.js';
 
 // Each test uses its own free ports so it never contends with a real benchmark or a parallel run.
@@ -172,6 +173,27 @@ test('re-entrancy via MACHINE_LOCK_HELD avoids double-acquiring or deadlocking',
   } finally {
     if (prev === undefined) delete process.env[LOCK_ENV];
     else process.env[LOCK_ENV] = prev;
+  }
+});
+
+test('brief owns one exclusive lock for Workshop bench and keeps authoring shared', async () => {
+  const mode = briefLockMode('workshop', ['bench', '--samples=1']);
+  assert.equal(mode, 'exclusive');
+  assert.equal(briefLockMode('workshop', ['--', 'bench']), mode);
+  assert.equal(briefLockMode('workshop', ['build', '--gallery', 'bench']), 'shared');
+  const ports = await freeLockPorts();
+  const owner = await acquireMachineLock('bench', { ...quiet, ...ports, mode });
+  const previous = process.env[LOCK_ENV];
+  try {
+    process.env[LOCK_ENV] = mode;
+    const child = await acquireMachineLock('bench', { ...ports, mode: 'exclusive', noWait: true });
+    assert.equal(child.inherited, true);
+    child.release();
+    await assert.rejects(acquireMachineLock('bench', { ...quiet, ...ports, mode: 'shared', noWait: true }), /--no-wait/);
+  } finally {
+    if (previous === undefined) delete process.env[LOCK_ENV];
+    else process.env[LOCK_ENV] = previous;
+    owner.release();
   }
 });
 

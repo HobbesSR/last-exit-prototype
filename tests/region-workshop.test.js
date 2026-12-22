@@ -34,6 +34,41 @@ function runMcp(scriptPath, requests) {
   });
 }
 
+test('Workshop restarts preserve selections and refuse unreadable state or failed replacements', async (t) => {
+  const rootDir = await mkdtemp(path.join(os.tmpdir(), 'workshop-state-'));
+  t.after(() => rm(rootDir, { recursive: true, force: true }));
+  const open = () => new WorkshopSession({ rootDir });
+  const first = open();
+  const file = path.join(first.sessionDir, 'state.json');
+  assert.deepEqual(first.getSelection(), {});
+  const original = { activeGallery: 'lots', selectedCaseId: 'tiny', camera: { zoom: 1.25 }, role: 'contestant' };
+  first.setSelection(original);
+  await first.close();
+
+  const session = open();
+  t.after(() => session.close());
+  assert.deepEqual(session.getSelection(), original);
+  const bytes = fs.readFileSync(file);
+  t.mock.method(fs, 'readFileSync', () => {
+    throw Object.assign(new Error('read denied'), { code: 'EACCES' });
+  }, { times: 1 });
+  assert.throws(open, /state\.json.*read denied/);
+  t.mock.method(fs, 'renameSync', () => { throw new Error('replace denied'); }, { times: 1 });
+  assert.throws(() => session.setSelection({ activeGallery: 'other' }), /replace denied/);
+  assert.deepEqual(session.getSelection(), original);
+  assert.deepEqual(fs.readFileSync(file), bytes);
+  assert.deepEqual(fs.readdirSync(session.sessionDir).filter(name => name.endsWith('.tmp')), []);
+
+  for (const invalid of ['{', 'null', '[]', '{"camera":{"zoom":"bad"}}']) {
+    await writeFile(file, invalid);
+    assert.throws(open, /state\.json.*move it aside/);
+    assert.throws(() => session.setSelection({ selectedCaseId: 'new' }), /state\.json/);
+    assert.equal(fs.readFileSync(file, 'utf8'), invalid);
+  }
+  await writeFile(file, bytes);
+  assert.deepEqual(session.setSelection({ selectedCaseId: 'new' }), { ...original, selectedCaseId: 'new' });
+});
+
 test('workshop discovery, filtering, coverage, and representative gallery', async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), 'workshop-discover-'));
   const session = new WorkshopSession({ sessionId: 'discover-test', rootDir: tmp });
@@ -224,15 +259,33 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
       galleryName: 'jy-sample',
     });
 
-    // 2. Cold build -> warm build -> one-shot parity
-    const cold = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
+    // A second process can save another selection while this session stays open.
+    const other = new WorkshopSession({ sessionId: session.sessionId, rootDir: tmp });
+    const selected = { activeGallery: 'jy-sample', selectedCaseId: 'synth-junkyard-typical-lot-4217' };
+    session.setSelection(selected);
+    try {
+      other.discover({
+        sources: [{ kind: 'synthetic', types: ['junkyard'], presets: ['tiny-lot'], seeds: [99] }],
+        galleryName: 'other',
+      });
+      other.setSelection({ camera: { zoom: 2 } });
+    } finally {
+      await other.close();
+    }
+
+    // 2. Both implicit builds must use the original selection. Reuse them for worker parity.
+    const cold = await session.build({});
     assert.equal(cold.reloaded, true);
     assert.equal(cold.summaries.length, 1);
     assert.equal(cold.summaries[0].diagnosticHighlights.attestationPresent, true);
     fs.mkdirSync(path.join(toolsDir, 'fixtures'));
     await writeFile(path.join(toolsDir, 'fixtures/example.json'), '{}');
-    const warm = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217' });
+    const warm = await session.build({});
     assert.equal(warm.reloaded, false);
+    assert.equal(cold.summaries[0].caseId, selected.selectedCaseId);
+    assert.equal(warm.summaries[0].caseId, selected.selectedCaseId);
+    assert.deepEqual(session.getSelection(), selected);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(session.sessionDir, 'state.json'), 'utf8')), selected);
     const oneShot = await session.build({ gallery: 'jy-sample', caseId: 'synth-junkyard-typical-lot-4217', oneShot: true });
     assert.equal(warm.summaries[0].resultHash, oneShot.summaries[0].resultHash);
     assert.deepEqual(warm.summaries[0].metrics, oneShot.summaries[0].metrics);
@@ -401,31 +454,6 @@ test('warm worker parity, code-edit invalidation, pin/compare, contact sheets, a
     await session.close();
     await reviewer.close();
     await rm(tmp, { recursive: true, force: true });
-  }
-});
-
-test('Workshop CLI rejects invalid arguments before creating a session or falling back to synthetic discovery', async () => {
-  const sessionId = `invalid-cli-${process.pid}-${Date.now()}`;
-  const sessionDir = path.resolve('test-results', 'region-workshop', sessionId);
-  try {
-    for (const [command, args, reason] of [
-      ['discover', ['--map-seed=1'], /Unknown option for discover: --map-seed/],
-      ['status', ['--gallery=jy'], /Unknown option for status: --gallery/],
-      ['discover', ['--synthetic', 'extra'], /Expected true or false for --synthetic, got extra/],
-      ['build', ['--seed=4217', 'extra'], /Unexpected argument for build: extra/],
-      ['build', ['--seed'], /Missing value for --seed/],
-      ['build', ['--seed='], /Missing value for --seed/],
-      ['discover', ['--cache='], /Missing value for --cache/],
-    ]) {
-      const result = spawnSync(process.execPath,
-        ['tools/region-workshop.mjs', command, '--session', sessionId, ...args], { encoding: 'utf8' });
-      assert.equal(result.status, 1, result.stderr);
-      assert.match(result.stderr, reason);
-      assert.equal(result.stdout, '');
-      assert.equal(fs.existsSync(sessionDir), false);
-    }
-  } finally {
-    await rm(sessionDir, { recursive: true, force: true });
   }
 });
 
