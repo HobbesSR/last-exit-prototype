@@ -89,9 +89,7 @@ body.region-editor-page {
 .editor-preview, .editor-inspector, .editor-objects {
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--editor-line);
-  border-radius: 9px;
-  background: var(--editor-panel);
+  border-color: var(--editor-line);
   overflow: hidden;
 }
 

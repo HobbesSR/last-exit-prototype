@@ -21,7 +21,7 @@
       </div>
     </header>
     <section class="workspace" aria-label="Decomposition workspace">
-      <aside class="settings-panel" aria-label="Settings">
+      <aside class="settings-panel ui-panel" aria-label="Settings">
         <h2>Region input</h2>
         <div class="control-group">
           <label>Pattern example<select id="shape" class="ui-select"><option value="neck">Neck — two large areas joined by a narrow strip</option><option value="ring">Ring — keep the courtyard hole</option><option value="l">L shape — irregular connected ground</option><option value="rectangle">Rectangle — one simple area</option></select><small>Changes both proposals immediately.</small></label>
@@ -53,7 +53,7 @@
           </div>
         </div>
       </aside>
-      <section class="preview-panel" aria-label="Active preview">
+      <section class="preview-panel ui-panel" aria-label="Active preview">
         <div id="tree-preview-panel" class="preview-mode">
           <div class="preview-heading"><h2>Tree alternatives</h2><p>Selected branches highlight their terminal descendants.</p></div>
           <div class="preview-surface"><canvas id="tree-preview" width="960" height="620" aria-label="Selected decomposition tree"></canvas></div>
@@ -65,7 +65,7 @@
           <p id="legend" class="preview-caption" data-features="piece residual reserved forbidden hole interface opportunity"></p>
         </div>
       </section>
-      <aside class="inspection-panel" aria-label="Selected proposal details">
+      <aside class="inspection-panel ui-panel" aria-label="Selected proposal details">
         <div id="tree-inspector" class="mode-panel">
           <h2>Selected tree</h2><p id="tree-status" role="status">Preparing alternative trees…</p><dl id="tree-score"></dl>
           <h2>Selected decision</h2><p id="tree-detail"></p>

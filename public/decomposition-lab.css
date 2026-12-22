@@ -1,4 +1,4 @@
-:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:var(--ui-bg);color:var(--ui-text)}
+:root{color-scheme:dark;font-family:var(--ui-font);background:var(--ui-bg);color:var(--ui-text)}
 *{box-sizing:border-box}
 body{margin:0}
 h1,h2,p{margin:0}
@@ -15,8 +15,8 @@ header p{max-width:760px;margin-top:4px;color:var(--ui-text-muted);font-size:.81
 .mode-switch button{min-width:70px}
 .mode-switch button[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-accent-ink);border-color:var(--ui-accent);font-weight:700}
 .workspace{display:grid;grid-template-columns:240px minmax(0,1fr) 280px;gap:10px;min-width:0;min-height:0}
-.settings-panel,.inspection-panel,.preview-panel{min-width:0;min-height:0;border:1px solid var(--ui-line);border-radius:9px}
-.settings-panel,.inspection-panel{padding:14px;background:var(--ui-surface);overflow:auto;scrollbar-color:var(--ui-line-strong) transparent}
+.settings-panel,.inspection-panel,.preview-panel{min-width:0;min-height:0}
+.settings-panel,.inspection-panel{padding:14px;overflow:auto;scrollbar-color:var(--ui-line-strong) transparent}
 .settings-panel h2,.inspection-panel h2,.preview-heading h2{font-size:.81rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ui-accent)}
 .settings-panel h2,.inspection-panel h2{margin-bottom:9px}
 .settings-panel .mode-panel,.inspection-panel h2:not(:first-child){margin-top:20px}

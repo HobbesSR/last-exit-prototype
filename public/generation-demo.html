@@ -8,7 +8,7 @@
   <header><div><span class="eyebrow ui-eyebrow">DEVELOPMENT TOOL</span><h1>Generation Trace</h1></div><p>Follow a block's lots and alleys through <code>planBlock</code>, its generated geometry, and walking. Open an example or a block link from the Map Lab.</p></header>
   <p id="status" role="status">Preparing the example block?</p>
   <section class="workspace" aria-label="Generation workspace">
-    <section class="controls" aria-label="Generation controls">
+    <section class="controls ui-panel" aria-label="Generation controls">
       <h2>Example block</h2>
       <label>Example shape<select id="shape" class="ui-select"></select></label>
       <label>Seed<input id="seed" type="number" value="4217" step="1" class="ui-input"></label>
@@ -20,11 +20,11 @@
       <label class="check"><input id="roofs" type="checkbox" checked> Roofs</label>
       <button id="download" type="button" disabled class="ui-button">Download JSON</button>
     </section>
-    <section class="preview-panel" aria-label="Block preview">
+    <section class="preview-panel ui-panel" aria-label="Block preview">
       <div class="stages" aria-label="Stage"><button data-stage="region" aria-pressed="false" class="ui-button">Region</button><button data-stage="decomposition" aria-pressed="false" class="ui-button">Decomposition</button><button data-stage="generated" aria-pressed="false" class="ui-button">Generated</button><button data-stage="walk" class="ui-button active" aria-pressed="true">Walk</button></div>
       <div class="canvas-wrap"><canvas id="preview" width="960" height="620" aria-label="Generation demo map"></canvas></div>
       <div class="preview-caption"><p class="legend" data-features="owned owned-edge walls doors loot portal walker"></p><p class="walk-note">Click a child to inspect it. Walk: focus the map, then use WASD or arrows; E operates a gate. Reset places the walker in the selected child.</p></div>
     </section>
-    <aside aria-label="Child and result inspection"><h2>Selected child</h2><label>Region / assignment<select id="piece" aria-label="Region assignment" class="ui-select"></select></label><dl id="inspector"></dl><div class="actions"><button id="reset" type="button" disabled class="ui-button">Reset walker here</button></div><h2>Physical result</h2><dl id="counts"></dl></aside>
+    <aside class="ui-panel" aria-label="Child and result inspection"><h2>Selected child</h2><label>Region / assignment<select id="piece" aria-label="Region assignment" class="ui-select"></select></label><dl id="inspector"></dl><div class="actions"><button id="reset" type="button" disabled class="ui-button">Reset walker here</button></div><h2>Physical result</h2><dl id="counts"></dl></aside>
   </section>
 </main></body></html>

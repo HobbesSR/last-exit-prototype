@@ -21,7 +21,7 @@
       <p>Generate, inspect, and walk a region. Controls apply automatically.</p>
     </header>
 
-    <div class="builder-actions" aria-label="Region actions">
+    <div class="builder-actions ui-panel" aria-label="Region actions">
       <button id="generate" type="button" class="ui-button">Generate region</button>
       <button id="edit-region" type="button" disabled class="ui-button">Edit in Region Editor</button>
       <button id="download" type="button" disabled class="ui-button">Download JSON</button>
@@ -29,7 +29,7 @@
     </div>
 
     <section class="workspace builder-workspace" aria-label="Region Builder workspace">
-      <section class="controls parameter-panel" aria-label="Generation parameters">
+      <section class="controls parameter-panel ui-panel" aria-label="Generation parameters">
         <div class="panel-heading"><h2 id="panel-title">Parameters</h2><p id="panel-subtitle">Example region</p></div>
         <div id="generate-panel">
           <div class="parameter-group">
@@ -50,7 +50,7 @@
         </div>
       </section>
 
-      <section class="preview-panel" aria-label="Region preview and view controls">
+      <section class="preview-panel ui-panel" aria-label="Region preview and view controls">
         <div class="preview-toolbar">
           <div class="walk-controls"><label>Walk as<select id="role" aria-label="Walk as" class="ui-select"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label><button id="reset" type="button" disabled class="ui-button">Reset walker</button></div>
           <div class="view-controls" aria-label="Zoom controls"><button id="zoom-in" type="button" aria-label="Zoom in" data-tip="Zoom in" class="ui-icon-button"><i data-lucide="plus" aria-hidden="true"></i></button><button id="zoom-out" type="button" aria-label="Zoom out" data-tip="Zoom out" class="ui-icon-button"><i data-lucide="minus" aria-hidden="true"></i></button><button id="fit-view" type="button" class="ui-button">Fit region</button><output id="zoom-level">100%</output></div>
@@ -68,7 +68,7 @@
         <div class="preview-caption"><p id="legend" data-features="loot portal route hunter-route walker doors"></p><p id="walk-note">Click preview, then WASD or arrows to move; E opens doors. Scroll to zoom, drag to pan, Shift-click clear ground to place walker.</p></div>
       </section>
 
-      <aside class="diagnostics-panel" aria-label="Region diagnostics">
+      <aside class="diagnostics-panel ui-panel" aria-label="Region diagnostics">
         <h2>Generation</h2><p id="status" role="status">Choose a layout, then generate.</p><p id="scale-note"></p><dl id="diagnostics"></dl>
         <h2>Ports and routes</h2><ul id="ports"></ul>
         <h2>Buildings</h2><p id="buildings-note">Region types that build from a design show it here. Designs are not saved with the region.</p><ul id="buildings"></ul>

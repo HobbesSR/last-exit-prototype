@@ -22,7 +22,7 @@
     <main>
       <div id="solveView" class="tab-view" hidden></div>
       <div id="worldView" class="tab-view">
-        <header id="worldActions">
+        <header id="worldActions" class="ui-panel">
           <div class="world-heading"><h1>World</h1><span>Generation chain</span></div>
           <p class="world-help">Select a cell to inspect / Drag to pan / Scroll to zoom</p>
           <details class="world-action-menu" name="world-actions">
@@ -67,7 +67,7 @@
             </div>
           </details>
         </header>
-        <aside id="sidebar">
+        <aside id="sidebar" class="ui-panel">
           <section>
             <h2>Recipe</h2>
             <p class="hint">Generate from the bundled library or your draft.</p>
@@ -126,7 +126,7 @@
             <div id="layers"></div>
           </section>
         </aside>
-        <div class="world-main">
+        <div class="world-main ui-panel">
           <div id="mapView">
             <canvas id="map" data-tip-pointer aria-label="Generated map"></canvas>
             <div class="zoom-controls">
@@ -160,20 +160,20 @@
                 Compare the grid baseline with the bots' mesh planner, with full
                 map knowledge and openable doors. A lab measurement: the report doesn't use it.
               </p>
-              <label>Measure<select id="routeMethod">
+              <label>Measure<select id="routeMethod" class="ui-select">
                 <option value="grid">Grid baseline</option>
                 <option value="mesh">Bot mesh (preview)</option>
               </select></label>
               <div class="pair">
-                <label>From<select id="routeFrom"></select></label>
-                <label>To<select id="routeTo"></select></label>
+                <label>From<select id="routeFrom" class="ui-select"></select></label>
+                <label>To<select id="routeTo" class="ui-select"></select></label>
               </div>
               <button id="measureRoutes" type="button" class="ui-button full">Measure routes</button>
               <div id="routesBody">Not measured.</div>
             </section>
           </div>
         </div>
-        <aside id="worldInspector" aria-label="Selected cell inspector">
+        <aside id="worldInspector" class="ui-panel" aria-label="Selected cell inspector">
           <section>
             <h2>Selected cell</h2>
             <div id="inspector" class="readout">Select a cell.</div>
@@ -182,7 +182,7 @@
         </aside>
       </div>
       <div id="chainViewContainer" class="tab-view" hidden>
-        <div class="chain-heading">
+        <div class="chain-heading ui-panel">
           <div>
             <h2>Chain Library</h2>
             <p>Author the generation chain's version 3 input library.</p>
@@ -199,7 +199,7 @@
           </div>
         </div>
         <div class="chain-layout">
-          <aside class="chain-sidebar">
+          <aside class="chain-sidebar ui-panel">
             <h3>Catalogue</h3>
             <label
               >Library section<select id="chainSection">

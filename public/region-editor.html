@@ -40,7 +40,7 @@
         </div>
       </div>
       <section class="editor-workspace" aria-label="Region Editor workspace">
-        <aside class="editor-objects" aria-label="Placed objects" data-edit-only>
+        <aside class="editor-objects ui-panel" aria-label="Placed objects" data-edit-only>
           <div class="pane-header"><strong>Objects</strong><span id="author-object-count">0 objects</span>
           </div>
           <div id="author-objects-panel" class="objects-content" hidden>
@@ -50,7 +50,7 @@
           <div class="pane-blank"><span class="empty-glyph">☰</span><strong>No region open</strong><span>Open or create a region to browse placed objects.</span>
           </div>
         </aside>
-        <section class="preview-panel editor-preview" aria-label="Region canvas and view controls">
+        <section class="preview-panel editor-preview ui-panel" aria-label="Region canvas and view controls">
           <div class="editor-toolbar" role="toolbar" aria-label="Region editing tools">
             <div class="tool-group mode-toggle" role="group" aria-label="Editing mode" data-edit-only>
               <button type="button" data-author-mode="brief" aria-pressed="false" data-tip="Brief mode: edit what builders receive" disabled class="ui-button">Brief</button>
@@ -118,7 +118,7 @@
           <div class="preview-caption"><p id="legend" data-features="loot portal passable strong-hint weak-hint relinquished route hunter-route doors"></p>
           </div>
         </section>
-        <aside class="editor-inspector" aria-label="Tool and general inspector" data-edit-only>
+        <aside class="editor-inspector ui-panel" aria-label="Tool and general inspector" data-edit-only>
           <div class="inspector-tabs" role="tablist" aria-label="Inspector panes">
             <button id="author-tab-tool" type="button" role="tab" aria-selected="true" aria-controls="author-tool-pane" data-inspector-tab="tool" class="ui-button">Tool</button>
             <button id="author-tab-general" type="button" role="tab" aria-selected="false" aria-controls="author-general-pane" data-inspector-tab="general" tabindex="-1" class="ui-button">General</button>

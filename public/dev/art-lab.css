@@ -7,8 +7,8 @@ h1 { font-size: 18px; white-space: nowrap; margin: 0; }
 #status.error, .fail { color: var(--ui-warning); }
 .pass { color: var(--ui-success); }
 main { min-height: 0; flex: 1; display: grid; grid-template-columns: 244px minmax(0, 1fr) 278px; }
-aside { overflow: auto; background: var(--ui-surface); border-right: 1px solid var(--ui-line); }
-aside:last-child { border-left: 1px solid var(--ui-line); border-right: 0; }
+aside.ui-panel { overflow: auto; border-width: 0 1px 0 0; border-radius: 0; }
+aside.ui-panel:last-child { border-width: 0 0 0 1px; }
 section { padding: 16px; border-bottom: 1px solid var(--ui-line); display: grid; gap: 10px; }
 section > *, .pair > * { min-width: 0; }
 h2 { margin: 0; }
@@ -16,6 +16,7 @@ p { color: var(--ui-text-muted); line-height: 1.45; margin: 0; font-size: 12px; 
 .row, .pair { display: flex; align-items: center; gap: 8px; }
 .row { justify-content: space-between; }
 .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.palette-source { grid-template-columns: minmax(0,1fr) 64px; }
 .ui-button, .ui-icon-button, .ui-select, .ui-input { font-size: 12px; min-height: 32px; height: 32px; }
 .ui-button { padding: 0 10px; }
 .ui-button svg { width: 15px; height: 15px; }

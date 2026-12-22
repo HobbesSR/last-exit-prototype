@@ -22,7 +22,7 @@
     <button class="ui-button is-primary" id="export"><i data-lucide="download"></i>Export patch</button>
   </header>
   <main>
-    <aside aria-label="Scene and styling">
+    <aside class="ui-panel" aria-label="Scene and styling">
       <section>
         <h2 class="ui-eyebrow">Scene</h2>
         <label class="ui-label">Preset<select class="ui-select" id="scene"></select></label>
@@ -37,7 +37,7 @@
       </section>
       <section>
         <h2 class="ui-eyebrow">Palette</h2>
-        <div class="pair">
+        <div class="pair palette-source">
           <label class="ui-label">Edit<select id="scope" class="ui-select"><option value="role">Theme role</option><option value="swatch">Swatch</option></select></label>
           <label class="ui-label">Colour<input id="colour" type="color" class="ui-input"></label>
         </div>
@@ -91,7 +91,7 @@
         <div id="strip" aria-label="Rendered kit comparison"></div>
       </section>
     </div>
-    <aside aria-label="Readability">
+    <aside class="ui-panel" aria-label="Readability">
       <section>
         <div class="row"><h2 class="ui-eyebrow">Probes</h2><button id="clear" class="ui-button">Clear</button></div>
         <div id="probes"></div>

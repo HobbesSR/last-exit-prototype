@@ -2,7 +2,7 @@
 import { INSIDE_ZOOM, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM, playerZoom } from '../../shared/view.ts';
 import { css, SWATCHES, THEMES, themeColors, resolveColorExpression } from '../palette.js';
 import { normalizeArtState, exportOverrides, defaultArtView } from '../art-state.js';
-import { appearanceMatrix } from '../readability.js';
+import { appearanceMatrix, READABILITY_TIERS } from '../readability.js';
 import { downloadJson, downloadUrl } from '../interface/download.js';
 import { installDevLab } from './dev-lab.js';
 import { ART_BUILDING_KITS, ART_SCENE_PRESETS } from './art-scene.js';
@@ -50,8 +50,15 @@ function renderMatrix() {
 }
 function verdict(result) {
   if (!result) return node('span', 'sample', 'Outside view');
-  const ratio = result.fillRatio.toFixed(2) + '×';
-  return node('span', result.pass ? 'pass' : 'fail', (result.pass ? 'Pass ' : 'Fail ') + ratio);
+  const rounded = result.fillRatio.toFixed(2);
+  const { fillMin, compositeFillMin, fillMax } = READABILITY_TIERS[result.tier];
+  // Rounding a near miss to the threshold would make the verdict look wrong.
+  let bound = '';
+  if ([fillMin, compositeFillMin].includes(Number(rounded)) && result.fillRatio < Number(rounded)) bound = '<';
+  if (fillMax === Number(rounded) && result.fillRatio > fillMax) bound = '>';
+  const badge = node('span', result.pass ? 'pass' : 'fail', (result.pass ? 'Pass ' : 'Fail ') + bound + rounded + '×');
+  badge.dataset.tip = result.rule;
+  return badge;
 }
 function sample(name, color) {
   const row = node('div', 'row sample', name);

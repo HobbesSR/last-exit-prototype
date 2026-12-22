@@ -1,4 +1,4 @@
-:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:var(--ui-bg);color:var(--ui-text)}
+:root{color-scheme:dark;font-family:var(--ui-font);background:var(--ui-bg);color:var(--ui-text)}
 *{box-sizing:border-box}
 body{margin:0;display:flex;flex-direction:column;min-height:100dvh}
 .lab{width:100%;flex:1;min-height:0;padding:9px 18px;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px}
@@ -9,7 +9,7 @@ header p{max-width:660px;text-align:right;color:var(--ui-text-muted);font-size:.
 .eyebrow{font-size:.65rem;letter-spacing:.14em;color:var(--ui-accent)}
 #status{font-size:.8rem;color:var(--ui-text-muted);line-height:1.35}
 .workspace{display:grid;grid-template-columns:210px minmax(0,1fr) 270px;gap:10px;min-height:0}
-.controls,aside,.preview-panel{min-width:0;min-height:0;background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:9px}
+.controls,aside,.preview-panel{min-width:0;min-height:0}
 .controls,aside{padding:13px;overflow:auto}
 .controls{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .controls h2,aside h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ui-accent)}
