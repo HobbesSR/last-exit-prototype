@@ -141,7 +141,7 @@ test('a contestant routes over unknown ground with the same intent until it surv
     assert.ok(command, 'the tick spent the contestant bot command');
     const pose = match.snapshot().poses.find(entry => entry.id.kind === EntityId.actor && entry.id.id === actor);
     assert.ok(pose, 'the bot has a committed pose');
-    return { position: pose.at, route: match.botRoute(bot.id), input: command.command.input };
+    return { position: pose.value.at, route: match.botRoute(bot.id), input: command.command.input };
   };
   const nearCell = route => {
     const end = route?.at(-1);

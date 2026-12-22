@@ -56,8 +56,9 @@ async function poses(map, seat = () => {}) {
     // By roster place, so both sides name the same actor whatever its label.
     return s.players.map((p, slot) => {
       const word = ids.actorAtSlot[slot];
-      const pose = snapshot.poses.find(e => e.id.kind === ACTOR && e.id.id === word);
-      return [slot, pose ? pose.value.at : null];
+      // A checkout from before #1493 holds a pose as `{ body, at }`.
+      const pose = snapshot.poses.find(e => { const id = e.id ?? e.body; return id.kind === ACTOR && id.id === word; });
+      return [slot, pose ? (pose.value ?? pose).at : null];
     });
   } finally { disposePhysics(s); }
 }

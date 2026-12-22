@@ -399,7 +399,7 @@ function formatTraceLine(r) {
   const gates = r.nearClosedGates.length
     ? ` closedGates=[${r.nearClosedGates.map(g => `#${g.id}@${g.x},${g.y}${g.locked ? ':L' : ''}`).join(' ')}]`
     : '';
-  return `  t=${String(r.tick).padStart(4)} pos=(${fmtPt(r.pos)}) goal=${t.goalKind}${goalIdPart}@(${fmtPt(t.target)}) leg=(${fmtPt(t.leg)}) rGen=${t.routeGen} status=${t.routeStatus} wp=(${fmtPt(t.waypoint)}) steer=(${fmtPt(t.steered)}) mv=(${t.movement.x.toFixed(2)},${t.movement.y.toFixed(2)})${flags ? ` flags=[${flags}]` : ''} route=[${routePts}${routeTail}]${gates}`;
+  return `  t=${String(r.tick).padStart(4)} pos=(${fmtPt(r.pos)}) goal=${t.goalKind}${goalIdPart}@(${fmtPt(t.target)}) leg=(${fmtPt(t.leg)}) rGen=${t.routeGen} status=${t.routeStatus ?? 'none'} wp=(${fmtPt(t.waypoint)}) steer=(${fmtPt(t.steered)}) mv=(${t.movement.x.toFixed(2)},${t.movement.y.toFixed(2)})${flags ? ` flags=[${flags}]` : ''} route=[${routePts}${routeTail}]${gates}`;
 }
 
 function formatEpisode(ep, index) {
