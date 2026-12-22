@@ -1,5 +1,5 @@
 import { hypot } from '../math.ts';
-import type { SetupBody } from '../simulation/tick-codec.ts';
+import type { BodySpec as CoreBody } from '../simulation/tick-layout.generated.ts';
 import { physicsSpeedLimit } from './motion-limits.ts';
 import type { BodySpec, Point, QueryGroup } from './types.ts';
 
@@ -120,7 +120,7 @@ function validateBody(input: BodySpec): BodySpec {
 
 
 /** Validate a game body and derive the material, shape and speed fields the tick solver admits. */
-export function setupBody(input: BodySpec): SetupBody {
+export function setupBody(input: BodySpec): CoreBody {
   const spec = validateBody(input), shape = spec.shape;
   const { minimum, tip } = shapeRadii(shape);
   const loot = spec.collisionProfile === 'loot';
@@ -130,13 +130,13 @@ export function setupBody(input: BodySpec): SetupBody {
       : spec.kind === 'actor' ? packGroups(ACTOR_GROUP | queryBit, solidMask)
         : packGroups(PROP_GROUP | queryBit, solidMask);
   return {
-    kind: KIND[spec.kind], mapGeometry: spec.mapGeometry === true, shape: SHAPE[shape.kind],
-    a: shape.kind === 'circle' ? shape.radius : shape.kind === 'box' ? shape.hx : 0,
-    b: shape.kind === 'box' ? shape.hy : 0,
-    pose: [spec.x, spec.y, spec.angle!, spec.vx!, spec.vy!, spec.omega!],
-    material: [spec.mass!, spec.friction!, spec.restitution!],
-    damping: [spec.linearDamping ?? null, spec.angularDamping ?? null], groups, loot,
-    speedLimit: Math.min(spec.maxSpeed ?? Infinity, physicsSpeedLimit(minimum)), tipRadius: tip,
+    params: { kind: KIND[spec.kind], mapGeometry: spec.mapGeometry === true,
+      pose: [spec.x, spec.y, spec.angle!, spec.vx!, spec.vy!, spec.omega!],
+      material: [spec.mass!, spec.friction!, spec.restitution!],
+      damping: [spec.linearDamping ?? null, spec.angularDamping ?? null], groups },
+    shape: SHAPE[shape.kind],
+    dimensions: shape.kind === 'circle' ? [shape.radius, 0] : shape.kind === 'box' ? [shape.hx, shape.hy] : [0, 0],
     vertices: shape.kind === 'convex' ? shape.vertices.flatMap(({ x, y }) => [x, y]) : [],
+    speedLimit: Math.min(spec.maxSpeed ?? Infinity, physicsSpeedLimit(minimum)), tipRadius: tip,
   };
 }

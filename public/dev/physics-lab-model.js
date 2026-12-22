@@ -1,4 +1,5 @@
 import { createFrameNormalizer, bodyRelations } from '../../shared/relational-frame.ts';
+import { EntityId } from '../../shared/enum-tables.ts';
 import { hypot } from '../../shared/math.ts';
 import { bodyShape } from '../../shared/physics/presentation-geometry.ts';
 import { openPlayableArea } from '../../shared/playable-area.ts';
@@ -42,8 +43,7 @@ function jellyBodies(at) {
 function startLab(s, props) {
   const { setup, ids } = matchSetup(s, props);
   // Free practice keeps the advancing hazard and extraction out of these small test arenas.
-  setup.hazardWall = null;
-  setup.state.extraction = null;
+  setup.wall = null;
   setup.timeLimit = MAX_TICKS + 1;
   // All Lab actors are manual, so match setup needs no navigation world.
   const match = new TickMatch(s, setup, ids, 0);
@@ -161,10 +161,10 @@ export class PhysicsLab {
     const { match } = this.session, ids = match.ids;
     const name = ({ kind, id }) => {
       switch (kind) {
-        case 'actor': return `actor:${ids.playerOfActor.get(id)}`;
-        case 'prop': return ids.propLabels[id].startsWith('jelly:') ? ids.propLabels[id] : `prop:${ids.propLabels[id]}`;
-        case 'gate': return `gate:${ids.gateIds[id]}`;
-        case 'geometry': return ids.geometryIds[id];
+        case EntityId.actor: return `actor:${ids.playerOfActor.get(id)}`;
+        case EntityId.prop: return ids.propLabels[id].startsWith('jelly:') ? ids.propLabels[id] : `prop:${ids.propLabels[id]}`;
+        case EntityId.gate: return `gate:${ids.gateIds[id]}`;
+        case EntityId.geometry: return ids.geometryIds[id];
         default: return `item:${id}`;
       }
     };

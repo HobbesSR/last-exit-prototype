@@ -197,8 +197,8 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
     capture('respawn');
     { const a = now(p); warp(hunter, { x: a.x - 150, y: a.y }, at => at.x < now(p).x - 100); }
     { const [a, b] = [now(hunter), now(p)]; press(hunter, { skill: true, aim: atan2(b.y - a.y, b.x - a.x) }); }
-    for (let i = 0; i < 20 && !match.snapshot().state.hooks.some(h => h.hook.phase.kind === 'pulling'); i++) stepGame(s);
-    assert.ok(match.snapshot().state.hooks.some(h => h.hook.phase.kind === 'pulling'));
+    for (let i = 0; i < 20 && !match.snapshot().state.hooks.some(h => h.value.phase.kind === 'pulling'); i++) stepGame(s);
+    assert.ok(match.snapshot().state.hooks.some(h => h.value.phase.kind === 'pulling'));
     capture('hook');
     { const a = now(p); warp(g, { x: a.x + 60, y: a.y }, at => at.x > now(p).x + 45); }
     const ability = (([a, b]) => press(g, { aim: atan2(b.y - a.y, b.x - a.x), skill: true, attack: true }))([now(g), now(p)]);

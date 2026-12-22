@@ -1,14 +1,20 @@
-//! 3d.1: the live adapter's word codec. Round trips pin the layout `tick/codec.rs` documents.
+//! The values that cross to JavaScript (`tick/codec.rs`): every variant round trips, and malformed words are refused.
 
 use std::collections::BTreeSet;
 
 use super::codec::*;
 use super::*;
+use crate::layout::{Layout, decode};
 
-fn encoded(write: impl FnOnce(&mut Vec<f64>)) -> Vec<f64> {
+fn encoded(value: &impl Layout) -> Vec<f64> {
     let mut words = Vec::new();
-    write(&mut words);
+    value.put(&mut words);
     words
+}
+
+/// What `value`'s words decode to, every word read.
+fn round_trip<T: Layout>(value: &T) -> T {
+    decode(&encoded(value)).expect("a value's own words decode")
 }
 
 fn bits(words: &[f64]) -> Vec<u64> {
@@ -359,103 +365,12 @@ fn rich_state() -> State {
     state
 }
 
-fn state_round_trip(state: &State) -> State {
-    let words = encoded(|w| put_state(w, state));
-    let mut reader = Reader::new(&words);
-    let back = get_state(&mut reader).expect("a state decodes");
-    assert!(reader.is_empty());
-    back
-}
-
-#[test]
-fn every_row_has_its_documented_stride() {
-    let state = rich_state();
-    let base = encoded(|w| put_state(w, &State::default())).len();
-    // An empty state is ten empty sections (barrels ninth, exit list tenth), an empty sensor section,
-    // the hazard wall's option (present, x), an empty blood section and the count of drops thrown.
-    assert_eq!(base, 10 + 1 + 2 + 1 + 1);
-    let mut one = State::default();
-    one.actors.insert(A, state.actors[&A].clone());
-    assert_eq!(encoded(|w| put_state(w, &one)).len() - base, ACTOR_STRIDE);
-    let size = |put: fn(&mut State)| {
-        let mut one = State::default();
-        put(&mut one);
-        encoded(|w| put_state(w, &one)).len() - base
-    };
-    assert_eq!(
-        size(|s| {
-            s.items.insert(ItemId(1), pending_item());
-        }),
-        ITEM_STRIDE
-    );
-    assert_eq!(
-        size(|s| {
-            s.barrels.insert(
-                0,
-                Barrel {
-                    fuse: Some(12),
-                    igniter: Some(Entity::Actor(A)),
-                },
-            );
-        }),
-        BARREL_STRIDE
-    );
-    for (name, stride, row) in [
-        (
-            "blood",
-            BLOOD_STRIDE,
-            size(|s| {
-                s.blood.insert(BloodId(4), rich_state().blood[&BloodId(4)]);
-            }),
-        ),
-        (
-            "projectile",
-            PROJECTILE_STRIDE,
-            size(|s| {
-                s.projectiles
-                    .insert(ProjectileId(1), rich_state().projectiles[&ProjectileId(1)]);
-            }),
-        ),
-        (
-            "hook",
-            HOOK_STRIDE,
-            size(|s| {
-                s.hooks.insert(HookId(2), rich_state().hooks[&HookId(2)]);
-            }),
-        ),
-        (
-            "gate",
-            GATE_STRIDE,
-            size(|s| {
-                s.gates.insert(GateId(3), Gate::default());
-            }),
-        ),
-        (
-            "trap",
-            TRAP_STRIDE,
-            size(|s| {
-                s.traps.insert(TrapId(4), rich_state().traps[&TrapId(4)]);
-            }),
-        ),
-        (
-            "station",
-            STATION_STRIDE,
-            size(|s| {
-                s.stations
-                    .insert(StationId(0), rich_state().stations[&StationId(0)]);
-            }),
-        ),
-    ] {
-        assert_eq!(row, stride, "{name}");
-    }
-}
-
 #[test]
 fn state_tables_round_trip_every_variant() {
     let state = rich_state();
-    assert_eq!(state_round_trip(&state), state);
+    assert_eq!(round_trip(&state), state);
     let empty = State::default();
-    assert_eq!(state_round_trip(&empty), empty);
+    assert_eq!(round_trip(&empty), empty);
 }
 
 #[test]
@@ -470,7 +385,7 @@ fn a_status_window_may_be_absent_per_status() {
         },
     );
     state.actors.insert(A, partial);
-    assert_eq!(state_round_trip(&state), state);
+    assert_eq!(round_trip(&state), state);
 }
 
 fn every_fact() -> Vec<Fact> {
@@ -681,14 +596,10 @@ fn every_event_and_entity_round_trips() {
         });
     }
     let changes = Changes {
-        events: events.clone(),
+        events,
         ..Changes::default()
     };
-    let words = encoded(|w| put_changes(w, &changes));
-    let empty = encoded(|w| put_changes(w, &Changes::default()));
-    assert_eq!(words.len(), empty.len() + events.len() * EVENT_STRIDE);
-    let back = get_changes(&mut Reader::new(&words)).unwrap();
-    assert_eq!(back, changes);
+    assert_eq!(round_trip(&changes), changes);
 }
 
 #[test]
@@ -735,13 +646,8 @@ fn changes_round_trip_every_field() {
             })
             .collect(),
     };
-    let words = encoded(|w| put_changes(w, &changes));
-    let mut reader = Reader::new(&words);
-    assert_eq!(get_changes(&mut reader).unwrap(), changes);
-    assert!(reader.is_empty());
-    let none = Changes::default();
-    let words = encoded(|w| put_changes(w, &none));
-    assert_eq!(get_changes(&mut Reader::new(&words)).unwrap(), none);
+    assert_eq!(round_trip(&changes), changes);
+    assert_eq!(round_trip(&Changes::default()), Changes::default());
 }
 
 /// A pose at rest at `point`.
@@ -759,8 +665,7 @@ fn snapshots_round_trip() {
         state: rich_state(),
         poses: BTreeMap::from([(BodyId::Actor(A), at([9.0, 8.0]))]),
     };
-    let words = encoded(|w| put_snapshot(w, &snapshot));
-    assert_eq!(get_snapshot(&mut Reader::new(&words)).unwrap(), snapshot);
+    assert_eq!(round_trip(&snapshot), snapshot);
 }
 
 fn every_input() -> Vec<Input> {
@@ -774,10 +679,13 @@ fn every_input() -> Vec<Input> {
         interact: true,
         target: Some(Target::Gate(GateId(4))),
         slot: Some(3),
-        move_slot: Some((1, 5)),
+        move_slot: Some([1, 5]),
         drop: Some(DropSlot::Slot(2)),
         reload: true,
-        drop_ammo: Some((AmmoFamily::Shotgun, 7)),
+        drop_ammo: Some(DropAmmo {
+            family: AmmoFamily::Shotgun,
+            count: 7,
+        }),
         transit: Some(StationId(2)),
     };
     let mut inputs = vec![Input::default(), full];
@@ -824,7 +732,10 @@ fn every_inbound() -> Vec<Inbound> {
         Inbound::Observation(Observation::Join {
             actor: C,
             kit: Some(Kit::Hook),
-            bot_label: Some((2, true)),
+            bot_label: Some(BotLabel {
+                rank: 2,
+                opportunistic: true,
+            }),
         }),
         Inbound::Observation(Observation::Leave { actor: C }),
         Inbound::Observation(Observation::Teleport {
@@ -853,13 +764,9 @@ fn every_inbound() -> Vec<Inbound> {
 }
 
 #[test]
-fn inbound_rows_round_trip_at_one_stride() {
+fn inbound_rows_round_trip() {
     for inbound in every_inbound() {
-        let words = encoded(|w| put_inbound(w, &inbound));
-        assert_eq!(words.len(), INBOUND_STRIDE);
-        let mut reader = Reader::new(&words);
-        assert_eq!(get_inbound(&mut reader).unwrap(), inbound);
-        assert!(reader.is_empty());
+        assert_eq!(round_trip(&inbound), inbound);
     }
 }
 
@@ -876,9 +783,7 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
         Discontinuity::Removed(BodyId::Gate(GateId(3))),
         Discontinuity::Placed(BodyId::Geometry(4)),
     ] {
-        let words = encoded(|w| put_discontinuity(w, marker));
-        assert_eq!(words.len(), DISCONTINUITY_STRIDE);
-        assert_eq!(get_discontinuity(&mut Reader::new(&words)), Ok(marker));
+        assert_eq!(round_trip(&marker), marker);
     }
     let discovery = Discovery {
         gates: vec![
@@ -900,13 +805,11 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
             eye: [10.0, 20.0],
         }],
     };
-    let words = encoded(|w| put_discovery(w, &discovery));
-    assert_eq!(get_discovery(&mut Reader::new(&words)).unwrap(), discovery);
+    assert_eq!(round_trip(&discovery), discovery);
 
     let memory = Memory {
         discovered: BTreeSet::from([1, 5, 9]),
         seen: BTreeSet::from([2]),
-        seen_order: vec![2],
         surveyed: BTreeSet::new(),
         items: BTreeMap::from([(
             ItemId(3),
@@ -915,9 +818,6 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
                 item: item(3, Loot::AccessKey),
             },
         )]),
-        item_order: vec![ItemId(3)],
-        containers: BTreeMap::new(),
-        exits: BTreeMap::new(),
         gates: BTreeMap::from([(
             GateId(1),
             DoorMemory {
@@ -926,12 +826,16 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
             },
         )]),
         revision: 12,
+        ..Memory::default()
     };
-    let words = encoded(|w| put_memory(w, Some(&memory)));
-    assert_eq!(get_memory(&mut Reader::new(&words)).unwrap(), Some(memory));
-    let words = encoded(|w| put_memory(w, None));
-    assert_eq!(words, [0.0]);
-    assert_eq!(get_memory(&mut Reader::new(&words)).unwrap(), None);
+    // The bot's own orderings, and what it remembers of containers and exits, stay in the core.
+    let whole = Memory {
+        seen_order: vec![2],
+        item_order: vec![ItemId(3)],
+        exits: BTreeMap::from([(0, true)]),
+        ..memory.clone()
+    };
+    assert_eq!(round_trip(&whole), memory);
 
     let cues = vec![
         Cue {
@@ -945,9 +849,7 @@ fn discontinuities_discovery_memory_and_cues_round_trip() {
             until: 10,
         },
     ];
-    let words = encoded(|w| put_cues(w, &cues));
-    assert_eq!(words.len(), 1 + 2 * CUE_STRIDE);
-    assert_eq!(get_cues(&mut Reader::new(&words)).unwrap(), cues);
+    assert_eq!(round_trip(&cues), cues);
 }
 
 fn station(scenario: &mut Scenario, id: u32, kind: StationKind, x: f64) {
@@ -1043,9 +945,8 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
     }
     let snapshot = game.snapshot();
     // The snapshot's tables are valid setup tables: the same decoder reads them.
-    assert_eq!(state_round_trip(&snapshot.state), snapshot.state);
-    let words = encoded(|w| put_snapshot(w, &snapshot));
-    assert_eq!(get_snapshot(&mut Reader::new(&words)).unwrap(), snapshot);
+    assert_eq!(round_trip(&snapshot.state), snapshot.state);
+    assert_eq!(round_trip(&snapshot), snapshot);
     assert_eq!(snapshot.state.actors[&A].view_lag, 0);
     assert!(!snapshot.poses.is_empty());
 
@@ -1053,12 +954,12 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
         seed: 7,
         time_limit: 30,
         state: snapshot.state.clone(),
-        bodies: Vec::new(),
+        bodies: BTreeMap::new(),
         hazard_areas: Vec::new(),
         wall: None,
         entry_x: 0.0,
         bots: Default::default(),
-        known: Vec::new(),
+        known: BTreeMap::new(),
         bounds: None,
         combat: Combat::default(),
         endless: false,
@@ -1105,10 +1006,7 @@ fn a_stepped_tick_decodes_to_the_same_outputs() {
     let (mut gates, mut samples, mut markers, mut events) = (0, 0, 0, 0);
     for _ in 0..12 {
         let tick = game.step(&rules).unwrap();
-        let words = encoded(|w| put_completed(w, &tick));
-        let mut reader = Reader::new(&words);
-        let decoded = get_completed(&mut reader).unwrap();
-        assert!(reader.is_empty());
+        let decoded = round_trip(&tick);
         assert_eq!(decoded.tick, tick.tick);
         assert_eq!(decoded.inbound, tick.inbound);
         assert_eq!(decoded.changes, tick.changes);
@@ -1135,6 +1033,12 @@ fn surface(key: u32, priority: f64, drag: Option<f64>) -> MotorSurface {
         drag,
     }
 }
+
+const WALL: Wall = Wall {
+    map_width: 960.0,
+    grace_ticks: 5,
+    close_tick: 20,
+};
 
 fn sample_setup() -> Setup {
     let rules = CombatRules {
@@ -1304,17 +1208,17 @@ fn sample_setup() -> Setup {
         seed: 0x0000_0001_8000_0002,
         time_limit: 25,
         state,
-        bodies: vec![
+        bodies: BTreeMap::from([
             (BodyId::Actor(A), body(0.0)),
             (BodyId::Actor(C), body(200.0)),
             (BodyId::Geometry(1), hull),
             (BodyId::Item(ItemId(9)), loot),
-        ],
+        ]),
         hazard_areas: vec![[1.0, 2.0, 3.0, 4.0]],
-        wall: Some((960.0, 5, 20)),
+        wall: Some(WALL),
         entry_x: 123.5,
         bots: Default::default(),
-        known: Vec::new(),
+        known: BTreeMap::new(),
         bounds: Some([0.0, 0.0, 1000.0, 500.0]),
         combat,
         endless: true,
@@ -1393,7 +1297,7 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
             wall: 0.25
         }
     );
-    assert_eq!(back.wall, Some((960.0, 5, 20)));
+    assert_eq!(back.wall, Some(WALL));
     assert_eq!(back.combat.sizes, setup.combat.sizes);
     assert_eq!(back.combat.reaches, setup.combat.reaches);
     assert_eq!(back.combat.respawn, setup.combat.respawn);
@@ -1607,7 +1511,6 @@ fn setup_round_trips_a_weapon_tier_variant() {
 fn a_decoded_setup_runs_through_the_live_match() {
     let mut live = LiveMatch::new(&sample_setup().encode(), Handles::default())
         .expect("a valid setup starts a match");
-    let input = live.input(3 * INBOUND_STRIDE);
     let command = |seq| {
         Inbound::Command(Command {
             actor: A,
@@ -1620,30 +1523,32 @@ fn a_decoded_setup_runs_through_the_live_match() {
             },
         })
     };
-    let rows = encoded(|w| {
-        put_inbound(w, &command(4));
-        // A row with a bad tag is refused and the next row still lands.
-        let mut bad = encoded(|w| put_inbound(w, &command(5)));
-        bad[0] = 77.0;
-        w.extend(bad);
-        put_inbound(w, &command(6));
-    });
-    input.copy_from_slice(&rows);
+    let mut rows = Vec::new();
+    for (seq, spoiled) in [(4, false), (5, true), (6, false)] {
+        let mut row = encoded(&command(seq));
+        if spoiled {
+            // An unknown tag: this row is refused and the next still lands.
+            row[0] = 77.0;
+        }
+        rows.push(row.len() as f64);
+        rows.extend(row);
+    }
+    live.input(rows.len()).copy_from_slice(&rows);
     assert_eq!(live.submit(1, 3), 2);
     assert_eq!(live.flags(), [1, 0, 1]);
     assert!(live.step());
-    let tick = get_completed(&mut Reader::new(live.output())).unwrap();
+    let tick = decode::<LiveStep>(live.output()).unwrap().completed;
     assert_eq!(tick.tick, 1);
     assert_eq!(tick.inbound, [command(4), command(6)]);
     assert_eq!(live.acknowledged(actor_word(A) as f64), 6.0);
     assert_eq!(live.acknowledged(actor_word(C) as f64), -1.0);
     live.snapshot();
-    let snapshot = get_snapshot(&mut Reader::new(live.output())).unwrap();
+    let snapshot: Snapshot = decode(live.output()).unwrap();
     assert_eq!(snapshot.tick, 1);
     assert!(snapshot.poses[&BodyId::Actor(A)].at[0] > 0.0);
     live.memory(actor_word(A) as f64);
     assert_eq!(
-        get_memory(&mut Reader::new(live.output())),
+        decode::<Option<Memory>>(live.output()),
         Ok(Some(Memory::default()))
     );
     live.memory(actor_word(B) as f64);
@@ -1676,54 +1581,104 @@ fn malformed_setup_is_an_error_and_never_a_panic() {
         }
     }
     let mut tag = words.clone();
-    // The first actor's presence word: after the header (3), the count (1) and its actor word.
-    tag[5] = 9.0;
+    // The first actor's presence word: after the seed, the time limit, the count and its actor word.
+    tag[4] = 9.0;
     assert_eq!(
         Setup::decode(&tag).err().map(|e| e.what),
         Some("unknown tag")
     );
     let mut count = words.clone();
-    count[3] = 1e6;
+    count[2] = 1e6;
     assert!(Setup::decode(&count).is_err());
     assert!(Setup::decode(&[]).is_err());
 }
 
-/// A NaN or an infinity in any word either fails to decode or is dropped as padding: whatever
-/// decodes re-encodes to finite words, since no value stands for absence.
+/// A row whose length runs past the buffer, or is no length, is refused with every row after it.
 #[test]
-fn non_finite_words_never_decode_into_a_value() {
-    type Decode = fn(&[f64]) -> Option<Vec<f64>>;
-    let state = encoded(|w| put_state(w, &sample_setup().state));
-    let decode_state: Decode = |words| {
-        let state = get_state(&mut Reader::new(words)).ok()?;
-        Some(encoded(|w| put_state(w, &state)))
-    };
-    let decode_inbound: Decode = |words| {
-        let inbound = get_inbound(&mut Reader::new(words)).ok()?;
-        Some(encoded(|w| put_inbound(w, &inbound)))
-    };
-    let mut rows = vec![(state, decode_state)];
-    rows.extend(
-        every_inbound()
-            .iter()
-            .map(|inbound| (encoded(|w| put_inbound(w, inbound)), decode_inbound)),
-    );
-    for (words, decode) in rows {
+fn a_bad_row_length_refuses_the_rest() {
+    let setup = sample_setup().encode();
+    for length in [1e9, -1.0, f64::NAN] {
+        let mut live = LiveMatch::new(&setup, Handles::default()).expect("a valid setup starts");
+        live.input(2).copy_from_slice(&[length, 0.0]);
+        assert_eq!(live.submit(1, 2), 0);
+        assert_eq!(live.flags(), [0, 0]);
+    }
+}
+
+/// A NaN or an infinity in any word fails to decode, since no value stands for absence.
+#[test]
+fn non_finite_words_never_decode() {
+    fn refuses<T: Layout>(value: &T) {
+        let words = encoded(value);
         for at in 0..words.len() {
             for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
                 let mut mutated = words.clone();
                 mutated[at] = bad;
-                let Some(again) = decode(&mutated) else {
-                    continue;
-                };
-                for (i, word) in again.iter().enumerate() {
-                    assert!(
-                        word.is_finite(),
-                        "word {at} as {bad} decoded into word {i} = {word}"
-                    );
-                }
+                assert!(decode::<T>(&mutated).is_err(), "word {at} as {bad}");
             }
         }
+    }
+    refuses(&rich_state());
+    every_inbound().iter().for_each(refuses);
+}
+
+#[test]
+fn a_table_takes_each_id_once_in_order() {
+    let row = |id: u32| [f64::from(id), f64::from(id)];
+    let table = |ids: [u32; 2]| -> Vec<f64> {
+        std::iter::once(2.0)
+            .chain(ids.into_iter().flat_map(row))
+            .collect()
+    };
+    let read = |ids| decode::<BTreeMap<u32, u32>>(&table(ids));
+    assert_eq!(read([1, 2]), Ok(BTreeMap::from([(1, 1), (2, 2)])));
+    assert!(read([1, 1]).is_err() && read([2, 1]).is_err());
+    assert!(decode::<BTreeSet<u32>>(&[2.0, 3.0, 3.0]).is_err());
+}
+
+#[test]
+fn a_container_or_body_the_match_cannot_hold_is_refused() {
+    let refusal = |change: fn(&mut Setup)| {
+        let mut setup = sample_setup();
+        setup.state.containers = rich_state().containers;
+        change(&mut setup);
+        Setup::decode(&setup.encode()).err().map(|e| e.what)
+    };
+    fn case(setup: &mut Setup) -> &mut Container {
+        setup.state.containers.get_mut(&ContainerId(0)).unwrap()
+    }
+    let trunk = |normal| ContainerKind::Trunk {
+        at: [0.0, 0.0],
+        normal,
+    };
+    assert_eq!(
+        decode(&encoded(&trunk([0.0, -1.0]))),
+        Ok(trunk([0.0, -1.0]))
+    );
+    assert!(decode::<ContainerKind>(&encoded(&trunk([0.6, 0.8]))).is_err());
+    for (change, what) in [
+        (
+            (|_| ()) as fn(&mut Setup),
+            "the containers and their body rows disagree",
+        ),
+        (|s| case(s).roll.weights[1] = -1.0, "negative tier weight"),
+        (
+            |s| case(s).roll.key = "a\"b".into(),
+            "invalid container key",
+        ),
+        (
+            |s| case(s).roll.key = String::new(),
+            "invalid container key",
+        ),
+        (
+            |s| {
+                let hull = s.bodies.get_mut(&BodyId::Geometry(1)).unwrap();
+                hull.vertices.pop();
+            },
+            "not a valid body shape",
+        ),
+    ] {
+        assert_eq!(refusal(change), Some(what));
     }
 }
 
@@ -1775,11 +1730,13 @@ fn arranged_knowledge_round_trips_and_seeds_memory_before_the_opening_discovery(
         open: true,
         locked: false,
     };
-    setup.known = vec![Known {
-        actor: C,
-        surveyed: vec![3, 4],
-        gates: vec![(GateId(0), door)],
-    }];
+    setup.known = BTreeMap::from([(
+        C,
+        Known {
+            surveyed: vec![3, 4],
+            gates: BTreeMap::from([(GateId(0), door)]),
+        },
+    )]);
     let back = Setup::decode(&setup.encode()).expect("arranged knowledge decodes");
     assert_eq!(back.known, setup.known);
     let (scenario, ..) = back.into_scenario(Handles::default());
@@ -1797,36 +1754,24 @@ fn arranged_knowledge_round_trips_and_seeds_memory_before_the_opening_discovery(
 }
 
 #[test]
-fn arranged_knowledge_names_contestants_in_actor_order_and_gates_of_the_map() {
-    let refused = |known: Vec<Known>| {
+fn arranged_knowledge_names_contestants_and_gates_of_the_map() {
+    let refused = |who, gates: &[GateId]| {
         let mut setup = sample_setup();
         setup.state.actors.insert(B, actor(Presence::Active));
-        setup.known = known;
+        let shut = DoorMemory {
+            open: false,
+            locked: false,
+        };
+        let known = Known {
+            surveyed: vec![1],
+            gates: gates.iter().map(|&gate| (gate, shut)).collect(),
+        };
+        setup.known.insert(who, known);
         Setup::decode(&setup.encode()).is_err()
     };
-    let know = |actor, gates: Vec<(GateId, DoorMemory)>| Known {
-        actor,
-        surveyed: vec![1],
-        gates,
-    };
-    let shut = DoorMemory {
-        open: false,
-        locked: false,
-    };
-    assert!(
-        refused(vec![know(B, vec![])]),
-        "a gladiator knows nothing arranged"
-    );
-    assert!(
-        refused(vec![know(A, vec![]), know(C, vec![])]),
-        "out of actor order"
-    );
-    assert!(refused(vec![know(C, vec![]), know(C, vec![])]), "twice");
-    assert!(
-        refused(vec![know(C, vec![(GateId(7), shut)])]),
-        "a gate the map lacks"
-    );
-    assert!(!refused(vec![know(C, vec![]), know(A, vec![])]));
+    assert!(refused(B, &[]), "a gladiator knows nothing arranged");
+    assert!(refused(C, &[GateId(7)]), "a gate the map lacks");
+    assert!(!refused(C, &[]) && !refused(A, &[]));
 }
 
 #[test]
@@ -1836,7 +1781,7 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
         let mut setup = sample_setup();
         setup.state.containers.clear();
         setup.state.items.clear();
-        setup.bodies.retain(|(id, spec)| {
+        setup.bodies.retain(|id, spec| {
             matches!(id, BodyId::Actor(_)) || spec.params.kind == crate::physics::KIND_STATIC
         });
         for i in 0..count as u32 {
@@ -1855,7 +1800,7 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
             );
             let mut case = body(f64::from(i) * 40.0);
             case.params.kind = crate::physics::KIND_PROP;
-            setup.bodies.push((BodyId::Container(id), case));
+            setup.bodies.insert(BodyId::Container(id), case);
         }
         setup
     };

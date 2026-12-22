@@ -83,7 +83,8 @@ use std::slice;
 /// 99: interaction reaches, their basis and the respawn rules follow the sizes in the setup tuning (#1982).
 /// 102: trunk faces only carry geometry. All containers use their roll weights and labels (#2064).
 /// 103: the setup tuning and item catalogue are laid out by their Rust declarations (`layout.rs`, #1493).
-pub const ADAPTER_VERSION: u32 = 103;
+/// 104: so is every other value the match exchanges, and an inbound row follows its word count (#1493).
+pub const ADAPTER_VERSION: u32 = 104;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]
@@ -1061,7 +1062,7 @@ pub unsafe extern "C" fn prediction_new(
     len: usize,
 ) -> *mut tick::PredictionIsland {
     let words = unsafe { items(words, len) };
-    tick::codec::prediction_bodies(words)
+    layout::decode::<Vec<tick::BodySpec>>(words)
         .ok()
         .and_then(tick::PredictionIsland::new)
         .map_or(std::ptr::null_mut(), |island| {

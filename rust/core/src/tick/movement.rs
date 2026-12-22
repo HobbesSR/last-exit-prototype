@@ -32,8 +32,7 @@ fn drops_tool(input: Input, inventory: &Inventory) -> bool {
 #[derive(Layout)]
 pub struct Movement {
     pub motor: MotorTuning,
-    /// The map's surfaces cross in a section of their own (`Setup`), and the index is built from them.
-    #[layout(skip)]
+    /// In [`surface_order`] once indexed (`index_surfaces`), which a decoded setup does.
     surfaces: Vec<MotorSurface>,
     #[layout(skip)]
     surface_index: Grid,
@@ -71,11 +70,21 @@ pub enum MovementIntent {
 }
 
 impl Movement {
+    #[cfg(test)]
     pub(super) fn surfaces(&self) -> &[MotorSurface] {
         &self.surfaces
     }
 
-    pub fn with_surfaces(mut self, mut surfaces: Vec<MotorSurface>) -> Self {
+    #[cfg(test)]
+    pub fn with_surfaces(mut self, surfaces: Vec<MotorSurface>) -> Self {
+        self.surfaces = surfaces;
+        self.index_surfaces();
+        self
+    }
+
+    /// Orders the surfaces and builds the index over them, which does not cross with them.
+    pub fn index_surfaces(&mut self) {
+        let surfaces = &mut self.surfaces;
         surfaces.sort_unstable_by(surface_order);
         self.surface_index = Grid::for_bounds(surfaces.iter().map(|surface| {
             [
@@ -85,8 +94,6 @@ impl Movement {
                 surface.size[1],
             ]
         }));
-        self.surfaces = surfaces;
-        self
     }
 
     /// Bake drag rules once, with the same authored overlap order as actor motors.

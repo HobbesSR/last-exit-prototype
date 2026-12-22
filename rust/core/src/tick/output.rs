@@ -11,6 +11,7 @@
 //! map-sized, so only the records a fact or lifecycle change names are read. A test build also
 //! compares every table and fails when a write reached state without one.
 
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::apply::{Event, Fact, Lifecycle, Synced};
@@ -22,7 +23,8 @@ use super::{
 };
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(value = "body")]
 pub enum Discontinuity {
     /// Entered the world in this apply: an admission, a respawn, a landing or a drop.
     Placed(BodyId),
@@ -36,7 +38,7 @@ pub enum Discontinuity {
 
 /// A dynamic body's committed pose: where it is, its rotation, its motion and whether Rapier
 /// has put it to sleep. A viewer draws and corrects from it (26's body presentation).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Pose {
     pub at: Point,
     pub angle: f64,
@@ -45,7 +47,7 @@ pub struct Pose {
     pub sleeping: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Layout, PartialEq)]
 pub struct Changes {
     pub actors: BTreeMap<ActorId, Actor>,
     pub items: BTreeMap<ItemId, GroundItem>,
@@ -75,7 +77,7 @@ pub struct Changes {
 
 /// The whole state at the close of a tick, with every dynamic body's pose: a recording
 /// keyframe and a snapshot on request.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Layout, PartialEq)]
 pub struct Snapshot {
     pub tick: Tick,
     pub state: State,

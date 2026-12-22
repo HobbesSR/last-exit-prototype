@@ -74,7 +74,7 @@ impl Hearing {
 }
 
 /// A cue as its listener holds it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Cue {
     pub at: Point,
     pub tick: Tick,

@@ -7,15 +7,22 @@
 //! Attributes, all under `#[layout(...)]`:
 //! - on a type, `check = path`: a `fn(&Self) -> Option<&'static str>` run after decoding, whose message refuses the value;
 //! - on a field, `skip`: not carried. Decoding fills it with `Default::default()`;
-//! - on an enum, `ids`: TypeScript carries a variant's number, named by a generated constant, in place of its name;
-//! - on an enum, `kebab`: its variants' TypeScript names are in kebab case, by default camel case.
+//! - on a field, `name = "text"`: its TypeScript name, by default its own in camel case, or its variant's when unnamed;
+//! - on an enum, `ids = "FactId"`: TypeScript carries a variant's number in place of its name, from the generated constant
+//!   of that name. Enums may share a constant when they agree on every number they both have;
+//! - on an enum, `kebab`: its variants' TypeScript names are in kebab case, by default camel case;
+//! - on an enum, `value = "id"`: the TypeScript name of each variant's one unnamed field;
+//! - on a variant, `tag = 9`: its number, by default its position.
 //!
 //! A struct of one unnamed field is that field, so an ID type is its number.
 
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Tokens;
 use quote::quote;
-use syn::{Attribute, Data, DeriveInput, Error, Fields, Ident, Path, Result, parse_macro_input};
+use syn::{
+    Attribute, Data, DeriveInput, Error, Fields, Ident, LitInt, LitStr, Path, Result,
+    parse_macro_input,
+};
 
 #[proc_macro_derive(Layout, attributes(layout))]
 pub fn derive(input: TokenStream) -> TokenStream {
@@ -29,8 +36,11 @@ pub fn derive(input: TokenStream) -> TokenStream {
 struct Options {
     check: Option<Path>,
     skip: bool,
-    ids: bool,
     kebab: bool,
+    name: Option<String>,
+    ids: Option<String>,
+    value: Option<String>,
+    tag: Option<u32>,
 }
 
 fn options(attributes: &[Attribute]) -> Result<Options> {
@@ -41,10 +51,16 @@ fn options(attributes: &[Attribute]) -> Result<Options> {
                 found.check = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("skip") {
                 found.skip = true;
-            } else if meta.path.is_ident("ids") {
-                found.ids = true;
             } else if meta.path.is_ident("kebab") {
                 found.kebab = true;
+            } else if meta.path.is_ident("name") {
+                found.name = Some(meta.value()?.parse::<LitStr>()?.value());
+            } else if meta.path.is_ident("ids") {
+                found.ids = Some(meta.value()?.parse::<LitStr>()?.value());
+            } else if meta.path.is_ident("value") {
+                found.value = Some(meta.value()?.parse::<LitStr>()?.value());
+            } else if meta.path.is_ident("tag") {
+                found.tag = Some(meta.value()?.parse::<LitInt>()?.base10_parse()?);
             } else {
                 return Err(meta.error("unknown layout option"));
             }
@@ -71,12 +87,16 @@ fn carried(fields: &Fields) -> Result<Carried<'_>> {
         let Some(name) = &field.ident else {
             return Err(Error::new_spanned(field, "Layout needs named fields"));
         };
-        if options(&field.attrs)?.skip {
+        let Options {
+            skip, name: named, ..
+        } = options(&field.attrs)?;
+        if skip {
             out.read
                 .push(quote!(#name: ::core::default::Default::default()));
             continue;
         }
-        let (ty, label) = (&field.ty, camel(&name.to_string()));
+        let ty = &field.ty;
+        let label = named.unwrap_or_else(|| camel(&name.to_string()));
         out.kept.push(name);
         out.read
             .push(quote!(#name: <#ty as crate::layout::Layout>::get(r)?));
@@ -95,7 +115,11 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
     }
     let (name, label) = (&input.ident, input.ident.to_string());
     let Options {
-        check, ids, kebab, ..
+        check,
+        ids,
+        kebab,
+        value: value_name,
+        ..
     } = options(&input.attrs)?;
     let (put, get, describe) = match &input.data {
         Data::Struct(data) if matches!(&data.fields, Fields::Unnamed(f) if f.unnamed.len() == 1) => {
@@ -120,14 +144,15 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
         }
         Data::Enum(data) => {
             let (mut puts, mut gets, mut describes) = (Vec::new(), Vec::new(), Vec::new());
-            for (tag, variant) in data.variants.iter().enumerate() {
-                let (tag, ident) = (tag as u32, &variant.ident);
+            for (position, variant) in data.variants.iter().enumerate() {
+                let ident = &variant.ident;
+                let tag = options(&variant.attrs)?.tag.unwrap_or(position as u32);
                 let named = variant_name(&ident.to_string(), kebab);
                 match &variant.fields {
                     Fields::Unit => {
                         puts.push(quote!(Self::#ident => crate::layout::Layout::put(&#tag, w)));
                         gets.push(quote!(#tag => Self::#ident));
-                        describes.push(quote!((#named, ::std::vec![])));
+                        describes.push(quote!((#named, #tag, ::std::vec![])));
                     }
                     Fields::Named(_) => {
                         let Carried {
@@ -140,13 +165,14 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                             #(crate::layout::Layout::put(#kept, w);)*
                         }));
                         gets.push(quote!(#tag => Self::#ident { #(#read,)* }));
-                        describes.push(quote!((#named, ::std::vec![#(#describe),*])));
+                        describes.push(quote!((#named, #tag, ::std::vec![#(#describe),*])));
                     }
                     Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-                        let (ty, field) = (
-                            &fields.unnamed[0].ty,
-                            variant_name(&ident.to_string(), false),
-                        );
+                        let ty = &fields.unnamed[0].ty;
+                        let field = options(&fields.unnamed[0].attrs)?
+                            .name
+                            .or_else(|| value_name.clone())
+                            .unwrap_or_else(|| variant_name(&ident.to_string(), false));
                         puts.push(quote!(Self::#ident(value) => {
                             crate::layout::Layout::put(&#tag, w);
                             crate::layout::Layout::put(value, w);
@@ -154,7 +180,7 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                         gets.push(
                             quote!(#tag => Self::#ident(<#ty as crate::layout::Layout>::get(r)?)),
                         );
-                        describes.push(quote!((#named, ::std::vec![
+                        describes.push(quote!((#named, #tag, ::std::vec![
                             (#field, <#ty as crate::layout::Layout>::describe(types))
                         ])));
                     }
@@ -166,6 +192,10 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                     }
                 }
             }
+            let ids = match ids {
+                Some(ids) => quote!(Some(#ids)),
+                None => quote!(None),
+            };
             (
                 quote!(match self { #(#puts,)* }),
                 quote!(match r.tag()? { #(#gets,)* _ => return r.refuse_tag() }),

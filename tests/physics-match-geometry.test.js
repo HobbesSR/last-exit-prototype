@@ -33,10 +33,10 @@ async function start(map, contestants, extra) {
   for (const p of s.players) p.bot = false;
   const props = extra(s);
   const { setup, ids } = matchSetup(s, props);
-  setup.hazardWall = null; setup.state.exits = [];
+  setup.wall = null; setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
   const session = { s, match, boundary: new TickBoundary(s, match), frames: new TickFrames(s, match, props.map(p => p.shape)) };
-  const pose = id => match.snapshot().poses.find(e => e.body.kind === EntityId.prop && e.body.id === ids.propNumber.get(id));
+  const pose = id => match.snapshot().poses.find(e => e.id.kind === EntityId.prop && e.id.id === ids.propNumber.get(id)).value;
   const step = (walk = {}) => {
     for (const p of s.players) if (walk[p.id]) session.boundary.input(p.id, { seq: s.tick + 1, ...walk[p.id] });
     stepTick(session);

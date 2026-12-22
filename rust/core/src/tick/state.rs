@@ -10,7 +10,7 @@ pub type Point = [f64; 2];
 macro_rules! ids {
     ($($name:ident),+ $(,)?) => {
         $(
-            #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+            #[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
             pub struct $name(pub u32);
         )+
     };
@@ -40,19 +40,26 @@ pub struct ActorId {
     pub seat: u32,
 }
 
-/// Body order is variant order: actors sort first, which lets placement walk the actor bodies alone.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+/// Body order is variant order: actors sort first, which lets placement walk the actor bodies alone. JavaScript numbers a
+/// body by its [`Entity`], so the tags are those variants' positions.
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(ids = "EntityId", value = "id")]
 pub enum BodyId {
     Actor(ActorId),
     Item(ItemId),
+    #[layout(tag = 7)]
     Prop(u32),
+    #[layout(tag = 4)]
     Gate(GateId),
+    #[layout(tag = 8)]
     Geometry(u32),
     /// A loot container (#1468): a pushable dynamic body, numbered by its map order.
+    #[layout(tag = 9)]
     Container(ContainerId),
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(ids = "EntityId", value = "id")]
 pub enum Entity {
     Actor(ActorId),
     Item(ItemId),
@@ -82,7 +89,8 @@ impl From<BodyId> for Entity {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+#[layout(ids = "PresenceId")]
 pub enum Presence {
     Pending,
     Active,
@@ -92,7 +100,7 @@ pub enum Presence {
     Stranded,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum Status {
     Boost,
     Cloak,
@@ -101,7 +109,7 @@ pub enum Status {
 }
 
 /// A status is effective in the half-open interval [active_from, expires_at).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Window {
     pub active_from: Tick,
     pub expires_at: Tick,
@@ -113,20 +121,20 @@ impl Window {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Dash {
     pub window: Window,
     pub aim: f64,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Layout, PartialEq)]
 pub struct Deadlines {
     pub skill_ready_at: Tick,
     pub weapon_ready_at: Tick,
     pub transit_ready_at: Tick,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Layout, PartialEq)]
 pub struct Actor {
     pub presence: Presence,
     pub kit: Option<Kit>,
@@ -156,13 +164,14 @@ pub enum WeaponKind {
     Smg,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Aggression {
     pub source: ActorId,
     pub expires_at: Tick,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+#[layout(ids = "KitId")]
 pub enum Kit {
     Warden,
     Specter,
@@ -170,7 +179,7 @@ pub enum Kit {
     Hook,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct GroundItem {
     pub building: Option<u32>,
     pub loot: Loot,
@@ -188,7 +197,7 @@ impl GroundItem {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Projectile {
     pub source: Entity,
     pub position: Point,
@@ -202,7 +211,7 @@ pub struct Projectile {
     pub tool: Option<ToolKind>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum HookPhase {
     Flying {
         position: Point,
@@ -226,7 +235,7 @@ pub enum HookPhase {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Hook {
     pub owner: ActorId,
     pub phase: HookPhase,
@@ -248,7 +257,7 @@ impl Hook {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Layout, PartialEq)]
 pub struct Gate {
     pub building: Option<u32>,
     pub open: bool,
@@ -257,7 +266,7 @@ pub struct Gate {
     pub position: Point,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Trap {
     pub position: Point,
     pub heading: f64,
@@ -265,7 +274,7 @@ pub struct Trap {
     pub kind: TrapKind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum TrapKind {
     Mine {
         spent: bool,
@@ -284,26 +293,26 @@ pub enum TrapKind {
     },
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub enum StationKind {
     Charging,
     Transit,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Station {
     pub kind: StationKind,
     pub position: Point,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Extraction {
     pub position: Point,
     pub slots: u32,
 }
 
 /// What a channel works on: a charging station, the exit at an index into `State::exits`, or a carried health kit.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum ChannelTarget {
     Station(StationId),
     Exit(u32),
@@ -312,14 +321,14 @@ pub enum ChannelTarget {
 }
 
 /// A held interaction that completes `channel_ticks` after `started` unless something interrupts it (17.8 LR12).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Channel {
     pub target: ChannelTarget,
     pub cell: ItemId,
     pub started: Tick,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Transit {
     pub destination: StationId,
     pub origin: Point,
@@ -327,7 +336,8 @@ pub struct Transit {
 }
 
 /// How a container looks (17.8 LR8).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = ContainerKind::refused, kebab)]
 pub enum ContainerKind {
     GunCase,
     StarredCase,
@@ -340,6 +350,12 @@ pub enum ContainerKind {
 }
 
 impl ContainerKind {
+    fn refused(&self) -> Option<&'static str> {
+        let cardinal = |normal| [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]].contains(normal);
+        matches!(self, Self::Trunk { normal, .. } if !cardinal(normal))
+            .then_some("invalid trunk normal")
+    }
+
     pub(super) fn spill(self) -> Option<Point> {
         // Mirror shared/map/trunk.ts. The marker sits one unit beyond the rear face.
         const FROM_MARKER: f64 = 30.0 - 1.0;
@@ -364,15 +380,27 @@ impl ContainerKind {
 
 /// What a container rolls when it opens (F-24, F-25): its map ID keys the draw, `weights` are its named table's tier
 /// weights at its position, and `labels` the union of the labels an item must carry (`loot::draw_loot`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Layout, PartialEq)]
+#[layout(check = ContainerRoll::refused)]
 pub struct ContainerRoll {
     pub key: String,
     pub weights: [f64; 6],
     pub labels: Vec<String>,
 }
 
+impl ContainerRoll {
+    fn refused(&self) -> Option<&'static str> {
+        if self.weights.iter().any(|&weight| weight < 0.0) {
+            return Some("negative tier weight");
+        }
+        // The key goes into the draw's JSON text unescaped, so it is printable ASCII without a quote or backslash.
+        let plain = |b: u8| (0x20..0x7f).contains(&b) && b != b'"' && b != b'\\';
+        (self.key.is_empty() || !self.key.bytes().all(plain)).then_some("invalid container key")
+    }
+}
+
 /// A loot container (#1468). Its position is its body's; it opens once, instantly, and stays opened.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Layout, PartialEq)]
 pub struct Container {
     pub kind: ContainerKind,
     pub opened: bool,
@@ -383,7 +411,7 @@ pub struct Container {
 /// `until`, when it leaves the table. Its age is the tick less `landed`, over `until` less `landed` (17.8 "Blood colour
 /// and age"). It names no actor: a tracking cue says where someone bled, not who. `radius` is how far its decal reaches,
 /// which followed how full the bleeder's pool was (#1570).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Blood {
     pub radius: f64,
     pub from: Point,
@@ -395,14 +423,14 @@ pub struct Blood {
 
 /// An explosive barrel prop's fuse state (#1739). Keyed by prop ID (`BodyId::Prop(id)`).
 /// `fuse: None` is intact; `Some(ticks)` counts down to detonation.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Layout, PartialEq)]
 pub struct Barrel {
     pub fuse: Option<u32>,
     pub igniter: Option<Entity>,
 }
 
 /// Geometry belongs to the map and physics. These tables hold discrete match state.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Layout, PartialEq)]
 pub struct State {
     pub actors: BTreeMap<ActorId, Actor>,
     pub items: BTreeMap<ItemId, GroundItem>,

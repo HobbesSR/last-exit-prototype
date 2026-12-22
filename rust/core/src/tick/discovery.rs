@@ -6,6 +6,7 @@
 //! shapes intent at T+1. A projection of T pairs T's snapshot with the memory after T's
 //! discovery, since both are the close of T (D27).
 
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
@@ -20,7 +21,7 @@ use crate::sight::{GateSet, SightIndex};
 pub const DISCOVERY_INTERVAL: Tick = 10;
 
 /// A gate an actor's own attempt saw in T−1, learned in T even when the attempt failed.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct GateObservation {
     pub actor: ActorId,
     pub gate: GateId,
@@ -28,7 +29,7 @@ pub struct GateObservation {
     pub locked: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct DiscoverySample {
     pub actor: ActorId,
     /// The committed pose after apply, including a same-tick warp.
@@ -36,7 +37,7 @@ pub struct DiscoverySample {
 }
 
 /// Applied in order: direct gate observations, then periodic samples, each in canonical order.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, Layout, PartialEq)]
 pub struct Discovery {
     pub gates: Vec<GateObservation>,
     pub samples: Vec<DiscoverySample>,
@@ -83,7 +84,7 @@ pub(super) fn samples(
 pub const DISCOVERY_RADIUS: f64 = 1200.0;
 
 /// A door as one contestant last observed it, never the live gate.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct DoorMemory {
     pub open: bool,
     pub locked: bool,
@@ -166,7 +167,7 @@ fn keep<K: Ord, S: Copy + PartialEq>(table: &mut BTreeMap<K, S>, key: K, seen: S
 }
 
 /// An item as it was last seen.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct RememberedItem {
     pub at: Point,
     pub item: GroundItem,
@@ -187,24 +188,28 @@ pub(super) struct Ground {
 
 /// One contestant's discovery memory (`DiscoveryMemory` in `shared/types.ts`). Everyone learns the
 /// view window's geometry. Bots also sample with line of sight, which fills in the rest.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, Layout, PartialEq)]
 pub struct Memory {
     /// Cells whose geometry the view window or a beacon has shown: what the minimap draws.
     pub discovered: BTreeSet<u32>,
     /// Cells a bot has had in line of sight.
     pub seen: BTreeSet<u32>,
     /// Seen cells in the order successive samples first observed them.
+    #[layout(skip)]
     pub seen_order: Vec<u32>,
     /// Every cell a bot's view window has covered: the layout its navigation may treat as known.
     pub surveyed: BTreeSet<u32>,
     /// Keyed by ID for the sorted memory projection.
     pub items: BTreeMap<ItemId, RememberedItem>,
     /// Remembered item IDs in first-observed order, excluding forgotten items.
+    #[layout(skip)]
     pub item_order: Vec<ItemId>,
+    #[layout(skip)]
     pub(super) containers: BTreeMap<ContainerId, RememberedContainer>,
     /// Each door as last observed ([`Element::Door`]).
     pub gates: BTreeMap<GateId, DoorMemory>,
     /// Whether each exit, by index in the exit list, was spent when last seen ([`Element::Exit`]).
+    #[layout(skip)]
     pub exits: BTreeMap<u32, bool>,
     /// Counts each change, so a plan made before one is known to be stale.
     pub revision: u64,

@@ -13,8 +13,8 @@ the match's own table. Rosters and recorded commands carry the resolved `Kit`
 ([24](24-networking-privacy.md#wire-protocol-and-middleware-boundary)).
 
 Migrate closed simulation vocabularies one at a time. Migrated ones use
-named numeric constants in `shared/enum-tables.ts`, with literal unions derived
-from the frozen objects for type erasure: kit, effect, actor presence, equipment,
+named numeric constants, generated from the core's enums and re-exported by
+`shared/enum-tables.ts` ([27.3](27.3-tick-adapters.md#generated-layouts)): kit, effect, actor presence, equipment,
 interaction target, observation, carried row, fact, rejection and entity (which
 covers bodies). `vocabulary` makes each one's checked lookups in both directions.
 Check names against the pinned vocabulary on entry to the tick. Content, roster

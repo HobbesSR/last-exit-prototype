@@ -14,7 +14,7 @@ pub struct MotorTuning {
     pub braking: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Layout)]
 pub struct MotorSurface {
     pub id: String,
     pub priority: f64,

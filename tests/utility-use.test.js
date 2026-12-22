@@ -18,7 +18,7 @@ test('a bot commits a utility use only when it applies and its cooldown allows',
     bot.inventory = [{ kind: 'med', count: 1, instanceId: 'med', lineageId: 'med' }, null, null, null, null, null];
     identifyItems(s);
     const { match } = startGame(s), actor = match.ids.actorOfPlayer.get(bot.id);
-    const { input } = stepGame(s).inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
+    const { input } = stepGame(s).inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
     assert.equal(input.utilitySlot, applies ? 0 : null, `hp ${hp}/${maxHp}, cooldown ${attackCd}`);
   }
 });

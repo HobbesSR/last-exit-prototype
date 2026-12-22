@@ -32,7 +32,7 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   // The first pickup of a fresh firearm adds a full magazine on top of the bundle already on the ground.
   const freshFirearms = new Map();
   const trackFreshFirearms = items => {
-    for (const { id, item } of items) {
+    for (const { id, value: item } of items) {
       if (item.droppedBy !== null || item.loot.kind !== 'equipment') continue;
       const { kind, quality } = item.loot.equipment;
       if (kind.kind !== EquipmentId.firearm) continue;

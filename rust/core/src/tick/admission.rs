@@ -8,6 +8,7 @@
 //! cells around it. Actors, hooks, projectiles and effects are the active set and are read as
 //! they are.
 
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::output::{Changes, Discontinuity, Pose};
@@ -103,7 +104,7 @@ pub struct Radii {
 impl Radii {
     /// The radii of a setup's bodies. The frame draws every item with one loot shape, so the
     /// first item body's radius stands for all of them.
-    pub fn of<'a>(bodies: impl IntoIterator<Item = &'a (BodyId, BodySpec)>) -> Self {
+    pub fn of<'a>(bodies: impl IntoIterator<Item = (&'a BodyId, &'a BodySpec)>) -> Self {
         let mut radii = Self::default();
         for (id, spec) in bodies {
             match *id {
@@ -267,7 +268,7 @@ pub fn since(cells: &[u32], held: usize) -> &[u32] {
 }
 
 /// What one viewer may receive, each list in the order the wire reads it.
-#[derive(Debug, Default, PartialEq)]
+#[derive(Debug, Default, Layout, PartialEq)]
 pub struct Admitted {
     /// By actor.
     pub players: Vec<ActorId>,

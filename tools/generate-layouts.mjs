@@ -25,8 +25,25 @@ const puts = { number: 'finite', index: 'u32', integer: 'integer', flag: 'flag',
 const gets = { number: 'finite', index: 'u32', integer: 'integer', flag: 'flag', text: 'text' };
 
 export function generateLayouts({ types, roots }) {
-  const fieldless = name => types[name].choice?.every(([, fields]) => fields.length === 0);
-  const names = name => `${name}Names`, ids = name => `${name}Id`;
+  const fieldless = name => types[name].choice?.every(([, , fields]) => fields.length === 0);
+  const names = name => `${name}Names`, quoted = name => /^\w+$/.test(name) ? name : `'${name}'`;
+
+  // --- ID constants: enums that share one must agree on it
+  const constants = new Map();
+  for (const [name, { ids, choice }] of Object.entries(types)) {
+    if (!ids) {
+      if (choice?.some(([, tag], position) => tag !== position)) throw new Error(`${name} numbers its variants but has no ids constant`);
+      continue;
+    }
+    const known = constants.get(ids) ?? new Map();
+    constants.set(ids, known);
+    for (const [variant, tag] of choice) {
+      if ((known.get(variant) ?? tag) !== tag || [...known].some(([other, number]) => number === tag && other !== variant)) throw new Error(`${name} disagrees with ${ids} on ${variant}`);
+      known.set(variant, tag);
+    }
+  }
+  const constant = ([ids, known]) => `export const ${ids} = Object.freeze({\n${[...known].sort((a, b) => a[1] - b[1]).map(([v, tag]) => `  ${quoted(v)}: ${tag},\n`).join('')}} as const);\n`
+    + `export type ${ids} = typeof ${ids}[keyof typeof ${ids}];\n`;
 
   // --- Types
   const typeOf = type => {
@@ -34,19 +51,17 @@ export function generateLayouts({ types, roots }) {
     if (type.list) { const item = typeOf(type.list); return `readonly ${item.includes(' ') ? `(${item})` : item}[]`; }
     if (type.array) return `readonly [${Array(type.length).fill(typeOf(type.array)).join(', ')}]`;
     if (type.option) return `${typeOf(type.option)} | null`;
-    return fieldless(type.named) && types[type.named].ids ? ids(type.named) : type.named;
+    if (type.id) return `readonly Row<${typeOf(type.id)}, ${typeOf(type.value)}>[]`;
+    return fieldless(type.named) && types[type.named].ids || type.named;
   };
   const members = fields => fields.map(([name, type]) => `${name}: ${typeOf(type)}`);
   const declare = name => {
-    const { record, choice, ids: numbered } = types[name];
+    const { record, choice, ids } = types[name];
     if (record) return `export interface ${name} {\n${members(record).map(m => `  ${m};\n`).join('')}}\n`;
-    const variants = choice.map(([variant]) => variant);
-    const numbers = `export const ${ids(name)} = Object.freeze({ ${variants.map((v, i) => `${/^\w+$/.test(v) ? v : `'${v}'`}: ${i}`).join(', ')} } as const);\n`
-      + `export type ${ids(name)} = typeof ${ids(name)}[keyof typeof ${ids(name)}];\n`;
-    if (fieldless(name)) return numbered ? numbers
-      : `export const ${names(name)} = Object.freeze([${variants.map(v => `'${v}'`).join(', ')}] as const);\nexport type ${name} = typeof ${names(name)}[number];\n`;
-    const kind = v => numbered ? `typeof ${ids(name)}[${`'${v}'`}]` : `'${v}'`;
-    return `${numbered ? numbers : ''}export type ${name} =\n${choice.map(([v, fields]) => `  | { ${[`kind: ${kind(v)}`, ...members(fields)].join('; ')} }`).join('\n')};\n`;
+    if (fieldless(name)) return ids ? ''
+      : `export const ${names(name)} = Object.freeze([${choice.map(([v]) => `'${v}'`).join(', ')}] as const);\nexport type ${name} = typeof ${names(name)}[number];\n`;
+    const kind = v => ids ? `typeof ${ids}[${`'${v}'`}]` : `'${v}'`;
+    return `export type ${name} =\n${choice.map(([v, , fields]) => `  | { ${[`kind: ${kind(v)}`, ...members(fields)].join('; ')} }`).join('\n')};\n`;
   };
 
   // --- Writers: statements that write `value`
@@ -58,6 +73,8 @@ export function generateLayouts({ types, roots }) {
     if (type.array && type.length <= UNROLL) return Array.from({ length: type.length }, (_, i) => put(type.array, `${value}[${i}]`, indent, depth)).join('');
     if (type.array || type.list) return (type.list ? line(`w.u32(${value}.length);`) : line(`w.expect(${value}.length, ${type.length});`))
       + line(`for (const item${depth} of ${value}) {`) + put(type.array ?? type.list, `item${depth}`, `${indent}  `, depth + 1) + line('}');
+    if (type.id) return line(`w.u32(${value}.length);`) + line(`for (const row${depth} of ${value}) {`)
+      + put(type.id, `row${depth}.id`, `${indent}  `, depth + 1) + put(type.value, `row${depth}.value`, `${indent}  `, depth + 1) + line('}');
     const { named } = type;
     if (fieldless(named)) return line(types[named].ids ? `w.below(${value}, ${types[named].choice.length});` : `w.name(${names(named)}, ${value});`);
     return line(`put${named}(w, ${value});`);
@@ -66,7 +83,7 @@ export function generateLayouts({ types, roots }) {
     const { record, choice, ids: numbered } = types[name];
     const fields = (list, indent) => list.map(([field, type]) => put(type, `value.${field}`, indent)).join('');
     const body = record ? fields(record, '  ')
-      : `  switch (value.kind) {\n${choice.map(([variant, list], tag) =>
+      : `  switch (value.kind) {\n${choice.map(([variant, tag, list]) =>
         `    case ${numbered ? tag : `'${variant}'`}:\n      w.u32(${tag});\n${fields(list, '      ')}      break;\n`).join('')}    default: w.unknown(value);\n  }\n`;
     return `export function put${name}(w: WordWriter, value: ${name}): void {\n${body}}\n`;
   };
@@ -76,9 +93,10 @@ export function generateLayouts({ types, roots }) {
     if (typeof type === 'string') return `r.${gets[type]}()`;
     if (type.option) return `r.flag() ? ${get(type.option)} : null`;
     if (type.list) return `r.list(${reader(type.list)})`;
+    if (type.id) return `r.table(${reader(type.id)}, ${reader(type.value)})`;
     if (type.array) return type.length <= UNROLL ? `[${Array(type.length).fill(get(type.array)).join(', ')}]`
       : `r.array(${type.length}, ${reader(type.array)}) as unknown as ${typeOf(type)}`;
-    if (fieldless(type.named)) return types[type.named].ids ? `r.below(${types[type.named].choice.length}) as ${ids(type.named)}` : `r.name(${names(type.named)})`;
+    if (fieldless(type.named)) return types[type.named].ids ? `r.below(${types[type.named].choice.length}) as ${types[type.named].ids}` : `r.name(${names(type.named)})`;
     return `get${type.named}(r)`;
   };
   const reader = type => type.named && !fieldless(type.named) ? `get${type.named}` : `r => ${typeof type === 'object' && type.array ? `(${get(type)} as ${typeOf(type)})` : get(type)}`;
@@ -86,7 +104,7 @@ export function generateLayouts({ types, roots }) {
     const { record, choice, ids: numbered } = types[name];
     const fields = list => list.map(([field, type]) => `${field}: ${get(type)}`);
     const body = record ? `  return {\n${fields(record).map(f => `    ${f},\n`).join('')}  };\n`
-      : `  switch (r.u32()) {\n${choice.map(([variant, list], tag) =>
+      : `  switch (r.u32()) {\n${choice.map(([variant, tag, list]) =>
         `    case ${tag}: return { ${[`kind: ${numbered ? tag : `'${variant}'`}`, ...fields(list)].join(', ')} };\n`).join('')}    default: return r.unknownTag();\n  }\n`;
     return `export function get${name}(r: WordReader): ${name} {\n${body}}\n`;
   };
@@ -96,16 +114,18 @@ export function generateLayouts({ types, roots }) {
     const found = new Set();
     const visit = type => {
       if (typeof type === 'string') return;
+      if (type.id) { visit(type.id); return visit(type.value); }
       if (!type.named) return visit(type.list ?? type.array ?? type.option);
       if (found.has(type.named)) return;
       found.add(type.named);
       const { record, choice } = types[type.named];
-      for (const [, field] of record ?? choice.flatMap(([, fields]) => fields)) visit(field);
+      for (const [, field] of record ?? choice.flatMap(([, , fields]) => fields)) visit(field);
     };
     for (const [writer, root] of roots) if (writer === direction) visit(root);
     return Object.keys(types).filter(name => found.has(name) && !fieldless(name));
   };
   const putting = reach('put').map(putter), getting = reach('get').map(getter);
-  const used = [getting.length && 'WordReader', putting.length && 'WordWriter'].filter(Boolean).join(', ');
-  return [`${HEADER}import type { ${used} } from './words.ts';\n`, ...Object.keys(types).map(declare), ...putting, ...getting].join('\n');
+  const text = [...[...constants].map(constant), ...Object.keys(types).map(declare).filter(Boolean), ...putting, ...getting];
+  const used = [text.some(part => part.includes('Row<')) && 'Row', getting.length && 'WordReader', putting.length && 'WordWriter'].filter(Boolean).join(', ');
+  return [`${HEADER}import type { ${used} } from './words.ts';\n`, ...text].join('\n');
 }

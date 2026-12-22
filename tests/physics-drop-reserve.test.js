@@ -46,9 +46,9 @@ for (const [reserve, name] of [
     let match;
     try {
       const { setup, ids } = matchSetup(s);
-      setup.tuning.items.drops.bodyCapacity = 3;
+      setup.combat.items.drops.bodyCapacity = 3;
       const actor = ids.actorOfPlayer.get(p.id);
-      const slot = frame => frame.state.actors.find(row => row.word === actor).actor.inventory.slots[0];
+      const slot = frame => frame.state.actors.find(row => row.id === actor).value.inventory.slots[0];
       match = new TickMatch(s, setup, ids);
       match.step();
       const opening = match.snapshot();
@@ -57,32 +57,32 @@ for (const [reserve, name] of [
       assert.equal(held.id, p.inventory[0].instanceId);
       assert.equal(opening.poses.length, 3 - reserve);
       assert.equal(opening.state.items.length, 2);
-      const admitted = opening.state.items.filter(row => row.item.unplacedAt === null);
+      const admitted = opening.state.items.filter(row => row.value.unplacedAt === null);
       assert.equal(admitted.length, 2 - reserve);
-      const itemPoses = opening.poses.filter(row => row.body.kind === EntityId.item);
-      assert.deepEqual(new Set(itemPoses.map(row => row.body.id)), new Set(admitted.map(row => row.id)));
+      const itemPoses = opening.poses.filter(row => row.id.kind === EntityId.item);
+      assert.deepEqual(new Set(itemPoses.map(row => row.id.id)), new Set(admitted.map(row => row.id)));
 
       const input = { ...emptyInput(), drop: { kind: 'selected' } };
-      assert.deepEqual(match.submit(2, [{ type: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
+      assert.deepEqual(match.submit(2, [{ kind: 'command', command: { actor, source: 'player', tick: 2, seq: 1, input } }]), [true]);
       match.step();
       const after = match.snapshot();
       const dropped = after.state.items.find(row => row.id === held.id);
-      const hasBody = after.poses.some(({ body }) => body.kind === EntityId.item && body.id === held.id);
+      const hasBody = after.poses.some(({ id: body }) => body.kind === EntityId.item && body.id === held.id);
       if (reserve) {
         assert.equal(slot(after), null);
         assert.ok(dropped);
-        assert.equal(dropped.item.droppedBy, actor);
-        assert.equal(dropped.item.unplacedAt, null);
+        assert.equal(dropped.value.droppedBy, actor);
+        assert.equal(dropped.value.unplacedAt, null);
         assert.ok(hasBody);
         assert.equal(after.poses.length, 3);
-        const waiting = opening.state.items.find(row => row.item.unplacedAt !== null);
-        const stillWaiting = after.state.items.filter(row => row.item.unplacedAt !== null);
+        const waiting = opening.state.items.find(row => row.value.unplacedAt !== null);
+        const stillWaiting = after.state.items.filter(row => row.value.unplacedAt !== null);
         assert.deepEqual(stillWaiting.map(row => row.id), [waiting.id]);
       } else {
         assert.deepEqual(slot(after), held);
         assert.equal(dropped, undefined);
         assert.equal(hasBody, false);
-        assert.equal(after.state.items.some(row => row.item.droppedBy === actor), false);
+        assert.equal(after.state.items.some(row => row.value.droppedBy === actor), false);
       }
     } finally { match?.dispose(); disposePhysics(s); }
   });

@@ -23,7 +23,7 @@ import { stepTick } from '../shared/simulation/tick-step.ts';
 import { createTickSession } from '../shared/simulation/tick.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { seatChanged } from '../shared/simulation/tick-boundary.ts';
-import { encodeInbound } from '../shared/simulation/tick-codec.ts';
+import { botCommandWords } from './bot-recording.js';
 
 // Only connection-facing operations resolve session labels; simulation relations use dense slots.
 const connectionPlayer = (game, id) => {
@@ -167,7 +167,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     const session = started(), { match, frames } = session;
     const t = stepTick({ s: game, ...session }, rows);
     spent = t ? recordedInbound(match.ids, t.inbound) : [];
-    botWords = encodeInbound(t ? t.inbound.filter(row => row.type === 'command' && row.command.source === 'bot') : []);
+    botWords = botCommandWords(t ? t.inbound : []);
     discontinuities = t?.discontinuities ?? [];
     return t && frames.frame();
   };

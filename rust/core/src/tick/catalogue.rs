@@ -127,7 +127,7 @@ impl Layout for ItemCatalogue {
 
     fn get(r: &mut Reader) -> Result<Self> {
         let mut catalogue = Self::empty();
-        for _ in 0..r.count(1)? {
+        for _ in 0..r.count()? {
             let id = String::get(r)?;
             let item = ItemDefinition::get(r)?;
             if id.is_empty() || item.tier > 5 {

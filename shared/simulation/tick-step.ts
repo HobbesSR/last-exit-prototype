@@ -1,5 +1,5 @@
 import type { TickBoundary } from './tick-boundary.ts';
-import type { DecodedTick, Inbound } from './tick-codec.ts';
+import type { CompletedTick, Inbound } from './tick-codec.ts';
 import type { TickFrames } from './tick-frame.ts';
 import type { TickMatch } from './tick-match.ts';
 import type { Game } from '../types.ts';
@@ -22,7 +22,7 @@ export interface TickParts {
  * Step one tick: submit `rows` for the game's next tick (by default what the boundary has due; a room's replay passes the
  * recorded rows), step the core, then apply the completed tick. Returns null once the match is over.
  */
-export function stepTick(parts: TickParts, rows?: readonly Inbound[]): DecodedTick | null {
+export function stepTick(parts: TickParts, rows?: readonly Inbound[]): CompletedTick | null {
   const { s, match, boundary, frames } = parts;
   if (s.phase !== 'live') return null;
   const tick = s.tick + 1, due = rows ?? boundary.due(tick);

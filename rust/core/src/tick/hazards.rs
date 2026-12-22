@@ -16,7 +16,8 @@ const SPIDER_REACHED: f64 = 20.0;
 const SPIDER_RADIUS: f64 = 15.0;
 pub(super) const TARGET_CONTEST: u64 = 0x7472_6170_0000_0000;
 
-pub(super) struct Wall {
+#[derive(Debug, Layout, PartialEq)]
+pub struct Wall {
     pub map_width: f64,
     pub grace_ticks: Tick,
     pub close_tick: Tick,

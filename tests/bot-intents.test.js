@@ -11,7 +11,7 @@ import { identifyItems } from './helpers/item-identity.js';
 // the tick applies it, so what an intent holds is read from the command row the tick took.
 
 function stepBot(s, actor) {
-  const rows = stepGame(s).inbound.filter(row => row.type === 'command' && row.command.actor === actor);
+  const rows = stepGame(s).inbound.filter(row => row.kind === 'command' && row.command.actor === actor);
   assert.deepEqual(rows.map(row => row.command.source), ['bot']);
   return rows[0].command;
 }

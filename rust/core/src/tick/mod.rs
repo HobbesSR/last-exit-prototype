@@ -55,11 +55,14 @@ pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,
 };
-pub use hazards::{BurnShares, FlameTuning, HazardRules, MineTuning, SpiderTuning, TurretTuning};
+pub use hazards::{
+    BurnShares, FlameTuning, HazardRules, MineTuning, SpiderTuning, TurretTuning, Wall,
+};
 pub use hearing::{Cue, Hearing};
 pub use hook::HookTuning;
 pub use input::{
-    AmmoFamily, Carried, Command, CommandSource, DropSlot, Inbound, Input, Observation, Target,
+    AmmoFamily, BotLabel, Carried, Command, CommandSource, DropAmmo, DropSlot, Inbound, Input,
+    Observation, Target,
 };
 pub use interaction::{InteractionClaim, InteractionIntent, InteractionRules};
 pub use inventory::{
@@ -82,6 +85,7 @@ pub use solve::{
 pub use state::*;
 pub use vitals::{Bleed, Bleeding, Damage, DamageKind, Pool, Vitals};
 
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -308,10 +312,13 @@ pub struct Placement<P> {
 
 /// A completed tick's outputs (27.2 Boundary). The recording frame is `inbound`, the
 /// `discontinuities` and S1, which is the previous frame with `changes` applied.
+#[derive(Layout)]
 pub struct CompletedTick {
     pub tick: Tick,
     /// T's inbound queue as spent: carried events, then stamped commands and observations.
     pub inbound: Vec<Inbound>,
+    /// The solved paths stay in Rust.
+    #[layout(skip)]
     pub solved: Solved,
     /// The one list Node's mirror applies, with T's events.
     pub changes: Changes,
@@ -455,17 +462,8 @@ impl Scenario {
         self
     }
 
-    pub fn hazard_wall(
-        &mut self,
-        map_width: f64,
-        grace_ticks: Tick,
-        close_tick: Tick,
-    ) -> &mut Self {
-        self.hazard_wall = Some(hazards::Wall {
-            map_width,
-            grace_ticks,
-            close_tick,
-        });
+    pub fn hazard_wall(&mut self, wall: Wall) -> &mut Self {
+        self.hazard_wall = Some(wall);
         self
     }
 

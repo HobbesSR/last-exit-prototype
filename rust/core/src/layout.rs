@@ -8,11 +8,14 @@
 //!
 //! Every value is a run of finite `f64` words, read front to back:
 //! - a number is one word: an integer is exact and range checked, a bool is 0 or 1;
-//! - an array is its elements, and a `Vec` or `String` (its UTF-8 bytes) is a count, then its elements;
+//! - an array is its elements, and a `Vec`, `BTreeSet` or `String` (its UTF-8 bytes) is a count, then its elements;
+//! - a `BTreeMap` is a count, then each ID and value, in ID order: `{ id, value }` rows in TypeScript;
 //! - an `Option` is 0, or 1 then the value;
 //! - a struct is its fields, and an enum its variant's position then that variant's fields.
 //!
 //! Nothing is padded: a reader takes what the declaration says and never steps by a stride.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use last_exit_layout_derive::Layout;
 
@@ -123,69 +126,14 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(crate) fn point(&mut self) -> Result<Point> {
-        Ok([self.finite()?, self.finite()?])
-    }
-
-    /// A section's count, checked against the words left so a bad count cannot allocate.
-    pub(crate) fn count(&mut self, stride: usize) -> Result<usize> {
+    /// How many elements follow, each at least a word, so a bad count cannot allocate past the words left.
+    pub(crate) fn count(&mut self) -> Result<usize> {
         let count = self.u32()? as usize;
-        if count.saturating_mul(stride) > self.words.len() - self.at {
+        if count > self.words.len() - self.at {
             self.at -= 1;
             return self.fail("count exceeds the buffer");
         }
         Ok(count)
-    }
-
-    pub(crate) fn skip(&mut self, words: usize) -> Result<()> {
-        if words > self.words.len() - self.at {
-            return self.fail("truncated");
-        }
-        self.at += words;
-        Ok(())
-    }
-
-    /// A table index: the word names one entry of `table`.
-    pub(crate) fn pick<T: Copy>(&mut self, table: &[T]) -> Result<T> {
-        let index = self.u32()? as usize;
-        match table.get(index) {
-            Some(&value) => Ok(value),
-            None => {
-                self.at -= 1;
-                self.fail("unknown tag")
-            }
-        }
-    }
-
-    /// Reads a value in exactly `width` words, however many it uses.
-    pub(crate) fn padded<T>(
-        &mut self,
-        width: usize,
-        read: impl FnOnce(&mut Self) -> Result<T>,
-    ) -> Result<T> {
-        let end = self.at + width;
-        if end > self.words.len() {
-            return self.fail("truncated");
-        }
-        let value = read(self)?;
-        if self.at > end {
-            return self.fail("payload overruns its row");
-        }
-        self.at = end;
-        Ok(value)
-    }
-
-    pub(crate) fn option<T>(
-        &mut self,
-        width: usize,
-        read: impl FnOnce(&mut Self) -> Result<T>,
-    ) -> Result<Option<T>> {
-        if self.bool()? {
-            read(self).map(Some)
-        } else {
-            self.skip(width)?;
-            Ok(None)
-        }
     }
 
     pub(crate) fn actor(&mut self) -> Result<ActorId> {
@@ -197,43 +145,6 @@ impl<'a> Reader<'a> {
                 self.fail("not an actor")
             }
         }
-    }
-
-    pub(crate) fn entity(&mut self) -> Result<Entity> {
-        let tag = self.u32()?;
-        let value = self.u64()?;
-        let id = |r: &Self| u32::try_from(value).or_else(|_| r.fail("integer out of range"));
-        Ok(match tag {
-            0 => Entity::Actor(self.actor_from(value)?),
-            1 => Entity::Item(ItemId(id(self)?)),
-            2 => Entity::Projectile(ProjectileId(id(self)?)),
-            3 => Entity::Hook(HookId(id(self)?)),
-            4 => Entity::Gate(GateId(id(self)?)),
-            5 => Entity::Trap(TrapId(id(self)?)),
-            6 => Entity::Station(StationId(id(self)?)),
-            7 => Entity::Prop(id(self)?),
-            8 => Entity::Geometry(id(self)?),
-            9 => Entity::Match,
-            10 => Entity::Container(ContainerId(id(self)?)),
-            11 => Entity::Blood(BloodId(id(self)?)),
-            _ => return self.fail("unknown entity tag"),
-        })
-    }
-
-    pub(crate) fn actor_from(&self, value: u64) -> Result<ActorId> {
-        actor_from_word(value).map_or_else(|| self.fail("not an actor"), Ok)
-    }
-
-    pub(crate) fn body(&mut self) -> Result<BodyId> {
-        Ok(match self.entity()? {
-            Entity::Actor(id) => BodyId::Actor(id),
-            Entity::Item(id) => BodyId::Item(id),
-            Entity::Prop(id) => BodyId::Prop(id),
-            Entity::Gate(id) => BodyId::Gate(id),
-            Entity::Geometry(id) => BodyId::Geometry(id),
-            Entity::Container(id) => BodyId::Container(id),
-            _ => return self.fail("not a body"),
-        })
     }
 }
 
@@ -340,7 +251,7 @@ impl Layout for String {
         w.extend(self.bytes().map(f64::from));
     }
     fn get(r: &mut Reader) -> Result<Self> {
-        let length = r.count(1)?;
+        let length = r.count()?;
         let bytes = (0..length).map(|_| r.u8()).collect::<Result<Vec<_>>>()?;
         String::from_utf8(bytes).or_else(|_| r.fail("text is not UTF-8"))
     }
@@ -357,12 +268,71 @@ impl<T: Layout> Layout for Vec<T> {
         }
     }
     fn get(r: &mut Reader) -> Result<Self> {
-        // Every element is at least a word, so a bad count is refused before anything is read.
-        let count = r.count(1)?;
+        let count = r.count()?;
         (0..count).map(|_| T::get(r)).collect()
     }
     fn describe(types: &mut Types) -> Type {
         Type::List(Box::new(T::describe(types)))
+    }
+}
+
+impl<T: Layout + Ord> Layout for BTreeSet<T> {
+    fn put(&self, w: &mut Vec<f64>) {
+        self.len().put(w);
+        for value in self {
+            value.put(w);
+        }
+    }
+    fn get(r: &mut Reader) -> Result<Self> {
+        let mut set = Self::new();
+        for _ in 0..r.count()? {
+            let value = T::get(r)?;
+            if set.last().is_some_and(|last| *last >= value) {
+                return r.fail("a set out of order");
+            }
+            set.insert(value);
+        }
+        Ok(set)
+    }
+    fn describe(types: &mut Types) -> Type {
+        Type::List(Box::new(T::describe(types)))
+    }
+}
+
+impl<K: Layout + Ord, V: Layout> Layout for BTreeMap<K, V> {
+    fn put(&self, w: &mut Vec<f64>) {
+        self.len().put(w);
+        for (id, value) in self {
+            id.put(w);
+            value.put(w);
+        }
+    }
+    fn get(r: &mut Reader) -> Result<Self> {
+        let mut table = Self::new();
+        for _ in 0..r.count()? {
+            let id = K::get(r)?;
+            if table.last_key_value().is_some_and(|(last, _)| *last >= id) {
+                return r.fail("a row ID repeated or out of order");
+            }
+            table.insert(id, V::get(r)?);
+        }
+        Ok(table)
+    }
+    fn describe(types: &mut Types) -> Type {
+        Type::Table(Box::new((K::describe(types), V::describe(types))))
+    }
+}
+
+/// `actor_word`: the kind above 32 bits of seat.
+impl Layout for ActorId {
+    fn put(&self, w: &mut Vec<f64>) {
+        actor_word(*self).put(w);
+    }
+    fn get(r: &mut Reader) -> Result<Self> {
+        r.actor()
+    }
+    fn describe(_: &mut Types) -> Type {
+        Type::Integer
     }
 }
 
@@ -417,18 +387,22 @@ pub enum Type {
     List(Box<Type>),
     Array(Box<Type>, usize),
     Option(Box<Type>),
+    /// IDs and values, ascending by ID.
+    Table(Box<(Type, Type)>),
     /// A struct or enum in [`Types`].
     Named(&'static str),
 }
 
 type Fields = Vec<(&'static str, Type)>;
+/// Each variant's name, number and fields.
+type Variants = Vec<(&'static str, u32, Fields)>;
 
 enum Shape {
     Record(Fields),
-    /// Each variant's name and fields. With `ids`, TypeScript names a variant by its number.
+    /// With `ids`, TypeScript names a variant by its number, from the constant of that name.
     Choice {
-        ids: bool,
-        variants: Vec<(&'static str, Fields)>,
+        ids: Option<&'static str>,
+        variants: Variants,
     },
 }
 
@@ -451,8 +425,8 @@ impl Types {
     pub fn choice<T>(
         &mut self,
         name: &'static str,
-        ids: bool,
-        variants: impl FnOnce(&mut Self) -> Vec<(&'static str, Fields)>,
+        ids: Option<&'static str>,
+        variants: impl FnOnce(&mut Self) -> Variants,
     ) -> Type {
         self.define::<T>(name, |types| Shape::Choice {
             ids,
@@ -500,9 +474,10 @@ impl Boundary {
             let shape = match shape.as_ref().expect("a described type has its shape") {
                 Shape::Record(fields) => format!("{{\"record\":{}}}", json_fields(fields)),
                 Shape::Choice { ids, variants } => {
-                    let variants = variants
-                        .iter()
-                        .map(|(name, fields)| format!("[\"{name}\",{}]", json_fields(fields)));
+                    let variants = variants.iter().map(|(name, tag, fields)| {
+                        format!("[\"{name}\",{tag},{}]", json_fields(fields))
+                    });
+                    let ids = ids.map_or("null".into(), |ids| format!("\"{ids}\""));
                     format!("{{\"ids\":{ids},\"choice\":[{}]}}", join(variants))
                 }
             };
@@ -547,6 +522,13 @@ fn json_type(ty: &Type) -> String {
             format!("{{\"array\":{},\"length\":{length}}}", json_type(item))
         }
         Type::Option(item) => format!("{{\"option\":{}}}", json_type(item)),
+        Type::Table(row) => {
+            format!(
+                "{{\"id\":{},\"value\":{}}}",
+                json_type(&row.0),
+                json_type(&row.1)
+            )
+        }
         Type::Named(name) => format!("{{\"named\":\"{name}\"}}"),
     }
 }

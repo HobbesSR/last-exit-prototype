@@ -83,7 +83,7 @@ export function dueCommand(ids: MatchIds, p: Player, tick: Tick, wire: WireIds =
   const input = takeQueued(p, tick);
   if (!input) return null;
   const mapped = inputOf(ids, input, wire, selectableTransit);
-  return { type: 'command', command: { actor, source: 'player', tick, seq: input.seq!, input: mapped } };
+  return { kind: 'command', command: { actor, source: 'player', tick, seq: input.seq!, input: mapped } };
 }
 
 /** The margin a tick reports: that of the inputs that arrived before it (`consumeInput`'s first step). */
@@ -119,9 +119,9 @@ export function measured(ids: MatchIds, p: Player, roundTripMs: number | null | 
   const lag = viewLagFrom(roundTripMs), lead = roundTripMs != null ? inputLeadFrom(roundTripMs) : 0;
   const rows: Inbound[] = [];
   // Compared with the last lag reported, queued or not, so a correction before the next tick is never lost.
-  if (lag !== (reportedLag.get(p) ?? p.viewLagTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: ObservationId.viewLag, actor, ticks: lag } });
+  if (lag !== (reportedLag.get(p) ?? p.viewLagTicks ?? 0)) rows.push({ kind: 'observation', observation: { kind: ObservationId.viewLag, actor, ticks: lag } });
   reportedLag.set(p, lag);
-  if (lead !== (p.inputLeadTicks ?? 0)) rows.push({ type: 'observation', observation: { kind: ObservationId.inputLead, actor, ticks: lead } });
+  if (lead !== (p.inputLeadTicks ?? 0)) rows.push({ kind: 'observation', observation: { kind: ObservationId.inputLead, actor, ticks: lead } });
   if (lead > 0) p.inputLeadTicks = lead; else delete p.inputLeadTicks;
   return rows;
 }
@@ -135,13 +135,13 @@ export function measured(ids: MatchIds, p: Player, roundTripMs: number | null | 
 export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', kit?: Kit, relabeled = false): Inbound | null {
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined) return null;
-  const joinedKit = kind === 'join' && kit !== undefined ? kitId(kit) : undefined;
+  const joinedKit = kind === 'join' && kit !== undefined ? kitId(kit) : null;
   resetInput(p);
   reportedLag.set(p, 0);
   // As `resume` and `leave` set it: the core's record agrees at the tick's intake, and no bot command is sent meanwhile.
   p.bot = kind === 'leave';
-  return { type: 'observation', observation: kind === 'join'
-    ? { kind: ObservationId.join, actor, ...(joinedKit === undefined ? {} : { kit: joinedKit }), ...(relabeled ? { botLabel: botLabel(ids.playerOfActor.values(), p.id) } : {}) }
+  return { kind: 'observation', observation: kind === 'join'
+    ? { kind: ObservationId.join, actor, kit: joinedKit, botLabel: relabeled ? botLabel(ids.playerOfActor.values(), p.id) : null }
     : { kind: ObservationId.leave, actor } };
 }
 
@@ -152,7 +152,7 @@ export function seatChanged(ids: MatchIds, p: Player, kind: 'join' | 'leave', ki
 export function teleported(ids: MatchIds, p: Player, to: Point, active: boolean): Inbound | null {
   const actor = ids.actorOfPlayer.get(p.id);
   if (actor === undefined || !active || !finite(to[0]) || !finite(to[1])) return null;
-  return { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
+  return { kind: 'observation', observation: { kind: ObservationId.teleport, body: { kind: EntityId.actor, id: actor }, to: [Math.round(to[0]), Math.round(to[1])] } };
 }
 
 /**
@@ -172,9 +172,9 @@ export class TickBoundary {
   readonly #active = new Set<number>();
   constructor(s: Game, match: TickMatch, wire: WireIds = wireIds()) {
     this.s = s; this.match = match; this.wire = wire;
-    for (const e of match.snapshot().state.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word);
+    for (const e of match.snapshot().state.actors) if (e.value.presence === PresenceId.active) this.#active.add(e.id);
     match.follow(t => {
-      for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word); else this.#active.delete(e.word);
+      for (const e of t.changes.actors) if (e.value.presence === PresenceId.active) this.#active.add(e.id); else this.#active.delete(e.id);
     });
   }
   /** Whether `p` is active as of the last completed tick. */

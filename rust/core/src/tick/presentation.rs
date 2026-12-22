@@ -12,6 +12,7 @@
 //!   spatial index of the map-sized records, kept from each completed tick's output, and the
 //!   order each contestant's discovered cells were learned in.
 
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 
 use super::admission::{Learned, Radii, Spatial};
@@ -23,8 +24,9 @@ use crate::math::{cos, sin};
 /// How long an effect is drawn, in ticks: its `life` on the tick it is made.
 pub const EFFECT_LIFE: Tick = 12;
 
-/// The effects' kinds, in the order their codes follow (`EFFECT_KINDS` in `tick-codec.ts`).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// The effects' kinds.
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+#[layout(ids = "EffectId", kebab)]
 pub enum EffectKind {
     Slash,
     Shock,
@@ -57,7 +59,7 @@ const DASH: f64 = 42.0;
 
 /// One effect a tick made: the event it presents (its index in T's events), its kind, where it
 /// is drawn and how far it reaches, and the first tick it is no longer drawn.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Effect {
     pub event: u32,
     pub kind: EffectKind,
@@ -230,31 +232,5 @@ impl Presentation {
             }
             _ => return None,
         })
-    }
-}
-
-impl EffectKind {
-    pub fn code(self) -> u32 {
-        self as u32
-    }
-
-    pub fn from_code(code: u32) -> Option<Self> {
-        [
-            Self::Slash,
-            Self::Shock,
-            Self::Scan,
-            Self::Upgrade,
-            Self::Loot,
-            Self::Rail,
-            Self::Charge,
-            Self::Grapple,
-            Self::StunPulse,
-            Self::Dash,
-            Self::Explosion,
-            Self::Flash,
-            Self::Concussion,
-        ]
-        .get(code as usize)
-        .copied()
     }
 }

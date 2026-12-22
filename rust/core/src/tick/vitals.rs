@@ -22,7 +22,7 @@ use super::state::{ActorId, Entity, Tick};
 use crate::layout::Layout;
 
 /// One pool: what it holds now and what it can hold.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Pool {
     pub current: f64,
     pub max: f64,
@@ -128,7 +128,7 @@ pub struct Drained {
 
 /// A pending pool of bleed. It drains a step into health every `interval` ticks, from `next_at` ([`Bleeding`]).
 /// `credit` is who last dealt the holder direct damage, whom a bleed-out credits.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Bleed {
     pub pending: f64,
     pub next_at: Tick,
@@ -167,7 +167,7 @@ pub struct Damage {
 }
 
 /// An actor's layered pools.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Vitals {
     pub health: Pool,
     pub shield: Pool,

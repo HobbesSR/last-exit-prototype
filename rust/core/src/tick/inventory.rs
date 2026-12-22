@@ -19,12 +19,13 @@ pub struct ReloadTuning {
     pub reserve_capacity: [u32; 3],
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum Utility {
     Medkit,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(kebab)]
 pub enum ToolKind {
     GrapplingHook,
     ShieldProjector,
@@ -62,13 +63,16 @@ impl ToolKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+#[layout(ids = "EquipmentId")]
 pub enum EquipmentKind {
     Firearm {
+        #[layout(name = "weapon")]
         kind: WeaponKind,
         rounds: u32,
     },
     Stack {
+        #[layout(name = "utility")]
         kind: Utility,
         count: u32,
     },
@@ -78,19 +82,20 @@ pub enum EquipmentKind {
         capacity: u32,
     },
     Tool {
+        #[layout(name = "tool")]
         kind: ToolKind,
         count: u32,
     },
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Equipment {
     pub kind: EquipmentKind,
     /// Quality 1 is also the effective quality when content omits the field.
     pub quality: u8,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct CarriedItem {
     pub id: ItemId,
     pub lineage: ItemId,
@@ -139,7 +144,7 @@ impl Inventory {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub enum Loot {
     AccessKey,
     Equipment(Equipment),
@@ -151,14 +156,14 @@ pub enum Loot {
     Bandage,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Reload {
     pub slot: u8,
     pub item: ItemId,
     pub ready_at: Tick,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Layout, PartialEq)]
 pub struct Inventory {
     pub slots: [Option<CarriedItem>; SLOT_COUNT],
     pub selected: u8,

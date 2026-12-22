@@ -6,6 +6,9 @@
 const SAFE_INTEGER = 2 ** 53;
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', { fatal: true });
 
+/** One entry of a table: a Rust `BTreeMap`'s, whose rows ascend by ID. */
+export interface Row<Id, Value> { id: Id; value: Value }
+
 function refuse(what: string): never { throw new RangeError(`tick-codec: ${what}`); }
 
 /** Writes words front to back, refusing a value the core could not read back exactly. */
@@ -41,6 +44,12 @@ export class WordWriter {
     const index = names.indexOf(value);
     if (index < 0) refuse(`unknown name ${String(value)}`);
     this.words.push(index);
+  }
+  /** `write`'s words behind their count, so a reader can refuse them and still find what follows. */
+  framed(write: () => void): void {
+    const at = this.words.push(0) - 1;
+    write();
+    this.words[at] = this.words.length - at - 1;
   }
   /** A fixed array's length. */
   expect(length: number, expected: number): void { if (length !== expected) refuse(`${length} values where ${expected} belong`); }
@@ -100,5 +109,10 @@ export class WordReader {
     for (let i = 0; i < length; i++) values.push(read(this));
     return values;
   }
+  table<Id, Value>(id: (r: this) => Id, value: (r: this) => Value): Row<Id, Value>[] {
+    return this.list(r => ({ id: id(r), value: value(r) }));
+  }
   unknownTag(): never { return this.#back('unknown tag'); }
+  /** The last value read, when it fills the words. */
+  whole<T>(value: T): T { return this.empty ? value : this.fail('trailing words'); }
 }

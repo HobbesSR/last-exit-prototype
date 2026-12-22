@@ -72,7 +72,7 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
     switch (o.kind) {
       case ObservationId.viewLag: return { type: 'observation', kind: 'viewLag', id: player(o.actor), ticks: o.ticks };
       case ObservationId.inputLead: return { type: 'observation', kind: 'inputLead', id: player(o.actor), ticks: o.ticks };
-      case ObservationId.join: return { type: 'observation', kind: 'join', id: player(o.actor), ...(o.kit === undefined ? {} : { kit: kitName(o.kit) }) };
+      case ObservationId.join: return { type: 'observation', kind: 'join', id: player(o.actor), ...(o.kit === null ? {} : { kit: kitName(o.kit) }) };
       case ObservationId.leave: return { type: 'observation', kind: 'leave', id: player(o.actor) };
       case ObservationId.teleport: return { type: 'observation', kind: 'teleport', body: body(o.body), x: o.to[0], y: o.to[1] };
       // The waiting yard's seat rows: a match never sends them, and the yard is never recorded.
@@ -86,9 +86,9 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
       case CarriedId.gateObserved: return { type: 'carried', kind: 'gateObserved', id: player(c.actor), gate: ids.gateIds[c.gate]!, open: c.open, locked: c.locked };
     }
   };
-  return inbound.filter(row => row.type !== 'command' || row.command.source !== 'bot').map(row => row.type === 'command'
+  return inbound.filter(row => row.kind !== 'command' || row.command.source !== 'bot').map(row => row.kind === 'command'
     ? { type: 'command', id: player(row.command.actor), source: row.command.source, tick: row.command.tick, seq: row.command.seq, input: input(row.command.input) }
-    : row.type === 'observation' ? observation(row.observation) : carried(row.carried));
+    : row.kind === 'observation' ? observation(row.observation) : carried(row.carried));
 }
 
 /**
@@ -145,18 +145,18 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
   };
   return rows.map((row): Inbound => {
     if (row.type === 'command') {
-      return { type: 'command', command: { actor: actor(row.id), source: row.source, tick: row.tick, seq: row.seq, input: input(row.input) } };
+      return { kind: 'command', command: { actor: actor(row.id), source: row.source, tick: row.tick, seq: row.seq, input: input(row.input) } };
     }
     if (row.type !== 'observation') throw new RangeError(`tick-record: ${row.type} rows are regenerated, not replayed`);
     switch (row.kind) {
-      case 'viewLag': case 'inputLead': return { type: 'observation', observation: { kind: ObservationId[row.kind], actor: actor(row.id), ticks: row.ticks } };
+      case 'viewLag': case 'inputLead': return { kind: 'observation', observation: { kind: ObservationId[row.kind], actor: actor(row.id), ticks: row.ticks } };
       case 'join': {
         const label = labels.get(row.id);
-        return { type: 'observation', observation: { kind: ObservationId.join, actor: actor(row.id),
-          ...(row.kit === undefined ? {} : { kit: kitId(row.kit) }), ...(label === undefined ? {} : { botLabel: label }) } };
+        return { kind: 'observation', observation: { kind: ObservationId.join, actor: actor(row.id),
+          kit: row.kit === undefined ? null : kitId(row.kit), botLabel: label ?? null } };
       }
-      case 'leave': return { type: 'observation', observation: { kind: ObservationId.leave, actor: actor(row.id) } };
-      case 'teleport': return { type: 'observation', observation: { kind: ObservationId.teleport, body: body(row.body), to: [row.x, row.y] } };
+      case 'leave': return { kind: 'observation', observation: { kind: ObservationId.leave, actor: actor(row.id) } };
+      case 'teleport': return { kind: 'observation', observation: { kind: ObservationId.teleport, body: body(row.body), to: [row.x, row.y] } };
     }
   });
 }

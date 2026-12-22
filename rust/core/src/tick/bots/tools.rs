@@ -658,7 +658,7 @@ mod tests {
         let mut game = scenario.start(1, 20);
         game.bots = Planner::new(
             Settings {
-                roster: vec![(contestant(0), false, true, 0)],
+                roster: vec![RosterBot::new(contestant(0), false, true, 0)],
                 ..Settings::default()
             },
             0.0,
@@ -748,7 +748,10 @@ mod tests {
         let mut game = scenario.start(1, 20);
         game.bots = Planner::new(
             Settings {
-                roster: vec![(contestant(0), false, true, 0), (hunter(0), false, true, 1)],
+                roster: vec![
+                    RosterBot::new(contestant(0), false, true, 0),
+                    RosterBot::new(hunter(0), false, true, 1),
+                ],
                 ..Settings::default()
             },
             0.0,

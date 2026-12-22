@@ -66,7 +66,7 @@ test('a bot that queues behind another with no enemy keeps the heading it walked
   for (let i = 0; i < 120 && !queued; i++) {
     const heading = now(s, bot).heading;
     const tick = stepGame(s);
-    const { input } = tick.inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
+    const { input } = tick.inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
     if (input.movement.every(component => component === 0)) queued = { input, heading };
   }
   assert.ok(queued, 'the bot queued behind the blocker');

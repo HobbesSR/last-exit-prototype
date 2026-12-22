@@ -78,7 +78,7 @@ test('a contestant chooses where to go from what it knows, not from geometry it 
     const { match } = startGame(s), actor = match.ids.actorOfPlayer.get(bot.id), steps = [];
     assert.ok(setInput(s, shooter.id, { seq: 1, attack: true, aim: 0 }));
     for (let i = 0; i < 60; i++) {
-      const { input } = stepGame(s).inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
+      const { input } = stepGame(s).inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor).command;
       steps.push({ movement: input.movement, goal: match.botRoute(bot.id).at(-1) });
     }
     return steps;
