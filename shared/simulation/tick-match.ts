@@ -526,6 +526,8 @@ export class TickMatch {
     if (this.#pointer === 0) throw new Error('tick-match: the match is disposed');
     return this.#pointer;
   }
+  /** The core and the live match in it, for the room crate's store that reads it (`room-match.ts`). */
+  get handle(): { core: CoreExports; pointer: number } { return { core: this.#core, pointer: this.#live() }; }
   /** The value in the last call's output at `pointer`, which `read` must read to its end. */
   #read<T>(pointer: number, read: (r: WordReader) => T): T {
     const core = this.#core, length = core.match_output_len(this.#pointer);

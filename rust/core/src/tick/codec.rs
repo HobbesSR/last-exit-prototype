@@ -371,6 +371,8 @@ pub struct LiveMatch {
     game: Match,
     rules: Combat,
     presented: super::presentation::Presentation,
+    /// The last completed tick, for a room to read.
+    last: Option<LiveStep>,
     input: Vec<f64>,
     flags: Vec<u8>,
     output: Vec<f64>,
@@ -406,6 +408,7 @@ impl LiveMatch {
             game,
             rules,
             presented,
+            last: None,
             input: Vec::new(),
             flags: Vec::new(),
             output: Vec::new(),
@@ -547,7 +550,7 @@ impl LiveMatch {
             effects: made.to_vec(),
         };
         self.send(&step);
-        let tick = step.completed;
+        let tick = &step.completed;
         if self.game.sampler.is_some() {
             let named: BTreeSet<ActorId> = tick
                 .discovery
@@ -560,7 +563,32 @@ impl LiveMatch {
                 self.presented.learn(actor, self.game.memory(actor));
             }
         }
+        self.last = Some(step);
         true
+    }
+
+    /// The match itself, as of its last completed tick.
+    pub fn game(&self) -> &Match {
+        &self.game
+    }
+
+    /// Every dynamic body's committed pose.
+    pub fn poses(&mut self) -> BTreeMap<BodyId, Pose> {
+        self.game.bodies.dynamic_poses()
+    }
+
+    /// What the last completed tick presents beside its records.
+    pub fn presented(&self) -> &super::presentation::Presentation {
+        &self.presented
+    }
+
+    /// The last completed tick; none before the first.
+    pub fn last(&self) -> Option<&LiveStep> {
+        self.last.as_ref()
+    }
+
+    pub fn rules(&self) -> &Combat {
+        &self.rules
     }
 
     /// An effect arranged before the start (`Presentation::arrange`). False for an unknown kind,

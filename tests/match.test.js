@@ -145,7 +145,7 @@ test('room welcomes and recording start use prepared maps without changing start
       return { ...match, acceptSanitizedInput: undefined, map() { throw new Error('full map clone'); } };
     },
     replays: { start(value) { header = structuredClone(value); return {
-      append(state, commands) { frames.push(structuredClone({ state, commands })); return true; }, finish() { return {}; }
+      append(state, commands) { frames.push(structuredClone({ state: JSON.parse(state.text), commands })); return true; }, finish() { return {}; }
     }; } }
   });
   const created = service.makeRoom(1, false, undefined, arena()), room = service.rooms.get(created.id);

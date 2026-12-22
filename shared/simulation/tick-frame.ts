@@ -3,7 +3,6 @@ import { authoredProps, templatesOf } from './body-templates.ts';
 import { EntityId, FactId, ObservationId, PresenceId } from '../enum-tables.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
-import { publishBodies } from './frame-bodies.ts';
 import { shareGatePublication } from './frame-gates.ts';
 import { addItems, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
 import { bodyKey, bodyOrder } from './tick-codec.ts';
@@ -503,7 +502,6 @@ export class TickFrames {
       this.#bodies = bodies;
     }
     settledLayer(this.#bodies);
-    publishBodies(this.#bodies);
     return this.#bodies;
   }
 

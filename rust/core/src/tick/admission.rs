@@ -185,6 +185,10 @@ impl Spatial {
         space
     }
 
+    pub(super) fn item_at(&self, item: ItemId) -> Option<Point> {
+        self.items.position(item)
+    }
+
     fn pose(&mut self, body: BodyId, at: Point) {
         match body {
             BodyId::Actor(_) | BodyId::Item(_) => {}

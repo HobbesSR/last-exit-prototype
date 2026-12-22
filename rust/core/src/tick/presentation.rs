@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use super::admission::{Learned, Radii, Spatial};
 use super::apply::{Event, Fact};
 use super::output::{Changes, Discontinuity, Pose};
-use super::{ActorId, BodyId, ItemCatalogue, Memory, Point, State, Tick, ToolKind};
+use super::{ActorId, BodyId, ItemCatalogue, ItemId, Memory, Point, State, Tick, ToolKind};
 use crate::math::{cos, sin};
 
 /// How long an effect is drawn, in ticks: its `life` on the tick it is made.
@@ -137,6 +137,11 @@ impl Presentation {
     /// Where an actor stands, or last stood.
     pub fn at(&self, actor: ActorId) -> Option<Point> {
         self.at.get(&actor).copied()
+    }
+
+    /// Where a ground item is: its body, or where it was last placed or stored without one.
+    pub fn item_at(&self, item: ItemId) -> Option<Point> {
+        self.space.item_at(item)
     }
 
     /// The effects drawn at the last completed tick, oldest first.

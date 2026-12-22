@@ -3,25 +3,14 @@
 //! Its module is the one Node loads: linking the core exports every core function too, so a host that has this module needs
 //! no other. The core never depends on this crate, and a browser never loads it, except the Physics Lab's page.
 //!
-//! [`schema`] is the wire schema, which `tools/build-core.mjs` also writes out for TypeScript.
+//! - [`frames`] keeps a match's frames, built from the core's state after each tick, and writes the state a recording stores.
+//! - [`schema`] is the wire schema, which `tools/build-core.mjs` also writes out for TypeScript.
 
-// Linked for its exports even where nothing here names it.
-extern crate last_exit_core;
+pub use last_exit_core::layout;
 
+pub mod exports;
+pub mod frames;
+pub mod json;
+pub mod records;
 pub mod schema;
 pub mod wire;
-
-use std::sync::LazyLock;
-
-/// The schema's description, as JSON (`wire.rs`).
-static DESCRIPTION: LazyLock<String> = LazyLock::new(|| schema::schema().json());
-
-#[unsafe(no_mangle)]
-pub extern "C" fn wire_schema() -> *const u8 {
-    DESCRIPTION.as_ptr()
-}
-
-#[unsafe(no_mangle)]
-pub extern "C" fn wire_schema_length() -> usize {
-    DESCRIPTION.len()
-}

@@ -1,5 +1,5 @@
 import type { Game, GroundItem, ItemId, ItemKey, Vec2 } from '../types.ts';
-import { publishedListText, wholeListText } from './published-list-text.ts';
+import { publishedListText } from './published-list-text.ts';
 
 // The ground list follows the shared-frame model (#655, 22.1 "Frames"): a published frame holds `s.items`
 // and its records by reference, so both are frozen when published. A step that changes the ground replaces
@@ -274,11 +274,7 @@ function isFrameItemList(list: readonly GroundItem<ItemKey>[]): boolean {
  * Any other list is serialized whole.
  */
 export function itemsJson(list: readonly GroundItem<ItemKey>[]): string {
-  return isFrameItemList(list) ? publishedListText(list).json : JSON.stringify(list);
-}
-
-export function itemsText(list: readonly GroundItem<ItemKey>[]) {
-  return isFrameItemList(list) ? publishedListText(list) : wholeListText(list);
+  return isFrameItemList(list) ? publishedListText(list) : JSON.stringify(list);
 }
 
 /** Carry immutable-list serialization caching to body-pose-free frame publications. */

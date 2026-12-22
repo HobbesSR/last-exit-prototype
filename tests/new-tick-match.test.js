@@ -61,8 +61,7 @@ test('the new path records the inbound queue each tick spent, beside the room\'s
     // The frame records with its commands and projects; it has no old world state or RNG.
     assert.equal(frame.physics, undefined);
     assert.equal(frame.rng, undefined);
-    const kept = (key, list) => { const json = JSON.stringify(list); return { json, bytes: Buffer.byteLength(json) }; };
-    assert.deepEqual(JSON.parse(frameLine(frame, spent, kept).line).commands, spent);
+    assert.deepEqual(JSON.parse(frameLine(match.recorded(), spent).line), { state: JSON.parse(JSON.stringify(frame)), commands: JSON.parse(JSON.stringify(spent)) });
     assert.equal(match.project(frame, 'p1').self.playerIdx, frame.players.findIndex(p => p.id === 'p1'));
 
     // A seat handed to a bot and taken back is an observation each, which mark where its commands are derived instead.

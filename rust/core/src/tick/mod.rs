@@ -75,6 +75,9 @@ pub use movement::{Movement, MovementIntent};
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
+pub use projector::{
+    CAPACITY_RATIO as PROJECTOR_CAPACITY_RATIO, Phase as ProjectorPhase, Projector,
+};
 pub use reaches::{Basis, Reach, Reaches, Respawn, reach_limit};
 pub use rewind::{RewindFrame, RewindHistory, Rewound};
 pub use sizes::{ActorSizes, RoleSizes};

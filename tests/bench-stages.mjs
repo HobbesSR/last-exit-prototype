@@ -109,7 +109,7 @@ async function buildRoom(i) {
     };
     room.writer = createReplayWriter({ header,
       output: discard(), publish: async () => {}, onError: error => { throw error; } });
-    room.writer.append(openingFrame, [{ type: 'start' }]);
+    room.writer.append(match.recorded(), [{ type: 'start' }]);
   }
   remember(room, openingFrame);
   room.populations = { 0: population(match) };
@@ -142,7 +142,7 @@ for (let tick = 0; tick < ticks; tick++) {
     profiler.stop('sim.advance');
     if (room.writer) {
       profiler.start('loop.record');
-      room.writer.append(state, room.match.spent(), botCommandDigest(room.match.botCommands()));
+      room.writer.append(room.match.recorded(), room.match.spent(), botCommandDigest(room.match.botCommands()));
       profiler.stop('loop.record');
     }
     profiler.start('loop.remember'); remember(room, state); profiler.stop('loop.remember');

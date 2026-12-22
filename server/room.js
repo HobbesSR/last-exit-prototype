@@ -304,7 +304,7 @@ export function createRoom({
     state.waitingDebt = 0;
     const frame = state.match.frame();
     state.recording.open(state.match);
-    record(frame);
+    record();
     remember(state, frame);
     // Leave the waiting area and give watchers their initial map and frame.
     for (const client of state.clients) sendEnvelope(client, readyMessage({ ...described(), ...view(client) }));
@@ -313,9 +313,10 @@ export function createRoom({
     onMatchStart();
   }
 
-  function record(frame, spent, botWords) {
+  /** Records the match's current frame. */
+  function record(spent, botWords) {
     const commands = state.inputs.splice(0);
-    state.recording.append(frame, commands, spent, botWords);
+    state.recording.append(state.match.recorded(), commands, spent, botWords);
   }
 
   function finish() {
@@ -558,7 +559,7 @@ export function createRoom({
 
   function advanceFrame() {
     const frame = state.match.advance();
-    profiler.start('loop.record'); record(frame, state.match.spent(), state.match.botCommands?.()); profiler.stop('loop.record');
+    profiler.start('loop.record'); record(state.match.spent(), state.match.botCommands?.()); profiler.stop('loop.record');
     remember(state, frame);
     return frame;
   }
@@ -639,7 +640,7 @@ export function createRoom({
       if (wallNow() - state.emptySince >= EMPTY_ROOM_GRACE_MS) {
         state.match.end({ strand: true });
         state.inputs.push({ type: 'abandoned', reason: 'No viewers after reconnect grace' });
-        record(state.match.frame());
+        record();
         void finish();
         return { retired: false, live: false, stepped: 0 };
       }
@@ -697,7 +698,7 @@ export function createRoom({
     state.recording.discard(state.started);
     if (state.started && !state.finished) {
       state.match.end();
-      record(state.match.frame());
+      record();
       void finish();
     }
     const waitingReady = state.waiting?.ready;

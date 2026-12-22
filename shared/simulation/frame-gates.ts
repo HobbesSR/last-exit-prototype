@@ -1,5 +1,5 @@
 import type { Game, Gate, GateState } from '../types.ts';
-import { publishedListText, wholeListText } from './published-list-text.ts';
+import { publishedListText } from './published-list-text.ts';
 
 // Setup snapshots follow the shared-frame model (#655 stage 2, 22.1 "Frames"). `setDoor` edits the game's
 // records in place, so a frame cannot hold those records. Live ticks publish gate state through `tick-frame.ts`.
@@ -49,11 +49,7 @@ export const publishedGates = (list: readonly Gate[]): boolean => published.has(
 
 /** `JSON.stringify(list)`, kept per published list and per copy, since neither changes once made. Any other list is serialized whole. */
 export function gatesJson(list: readonly (Gate | GateState)[]): string {
-  return published.has(list) ? publishedListText(list).json : JSON.stringify(list);
-}
-
-export function gatesText(list: readonly (Gate | GateState)[]) {
-  return published.has(list) ? publishedListText(list) : wholeListText(list);
+  return published.has(list) ? publishedListText(list) : JSON.stringify(list);
 }
 
 /** Dynamic-only frame lists share the immutable publication's serialization caching. */

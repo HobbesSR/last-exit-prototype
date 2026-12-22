@@ -2,6 +2,7 @@ import { TickProjection } from './tick-projection.ts';
 import { start, stop } from '../profiler.ts';
 import type { Game, GameEvent, PlayerId } from '../types.ts';
 import { TickBoundary } from './tick-boundary.ts';
+import { RoomMatch } from './room-match.ts';
 import { TickFrames } from './tick-frame.ts';
 import type { FrameRecords } from './tick-frame.ts';
 import { createTickMatch } from './tick-match.ts';
@@ -21,12 +22,12 @@ export function createTickSession(game: Game, wire?: WireIds, navigation?: numbe
   try {
     const frames = new TickFrames(game, match);
     framesByGame.set(game, frames);
-    const ids = match.ids;
+    const ids = match.ids, room = new RoomMatch(game, match);
     // The core decides what each player viewer may receive; the room assembles from the frames (27.2, #1357).
     const projection = new TickProjection(game, match, frames);
     const view: ViewSource = { containers: game.map.containers, knowledge: projection, slotOf: id => { const word = ids.actorOfPlayer.get(id); return word === undefined ? undefined : ids.slotOfActor.get(word); } };
     registerViewSource(game, view);
-    return { match, boundary: new TickBoundary(game, match, wire), frames, view, projection };
+    return { match, boundary: new TickBoundary(game, match, wire), frames, room, view, projection };
   } catch (error) { match.dispose(); throw error; }
 }
 

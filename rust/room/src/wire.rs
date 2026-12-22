@@ -23,6 +23,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::marker::PhantomData;
+use std::rc::Rc;
 
 pub use last_exit_layout_derive::Wire;
 
@@ -287,6 +288,12 @@ impl<T: Wire> Wire for Option<T> {
     }
     fn field(schema: &mut Schema) -> (Type, bool) {
         (T::describe(schema), true)
+    }
+}
+
+impl<T: Wire> Wire for Rc<T> {
+    fn describe(schema: &mut Schema) -> Type {
+        T::describe(schema)
     }
 }
 

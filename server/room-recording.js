@@ -71,12 +71,12 @@ export function createRoomRecording({
     reportError(recordingError);
   }
 
-  function append(frame, commands, spent, botWords) {
+  function append(state, commands, spent, botWords) {
     if (recordingError) return;
     try {
       if (writer.failed) return failRecording(writer.failed);
       const digest = botWords === undefined ? undefined : botCommandDigest(botWords);
-      const accepted = writer.append(frame, spent?.length ? commands.concat(spent) : commands, digest);
+      const accepted = writer.append(state, spent?.length ? commands.concat(spent) : commands, digest);
       if (writer.failed) failRecording(writer.failed);
       else if (accepted === false || writer.droppedFrames > 0) replayStatus('partial');
     } catch (error) { failRecording(error); }

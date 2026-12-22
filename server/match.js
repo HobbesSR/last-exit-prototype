@@ -138,7 +138,7 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
 function matchOf(game, payloads, wire, navigation, setupItems) {
   // Outward IDs for live payload items; recordings keep internal IDs (26).
   const outward = items => { const mapped = wireItemRecords(items, wire); if (mapped !== items) shareItemPublication(items, mapped); return mapped; };
-  let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame;
+  let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame, disposedState;
   // After the start the game holds the roster and the receive boundary's state, never the match's status (27.2 "Test API").
   const statuses = () => (disposedFrame?.players ?? live?.frames.players() ?? game.players).map(p => p.status);
   const seats = seatsOf(game, statuses);
@@ -283,16 +283,19 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     spent: () => structuredClone(spent),
     botCommands: () => botWords.slice(),
     frame: () => capture(),
+    /** The current frame's state as a recording stores it (docs/26). The match has started. */
+    recorded: () => disposedState ?? live.room.recorded(),
     snapshot: () => capture(true),
     dispose() {
       if (disposedFrame) return;
       try {
         disposedFrame = capture(true);
+        disposedState = live?.room.recorded();
         // Knowledge is the core's (#1357): every seat's last is taken before the match goes, for views projected after.
         live?.projection.decide(game.players.map(p => p.id));
       }
       finally {
-        try { live?.match.dispose(); }
+        try { live?.room.dispose(); live?.match.dispose(); }
         finally {
           try { disposePhysics(game); }
           finally { navigation.release(); payloads = undefined; }
@@ -321,6 +324,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     },
     end({ strand = false } = {}) {
       live?.frames.end({ strand });
+      if (!disposedFrame) live?.room.end({ strand });
       game.phase = 'finished';
       if (strand && !live) for (const p of game.players) if (p.role === 'contestant' && p.status === 'active') p.status = 'stranded';
     },

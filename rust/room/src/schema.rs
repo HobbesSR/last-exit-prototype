@@ -16,9 +16,13 @@
 //! order is its numbering on the wire. Changing anything here changes the bytes, so it takes a new `WIRE_VERSION`
 //! (`shared/protocol.ts`).
 
-// The declarations are read, not built, until stage 3 encodes them here.
+// Some declarations are read, not built, until stage 4 encodes them here.
 #![allow(dead_code)]
 
+use std::rc::Rc;
+
+use crate::json::Json;
+use crate::layout::Layout;
 use crate::wire::{Delta, Fast, Layer, PerKind, Schema, Wire};
 
 /// 24.1's quanta: world units, radians, and world units per tick (a projectile's `dx` and `dy`).
@@ -37,40 +41,40 @@ pub fn schema() -> Schema {
 }
 
 #[derive(Wire)]
-struct StateMessage {
-    state: State,
+pub struct StateMessage {
+    pub state: State,
 }
 
 #[derive(Wire)]
 #[wire(tag = "phase")]
-enum State {
+pub enum State {
     Live(MatchState),
     Finished(MatchState),
     Waiting(WaitingState),
 }
 
 #[derive(Wire)]
-struct FastMessage {
-    roster_revision: u32,
+pub struct FastMessage {
+    pub roster_revision: u32,
     /// The version of the slow layers the frame was projected with, so a reader can tell when it reads across the two.
-    slow_version: u32,
-    state: Delta<FastState>,
+    pub slow_version: u32,
+    pub state: Delta<FastState>,
 }
 
 #[derive(Wire)]
 #[wire(tag = "phase")]
-enum FastState {
+pub enum FastState {
     Live(Fast<MatchState>),
     Finished(Fast<MatchState>),
 }
 
 #[derive(Wire)]
-struct SlowMessage {
-    slow_version: u32,
-    items: Layer<Item>,
-    gates: Layer<Gate>,
+pub struct SlowMessage {
+    pub slow_version: u32,
+    pub items: Layer<Item>,
+    pub gates: Layer<Gate>,
     /// The viewer's own discovery, which its `self` carries in a `state`.
-    discovered: Option<Layer<u32>>,
+    pub discovered: Option<Layer<u32>>,
 }
 
 /// A match frame. The physics profile and prediction motor are match constants, sent with the map (24.3 proposal 3).
@@ -78,136 +82,136 @@ struct SlowMessage {
 /// The fast form rounds only what client prediction does not collide with (24.2 decision 3): the viewer's own record and
 /// every body stay exact.
 #[derive(Wire)]
-struct MatchState {
-    tick: u32,
-    hazard_x: f64,
-    slots: u32,
-    exit_slots: Vec<u32>,
-    contestants_active: u32,
+pub struct MatchState {
+    pub tick: u32,
+    pub hazard_x: f64,
+    pub slots: u32,
+    pub exit_slots: Vec<u32>,
+    pub contestants_active: u32,
     #[wire(key = "id")]
-    bodies: Option<Layer<Body>>,
+    pub bodies: Option<Layer<Body>>,
     #[wire(key = "id")]
-    tethers: Option<Layer<Tether>>,
+    pub tethers: Option<Layer<Tether>>,
     #[wire(key = "id")]
-    hook_flights: Option<Vec<HookFlight>>,
-    prediction_tethered: Option<bool>,
-    hook_active: Option<bool>,
+    pub hook_flights: Option<Vec<HookFlight>>,
+    pub prediction_tethered: Option<bool>,
+    pub hook_active: Option<bool>,
     #[wire(name = "self")]
-    own: Option<Own>,
+    pub own: Option<Own>,
     #[wire(key = "playerIdx")]
-    players: Vec<Observed>,
+    pub players: Vec<Observed>,
     #[wire(slow)]
-    items: Layer<Item>,
+    pub items: Layer<Item>,
     #[wire(slow)]
-    gates: Layer<Gate>,
+    pub gates: Layer<Gate>,
     #[wire(key = "id")]
-    traps: Vec<Trap>,
+    pub traps: Vec<Trap>,
     #[wire(key = "id")]
-    projectiles: Vec<Projectile>,
+    pub projectiles: Vec<Projectile>,
     #[wire(key = "id")]
-    effects: Vec<Effect>,
-    opened_trunks: Option<Vec<u32>>,
+    pub effects: Vec<Effect>,
+    pub opened_trunks: Option<Vec<u32>>,
     /// Present only while blood lies within reach (#1558 step 4).
     #[wire(key = "id")]
-    blood: Option<Vec<Blood>>,
+    pub blood: Option<Vec<Blood>>,
     #[wire(key = "id")]
-    events: Option<Vec<Event>>,
+    pub events: Option<Vec<Event>>,
     /// The roster the frame was projected against (#1131), added by the transport.
     #[wire(envelope)]
-    roster_revision: u32,
+    pub roster_revision: u32,
 }
 
 /// The waiting yard's frame (`shared/simulation/waiting.ts`), in the match frame's shape.
 #[derive(Wire)]
-struct WaitingState {
-    tick: u32,
-    bodies: Option<Layer<Body>>,
-    tethers: Option<Layer<Tether>>,
-    hook_flights: Option<Vec<HookFlight>>,
+pub struct WaitingState {
+    pub tick: u32,
+    pub bodies: Option<Layer<Body>>,
+    pub tethers: Option<Layer<Tether>>,
+    pub hook_flights: Option<Vec<HookFlight>>,
     #[wire(name = "self")]
-    own: Option<Own>,
-    players: Vec<Observed>,
-    items: Layer<Item>,
-    gates: Layer<Gate>,
-    traps: Vec<Trap>,
-    projectiles: Vec<Projectile>,
-    effects: Vec<Effect>,
-    events: Vec<Event>,
-    roster_revision: u32,
+    pub own: Option<Own>,
+    pub players: Vec<Observed>,
+    pub items: Layer<Item>,
+    pub gates: Layer<Gate>,
+    pub traps: Vec<Trap>,
+    pub projectiles: Vec<Projectile>,
+    pub effects: Vec<Effect>,
+    pub events: Vec<Event>,
+    pub roster_revision: u32,
 }
 
 /// The viewer's own record. A field is absent when the player has none, never null (24.3 proposal 6).
 #[derive(Wire)]
-struct Own {
+pub struct Own {
     /// Absent for an actor with a body, whose pose is there only (24.4).
-    x: Option<f64>,
-    y: Option<f64>,
-    hp: Option<f64>,
-    max_hp: Option<f64>,
-    shield: Option<f64>,
-    keys: Option<u32>,
-    weapon: Option<u32>,
-    kills: Option<u32>,
-    level: Option<u32>,
-    status: Option<PlayerStatus>,
-    cooldown: Option<f64>,
-    rail_cd: Option<u32>,
-    cloak: Option<u32>,
-    revealed: Option<u32>,
-    boost: Option<u32>,
-    stun: Option<u32>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub hp: Option<f64>,
+    pub max_hp: Option<f64>,
+    pub shield: Option<f64>,
+    pub keys: Option<u32>,
+    pub weapon: Option<u32>,
+    pub kills: Option<u32>,
+    pub level: Option<u32>,
+    pub status: Option<PlayerStatus>,
+    pub cooldown: Option<f64>,
+    pub rail_cd: Option<u32>,
+    pub cloak: Option<u32>,
+    pub revealed: Option<u32>,
+    pub boost: Option<u32>,
+    pub stun: Option<u32>,
     #[wire(raw)]
-    heading: Option<f64>,
-    last_seq: Option<i32>,
-    input_stalled: Option<u32>,
-    input_margin: Option<i32>,
-    inventory: Option<Vec<Option<Item>>>,
-    selected_slot: Option<u32>,
-    reserves: Option<PerKind<AmmoFamily, u32>>,
-    reload: Option<Reload>,
-    reloads_completed: Option<u32>,
-    channel: Option<Channel>,
-    bleed: Option<f64>,
-    burnt: Option<f64>,
-    bleed_drained: Option<f64>,
-    hit_damaged: Option<f64>,
-    respawn_at: Option<u32>,
-    discovered: Option<Layer<u32>>,
-    projector: Option<Projector>,
-    player_idx: Option<u32>,
+    pub heading: Option<f64>,
+    pub last_seq: Option<i32>,
+    pub input_stalled: Option<u32>,
+    pub input_margin: Option<i32>,
+    pub inventory: Option<Vec<Option<Item>>>,
+    pub selected_slot: Option<u32>,
+    pub reserves: Option<PerKind<AmmoFamily, u32>>,
+    pub reload: Option<Reload>,
+    pub reloads_completed: Option<u32>,
+    pub channel: Option<Channel>,
+    pub bleed: Option<f64>,
+    pub burnt: Option<f64>,
+    pub bleed_drained: Option<f64>,
+    pub hit_damaged: Option<f64>,
+    pub respawn_at: Option<u32>,
+    pub discovered: Option<Layer<u32>>,
+    pub projector: Option<Projector>,
+    pub player_idx: Option<u32>,
     /// Gunfire the viewer heard (15), only while a cue lasts.
-    heard: Option<Vec<Heard>>,
+    pub heard: Option<Vec<Heard>>,
 }
 
 #[derive(Wire)]
-struct Reload {
-    slot: u32,
-    until: f64,
+pub struct Reload {
+    pub slot: u32,
+    pub until: f64,
 }
 
 /// A charger by its ID, an exit by its index in the map's exit list or a health kit, exactly one of the three.
-#[derive(Wire)]
-struct Channel {
-    station: Option<String>,
-    exit: Option<u32>,
-    kit: Option<bool>,
-    started: u32,
-    until: u32,
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Channel {
+    pub station: Option<String>,
+    pub exit: Option<u32>,
+    pub kit: Option<bool>,
+    pub started: u32,
+    pub until: u32,
+}
+
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Projector {
+    pub state: ProjectorState,
+    pub shield: f64,
+    pub capacity: f64,
 }
 
 #[derive(Wire)]
-struct Projector {
-    state: ProjectorState,
-    shield: f64,
-    capacity: f64,
-}
-
-#[derive(Wire)]
-struct Heard {
-    x: f64,
-    y: f64,
-    tick: u32,
-    until: u32,
+pub struct Heard {
+    pub x: f64,
+    pub y: f64,
+    pub tick: u32,
+    pub until: u32,
 }
 
 /// What a viewer learns about another player it can see now. Everything else about them is private (inventory, ability
@@ -215,178 +219,178 @@ struct Heard {
 /// it describes. This record is copied, so a field added here reaches every opponent in range
 /// (`tests/projection-contract.test.js` pins the list).
 #[derive(Wire)]
-struct Observed {
-    player_idx: u32,
+pub struct Observed {
+    pub player_idx: u32,
     #[wire(raw, grid = ANGLE)]
-    heading: f64,
-    status: PlayerStatus,
-    hp: f64,
-    max_hp: f64,
-    shield: f64,
-    weapon: u32,
-    cloak: u32,
-    revealed: u32,
+    pub heading: f64,
+    pub status: PlayerStatus,
+    pub hp: f64,
+    pub max_hp: f64,
+    pub shield: f64,
+    pub weapon: u32,
+    pub cloak: u32,
+    pub revealed: u32,
     /// Absent for a player with a body, whose pose is there only (24.4).
     #[wire(grid = POSITION)]
-    x: Option<f64>,
+    pub x: Option<f64>,
     #[wire(grid = POSITION)]
-    y: Option<f64>,
+    pub y: Option<f64>,
 }
 
 /// An item on the ground, carried, or in a loot table. Each field is copied when present.
 #[derive(Wire)]
-struct Item {
+pub struct Item {
     #[wire(counter = "item")]
-    id: Option<u32>,
-    x: Option<f64>,
-    y: Option<f64>,
-    kind: Option<ItemKind>,
-    weapon_type: Option<Weapon>,
-    ammo: Option<u32>,
-    charge: Option<u32>,
-    capacity: Option<u32>,
-    count: Option<u32>,
-    building_id: Option<String>,
-    tier: Option<u32>,
-    quality: Option<f64>,
-    family: Option<AmmoFamily>,
-    tool: Option<ToolKind>,
+    pub id: Option<u32>,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub kind: Option<ItemKind>,
+    pub weapon_type: Option<Weapon>,
+    pub ammo: Option<u32>,
+    pub charge: Option<u32>,
+    pub capacity: Option<u32>,
+    pub count: Option<u32>,
+    pub building_id: Option<String>,
+    pub tier: Option<u32>,
+    pub quality: Option<f64>,
+    pub family: Option<AmmoFamily>,
+    pub tool: Option<ToolKind>,
 }
 
-#[derive(Wire)]
-struct Gate {
-    gate_idx: u32,
-    open: bool,
-    locked: bool,
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Gate {
+    pub gate_idx: u32,
+    pub open: bool,
+    pub locked: bool,
 }
 
 /// No production map places traps yet (24.3). Authored traps carry only the fields their kind uses, and `spent` is set only once a mine fires (`tick/hazards.rs`).
 #[derive(Wire)]
-struct Trap {
-    id: String,
-    kind: TrapKind,
+pub struct Trap {
+    pub id: String,
+    pub kind: TrapKind,
     #[wire(grid = POSITION)]
-    x: f64,
+    pub x: f64,
     #[wire(grid = POSITION)]
-    y: f64,
+    pub y: f64,
     #[wire(grid = POSITION)]
-    home_x: Option<f64>,
+    pub home_x: Option<f64>,
     #[wire(grid = POSITION)]
-    home_y: Option<f64>,
+    pub home_y: Option<f64>,
     #[wire(raw, grid = ANGLE)]
-    heading: Option<f64>,
-    offset: Option<f64>,
-    cooldown: Option<f64>,
-    spent: Option<bool>,
-    aiming: Option<bool>,
-    firing: Option<bool>,
-    warning: Option<bool>,
+    pub heading: Option<f64>,
+    pub offset: Option<f64>,
+    pub cooldown: Option<f64>,
+    pub spent: Option<bool>,
+    pub aiming: Option<bool>,
+    pub firing: Option<bool>,
+    pub warning: Option<bool>,
 }
 
-#[derive(Wire)]
-struct Projectile {
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Projectile {
     #[wire(counter = "serial")]
-    id: u32,
-    owner: String,
-    trap: Option<bool>,
+    pub id: u32,
+    pub owner: String,
+    pub trap: Option<bool>,
     #[wire(raw, grid = POSITION)]
-    x: f64,
+    pub x: f64,
     #[wire(raw, grid = POSITION)]
-    y: f64,
+    pub y: f64,
     #[wire(raw, grid = DISPLACEMENT)]
-    dx: f64,
+    pub dx: f64,
     #[wire(raw, grid = DISPLACEMENT)]
-    dy: f64,
-    life: u32,
-    damage: f64,
-    tool: Option<ToolKind>,
+    pub dy: f64,
+    pub life: u32,
+    pub damage: f64,
+    pub tool: Option<ToolKind>,
 }
 
 /// Blood (#1558 step 4): where it lands and from where, its ticks, and its radius (#1570). Its ID is the core's own
 /// per-match count (`tick/blood.rs`), so it has a counter of its own.
-#[derive(Wire)]
-struct Blood {
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Blood {
     #[wire(counter = "blood")]
-    id: u32,
-    x: f64,
-    y: f64,
-    from_x: f64,
-    from_y: f64,
-    thrown: u32,
-    landed: u32,
-    until: u32,
-    radius: f64,
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+    pub from_x: f64,
+    pub from_y: f64,
+    pub thrown: u32,
+    pub landed: u32,
+    pub until: u32,
+    pub radius: f64,
 }
 
-#[derive(Wire)]
-struct Effect {
+#[derive(Clone, Debug, Json, Layout, PartialEq, Wire)]
+pub struct Effect {
     #[wire(counter = "serial")]
-    id: u32,
+    pub id: u32,
     #[wire(grid = POSITION)]
-    x: f64,
+    pub x: f64,
     #[wire(grid = POSITION)]
-    y: f64,
-    kind: EffectKind,
-    radius: f64,
-    life: u32,
+    pub y: f64,
+    pub kind: EffectKind,
+    pub radius: f64,
+    pub life: u32,
 }
 
-#[derive(Wire)]
-struct Event {
+#[derive(Clone, Debug, Json, Layout, PartialEq, Wire)]
+pub struct Event {
     #[wire(counter = "serial")]
-    id: u32,
-    tick: u32,
-    kind: EventKind,
-    actor: Option<Participant>,
-    target: Option<Participant>,
-    source: Option<Participant>,
-    slots_remaining: Option<u32>,
-    text: Option<String>,
+    pub id: u32,
+    pub tick: u32,
+    pub kind: EventKind,
+    pub actor: Option<Participant>,
+    pub target: Option<Participant>,
+    pub source: Option<Participant>,
+    pub slots_remaining: Option<u32>,
+    pub text: Option<String>,
     #[wire(counter = "item")]
-    cell: Option<u32>,
+    pub cell: Option<u32>,
 }
 
-#[derive(Wire)]
-struct Participant {
-    player_idx: u32,
-    name: String,
+#[derive(Clone, Debug, Json, Layout, PartialEq, Wire)]
+pub struct Participant {
+    pub player_idx: u32,
+    pub name: String,
 }
 
 /// A physics body. Its angular velocity and sleep had no reader (#1131 stage 3).
 #[derive(Wire)]
-struct Body {
+pub struct Body {
     #[wire(counter = "body")]
-    id: u32,
-    kind: BodyKind,
+    pub id: u32,
+    pub kind: BodyKind,
     /// Omitted when the receiving keyframe already holds it (24.4).
-    shape: Option<Shape>,
-    x: f64,
-    y: f64,
-    angle: f64,
+    pub shape: Option<Rc<Shape>>,
+    pub x: f64,
+    pub y: f64,
+    pub angle: f64,
     /// Only for bodies the viewer predicts: its own actor and every non-actor.
-    vx: Option<f64>,
-    vy: Option<f64>,
-    generation: u32,
-    owner: Owner,
-    discontinuity: Option<Discontinuity>,
+    pub vx: Option<f64>,
+    pub vy: Option<f64>,
+    pub generation: u32,
+    pub owner: Owner,
+    pub discontinuity: Option<Discontinuity>,
 }
 
-#[derive(Wire)]
-enum Shape {
+#[derive(Clone, Debug, Json, Layout, PartialEq, Wire)]
+pub enum Shape {
     Circle { radius: f64 },
     Box { hx: f64, hy: f64 },
     Convex { vertices: Vec<Vertex> },
 }
 
-#[derive(Wire)]
-struct Vertex {
-    x: f64,
-    y: f64,
+#[derive(Clone, Debug, Json, Layout, PartialEq, Wire)]
+pub struct Vertex {
+    pub x: f64,
+    pub y: f64,
 }
 
 /// What a body belongs to. A prop's and a container's IDs are authored slots, not counters.
-#[derive(Wire)]
-enum Owner {
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub enum Owner {
     Actor {
         player_idx: u32,
     },
@@ -406,32 +410,32 @@ enum Owner {
     },
 }
 
-#[derive(Wire)]
-struct Tether {
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct Tether {
     #[wire(counter = "tether")]
-    id: u32,
+    pub id: u32,
     #[wire(counter = "body")]
-    a: u32,
+    pub a: u32,
     #[wire(counter = "body")]
-    b: u32,
+    pub b: u32,
 }
 
-#[derive(Wire)]
-struct HookFlight {
+#[derive(Clone, Debug, Json, PartialEq, Wire)]
+pub struct HookFlight {
     #[wire(counter = "tether")]
-    id: u32,
+    pub id: u32,
     #[wire(counter = "body")]
-    a: u32,
-    caster_idx: u32,
+    pub a: u32,
+    pub caster_idx: u32,
     #[wire(grid = POSITION)]
-    x: f64,
+    pub x: f64,
     #[wire(grid = POSITION)]
-    y: f64,
-    anchored: Option<bool>,
+    pub y: f64,
+    pub anchored: Option<bool>,
 }
 
-#[derive(Wire)]
-enum PlayerStatus {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum PlayerStatus {
     Active,
     Eliminated,
     Respawning,
@@ -440,16 +444,16 @@ enum PlayerStatus {
     Transit,
 }
 
-#[derive(Wire)]
-enum ProjectorState {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum ProjectorState {
     Unpowered,
     Charging,
     Active,
     Recovering,
 }
 
-#[derive(Wire)]
-enum ItemKind {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum ItemKind {
     Weapon,
     Med,
     Cell,
@@ -459,24 +463,24 @@ enum ItemKind {
     Tool,
 }
 
-#[derive(Wire)]
-enum Weapon {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum Weapon {
     Pistol,
     Rifle,
     Shotgun,
     Smg,
 }
 
-#[derive(Wire)]
-enum AmmoFamily {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum AmmoFamily {
     Pistol,
     Automatic,
     Shotgun,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
 #[wire(kebab)]
-enum ToolKind {
+pub enum ToolKind {
     GrapplingHook,
     ShieldProjector,
     StunPulse,
@@ -487,43 +491,44 @@ enum ToolKind {
     ThrowingStar,
 }
 
-#[derive(Wire)]
-enum BodyKind {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum BodyKind {
     Actor,
     Prop,
     Static,
 }
 
-#[derive(Wire)]
-enum Discontinuity {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum Discontinuity {
     Placed,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
 #[wire(kebab)]
-enum PropProfile {
+pub enum PropProfile {
     ExplosiveBarrel,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
 #[wire(kebab)]
-enum ContainerVariant {
+pub enum ContainerVariant {
     GunCase,
     StarredCase,
     AmmoCanister,
 }
 
-#[derive(Wire)]
-enum TrapKind {
+#[derive(Clone, Copy, Debug, Eq, Json, PartialEq, Wire)]
+pub enum TrapKind {
     Mine,
     Turret,
     Flame,
     Spider,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Copy, Debug, Eq, Json, Layout, PartialEq, Wire)]
 #[wire(kebab)]
-enum EffectKind {
+#[layout(kebab)]
+pub enum EffectKind {
     Shock,
     Scan,
     Slash,
@@ -539,9 +544,10 @@ enum EffectKind {
     Concussion,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Copy, Debug, Eq, Json, Layout, PartialEq, Wire)]
 #[wire(snake)]
-enum EventKind {
+#[layout(snake)]
+pub enum EventKind {
     PodPowered,
     CellCharged,
     Eliminated,
