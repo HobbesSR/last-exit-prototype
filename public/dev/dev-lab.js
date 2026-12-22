@@ -76,7 +76,15 @@ export function installDevLab(adapter) {
   window.addEventListener('hashchange', event => {
     if (activeLab !== lab || !location.hash.startsWith('#state=')) return;
     if (event.oldURL && new URL(event.oldURL).pathname !== location.pathname) return;
-    schedule(async () => apply(await (adapter.fromFragment ?? stateFromFragment)(location.hash)));
+    // A visited tab may have newer edits than its last shared link. Fresh
+    // links and page loads still go through the full import path.
+    if (adapter.restoreHistoryTab?.()) return;
+    const hash = location.hash;
+    schedule(async () => {
+      const state = await (adapter.fromFragment ?? stateFromFragment)(hash);
+      // Back can leave the link while the import is queued or decompressing.
+      if (activeLab === lab && location.hash === hash) await apply(state);
+    });
   });
   if (document.readyState === 'loading' || !document.querySelector('.global-tool-nav')) {
     document.addEventListener('DOMContentLoaded', addSharing, { once: true });
@@ -158,7 +166,7 @@ function addSharing() {
         const url = new URL(location.href);
         url.hash = await stateFragment(lab.handle.getState());
         if (!dialog.open || activeLab !== lab) return;
-        history.replaceState(null, '', url);
+        history.replaceState(history.state, '', url);
         output.value = url.href;
       } else output.value = stateText();
       output.select();

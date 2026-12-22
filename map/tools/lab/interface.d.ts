@@ -20,6 +20,7 @@ declare module "*/dev/dev-lab.js" {
     start?(): unknown;
     settled?(): Promise<void>;
     fromFragment?(hash: string): Promise<unknown>;
+    restoreHistoryTab?(): boolean;
     report?(message: string): void;
   }): void;
 }

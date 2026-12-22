@@ -863,7 +863,7 @@ $("copyLink").onclick = async () => {
     const state = mapViewState();
     const link = `${location.origin}${location.pathname}${await mapLabFragment(state)}`;
     // The address bar takes the link too, so it is there to copy where the clipboard is refused.
-    history.replaceState(null, "", link);
+    if (!$("worldView").hidden) history.replaceState(history.state, "", link);
     await navigator.clipboard.writeText(link);
     $("linkNote").textContent = `Copied a link to seed ${state.seed}${state.region ? `, region ${state.region}` : ""}.`;
   } catch (failure) {
@@ -917,6 +917,9 @@ type Tab = typeof tabs[number];
 const tabLinks = document.querySelectorAll<HTMLAnchorElement>("a[data-map-tab]");
 
 function showTab(tab: Tab): void {
+  // Copy link replaces this entry's URL. Keep its tab separately so Back and
+  // Forward can return to the live workspace even when the URL holds a snapshot.
+  if (history.state?.mapTab !== tab) history.replaceState({ mapTab: tab }, "");
   if (tab === "solve") syncPlacementControls();
   $("worldView").hidden = tab !== "world";
   $("solveView").hidden = tab !== "solve";
@@ -947,7 +950,7 @@ for (const link of tabLinks) {
   link.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (link.hash !== location.hash) history.pushState(null, "", link.hash);
+    if (link.hash !== location.hash) history.pushState({ mapTab: link.dataset.mapTab }, "", link.hash);
     openLinkedTab();
   });
 }
@@ -1178,6 +1181,12 @@ installDevLab({
   },
   fromFragment: hash => stateFromFragment(hash, raw =>
     (raw as { tool?: string } | null)?.tool === "library" ? validateLabState(raw) : mapLabState(raw)),
+  restoreHistoryTab: () => {
+    const tab = tabs.find(name => name === history.state?.mapTab);
+    if (!tab) return false;
+    showTab(tab);
+    return true;
+  },
   start: openLinkedTab,
   report: message => fail(new Error(`the link's state can't be opened: ${message}`)),
 });

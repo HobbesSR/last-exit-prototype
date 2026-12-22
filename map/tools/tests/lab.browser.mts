@@ -479,8 +479,30 @@ try {
   assert.equal(await page.locator("#chainProperties input").count(), 0, "class fields are not split across panes");
   await page.screenshot({ path: `${OUT}/class-properties.png` });
   await page.locator("#chainAdd").click();
-  await page.locator("#chainId").fill("checkpoint");
-  await page.locator("#chainId").blur();
+
+  // A copied link stays in history while editing continues on the live library (review 1887).
+  const classId = page.locator("#chainId");
+  await classId.fill("3");
+  await classId.blur();
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.locator(".lab-share-dialog [data-link]").click();
+  await page.waitForFunction(() => location.hash.startsWith("#state="));
+  await page.locator(".lab-share-dialog [data-close]").click();
+  await classId.fill("7");
+  await classId.blur();
+  const newerLibrary = await page.evaluate(() => (window as any).chainLab.snapshot().library);
+  await page.locator("#worldTab").click();
+  await page.goBack();
+  await page.locator('#chainTab[aria-current="page"]').waitFor();
+  assert.equal(await classId.inputValue(), "7", "Back keeps the class selected after copying a link");
+  assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), newerLibrary);
+  await page.goForward();
+  await page.locator('#worldTab[aria-current="page"]').waitFor();
+  assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), newerLibrary);
+  await page.locator("#chainTab").click();
+
+  await classId.fill("checkpoint");
+  await classId.blur();
   await page.locator("#chainRegionType").fill("checkpoint-builder");
   await page.locator("#chainRegionType").blur();
   await page.locator('.chainCoreElements[data-kind="charger"]').fill("1");
@@ -2379,6 +2401,11 @@ try {
   assert.match(await copyLink() ?? "", /Copied a link to seed sweep-12/);
   assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the shown map's state");
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
+  await statePage.locator("#solveTab").click();
+  await statePage.goBack();
+  await statePage.locator('#worldTab[aria-current="page"]').waitFor();
+  assert.equal(await statePage.locator("#seed").inputValue(), "edited-not-generated", "Back keeps the pending World recipe");
+  assert.equal(await statePage.locator("#skeleton").inputValue(), "off");
   const { x, y } = linkedBrief.cells[0]!;
   const customized = { ...focused, params: { ...focused.params, contestantBody: 11, hunterBody: 16 },
     selection: { x, y }, camera: { x: 10, y: 20, zoom: 3 },
