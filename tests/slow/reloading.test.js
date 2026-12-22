@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, stateOf } from '../../shared/simulation.ts';
 import { startGame, stepGame } from '../../shared/simulation/tick.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
+import { EquipmentId } from '../../shared/enum-tables.ts';
 import { itemCatalogue, weaponVariant } from '../../shared/simulation/item-catalogue.ts';
 import { drawLoot, siteWeights } from '../../shared/simulation/loot-tables.ts';
 import { generatedMap } from '../helpers/room-harness.js';
@@ -34,7 +35,7 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
     for (const { id, item } of items) {
       if (item.droppedBy !== null || item.loot.kind !== 'equipment') continue;
       const { kind, quality } = item.loot.equipment;
-      if (kind.kind !== 'firearm') continue;
+      if (kind.kind !== EquipmentId.firearm) continue;
       const variant = weaponVariant(s.content, kind.weapon, quality);
       freshFirearms.set(id, (variant?.magazine ?? s.content.reloading.weapons[kind.weapon]).magazine);
     }

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, snapshot, playerView } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
+import { EquipmentId } from '../shared/enum-tables.ts';
 import { canOccupy, sweptClear } from '../shared/movement.ts';
 import { cellIndexAt, createDiscovery, discover, attachDiscovery } from '../shared/discovery.ts';
 import { contentById, defaultActorSizes, defaultContent } from '../shared/simulation/content.ts';
@@ -106,7 +107,7 @@ test('a bot enters a reachable roofed frontier cell rather than giving it up fro
   assert.ok(memory().seen.includes(roofedCell), 'the roofed cell is seen by going in');
   const inventory = match.snapshot().state.actors.find(entry => entry.word === actor).actor.inventory;
   assert.ok(memory().items.some(item => item.id === itemId(s, 'indoor-cell'))
-    || inventory.slots.some(item => item?.equipment.kind.kind === 'cell'), 'the cell inside is seen, or already taken');
+    || inventory.slots.some(item => item?.equipment.kind.kind === EquipmentId.cell), 'the cell inside is seen, or already taken');
 });
 
 test('a contestant routes over unknown ground with the same intent until it surveys a wall (#424)', async t => {

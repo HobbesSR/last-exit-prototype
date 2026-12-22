@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { effectName, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, EquipmentId, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -65,10 +65,10 @@ function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K]
 function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<string, unknown> {
   const quality = e.quality === 1 ? {} : { quality: e.quality };
   switch (e.kind.kind) {
-    case 'firearm': return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
-    case 'cell': return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
-    case 'tool': return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
-    case 'stack': return { kind: 'med', count: e.kind.count, ...quality };
+    case EquipmentId.firearm: return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
+    case EquipmentId.cell: return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
+    case EquipmentId.tool: return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
+    case EquipmentId.stack: return { kind: 'med', count: e.kind.count, ...quality };
   }
 }
 function lootFields(loot: Loot): Record<string, unknown> {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { EffectId, KitId, PresenceId, effectId, effectName, kitId, kitName, presenceId, presenceName } from '../shared/enum-tables.ts';
+import { EffectId, EquipmentId, KitId, PresenceId, effectId, effectName, equipmentId, equipmentName, kitId, kitName, presenceId, presenceName } from '../shared/enum-tables.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
@@ -230,4 +230,20 @@ test('presence tick words map to the named simulation IDs in both directions', (
     assert.equal(decoded.actors[0].actor.presence, id);
   }
   assert.throws(() => presenceId('respawning'), RangeError, 'a player status is not a presence');
+});
+
+test('equipment tick words map to the named simulation IDs in both directions', () => {
+  // Each kind's payload, and its two words after the tag.
+  const kinds = [['firearm', { weapon: 'rifle', rounds: 7 }, [1, 7]], ['stack', { utility: 'medkit', count: 2 }, [0, 2]],
+    ['cell', { charge: 30, capacity: 90 }, [30, 90]], ['tool', { tool: 'dash', count: 4 }, [3, 4]]];
+  for (const [code, [name, payload, words]] of kinds.entries()) {
+    const id = EquipmentId[name];
+    assert.equal(equipmentId(name), id);
+    assert.equal(equipmentName(id), name);
+    const item = { loot: { kind: 'equipment', equipment: { kind: { kind: id, ...payload }, quality: 3 } }, lineage: null, unplacedAt: null, droppedBy: null, pickupReadyAt: 0 };
+    const state = stateWords(plainState({ items: [{ id: 5, item }] }));
+    assert.deepEqual(state.words.slice(0, 7), [0, 1, 5, 1, code, ...words], 'no actors, one item, its ID, its loot tag, then the equipment');
+    assert.deepEqual(state.decoded.items[0].item.loot, item.loot);
+  }
+  assert.throws(() => equipmentId('weapon'), RangeError, 'an item kind is not an equipment kind');
 });

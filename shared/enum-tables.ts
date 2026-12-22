@@ -48,6 +48,11 @@ export const PresenceId = Object.freeze({ pending: 0, active: 1, eliminated: 2, 
 export type PresenceId = typeof PresenceId[keyof typeof PresenceId];
 export const { id: presenceId, name: presenceName } = vocabulary(PresenceId, 'presence');
 
+/** What an equipment instance is in the core's records. Item records and the catalogue carry `ItemKind` names. */
+export const EquipmentId = Object.freeze({ firearm: 0, stack: 1, cell: 2, tool: 3 } as const);
+export type EquipmentId = typeof EquipmentId[keyof typeof EquipmentId];
+export const { id: equipmentId, name: equipmentName } = vocabulary(EquipmentId, 'equipment');
+
 // Generic bounds reject extra entries; Exclude rejects missing members when a union grows.
 type Missing<T, Entries extends readonly T[]> = Exclude<T, Entries[number]>;
 type Complete<T extends never> = T;

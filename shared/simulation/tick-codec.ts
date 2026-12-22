@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
-import { EffectId, KitId, PresenceId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import { EffectId, EquipmentId, KitId, PresenceId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -24,10 +24,10 @@ export type WeaponKind = WeaponType;
 export type Utility = 'medkit';
 
 export type EquipmentKind =
-  | { kind: 'firearm'; weapon: WeaponKind; rounds: number }
-  | { kind: 'stack'; utility: Utility; count: number }
-  | { kind: 'cell'; charge: number; capacity?: number }
-  | { kind: 'tool'; tool: ToolKind; count?: number };
+  | { kind: typeof EquipmentId.firearm; weapon: WeaponKind; rounds: number }
+  | { kind: typeof EquipmentId.stack; utility: Utility; count: number }
+  | { kind: typeof EquipmentId.cell; charge: number; capacity?: number }
+  | { kind: typeof EquipmentId.tool; tool: ToolKind; count?: number };
 export interface Equipment { kind: EquipmentKind; quality: number }
 export interface CarriedItem { id: number; lineage: number; equipment: Equipment }
 export type Loot =
@@ -509,6 +509,7 @@ export const MAX_SPREAD = 8;
 const SAFE_INTEGER = 2 ** 53;
 const PRESENCE = [PresenceId.pending, PresenceId.active, PresenceId.eliminated, PresenceId.escaped, PresenceId.transit, PresenceId.stranded] as const;
 const KITS = [KitId.warden, KitId.specter, KitId.striker, KitId.hook] as const;
+const EQUIPMENT = [EquipmentId.firearm, EquipmentId.stack, EquipmentId.cell, EquipmentId.tool] as const;
 const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
 const UTILITIES: readonly Utility[] = ['medkit'];
 const STATION_KINDS: readonly ('charging' | 'transit')[] = ['charging', 'transit'];
@@ -578,10 +579,11 @@ export class Writer {
 
 function putEquipment(w: Writer, e: Equipment): void {
   const k = e.kind;
-  if (k.kind === 'firearm') { w.u32(0); w.pick(WEAPONS, k.weapon, 'weapon'); w.u32(k.rounds); }
-  else if (k.kind === 'stack') { w.u32(1); w.pick(UTILITIES, k.utility, 'utility'); w.u32(k.count); }
-  else if (k.kind === 'cell') { w.u32(2); w.u32(k.charge); w.u32(k.capacity ?? 0); }
-  else { w.u32(3); w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(k.count ?? 0); }
+  w.pick(EQUIPMENT, k.kind, 'equipment');
+  if (k.kind === EquipmentId.firearm) { w.pick(WEAPONS, k.weapon, 'weapon'); w.u32(k.rounds); }
+  else if (k.kind === EquipmentId.stack) { w.pick(UTILITIES, k.utility, 'utility'); w.u32(k.count); }
+  else if (k.kind === EquipmentId.cell) { w.u32(k.charge); w.u32(k.capacity ?? 0); }
+  else { w.pick(TOOL_KINDS, k.tool, 'tool'); w.u32(k.count ?? 0); }
   w.u32(e.quality);
 }
 function putLoot(w: Writer, loot: Loot): void {
@@ -1052,13 +1054,12 @@ export class Reader {
 }
 
 function getEquipment(r: Reader): Equipment {
-  const tag = r.u32();
+  const tag = r.pick(EQUIPMENT);
   let kind: EquipmentKind;
-  if (tag === 0) kind = { kind: 'firearm', weapon: r.pick(WEAPONS), rounds: r.u32() };
-  else if (tag === 1) kind = { kind: 'stack', utility: r.pick(UTILITIES), count: r.u32() };
-  else if (tag === 2) { const charge = r.u32(), capacity = r.u32(); kind = { kind: 'cell', charge, ...(capacity ? { capacity } : {}) }; }
-  else if (tag === 3) { const tool = r.pick(TOOL_KINDS), count = r.u32(); kind = { kind: 'tool', tool, ...(count ? { count } : {}) }; }
-  else return r.fail('unknown equipment tag');
+  if (tag === EquipmentId.firearm) kind = { kind: tag, weapon: r.pick(WEAPONS), rounds: r.u32() };
+  else if (tag === EquipmentId.stack) kind = { kind: tag, utility: r.pick(UTILITIES), count: r.u32() };
+  else if (tag === EquipmentId.cell) { const charge = r.u32(), capacity = r.u32(); kind = { kind: tag, charge, ...(capacity ? { capacity } : {}) }; }
+  else { const tool = r.pick(TOOL_KINDS), count = r.u32(); kind = { kind: tag, tool, ...(count ? { count } : {}) }; }
   return { kind, quality: r.u32() };
 }
 function getLoot(r: Reader): Loot {
