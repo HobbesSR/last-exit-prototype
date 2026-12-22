@@ -132,16 +132,18 @@ function showSize(): void {
   select("zoneSize").value = CHAIN_LIBRARIES.some((l) => sizeKey(l.zoneWidth, l.zoneHeight) === key) ? key : "custom";
 }
 
+// A linked recipe can carry body radii (#1982) with no corresponding form fields.
+let recipeBase: ChainParams = DEFAULT_CHAIN_PARAMS;
 function fillParams(params: ChainParams): void {
+  recipeBase = params;
   select("mode").value = params.mode ?? "game";
   for (const name of NUMERIC) input(name).value = String(params[name] ?? "");
   showSize();
 }
 
 function recipeParams(): ChainParams {
-  const raw: Record<string, unknown> = { mode: select("mode").value };
+  const raw: Record<string, unknown> = { ...recipeBase, mode: select("mode").value };
   for (const name of NUMERIC) raw[name] = input(name).value === "" ? undefined : Number(input(name).value);
-  // Loot isn't on the form, so it stays at the defaults.
   return chainParams(raw);
 }
 

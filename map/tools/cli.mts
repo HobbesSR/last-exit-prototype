@@ -139,12 +139,6 @@ try {
     if (imported !== undefined) {
       if (o.library !== undefined || o.cellSize !== undefined) throw new Error('--state cannot be combined with --library or --cell-size');
       o.seed ??= imported.seed;
-      for (const [key, value] of Object.entries(imported.params)) if (o[key] === undefined) o[key] = String(value);
-      // The CLI aliases are the same fields with shorter names.
-      o.exits ??= String(imported.params.exitCount);
-      o.contestants ??= String(imported.params.contestantCount);
-      o.hunters ??= String(imported.params.hunterCount);
-      if (imported.params.starterToolCount !== undefined) o.starterTools ??= String(imported.params.starterToolCount);
       if (imported.experiments.skeleton !== undefined) o.skeleton ??= imported.experiments.skeleton;
       if (imported.experiments.skeletonExtraOpen !== undefined) o.skeletonExtraOpen ??= String(imported.experiments.skeletonExtraOpen);
       if (imported.region !== undefined && (o.png !== undefined || o.svg !== undefined)) o.region ??= imported.region;
@@ -158,13 +152,15 @@ try {
       ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
       ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
     });
+    // Keep the complete recipe, including body radii. chainParams resolves CLI aliases last.
+    const recipeParams = chainParams({ ...imported?.params, ...params(o) });
     const library = toggled || imported !== undefined
-      ? mapStateLibrary({ ...imported, params: chainParams(params(o)), experiments })
+      ? mapStateLibrary({ ...imported, params: recipeParams, experiments })
       : readLibrary(o.library);
-    const map = generate(o.seed, params(o), library, cellSize);
+    const map = generate(o.seed, recipeParams, library, cellSize);
     // State includes draft and experiment inputs. Raw libraries have their own switches.
     const linkedRegion = o.region ?? imported?.region;
-    const recipe = stateOf(o.seed, params(o), experiments, linkedRegion === undefined ? {} : { region: linkedRegion });
+    const recipe = stateOf(o.seed, recipeParams, experiments, linkedRegion === undefined ? {} : { region: linkedRegion });
     const linkedState = { ...imported, ...recipe, experiments: stateExperiments(imported?.experiments, experiments) };
     const link = o.library === undefined && cellSize === undefined ? await labLink(linkedState) : undefined;
     const pictured = o.png !== undefined || o.svg !== undefined;

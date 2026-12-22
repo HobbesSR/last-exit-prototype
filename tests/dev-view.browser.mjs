@@ -6,13 +6,18 @@ import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js'
 import { canOccupy } from '../shared/movement.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
-import { reusedMap } from './helpers/room-harness.js';
+import { generatedMap, reusedMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { hydrateFrame } from '../shared/relational-frame.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 
 await mkdir('test-results', { recursive: true });
-const { server, base, browser, close } = await serveDevWithBrowser({ roomThreads: false });
+// Keep the lighting and camera scene. For the lobby handoffs, a random Auto
+// seed must not put a full map build between the countdown and the first tick.
+const { server, base, browser, close } = await serveDevWithBrowser({
+  roomThreads: false,
+  generateMap: (seed, size) => seed === 4217 ? generatedMap(seed, size) : reusedMap(seed, size),
+});
 const errors = [];
 const watch = page => {
   collectBrowserErrors(page, errors, { consoleErrors: true });

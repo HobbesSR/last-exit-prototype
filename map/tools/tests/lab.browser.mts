@@ -2373,11 +2373,13 @@ try {
   assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the shown map's state");
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
   const { x, y } = linkedBrief.cells[0]!;
-  const customized = { ...focused, selection: { x, y }, camera: { x: 10, y: 20, zoom: 3 },
+  const customized = { ...focused, params: { ...focused.params, contestantBody: 11, hunterBody: 16 },
+    selection: { x, y }, camera: { x: 10, y: 20, zoom: 3 },
     layers: { layout: { on: true, opacity: 0.45 } } };
   await statePage.evaluate((value: unknown) => (globalThis as any).devLab.setState(value), customized);
   const viewState = await statePage.evaluate(() => (globalThis as any).devLab.getState());
   assert.deepEqual(viewState, customized);
+  assert.deepEqual(await statePage.evaluate(() => (globalThis as any).devLab.describe().params), customized.params);
   await statePage.evaluate((hash: string) => history.replaceState(null, "", hash), await jsonFragment("state", viewState));
   await statePage.reload();
   await statePage.evaluate(() => (globalThis as any).devLab.ready);
