@@ -157,8 +157,7 @@ pass: `tsc --noEmit` under `strict` over `shared/`, `map/micro/`, `map/kernel/` 
 the `map/*.ts` entry modules, then over `map/tools/` (including its `.mts` files,
 which the check walk does not strip) and the room worker boundary (`server/tsconfig.json`).
 The typecheck passes reject unused locals and
-imports (`noUnusedLocals`) but not unused parameters, because some signatures are
-kept interchangeable on purpose (`couldSee` in `shared/simulation/visibility.ts`).
+imports (`noUnusedLocals`) but not unused parameters.
 `map/macro/` is outside both commands: its own `npm run test:mapgen` typechecks it,
 rejecting unused parameters as well, before running its tests. Browser tests drive installed Google Chrome through
 Playwright and start an isolated temporary server; screenshots land in
