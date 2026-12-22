@@ -1,5 +1,6 @@
 //! Inventory commands and item claims for the staged tick (27.2 R1, R3, R4 and R8).
 
+use crate::layout::Layout;
 use std::collections::BTreeSet;
 
 use crate::grid::Grid;
@@ -13,7 +14,7 @@ const THROW_PROJECTILE_ORDINAL: u32 = 8;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
-#[derive(Default)]
+#[derive(Default, Layout)]
 pub struct ItemRules {
     pub catalogue: ItemCatalogue,
     pub reloading: Option<ReloadTuning>,
@@ -305,7 +306,11 @@ impl ItemRules {
                 reject(&mut writes.facts, id, Rejection::Drop);
             }
         }
-        if let Some((family, requested)) = input.drop_ammo {
+        if let Some(DropAmmo {
+            family,
+            count: requested,
+        }) = input.drop_ammo
+        {
             let count = requested.min(inventory.reserves[family as usize]);
             if self.reloading.is_some() && count > 0 {
                 intents.push(ItemIntent::Drop(DropRequest {
@@ -318,7 +323,7 @@ impl ItemRules {
             }
         }
         let drops_selected = drop_slot == Some(selected);
-        let drops_reload_family = input.drop_ammo.is_some_and(|(family, _)| {
+        let drops_reload_family = input.drop_ammo.is_some_and(|DropAmmo { family, .. }| {
             inventory
                 .selected_weapon()
                 .is_some_and(|(kind, _, quality)| {
@@ -349,9 +354,9 @@ impl ItemRules {
 
         let move_selected = input
             .move_slot
-            .is_some_and(|(from, to)| from == selected || to == selected);
+            .is_some_and(|[from, to]| from == selected || to == selected);
         let weapon_blocked = drops_selected || reload_wins;
-        if let Some((from, to)) = input.move_slot
+        if let Some([from, to]) = input.move_slot
             && (move_selected && weapon_blocked
                 || drop_slot.is_some_and(|slot| slot == from || slot == to)
                 || usize::from(from) >= self.ordinary_slot_count()

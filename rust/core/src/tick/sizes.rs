@@ -5,9 +5,11 @@
 //! a shot contacts, and the room a planned route keeps from geometry.
 
 use super::{ActorId, ActorKind};
+use crate::layout::Layout;
 
 /// One role's sizes, in world units.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = RoleSizes::refused)]
 pub struct RoleSizes {
     /// The combat radius. Route joins use the physical body if this exceeds clearance.
     pub hurt: f64,
@@ -17,8 +19,16 @@ pub struct RoleSizes {
     pub clearance: f64,
 }
 
+impl RoleSizes {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.hurt <= 0.0 || self.hit <= 0.0 || self.clearance <= 0.0)
+            .then_some("role sizes must be positive")
+    }
+}
+
 /// Both roles' sizes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct ActorSizes {
     pub contestant: RoleSizes,
     pub gladiator: RoleSizes,

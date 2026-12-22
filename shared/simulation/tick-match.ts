@@ -1,4 +1,4 @@
-import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
+import { itemCatalogue, throwableTuning, weaponVariant, type ItemDefinition } from './item-catalogue.ts';
 import { EntityId, EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
@@ -15,15 +15,17 @@ import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
-import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, effectCode, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
-  Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
+import { SLOT_COUNT, actorWord, bodyOrder } from './tick-codec.ts';
+import { getAdmissions, getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putAdmissionRequest, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
+import { WordReader, WordWriter } from './words.ts';
+import type { Actor, Admissions, Barrel, BodyRef, BodySpec as CoreBody, BotLabel, CatalogueEntry, Combat, CompletedTick, Container, ContainerKind, Cue, Effect, Equipment, Gate, GroundItem,
+  Inbound, ItemTuning, Known, Loot, Memory, MotorSurface, Point, Row, Setup, Snapshot, State, Station, Status, Tick, Trap, TrapKind, Window } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
 // The loader half of the live adapter (docs/27.3 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
 // tick's record shapes (`rust/core/src/tick/state.rs`) and the setup a `tick::Match` starts from. It produces plain
-// typed objects; the encoder that serializes them into the codec's words (`tick/codec.rs`) is separate. It is a
+// typed objects, which the generated layouts put into words. It is a
 // match-start loader: a game that has run, or holds anything the new state cannot, is refused.
 
 /** What the setup's numbers stand for, both ways. */
@@ -105,18 +107,16 @@ function weapon(s: Game, item: { weaponType?: WeaponType | undefined; ammo?: num
   return { quality, kind: { kind: EquipmentId.firearm, weapon: type, rounds } };
 }
 
-function toolCount(tool: string, count: number | undefined, fallback?: number): number | undefined {
-  return throwableTuning(tool) ? (count ?? fallback) : count;
+/** How many uses a tool holds: 0 for one that is not counted. */
+function toolCount(tool: string, count: number | undefined, fallback = 0): number {
+  return count ?? (throwableTuning(tool) ? fallback : 0);
 }
 
 function equipmentOf(s: Game, item: InventoryItem): Equipment {
   const quality = item.quality ?? 1;
   if (item.kind === 'weapon') return weapon(s, item, quality);
-  if (item.kind === 'cell') return { quality, kind: { kind: EquipmentId.cell, charge: item.charge, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } };
-  if (item.kind === 'tool') {
-    const count = toolCount(item.tool, item.count);
-    return { quality, kind: { kind: EquipmentId.tool, tool: item.tool, ...(count !== undefined ? { count } : {}) } };
-  }
+  if (item.kind === 'cell') return { quality, kind: { kind: EquipmentId.cell, charge: item.charge, capacity: item.capacity ?? 0 } };
+  if (item.kind === 'tool') return { quality, kind: { kind: EquipmentId.tool, tool: item.tool, count: toolCount(item.tool, item.count) } };
   return { quality, kind: { kind: EquipmentId.stack, utility: 'medkit', count: item.count } };
 }
 
@@ -129,11 +129,10 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       if (item.family === undefined || item.count === undefined) refuse(`ground ammo ${item.id} lacks its family or count`);
       return { kind: 'ammo', family: item.family, count: item.count };
     case 'weapon': return { kind: 'equipment', equipment: weapon(s, item, quality) };
-    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.cell, charge: item.charge ?? 0, ...(item.capacity !== undefined ? { capacity: item.capacity } : {}) } } };
+    case 'cell': return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.cell, charge: item.charge ?? 0, capacity: item.capacity ?? 0 } } };
     case 'tool': {
       if (!item.tool || !TOOL_KINDS.includes(item.tool)) refuse(`ground tool ${item.id} lacks a valid tool kind`);
-      const count = toolCount(item.tool, item.count, 1);
-      return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.tool, tool: item.tool, ...(count !== undefined ? { count } : {}) } } };
+      return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.tool, tool: item.tool, count: toolCount(item.tool, item.count, 1) } } };
     }
     case 'med':
       return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.stack, utility: 'medkit', count: item.count ?? 1 } } };
@@ -141,17 +140,39 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
   }
 }
 
-function tuningOf(s: Game): Tuning {
+/** An authored definition as the core declares it (`rust/core/src/tick/catalogue.rs`). */
+function itemTuning(item: ItemDefinition): ItemTuning {
+  switch (item.kind) {
+    case 'weapon': {
+      const { spec, magazine } = item;
+      return { kind: 'weapon', weapon: { kind: item.weaponType,
+        shot: { bloom: spec.bloom ?? 0, damage: spec.damage, speed: spec.speed, life: spec.life, cooldown: spec.cooldown, spread: spec.spread },
+        capacity: spec.maxAmmo, ammo: spec.ammo, hearingRange: item.hearingRange, ammoFamily: item.ammoFamily,
+        magazine: magazine ? { family: magazine.family, capacity: magazine.magazine, reloadTicks: magazine.reloadTicks } : null } };
+    }
+    case 'battery': return { kind: 'battery', capacity: item.capacity };
+    case 'consumable': return { kind: 'consumable', consumable: { amount: item.amount, stackCapacity: item.stackCapacity, cooldown: item.cooldown } };
+    case 'tool': return { kind: 'tool', cooldown: item.cooldown ?? null, throwable: item.throwable ?? null };
+    case 'cure': return { kind: 'cure' };
+    case 'ammo': return { kind: 'ammo', family: item.family, count: item.count };
+  }
+}
+/** A catalogue as the core takes it, in authored order. */
+export function coreCatalogue(items: readonly ItemDefinition[]): CatalogueEntry[] {
+  return items.map(item => ({ id: item.id, item: { tier: item.tier, labels: item.labels, tuning: itemTuning(item) } }));
+}
+
+function tuningOf(s: Game, surfaces: readonly MotorSurface[]): Combat {
   const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps, sizes = contentSizes(c);
   // The fixed table includes codes for kits this content may not offer.
   const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
   return {
-    catalogue: itemCatalogue(c),
     movement: {
       // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
       motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
         boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost], stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak,
         acceleration: a.acceleration, braking: a.braking },
+      surfaces,
       hook: { range: h.range, speed: h.speed, maxForce: h.maxForce, stiffness: h.stiffness, damping: h.damping, pullSpeed: h.pullSpeed,
         duration: h.durationTicks, cooldown: h.cooldownTicks, standoff: h.standoff, targetDistance: h.targetDistance, breakDistance: h.breakDistance },
       boostDuration: OVERDRIVE_TICKS,
@@ -163,9 +184,12 @@ function tuningOf(s: Game): Tuning {
       wardenCooldown: kit('warden').cooldown,
       specterCooldown: kit('specter').cooldown,
       respawnTicks: c.gladiatorRespawnTicks,
-      bleed: c.bleed ? { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP, melee: c.bleed.melee,
-        bloodLifetime: c.bleed.bloodTicks, flight: c.bleed.flight,
-        weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0] } : null,
+      bleed: c.bleed ? {
+        bleeding: { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP },
+        weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0],
+        melee: c.bleed.melee,
+        blood: { lifetime: c.bleed.bloodTicks, ...c.bleed.flight },
+      } : null,
       deathBlood: c.deathBlood ?? null,
       explosiveBarrel: c.explosiveBarrel ? {
         radius: c.explosiveBarrel.radius,
@@ -179,20 +203,22 @@ function tuningOf(s: Game): Tuning {
       hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
     },
     items: {
+      catalogue: coreCatalogue(itemCatalogue(c)),
+      kitChannel: c.kitChannel ?? false,
       dedicatedToolSlot: c.dedicatedToolSlot ?? false,
       autoReload: c.autoReload ?? false,
       manualWeaponPickup: c.manualWeaponPickup ?? false,
       manualToolPickup: c.manualToolPickup ?? false,
-      reserveCapacity: c.reloading ? [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] : null,
+      reloading: c.reloading ? { reserveCapacity: [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] } : null,
       drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
         dropReserve: c.worldPhysics.dropReserve ?? 0 } },
-    interactions: { transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks, kitChannel: c.kitChannel ?? false },
+    interactions: { tile: TILE, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks },
     hazards: {
       mine: { trigger: t.mine.trigger, blast: t.mine.blast, damage: t.mine.damage, worldImpulse: c.worldPhysics.maxImpulse, actorImpulseLimit: a.maxImpulse },
       turret: { ...t.turret },
       flame: { ...t.flame },
       spider: { ...t.spider },
-      burn: c.burn ? { flame: c.burn.flame, wall: c.burn.wall } : null,
+      burn: { flame: c.burn?.flame ?? 0, wall: c.burn?.wall ?? 0 },
     },
     sizes: {
       contestant: { hurt: sizes.contestant.hurt, hit: sizes.contestant.hit, clearance: sizes.contestant.clearance },
@@ -200,7 +226,6 @@ function tuningOf(s: Game): Tuning {
     },
     reaches: { ...c.reaches },
     respawn: { ...c.respawn },
-    tile: TILE,
     discoveryCellSize: DISCOVERY_CELL_SIZE,
   };
 }
@@ -212,7 +237,7 @@ function tuningOf(s: Game): Tuning {
  * Throws a `RangeError` for a game the setup cannot hold: one not at its start, or holding a projectile, charge, transit
  * or reload in progress.
  */
-export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { setup: MatchSetup; ids: MatchIds } {
+export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { setup: Setup; ids: MatchIds } {
   if (s.version !== PHYSICS_VERSION) refuse('the game was not built by createGame');
   if (s.phase !== 'live') refuse(`the game's phase is ${s.phase}`);
   if (s.tick !== 0) refuse(`the game is at tick ${s.tick}, not its start`);
@@ -260,8 +285,8 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
 
   // --- Actors ------------------------------------------------------------
   const t = templatesOf(s);
-  const bodies: BodyRow[] = [];
-  const actors: ActorEntry[] = s.players.map(p => {
+  const bodies: Row<BodyRef, CoreBody>[] = [];
+  const actors: Row<number, Actor>[] = s.players.map(p => {
     if (p.reload) refuse(`${p.id} has a reload in progress`);
     if (p.channel) refuse(`${p.id} is channelling`);
     if (p.transit || p.status === 'transit') refuse(`${p.id} is in transit`);
@@ -272,17 +297,18 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       if (item.instanceId === undefined) refuse(`${p.id}'s slot ${i} holds an unidentified item`);
       return { id: item.instanceId, lineage: item.lineageId ?? item.instanceId, equipment: equipmentOf(s, item) };
     });
-    const statuses: Actor['statuses'] = {};
-    for (const [key, value] of [['boost', p.boost], ['cloak', p.cloak], ['reveal', p.revealed], ['stun', p.stun]] as const) {
-      const w = windowOf(tick, value);
-      if (w) statuses[key] = w;
+    const statuses: Row<Status, Window>[] = [];
+    for (const [id, countdown] of [['boost', p.boost], ['cloak', p.cloak], ['reveal', p.revealed], ['stun', p.stun]] as const) {
+      const value = windowOf(tick, countdown);
+      if (value) statuses.push({ id, value });
     }
     const source = p.aggressor === undefined ? undefined : actorOfPlayer.get(p.aggressor);
     const actor: Actor = {
       presence: PRESENCE[p.status], kit: kitOf(p), level: p.level, kills: p.kills,
-      hp: p.hp, maxHp: p.maxHp, shield: p.shield, maxShield: MAX_SHIELD,
+      vitals: { health: { current: p.hp, max: p.maxHp }, shield: { current: p.shield, max: MAX_SHIELD }, bleed: null, burnt: 0, bleedDrained: 0, hitDamaged: 0 },
       aim: p.heading, sneak: p.input.sneak ?? false, viewLag: p.viewLagTicks ?? 0,
-      inventory: { slots, selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null, ...(p.reloadsCompleted ? { reloadsCompleted: p.reloadsCompleted } : {}) },
+      inventory: { slots: slots as unknown as Actor['inventory']['slots'], selected: p.selectedSlot ?? 0, reserves: [p.reserves?.pistol ?? 0, p.reserves?.automatic ?? 0, p.reserves?.shotgun ?? 0], keys: p.keys, reload: null, reloadsCompleted: p.reloadsCompleted ?? 0 },
+      projector: null, dash: null,
       channel: null, respawnAt: p.respawnAt ?? null, transit: null, bot: p.bot,
       aggression: source !== undefined && p.aggressionUntil !== undefined ? { source, expiresAt: p.aggressionUntil } : null,
       deadlines: { skillReadyAt: deadline(tick, p.cooldown), weaponReadyAt: deadline(tick, p.attackCd), transitReadyAt: deadline(tick, p.railCd) },
@@ -290,26 +316,25 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
     };
     // Every actor's spec: the core gives only active ones a body now, placed where the game put it or nearest it
     // (`place_opening`), and admits the rest from it on a respawn or arrival.
-    bodies.push({ id: { kind: EntityId.actor, id: word }, body: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
-    return { kind: p.role, seat: word % 2 ** 32, word, actor };
-  }).sort((a, b) => a.word - b.word);
+    bodies.push({ id: { kind: EntityId.actor, id: word }, value: setupBody({ ...t.actor[p.role], x: p.x, y: p.y }) });
+    return { id: word, value: actor };
+  }).sort((a, b) => a.id - b.id);
 
   // --- Ground ------------------------------------------------------------
   // Every item starts unplaced, with no body row: the new tick admits them through its own placement at T1.
-  const items: GroundEntry[] = [];
+  const items: Row<number, GroundItem>[] = [];
   let top = 0;
   for (const item of s.items) {
     const id = item.id as number, lineage = item.lineageId as number | undefined;
     top = Math.max(top, id, lineage ?? 0);
     const dropper = item.droppedBy === undefined ? undefined : actorOfPlayer.get(item.droppedBy);
     if (item.droppedBy !== undefined && dropper === undefined) refuse(`ground item ${id} was dropped by an unknown player`);
-    const row: GroundEntry['item'] = { loot: lootOf(s, item), lineage: lineage !== undefined && lineage !== id ? lineage : null,
-      unplacedAt: pointOf(item), droppedBy: dropper ?? null, pickupReadyAt: item.pickupAfter ?? 0 };
-    Object.defineProperty(row, 'building', { value: item.buildingId === undefined ? null : buildingIndex.get(item.buildingId)!, enumerable: false });
-    items.push({ id, item: row });
+    items.push({ id, value: { building: item.buildingId === undefined ? null : buildingIndex.get(item.buildingId)!, loot: lootOf(s, item),
+      lineage: lineage !== undefined && lineage !== id ? lineage : null,
+      unplacedAt: pointOf(item), droppedBy: dropper ?? null, pickupReadyAt: item.pickupAfter ?? 0 } });
   }
   items.sort((a, b) => a.id - b.id);
-  for (const a of actors) for (const slot of a.actor.inventory.slots) if (slot) top = Math.max(top, slot.id, slot.lineage);
+  for (const a of actors) for (const slot of a.value.inventory.slots) if (slot) top = Math.max(top, slot.id, slot.lineage);
   // The new tick numbers new items from the largest ID it holds (`Ids::from_state`).
   if (s.itemSerial !== undefined && s.itemSerial !== top + 1) refuse(`the next item ID ${s.itemSerial} is not one past the largest held, ${top}`);
 
@@ -327,85 +352,80 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   // --- Props, gates, geometry --------------------------------------------
   props.forEach(({ spec }, i) => bodies.push({
     id: { kind: EntityId.prop, id: i },
-    body: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
+    value: setupBody(spec.collisionProfile === 'loot' ? spec : { ...spec, queryGroup: 'solidProp' }),
   }));
   mapContainers.forEach((container, i) => {
-    if (container.kind !== 'trunk') bodies.push({ id: { kind: EntityId.container, id: i }, body: setupBody(containerBody(container)) });
+    if (container.kind !== 'trunk') bodies.push({ id: { kind: EntityId.container, id: i }, value: setupBody(containerBody(container)) });
   });
   // A gate's body is its closed shape, as `uploadGateBodies` builds it; the new tick removes an open gate's.
-  s.gates.forEach((gate, i) => bodies.push({ id: { kind: EntityId.gate, id: i }, body: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
-  geometry.forEach((g, i) => bodies.push({ id: { kind: EntityId.geometry, id: i }, body: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
+  s.gates.forEach((gate, i) => bodies.push({ id: { kind: EntityId.gate, id: i }, value: setupBody({ ...physicsGate({ ...gate, open: false }), queryGroup: 'gate' }) }));
+  geometry.forEach((g, i) => bodies.push({ id: { kind: EntityId.geometry, id: i }, value: setupBody({ ...g, mapGeometry: true, queryGroup: geometryGroup(g.id) }) }));
 
   // --- Records -----------------------------------------------------------
-  const gates: GateEntry[] = s.gates.map((g, id) => {
-    const gate: GateEntry['gate'] = { open: g.open, locked: g.locked ?? g.kind !== 'door', door: g.kind === 'door', position: pointOf(g) };
-    Object.defineProperty(gate, 'building', { value: g.buildingId === undefined ? null : buildingIndex.get(g.buildingId)!, enumerable: false });
-    return { id, gate };
-  });
-  const traps: TrapEntry[] = s.traps.map((trap, id) => {
+  const gates: Row<number, Gate>[] = s.gates.map((g, id) => ({ id, value: { building: g.buildingId === undefined ? null : buildingIndex.get(g.buildingId)!,
+    open: g.open, locked: g.locked ?? g.kind !== 'door', door: g.kind === 'door', position: pointOf(g) } }));
+  const traps: Row<number, Trap>[] = s.traps.map((trap, id) => {
     const target = trap.targetId == null ? undefined : actorOfPlayer.get(trap.targetId);
     const kind: TrapKind = trap.kind === 'mine' ? { kind: 'mine', spent: trap.spent }
       : trap.kind === 'turret' ? { kind: 'turret', aiming: trap.aiming ?? false }
         : trap.kind === 'flame' ? { kind: 'flame', offset: trap.offset, warning: trap.warning ?? false, firing: trap.firing ?? false }
           : { kind: 'spider', home: [trap.homeX, trap.homeY], target: target ?? null };
-    return { id, trap: { position: pointOf(trap), heading: trap.heading, readyAt: deadline(tick, trap.cooldown), kind } };
+    return { id, value: { position: pointOf(trap), heading: trap.heading, readyAt: deadline(tick, trap.cooldown), kind } };
   });
-  const stations: StationEntry[] = [
+  const stations: Row<number, Station>[] = [
     ...s.map.chargers.map(c => ({ kind: 'charging' as const, position: pointOf(c) })),
-    ...s.map.stations.map(st => ({ kind: 'transit' as const, position: pointOf(st) }))].map((station, id) => ({ id, station }));
+    ...s.map.stations.map(st => ({ kind: 'transit' as const, position: pointOf(st) }))].map((value, id) => ({ id, value }));
 
-  const containers: ContainerEntry[] = mapContainers.map((c, id) => ({ id, container: { kind: c.kind, opened: false,
-    ...(c.kind === 'trunk' ? { face: { at: pointOf(c), normal: pointOf(c.normal) } } : {}),
-    roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } }));
-  const barrels: BarrelEntry[] = s.content.explosiveBarrel
-    ? props.flatMap((p, id) => ('profile' in p && p.profile === 'explosive-barrel') ? [{ id, barrel: { fuse: null, igniter: null } }] : [])
+  const containers: Row<number, Container>[] = mapContainers.map((c, id) => {
+    const kind: ContainerKind = c.kind === 'trunk' ? { kind: 'trunk', at: pointOf(c), normal: pointOf(c.normal) } : { kind: c.kind };
+    return { id, value: { kind, opened: false, roll: { key: c.id, weights: siteWeights(s.map, c), labels: [...c.labels] } } };
+  });
+  const barrels: Row<number, Barrel>[] = s.content.explosiveBarrel
+    ? props.flatMap((p, id) => ('profile' in p && p.profile === 'explosive-barrel') ? [{ id, value: { fuse: null, igniter: null } }] : [])
     : [];
-  const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, ...(containers.length ? { containers } : {}),
-    ...(barrels.length ? { barrels } : {}),
-    exits: mapExits(s.map).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX };
+  const state: State = { actors, items, projectiles: [], hooks: [], gates, traps, stations, containers, barrels,
+    exits: mapExits(s.map).map(exit => ({ position: pointOf(exit), slots: s.content.exitSlots })), sensors: s.map.sensors.map(pointOf), hazardX: s.hazardX,
+    blood: [], bloodThrown: 0 };
 
   // --- Floors ------------------------------------------------------------
-  const ranked = [...s.map.motorSurfaces ?? []].sort((a, b) => compare(a.id, b.id));
-  const rank = new Map(ranked.map((f, i) => [f, i] as const));
-  const motorSurfaces: MotorSurface[] = [...s.map.motorSurfaces ?? []].sort((a, b) => b.priority - a.priority || compare(a.id, b.id))
-    .map(f => ({ idRank: rank.get(f)!, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
-      speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
+  const surfaces: MotorSurface[] = (s.map.motorSurfaces ?? []).map(f => ({ id: f.id, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
+    speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
 
   const graceTicks = s.content.hazardGraceTicks;
   const ticksAfterGrace = Math.max(0, s.timeLimit - graceTicks);
   const closeLeadTicks = Math.min(s.content.hazardCloseLeadTicks ?? 0, Math.floor(ticksAfterGrace / 2));
   return {
-    setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies, motorSurfaces,
+    setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies: bodies.sort((a, b) => bodyOrder(a.id, b.id)),
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
-      hazardWall: {
+      wall: {
         mapWidth: s.map.width, graceTicks, closeTick: s.timeLimit - closeLeadTicks,
       },
       // Actors and spots lie inside the map's box (the old collision test's first condition).
       bounds: [0, 0, s.map.width, s.map.height],
       entryX: s.map.entry?.x ?? 0,
       bots: { hearing: s.content.hearingResponse === 'temperament',
-        hunting: s.content.hunting === 'front' ? 2 : s.content.hunting === 'sweep' ? 1 : 0,
+        hunting: s.content.hunting === 'front' || s.content.hunting === 'sweep' ? s.content.hunting : 'none',
         portals: s.content.hunterPlanning === 'portals', selectableTransit: s.content.transit === 'selectable',
         bloodSearch: s.content.bloodSearch ?? false,
         roster: s.players.map(p => ({ actor: actorOfPlayer.get(p.id)!,
           ...botLabel(playerOfActor.values(), p.id), inventory: p.inventory !== undefined })) },
-      tuning: tuningOf(s), known: knownOf(s, actorOfPlayer, gateIndex) },
+      combat: tuningOf(s, surfaces), known: knownOf(s, actorOfPlayer, gateIndex), endless: false },
     ids: { actorAtSlot, slotOfActor, actorOfPlayer, playerOfActor, bindPlayer, buildingIds, gateIndex, gateIds, trapIndex, trapIds, chargerIndex, transitIndex, stations: stationList,
       propNumber, propLabels: props.map(p => p.label), containerIndex, containerIds, geometryNumber, geometryIds: geometry.map(g => g.id) },
   };
 }
 
 /** What scenarios arranged for contestants to know (`Player.knows`), in actor order; a room arranges none. */
-function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateIndex: ReadonlyMap<string, number>): KnownSetup[] {
+function knownOf(s: Game, actorOfPlayer: ReadonlyMap<PlayerId, number>, gateIndex: ReadonlyMap<string, number>): Row<number, Known>[] {
   return s.players.filter(p => p.knows).map(p => {
     if (p.role !== 'contestant') refuse(`${p.id} is not a contestant, so it cannot be arranged to know anything`);
     const gates = [...p.knows!.gates].map(([id, door]) => {
       const gate = gateIndex.get(id);
       if (gate === undefined) refuse(`${p.id} remembers gate ${id}, which the map lacks`);
-      return { gate: gate!, open: door.open, locked: door.locked };
-    }).sort((a, b) => a.gate - b.gate);
-    return { actor: actorOfPlayer.get(p.id)!, surveyed: [...p.knows!.surveyed].sort((a, b) => a - b), gates };
-  }).sort((a, b) => a.actor - b.actor);
+      return { id: gate!, value: { open: door.open, locked: door.locked } };
+    }).sort((a, b) => a.id - b.id);
+    return { id: actorOfPlayer.get(p.id)!, value: { surveyed: [...p.knows!.surveyed].sort((a, b) => a - b), gates } };
+  }).sort((a, b) => a.id - b.id);
 }
 
 // ---------------------------------------------------------------------------
@@ -441,6 +461,13 @@ interface MatchExports {
 }
 type MatchCore = CoreExports & MatchExports;
 
+function wordsOf(write: (w: WordWriter) => void): Float64Array {
+  const w = new WordWriter();
+  write(w);
+  return w.done();
+}
+const xy = ([x, y]: Point) => ({ x, y });
+
 const live = new FinalizationRegistry<{ core: MatchCore; pointer: number }>(({ core, pointer }) => core.match_free(pointer));
 
 /**
@@ -448,20 +475,20 @@ const live = new FinalizationRegistry<{ core: MatchCore; pointer: number }>(({ c
  * call may grow WASM memory, and decodes the output into objects before the next, so nothing borrowed outlives a call.
  */
 export class TickMatch {
-  readonly setup: MatchSetup;
+  readonly setup: Setup;
   readonly ids: MatchIds;
   readonly #core: MatchCore;
   #pointer: number;
 
   /** Packs `setup` (from `matchSetup(s)`, which the caller may adjust first) and starts the match. Throws when the core refuses it. */
-  constructor(s: Game, setup: MatchSetup, ids: MatchIds, navigation?: number) {
+  constructor(s: Game, setup: Setup, ids: MatchIds, navigation?: number) {
     const sight = sightOf(s), map = s.map;
     // The map's handles first: building one may grow the memory, and the core copies them.
     const { core, index, gates } = sight.queryHandles(map);
     const roofs = sight.discoveryHandle(map, discoveryTables);
     const discovery = s.content.discovery ? roofs : 0;
     const matchCore = core as MatchCore;
-    const words = encodeSetup(setup), bytes = words.length * 8, buffer = matchCore.core_alloc(bytes) >>> 0;
+    const words = wordsOf(w => putSetup(w, setup)), bytes = words.length * 8, buffer = matchCore.core_alloc(bytes) >>> 0;
     if (buffer === 0) throw new Error('tick-match: the core refused the match setup');
     let pointer: number;
     let refused: { at: number; reason: string } | undefined;
@@ -499,19 +526,24 @@ export class TickMatch {
     if (this.#pointer === 0) throw new Error('tick-match: the match is disposed');
     return this.#pointer;
   }
-  /** The words of the last call's output at `pointer`, decoded by `read`. */
-  #read<T>(pointer: number, read: (words: Float64Array) => T): T {
+  /** The value in the last call's output at `pointer`, which `read` must read to its end. */
+  #read<T>(pointer: number, read: (r: WordReader) => T): T {
     const core = this.#core, length = core.match_output_len(this.#pointer);
-    return read(new Float64Array(core.memory.buffer, pointer >>> 0, length));
+    const r = new WordReader(new Float64Array(core.memory.buffer, pointer >>> 0, length));
+    return r.whole(read(r));
+  }
+  /** Fill the match's input buffer with what `write` writes. */
+  #write(write: (w: WordWriter) => void): void {
+    const words = wordsOf(write), input = this.#core.match_input(this.#live(), words.length) >>> 0;
+    new Float64Array(this.#core.memory.buffer, input, words.length).set(words);
   }
 
   /** Queue inbound rows for `tick`; one flag per row, true when the match queued it. */
   submit(tick: Tick, rows: readonly Inbound[]): boolean[] {
     const game = this.#live(), core = this.#core;
     if (!rows.length) return [];
-    const words = encodeInbound(rows);
-    const input = core.match_input(game, words.length) >>> 0;
-    new Float64Array(core.memory.buffer, input, words.length).set(words);
+    // Each row behind its word count, so the core can refuse one alone.
+    this.#write(w => { for (const row of rows) w.framed(() => putInbound(w, row)); });
     core.match_submit(game, tick, rows.length);
     const flags = core.match_submit_flags(game) >>> 0;
     const queued = Array.from(new Uint8Array(core.memory.buffer, flags, rows.length), flag => flag === 1);
@@ -519,65 +551,66 @@ export class TickMatch {
     if (accepted.length) for (const take of this.#submitted) take(tick, accepted);
     return queued;
   }
-  readonly #followers: ((completed: DecodedTick, presented: Presented) => void)[] = [];
+  readonly #followers: ((completed: CompletedTick, effects: readonly Effect[]) => void)[] = [];
   readonly #submitted: ((tick: Tick, rows: readonly Inbound[]) => void)[] = [];
   /**
    * Hand every completed tick and what it presents to `take` as the step decodes it, before the step returns, and, given `submitted`, the rows
    * the match queued for a tick as they are submitted (the frames, `tick-frame.ts`).
    */
-  follow(take: (completed: DecodedTick, presented: Presented) => void, submitted?: (tick: Tick, rows: readonly Inbound[]) => void): void {
+  follow(take: (completed: CompletedTick, effects: readonly Effect[]) => void, submitted?: (tick: Tick, rows: readonly Inbound[]) => void): void {
     this.#followers.push(take);
     if (submitted) this.#submitted.push(submitted);
   }
   /** Step one tick, or null once the match is over. */
-  step(): DecodedTick | null {
+  step(): CompletedTick | null {
     const pointer = this.#core.match_step(this.#live()) >>> 0;
     if (pointer === 0) return null;
-    const { completed, presented } = this.#read(pointer, decodeStep);
-    for (const take of this.#followers) take(completed, presented);
+    const { completed, effects } = this.#read(pointer, getLiveStep);
+    for (const take of this.#followers) take(completed, effects);
     return completed;
   }
-  snapshot(): Snapshot { return this.#read(this.#core.match_snapshot(this.#live()), decodeSnapshot); }
+  snapshot(): Snapshot { return this.#read(this.#core.match_snapshot(this.#live()), getSnapshot); }
   #actor(id: PlayerId): number {
     const word = this.ids.actorOfPlayer.get(id);
     if (word === undefined) throw new RangeError(`tick-match: no player ${id}`);
     return word;
   }
   /** A contestant's discovery memory as of the last completed tick; null for none. */
-  memory(id: PlayerId): Memory | null { return this.#read(this.#core.match_memory(this.#live(), this.#actor(id)), decodeMemory); }
+  memory(id: PlayerId): Memory | null { return this.#read(this.#core.match_memory(this.#live(), this.#actor(id)), r => r.flag() ? getMemory(r) : null); }
   /** The remaining route in the core planner, projected on demand for diagnostics. */
   botRoute(id: PlayerId): { x: number; y: number }[] {
-    return this.#read(this.#core.match_bot_route(this.#live(), this.#actor(id)), words =>
-      Array.from({ length: words.length / 2 }, (_, i) => ({ x: words[i * 2]!, y: words[i * 2 + 1]! })));
+    return this.#read(this.#core.match_bot_route(this.#live(), this.#actor(id)), r => r.list(r => xy([r.finite(), r.finite()])));
   }
   /** Routes for the private snapshot. An empty plan is distinct from an actor with no plan. */
-  botRoutes() { return this.#read(this.#core.match_bot_routes(this.#live()), decodeBotRoutes); }
+  botRoutes() {
+    return this.#read(this.#core.match_bot_routes(this.#live()), r => r.list(getBotRoute)).map(({ actor, route }) => ({ actor, route: route.map(xy) }));
+  }
   /** Per-tick bot decision traces (goal, target, steering, and remaining route) for diagnostics. */
-  botTraces() { return this.#read(this.#core.match_bot_traces(this.#live()), decodeBotTraces); }
+  botTraces() {
+    return this.#read(this.#core.match_bot_traces(this.#live()), r => r.list(getTracedBot)).map(({ actor, trace, route }) => ({ actor, ...trace,
+      pos: xy(trace.pos), target: xy(trace.target), leg: xy(trace.leg), waypoint: xy(trace.waypoint), steered: xy(trace.steered), movement: xy(trace.movement),
+      route: route.map(xy) }));
+  }
   /**
    * What each viewer may receive at the last completed tick, decided by the core in one call (docs/27.2 "The core's
    * projection"). `held` is how many of its discovered cells the caller already holds; `stranded`, whether the room ended the
    * match stranding its active contestants. `reach` is the potential radius.
    */
-  admit(viewers: readonly { id: PlayerId; held: number }[], reach: number, stranded: boolean): ReturnType<typeof decodeAdmissions> {
+  admit(viewers: readonly { id: PlayerId; held: number }[], reach: number, stranded: boolean): Admissions {
     const game = this.#live(), core = this.#core;
-    const words = [reach, stranded ? 1 : 0, viewers.length, ...viewers.flatMap(v => [this.#actor(v.id), v.held])];
-    const input = core.match_input(game, words.length) >>> 0;
-    new Float64Array(core.memory.buffer, input, words.length).set(words);
+    this.#write(w => putAdmissionRequest(w, { reach, stranded, viewers: viewers.map(v => ({ actor: this.#actor(v.id), held: v.held })) }));
     const pointer = core.match_admit(game) >>> 0;
     if (pointer === 0) throw new Error('tick-match: the core refused the admission request');
-    return this.#read(pointer, decodeAdmissions);
+    return this.#read(pointer, getAdmissions);
   }
   /** An effect arranged before the start, drawn until `expiresAt`; in the frame's order, so effect indices agree. */
   arrangeEffect(kind: EffectId, x: number, y: number, radius: number, expiresAt: Tick): void {
-    if (!this.#core.match_arrange_effect(this.#live(), effectCode(kind), x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
+    if (!this.#core.match_arrange_effect(this.#live(), kind, x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
   }
   /** Set up a permanent lab spring between two authored prop numbers. */
   labSpring(a: number, b: number, rest: number, stiffness: number, damping: number, maxForce: number): void {
-    const core = this.#core, game = this.#live();
-    const input = core.match_input(game, 6) >>> 0;
-    new Float64Array(core.memory.buffer, input, 6).set([a, b, rest, stiffness, damping, maxForce]);
-    if (!core.match_lab_spring(game)) throw new RangeError('tick-match: the core refused a lab spring');
+    this.#write(w => putLabSpring(w, { a, b, rest, stiffness, damping, maxForce }));
+    if (!this.#core.match_lab_spring(this.#live())) throw new RangeError('tick-match: the core refused a lab spring');
   }
   /** Queue a Lab-only impulse with the core's carried work for the next solve. */
   labImpulse(actor: PlayerId, [x, y]: Point): void {
@@ -586,20 +619,14 @@ export class TickMatch {
   }
   /** Read solver diagnostics on demand, outside the match's published state and recording. */
   labDiagnostics() {
-    return this.#read(this.#core.match_lab_diagnostics(this.#live()), words => {
-      const r = new Reader(words);
-      const point = () => ({ x: r.finite(), y: r.finite() });
-      const contacts = Array.from({ length: r.count(9) }, () =>
-        ({ a: r.body(), b: r.body(), point: point(), normal: point(), distance: r.finite() }));
-      const forces = [];
-      while (!r.empty) forces.push({ body: r.body(), point: point(), force: point() });
-      return { contacts, forces };
-    });
+    const { contacts, forces } = this.#read(this.#core.match_lab_diagnostics(this.#live()), getLabDiagnostics);
+    return { contacts: contacts.map(c => ({ ...c, point: xy(c.point), normal: xy(c.normal) })),
+      forces: forces.map(f => ({ ...f, point: xy(f.point), force: xy(f.force) })) };
   }
   /** Where an actor without a body stands at the start, as the frames take it from the game. */
   stand(word: number, x: number, y: number): void { this.#core.match_stand(this.#live(), word, x, y); }
   /** The cues a player hears as of the last completed tick, oldest first. */
-  heard(id: PlayerId): Cue[] { return this.#read(this.#core.match_heard(this.#live(), this.#actor(id)), decodeCues); }
+  heard(id: PlayerId): Cue[] { return this.#read(this.#core.match_heard(this.#live(), this.#actor(id)), r => r.list(getCue)); }
   /** The last command sequence spent for the player, or null. */
   acknowledged(id: PlayerId): number | null { return this.acknowledgedActor(this.#actor(id)); }
   /** The last command sequence spent for an actor word, for a caller that seats people itself (the waiting yard). */

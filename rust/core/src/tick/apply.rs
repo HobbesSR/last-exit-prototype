@@ -11,6 +11,7 @@ use super::state::{
 use super::vitals::{Context, Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
 use super::{GateId, StationId, Target};
+use crate::layout::{self, Layout, Reader, Type, Types};
 
 const KILL_CREDIT_CONTEST: u64 = 0x6b69_6c6c_0000_0000;
 const AGGRESSION_CONTEST: u64 = 0x6167_6772_0000_0000;
@@ -138,25 +139,26 @@ pub struct SpawnKey {
     pub ordinal: u64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(ids = "RejectionId")]
 pub enum Rejection {
     SkillCooldown,
     HookCapacity,
     Drop,
-    DropAmmo(AmmoFamily),
+    DropAmmo(#[layout(name = "family")] AmmoFamily),
     Reload,
     SelectSlot,
     MoveSlot,
-    Pickup(ItemId),
-    Swap(ItemId),
-    Interaction(Option<Target>),
-    GateLocked(GateId),
-    GateOccupied(GateId),
-    GateContested(GateId),
-    Transit(StationId),
+    Pickup(#[layout(name = "item")] ItemId),
+    Swap(#[layout(name = "item")] ItemId),
+    Interaction(#[layout(name = "target")] Option<Target>),
+    GateLocked(#[layout(name = "gate")] GateId),
+    GateOccupied(#[layout(name = "gate")] GateId),
+    GateContested(#[layout(name = "gate")] GateId),
+    Transit(#[layout(name = "station")] StationId),
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum HookRelease {
     Cancelled,
     Expired,
@@ -180,13 +182,26 @@ impl From<Point> for EventPoint {
     }
 }
 
+impl Layout for EventPoint {
+    fn put(&self, w: &mut Vec<f64>) {
+        self.position().put(w);
+    }
+    fn get(r: &mut Reader) -> layout::Result<Self> {
+        Point::get(r).map(Self::from)
+    }
+    fn describe(types: &mut Types) -> Type {
+        Point::describe(types)
+    }
+}
+
 impl EventPoint {
     pub fn position(self) -> Point {
         self.0.map(f64::from_bits)
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(ids = "FactId")]
 pub enum Fact {
     Hit {
         source: Entity,
@@ -392,7 +407,7 @@ impl Fact {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub struct Event {
     pub id: u64,
     pub tick: Tick,

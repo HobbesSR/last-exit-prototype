@@ -78,7 +78,7 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.deepEqual(w.players.map(p => p.id), ['b']);
     assert.equal(waitingView(w, 'b').bodies.length, 1, 'only the people still there are drawn');
     stepWaiting(w);
-    assert.deepEqual(w.core.match.snapshot().poses.map(p => entityName(p.body.kind)), ['actor'], "and the leaver's body is gone");
+    assert.deepEqual(w.core.match.snapshot().poses.map(p => entityName(p.id.kind)), ['actor'], "and the leaver's body is gone");
   } finally {
     w.dispose();
   }

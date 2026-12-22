@@ -14,7 +14,7 @@ import { matchSetup, TickMatch } from './tick-match.ts';
 import { BodyLives } from './tick-records.ts';
 import { templatesOf } from './body-templates.ts';
 import { wireIds, type WireIdKey, type WireIds } from './wire-ids.ts';
-import type { DecodedTick, Inbound, Observation, PoseEntry } from './tick-codec.ts';
+import type { BodyRef, CompletedTick, Inbound, Observation, Pose, Row } from './tick-codec.ts';
 import type { BodyShape, PhysicsBodyView } from '../physics/types.ts';
 import type { GameMap, Kit, MatchContent, Player, PlayerId, PlayerIdx, PlayerInput, Role, Tick } from '../types.ts';
 
@@ -48,7 +48,7 @@ interface YardMatch {
   shapes: Record<Role, BodyShape>;
   lives: BodyLives;
   /** Each seated body's last pose, by actor word. */
-  poses: Map<number, PoseEntry>;
+  poses: Map<number, Row<BodyRef, Pose>>;
   /** Actor words active as of the last completed tick. */
   active: Set<number>;
 }
@@ -101,11 +101,11 @@ async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ 
   const { setup, ids } = matchSetup(game);
   setup.timeLimit = YARD_TIME_LIMIT;
   setup.endless = true;
-  setup.hazardWall = null;
+  setup.wall = null;
   setup.state.exits = [];
   setup.state.items = [];
-  setup.bots = { ...setup.bots!, roster: [] };
-  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: PresenceId.pending, respawnAt: null, bot: false };
+  setup.bots.roster = [];
+  for (const entry of setup.state.actors) entry.value = { ...entry.value, presence: PresenceId.pending, respawnAt: null, bot: false };
   // Nobody is a bot, so the match needs no navigation.
   const match = new TickMatch(game, setup, ids, 0);
   const t = templatesOf(game);
@@ -153,17 +153,17 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
 }
 
 /** Take one completed tick: who is active, where each body stands, its lifetime, and each person's place and aim. */
-function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
-  for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) core.active.add(e.word); else core.active.delete(e.word);
+function follow(w: Waiting, core: YardMatch, t: CompletedTick): void {
+  for (const e of t.changes.actors) if (e.value.presence === PresenceId.active) core.active.add(e.id); else core.active.delete(e.id);
   for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === EntityId.actor) core.poses.delete(marker.body.id);
   core.lives.take(t.discontinuities);
-  for (const pose of t.changes.poses) if (pose.body.kind === EntityId.actor) core.poses.set(pose.body.id, pose);
-  const aims = new Map(t.changes.actors.map(e => [e.word, e.actor.aim] as const));
+  for (const pose of t.changes.poses) if (pose.id.kind === EntityId.actor) core.poses.set(pose.id.id, pose);
+  const aims = new Map(t.changes.actors.map(e => [e.id, e.value.aim] as const));
   for (const p of w.players) {
     const word = w.seats.get(p.id);
     if (word === undefined) continue;
     const pose = core.poses.get(word);
-    if (pose) { p.x = pose.at[0]; p.y = pose.at[1]; }
+    if (pose) { [p.x, p.y] = pose.value.at; }
     const aim = aims.get(word);
     if (aim !== undefined) p.heading = aim;
   }
@@ -173,7 +173,7 @@ function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
 function observe(w: Waiting, ...observations: Observation[]): void {
   const core = w.core;
   if (!core || w.disposed || !observations.length) return;
-  const rows: Inbound[] = observations.map(observation => ({ type: 'observation', observation }));
+  const rows: Inbound[] = observations.map(observation => ({ kind: 'observation', observation }));
   if (!core.match.submit(w.tick + 1 - core.base, rows).every(Boolean)) throw new Error('waiting: the yard refused an observation');
 }
 
@@ -235,7 +235,7 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     w.players[w.players.indexOf(old)] = p;
     if (!continuing) w.carried.delete(id);
     if (old.role !== role) unseat(w, id);
-    else if (!continuing && w.seats.has(id)) observe(w, { kind: ObservationId.join, actor: w.seats.get(id)! });
+    else if (!continuing && w.seats.has(id)) observe(w, { kind: ObservationId.join, actor: w.seats.get(id)!, kit: null, botLabel: null });
   } else {
     w.players.push(p);
     let slot = 0;
@@ -299,7 +299,7 @@ export function stepWaiting(w: Waiting): void {
     const word = w.seats.get(p.id);
     if (word === undefined || !core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
     w.carried.delete(p.id);
-    if (input) rows.push({ type: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
+    if (input) rows.push({ kind: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
       input: { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true } } });
   }
   core.match.submit(tick, rows);
@@ -331,12 +331,12 @@ export function waitingView(w: Waiting, id: PlayerId) {
   if (core && !w.disposed) for (const p of [...w.players].sort((a, b) => slotOf(w, a.id) - slotOf(w, b.id))) {
     const word = w.seats.get(p.id), pose = word === undefined ? undefined : core.poses.get(word);
     if (!pose || !core.active.has(word!)) continue;
-    const key = bodyKey(pose.body), life = core.lives.get(key)!;
+    const key = bodyKey(pose.id), { at, angle, velocity } = pose.value, life = core.lives.get(key)!;
     bodies.push(physicsBodyFields({
       id: life.id,
       kind: 'actor',
       shape: core.shapes[p.role],
-      x: pose.at[0], y: pose.at[1], angle: pose.angle, vx: pose.velocity[0], vy: pose.velocity[1],
+      x: at[0], y: at[1], angle, vx: velocity[0], vy: velocity[1],
       generation: life.generation,
       owner: { kind: 'actor', playerIdx: slotOf(w, p.id) },
       ...(core.lives.placed(key) ? { discontinuity: 'placed' as const } : {})

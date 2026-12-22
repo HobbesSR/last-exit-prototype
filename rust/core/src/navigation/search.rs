@@ -5,6 +5,7 @@ use super::{
     geometry::{self, Point, Portal},
     side_edges,
 };
+use crate::layout::Layout;
 use crate::{
     runtime_map::{Layer, Tile, Values},
     runtime_navigation::RuntimeNavigation,
@@ -129,7 +130,7 @@ impl Knowledge {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub enum RouteStatus {
     Complete,
     Speculative,

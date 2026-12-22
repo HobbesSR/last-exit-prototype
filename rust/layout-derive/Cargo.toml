@@ -1,0 +1,17 @@
+[package]
+name = "last-exit-layout-derive"
+description = "`#[derive(Layout)]`: a boundary record's reader, writer and description from its Rust declaration (docs/27.5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+# Build-time only: neither reaches a shipped binary. Both were already in the lockfile through the edge.
+proc-macro2 = "1"
+quote = "1"
+syn = "2"

@@ -1,5 +1,6 @@
 //! Current-state hook flight and bounded tether policy (27.2 R5–R6).
 
+use crate::layout::Layout;
 use crate::math::{cos, hypot, sin};
 use crate::physics::{DT, SUBSTEPS};
 
@@ -31,7 +32,7 @@ pub(super) const GRAPPLE: HookTuning = HookTuning {
 const GRAPPLE_BREAK_FORCE: f64 = 12_000.0;
 const ANCHOR_TOLERANCE: f64 = 1.0;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Layout)]
 pub struct HookTuning {
     pub range: f64,
     pub speed: f64,

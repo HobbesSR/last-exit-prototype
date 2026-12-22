@@ -4,7 +4,9 @@ import { Writable } from 'node:stream';
 import { mkdir, mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { botCommandDigest } from '../server/bot-recording.js';
+import { botCommandDigest, botCommandWords } from '../server/bot-recording.js';
+import { TargetId } from '../shared/enum-tables.ts';
+import { emptyInput } from '../shared/simulation/tick-codec.ts';
 import { createReplayWriter, frameLine, MAX_DIAGNOSTIC_MARKS } from '../server/replay-writer.js';
 import { settledLayer } from '../shared/frame-layers.ts';
 import { createGame, disposePhysics, snapshot, step } from '../shared/simulation.ts';
@@ -388,4 +390,14 @@ test('the worker-owned file output preserves exact archive bytes and store publi
     assert.equal(meta.sha256, storedDigest(stored));
     assert.deepEqual((await createFileReplayStore(directory)).list(), [meta]);
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('the bot command words a digest covers keep the layout committed recordings hashed', () => {
+  const command = (source, input) => ({ kind: 'command', command: { actor: 2 ** 32 + 1, source, tick: 7, seq: 3, input: { ...emptyInput(), ...input } } });
+  const full = { movement: [0.5, -1], aim: 1.25, attack: true, utilitySlot: 2, interact: true, target: { kind: TargetId.container, id: 9 }, slot: 4,
+    moveSlot: [1, 5], drop: { kind: 'slot', slot: 3 }, reload: true, dropAmmo: { family: 'shotgun', count: 6 }, transit: 8 };
+  const words = botCommandWords([command('player', full), { kind: 'observation' }, command('bot', full), command('bot', { target: { kind: TargetId.unresolved }, drop: { kind: 'selected' } })]);
+  assert.deepEqual([...words], [
+    0, 2 ** 32 + 1, 1, 7, 3, 0.5, -1, 1, 1.25, 0, 1, 1, 2, 0, 1, 1, 5, 9, 1, 4, 1, 1, 5, 1, 1, 3, 1, 1, 2, 6, 1, 8,
+    0, 2 ** 32 + 1, 1, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
 });

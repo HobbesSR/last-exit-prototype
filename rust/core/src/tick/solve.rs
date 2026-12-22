@@ -1,3 +1,4 @@
+use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -19,7 +20,8 @@ pub(super) const MAX_DYNAMIC: usize = 8192;
 pub(super) const BODY_CAPACITY: usize = 8192;
 pub(super) const MAX_CONSTRAINTS: usize = 8;
 
-#[derive(Clone)]
+#[derive(Clone, Layout)]
+#[layout(check = BodySpec::refused)]
 pub struct BodySpec {
     pub params: BodyParams,
     pub shape: u32,
@@ -30,6 +32,13 @@ pub struct BodySpec {
 }
 
 impl BodySpec {
+    fn refused(&self) -> Option<&'static str> {
+        let [a, b] = self.dimensions;
+        (!self.vertices.len().is_multiple_of(2)
+            || !physics::shape_valid(self.shape, a, b, &self.vertices))
+        .then_some("not a valid body shape")
+    }
+
     pub(super) fn radius(&self) -> f64 {
         let [a, b] = self.dimensions;
         if self.shape == physics::SHAPE_CIRCLE {
@@ -65,13 +74,13 @@ pub struct Tether {
     pub break_distance: f64,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum ContactKind {
     Started,
     Stopped,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub struct Contact {
     pub substep: u8,
     pub a: BodyId,

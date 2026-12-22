@@ -115,16 +115,16 @@ async function cell(map, size, kind, count, condition) {
     const extra = bodies(s, kind, count, awake, rng);
     if (condition === 'mixed') extra.push(...movers(s, extra, rng));
     const { setup, ids } = matchSetup(s, extra);
-    const drops = setup.tuning.items.drops;
+    const drops = setup.combat.items.drops;
     drops.bodyCapacity = drops.optionalBodyCapacity = Math.max(drops.bodyCapacity, extra.length + s.players.length + (s.map.physicsProps?.length ?? 0));
-    setup.hazardWall = null; setup.state.exits = [];
+    setup.wall = null; setup.state.exits = [];
     // Floor drag scales each body's own damping, so cells with movers zero it to keep them moving.
-    if (moving) for (const { body } of setup.bodies) body.damping = body.damping.map(d => d === null ? null : 0);
+    if (moving) for (const { value: { params } } of setup.bodies) params.damping = params.damping.map(d => d === null ? null : 0);
     const core = new TickMatch(s, setup, ids);
     if (condition === 'mixed') core.labSpring(ids.propNumber.get('mover-a'), ids.propNumber.get('mover-b'), 80, 400, 0, 1e6);
     return { core, ids };
   })();
-  const label = (pose) => pose.body.kind === EntityId.prop ? match.ids.propLabels[pose.body.id] : undefined;
+  const label = (pose) => pose.id.kind === EntityId.prop ? match.ids.propLabels[pose.id.id] : undefined;
   const step = () => { if (!match.core.step()) throw new Error(`${size} ${kind} ${condition} ${count}: the match ended`); };
   try {
     for (let t = 0; t < (awake ? 10 : warmup); t++) step();
@@ -141,8 +141,8 @@ async function cell(map, size, kind, count, condition) {
         const poses = match.core.snapshot().poses;
         const counted = poses.filter(p => label(p)?.startsWith('bench-'));
         if (counted.length !== count) throw new Error(`${size} ${kind} ${condition} ${count}: ${counted.length} counted bodies`);
-        if (count) awakeSum += counted.filter(p => !p.sleeping).length / count;
-        if (condition === 'mixed') moverAwake += poses.filter(p => label(p)?.startsWith('mover-') && !p.sleeping).length / 2;
+        if (count) awakeSum += counted.filter(p => !p.value.sleeping).length / count;
+        if (condition === 'mixed') moverAwake += poses.filter(p => label(p)?.startsWith('mover-') && !p.value.sleeping).length / 2;
         samples++;
       }
     }

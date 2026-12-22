@@ -1,5 +1,6 @@
 import type { CoreExports } from '../core.ts';
-import { encodePredictionBodies } from '../simulation/tick-codec.ts';
+import { putBodySpec } from '../simulation/tick-layout.generated.ts';
+import { WordWriter } from '../simulation/words.ts';
 import { setupBody } from './body-spec.ts';
 import type { BodySpec, MotorIntent, PhysicsContact, Transform } from './types.ts';
 
@@ -7,7 +8,10 @@ const live = new FinalizationRegistry<{ core: CoreExports; pointer: number }>(({
 
 /** A correction-local solve. Callers supply only the ordered footprints visible to the client. */
 export function createPredictionIsland(core: CoreExports, bodies: readonly BodySpec[], observe: boolean) {
-  const words = encodePredictionBodies(bodies.map(setupBody));
+  const w = new WordWriter();
+  w.u32(bodies.length);
+  for (const body of bodies) putBodySpec(w, setupBody(body));
+  const words = w.done();
   const buffer = core.core_alloc(words.byteLength) >>> 0;
   let pointer: number;
   try {

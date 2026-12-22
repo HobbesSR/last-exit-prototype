@@ -1,13 +1,14 @@
 //! The passive contestant shield and its carried battery power.
 use super::inventory::{EXTRACTION_RESERVE, TOOL_SLOT};
 use super::{Actor, ActorKind, EquipmentKind, ItemCatalogue, ItemId, Presence, Tick, ToolKind};
+use crate::layout::Layout;
 
 const CHARGE_TIME: Tick = 20;
 const RECOVERY_DELAY: Tick = 60;
 /// Shield capacity as a share of max health, matching `PROJECTOR_CAPACITY_RATIO` in `shared/simulation/rules.ts`.
 pub const CAPACITY_RATIO: f64 = 0.5;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Projector {
     pub item: ItemId,
     pub phase: Phase,
@@ -15,7 +16,7 @@ pub struct Projector {
     pub shield: f64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum Phase {
     Unpowered,
     Charging,

@@ -13,8 +13,8 @@ the match's own table. Rosters and recorded commands carry the resolved `Kit`
 ([24](24-networking-privacy.md#wire-protocol-and-middleware-boundary)).
 
 Migrate closed simulation vocabularies one at a time. Migrated ones use
-named numeric constants in `shared/enum-tables.ts`, with literal unions derived
-from the frozen objects for type erasure: kit, effect, actor presence, equipment,
+named numeric constants, generated from the core's enums and re-exported by
+`shared/enum-tables.ts` ([27.3](27.3-tick-adapters.md#generated-layouts)): kit, effect, actor presence, equipment,
 interaction target, observation, carried row, fact, rejection and entity (which
 covers bodies). `vocabulary` makes each one's checked lookups in both directions.
 Check names against the pinned vocabulary on entry to the tick. Content, roster
@@ -28,7 +28,8 @@ inbound row's own type) are still names.
 The relational migration ([24.4](24.4-relational-data-model.md), #1147) introduces
 zero-cost numeric brands `PlayerIdx` and `GateIdx` for dense match-local array slots.
 Connection and map-artifact labels remain strings; projected relations are numeric. The item portion (#1150) uses numeric `ItemId` for ground items, inventory identities/lineage, reloads, discovery and item launch associations. `GameMap<ItemLabel>` describes artifact input, `Game.map` holds `GameMap<ItemId>`, and `Snapshot` defaults to numeric `ItemId`; generic item/player records keep these boundaries checked. Immutable publications preserve frame sharing without converting numeric records to legacy labels.
-`shared/enum-tables.ts` declares frozen vocabulary order explicitly; content display
+`shared/enum-tables.ts` holds each frozen vocabulary in an explicit order. The tables messages number by are generated
+from the wire schema ([27.5](27.5-remaining-migration.md#the-wire-schema)). Content display
 descriptors and equipped weapon codes use that order rather than object insertion order.
 
 `erasableSyntaxOnly` and `exactOptionalPropertyTypes` are on; `noUncheckedIndexedAccess` is not. Enabling it is worthwhile and is deliberately left as separate work: this codebase indexes arrays constantly, and the change belongs in a pass that can consider each site rather than one that sprays assertions.

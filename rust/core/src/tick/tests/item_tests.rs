@@ -844,7 +844,10 @@ fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
             reload: true,
             attack: true,
             slot: Some(1),
-            drop_ammo: Some((AmmoFamily::Automatic, 5)),
+            drop_ammo: Some(DropAmmo {
+                family: AmmoFamily::Automatic,
+                count: 5,
+            }),
             ..Input::default()
         },
     );
@@ -958,7 +961,10 @@ fn reload_completes_before_fire_and_matching_drops_win_over_new_reloads() {
         1,
         Input {
             reload: true,
-            drop_ammo: Some((AmmoFamily::Pistol, 2)),
+            drop_ammo: Some(DropAmmo {
+                family: AmmoFamily::Pistol,
+                count: 2,
+            }),
             ..Input::default()
         },
     );
@@ -1756,7 +1762,7 @@ fn slot_moves_merge_compatible_stacks_swap_otherwise_follow_selection_and_reject
             tick_no,
             u64::from(tick_no),
             Input {
-                move_slot: Some((from, to)),
+                move_slot: Some([from, to]),
                 ..Input::default()
             },
         );
@@ -2086,7 +2092,10 @@ fn auto_reload_yields_to_same_tick_reserve_drop_and_stun() {
         1,
         Input {
             attack: true,
-            drop_ammo: Some((AmmoFamily::Pistol, 4)),
+            drop_ammo: Some(DropAmmo {
+                family: AmmoFamily::Pistol,
+                count: 4,
+            }),
             ..Input::default()
         },
     );

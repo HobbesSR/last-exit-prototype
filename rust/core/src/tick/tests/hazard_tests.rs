@@ -40,7 +40,11 @@ fn charged_cell(id: ItemId) -> CarriedItem {
 #[test]
 fn wall_advances_on_the_match_clock_and_uses_strict_solved_exposure() {
     let mut scenario = Scenario::default();
-    scenario.hazard_wall(220.0, 2, 10);
+    scenario.hazard_wall(Wall {
+        map_width: 220.0,
+        grace_ticks: 2,
+        close_tick: 10,
+    });
     add_actor(&mut scenario, A, 39.0);
     scenario.state.actors.insert(C, actor(Presence::Active));
     let mut boundary = body(40.0);
@@ -82,7 +86,11 @@ fn wall_advances_on_the_match_clock_and_uses_strict_solved_exposure() {
 #[test]
 fn wall_stays_closed_and_keeps_damaging_until_the_match_deadline() {
     let mut scenario = Scenario::default();
-    scenario.hazard_wall(220.0, 2, 6);
+    scenario.hazard_wall(Wall {
+        map_width: 220.0,
+        grace_ticks: 2,
+        close_tick: 6,
+    });
     add_actor(&mut scenario, A, 220.0);
     let rules = Combat::default();
     let mut game = scenario.start(1, 10);

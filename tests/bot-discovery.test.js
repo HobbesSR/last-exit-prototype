@@ -96,7 +96,7 @@ test('a bot enters a reachable roofed frontier cell rather than giving it up fro
   let movedByIntent = false;
   const advance = () => {
     const tick = stepGame(s);
-    const row = tick.inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor);
+    const row = tick.inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor);
     assert.ok(row, 'the core committed input for the exploring bot');
     movedByIntent ||= row.command.input.movement.some(component => component !== 0);
   };
@@ -105,7 +105,7 @@ test('a bot enters a reachable roofed frontier cell rather than giving it up fro
   for (let i = 0; i < 400 && !memory().seen.includes(roofedCell); i++) advance();
   assert.ok(movedByIntent, 'the committed commands drove exploration');
   assert.ok(memory().seen.includes(roofedCell), 'the roofed cell is seen by going in');
-  const inventory = match.snapshot().state.actors.find(entry => entry.word === actor).actor.inventory;
+  const inventory = match.snapshot().state.actors.find(entry => entry.id === actor).value.inventory;
   assert.ok(memory().items.some(item => item.id === itemId(s, 'indoor-cell'))
     || inventory.slots.some(item => item?.equipment.kind.kind === EquipmentId.cell), 'the cell inside is seen, or already taken');
 });
@@ -137,11 +137,11 @@ test('a contestant routes over unknown ground with the same intent until it surv
   const advance = ({ s, bot, match }) => {
     const tick = stepGame(s);
     const actor = match.ids.actorOfPlayer.get(bot.id);
-    const command = tick.inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor);
+    const command = tick.inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor);
     assert.ok(command, 'the tick spent the contestant bot command');
-    const pose = match.snapshot().poses.find(entry => entry.body.kind === EntityId.actor && entry.body.id === actor);
+    const pose = match.snapshot().poses.find(entry => entry.id.kind === EntityId.actor && entry.id.id === actor);
     assert.ok(pose, 'the bot has a committed pose');
-    return { position: pose.at, route: match.botRoute(bot.id), input: command.command.input };
+    return { position: pose.value.at, route: match.botRoute(bot.id), input: command.command.input };
   };
   const nearCell = route => {
     const end = route?.at(-1);
@@ -155,7 +155,7 @@ test('a contestant routes over unknown ground with the same intent until it surv
   }
   const route = blocked.match.botRoute(blocked.bot.id);
   const actor = blocked.match.ids.actorOfPlayer.get(blocked.bot.id);
-  const position = blocked.match.snapshot().poses.find(entry => entry.body.kind === EntityId.actor && entry.body.id === actor).at;
+  const position = blocked.match.snapshot().poses.find(entry => entry.id.kind === EntityId.actor && entry.id.id === actor).value.at;
   assert.ok(nearCell(route), 'the speculative route targets the remembered cell across the unknown wall');
   const privateRoute = () => snapshot(blocked.s).players.find(player => player.id === blocked.bot.id).route;
   assert.deepEqual(privateRoute(), route, 'the private snapshot reads the planned route from the core');

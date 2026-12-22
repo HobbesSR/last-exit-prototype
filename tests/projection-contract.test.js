@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createGameRecord, snapshot, playerView } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { physicsBodyFields } from '../shared/simulation/projection-contract.ts';
+import { observed } from '../shared/simulation/visibility.ts';
+import { WIRE_RECORDS } from '../shared/wire-schema.generated.ts';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
 import { generatedMap } from './helpers/room-harness.js';
 
@@ -29,6 +31,16 @@ test('unlisted internal fields stay out of own, other-player and directed frame 
   }
   assert.equal(playerView(game, frame, me.id).self.inventory[0].ammo, 7);
   assert.equal(frame.players[0].serverSecret, 'private', 'projection does not edit recorded state');
+});
+
+test('an opponent is sent exactly these fields', () => {
+  // Written out, not read from the schema: a field declared there is copied to every opponent in range, so one that
+  // belongs here is added on purpose.
+  const sent = ['playerIdx', 'heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed', 'x', 'y'];
+  const every = new Proxy({}, { get: () => 1 });
+  assert.deepEqual(Object.keys(observed(every, 1)).sort(), sent.toSorted());
+  assert.deepEqual(Object.keys(observed(every, 1, false)).sort(), sent.filter(f => f !== 'x' && f !== 'y').sort());
+  assert.deepEqual(WIRE_RECORDS.Observed.fields.map(f => f.name).sort(), sent.toSorted());
 });
 
 test('immutable physics body projections are shared only for the same mapping and visibility', () => {

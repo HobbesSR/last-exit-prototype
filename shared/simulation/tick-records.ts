@@ -3,8 +3,8 @@ import { effectName, EntityId, EquipmentId, FactId, PresenceId, WEAPONS as WEAPO
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
-import type { Actor, CarriedItem, Discontinuity, Equipment, Fact, GroundItem as CoreGround, Loot, MadeEffect, Point, Projectile as CoreProjectile,
-  Tick, Trap as CoreTrap, Window } from './tick-codec.ts';
+import type { Actor, CarriedItem, Discontinuity, Equipment, Effect as MadeEffect, Fact, GroundItem as CoreGround, Loot, Point, Projectile as CoreProjectile,
+  Status, Tick, Trap as CoreTrap } from './tick-codec.ts';
 import type { MatchIds, TickMatch } from './tick-match.ts';
 import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player, PlayerChannel, PlayerStatus, Projectile, Trap } from '../types.ts';
 
@@ -50,12 +50,14 @@ export function contextOf(s: Game, match: TickMatch): Context {
 }
 
 export const remaining = (deadline: Tick, tick: Tick): Tick => Math.max(0, deadline - tick);
-/** A status window as a countdown at `tick`: the old field is in effect at T while `T < tick + v`. */
-function windowLeft(window: Window | undefined, tick: Tick): Tick {
+/** A status as a countdown at `tick`: the old field is in effect at T while `T < tick + v`. */
+function statusLeft(a: Actor, status: Status, tick: Tick): Tick {
+  const window = a.statuses.find(row => row.id === status)?.value;
   if (!window) return 0;
   if (window.activeFrom > tick + 1) throw new RangeError(`tick-records: a window from ${window.activeFrom} is not yet in effect at ${tick + 1}`);
   return remaining(window.expiresAt, tick);
 }
+const positive = (value: number): number | undefined => value > 0 ? value : undefined;
 
 /** Write `value`, or drop the key for undefined, so an absent field stays absent as the old rules leave it. */
 function set<T extends object, K extends keyof T>(target: T, key: K, value: T[K] | undefined): void {
@@ -66,8 +68,8 @@ function equipmentFields(e: Equipment): Pick<InventoryItem, 'kind'> & Record<str
   const quality = e.quality === 1 ? {} : { quality: e.quality };
   switch (e.kind.kind) {
     case EquipmentId.firearm: return { kind: 'weapon', weaponType: e.kind.weapon, ammo: e.kind.rounds, ...quality };
-    case EquipmentId.cell: return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity !== undefined ? { capacity: e.kind.capacity } : {}), ...quality };
-    case EquipmentId.tool: return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count !== undefined ? { count: e.kind.count } : {}), ...quality };
+    case EquipmentId.cell: return { kind: 'cell', charge: e.kind.charge, ...(e.kind.capacity ? { capacity: e.kind.capacity } : {}), ...quality };
+    case EquipmentId.tool: return { kind: 'tool', tool: e.kind.tool, ...(e.kind.count ? { count: e.kind.count } : {}), ...quality };
     case EquipmentId.stack: return { kind: 'med', count: e.kind.count, ...quality };
   }
 }
@@ -88,17 +90,17 @@ export function groundOf(ctx: Context, id: number, item: CoreGround, at: Point):
   if (item.droppedBy !== null) record.droppedBy = ctx.ids.playerOfActor.get(item.droppedBy);
   if (item.pickupReadyAt > 0) record.pickupAfter = item.pickupReadyAt;
   const meta = ctx.metadata.get(id);
-  if (item.building != null) record.buildingId = ctx.ids.buildingIds[item.building];
+  if (item.building !== null) record.buildingId = ctx.ids.buildingIds[item.building];
   if (meta) for (const key of ['nodeId', 'tier'] as const) if (meta[key] !== undefined) (record as Record<string, unknown>)[key] = meta[key];
   return record;
 }
 
 /** The player fields an actor record stands for, at tick `tick`, written onto `p` (a player, a frame record or a blank). */
 export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Actor, tick: Tick): void {
-  const ids = ctx.ids, shape = ctx.shapes.get(word)!;
+  const ids = ctx.ids, shape = ctx.shapes.get(word)!, v = a.vitals;
   p.status = STATUS[a.presence];
-  p.level = a.level; p.kills = a.kills; p.hp = a.hp; p.maxHp = a.maxHp; p.shield = a.shield; p.heading = a.aim; p.bot = a.bot;
-  set(p, 'projector', a.projector ? { state: (['unpowered', 'charging', 'active', 'recovering'] as const)[a.projector.phase]!, shield: a.projector.shield, capacity: a.maxHp * PROJECTOR_CAPACITY_RATIO } : undefined);
+  p.level = a.level; p.kills = a.kills; p.hp = v.health.current; p.maxHp = v.health.max; p.shield = v.shield.current; p.heading = a.aim; p.bot = a.bot;
+  set(p, 'projector', a.projector ? { state: a.projector.phase, shield: a.projector.shield, capacity: v.health.max * PROJECTOR_CAPACITY_RATIO } : undefined);
   set(p, 'viewLagTicks', a.viewLag > 0 ? a.viewLag : undefined);
   const inv = a.inventory;
   if (shape.inventorySlots > 0) {
@@ -110,14 +112,14 @@ export function writeActor(ctx: Context, p: Partial<Player>, word: number, a: Ac
   if (shape.reserves) p.reserves = { pistol: inv.reserves[0], automatic: inv.reserves[1], shotgun: inv.reserves[2] };
   p.keys = inv.keys;
   p.reload = inv.reload ? { slot: inv.reload.slot, instanceId: inv.reload.item as never, until: inv.reload.readyAt } : null;
-  set(p, 'reloadsCompleted', inv.reloadsCompleted && inv.reloadsCompleted > 0 ? inv.reloadsCompleted : undefined);
+  set(p, 'reloadsCompleted', positive(inv.reloadsCompleted));
   p.channel = channelOf(ctx, a.channel);
   // Present only while bleeding, so frames under content without bleed keep their shape (#1558).
-  set(p, 'bleed', a.bleed && a.bleed.pending > 0 ? a.bleed.pending : undefined);
+  set(p, 'bleed', positive(v.bleed?.pending ?? 0));
   // Burnt maximum health (#1558 step 5) and cumulative bleed drain / hit damage (#1572), present only once positive.
-  set(p, 'burnt', a.burnt);
-  set(p, 'bleedDrained', a.bleedDrained && a.bleedDrained > 0 ? a.bleedDrained : undefined);
-  set(p, 'hitDamaged', a.hitDamaged && a.hitDamaged > 0 ? a.hitDamaged : undefined);
+  set(p, 'burnt', positive(v.burnt));
+  set(p, 'bleedDrained', positive(v.bleedDrained));
+  set(p, 'hitDamaged', positive(v.hitDamaged));
   p.respawnAt = a.respawnAt;
   const to = a.transit ? ids.stations[a.transit.destination] : undefined;
   set(p, 'transit', to?.kind === 'transit' ? { to: to.id, arriveAt: a.transit!.arriveAt } : undefined);
@@ -130,8 +132,8 @@ function channelOf(ctx: Context, c: Actor['channel']): PlayerChannel | null {
   if (!c) return null;
   const span = { started: c.started, until: c.started + ctx.channelTicks };
   if (c.target.kind === 'kit') return { kit: true, ...span };
-  if (c.target.kind === 'exit') return { exit: c.target.index, ...span };
-  const station = ctx.ids.stations[c.target.id];
+  if (c.target.kind === 'exit') return { exit: c.target.exit, ...span };
+  const station = ctx.ids.stations[c.target.station];
   return station?.kind === 'charging' ? { station: station.id, ...span } : null;
 }
 /** An actor's countdown fields at `tick`, from its deadlines. */
@@ -139,10 +141,10 @@ export function countdowns(p: Partial<Player>, a: Actor, tick: Tick): void {
   p.cooldown = remaining(a.deadlines.skillReadyAt, tick);
   p.attackCd = remaining(a.deadlines.weaponReadyAt, tick);
   p.railCd = remaining(a.deadlines.transitReadyAt, tick);
-  p.boost = windowLeft(a.statuses.boost, tick);
-  p.cloak = windowLeft(a.statuses.cloak, tick);
-  p.revealed = windowLeft(a.statuses.reveal, tick);
-  p.stun = windowLeft(a.statuses.stun, tick);
+  p.boost = statusLeft(a, 'boost', tick);
+  p.cloak = statusLeft(a, 'cloak', tick);
+  p.revealed = statusLeft(a, 'reveal', tick);
+  p.stun = statusLeft(a, 'stun', tick);
 }
 
 /** A trap's dynamic fields at `tick`, written onto its record. Its static fields stay the record's. */
@@ -157,6 +159,7 @@ export function writeTrap(ctx: Context, trap: Trap, t: CoreTrap, tick: Tick): vo
 
 export function projectileOf(ctx: Context, id: number, p: CoreProjectile, tick: Tick): Projectile {
   const source = p.source, trap = source.kind === EntityId.trap;
+  if (!trap && source.kind !== EntityId.actor) throw new RangeError(`tick-records: projectile ${id} has no owner a record can name`);
   const owner = trap ? ctx.ids.trapIds[source.id]! : ctx.ids.playerOfActor.get(source.id)!;
   return { id, owner, ...(trap ? { trap: true } : {}), ...(p.tool ? { tool: p.tool } : {}), x: p.position[0], y: p.position[1], dx: p.velocity[0], dy: p.velocity[1],
     life: remaining(p.expiresAt, tick), damage: p.damage };

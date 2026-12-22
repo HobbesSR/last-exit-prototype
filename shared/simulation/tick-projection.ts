@@ -68,7 +68,7 @@ export class TickProjection {
     // From here on the core's memory is the knowledge; the game's setup copies would only go stale.
     for (const p of s.players) { delete p.discovery; delete p.heard; }
     // An actor without a body at the start stands where the game put it, as the frame store takes it.
-    const posed = new Set(match.snapshot().poses.flatMap(p => p.body.kind === EntityId.actor ? [p.body.id] : []));
+    const posed = new Set(match.snapshot().poses.flatMap(p => p.id.kind === EntityId.actor ? [p.id.id] : []));
     s.players.forEach((p, slot) => { const word = match.ids.actorAtSlot[slot]!; if (!posed.has(word)) match.stand(word, p.x, p.y); });
     // Effects a scenario arranged, in the frame's order, drawn for their `life` from the start as the frames draw them, so
     // the core's effect indices are the frame's (review 1132).
@@ -103,19 +103,20 @@ export class TickProjection {
     if (!viewers.length) return;
     start('sim.admit');
     try {
-      const { tick: decided, admissions } = this.#match.admit(viewers, POTENTIAL, stranded);
+      const { tick: decided, viewers: admissions } = this.#match.admit(viewers, POTENTIAL, stranded);
       if (decided !== stepped) throw new RangeError(`tick-projection: the core decided tick ${decided}, its last step was ${stepped}`);
       for (const admission of admissions) {
         const slot = this.#match.ids.slotOfActor.get(admission.actor)!;
         if (deciding) this.#decided.set(slot, admission);
         this.#known.set(slot, stepped);
         this.#heard.set(slot, admission.heard.map(heardOf));
-        this.#remembers.set(slot, admission.total >= 0);
-        if (admission.total < 0) continue;
+        const { learned } = admission;
+        this.#remembers.set(slot, learned !== null);
+        if (!learned) continue;
         let cells = this.#discovered.get(slot);
         if (!cells) this.#discovered.set(slot, cells = []);
-        for (const cell of admission.discovered) cells.push(cell);
-        if (cells.length !== admission.total) throw new RangeError(`tick-projection: slot ${slot} holds ${cells.length} cells, the core ${admission.total}`);
+        for (const cell of learned.fresh) cells.push(cell);
+        if (cells.length !== learned.total) throw new RangeError(`tick-projection: slot ${slot} holds ${cells.length} cells, the core ${learned.total}`);
       }
     } finally { stop('sim.admit'); }
   }
@@ -140,7 +141,7 @@ export class TickProjection {
   }
 
   /** The core's admission as a decision over the frame's own records, in the frame's order. */
-  decision(read: ReadFrame, slot: PlayerIdx, a: Admission): ViewDecision {
+  decision(read: ReadFrame, slot: PlayerIdx, { admitted: a }: Admission): ViewDecision {
     const { frame, players, ground } = read, ids = this.#match.ids, lives = this.#frames.lives;
     const admitted = new Set(a.players.map(word => ids.slotOfActor.get(word)));
     const bodyIds = a.bodies.map(body => {

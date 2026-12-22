@@ -339,7 +339,7 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
         )
         .planner(bots::Planner::new(
             bots::Settings {
-                roster: vec![(A, false, true, 0)],
+                roster: vec![bots::RosterBot::new(A, false, true, 0)],
                 ..bots::Settings::default()
             },
             0.0,

@@ -584,6 +584,7 @@ dependencies = [
 name = "last-exit-core"
 version = "0.0.0"
 dependencies = [
+ "last-exit-layout-derive",
  "rapier2d-f64",
 ]
 
@@ -597,6 +598,22 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "wtransport",
+]
+
+[[package]]
+name = "last-exit-layout-derive"
+version = "0.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "last-exit-room"
+version = "0.0.0"
+dependencies = [
+ "last-exit-layout-derive",
 ]
 
 [[package]]

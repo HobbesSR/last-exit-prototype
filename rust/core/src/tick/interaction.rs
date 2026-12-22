@@ -1,5 +1,6 @@
 //! Survivor interactions and their deadlines (27.2 R3, R4, R8 and R9).
 
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 
 use crate::grid::Grid;
@@ -86,6 +87,8 @@ fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
     [x - reach, y - reach, 2.0 * reach, 2.0 * reach]
 }
 
+#[derive(Layout)]
+#[layout(check = InteractionRules::refused)]
 pub struct InteractionRules {
     /// The world distance unit supplied by match setup.
     pub tile: f64,
@@ -93,6 +96,13 @@ pub struct InteractionRules {
     pub transit_per_unit: f64,
     /// Ticks a charging or exit channel must hold to complete (17.8 LR12).
     pub channel_ticks: Tick,
+}
+
+impl InteractionRules {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.tile <= 0.0).then_some("world sizes must be positive")
+    }
 }
 
 impl Default for InteractionRules {

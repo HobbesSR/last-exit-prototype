@@ -1332,7 +1332,10 @@ fn threatened_channel_scenario(bot: f64, x: f64) -> Scenario {
     let mut scenario = Scenario::default();
     scenario.planner(bots::Planner::new(
         bots::Settings {
-            roster: vec![(A, false, true, 0), (B, false, true, 1)],
+            roster: vec![
+                bots::RosterBot::new(A, false, true, 0),
+                bots::RosterBot::new(B, false, true, 1),
+            ],
             ..bots::Settings::default()
         },
         0.0,
@@ -1496,7 +1499,7 @@ fn bot_opens_door(reaches: Reaches, distance: f64) -> bool {
     scenario.reaches(reaches);
     scenario.planner(bots::Planner::new(
         bots::Settings {
-            roster: vec![(B, false, true, 1)],
+            roster: vec![bots::RosterBot::new(B, false, true, 1)],
             ..bots::Settings::default()
         },
         0.0,

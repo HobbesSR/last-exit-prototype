@@ -6,9 +6,10 @@
 //! the radii are added, and `shared/config/reach.ts` is its twin (the two must agree).
 
 use super::{ActorId, ActorKind, ActorSizes};
+use crate::layout::Layout;
 
 /// What a reach is measured from.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Layout, PartialEq)]
 pub enum Basis {
     /// The distance between centres is compared with the reach.
     #[default]
@@ -30,7 +31,8 @@ pub fn reach_limit(reach: f64, basis: Basis, actor_radius: f64, target_radius: f
 }
 
 /// Every interaction reach one match states, with the sizes `Edge` adds (the setup's tuning, `Setup::combat`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = Reaches::refused)]
 pub struct Reaches {
     pub basis: Basis,
     pub gate: f64,
@@ -44,7 +46,29 @@ pub struct Reaches {
     pub specter: f64,
     pub stun_pulse: f64,
     /// Each role's radii; the decoded setup copies them from `Combat::sizes`, and `Edge` adds the hurt radius.
+    #[layout(skip)]
     pub sizes: ActorSizes,
+}
+
+impl Reaches {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        ([
+            self.gate,
+            self.extraction,
+            self.charge,
+            self.pickup,
+            self.transit,
+            self.container,
+            self.melee,
+            self.warden,
+            self.specter,
+            self.stun_pulse,
+        ]
+        .iter()
+        .any(|&reach| reach <= 0.0))
+        .then_some("reaches must be positive")
+    }
 }
 
 impl Default for Reaches {
@@ -135,11 +159,20 @@ impl Reaches {
 
 /// Where a gladiator may respawn (14 "Gladiators"): strictly beyond the hazard wall by `hazard_margin`, strictly farther
 /// than `contestant_distance` from every active contestant, from a station with `clearance` of room around it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = Respawn::refused)]
 pub struct Respawn {
     pub hazard_margin: f64,
     pub contestant_distance: f64,
     pub clearance: f64,
+}
+
+impl Respawn {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.hazard_margin <= 0.0 || self.contestant_distance <= 0.0 || self.clearance <= 0.0)
+            .then_some("respawn rules must be positive")
+    }
 }
 
 impl Default for Respawn {

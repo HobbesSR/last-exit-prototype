@@ -1,5 +1,6 @@
 use std::rc::Rc;
 
+use crate::layout::Layout;
 use crate::{
     collision::{line_clear_with_gates, reach_clear_with_gates},
     discovery::Covers,
@@ -21,7 +22,7 @@ pub(super) mod tools;
 mod trails;
 mod upgrades;
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, Eq, Layout, PartialEq)]
 pub enum Hunting {
     #[default]
     None,
@@ -29,15 +30,38 @@ pub enum Hunting {
     Front,
 }
 
-#[derive(Default)]
+#[derive(Default, Layout)]
 pub struct Settings {
     pub hearing: bool,
     pub hunting: Hunting,
     pub portals: bool,
     pub selectable_transit: bool,
     pub blood_search: bool,
-    // Roster order, temperament, equipment availability, and lexical label rank.
-    pub roster: Vec<(ActorId, bool, bool, usize)>,
+    /// In roster order.
+    pub roster: Vec<RosterBot>,
+}
+
+/// One roster place, as the bot that may hold it plays.
+#[derive(Clone, Copy, Layout)]
+pub struct RosterBot {
+    pub actor: ActorId,
+    pub opportunistic: bool,
+    /// Whether it carries equipment at all.
+    pub inventory: bool,
+    /// Where its label falls among the others, which breaks ties.
+    pub rank: usize,
+}
+
+#[cfg(test)]
+impl RosterBot {
+    pub fn new(actor: ActorId, opportunistic: bool, inventory: bool, rank: usize) -> Self {
+        Self {
+            actor,
+            opportunistic,
+            inventory,
+            rank,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -57,7 +81,7 @@ pub(super) struct Planner {
     trace_tick: Tick,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Default, Eq, Layout, PartialEq)]
 #[repr(u8)]
 pub enum GoalKind {
     #[default]
@@ -78,7 +102,7 @@ pub enum GoalKind {
     Search = 14,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, Layout)]
 pub struct BotTrace {
     pub tick: Tick,
     pub pos: Point,
@@ -89,7 +113,8 @@ pub struct BotTrace {
     pub waypoint: Point,
     pub steered: Point,
     pub route_gen: u64,
-    pub route_status: u8,
+    /// None before a search has run.
+    pub route_status: Option<RouteStatus>,
     pub blocked_retreat: bool,
     pub flee: bool,
     pub interacting: bool,
@@ -181,7 +206,7 @@ impl Planner {
 
     pub fn new(settings: Settings, entry_x: f64, covers: Option<Arc<Covers>>) -> Self {
         let mut lexical = settings.roster.clone();
-        lexical.sort_by_key(|&(_, _, _, rank)| rank);
+        lexical.sort_by_key(|seat| seat.rank);
         Self {
             map: BotMap {
                 entry_x,
@@ -189,7 +214,7 @@ impl Planner {
                 navigation: None,
             },
             settings,
-            lexical: lexical.into_iter().map(|(id, ..)| id).collect(),
+            lexical: lexical.into_iter().map(|seat| seat.actor).collect(),
             ..Self::default()
         }
     }
@@ -498,15 +523,18 @@ pub(super) fn collect(
                 planner.clear_route(actor);
                 // The server ranks each label just after binding it. Apply these ranks in
                 // observation order, including when several bindings reach the same tick.
-                if let Some((rank, opportunistic)) = bot_label
+                if let Some(BotLabel {
+                    rank,
+                    opportunistic,
+                }) = bot_label
                     && let Some(seat) = planner
                         .settings
                         .roster
                         .iter_mut()
-                        .find(|seat| seat.0 == actor)
+                        .find(|seat| seat.actor == actor)
                     && let Some(previous) = planner.lexical.iter().position(|&id| id == actor)
                 {
-                    seat.1 = opportunistic;
+                    seat.opportunistic = opportunistic;
                     planner.lexical.remove(previous);
                     planner
                         .lexical
@@ -527,7 +555,7 @@ pub(super) fn collect(
         .roster
         .iter()
         .enumerate()
-        .filter(|(_, (id, ..))| {
+        .filter(|(_, RosterBot { actor: id, .. })| {
             game.state.actors.get(id).is_some_and(|actor| {
                 actor.presence == Presence::Active
                     && controllers.get(id).copied().unwrap_or(actor.bot)
@@ -565,7 +593,16 @@ pub(super) fn collect(
             .collect();
         let mut route_allowance = 3000;
         let mut detour_edges = 0;
-        for (index, &(id, opportunistic, inventory, _)) in ids {
+        for (
+            index,
+            &RosterBot {
+                actor: id,
+                opportunistic,
+                inventory,
+                ..
+            },
+        ) in ids
+        {
             let Some(pos) = ctx.point(id) else { continue };
             let mut bot = planner.actors.remove(&id).unwrap_or_default();
             let input = intent(
@@ -622,7 +659,7 @@ fn intent(
         .settings
         .roster
         .iter()
-        .filter_map(|&(other, ..)| {
+        .filter_map(|&RosterBot { actor: other, .. }| {
             let target = &ctx.view.state.actors[&other];
             let at = ctx.point(other)?;
             let d = distance(pos, at);
@@ -648,7 +685,7 @@ fn intent(
             ctx.settings
                 .roster
                 .iter()
-                .filter(|&&(other, ..)| {
+                .filter(|&&RosterBot { actor: other, .. }| {
                     other != id
                         && ctx.view.state.actors[&other].presence == Presence::Active
                         && (other.kind == ActorKind::Gladiator
@@ -657,7 +694,7 @@ fn intent(
                                 .is_some_and(|a| a.source == other && tick < a.expires_at))
                         && ctx.visible(id, other)
                 })
-                .filter_map(|&(other, ..)| Some((other, ctx.point(other)?)))
+                .filter_map(|&RosterBot { actor: other, .. }| Some((other, ctx.point(other)?)))
                 .min_by(|a, b| distance(pos, a.1).total_cmp(&distance(pos, b.1)))
         })
         .flatten();
@@ -696,7 +733,7 @@ fn intent(
             waypoint: pos,
             steered: pos,
             route_gen: bot.route.generation,
-            route_status: 0,
+            route_status: None,
             blocked_retreat: false,
             flee: false,
             interacting: false,
@@ -889,7 +926,7 @@ fn intent(
     let mut input = equipment.input;
     let memory = ctx.memory.get(&id);
     let mut leg_goal = target;
-    let mut route_status_code = 0u8;
+    let mut route_status = None;
     if let Some(nav) = ctx
         .navigation
         .filter(|_| nomination.is_none() && search.is_none())
@@ -921,14 +958,7 @@ fn intent(
             index,
             route_allowance,
         );
-        route_status_code = match status {
-            None => 0,
-            Some(RouteStatus::Complete) => 1,
-            Some(RouteStatus::Speculative) => 2,
-            Some(RouteStatus::NoKnownRoute) => 3,
-            Some(RouteStatus::InvalidEndpoint) => 4,
-            Some(RouteStatus::BudgetExhausted) => 5,
-        };
+        route_status = status;
         if matches!(
             status,
             Some(RouteStatus::NoKnownRoute | RouteStatus::InvalidEndpoint)
@@ -997,7 +1027,7 @@ fn intent(
             ctx.settings
                 .roster
                 .iter()
-                .filter_map(|&(other, ..)| {
+                .filter_map(|&RosterBot { actor: other, .. }| {
                     if other.kind != ActorKind::Gladiator
                         || ctx.view.state.actors[&other].presence != Presence::Active
                     {
@@ -1112,7 +1142,7 @@ fn intent(
             waypoint,
             steered: next,
             route_gen: bot.route.generation,
-            route_status: route_status_code,
+            route_status,
             blocked_retreat: outcome.blocked_retreat.is_some(),
             flee: fled,
             interacting: true,
@@ -1237,7 +1267,7 @@ fn intent(
         waypoint,
         steered: next,
         route_gen: bot.route.generation,
-        route_status: route_status_code,
+        route_status,
         blocked_retreat: outcome.blocked_retreat.is_some(),
         flee: fled,
         interacting: input.interact,
@@ -1262,21 +1292,26 @@ fn burnt_low(vitals: &Vitals) -> bool {
 
 /// Whether a contestant shooting from `pos` at `enemy` at `at` would cross another active contestant.
 fn ally_in_line(ctx: &Context<'_>, id: ActorId, enemy: ActorId, pos: Point, at: Point) -> bool {
-    ctx.settings.roster.iter().any(|&(other, ..)| {
-        if other == id
-            || other == enemy
-            || other.kind != ActorKind::Contestant
-            || ctx.view.state.actors[&other].presence != Presence::Active
-        {
-            return false;
-        }
-        let Some(other) = ctx.point(other) else {
-            return false;
-        };
-        let (nx, ny) = (at[0] - pos[0], at[1] - pos[1]);
-        let t = ((other[0] - pos[0]) * nx + (other[1] - pos[1]) * ny) / (nx * nx + ny * ny);
-        t > 0.0 && t < 1.0 && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
-    })
+    ctx.settings
+        .roster
+        .iter()
+        .any(|&RosterBot { actor: other, .. }| {
+            if other == id
+                || other == enemy
+                || other.kind != ActorKind::Contestant
+                || ctx.view.state.actors[&other].presence != Presence::Active
+            {
+                return false;
+            }
+            let Some(other) = ctx.point(other) else {
+                return false;
+            };
+            let (nx, ny) = (at[0] - pos[0], at[1] - pos[1]);
+            let t = ((other[0] - pos[0]) * nx + (other[1] - pos[1]) * ny) / (nx * nx + ny * ny);
+            t > 0.0
+                && t < 1.0
+                && hypot(other[0] - pos[0] - t * nx, other[1] - pos[1] - t * ny) < 28.0
+        })
 }
 
 /// Whether another active contestant (excluding `id` and `enemy`) stands inside a blast of `radius`
@@ -1288,15 +1323,18 @@ fn contestant_in_blast(
     origin: Point,
     radius: f64,
 ) -> bool {
-    ctx.settings.roster.iter().any(|&(other, ..)| {
-        other != id
-            && other != enemy
-            && other.kind == ActorKind::Contestant
-            && ctx.view.state.actors[&other].presence == Presence::Active
-            && ctx
-                .point(other)
-                .is_some_and(|p| distance(p, origin) <= radius + ctx.radius(other))
-    })
+    ctx.settings
+        .roster
+        .iter()
+        .any(|&RosterBot { actor: other, .. }| {
+            other != id
+                && other != enemy
+                && other.kind == ActorKind::Contestant
+                && ctx.view.state.actors[&other].presence == Presence::Active
+                && ctx
+                    .point(other)
+                    .is_some_and(|p| distance(p, origin) <= radius + ctx.radius(other))
+        })
 }
 
 /// How far a contestant fires with the item in `slot`: an SMG's shot reach, otherwise 450.
@@ -1371,7 +1409,7 @@ mod tests {
                 roster: [a, b, c, d]
                     .into_iter()
                     .enumerate()
-                    .map(|(rank, id)| (id, false, true, rank))
+                    .map(|(rank, id)| RosterBot::new(id, false, true, rank))
                     .collect(),
                 ..Settings::default()
             },
@@ -1382,7 +1420,10 @@ mod tests {
             Inbound::Observation(Observation::Join {
                 actor,
                 kit: None,
-                bot_label: Some((rank, true)),
+                bot_label: Some(BotLabel {
+                    rank,
+                    opportunistic: true,
+                }),
             })
         };
 
@@ -1395,8 +1436,8 @@ mod tests {
             &[relabel(a, 2), relabel(b, 3)],
         );
         assert_eq!(game.bots.lexical, [c, a, d, b]);
-        assert!(game.bots.settings.roster[0].1);
-        assert!(game.bots.settings.roster[1].1);
+        assert!(game.bots.settings.roster[0].opportunistic);
+        assert!(game.bots.settings.roster[1].opportunistic);
     }
 
     #[test]
@@ -1702,7 +1743,7 @@ mod tests {
                 roster: ids
                     .into_iter()
                     .enumerate()
-                    .map(|(rank, id)| (id, false, true, rank))
+                    .map(|(rank, id)| RosterBot::new(id, false, true, rank))
                     .collect(),
                 ..Settings::default()
             },
@@ -1909,7 +1950,10 @@ mod tests {
         let mut game = scenario.start(1, 20);
         game.bots = Planner::new(
             Settings {
-                roster: vec![(bot_id, false, false, 0), (hunter_id, false, false, 1)],
+                roster: vec![
+                    RosterBot::new(bot_id, false, false, 0),
+                    RosterBot::new(hunter_id, false, false, 1),
+                ],
                 ..Settings::default()
             },
             0.0,
@@ -2003,7 +2047,7 @@ mod tests {
                 .actors
                 .insert(bot_id, actor(true, inventory, channel));
             scenario.body(BodyId::Actor(bot_id), body(200.0));
-            let mut roster = vec![(bot_id, true, false, 0)];
+            let mut roster = vec![RosterBot::new(bot_id, true, false, 0)];
             if let Some(other) = threat {
                 scenario
                     .state
@@ -2016,7 +2060,7 @@ mod tests {
                     400.0
                 };
                 scenario.body(BodyId::Actor(other), body(x));
-                roster.push((other, false, false, 1));
+                roster.push(RosterBot::new(other, false, false, 1));
             }
             let mut game = scenario.start(1, 20);
             game.bots = Planner::new(
@@ -2159,7 +2203,7 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(rank, &(id, opportunistic, inventory))| {
-                        (id, opportunistic, inventory, rank)
+                        RosterBot::new(id, opportunistic, inventory, rank)
                     })
                     .collect(),
                 ..Settings::default()

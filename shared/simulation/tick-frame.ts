@@ -6,13 +6,13 @@ import { settledLayer } from '../frame-layers.ts';
 import { publishBodies } from './frame-bodies.ts';
 import { shareGatePublication } from './frame-gates.ts';
 import { addItems, groundItem, indexGround, publishItems, removeItem, replaceItem, shareItemPublication } from './ground-items.ts';
-import { bodyKey, bodyOrder, PRESENTS_NOTHING } from './tick-codec.ts';
+import { bodyKey, bodyOrder } from './tick-codec.ts';
 import { bloodRemains } from '../blood.ts';
 import { event } from './event-records.ts';
 import { BodyLives, contextOf, groundOf, participantOf, present, projectileOf, writeActor, writeTrap } from './tick-records.ts';
 import type { FramePresentation } from './visibility.ts';
 import type { BodyShape, NumericHookFlight, NumericPhysicsBody, NumericPhysicsTether, PhysicsBodyOwner } from '../physics/types.ts';
-import type { Actor, BloodEntry, BodyRef, DecodedTick, Hook, Inbound, Point, PoseEntry, Presented, Projectile as CoreProjectile, Snapshot as CoreSnapshot, Tick,
+import type { Actor, Blood, BodyRef, CompletedTick, Effect as MadeEffect, Hook, Inbound, Point, Pose, Projectile as CoreProjectile, Row, Snapshot as CoreSnapshot, Tick,
   Trap as CoreTrap } from './tick-codec.ts';
 import type { BodyLife, Cast, Context, Stage } from './tick-records.ts';
 import type { TickMatch } from './tick-match.ts';
@@ -81,10 +81,12 @@ export interface FrameRecords {
 }
 
 /** A frame's record of the core's blood: where it lands and from where, and its ticks. */
-function bloodOf(e: BloodEntry): BloodDrop {
-  const b = e.blood;
+function bloodOf(e: Row<number, Blood>): BloodDrop {
+  const b = e.value;
   return { id: e.id, x: b.at[0], y: b.at[1], fromX: b.from[0], fromY: b.from[1], thrown: b.thrown, landed: b.landed, until: b.until, radius: b.radius };
 }
+
+type PoseRow = Row<BodyRef, Pose>;
 
 /** The ground list holder the ground-list helpers edit: the store's own, never the game's. */
 type Ground = Pick<Game, 'items'>;
@@ -133,7 +135,7 @@ export class TickFrames {
   readonly #cast: Cast;
   /** Hooks and every dynamic body's whole pose (keyed `kind:id`) and lifetime. */
   readonly hooks = new Map<number, Hook>();
-  readonly poses = new Map<string, PoseEntry>();
+  readonly poses = new Map<string, PoseRow>();
   readonly lives = new BodyLives();
   /**
    * The presentation's bodies, kept from tick to tick (#1374): each drawn body's frozen record by key, the keys in body
@@ -159,16 +161,16 @@ export class TickFrames {
     const snap = match.snapshot(), at = poseMap(snap.poses);
     this.#tick = snap.tick;
     for (const e of snap.state.actors) {
-      this.#actors.set(e.word, e.actor);
-      const p = s.players[ctx.ids.slotOfActor.get(e.word)!]!;
-      this.#at.set(e.word, at.get(`actor:${e.word}`) ?? [p.x, p.y]);
-      this.#carried(e.actor);
+      this.#actors.set(e.id, e.value);
+      const p = s.players[ctx.ids.slotOfActor.get(e.id)!]!;
+      this.#at.set(e.id, at.get(`actor:${e.id}`) ?? [p.x, p.y]);
+      this.#carried(e.value);
     }
     // The map's loot in the game's order, then any record only the core holds.
     const byId = new Map(snap.state.items.map(e => [e.id, e] as const)), ground: GroundItem[] = [];
     const place = (id: number, fallback?: Point) => {
       const e = byId.get(id)!;
-      ground.push(groundOf(ctx, id, e.item, at.get(`item:${id}`) ?? e.item.unplacedAt ?? fallback!));
+      ground.push(groundOf(ctx, id, e.value, at.get(`item:${id}`) ?? e.value.unplacedAt ?? fallback!));
       byId.delete(id);
     };
     for (const item of s.items) if (byId.has(item.id)) place(item.id, [item.x, item.y]);
@@ -179,12 +181,12 @@ export class TickFrames {
     indexGround(publishItems(this.#ground as Game));
     this.#itemSerial = s.itemSerial;
     this.#trapBase = s.traps.map(trap => Object.freeze({ ...trap }));
-    for (const e of snap.state.traps) this.#traps[e.id] = e.trap;
+    for (const e of snap.state.traps) this.#traps[e.id] = e.value;
     this.#gates = s.gates.map(() => ({ open: false, locked: false }));
-    for (const e of snap.state.gates) this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
+    for (const e of snap.state.gates) this.#gates[e.id] = { open: e.value.open, locked: e.value.locked };
     this.#opened = ctx.ids.containerIds.map(() => false);
-    for (const e of snap.state.containers ?? []) this.#opened[e.id] = e.container.opened;
-    for (const e of snap.state.barrels ?? []) this.#barrelFuses.set(e.id, e.barrel.fuse);
+    for (const e of snap.state.containers) this.#opened[e.id] = e.value.opened;
+    for (const e of snap.state.barrels) this.#barrelFuses.set(e.id, e.value.fuse);
     this.#slots = totalSlots(snap.state.exits, s.slots);
     this.#exitSlots = Object.freeze(snap.state.exits.map(exit => exit.slots));
     this.#hazardX = snap.state.hazardX ?? s.hazardX;
@@ -195,17 +197,17 @@ export class TickFrames {
     this.#cast = {
       participant: word => { const slot = ctx.ids.slotOfActor.get(word)!; return participantOf(slot, s.players[slot]!); },
     };
-    for (const pose of snap.poses) { const key = bodyKey(pose.body); this.poses.set(key, pose); this.#dirty.add(key); }
-    this.lives.start(snap.poses.map(p => bodyKey(p.body)));
-    for (const e of snap.state.hooks) this.hooks.set(e.id, e.hook);
-    for (const e of snap.state.projectiles) this.#projectiles.set(e.id, e.projectile);
-    this.#blood = Object.freeze((snap.state.blood ?? []).map(e => Object.freeze(bloodOf(e))));
-    match.follow((t, presented) => this.take(t, presented), (tick, rows) => this.#queued(tick, rows));
+    for (const pose of snap.poses) { const key = bodyKey(pose.id); this.poses.set(key, pose); this.#dirty.add(key); }
+    this.lives.start(snap.poses.map(p => bodyKey(p.id)));
+    for (const e of snap.state.hooks) this.hooks.set(e.id, e.value);
+    for (const e of snap.state.projectiles) this.#projectiles.set(e.id, e.value);
+    this.#blood = Object.freeze(snap.state.blood.map(e => Object.freeze(bloodOf(e))));
+    match.follow((t, effects) => this.take(t, effects), (tick, rows) => this.#queued(tick, rows));
   }
 
   /** Rows the match queued for `tick`: a join or leave is a seat change the frame shows until that tick completes. */
   #queued(tick: Tick, rows: readonly Inbound[]): void {
-    for (const row of rows) if (row.type === 'observation' && (row.observation.kind === ObservationId.join || row.observation.kind === ObservationId.leave))
+    for (const row of rows) if (row.kind === 'observation' && (row.observation.kind === ObservationId.join || row.observation.kind === ObservationId.leave))
       this.#seats.set(row.observation.actor, { tick, kind: row.observation.kind });
   }
 
@@ -213,37 +215,37 @@ export class TickFrames {
   #carried(a: Actor): void { for (const slot of a.inventory.slots) if (slot) this.#serial(slot.id); }
 
   /** Apply one completed tick: changed records whole, removals, poses and lifetimes, then T's facts and the effects made of them. */
-  take(t: DecodedTick, presented: Presented = PRESENTS_NOTHING): void {
+  take(t: CompletedTick, effects: readonly MadeEffect[] = []): void {
     const ctx = this.ctx, c = t.changes, tick = t.tick, ground = this.#ground as Game, at = poseMap(c.poses);
     this.#tick = tick;
     for (const { fact } of c.events) {
       if (fact.kind === FactId.placed && fact.placed.kind === EntityId.item) {
-        const spawned = c.items.find(e => e.id === fact.placed.id)?.item.loot;
-        const catalogueTierZero = spawned && this.match.setup.tuning.catalogue.some(def => def.tier === 0 && (
-          (spawned.kind === 'bandage' && def.kind === 'cure')
-          || (spawned.kind === 'ammo' && def.kind === 'ammo' && def.family === spawned.family)
+        const placed = fact.placed.id, spawned = c.items.find(e => e.id === placed)?.value.loot;
+        const catalogueTierZero = spawned && this.match.setup.combat.items.catalogue.some(({ item: { tier, tuning } }) => tier === 0 && (
+          (spawned.kind === 'bandage' && tuning.kind === 'cure')
+          || (spawned.kind === 'ammo' && tuning.kind === 'ammo' && tuning.family === spawned.family)
         ));
-        if (catalogueTierZero) ctx.metadata.set(fact.placed.id, { tier: 0 });
+        if (catalogueTierZero) ctx.metadata.set(placed, { tier: 0 });
       }
     }
     for (const [word, seat] of this.#seats) if (seat.tick <= tick) this.#seats.delete(word);
-    for (const e of c.actors) { this.#actors.set(e.word, e.actor); this.#carried(e.actor); }
+    for (const e of c.actors) { this.#actors.set(e.id, e.value); this.#carried(e.value); }
     // A gate record that names a gate without changing it keeps the published list shared.
     for (const e of c.gates) {
       const was = this.#gates[e.id]!;
-      if (was.open === e.gate.open && was.locked === e.gate.locked) continue;
-      this.#gates[e.id] = { open: e.gate.open, locked: e.gate.locked };
+      if (was.open === e.value.open && was.locked === e.value.locked) continue;
+      this.#gates[e.id] = { open: e.value.open, locked: e.value.locked };
       this.#gateList = null;
     }
-    for (const e of c.containers ?? []) {
-      if (this.#opened[e.id] !== e.container.opened) this.#dirty.add(`container:${e.id}`);
-      this.#opened[e.id] = e.container.opened;
+    for (const e of c.containers) {
+      if (this.#opened[e.id] !== e.value.opened) this.#dirty.add(`container:${e.id}`);
+      this.#opened[e.id] = e.value.opened;
     }
-    for (const e of c.barrels ?? []) {
-      if (this.#barrelFuses.get(e.id) !== e.barrel.fuse) this.#dirty.add(`prop:${e.id}`);
-      this.#barrelFuses.set(e.id, e.barrel.fuse);
+    for (const e of c.barrels) {
+      if (this.#barrelFuses.get(e.id) !== e.value.fuse) this.#dirty.add(`prop:${e.id}`);
+      this.#barrelFuses.set(e.id, e.value.fuse);
     }
-    for (const e of c.traps) this.#traps[e.id] = e.trap;
+    for (const e of c.traps) this.#traps[e.id] = e.value;
     if (c.exits.length) { this.#slots = totalSlots(c.exits, this.#slots); this.#exitSlots = Object.freeze(c.exits.map(exit => exit.slots)); }
     if (c.hazardX !== null) this.#hazardX = c.hazardX;
     for (const gone of c.removed) {
@@ -254,10 +256,10 @@ export class TickFrames {
     }
     // A body that moved with its record unchanged keeps the record and takes the pose. A pose that changed only its
     // rotation, motion or sleep leaves the published record alone.
-    const changed = new Map(c.items.map(e => [e.id, e.item] as const));
-    for (const pose of c.poses) if (pose.body.kind === EntityId.item && !changed.has(pose.body.id)) {
-      const old = groundItem(ground, pose.body.id as ItemId);
-      if (old && (old.x !== pose.at[0] || old.y !== pose.at[1])) replaceItem(ground, old, { ...old, x: pose.at[0], y: pose.at[1] });
+    const changed = new Map(c.items.map(e => [e.id, e.value] as const));
+    for (const pose of c.poses) if (pose.id.kind === EntityId.item && !changed.has(pose.id.id)) {
+      const old = groundItem(ground, pose.id.id as ItemId);
+      if (old && (old.x !== pose.value.at[0] || old.y !== pose.value.at[1])) replaceItem(ground, old, { ...old, x: pose.value.at[0], y: pose.value.at[1] });
     }
     for (const [id, record] of changed) {
       const old = groundItem(ground, id as ItemId), pose = at.get(`item:${id}`);
@@ -267,15 +269,15 @@ export class TickFrames {
       if (old) replaceItem(ground, old, next); else addItems(ground, next);
       this.#serial(id);
     }
-    for (const e of c.projectiles) this.#projectiles.set(e.id, e.projectile);
-    for (const e of c.hooks) this.hooks.set(e.id, e.hook);
+    for (const e of c.projectiles) this.#projectiles.set(e.id, e.value);
+    for (const e of c.hooks) this.hooks.set(e.id, e.value);
     // The core's own removal rule (`blood::expire`), then the tick's written drops (thrown, or landed and settled) by ID,
     // then any lost at touchdown.
-    const lost = new Set(c.removed.filter(gone => gone.kind === EntityId.blood).map(gone => gone.id));
+    const lost = new Set(c.removed.flatMap(gone => gone.kind === EntityId.blood ? [gone.id] : []));
     const kept = this.#blood.filter(b => bloodRemains(b.until, tick) && !lost.has(b.id));
-    if (kept.length !== this.#blood.length || c.blood?.length) {
+    if (kept.length !== this.#blood.length || c.blood.length) {
       const byId = new Map(kept.map(b => [b.id, b] as const));
-      for (const e of c.blood ?? []) byId.set(e.id, Object.freeze(bloodOf(e)));
+      for (const e of c.blood) byId.set(e.id, Object.freeze(bloodOf(e)));
       this.#blood = Object.freeze([...byId.values()].sort((a, b) => a.id - b.id));
     }
     // The bodies whose records may change: those placed last tick lose their mark, and those this tick names.
@@ -287,12 +289,12 @@ export class TickFrames {
     }
     this.lives.take(t.discontinuities);
     for (const pose of c.poses) {
-      const key = bodyKey(pose.body);
+      const key = bodyKey(pose.id);
       this.poses.set(key, pose); this.#dirty.add(key);
-      if (pose.body.kind === EntityId.actor) this.#at.set(pose.body.id, pose.at);
+      if (pose.id.kind === EntityId.actor) this.#at.set(pose.id.id, pose.value.at);
     }
     this.#stage.tick = tick;
-    if (present(this.#stage, c.events.map(e => e.fact), presented.effects, this.#cast, this.#expiry)) this.#phase = 'finished';
+    if (present(this.#stage, c.events.map(e => e.fact), effects, this.#cast, this.#expiry)) this.#phase = 'finished';
   }
 
   /** A roster place's outward label changed: ground records name their dropper by label, so they follow it. */
@@ -409,17 +411,17 @@ export class TickFrames {
    */
   recordsOf(snap: CoreSnapshot): FrameRecords {
     const ctx = this.ctx, at = poseMap(snap.poses), tick = snap.tick;
-    const actors = new Map(snap.state.actors.map(e => [e.word, e.actor] as const));
+    const actors = new Map(snap.state.actors.map(e => [e.id, e.value] as const));
     return {
       tick,
       players: this.s.players.map((p, slot) => this.#player(slot, actors.get(ctx.ids.actorAtSlot[slot]!)!, at.get(`actor:${ctx.ids.actorAtSlot[slot]}`), tick)),
-      items: snap.state.items.map(e => groundOf(ctx, e.id, e.item, e.item.unplacedAt ?? at.get(`item:${e.id}`)!)),
-      projectiles: snap.state.projectiles.map(e => projectileOf(ctx, e.id, e.projectile, tick)),
-      gates: snap.state.gates.map(e => ({ open: e.gate.open, locked: e.gate.locked })),
-      containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers?.find(e => e.id === i)?.container.opened ?? false })),
-      traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.trap, tick)),
+      items: snap.state.items.map(e => groundOf(ctx, e.id, e.value, e.value.unplacedAt ?? at.get(`item:${e.id}`)!)),
+      projectiles: snap.state.projectiles.map(e => projectileOf(ctx, e.id, e.value, tick)),
+      gates: snap.state.gates.map(e => ({ open: e.value.open, locked: e.value.locked })),
+      containers: ctx.ids.containerIds.map((_, i) => ({ opened: snap.state.containers.find(e => e.id === i)?.value.opened ?? false })),
+      traps: snap.state.traps.map(e => this.#trap(this.#trapBase[e.id]!, e.value, tick)),
       slots: totalSlots(snap.state.exits, this.#slots), exitSlots: snap.state.exits.map(exit => exit.slots), hazardX: snap.state.hazardX ?? this.#hazardX,
-      blood: (snap.state.blood ?? []).map(bloodOf),
+      blood: snap.state.blood.map(bloodOf),
     };
   }
 
@@ -479,7 +481,7 @@ export class TickFrames {
    */
   #publishedBodies(roster: ReadonlyMap<number, PlayerIdx>): NumericPhysicsBody[] {
     if (this.#dirty.size === 0) return this.#bodies;
-    const added: PoseEntry[] = [], patched: string[] = [];
+    const added: PoseRow[] = [], patched: string[] = [];
     let removed: Set<string> | null = null;
     for (const key of this.#dirty) {
       const pose = this.poses.get(key), had = this.#records.has(key);
@@ -506,23 +508,23 @@ export class TickFrames {
   }
 
   /** The kept keys with the new bodies' keys merged in, in body order. */
-  #merged(kept: readonly string[], added: PoseEntry[]): string[] {
-    added.sort((a, b) => bodyOrder(a.body, b.body));
+  #merged(kept: readonly string[], added: PoseRow[]): string[] {
+    added.sort((a, b) => bodyOrder(a.id, b.id));
     const out: string[] = [];
     let i = 0;
     for (const pose of added) {
-      while (i < kept.length && bodyOrder(this.poses.get(kept[i]!)!.body, pose.body) < 0) out.push(kept[i++]!);
-      out.push(bodyKey(pose.body));
+      while (i < kept.length && bodyOrder(this.poses.get(kept[i]!)!.id, pose.id) < 0) out.push(kept[i++]!);
+      out.push(bodyKey(pose.id));
     }
     while (i < kept.length) out.push(kept[i++]!);
     return out;
   }
 
   /** A body's frozen presentation record, or null for one the frame does not draw. */
-  #record(key: string, pose: PoseEntry, roster: ReadonlyMap<number, PlayerIdx>): NumericPhysicsBody | null {
+  #record(key: string, pose: PoseRow, roster: ReadonlyMap<number, PlayerIdx>): NumericPhysicsBody | null {
     const life = this.lives.get(key);
     if (!life) throw new RangeError(`tick-frame: ${key} has a pose and no lifetime`);
-    const described = this.#describe(pose.body, roster);
+    const described = this.#describe(pose.id, roster);
     if (!described) return null;
     Object.freeze(described.owner);
     return Object.freeze(bodyOf(life, described, pose, this.lives.placed(key)));
@@ -558,11 +560,11 @@ export class TickFrames {
 type Described = { kind: 'actor' | 'prop'; shape: Shape; owner: PhysicsBodyOwner };
 
 /** A presentation body, in the old capture's field order, so a frame's JSON reads as the old one did. */
-function bodyOf(life: BodyLife, d: Described, pose: PoseEntry, placed: boolean): NumericPhysicsBody {
-  return { id: life.id, kind: d.kind, shape: d.shape as BodyShape, x: pose.at[0], y: pose.at[1], angle: pose.angle, vx: pose.velocity[0], vy: pose.velocity[1],
-    omega: pose.spin, sleeping: pose.sleeping, generation: life.generation, owner: d.owner, ...(placed ? { discontinuity: 'placed' as const } : {}) };
+function bodyOf(life: BodyLife, d: Described, pose: PoseRow, placed: boolean): NumericPhysicsBody {
+  return { id: life.id, kind: d.kind, shape: d.shape as BodyShape, x: pose.value.at[0], y: pose.value.at[1], angle: pose.value.angle, vx: pose.value.velocity[0], vy: pose.value.velocity[1],
+    omega: pose.value.spin, sleeping: pose.value.sleeping, generation: life.generation, owner: d.owner, ...(placed ? { discontinuity: 'placed' as const } : {}) };
 }
 
-function poseMap(poses: readonly PoseEntry[]): Map<string, Point> {
-  return new Map(poses.map(p => [bodyKey(p.body), p.at] as const));
+function poseMap(poses: readonly PoseRow[]): Map<string, Point> {
+  return new Map(poses.map(p => [bodyKey(p.id), p.value.at] as const));
 }

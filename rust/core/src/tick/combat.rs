@@ -1,5 +1,6 @@
 //! Fire and casts write spends in intake, then resolve against S0 and solved paths.
 
+use crate::layout::Layout;
 use crate::math::{atan2, cos, hypot, sin};
 
 use super::*;
@@ -12,7 +13,7 @@ const SPECTER_REVEAL: Tick = 110;
 
 /// Bleed, for content that has it (17.8 LR9, LR10): the pool's fixed drain, and what each weapon kind's shot and the
 /// gladiators' melee add to it. Absent means no bleed anywhere.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Layout)]
 pub struct BleedRules {
     pub bleeding: Bleeding,
     /// Pistol, Rifle, Shotgun and Smg, in `WeaponKind` order. A shotgun's every pellet carries it.
@@ -22,7 +23,8 @@ pub struct BleedRules {
 }
 
 /// Explosive barrel tuning (#1739). Absent: barrel detonation mechanics are off.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = ExplosiveBarrelRules::refused)]
 pub struct ExplosiveBarrelRules {
     pub radius: f64,
     pub fuse_ticks: u32,
@@ -33,6 +35,23 @@ pub struct ExplosiveBarrelRules {
     pub actor_impulse_limit: f64,
 }
 
+impl ExplosiveBarrelRules {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.radius <= 0.0
+            || [
+                self.blast_radius,
+                self.damage,
+                self.impulse,
+                self.actor_impulse_limit,
+            ]
+            .iter()
+            .any(|&value| value < 0.0))
+        .then_some("invalid explosive barrel rules")
+    }
+}
+
+#[derive(Layout)]
 pub struct CombatRules {
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
@@ -44,6 +63,13 @@ pub struct CombatRules {
     pub bleed: Option<BleedRules>,
     pub death_blood: Option<DeathBloodRules>,
     pub explosive_barrel: Option<ExplosiveBarrelRules>,
+}
+
+impl Combat {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.discovery_cell_size <= 0.0).then_some("world sizes must be positive")
+    }
 }
 
 impl Default for CombatRules {
@@ -62,6 +88,8 @@ impl Default for CombatRules {
 }
 
 /// The staged tick's movement, combat, inventory, interaction, hazard and admission rules.
+#[derive(Layout)]
+#[layout(check = Combat::refused)]
 pub struct Combat {
     /// Each role's hurt, hit and clearance sizes, from the match's content (52, #1982).
     pub sizes: ActorSizes,

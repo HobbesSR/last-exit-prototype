@@ -1,10 +1,12 @@
+use crate::layout::Layout;
 use std::collections::BTreeMap;
 
 use super::state::{ActorId, BodyId, ContainerId, GateId, ItemId, Kit, Point, StationId, Tick};
 
 const REPEAT_TICKS: Tick = 10;
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
+#[layout(ids = "TargetId", value = "id")]
 pub enum Target {
     Extraction,
     Station(StationId),
@@ -17,20 +19,27 @@ pub enum Target {
     Unresolved,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum AmmoFamily {
     Pistol,
     Automatic,
     Shotgun,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub enum DropSlot {
     Selected,
     Slot(u8),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// So much of a reserve, dropped as one item.
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+pub struct DropAmmo {
+    pub family: AmmoFamily,
+    pub count: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Input {
     pub movement: Point,
     pub aim: Option<f64>,
@@ -41,10 +50,10 @@ pub struct Input {
     pub interact: bool,
     pub target: Option<Target>,
     pub slot: Option<u8>,
-    pub move_slot: Option<(u8, u8)>,
+    pub move_slot: Option<[u8; 2]>,
     pub drop: Option<DropSlot>,
     pub reload: bool,
-    pub drop_ammo: Option<(AmmoFamily, u32)>,
+    pub drop_ammo: Option<DropAmmo>,
     pub transit: Option<StationId>,
 }
 
@@ -59,13 +68,13 @@ impl Input {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
 pub enum CommandSource {
     Player,
     Bot,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Command {
     pub actor: ActorId,
     pub source: CommandSource,
@@ -74,7 +83,15 @@ pub struct Command {
     pub input: Input,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What a bot decides by the label its seat now has: where it falls among the others, and its temperament.
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+pub struct BotLabel {
+    pub rank: usize,
+    pub opportunistic: bool,
+}
+
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(ids = "ObservationId")]
 pub enum Observation {
     ViewLag {
         actor: ActorId,
@@ -87,7 +104,7 @@ pub enum Observation {
     Join {
         actor: ActorId,
         kit: Option<Kit>,
-        bot_label: Option<(usize, bool)>,
+        bot_label: Option<BotLabel>,
     },
     Leave {
         actor: ActorId,
@@ -110,7 +127,8 @@ pub enum Observation {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(ids = "CarriedId")]
 pub enum Carried {
     Impulse {
         body: BodyId,
@@ -127,7 +145,7 @@ pub enum Carried {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum Inbound {
     Command(Command),
     Observation(Observation),

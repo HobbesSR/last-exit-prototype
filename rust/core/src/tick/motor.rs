@@ -1,9 +1,10 @@
 //! Pure character motor intent and floor-surface selection (27.2 R4, 29.1).
 use super::{ActorKind, Motor, Point};
+use crate::layout::Layout;
 use crate::math::{hypot, js_max};
 use std::cmp::Ordering;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Layout)]
 pub struct MotorTuning {
     pub base_speed: [f64; 2],
     pub boost: [f64; 2],
@@ -13,7 +14,7 @@ pub struct MotorTuning {
     pub braking: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Layout)]
 pub struct MotorSurface {
     pub id: String,
     pub priority: f64,

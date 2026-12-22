@@ -19,9 +19,10 @@
 
 use super::ordered_sum;
 use super::state::{ActorId, Entity, Tick};
+use crate::layout::Layout;
 
 /// One pool: what it holds now and what it can hold.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Pool {
     pub current: f64,
     pub max: f64,
@@ -93,7 +94,7 @@ impl DamageKind {
 /// pending, never less than `floor` and never more than what is left, so a large bleed drains fast and a small one tails
 /// off at the floor. `bound` is the holder's unmodified maximum health (before burn and kill growth): it only bounds what
 /// can be pending (Corey, 2026-12-04), and what was pending over it sizes the drop a step throws (`blood.rs`).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Bleeding {
     pub interval: Tick,
     pub share: f64,
@@ -127,7 +128,7 @@ pub struct Drained {
 
 /// A pending pool of bleed. It drains a step into health every `interval` ticks, from `next_at` ([`Bleeding`]).
 /// `credit` is who last dealt the holder direct damage, whom a bleed-out credits.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct Bleed {
     pub pending: f64,
     pub next_at: Tick,
@@ -166,7 +167,7 @@ pub struct Damage {
 }
 
 /// An actor's layered pools.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
 pub struct Vitals {
     pub health: Pool,
     pub shield: Pool,

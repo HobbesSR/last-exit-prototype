@@ -18,14 +18,14 @@ export function checkFrame(frame, snap, tick, words) {
   assert.equal(frame.bodies.length, snap.poses.length, `tick ${tick}: one body per pose`);
   const bodies = new Map();
   snap.poses.forEach((pose, i) => {
-    const body = frame.bodies[i], owner = body.owner;
+    const body = frame.bodies[i], owner = body.owner, { at, angle, velocity, spin, sleeping } = pose.value;
     const id = owner.kind === 'actor' ? `actor:${words[owner.playerIdx]}`
       : owner.kind === 'item' ? `item:${owner.itemId}`
       : owner.kind === 'container' ? `container:${owner.containerId}`
       : `prop:${owner.propId - 1}`;
-    assert.equal(id, bodyKey(pose.body), `tick ${tick}: body ${i}`);
+    assert.equal(id, bodyKey(pose.id), `tick ${tick}: body ${i}`);
     assert.deepEqual([body.x, body.y, body.angle, body.vx, body.vy, body.omega, body.sleeping],
-      [...pose.at, pose.angle, ...pose.velocity, pose.spin, pose.sleeping], `tick ${tick}: ${id}`);
+      [...at, angle, ...velocity, spin, sleeping], `tick ${tick}: ${id}`);
     bodies.set(id, body);
   });
   return bodies;
@@ -38,7 +38,7 @@ export function checkFrame(frame, snap, tick, words) {
  */
 export function checkRecords(frames, snap, tick) {
   const comparable = records => {
-    const posed = new Set(snap.poses.filter(p => p.body.kind === EntityId.actor).map(p => p.body.id));
+    const posed = new Set(snap.poses.filter(p => p.id.kind === EntityId.actor).map(p => p.id.id));
     const words = frames.ctx.ids.actorAtSlot;
     return { ...records, items: [...records.items].sort((a, b) => a.id - b.id),
       players: records.players.map((p, slot) => { if (posed.has(words[slot])) return p; const { x, y, ...rest } = p; return rest; }) };

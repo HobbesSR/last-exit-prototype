@@ -47,7 +47,7 @@ const cell = (x, y = 400, id = 'goal-cell') => ({ id, kind: 'cell', charge: 0, x
 /** The movement the core committed for `p`'s bot on a completed tick. */
 const movement = (tick, match, p) => {
   const actor = match.ids.actorOfPlayer.get(p.id);
-  return tick.inbound.find(row => row.type === 'command' && row.command.source === 'bot' && row.command.actor === actor).command.input.movement;
+  return tick.inbound.find(row => row.kind === 'command' && row.command.source === 'bot' && row.command.actor === actor).command.input.movement;
 };
 
 test('the core bot detours around a rotated crate and reaches the goal', async t => {

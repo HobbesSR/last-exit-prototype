@@ -1,9 +1,14 @@
 //! Match-pinned equipment definitions. Legacy equipment tags resolve to stable definition IDs.
+use crate::layout::{Layout, Reader, Result, Type, Types};
 use std::collections::{BTreeMap, btree_map::Entry};
 
 use super::{AmmoFamily, EquipmentKind, MagazineTuning, Tick, ToolKind, Utility, WeaponKind};
 
-#[derive(Clone, Debug)]
+/// The most pellets a shot may spread into.
+const MAX_SPREAD: usize = 8;
+
+#[derive(Clone, Debug, Layout)]
+#[layout(check = WeaponTuning::refused)]
 pub struct WeaponTuning {
     pub bloom: f64,
     pub damage: f64,
@@ -13,6 +18,15 @@ pub struct WeaponTuning {
     pub spread: Vec<f64>,
 }
 
+impl WeaponTuning {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.bloom < 0.0 || self.spread.len() > MAX_SPREAD)
+            .then_some("invalid weapon bloom or spread")
+    }
+}
+
+#[derive(Layout)]
 pub struct WeaponDefinition {
     pub kind: WeaponKind,
     pub shot: WeaponTuning,
@@ -24,13 +38,23 @@ pub struct WeaponDefinition {
     pub magazine: Option<MagazineTuning>,
 }
 
+#[derive(Layout)]
+#[layout(check = ConsumableDefinition::refused)]
 pub struct ConsumableDefinition {
     pub amount: f64,
     pub stack_capacity: u32,
     pub cooldown: Tick,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+impl ConsumableDefinition {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.stack_capacity == 0).then_some("item stack capacity must be positive")
+    }
+}
+
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = ThrowableTuning::refused)]
 pub struct ThrowableTuning {
     pub stack_capacity: u32,
     pub spawn_count: u32,
@@ -45,6 +69,19 @@ pub struct ThrowableTuning {
     pub silent: bool,
 }
 
+impl ThrowableTuning {
+    /// What a setup may not state.
+    fn refused(&self) -> Option<&'static str> {
+        (self.stack_capacity == 0
+            || self.spawn_count == 0
+            || self.spawn_count > self.stack_capacity
+            || self.speed <= 0.0
+            || self.life == 0)
+            .then_some("invalid throwable tuning")
+    }
+}
+
+#[derive(Layout)]
 pub enum ItemTuning {
     Weapon(WeaponDefinition),
     Battery {
@@ -64,6 +101,7 @@ pub enum ItemTuning {
     },
 }
 
+#[derive(Layout)]
 pub struct ItemDefinition {
     pub tier: u8,
     pub labels: Vec<String>,
@@ -75,6 +113,66 @@ pub struct ItemCatalogue {
     /// The content's authored order, used when forming loot pools.
     order: Vec<String>,
     weapon_ids: [[Option<String>; 5]; WeaponKind::ALL.len()],
+}
+
+/// The definitions in authored order, each with its ID.
+impl Layout for ItemCatalogue {
+    fn put(&self, w: &mut Vec<f64>) {
+        self.order.len().put(w);
+        for id in &self.order {
+            id.put(w);
+            self.entries[id].put(w);
+        }
+    }
+
+    fn get(r: &mut Reader) -> Result<Self> {
+        let mut catalogue = Self::empty();
+        for _ in 0..r.count()? {
+            let id = String::get(r)?;
+            let item = ItemDefinition::get(r)?;
+            if id.is_empty() || item.tier > 5 {
+                return r.fail("invalid item catalogue ID or tier");
+            }
+            if let ItemTuning::Tool {
+                cooldown,
+                throwable,
+            } = &item.tuning
+            {
+                if cooldown.is_some() && throwable.is_some() {
+                    return r.fail("tool cannot set both cooldown and throwable tuning");
+                }
+                if (id == "dash" || id == "grappling-hook") && cooldown.is_none() {
+                    return r.fail("tool cooldown is required");
+                }
+            }
+            if !catalogue.insert(id, item) {
+                return r.fail("duplicate item catalogue ID or weapon kind and tier");
+            }
+        }
+        let based = |weapon: &WeaponDefinition| {
+            catalogue.supports(EquipmentKind::Firearm {
+                kind: weapon.kind,
+                rounds: 0,
+            })
+        };
+        if catalogue
+            .iter()
+            .any(|(_, item)| matches!(&item.tuning, ItemTuning::Weapon(weapon) if !based(weapon)))
+        {
+            return r.fail("weapon definition has no canonical tier-one base");
+        }
+        Ok(catalogue)
+    }
+
+    fn describe(types: &mut Types) -> Type {
+        let entry = types.record::<Self>("CatalogueEntry", |types| {
+            vec![
+                ("id", String::describe(types)),
+                ("item", ItemDefinition::describe(types)),
+            ]
+        });
+        Type::List(Box::new(entry))
+    }
 }
 
 impl WeaponKind {

@@ -1,7 +1,7 @@
 //! Hunter sweep, front evidence, charger leads and transit selection.
 use super::{
     Actor, ActorId, ActorKind, Bot, Context, EquipmentKind, Hunting, ItemId, Point, Presence,
-    StationId, StationKind, Status, Tick, active_status, distance,
+    RosterBot, StationId, StationKind, Status, Tick, active_status, distance,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -96,7 +96,7 @@ impl Front {
                 .settings
                 .roster
                 .iter()
-                .map(|x| x.0)
+                .map(|seat| seat.actor)
                 .filter(|id| id.kind == ActorKind::Gladiator && ctx.view.state.active(*id))
                 .collect();
             self.further_right = front >= exit_x - ARRIVE
@@ -107,7 +107,7 @@ impl Front {
                         .iter()
                         .any(|cue| cue.at[0] > threshold)
                 })
-                || ctx.settings.roster.iter().map(|x| x.0).any(|id| {
+                || ctx.settings.roster.iter().map(|seat| seat.actor).any(|id| {
                     let Some(actor) = ctx.view.state.actors.get(&id) else {
                         return false;
                     };
@@ -118,7 +118,7 @@ impl Front {
                             || gladiators.iter().any(|&g| ctx.visible(g, id)))
                 });
         }
-        for &(id, ..) in &ctx.settings.roster {
+        for &RosterBot { actor: id, .. } in &ctx.settings.roster {
             if id.kind != ActorKind::Contestant {
                 continue;
             }
@@ -157,7 +157,7 @@ impl Front {
 }
 fn repel(peers: &BTreeMap<ActorId, Bot>, ctx: &Context<'_>, id: ActorId, centre: Point) -> f64 {
     let mut penalty = 0.0;
-    for &(other, ..) in &ctx.settings.roster {
+    for &RosterBot { actor: other, .. } in &ctx.settings.roster {
         if other == id || other.kind != ActorKind::Gladiator {
             continue;
         }
@@ -270,7 +270,7 @@ pub(super) fn target(
         .settings
         .roster
         .iter()
-        .map(|x| x.0)
+        .map(|seat| seat.actor)
         .filter(|other| {
             *other != id
                 && other.kind == ActorKind::Gladiator
@@ -525,9 +525,9 @@ mod tests {
             .keys()
             .copied()
             .enumerate()
-            .map(|(rank, id)| (id, false, true, rank))
+            .map(|(rank, id)| RosterBot::new(id, false, true, rank))
             .collect();
-        let lexical: Vec<_> = roster.iter().map(|&(id, ..)| id).collect();
+        let lexical: Vec<_> = roster.iter().map(|seat| seat.actor).collect();
         let game = scenario.start(1, 10);
         let bodies = game.bodies.before_solve();
         let memory = BTreeMap::new();
