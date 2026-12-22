@@ -28,10 +28,11 @@ export async function playsToItsEnd(size, serviceOptions = {}) {
   let header, last, count = 0, outOfOrder = null;
   const h = roomHarness({ ...serviceOptions, startWriter: head => {
     header = structuredClone(head);
-    return { append(state) {
+    return { append({ text }) {
+      const state = JSON.parse(text);
       // Checked as each tick arrives, so omissions and repeats cannot cancel out in a total.
       if (state.tick !== count) outOfOrder ??= `tick ${state.tick} arrived where ${count} was due`;
-      count++; last = state; if (state.tick % 200 === 0) kept.push({ state: structuredClone(state), commands: [] });
+      count++; last = state; if (state.tick % 200 === 0) kept.push({ state: state, commands: [] });
     }, mark() { return true; }, async finish(result) { return { id: head.id, ...result, frames: count }; } };
   } });
   try {
@@ -49,7 +50,7 @@ export async function playsToItsEnd(size, serviceOptions = {}) {
     assert.equal(room.finished, true, `the match ended within its ${limit}-tick duration`);
     assert.equal(outOfOrder, null, 'every tick was recorded once, in order');
     assert.ok(count > 1000, 'the match recorded more than its opening');
-    kept.push({ state: structuredClone(last), commands: [] });
+    kept.push({ state: last, commands: [] });
     const archive = { ...header, frames: kept };
     assert.equal(recordingFit(archive), 'ok');
     assert.deepEqual([archive.map.width, archive.map.height], [room.game.map.width, room.game.map.height]);
