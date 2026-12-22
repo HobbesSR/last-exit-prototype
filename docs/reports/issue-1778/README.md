@@ -4,7 +4,12 @@ The visual review queue (#1939) links the captures from this pass. The browser
 sources and fixtures for the pass are at `dc546b20608abdc705635cdbe2502025350cf1ba`.
 The World workspace capture was refreshed at `d766da0c98e5f8ac9c38836722c631f631785598`
 after the Shipyard fences control landed in #2170. To reproduce that view
-alone, run `npm run brief -- test:browser macro:lab` at the latter revision.
+alone, run `npm run brief -- test:browser macro:lab` at that revision.
+
+The four game captures use the compact HUD at `aa51e0340ef7c1d06a1d702d2a35540ee1dc753a`.
+To reproduce them at that revision, run
+`npm run brief -- test:browser rooms:browser physics:physics-shield-projector client:dev-view`.
+
 Use the lockfile dependencies and the project's Playwright Chrome channel in
 headless mode. The original run used Windows, Chrome 158 and fresh browser
 contexts. Run from the repository root.
@@ -20,7 +25,8 @@ is captured can vary.
 
 | Capture | Conditions |
 |---|---|
-| `desktop.png` | Game, seed 4217, 1440 × 1000 after inventory interaction |
+| `desktop.png` | Keyboard and mouse, seed 4217, 1440 × 1000 with the pistol selected and rifle in slot 4 before moving items |
+| `arena-menu.png` | Shield projector fixture, 1280 × 800 after the shield cracks and recovers. The menu shows the battery charge spent. The test uses the first seed from 4218 that drops the projector. |
 | `mobile.png` | Touch HUD, seed 4217, 390 × 844 with the rifle fixture |
 | `dev-view.png` | Dev controls in the seed 4217 room, 1440 × 1000 after testing lighting, wear and camera follow |
 | `map-lab/workspace-1440x900.png` | Map Lab World, `last-exit-001`, fitted view at 1440 × 900 |
