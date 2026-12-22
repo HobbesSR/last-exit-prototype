@@ -64,6 +64,8 @@ named owner decides. Smaller owners that the parts don't list:
   - `chrome.js` resolves those tokens for canvas drawing;
   - `download.js` saves URLs, JSON and blobs for every page;
   - `tooltip.js` binds `data-tip` controls for hover, keyboard focus and touch.
+    It links the visible tip to the focused field with `aria-describedby`
+    and suppresses the native menu only for a touch hold on that control.
     The Map Lab canvas supplies the cell text and requests pointer positioning.
     Lucide supplies button icons for the game and labs (21.1);
   - `notices.js` is the open-source notices modal that every notices link opens;

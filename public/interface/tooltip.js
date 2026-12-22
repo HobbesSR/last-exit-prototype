@@ -8,7 +8,23 @@ export function bindTooltips(signal) {
   tip.hidden = true;
   if (!tip.isConnected) document.body.append(tip);
 
-  let owner, touch, timer, suppressed;
+  let owner, touch, timer, suppressed, described;
+  const descriptions = element => (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+  // Only remove a reference that this tooltip added. A label can wrap the focused field.
+  function describe(element) {
+    if (element === described) return;
+    if (described) {
+      const ids = descriptions(described).filter(id => id !== tip.id);
+      if (ids.length) described.setAttribute('aria-describedby', ids.join(' '));
+      else described.removeAttribute('aria-describedby');
+    }
+    described = null;
+    if (!element) return;
+    const ids = descriptions(element);
+    if (ids.includes(tip.id)) return;
+    element.setAttribute('aria-describedby', [...ids, tip.id].join(' '));
+    described = element;
+  }
   // Equipment counts, cooldowns and paint brushes can change while hovered.
   const updates = new MutationObserver(() => {
     if (owner?.isConnected) show(owner);
@@ -16,6 +32,7 @@ export function bindTooltips(signal) {
   });
   function hide() {
     updates.disconnect();
+    describe(null);
     clearTimeout(timer);
     touch = null;
     owner = null;
@@ -32,6 +49,8 @@ export function bindTooltips(signal) {
     }
     if (tip.textContent !== target.dataset.tip) tip.textContent = target.dataset.tip;
     tip.hidden = false;
+    const descriptionTarget = target.contains(document.activeElement) ? document.activeElement : target;
+    describe(pointer ? null : descriptionTarget);
     const box = target.getBoundingClientRect();
     const w = tip.offsetWidth, h = tip.offsetHeight;
     const x = pointer ? pointer.clientX + 14 : box.left + (box.width - w) / 2;
@@ -91,6 +110,7 @@ export function bindTooltips(signal) {
     event.stopImmediatePropagation();
   }, true);
   listen('contextmenu', event => {
-    if (control(event) && !event.target.hasAttribute('data-tip-pointer')) event.preventDefault();
+    // Some browsers report contextmenu as a MouseEvent even for a long press.
+    if (touch && (!event.pointerType || event.pointerType === 'touch') && control(event) === control(touch)) event.preventDefault();
   });
 }
