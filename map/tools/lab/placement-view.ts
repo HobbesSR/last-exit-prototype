@@ -1,3 +1,4 @@
+import { chrome } from "/interface/chrome.js";
 import type { PlacementRecording } from '../placement-trace.ts';
 import type { PlacementTraceEvent } from '../../macro/src/chain/placement-trace.ts';
 import type { ChainLibrary } from '../../macro/src/chain/library.ts';
@@ -119,7 +120,7 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
     const ratio = devicePixelRatio || 1;
     canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.fillStyle = '#0b1015'; ctx.fillRect(0, 0, box.width, box.height);
+    ctx.fillStyle = chrome('bg'); ctx.fillRect(0, 0, box.width, box.height);
     if (!slots.length) return;
     const minX = Math.min(...slots.map(s => s.x)) * 6, minY = Math.min(...slots.map(s => s.y)) * 6;
     const width = (Math.max(...slots.map(s => s.x)) + 1) * 6 - minX;

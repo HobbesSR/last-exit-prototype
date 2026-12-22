@@ -4,16 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Last Exit / Map Lab</title>
+    <link rel="stylesheet" href="/interface/base.css" />
     <link rel="stylesheet" href="/map/tools/lab/style.css" />
     <link rel="stylesheet" href="/dev/dev-nav.css" />
     <script type="module" src="/dev/dev-nav.js"></script>
     <script type="module" src="/map/tools/lab/app.ts"></script>
   </head>
-  <body>
+  <body class="ui-page">
     <nav class="app-nav">
-      <button id="worldTab" type="button" class="active">World</button>
-      <button id="solveTab" type="button">Placement</button>
-      <button id="chainTab" type="button">Chain Library</button>
+      <button id="worldTab" type="button" class="ui-button active">World</button>
+      <button id="solveTab" type="button" class="ui-button">Placement</button>
+      <button id="chainTab" type="button" class="ui-button">Chain Library</button>
       <div class="app-nav-spacer"></div>
       <span id="status" role="status">Loading…</span>
     </nav>
@@ -29,10 +30,10 @@
               <section>
                 <h2>Save</h2>
                 <div class="pair">
-                  <button id="saveJson" type="button">Wire JSON</button
-                  ><button id="saveBson" type="button">Wire BSON</button>
+                  <button id="saveJson" type="button" class="ui-button">Wire JSON</button
+                  ><button id="saveBson" type="button" class="ui-button">Wire BSON</button>
                 </div>
-                <button id="saveLayout" type="button" class="full">Layout alone (JSON)</button>
+                <button id="saveLayout" type="button" class="ui-button full">Layout alone (JSON)</button>
                 <label class="file-button full"
                   >Load a saved map<input id="load" type="file" accept=".json,.bson,application/json,application/octet-stream"
                 /></label>
@@ -42,7 +43,7 @@
               </section>
               <section>
                 <h2>Share</h2>
-                <button id="copyLink" type="button" class="full">Copy link</button>
+                <button id="copyLink" type="button" class="ui-button full">Copy link</button>
                 <p id="linkNote" class="hint">
                   A link opens this seed, recipe, experiment toggles and selected region.
                 </p>
@@ -58,7 +59,7 @@
                   A room plays the map its seed generates with the room's recipe and
                   the bundled library.
                 </p>
-                <button id="roomRecipe" type="button" class="full">Use a room's recipe</button>
+                <button id="roomRecipe" type="button" class="ui-button full">Use a room's recipe</button>
                 <a id="playInGame" class="button full" target="_blank" rel="noopener" hidden>Play in the game</a>
                 <p id="playNote" class="hint"></p>
               </section>
@@ -111,8 +112,8 @@
               </select></label
             >
             <div class="pair">
-              <button id="generate" type="button" class="primary">Generate</button
-              ><button id="random" type="button">New seed</button>
+              <button id="generate" type="button" class="ui-button is-primary">Generate</button
+              ><button id="random" type="button" class="ui-button">New seed</button>
             </div>
           </section>
           <section>
@@ -128,10 +129,10 @@
           <div id="mapView">
             <canvas id="map" aria-label="Generated map"></canvas>
             <div class="zoom-controls">
-              <button id="zoomOut" type="button" title="Zoom out">−</button
+              <button id="zoomOut" type="button" title="Zoom out" class="ui-button">−</button
               ><span id="zoomLevel">100%</span
-              ><button id="zoomIn" type="button" title="Zoom in">+</button
-              ><button id="zoomReset" type="button" title="Fit the map: 100%">Fit</button>
+              ><button id="zoomIn" type="button" title="Zoom in" class="ui-button">+</button
+              ><button id="zoomReset" type="button" title="Fit the map: 100%" class="ui-button">Fit</button>
             </div>
             <div id="tooltip" class="map-tooltip" hidden></div>
           </div>
@@ -148,8 +149,8 @@
                 about a minute on a game map.
               </p>
               <div class="pair">
-                <button id="diagnose" type="button">Run diagnostic</button
-                ><button id="cancelDiagnose" type="button" disabled>Cancel</button>
+                <button id="diagnose" type="button" class="ui-button">Run diagnostic</button
+                ><button id="cancelDiagnose" type="button" disabled class="ui-button">Cancel</button>
               </div>
               <div id="diagnosticBody">Not run.</div>
             </section>
@@ -167,7 +168,7 @@
                 <label>From<select id="routeFrom"></select></label>
                 <label>To<select id="routeTo"></select></label>
               </div>
-              <button id="measureRoutes" type="button" class="full">Measure routes</button>
+              <button id="measureRoutes" type="button" class="ui-button full">Measure routes</button>
               <div id="routesBody">Not measured.</div>
             </section>
           </div>
@@ -187,8 +188,8 @@
             <p>Author the generation chain's version 3 input library.</p>
           </div>
           <div class="chain-actions">
-            <button id="chainLoadBundled" type="button">Edit bundled library</button
-            ><button id="chainExport" type="button">Export JSON</button
+            <button id="chainLoadBundled" type="button" class="ui-button">Edit bundled library</button
+            ><button id="chainExport" type="button" class="ui-button">Export JSON</button
             ><label class="chain-file"
               >Import JSON<input
                 id="chainImport"
@@ -210,9 +211,9 @@
               </select></label
             ><label>Entry<select id="chainItem"></select></label>
             <div class="pair">
-              <button id="chainAdd" type="button">Add</button
-              ><button id="chainClone" type="button">Duplicate</button
-              ><button id="chainDelete" type="button">Delete</button>
+              <button id="chainAdd" type="button" class="ui-button">Add</button
+              ><button id="chainClone" type="button" class="ui-button">Duplicate</button
+              ><button id="chainDelete" type="button" class="ui-button">Delete</button>
             </div>
             <div id="chainEntryList" class="placeable-list chain-entry-list" role="listbox" aria-label="Library entries"></div>
             <p class="hint">
@@ -229,7 +230,7 @@
                     placeholder="filter by ID, class, or label..."
                     spellcheck="false"
                 /></label>
-                <button id="cloneTemplate" type="button">Duplicate tile</button>
+                <button id="cloneTemplate" type="button" class="ui-button">Duplicate tile</button>
               </div>
               <div id="tileGallery" aria-label="Tile gallery"></div>
             </div>
@@ -249,7 +250,7 @@
                     spellcheck="false"
                     aria-label="Chain library JSON source"
                   ></textarea
-                  ><button id="chainApply" type="button">Apply JSON</button>
+                  ><button id="chainApply" type="button" class="ui-button">Apply JSON</button>
                 </details>
               </aside>
             </div>

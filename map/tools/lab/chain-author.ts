@@ -199,6 +199,7 @@ function showEntryList(names: string[]): void {
       ...names.map((id) => {
         const row = document.createElement("button");
         row.type = "button";
+        row.classList.add("ui-button");
         row.setAttribute("role", "option");
         row.dataset.entry = id;
         row.append(document.createElement("strong"), document.createElement("span"));

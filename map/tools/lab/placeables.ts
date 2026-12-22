@@ -1,3 +1,4 @@
+import { chrome } from "/interface/chrome.js";
 import { DEFAULT_CELL_SIZE } from "../../engines.ts";
 import { PLACEABLES, buildPlaceable } from "../../micro/placeables/index.ts";
 import { demandShapes, placeableErrors, placedElements } from "../../micro/placeables/placeable.ts";
@@ -16,7 +17,7 @@ import { PARTS, PART_FILL, addElementParts, partPaths } from "./parts.ts";
 
 /** Previews build at the brief's default cell size, as a region would. */
 const CELL = DEFAULT_CELL_SIZE;
-const BODY = "#c8f185", CLEAR = "#f2b787", GRID = "rgba(154, 171, 183, 0.18)";
+const BODY = "#c8f185", CLEAR = "#f2b787";
 
 const ids = Object.keys(PLACEABLES);
 let selected = ids[0]!;
@@ -66,7 +67,7 @@ function paint(canvas: HTMLCanvasElement, placed: Placed<unknown>, label: string
   g.translate((width - (x1 - x0) * scale) / 2, (height - (y1 - y0) * scale) / 2);
   g.scale(scale, scale);
   g.translate(-x0, -y0);
-  g.strokeStyle = GRID;
+  g.strokeStyle = chrome("line");
   g.lineWidth = px;
   g.beginPath();
   for (let x = x0; x <= x1; x++) { g.moveTo(x, y0); g.lineTo(x, y1); }
@@ -117,6 +118,9 @@ function paint(canvas: HTMLCanvasElement, placed: Placed<unknown>, label: string
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Array<Node | string>): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   Object.assign(node, props);
+  if (tag === "button") node.classList.add("ui-button");
+  if (tag === "select") node.classList.add("ui-select");
+  if (tag === "input" && (node as HTMLInputElement).type !== "checkbox") node.classList.add("ui-input");
   node.append(...children);
   return node;
 }

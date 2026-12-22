@@ -250,7 +250,7 @@ function renderPlay(): void {
 
 function setStatus(text: string, bad = false): void {
   $("status").textContent = `World: ${text}`;
-  $("status").style.color = bad ? "#f2b787" : "";
+  $("status").style.color = bad ? "var(--ui-warning)" : "";
 }
 
 /**

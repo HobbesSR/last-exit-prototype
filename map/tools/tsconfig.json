@@ -6,6 +6,12 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": false,
     "resolveJsonModule": true,
+    "allowJs": true,
+    "paths": {
+      "@kninnug/constrainautor": ["../../shared/constrainautor.d.ts"],
+      "/interface/*": ["../../public/interface/*"],
+      "/dev/*": ["../../public/dev/*"]
+    },
     "lib": ["es2023", "dom", "dom.iterable"]
   },
   "include": ["./**/*.ts", "./**/*.mts", "../../shared/vendor.d.ts"]
