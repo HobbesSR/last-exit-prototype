@@ -64,7 +64,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [24-networking-privacy.md](24-networking-privacy.md) | Server authority, potential visibility, field contracts, spectator delay; wire encoding, lossy deltas, data models, transport, dev view, input timing (24.1–24.7) |
 | [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading |
 | [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback (26.1 per-schema change records) |
-| [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math; the tick inventory (27.1), the governing tick (27.2), its adapters (27.3) and the `rust/` workspace with the core module's build and loading (27.4) |
+| [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math; the tick inventory (27.1), the governing tick (27.2), its adapters (27.3), the `rust/` workspace with the core module's build and loading (27.4), and the proposed remaining migration (27.5) |
 | [28-operational-limits.md](28-operational-limits.md) | What this build deliberately does not do, and what public hosting would need (28.1 proposed deployment topology) |
 | [29-geometry-and-drawing.md](29-geometry-and-drawing.md) | Guide to shapes, collision, sight edges, Rapier physics, physics state, shape construction, drawing, the Rapier capability ledger and the map object model (29.1–29.6) |
 
