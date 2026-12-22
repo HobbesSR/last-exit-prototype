@@ -261,11 +261,13 @@ impl Frame {
 
     /// The whole frame, as someone who plays no part in it is shown it.
     pub fn directed(&self, ids: &WireIds) -> State {
-        let tethers = sent(&self.tethers, ids, |_, _| true, |t| Rc::new(t.clone()));
+        let tethers = sent(&self.tethers, ids, |_, _| true, Clone::clone);
         let some = |list: Vec<u32>| (!list.is_empty()).then_some(list);
         self.state(MatchState {
             bodies: Some(Layer::Plain(self.bodies.sent(ids))),
-            tethers: Some(Layer::Plain(Rc::new(tethers))),
+            tethers: Some(Layer::Plain(Rc::new(
+                tethers.into_iter().map(Rc::new).collect(),
+            ))),
             hook_flights: Some(sent(&self.hook_flights, ids, |_, _| true, Clone::clone)),
             players: self.players.iter().map(observed).collect(),
             items: Layer::Plain(self.items.sent(ids)),
