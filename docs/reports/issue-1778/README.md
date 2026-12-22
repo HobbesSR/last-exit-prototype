@@ -1,7 +1,7 @@
 # Shared interface and lab handoffs (#1778, #772)
 
 The visual review queue (#1939) links the captures from this pass. The browser
-sources and fixtures for the pass are at `39733da5eaf8b940faea946d31d2f857d50a47ac`.
+sources and fixtures for the pass are at `dc546b20608abdc705635cdbe2502025350cf1ba`.
 Use the lockfile dependencies and the project's Playwright Chrome channel in
 headless mode. The original run used Windows, Chrome 158 and fresh browser
 contexts. Run from the repository root.
@@ -19,7 +19,7 @@ is captured can vary.
 |---|---|
 | `desktop.png` | Game, seed 4217, 1440 × 1000 after inventory interaction |
 | `mobile.png` | Touch HUD, seed 4217, 390 × 844 with the rifle fixture |
-| `dev-view.png` | Dev controls in the running room, 1440 × 1000 after testing lighting, wear and camera follow |
+| `dev-view.png` | Dev controls in the seed 4217 room, 1440 × 1000 after testing lighting, wear and camera follow |
 | `map-lab/workspace-1440x900.png` | Map Lab World, `last-exit-001`, fitted view at 1440 × 900 |
 | `map-lab/authoring-1440.png` | Chain Library authoring workspace at 1440 × 900 |
 | `region-workspace-1440.png` | Explorer, stair-shaped charging region, 32 × 24 cells, seed 0 and loot tier 4, 1440 × 900 at DPR 2 |
