@@ -104,7 +104,7 @@ export function appearanceUnit(id, channel = 'default', version = APPEARANCE_REC
 /**
  * Normalize art mode options (`lighting` and `wear` default to `true`; `palette` defaults to `DEFAULT_THEME` ('signature')).
  */
-function resolveArtOptions(options = {}) {
+export function resolveArtOptions(options = {}) {
   const palette = typeof options.palette === 'string' ? options.palette : DEFAULT_THEME;
   const lighting = options.lighting !== false;
   const wear = options.wear !== false;

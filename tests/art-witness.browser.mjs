@@ -7,6 +7,7 @@ import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
 import { SWATCHES, THEMES, contrast, mix, css, G } from '../public/palette.js';
+import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
 import { MATERIAL_SWATCH } from '../public/appearance.js';
 import { classAppearance, styledAppearance } from '../map/micro/building/styles.ts';
 import {
@@ -20,6 +21,9 @@ import { RUIN_WALL_WEATHERED } from '../map/micro/strategies/ruins.ts';
 import { HALL_PILLAR_APPEARANCE } from '../map/micro/strategies/hall.ts';
 
 import { INSIDE_ZOOM, LOD_LOW_ZOOM, LOD_LABEL_ZOOM, LOD_MEDIUM_ZOOM, playerZoom } from '../shared/view.ts';
+
+const tier1 = READABILITY_TIERS[1];
+const tier2 = READABILITY_TIERS[2];
 
 const outDir = path.resolve(process.env.ART_WITNESS_OUTPUT || 'test-results/art-witness');
 await mkdir(outDir, { recursive: true });
@@ -658,7 +662,11 @@ try {
 
   // 1. Capture and sample all 6 themes under the exact same camera frame (`x: 620, y: 450, zoom: PLAY_ZOOM`),
   //    both unfogged (`fog: false`) and fogged (`fog: true`).
-  const themeNames = Object.keys(THEMES);
+  const screeningMatrix = appearanceMatrix();
+  for (const row of screeningMatrix) {
+    assert.ok(row.assessment.pass, `${row.theme} ${row.field} ${row.substrate}: ${row.assessment.rule}`);
+  }
+  const themeNames = [...new Set(screeningMatrix.map(row => row.theme))];
   const captures = [];
   const themeMeasurements = {};
 
@@ -1678,12 +1686,12 @@ try {
   assert.ok(rgbDist(step4SpatialCheck.strikerIdentityTintLit, step4SpatialCheck.specterIdentityTintLit) >= 80, 'striker vs specter pairwise color distance >= 80');
   assert.ok(rgbDist(step4SpatialCheck.wardenIdentityTintLit, step4SpatialCheck.specterIdentityTintLit) >= 80, 'warden vs specter pairwise color distance >= 80');
 
-  // Tier 1 contrast requirement: all identity hues maintain WCAG contrast >= 1.80 against underlying ground:
-  assert.ok(contrast(step4SpatialCheck.wardenIdentityTintLit, step4SpatialCheck.apronArea1Lit) >= 1.80, 'warden identity meets Tier 1 ground contrast >= 1.80');
-  assert.ok(contrast(step4SpatialCheck.specterIdentityTintLit, step4SpatialCheck.apronArea1Lit) >= 1.80, 'specter identity meets Tier 1 ground contrast >= 1.80');
-  assert.ok(contrast(step4SpatialCheck.strikerIdentityTintLit, step4SpatialCheck.apronArea1Lit) >= 1.80, 'striker identity meets Tier 1 ground contrast >= 1.80');
-  assert.ok(contrast(step4SpatialCheck.scoutIdentityTintLit, step4SpatialCheck.apronArea2Lit) >= 1.80, 'scout identity meets Tier 1 ground contrast >= 1.80');
-  assert.ok(contrast(step4SpatialCheck.selfIdentityArea1Tint, step4SpatialCheck.apronArea1Lit) >= 1.80, 'self identity meets Tier 1 ground contrast >= 1.80');
+  // Tier 1 identity fills separate from the underlying ground (29.4).
+  assert.ok(assessContrast({ fill: step4SpatialCheck.wardenIdentityTintLit, substrate: step4SpatialCheck.apronArea1Lit, tier: ROLE_TIERS.actor }).pass, `warden identity meets Tier 1 ground contrast >= ${tier1.fillMin.toFixed(2)}`);
+  assert.ok(assessContrast({ fill: step4SpatialCheck.specterIdentityTintLit, substrate: step4SpatialCheck.apronArea1Lit, tier: ROLE_TIERS.actor }).pass, `specter identity meets Tier 1 ground contrast >= ${tier1.fillMin.toFixed(2)}`);
+  assert.ok(assessContrast({ fill: step4SpatialCheck.strikerIdentityTintLit, substrate: step4SpatialCheck.apronArea1Lit, tier: ROLE_TIERS.actor }).pass, `striker identity meets Tier 1 ground contrast >= ${tier1.fillMin.toFixed(2)}`);
+  assert.ok(assessContrast({ fill: step4SpatialCheck.scoutIdentityTintLit, substrate: step4SpatialCheck.apronArea2Lit, tier: ROLE_TIERS.actor }).pass, `scout identity meets Tier 1 ground contrast >= ${tier1.fillMin.toFixed(2)}`);
+  assert.ok(assessContrast({ fill: step4SpatialCheck.selfIdentityArea1Tint, substrate: step4SpatialCheck.apronArea1Lit, tier: ROLE_TIERS.actor }).pass, `self identity meets Tier 1 ground contrast >= ${tier1.fillMin.toFixed(2)}`);
 
   // Physics props on both sides of boundary:
   assert.notEqual(step4SpatialCheck.propArea1Lit, step4SpatialCheck.propArea2Lit, 'prop in Area 1 takes distinct lighting tint from prop in Area 2');
@@ -1691,13 +1699,13 @@ try {
   assert.notEqual(step4SpatialCheck.propArea2Lit, step4SpatialCheck.propArea2Unlit, 'prop in Area 2 is tinted when lit');
   assert.equal(step4SpatialCheck.propArea1Unlit, step4SpatialCheck.propArea2Unlit, 'unlit props have identical base material fill');
 
-  // Value separation bound: physics props maintain contrast separation floor (>= 1.50) from underlying ground
+  // Physics props maintain the shared Tier 2 fill floor against underlying ground.
   const propArea1Contrast = Number(contrast(step4SpatialCheck.propArea1Lit, step4SpatialCheck.apronArea1Lit).toFixed(2));
   const propArea2Contrast = Number(contrast(step4SpatialCheck.propArea2Lit, step4SpatialCheck.apronArea2Lit).toFixed(2));
   const propUnlitContrast = Number(contrast(step4SpatialCheck.propArea1Unlit, step4SpatialCheck.apronArea1Unlit).toFixed(2));
-  assert.ok(propArea1Contrast >= 1.50, `Area 1 lit prop maintains value separation from ground (contrast ${propArea1Contrast} >= 1.50)`);
-  assert.ok(propArea2Contrast >= 1.50, `Area 2 lit prop maintains value separation from ground (contrast ${propArea2Contrast} >= 1.50)`);
-  assert.ok(propUnlitContrast >= 1.50, `Unlit prop maintains value separation from ground (contrast ${propUnlitContrast} >= 1.50)`);
+  assert.ok(propArea1Contrast >= tier2.fillMin, `Area 1 lit prop maintains value separation from ground (contrast ${propArea1Contrast} >= ${tier2.fillMin.toFixed(2)})`);
+  assert.ok(propArea2Contrast >= tier2.fillMin, `Area 2 lit prop maintains value separation from ground (contrast ${propArea2Contrast} >= ${tier2.fillMin.toFixed(2)})`);
+  assert.ok(propUnlitContrast >= tier2.fillMin, `Unlit prop maintains value separation from ground (contrast ${propUnlitContrast} >= ${tier2.fillMin.toFixed(2)})`);
 
   // Ground paving across boundary:
   assert.notEqual(step4SpatialCheck.apronArea1Lit, step4SpatialCheck.apronArea2Lit, 'ground segment in Area 1 differs in tint from segment in Area 2');
@@ -1783,34 +1791,34 @@ try {
     const unlitGroundContrast = Number(contrast(data.propGroundUnlit, data.groundUnlit).toFixed(2));
     const unlitApronContrast = Number(contrast(data.propArea1Unlit, data.apronArea1Unlit).toFixed(2));
 
-    // Verify contrast floor >= 1.50 across all theme palettes and regional lighting fields
+    // Preserve the rendered fill-only floor across all theme palettes and regional lighting fields.
     assert.ok(
-      cobaltStreetContrast >= 1.50,
-      `[${themeId}] Cobalt lit prop maintains contrast floor against street (${cobaltStreetContrast} >= 1.50)`
+      cobaltStreetContrast >= tier2.fillMin,
+      `[${themeId}] Cobalt lit prop maintains contrast floor against street (${cobaltStreetContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      cobaltApronContrast >= 1.50,
-      `[${themeId}] Cobalt lit prop maintains contrast floor against apron (${cobaltApronContrast} >= 1.50)`
+      cobaltApronContrast >= tier2.fillMin,
+      `[${themeId}] Cobalt lit prop maintains contrast floor against apron (${cobaltApronContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      magentaGroundContrast >= 1.50,
-      `[${themeId}] Magenta lit prop maintains contrast floor against ground (${magentaGroundContrast} >= 1.50)`
+      magentaGroundContrast >= tier2.fillMin,
+      `[${themeId}] Magenta lit prop maintains contrast floor against ground (${magentaGroundContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      magentaApronContrast >= 1.50,
-      `[${themeId}] Magenta lit prop maintains contrast floor against apron (${magentaApronContrast} >= 1.50)`
+      magentaApronContrast >= tier2.fillMin,
+      `[${themeId}] Magenta lit prop maintains contrast floor against apron (${magentaApronContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      unlitStreetContrast >= 1.50,
-      `[${themeId}] Unlit prop maintains contrast floor against street (${unlitStreetContrast} >= 1.50)`
+      unlitStreetContrast >= tier2.fillMin,
+      `[${themeId}] Unlit prop maintains contrast floor against street (${unlitStreetContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      unlitGroundContrast >= 1.50,
-      `[${themeId}] Unlit prop maintains contrast floor against ground (${unlitGroundContrast} >= 1.50)`
+      unlitGroundContrast >= tier2.fillMin,
+      `[${themeId}] Unlit prop maintains contrast floor against ground (${unlitGroundContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
     assert.ok(
-      unlitApronContrast >= 1.50,
-      `[${themeId}] Unlit prop maintains contrast floor against apron (${unlitApronContrast} >= 1.50)`
+      unlitApronContrast >= tier2.fillMin,
+      `[${themeId}] Unlit prop maintains contrast floor against apron (${unlitApronContrast} >= ${tier2.fillMin.toFixed(2)})`
     );
 
     paletteSweepSummary[themeId] = {
@@ -1840,7 +1848,7 @@ try {
         unlitStreetContrast,
         unlitGroundContrast,
         unlitApronContrast,
-      ].every(c => c >= 1.50),
+      ].every(c => c >= tier2.fillMin),
     };
   }
 
@@ -2672,16 +2680,16 @@ try {
   };
 
   const comment6317Candidates = [
-    { theme: 'neonAftermath', kind: 'ruin', surface: 'street', roleKey: 'ruin', protoFloor: 1.50 },
+    { theme: 'neonAftermath', kind: 'ruin', surface: 'street', roleKey: 'ruin', protoFloor: tier2.fillMin },
     { theme: 'broadcastLockdown', kind: 'hedge', surface: 'floor', roleKey: 'hedge', protoFloor: 1.08 },
-    { theme: 'signature', kind: 'ruin', surface: 'street', roleKey: 'ruin', protoFloor: 1.50 },
+    { theme: 'signature', kind: 'ruin', surface: 'street', roleKey: 'ruin', protoFloor: tier2.fillMin },
     { theme: 'signature', kind: 'pipeH', surface: 'street', roleKey: 'pipe', protoFloor: 1.20 },
     { theme: 'deadMall', kind: 'pipeH', surface: 'floor', roleKey: 'pipe', protoFloor: 1.09 },
   ].map(c => {
     const lit = lookup(c.theme, 'lit', c.kind, c.surface);
     const shaded = lookup(c.theme, 'shaded', c.kind, c.surface);
     const protoShaded = lookup('prototype', 'shaded', c.kind, c.surface);
-    const shadedProtoFloor = Number(Math.min(1.5, protoShaded.fillRatio).toFixed(2));
+    const shadedProtoFloor = Number(Math.min(tier2.fillMin, protoShaded.fillRatio).toFixed(2));
     const fillBelowProtoFloor = lit.fillRatio < c.protoFloor;
     const edgeSeparatesAtOrAboveProtoFloor = lit.bestRenderedRatio >= c.protoFloor;
     const shadedFillBelowFloor = shaded.fillRatio < shadedProtoFloor;
@@ -2802,7 +2810,7 @@ try {
 </table>
 
 <h2>Step 4 Spatial Composition & Dynamic Object Tinting (#583)</h2>
-<p>Contestant outfits and headwear take the local light. Hunter kit colours stay fixed. Props retain ground contrast of at least 1.50.</p>
+<p>Contestant outfits and headwear take the local light. Hunter kit colours stay fixed. Props retain ground contrast of at least ${tier2.fillMin.toFixed(2)}.</p>
 <table>
   <thead>
     <tr>
@@ -2824,7 +2832,7 @@ try {
       <td><code>${step4SpatialSummary.selfIdentityLit}</code></td>
       <td><code>${step4SpatialSummary.scoutIdentityLit}</code> (scout)</td>
       <td><code>${step4SpatialSummary.selfIdentityUnlit}</code> / <code>${step4SpatialSummary.scoutIdentityUnlit}</code></td>
-      <td>Lit headwear (Tier 1 contrast &ge; 1.80)</td>
+      <td>Lit headwear (Tier 1 contrast &ge; ${tier1.fillMin.toFixed(2)})</td>
     </tr>
     <tr>
       <td>Gladiator Identity Layer (<code>warden</code> / <code>specter</code> / <code>striker</code>)</td>
@@ -2832,7 +2840,7 @@ try {
       <td>—</td>
       <td><code>${step4SpatialSummary.specterIdentityLit}</code> (specter lavender)</td>
       <td><code>${step4SpatialSummary.wardenIdentityUnlit}</code> / <code>${step4SpatialSummary.specterIdentityUnlit}</code> / <code>${step4SpatialSummary.strikerIdentityUnlit}</code></td>
-      <td>Distinct kit hues preserved (untinted per 29.4 &amp; #736; pairwise distance &ge; 80, Tier 1 contrast &ge; 1.80)</td>
+      <td>Distinct kit hues preserved (untinted per 29.4 &amp; #736; pairwise distance &ge; 80, Tier 1 contrast &ge; ${tier1.fillMin.toFixed(2)})</td>
     </tr>
     <tr>
       <td>Physics Prop (<code>prop</code>)</td>
@@ -2840,7 +2848,7 @@ try {
       <td>—</td>
       <td><code>${step4SpatialSummary.propArea2Lit}</code></td>
       <td><code>${step4SpatialSummary.propArea1Unlit}</code></td>
-      <td>Lit Area 1: <strong>${step4SpatialSummary.propArea1Contrast}</strong> &middot; Lit Area 2: <strong>${step4SpatialSummary.propArea2Contrast}</strong> &middot; Unlit: <strong>${step4SpatialSummary.propUnlitContrast}</strong> (all &ge; 1.50)</td>
+      <td>Lit Area 1: <strong>${step4SpatialSummary.propArea1Contrast}</strong> &middot; Lit Area 2: <strong>${step4SpatialSummary.propArea2Contrast}</strong> &middot; Unlit: <strong>${step4SpatialSummary.propUnlitContrast}</strong> (all &ge; ${tier2.fillMin.toFixed(2)})</td>
     </tr>
     <tr>
       <td>Ground Apron (Segmented)</td>
@@ -2854,7 +2862,7 @@ try {
 </table>
 
 <h2>Step 5 Palette &times; Field Contrast Sweep for Dynamic Object Virtual Lighting (#737)</h2>
-<p>29.4 & 41.2 Step 5 policy: Physics props (and future separated actor material bodies) must maintain the &ge; 1.50 luminance contrast separation floor against underlying pavement across all authored theme palettes and regional lighting fields without disappearing into background substrate.</p>
+<p>29.4 & 41.2 Step 5 policy: Physics props (and future separated actor material bodies) must maintain the &ge; ${tier2.fillMin.toFixed(2)} luminance contrast separation floor against underlying pavement across all authored theme palettes and regional lighting fields without disappearing into background substrate.</p>
 <table>
   <thead>
     <tr>
@@ -2865,7 +2873,7 @@ try {
       <th>Magenta on Apron</th>
       <th>Unlit on Street</th>
       <th>Unlit on Ground</th>
-      <th>Verdict (Sampled Fields &ge; 1.50)</th>
+      <th>Verdict (Sampled Fields &ge; ${tier2.fillMin.toFixed(2)})</th>
     </tr>
   </thead>
   <tbody>
@@ -2877,7 +2885,7 @@ try {
       <td><code>${row.propMagentaApron}</code> / <code>${row.apronMagenta}</code>: <strong>${row.magentaApronContrast.toFixed(2)}</strong></td>
       <td><code>${row.propUnlitStreet}</code> / <code>${row.streetUnlit}</code>: <strong>${row.unlitStreetContrast.toFixed(2)}</strong></td>
       <td><code>${row.propUnlitGround}</code> / <code>${row.groundUnlit}</code>: <strong>${row.unlitGroundContrast.toFixed(2)}</strong></td>
-      <td>${row.passesFloor ? '<span class="ok">Pass (Cobalt/Magenta/Unlit &ge; 1.50)</span>' : '<span class="fail">Fail</span>'}</td>
+      <td>${row.passesFloor ? `<span class="ok">Pass (Cobalt/Magenta/Unlit &ge; ${tier2.fillMin.toFixed(2)})</span>` : '<span class="fail">Fail</span>'}</td>
     </tr>`).join('\n')}
   </tbody>
 </table>
