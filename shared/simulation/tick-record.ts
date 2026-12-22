@@ -1,4 +1,4 @@
-import { kitId, kitName } from '../enum-tables.ts';
+import { CarriedId, kitId, kitName, ObservationId, observationId, observationName, TargetId, targetId } from '../enum-tables.ts';
 import { emptyInput } from './tick-codec.ts';
 import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, Target } from './tick-codec.ts';
 import type { MatchIds } from './tick-match.ts';
@@ -49,8 +49,16 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
     if (!s) throw new RangeError(`tick-record: no station ${index}`);
     return s.id;
   };
-  const target = (t: Target): RecordedTarget => t.kind === 'extraction' || t.kind === 'unresolved' || t.kind === 'item' ? t
-    : { kind: t.kind, id: t.kind === 'gate' ? ids.gateIds[t.id]! : t.kind === 'container' ? ids.containerIds[t.id]! : station(t.id) };
+  const target = (t: Target): RecordedTarget => {
+    switch (t.kind) {
+      case TargetId.extraction: return { kind: 'extraction' };
+      case TargetId.unresolved: return { kind: 'unresolved' };
+      case TargetId.item: return { kind: 'item', id: t.id };
+      case TargetId.gate: return { kind: 'gate', id: ids.gateIds[t.id]! };
+      case TargetId.container: return { kind: 'container', id: ids.containerIds[t.id]! };
+      case TargetId.station: return { kind: 'station', id: station(t.id) };
+    }
+  };
   const input = (i: Input): RecordedInput => {
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(i) as (keyof Input)[]) {
@@ -62,19 +70,20 @@ export function recordedInbound(ids: MatchIds, inbound: readonly Inbound[]): Rec
   };
   const observation = (o: Observation): RecordedCommand => {
     switch (o.kind) {
-      case 'viewLag': case 'inputLead': return { type: 'observation', kind: o.kind, id: player(o.actor), ticks: o.ticks };
-      case 'join': return { type: 'observation', kind: o.kind, id: player(o.actor), ...(o.kit === undefined ? {} : { kit: kitName(o.kit) }) };
-      case 'leave': return { type: 'observation', kind: o.kind, id: player(o.actor) };
-      case 'teleport': return { type: 'observation', kind: 'teleport', body: body(o.body), x: o.to[0], y: o.to[1] };
+      case ObservationId.viewLag: return { type: 'observation', kind: 'viewLag', id: player(o.actor), ticks: o.ticks };
+      case ObservationId.inputLead: return { type: 'observation', kind: 'inputLead', id: player(o.actor), ticks: o.ticks };
+      case ObservationId.join: return { type: 'observation', kind: 'join', id: player(o.actor), ...(o.kit === undefined ? {} : { kit: kitName(o.kit) }) };
+      case ObservationId.leave: return { type: 'observation', kind: 'leave', id: player(o.actor) };
+      case ObservationId.teleport: return { type: 'observation', kind: 'teleport', body: body(o.body), x: o.to[0], y: o.to[1] };
       // The waiting yard's seat rows: a match never sends them, and the yard is never recorded.
-      case 'arrive': case 'depart': throw new RangeError(`tick-record: a match never records an ${o.kind}`);
+      case ObservationId.arrive: case ObservationId.depart: throw new RangeError(`tick-record: a match never records an ${observationName(o.kind)}`);
     }
   };
   const carried = (c: Carried): RecordedCommand => {
     switch (c.kind) {
-      case 'impulse': return { type: 'carried', kind: 'impulse', body: body(c.body), x: c.impulse[0], y: c.impulse[1] };
-      case 'killReward': return { type: 'carried', kind: 'killReward', id: player(c.actor) };
-      case 'gateObserved': return { type: 'carried', kind: 'gateObserved', id: player(c.actor), gate: ids.gateIds[c.gate]!, open: c.open, locked: c.locked };
+      case CarriedId.impulse: return { type: 'carried', kind: 'impulse', body: body(c.body), x: c.impulse[0], y: c.impulse[1] };
+      case CarriedId.killReward: return { type: 'carried', kind: 'killReward', id: player(c.actor) };
+      case CarriedId.gateObserved: return { type: 'carried', kind: 'gateObserved', id: player(c.actor), gate: ids.gateIds[c.gate]!, open: c.open, locked: c.locked };
     }
   };
   return inbound.filter(row => row.type !== 'command' || row.command.source !== 'bot').map(row => row.type === 'command'
@@ -112,16 +121,17 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     return index;
   };
   const target = (t: RecordedTarget): Target => {
-    if (!('id' in t) || t.kind === 'item') return t as Target;
-    if (t.kind === 'station') return { kind: 'station', id: station(t.id) };
+    if (t.kind === 'item') return { kind: TargetId.item, id: t.id };
+    if (!('id' in t)) return { kind: targetId(t.kind) as typeof TargetId.extraction | typeof TargetId.unresolved };
+    if (t.kind === 'station') return { kind: TargetId.station, id: station(t.id) };
     if (t.kind === 'container') {
       const container = ids.containerIndex.get(t.id as ContainerId);
       if (container === undefined) throw new RangeError(`tick-record: no container ${t.id}`);
-      return { kind: 'container', id: container };
+      return { kind: TargetId.container, id: container };
     }
     const gate = ids.gateIndex.get(t.id as GateId);
     if (gate === undefined) throw new RangeError(`tick-record: no gate ${t.id}`);
-    return { kind: 'gate', id: gate };
+    return { kind: TargetId.gate, id: gate };
   };
   const input = (recorded: RecordedInput): Input => {
     const { target: t, transit, ...rest } = recorded;
@@ -134,14 +144,14 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     }
     if (row.type !== 'observation') throw new RangeError(`tick-record: ${row.type} rows are regenerated, not replayed`);
     switch (row.kind) {
-      case 'viewLag': case 'inputLead': return { type: 'observation', observation: { kind: row.kind, actor: actor(row.id), ticks: row.ticks } };
+      case 'viewLag': case 'inputLead': return { type: 'observation', observation: { kind: observationId(row.kind) as typeof ObservationId.viewLag | typeof ObservationId.inputLead, actor: actor(row.id), ticks: row.ticks } };
       case 'join': {
         const label = labels.get(row.id);
-        return { type: 'observation', observation: { kind: 'join', actor: actor(row.id),
+        return { type: 'observation', observation: { kind: ObservationId.join, actor: actor(row.id),
           ...(row.kit === undefined ? {} : { kit: kitId(row.kit) }), ...(label === undefined ? {} : { botLabel: label }) } };
       }
-      case 'leave': return { type: 'observation', observation: { kind: 'leave', actor: actor(row.id) } };
-      case 'teleport': return { type: 'observation', observation: { kind: 'teleport', body: body(row.body), to: [row.x, row.y] } };
+      case 'leave': return { type: 'observation', observation: { kind: ObservationId.leave, actor: actor(row.id) } };
+      case 'teleport': return { type: 'observation', observation: { kind: ObservationId.teleport, body: body(row.body), to: [row.x, row.y] } };
     }
   });
 }

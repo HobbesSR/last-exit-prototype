@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
-import { EffectId, EquipmentId, KitId, PresenceId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import { CarriedId, EffectId, EquipmentId, KitId, ObservationId, PresenceId, TargetId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -186,8 +186,8 @@ export interface Snapshot { tick: Tick; state: State; poses: PoseEntry[] }
 // --- Inbound ----------------------------------------------------------------
 
 /** `unresolved` is a nomination the receive boundary could not map (27.2 R8): the core rejects it, pressed, and tries nothing else. */
-export type Target = { kind: 'extraction' } | { kind: 'station'; id: number } | { kind: 'gate'; id: number } | { kind: 'item'; id: number }
-  | { kind: 'container'; id: number } | { kind: 'unresolved' };
+export type Target = { kind: typeof TargetId.extraction | typeof TargetId.unresolved }
+  | { kind: typeof TargetId.station | typeof TargetId.gate | typeof TargetId.item | typeof TargetId.container; id: number };
 export type DropSlot = { kind: 'selected' } | { kind: 'slot'; slot: number };
 export interface Input {
   movement: Point;
@@ -208,19 +208,19 @@ export interface Input {
 export type CommandSource = 'player' | 'bot';
 export interface Command { actor: number; source: CommandSource; tick: Tick; seq: number; input: Input }
 export type Observation =
-  | { kind: 'viewLag'; actor: number; ticks: Tick }
-  | { kind: 'inputLead'; actor: number; ticks: Tick }
-  | { kind: 'join'; actor: number; kit?: KitId; botLabel?: BotLabel }
-  | { kind: 'leave'; actor: number }
-  | { kind: 'teleport'; body: BodyRef; to: Point }
+  | { kind: typeof ObservationId.viewLag; actor: number; ticks: Tick }
+  | { kind: typeof ObservationId.inputLead; actor: number; ticks: Tick }
+  | { kind: typeof ObservationId.join; actor: number; kit?: KitId; botLabel?: BotLabel }
+  | { kind: typeof ObservationId.leave; actor: number }
+  | { kind: typeof ObservationId.teleport; body: BodyRef; to: Point }
   /** An absent actor enters at the nearest clear spot to `at`, facing `aim`; the waiting yard's arrivals (#1428). */
-  | { kind: 'arrive'; actor: number; at: Point; aim: number }
+  | { kind: typeof ObservationId.arrive; actor: number; at: Point; aim: number }
   /** An active actor leaves at the end of the tick and becomes absent; the waiting yard's departures (#1428). */
-  | { kind: 'depart'; actor: number };
+  | { kind: typeof ObservationId.depart; actor: number };
 export type Carried =
-  | { kind: 'impulse'; body: BodyRef; impulse: Point }
-  | { kind: 'killReward'; actor: number }
-  | { kind: 'gateObserved'; actor: number; gate: number; open: boolean; locked: boolean };
+  | { kind: typeof CarriedId.impulse; body: BodyRef; impulse: Point }
+  | { kind: typeof CarriedId.killReward; actor: number }
+  | { kind: typeof CarriedId.gateObserved; actor: number; gate: number; open: boolean; locked: boolean };
 export interface BotLabel { rank: number; opportunistic: boolean }
 export type Inbound =
   | { type: 'command'; command: Command }
@@ -519,7 +519,10 @@ const STATUSES: readonly Status[] = ['boost', 'cloak', 'reveal', 'stun'];
 const RELEASES: readonly HookRelease[] = ['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated', 'snapped'];
 const ENTITIES: readonly EntityKind[] = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
 const BODY_KINDS: readonly BodyKind[] = ['actor', 'item', 'prop', 'gate', 'geometry', 'container'];
-const TARGETS: readonly Target['kind'][] = ['extraction', 'station', 'gate', 'item', 'unresolved', 'container'];
+const TARGETS = [TargetId.extraction, TargetId.station, TargetId.gate, TargetId.item, TargetId.unresolved, TargetId.container] as const;
+const OBSERVATIONS = [ObservationId.viewLag, ObservationId.inputLead, ObservationId.join, ObservationId.leave, ObservationId.teleport,
+  ObservationId.arrive, ObservationId.depart] as const;
+const CARRIED = [CarriedId.impulse, CarriedId.killReward, CarriedId.gateObserved] as const;
 const CONTAINER_KINDS: readonly CoreContainer['kind'][] = ['gun-case', 'starred-case', 'ammo-canister', 'trunk'];
 
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
@@ -940,26 +943,24 @@ function putInbound(w: Writer, inbound: Inbound): void {
     w.u32(0); w.actor(c.actor); w.pick(SOURCES, c.source, 'source'); w.u32(c.tick); w.int(c.seq); putInput(w, c.input);
   } else if (inbound.type === 'observation') {
     const o = inbound.observation;
-    w.u32(1);
+    w.u32(1); w.pick(OBSERVATIONS, o.kind, 'observation');
     switch (o.kind) {
-      case 'viewLag': w.u32(0); w.actor(o.actor); w.u32(o.ticks); break;
-      case 'inputLead': w.u32(1); w.actor(o.actor); w.u32(o.ticks); break;
-      case 'join':
-        w.u32(2); w.actor(o.actor); w.option(1, o.kit ?? null, kit => w.pick(KITS, kit, 'kit'));
+      case ObservationId.viewLag: case ObservationId.inputLead: w.actor(o.actor); w.u32(o.ticks); break;
+      case ObservationId.join:
+        w.actor(o.actor); w.option(1, o.kit ?? null, kit => w.pick(KITS, kit, 'kit'));
         w.option(2, o.botLabel ?? null, label => { w.u32(label.rank); w.flag(label.opportunistic); });
         break;
-      case 'leave': w.u32(3); w.actor(o.actor); break;
-      case 'teleport': w.u32(4); w.body(o.body); w.point(o.to); break;
-      case 'arrive': w.u32(5); w.actor(o.actor); w.point(o.at); w.raw(o.aim); break;
-      case 'depart': w.u32(6); w.actor(o.actor); break;
+      case ObservationId.leave: case ObservationId.depart: w.actor(o.actor); break;
+      case ObservationId.teleport: w.body(o.body); w.point(o.to); break;
+      case ObservationId.arrive: w.actor(o.actor); w.point(o.at); w.raw(o.aim); break;
     }
   } else {
     const c = inbound.carried;
-    w.u32(2);
+    w.u32(2); w.pick(CARRIED, c.kind, 'carried row');
     switch (c.kind) {
-      case 'impulse': w.u32(0); w.body(c.body); w.point(c.impulse); break;
-      case 'killReward': w.u32(1); w.actor(c.actor); break;
-      case 'gateObserved': w.u32(2); w.actor(c.actor); w.u32(c.gate); w.flag(c.open); w.flag(c.locked); break;
+      case CarriedId.impulse: w.body(c.body); w.point(c.impulse); break;
+      case CarriedId.killReward: w.actor(c.actor); break;
+      case CarriedId.gateObserved: w.actor(c.actor); w.u32(c.gate); w.flag(c.open); w.flag(c.locked); break;
     }
   }
   w.padTo(start + INBOUND_STRIDE);
@@ -1227,7 +1228,7 @@ function getRejection(r: Reader): Rejection {
 }
 function getTarget(r: Reader): Target {
   const kind = r.pick(TARGETS), id = r.u32();
-  return kind === 'extraction' || kind === 'unresolved' ? { kind } : { kind, id };
+  return kind === TargetId.extraction || kind === TargetId.unresolved ? { kind } : { kind, id };
 }
 function getFact(r: Reader): Fact {
   const tag = r.u32();
@@ -1308,29 +1309,32 @@ function getInbound(r: Reader): Inbound {
   return r.padded(INBOUND_STRIDE - 1, (): Inbound => {
     if (tag === 0) return { type: 'command', command: { actor: r.actor(), source: r.pick(SOURCES), tick: r.u32(), seq: r.u64(), input: getInput(r) } };
     if (tag === 1) {
-      const kind = r.u32();
-      const observation: Observation = kind === 0 ? { kind: 'viewLag', actor: r.actor(), ticks: r.u32() }
-        : kind === 1 ? { kind: 'inputLead', actor: r.actor(), ticks: r.u32() }
-          : kind === 2 ? getJoin(r) : kind === 3 ? { kind: 'leave', actor: r.actor() }
-            : kind === 4 ? { kind: 'teleport', body: r.body(), to: r.point() }
-              : kind === 5 ? { kind: 'arrive', actor: r.actor(), at: r.point(), aim: r.finite() }
-                : kind === 6 ? { kind: 'depart', actor: r.actor() } : r.fail('unknown observation tag');
-      return { type: 'observation', observation };
+      return { type: 'observation', observation: getObservation(r) };
     }
     if (tag === 2) {
-      const kind = r.u32();
-      const carried: Carried = kind === 0 ? { kind: 'impulse', body: r.body(), impulse: r.point() }
-        : kind === 1 ? { kind: 'killReward', actor: r.actor() }
-          : kind === 2 ? { kind: 'gateObserved', actor: r.actor(), gate: r.u32(), open: r.bool(), locked: r.bool() } : r.fail('unknown carried tag');
+      const kind = r.pick(CARRIED);
+      const carried: Carried = kind === CarriedId.impulse ? { kind, body: r.body(), impulse: r.point() }
+        : kind === CarriedId.killReward ? { kind, actor: r.actor() }
+          : { kind, actor: r.actor(), gate: r.u32(), open: r.bool(), locked: r.bool() };
       return { type: 'carried', carried };
     }
     return r.fail('unknown inbound tag');
   });
 }
+function getObservation(r: Reader): Observation {
+  const kind = r.pick(OBSERVATIONS);
+  switch (kind) {
+    case ObservationId.viewLag: case ObservationId.inputLead: return { kind, actor: r.actor(), ticks: r.u32() };
+    case ObservationId.join: return getJoin(r);
+    case ObservationId.leave: case ObservationId.depart: return { kind, actor: r.actor() };
+    case ObservationId.teleport: return { kind, body: r.body(), to: r.point() };
+    case ObservationId.arrive: return { kind, actor: r.actor(), at: r.point(), aim: r.finite() };
+  }
+}
 function getJoin(r: Reader): Observation {
   const actor = r.actor(), kit = r.option(1, () => r.pick(KITS));
   const botLabel = r.option(2, () => ({ rank: r.u32(), opportunistic: r.bool() }));
-  return { kind: 'join', actor, ...(kit === null ? {} : { kit }), ...(botLabel === null ? {} : { botLabel }) };
+  return { kind: ObservationId.join, actor, ...(kit === null ? {} : { kit }), ...(botLabel === null ? {} : { botLabel }) };
 }
 function getDiscontinuity(r: Reader): Discontinuity {
   const tag = r.u32(), body = r.body();

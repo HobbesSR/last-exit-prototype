@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { kitId } from '../shared/enum-tables.ts';
+import { CarriedId, kitId, ObservationId, TargetId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
@@ -253,11 +253,11 @@ test('a seat handoff never spends what the previous connection queued', async ()
 test('the boundary takes acknowledgment, margins and observations from the match', async () => {
   await run((s, { match, boundary }, step) => {
     const [c, other] = s.players;
-    const lagOf = rows => rows.find(r => r.observation.kind === 'viewLag')?.observation.ticks;
+    const lagOf = rows => rows.find(r => r.observation.kind === ObservationId.viewLag)?.observation.ticks;
     // Hand the seat to a connection: the join is an observation, and the core clears the bot flag.
-    assert.deepEqual(boundary.seat(c.id, 'join'), { type: 'observation', observation: { kind: 'join', actor: match.ids.actorOfPlayer.get(c.id) } });
+    assert.deepEqual(boundary.seat(c.id, 'join'), { type: 'observation', observation: { kind: ObservationId.join, actor: match.ids.actorOfPlayer.get(c.id) } });
     const rows = boundary.roundTrip(c.id, 200), committed = lagOf(rows);
-    assert.deepEqual(rows.map(r => r.observation.kind), ['viewLag', 'inputLead']);
+    assert.deepEqual(rows.map(r => r.observation.kind), [ObservationId.viewLag, ObservationId.inputLead]);
     assert.ok(boundary.input(c.id, { seq: 0, tick: 1, x: 1 }));
     step();
     assert.equal(c.bot, false);
@@ -315,22 +315,22 @@ test('a nominated target maps onto the core, through the wire key for an item, a
   await run((s, { match }) => {
     const ids = match.ids, wire = wireIds([1, 2, 3, 4]), outward = wire.id(7, 'item');
     const target = t => inputOf(ids, { interact: true, target: t }, wire);
-    assert.deepEqual(target({ kind: 'extraction' }).target, { kind: 'extraction' });
-    assert.deepEqual(target({ kind: 'gate', gateIdx: 1 }).target, { kind: 'gate', id: 1 });
-    assert.deepEqual(target({ kind: 'station', id: 'c0' }).target, { kind: 'station', id: ids.chargerIndex.get('c0') });
-    assert.deepEqual(target({ kind: 'station', id: 's1' }).target, { kind: 'station', id: ids.transitIndex.get('s1') });
-    assert.deepEqual(target({ kind: 'item', id: outward }).target, { kind: 'item', id: 7 });
+    assert.deepEqual(target({ kind: 'extraction' }).target, { kind: TargetId.extraction });
+    assert.deepEqual(target({ kind: 'gate', gateIdx: 1 }).target, { kind: TargetId.gate, id: 1 });
+    assert.deepEqual(target({ kind: 'station', id: 'c0' }).target, { kind: TargetId.station, id: ids.chargerIndex.get('c0') });
+    assert.deepEqual(target({ kind: 'station', id: 's1' }).target, { kind: TargetId.station, id: ids.transitIndex.get('s1') });
+    assert.deepEqual(target({ kind: 'item', id: outward }).target, { kind: TargetId.item, id: 7 });
     // R8 never falls through to another target: a nomination of nothing reaches the core unresolved, which rejects it.
     for (const t of [{ kind: 'gate', gateIdx: 9 }, { kind: 'station', id: 'nowhere' }]) {
-      assert.deepEqual([target(t).interact, target(t).target], [true, { kind: 'unresolved' }], JSON.stringify(t));
+      assert.deepEqual([target(t).interact, target(t).target], [true, { kind: TargetId.unresolved }], JSON.stringify(t));
     }
     assert.deepEqual([inputOf(ids, { interact: true }).interact, inputOf(ids, { interact: true }).target], [true, null]);
     // A failed nomination allows no other gesture, not even a valid rail destination; movement and combat stand.
     const failed = inputOf(ids, { x: 1, attack: true, interact: true, transit: 's1', target: { kind: 'station', id: 'nowhere' } }, wire);
-    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, { kind: 'unresolved' }, null, [1, 0], true]);
+    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, { kind: TargetId.unresolved }, null, [1, 0], true]);
     // Unpressed, it still takes the rail away; the core asks nothing and rejects nothing.
     const quiet = inputOf(ids, { transit: 's1', target: { kind: 'gate', gateIdx: 9 } }, wire);
-    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, { kind: 'unresolved' }, null]);
+    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, { kind: TargetId.unresolved }, null]);
     assert.equal(inputOf(ids, { interact: true, transit: 's1' }).transit, ids.transitIndex.get('s1'), 'no nomination, so the rail stands');
     const rail = { interact: true, transit: 'nowhere', x: 1, attack: true };
     const refused = inputOf(ids, rail);
@@ -352,7 +352,7 @@ test('a nominated target maps onto the core, through the wire key for an item, a
   }
   await run((s, { match }) => {
     const input = inputOf(match.ids, sanitizeInput({ interact: true, target: { kind: 'door' } }, 1));
-    assert.deepEqual([input.interact, input.target], [true, { kind: 'unresolved' }]);
+    assert.deepEqual([input.interact, input.target], [true, { kind: TargetId.unresolved }]);
   });
   assert.equal(sanitizeInput({ interact: true, transit: 's1' }, 1).transit, 's1');
 });
@@ -360,11 +360,11 @@ test('a nominated target maps onto the core, through the wire key for an item, a
 test('the core rejects an unresolved nomination it is sent, and the recording names it', async () => {
   await run((s, { match }) => {
     const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-    const input = { ...emptyInput(), interact: true, target: { kind: 'unresolved' } };
+    const input = { ...emptyInput(), interact: true, target: { kind: TargetId.unresolved } };
     assert.deepEqual(match.submit(1, [{ type: 'command', command: { actor, source: 'player', tick: 1, seq: 0, input } }]), [true]);
     const t = match.step();
     assert.ok(t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor
-      && e.fact.reason.kind === 'interaction' && e.fact.reason.target?.kind === 'unresolved'), 'rejected');
+      && e.fact.reason.kind === 'interaction' && e.fact.reason.target?.kind === TargetId.unresolved), 'rejected');
     assert.deepEqual(recordedInbound(match.ids, t.inbound)[0].input, { interact: true, target: { kind: 'unresolved' } });
   });
 });
@@ -382,7 +382,7 @@ test('a malformed nomination from a client reaches the core through validation a
       assert.ok(boundary.sanitizedInput(c.id, input), 'admitted');
       const t = step();
       const spent = t.inbound.find(row => row.type === 'command' && row.command.actor === actor).command.input;
-      assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: 'unresolved' } : null, null, [1, 0]], label);
+      assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: TargetId.unresolved } : null, null, [1, 0]], label);
       const rejected = t.changes.events.some(e => e.fact.kind === 'rejected' && e.fact.actor === actor && e.fact.reason.kind === 'interaction');
       assert.equal(rejected, interact, label);
       const recorded = recordedInbound(match.ids, t.inbound).find(r => r.id === c.id && r.type === 'command').input;
@@ -413,15 +413,15 @@ test('the core opens with the discovery the old game makes when it creates a pla
 test('a frame records its inbound queue as the recording names it, less the commands of first-class bots', async () => {
   await run((s, { match }) => {
     const ids = match.ids, [c, , g] = s.players, word = id => ids.actorOfPlayer.get(id);
-    const input = { ...emptyInput(), movement: [1, 0], attack: true, target: { kind: 'gate', id: 0 }, transit: ids.transitIndex.get('s1') };
+    const input = { ...emptyInput(), movement: [1, 0], attack: true, target: { kind: TargetId.gate, id: 0 }, transit: ids.transitIndex.get('s1') };
     const recorded = recordedInbound(ids, [
       { type: 'command', command: { actor: word(c.id), source: 'player', tick: 4, seq: 9, input } },
       { type: 'command', command: { actor: word(g.id), source: 'bot', tick: 4, seq: 0, input: emptyInput() } },
-      { type: 'observation', observation: { kind: 'viewLag', actor: word(c.id), ticks: 3 } },
-      { type: 'observation', observation: { kind: 'join', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'teleport', body: { kind: 'actor', id: word(g.id) }, to: [10, 20] } },
-      { type: 'carried', carried: { kind: 'impulse', body: { kind: 'prop', id: 0 }, impulse: [1, 2] } },
-      { type: 'carried', carried: { kind: 'gateObserved', actor: word(c.id), gate: 1, open: true, locked: false } },
+      { type: 'observation', observation: { kind: ObservationId.viewLag, actor: word(c.id), ticks: 3 } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: 'actor', id: word(g.id) }, to: [10, 20] } },
+      { type: 'carried', carried: { kind: CarriedId.impulse, body: { kind: 'prop', id: 0 }, impulse: [1, 2] } },
+      { type: 'carried', carried: { kind: CarriedId.gateObserved, actor: word(c.id), gate: 1, open: true, locked: false } },
     ]);
     assert.deepEqual(recorded, [
       { type: 'command', id: c.id, source: 'player', tick: 4, seq: 9, input: { movement: [1, 0], attack: true, target: { kind: 'gate', id: 'd0' }, transit: 's1' } },
@@ -440,17 +440,17 @@ test('recorded command and observation rows convert back to the rows the core qu
     const botLabel = { rank: 1, opportunistic: true };
     const rows = [
       { type: 'command', command: { actor: word(c.id), source: 'player', tick: 4, seq: 9, input: { ...emptyInput(), movement: [1, -0.5], aim: 0.25,
-        target: { kind: 'gate', id: 1 }, transit: ids.transitIndex.get('s1'), drop: { kind: 'slot', slot: 2 } } } },
-      { type: 'command', command: { actor: word(g.id), source: 'player', tick: 4, seq: 0, input: { ...emptyInput(), target: { kind: 'station', id: ids.chargerIndex.get('c0') } } } },
-      { type: 'observation', observation: { kind: 'inputLead', actor: word(c.id), ticks: 2 } },
-      { type: 'observation', observation: { kind: 'join', actor: word(g.id), kit: kitId(g.kit), botLabel } },
-      { type: 'observation', observation: { kind: 'join', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'leave', actor: word(c.id) } },
-      { type: 'observation', observation: { kind: 'teleport', body: { kind: 'prop', id: 0 }, to: [10, 20] } },
+        target: { kind: TargetId.gate, id: 1 }, transit: ids.transitIndex.get('s1'), drop: { kind: 'slot', slot: 2 } } } },
+      { type: 'command', command: { actor: word(g.id), source: 'player', tick: 4, seq: 0, input: { ...emptyInput(), target: { kind: TargetId.station, id: ids.chargerIndex.get('c0') } } } },
+      { type: 'observation', observation: { kind: ObservationId.inputLead, actor: word(c.id), ticks: 2 } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(g.id), kit: kitId(g.kit), botLabel } },
+      { type: 'observation', observation: { kind: ObservationId.join, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.leave, actor: word(c.id) } },
+      { type: 'observation', observation: { kind: ObservationId.teleport, body: { kind: 'prop', id: 0 }, to: [10, 20] } },
     ];
     const recorded = JSON.parse(JSON.stringify(recordedInbound(ids, rows)));
     assert.deepEqual(inboundOfRecorded(ids, recorded, new Map([[g.id, botLabel]])), rows);
-    const carried = recordedInbound(ids, [{ type: 'carried', carried: { kind: 'killReward', actor: word(c.id) } }]);
+    const carried = recordedInbound(ids, [{ type: 'carried', carried: { kind: CarriedId.killReward, actor: word(c.id) } }]);
     assert.throws(() => inboundOfRecorded(ids, carried), /carried rows are regenerated/);
     assert.throws(() => inboundOfRecorded(ids, [{ ...recorded[0], id: 'nobody' }]), /no actor for player nobody/);
   });

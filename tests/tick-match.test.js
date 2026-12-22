@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initCore } from '../shared/core.ts';
-import { KitId } from '../shared/enum-tables.ts';
+import { KitId, ObservationId } from '../shared/enum-tables.ts';
 import { createGame, disposePhysics, joinGame, step } from '../shared/simulation.ts';
 import { DISCOVERY_CELL_SIZE } from '../shared/discovery.ts';
 import { TILE } from '../shared/movement.ts';
@@ -324,7 +324,7 @@ test('a queued client command and derived bot commands each spend one input per 
     const before = x();
     // The right tick is queued; a stale tick, or a command stamped for another tick, is refused.
     const accepted = command(1, 1, { movement: [1, 0], aim: 0.5 });
-    assert.deepEqual(match.submit(1, [{ type: 'observation', observation: { kind: 'join', actor } }, accepted, command(2, 2, {})]), [true, true, false]);
+    assert.deepEqual(match.submit(1, [{ type: 'observation', observation: { kind: ObservationId.join, actor } }, accepted, command(2, 2, {})]), [true, true, false]);
     assert.deepEqual(match.submit(0, [command(0, 4, {})]), [false]);
     const tick = match.step();
     const inputs = tick.inbound.filter(row => row.type === 'command');

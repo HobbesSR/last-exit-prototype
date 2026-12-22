@@ -1,4 +1,4 @@
-import { PresenceId } from '../enum-tables.ts';
+import { ObservationId, PresenceId } from '../enum-tables.ts';
 import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { createGame } from './game.ts';
@@ -187,7 +187,7 @@ function seat(w: Waiting, p: Player): void {
     if (taken.has(word)) continue;
     w.seats.set(p.id, word);
     // The body faces the person's own way, not the seat's last occupant's.
-    observe(w, { kind: 'arrive', actor: word, at: [p.x, p.y], aim: p.heading });
+    observe(w, { kind: ObservationId.arrive, actor: word, at: [p.x, p.y], aim: p.heading });
     return;
   }
 }
@@ -199,7 +199,7 @@ function unseat(w: Waiting, id: PlayerId): void {
   if (word === undefined) return;
   w.seats.delete(id);
   w.released.add(word);
-  observe(w, { kind: 'depart', actor: word });
+  observe(w, { kind: ObservationId.depart, actor: word });
 }
 
 /**
@@ -235,7 +235,7 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     w.players[w.players.indexOf(old)] = p;
     if (!continuing) w.carried.delete(id);
     if (old.role !== role) unseat(w, id);
-    else if (!continuing && w.seats.has(id)) observe(w, { kind: 'join', actor: w.seats.get(id)! });
+    else if (!continuing && w.seats.has(id)) observe(w, { kind: ObservationId.join, actor: w.seats.get(id)! });
   } else {
     w.players.push(p);
     let slot = 0;

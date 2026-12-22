@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { EffectId, EquipmentId, KitId, PresenceId, effectId, effectName, equipmentId, equipmentName, kitId, kitName, presenceId, presenceName } from '../shared/enum-tables.ts';
+import { CarriedId, EffectId, EquipmentId, KitId, ObservationId, PresenceId, TargetId, carriedId, carriedName, effectId, effectName, equipmentId, equipmentName,
+  kitId, kitName, observationId, observationName, presenceId, presenceName, targetId, targetName } from '../shared/enum-tables.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
@@ -182,7 +183,7 @@ test('kit tick words and saved join names agree in both directions', () => {
     const id = KitId[name];
     assert.equal(kitId(name), id);
     assert.equal(kitName(id), name);
-    const inbound = [{ type: 'observation', observation: { kind: 'join', actor: 0, kit: id } }];
+    const inbound = [{ type: 'observation', observation: { kind: ObservationId.join, actor: 0, kit: id } }];
     const saved = [{ type: 'observation', kind: 'join', id: 'g', kit: name }];
     assert.deepEqual(recordedInbound(ids, inbound), saved);
     assert.deepEqual(inboundOfRecorded(ids, saved), inbound);
@@ -246,4 +247,50 @@ test('equipment tick words map to the named simulation IDs in both directions', 
     assert.deepEqual(state.decoded.items[0].item.loot, item.loot);
   }
   assert.throws(() => equipmentId('weapon'), RangeError, 'an item kind is not an equipment kind');
+});
+
+/** One inbound row's words from its type tag on, checked to decode back to the row. */
+function inboundWords(row) {
+  const words = Array.from(codec.encodeInbound([row]));
+  assert.deepEqual(codec.decodeStep([0, 1, ...words, ...emptyChangesAndDiscovery, 0]).completed.inbound, [row]);
+  return words;
+}
+
+test('inbound action tick words map to the named simulation IDs and saved row names in both directions', () => {
+  const ids = { playerOfActor: new Map([[0, 'c']]), actorOfPlayer: new Map([['c', 0]]), stations: [{ id: 's' }], gateIds: ['d'], gateIndex: new Map([['d', 0]]),
+    containerIds: ['b'], containerIndex: new Map([['b', 0]]), propLabels: [], propNumber: new Map() };
+  const at = [3, 4], here = { kind: 'actor', id: 0 };
+  const observations = [['viewLag', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['inputLead', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['join', { actor: 0 }, { id: 'c' }],
+    ['leave', { actor: 0 }, { id: 'c' }], ['teleport', { body: here, to: at }, { body: 'actor:c', x: 3, y: 4 }], ['arrive', { actor: 0, at, aim: 1 }], ['depart', { actor: 0 }]];
+  for (const [code, [name, fields, saved]] of observations.entries()) {
+    const kind = ObservationId[name], row = { type: 'observation', observation: { kind, ...fields } };
+    assert.deepEqual([observationId(name), observationName(kind)], [kind, name]);
+    assert.deepEqual(inboundWords(row).slice(0, 2), [1, code], name);
+    if (!saved) { assert.throws(() => recordedInbound(ids, [row]), new RegExp(`never records an ${name}`)); continue; }
+    assert.deepEqual(recordedInbound(ids, [row]), [{ type: 'observation', kind: name, ...saved }]);
+    assert.deepEqual(inboundOfRecorded(ids, [{ type: 'observation', kind: name, ...saved }]), [row]);
+  }
+  const carriedRows = [['impulse', { body: here, impulse: at }, { body: 'actor:c', x: 3, y: 4 }], ['killReward', { actor: 0 }, { id: 'c' }],
+    ['gateObserved', { actor: 0, gate: 0, open: true, locked: false }, { id: 'c', gate: 'd', open: true, locked: false }]];
+  for (const [code, [name, fields, saved]] of carriedRows.entries()) {
+    const kind = CarriedId[name], row = { type: 'carried', carried: { kind, ...fields } };
+    assert.deepEqual([carriedId(name), carriedName(kind)], [kind, name]);
+    assert.deepEqual(inboundWords(row).slice(0, 2), [2, code], name);
+    assert.deepEqual(recordedInbound(ids, [row]), [{ type: 'carried', kind: name, ...saved }]);
+  }
+  const targets = [['extraction'], ['station', 's'], ['gate', 'd'], ['item', 0], ['unresolved'], ['container', 'b']];
+  // After the 5 words of row and command headers and 10 of input, the target is an option of a tag and an ID.
+  const plain = inboundWords({ type: 'command', command: { actor: 0, source: 'player', tick: 1, seq: 1, input: codec.emptyInput() } });
+  for (const [code, [name, saved]] of targets.entries()) {
+    const kind = TargetId[name], target = saved === undefined ? { kind } : { kind, id: 0 };
+    assert.deepEqual([targetId(name), targetName(kind)], [kind, name]);
+    const row = { type: 'command', command: { actor: 0, source: 'player', tick: 1, seq: 1, input: { ...codec.emptyInput(), target } } };
+    const words = inboundWords(row), expected = plain.slice();
+    expected.splice(15, 3, 1, code, 0);
+    assert.deepEqual(words, expected, name);
+    const recorded = recordedInbound(ids, [row]);
+    assert.deepEqual(recorded[0].input, { target: saved === undefined ? { kind: name } : { kind: name, id: saved } });
+    assert.deepEqual(inboundOfRecorded(ids, recorded), [row]);
+  }
+  assert.throws(() => targetId('door'), RangeError);
 });

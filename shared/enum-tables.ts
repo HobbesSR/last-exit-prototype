@@ -53,6 +53,19 @@ export const EquipmentId = Object.freeze({ firearm: 0, stack: 1, cell: 2, tool: 
 export type EquipmentId = typeof EquipmentId[keyof typeof EquipmentId];
 export const { id: equipmentId, name: equipmentName } = vocabulary(EquipmentId, 'equipment');
 
+/** What a player's interaction nominates, as the core reads it. Client input and recorded commands carry the names. */
+export const TargetId = Object.freeze({ extraction: 0, station: 1, gate: 2, item: 3, unresolved: 4, container: 5 } as const);
+export type TargetId = typeof TargetId[keyof typeof TargetId];
+export const { id: targetId, name: targetName } = vocabulary(TargetId, 'target');
+/** What an inbound observation row reports to the core. Recorded rows carry the names. */
+export const ObservationId = Object.freeze({ viewLag: 0, inputLead: 1, join: 2, leave: 3, teleport: 4, arrive: 5, depart: 6 } as const);
+export type ObservationId = typeof ObservationId[keyof typeof ObservationId];
+export const { id: observationId, name: observationName } = vocabulary(ObservationId, 'observation');
+/** What the core carries from one tick into the next. Recorded rows carry the names. */
+export const CarriedId = Object.freeze({ impulse: 0, killReward: 1, gateObserved: 2 } as const);
+export type CarriedId = typeof CarriedId[keyof typeof CarriedId];
+export const { id: carriedId, name: carriedName } = vocabulary(CarriedId, 'carried row');
+
 // Generic bounds reject extra entries; Exclude rejects missing members when a union grows.
 type Missing<T, Entries extends readonly T[]> = Exclude<T, Entries[number]>;
 type Complete<T extends never> = T;

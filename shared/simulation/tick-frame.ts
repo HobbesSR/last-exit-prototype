@@ -1,6 +1,6 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
-import { PresenceId } from '../enum-tables.ts';
+import { ObservationId, PresenceId } from '../enum-tables.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { publishBodies } from './frame-bodies.ts';
@@ -124,7 +124,7 @@ export class TickFrames {
    * a frame captured before that tick shows the seat as the tick will leave it: under its new controller, its lag and
    * held input cleared, as the core clears them on the observation. The completed tick's records replace it (review 1102).
    */
-  readonly #seats = new Map<number, { tick: Tick; kind: 'join' | 'leave' }>();
+  readonly #seats = new Map<number, { tick: Tick; kind: typeof ObservationId.join | typeof ObservationId.leave }>();
   readonly #stage: Stage;
   /** The frames this store gave out, with the tick and stranded state each was made under. */
   readonly #given = new WeakMap<object, { tick: Tick; stranded: boolean }>();
@@ -205,7 +205,7 @@ export class TickFrames {
 
   /** Rows the match queued for `tick`: a join or leave is a seat change the frame shows until that tick completes. */
   #queued(tick: Tick, rows: readonly Inbound[]): void {
-    for (const row of rows) if (row.type === 'observation' && (row.observation.kind === 'join' || row.observation.kind === 'leave'))
+    for (const row of rows) if (row.type === 'observation' && (row.observation.kind === ObservationId.join || row.observation.kind === ObservationId.leave))
       this.#seats.set(row.observation.actor, { tick, kind: row.observation.kind });
   }
 
@@ -436,7 +436,7 @@ export class TickFrames {
     writeActor(this.ctx, core, word, a, tick);
     if (this.#stranded.has(word)) core.status = 'stranded';
     const seat = tick === this.#tick ? this.#seats.get(word) : undefined;
-    if (seat) { core.bot = seat.kind === 'leave'; delete core.viewLagTicks; }
+    if (seat) { core.bot = seat.kind === ObservationId.leave; delete core.viewLagTicks; }
     const fields: Record<string, unknown> = { ...core, id: this.ctx.ids.playerOfActor.get(word), input: seat ? {} : { sneak: a.sneak } };
     if (at) { fields.x = at[0]; fields.y = at[1]; }
     if (core.weapon === undefined) fields.weapon = roster.weapon;
