@@ -2,6 +2,9 @@
 
 The visual review queue (#1939) links the captures from this pass. The browser
 sources and fixtures for the pass are at `dc546b20608abdc705635cdbe2502025350cf1ba`.
+The World workspace capture was refreshed at `d766da0c98e5f8ac9c38836722c631f631785598`
+after the Shipyard fences control landed in #2170. To reproduce that view
+alone, run `npm run brief -- test:browser macro:lab` at the latter revision.
 Use the lockfile dependencies and the project's Playwright Chrome channel in
 headless mode. The original run used Windows, Chrome 158 and fresh browser
 contexts. Run from the repository root.
