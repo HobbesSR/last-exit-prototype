@@ -113,6 +113,11 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.throws(() => mapLabState({ ...state, tool: 'art' }), /has tool "map"/);
   assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
   assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
+  assert.deepEqual(stateOf('lab', {}, { shipyardFences: 'all' }).experiments, {}, 'fencing every hint is the default');
+  assert.throws(() => stateOf('lab', {}, { shipyardFences: 'weak' }), /must be all or strong/);
+  const fenced = experimentLibrary(CHAIN_LIBRARY, { shipyardFences: 'strong' });
+  assert.equal(fenced.cellClasses.shipyard.params.shipyardFences, 'strong');
+  assert.equal(CHAIN_LIBRARY.cellClasses.shipyard.params?.shipyardFences, undefined, 'the bundled library is untouched');
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
   const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
   assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
