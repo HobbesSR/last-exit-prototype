@@ -7,6 +7,8 @@ Current architecture reference for the Rust/Node boundaries, the shared WASM cor
 - **Core (`rust/core/`):** compiled to one WASM binary loaded by both Node and the browser client; runs the authoritative four-stage tick ([27.2](27.2-tick-architecture.md)), Rapier 2D physics, visibility/sight casting, discovery, bot planning, and per-viewer projection decisions.
 - **Room host and map generation (Node):** hosts rooms, assembles/encodes frames and wire deltas, records replays, and runs `map/` generation.
 
+**Why Rust:** architecture and maintenance, not performance (Corey, 2026-12-22, [17.4](17.4-live-service.md) #18). Judge a move by whether it leaves one owner for a rule or contract and removes work from later changes. Tick time is a limit it must stay within ([27.2](27.2-tick-architecture.md#state)), not its justification. The remaining server and client layers are tracked in #1493.
+
 Corey's original direction is in [17.4](17.4-live-service.md) #18. The completed step-by-step state-flip (`#1066`, `#1214`) and pre-cutover port logs are archived in [the Rust tick migration history](archive/2026-11-28-rust-tick-migration/27-state-flip-history.md).
 
 ## Boundaries
