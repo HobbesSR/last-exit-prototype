@@ -37,6 +37,11 @@ export const REPEAT_TICKS = 10;
 const MAX_AMMO_DROP = 9999;
 /** Bounds a named id, such as a transit destination. */
 const MAX_ID = 64;
+/**
+ * The largest sequence number accepted and margin reported. What crosses to the core has 32 bits, an honest client reaches
+ * neither, and a number that did not fit would stop the room's tick for everyone.
+ */
+const LARGEST = 2 ** 31 - 2;
 const TICK_MS = 1000 / HZ;
 /** The lead every connection gets before its round trip is added: jitter and the client's target margin. */
 const BASE_LEAD_TICKS = 4;
@@ -127,7 +132,7 @@ export function queueInput(p: Player, input: PlayerInput | null | undefined, tic
 
 /** Admit an already sanitized input without interpreting its internal unresolved marker again. */
 export function queueSanitizedInput(p: Player, accepted: SanitizedInput, tick: Tick): SanitizedInput | null {
-  if (accepted.seq <= (p.receivedSeq ?? -1)) return null;
+  if (accepted.seq <= (p.receivedSeq ?? -1) || accepted.seq > LARGEST) return null;
   p.receivedSeq = accepted.seq;
   p.inputQueue ??= [];
   const stamp = accepted.tick;
@@ -141,7 +146,7 @@ export function queueSanitizedInput(p: Player, accepted: SanitizedInput, tick: T
   }
   // The client steers by the worst arrival since the last tick, late ones included.
   const margin = stamp - (tick + 1);
-  p.inputMarginNext = Math.min(p.inputMarginNext ?? margin, margin);
+  p.inputMarginNext = Math.min(p.inputMarginNext ?? LARGEST, Math.max(-LARGEST, margin));
   if (margin < 0 || margin > (p.inputLeadTicks ?? MAX_INPUT_LEAD_TICKS)) return null;
   // A newer input supersedes whatever is buffered for its tick or later — a client whose clock
   // stepped back — so a tick still spends one input and spending still follows sequence order.

@@ -172,3 +172,13 @@ test('the wire refuses an input without a tick stamp', async () => {
   assert.equal(accepted.ok, true);
   assert.equal(accepted.message.tick, 9);
 });
+
+test('numbers no honest client reaches are refused, and the room keeps ticking', scene(({ s, p }) => {
+  assert.equal(setInput(s, p.id, { seq: 2 ** 40, tick: s.tick + 2 }), false);
+  assert.equal(setInput(s, p.id, { seq: 0, tick: 2 ** 40 }), false);
+  step(s);
+  assert.ok(own(s, p).inputMargin > 0, 'the margin is still reported');
+  assert.ok(setInput(s, p.id, { seq: 1, tick: s.tick + 1 }), 'neither stops what follows');
+  step(s);
+  assert.equal(own(s, p).lastSeq, 1);
+}));
