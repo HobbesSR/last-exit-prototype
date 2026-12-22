@@ -222,8 +222,13 @@ function stateWords(state) {
   return { words: w.words, decoded: codec.decodeSnapshot([0, ...w.words, 0]).state };
 }
 
+/** A member added to `ids` must join the known values. */
+const coversEvery = (ids, names) => assert.deepEqual(Object.keys(ids).sort(), names.toSorted());
+
 test('presence tick words map to the named simulation IDs in both directions', () => {
-  for (const [code, name] of ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'].entries()) {
+  const presences = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
+  coversEvery(PresenceId, presences);
+  for (const [code, name] of presences.entries()) {
     const id = PresenceId[name];
     assert.equal(presenceId(name), id);
     assert.equal(presenceName(id), name);
@@ -238,6 +243,7 @@ test('equipment tick words map to the named simulation IDs in both directions', 
   // Each kind's payload, and its two words after the tag.
   const kinds = [['firearm', { weapon: 'rifle', rounds: 7 }, [1, 7]], ['stack', { utility: 'medkit', count: 2 }, [0, 2]],
     ['cell', { charge: 30, capacity: 90 }, [30, 90]], ['tool', { tool: 'dash', count: 4 }, [3, 4]]];
+  coversEvery(EquipmentId, kinds.map(([name]) => name));
   for (const [code, [name, payload, words]] of kinds.entries()) {
     const id = EquipmentId[name];
     assert.equal(equipmentId(name), id);
@@ -263,6 +269,7 @@ test('inbound action tick words map to the named simulation IDs and saved row na
   const at = [3, 4], here = { kind: EntityId.actor, id: 0 };
   const observations = [['viewLag', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['inputLead', { actor: 0, ticks: 2 }, { id: 'c', ticks: 2 }], ['join', { actor: 0 }, { id: 'c' }],
     ['leave', { actor: 0 }, { id: 'c' }], ['teleport', { body: here, to: at }, { body: 'actor:c', x: 3, y: 4 }], ['arrive', { actor: 0, at, aim: 1 }], ['depart', { actor: 0 }]];
+  coversEvery(ObservationId, observations.map(([name]) => name));
   for (const [code, [name, fields, saved]] of observations.entries()) {
     const kind = ObservationId[name], row = { type: 'observation', observation: { kind, ...fields } };
     assert.deepEqual([observationId(name), observationName(kind)], [kind, name]);
@@ -273,6 +280,7 @@ test('inbound action tick words map to the named simulation IDs and saved row na
   }
   const carriedRows = [['impulse', { body: here, impulse: at }, { body: 'actor:c', x: 3, y: 4 }], ['killReward', { actor: 0 }, { id: 'c' }],
     ['gateObserved', { actor: 0, gate: 0, open: true, locked: false }, { id: 'c', gate: 'd', open: true, locked: false }]];
+  coversEvery(CarriedId, carriedRows.map(([name]) => name));
   for (const [code, [name, fields, saved]] of carriedRows.entries()) {
     const kind = CarriedId[name], row = { type: 'carried', carried: { kind, ...fields } };
     assert.deepEqual([carriedId(name), carriedName(kind)], [kind, name]);
@@ -280,6 +288,7 @@ test('inbound action tick words map to the named simulation IDs and saved row na
     assert.deepEqual(recordedInbound(ids, [row]), [{ type: 'carried', kind: name, ...saved }]);
   }
   const targets = [['extraction'], ['station', 's'], ['gate', 'd'], ['item', 0], ['unresolved'], ['container', 'b']];
+  coversEvery(TargetId, targets.map(([name]) => name));
   // After the 5 words of row and command headers and 10 of input, the target is an option of a tag and an ID.
   const plain = inboundWords({ type: 'command', command: { actor: 0, source: 'player', tick: 1, seq: 1, input: codec.emptyInput() } });
   for (const [code, [name, saved]] of targets.entries()) {
@@ -294,6 +303,9 @@ test('inbound action tick words map to the named simulation IDs and saved row na
     assert.deepEqual(inboundOfRecorded(ids, recorded), [row]);
   }
   assert.throws(() => targetId('door'), RangeError);
+  const saved = target => [{ type: 'command', id: 'c', source: 'player', tick: 1, seq: 1, input: { target } }];
+  for (const target of [{ kind: 'gate' }, { kind: 'station' }, { kind: 'container' }, { kind: 'door' }])
+    assert.throws(() => inboundOfRecorded(ids, saved(target)), RangeError, `a saved ${target.kind} target needs a known kind and ID`);
 });
 
 /** The fact a step's one event row decodes to: the fact's tag, then its payload. */
@@ -310,7 +322,7 @@ test('fact and rejection tick words map to the named simulation IDs in both dire
     'transitDeparted', 'transitLanded', 'utilityUsed', 'meleeSwung', 'wardenPulsed', 'specterScanned', 'hookFired', 'hookAttached',
     'hookReleased', 'mineExploded', 'spiderGrappled', 'heard', 'contact', 'finished', 'containerOpened', 'shieldCracked', 'stunPulse',
     'dashed', 'throwableDetonated', 'barrelExploded'];
-  assert.deepEqual(Object.keys(FactId).sort(), facts.toSorted());
+  coversEvery(FactId, facts);
   for (const [code, name] of facts.entries()) {
     assert.deepEqual([factId(name), factName(FactId[name])], [FactId[name], name]);
     assert.equal(decodedFact(code).kind, FactId[name], name);
@@ -318,7 +330,7 @@ test('fact and rejection tick words map to the named simulation IDs in both dire
   assert.throws(() => decodedFact(facts.length), /unknown tag/);
   const rejections = ['skillCooldown', 'hookCapacity', 'drop', 'dropAmmo', 'reload', 'selectSlot', 'moveSlot', 'pickup', 'swap', 'interaction',
     'gateLocked', 'gateOccupied', 'gateContested', 'transit'];
-  assert.deepEqual(Object.keys(RejectionId).sort(), rejections.toSorted());
+  coversEvery(RejectionId, rejections);
   for (const [code, name] of rejections.entries()) {
     assert.deepEqual([rejectionId(name), rejectionName(RejectionId[name])], [RejectionId[name], name]);
     assert.equal(decodedFact(1, 0, code).reason.kind, RejectionId[name], name);
@@ -329,7 +341,7 @@ test('fact and rejection tick words map to the named simulation IDs in both dire
 test('entity and body tick words map to the named simulation IDs in both directions', () => {
   const entities = ['actor', 'item', 'projectile', 'hook', 'gate', 'trap', 'station', 'prop', 'geometry', 'match', 'container', 'blood'];
   const bodies = new Set(['actor', 'item', 'prop', 'gate', 'geometry', 'container']), removed = 12, discontinuities = 15;
-  assert.deepEqual(Object.keys(EntityId).sort(), entities.toSorted());
+  coversEvery(EntityId, entities);
   const step = (at, ...row) => codec.decodeStep([0, 0, ...emptyChangesAndDiscovery.toSpliced(at, 1, 1, ...row), 0]).completed;
   for (const [code, name] of entities.entries()) {
     const kind = EntityId[name], w = new codec.Writer();

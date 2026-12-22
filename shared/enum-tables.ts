@@ -27,6 +27,7 @@ export type EffectId = typeof EffectId[EffectKind];
 /** Both directions between a simulation vocabulary's names and its IDs. Each refuses a value outside the vocabulary. */
 function vocabulary<Name extends string, Id extends number>(ids: Readonly<Record<Name, Id>>, label: string) {
   const names = new Map((Object.keys(ids) as Name[]).map(name => [ids[name], name] as const));
+  if (names.size !== Object.keys(ids).length) throw new Error(`Two names share one ${label} ID.`);
   return {
     id(name: Name): Id {
       if (typeof name !== 'string' || !Object.hasOwn(ids, name)) throw new RangeError(`Unknown ${label}: ${name}`);

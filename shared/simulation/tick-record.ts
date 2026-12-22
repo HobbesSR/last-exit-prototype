@@ -1,4 +1,4 @@
-import { CarriedId, EntityId, entityName, kitId, kitName, ObservationId, observationId, observationName, TargetId, targetId } from '../enum-tables.ts';
+import { CarriedId, EntityId, entityName, kitId, kitName, ObservationId, observationName, TargetId } from '../enum-tables.ts';
 import { emptyInput } from './tick-codec.ts';
 import type { BodyRef, BotLabel, Carried, Command, Inbound, Input, Observation, Target } from './tick-codec.ts';
 import type { MatchIds } from './tick-match.ts';
@@ -121,17 +121,22 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     return index;
   };
   const target = (t: RecordedTarget): Target => {
-    if (t.kind === 'item') return { kind: TargetId.item, id: t.id };
-    if (!('id' in t)) return { kind: targetId(t.kind) as typeof TargetId.extraction | typeof TargetId.unresolved };
-    if (t.kind === 'station') return { kind: TargetId.station, id: station(t.id) };
-    if (t.kind === 'container') {
-      const container = ids.containerIndex.get(t.id as ContainerId);
-      if (container === undefined) throw new RangeError(`tick-record: no container ${t.id}`);
-      return { kind: TargetId.container, id: container };
+    switch (t.kind) {
+      case 'extraction': case 'unresolved': return { kind: TargetId[t.kind] };
+      case 'item': return { kind: TargetId.item, id: t.id };
+      case 'station': return { kind: TargetId.station, id: station(t.id) };
+      case 'container': {
+        const container = ids.containerIndex.get(t.id as ContainerId);
+        if (container === undefined) throw new RangeError(`tick-record: no container ${t.id}`);
+        return { kind: TargetId.container, id: container };
+      }
+      case 'gate': {
+        const gate = ids.gateIndex.get(t.id as GateId);
+        if (gate === undefined) throw new RangeError(`tick-record: no gate ${t.id}`);
+        return { kind: TargetId.gate, id: gate };
+      }
+      default: throw new RangeError(`tick-record: unknown target ${(t as RecordedTarget).kind}`);
     }
-    const gate = ids.gateIndex.get(t.id as GateId);
-    if (gate === undefined) throw new RangeError(`tick-record: no gate ${t.id}`);
-    return { kind: TargetId.gate, id: gate };
   };
   const input = (recorded: RecordedInput): Input => {
     const { target: t, transit, ...rest } = recorded;
@@ -144,7 +149,7 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     }
     if (row.type !== 'observation') throw new RangeError(`tick-record: ${row.type} rows are regenerated, not replayed`);
     switch (row.kind) {
-      case 'viewLag': case 'inputLead': return { type: 'observation', observation: { kind: observationId(row.kind) as typeof ObservationId.viewLag | typeof ObservationId.inputLead, actor: actor(row.id), ticks: row.ticks } };
+      case 'viewLag': case 'inputLead': return { type: 'observation', observation: { kind: ObservationId[row.kind], actor: actor(row.id), ticks: row.ticks } };
       case 'join': {
         const label = labels.get(row.id);
         return { type: 'observation', observation: { kind: ObservationId.join, actor: actor(row.id),
