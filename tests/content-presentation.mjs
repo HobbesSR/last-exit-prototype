@@ -38,10 +38,12 @@ function contentA() {
 }
 // A recording of content A whose frames state their own duration, which must beat A's descriptor.
 async function recordingA() {
-  const content = contentA(), game = await createGame(4217, generatedMap(), content), p = game.players[0];
-  p.inventory = [{ kind: 'weapon', weaponType: 'pistol', ammo: 0 }, { kind: 'weapon', weaponType: 'rifle' }, null, null, null, null];
-  p.selectedSlot = 0;
-  const frame = tick => { const state = snapshot(game); state.tick = tick; state.duration = 6000; return { state, commands: [] }; };
+  const content = contentA(), game = await createGame(4217, generatedMap(), content);
+  const frame = tick => {
+    const state = snapshot(game); state.tick = tick; state.duration = 6000;
+    Object.assign(state.players[0], { inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 0 }, { kind: 'weapon', weaponType: 'rifle' }, null, null, null, null], selectedSlot: 0 });
+    return { state, commands: [] };
+  };
   return { version: VERSION, schema: SCHEMA, minSchema: MIN_SCHEMA, contentId: content.id, presentation: describeContent(content),
     id: 'content-a', seed: 777, hz: 20, createdAt: Date.now(), map: game.map, frames: [0, 20, 40].map(frame),
     recording: { complete: true, droppedFrames: 0, endTick: 40 } };
@@ -54,9 +56,9 @@ async function checkControls(browser, base) {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/content-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
-  const game = await createGame(4217, generatedMap(), defaultContent()), me = game.players[0], hunter = game.players.find(p => p.role === 'gladiator');
+  const game = await createGame(4217, generatedMap(), defaultContent()), state = snapshot(game), me = state.players[0], hunter = game.players.find(p => p.role === 'gladiator');
   me.inventory = [{ kind: 'weapon', weaponType: 'pistol' }, { kind: 'weapon', weaponType: 'rifle', ammo: 0 }, { kind: 'cell', charge: 1 }, { kind: 'bandage', count: 1 }, null, null];
-  game.map.gates = [];
+  state.gates = [];
   try {
     await page.goto(`${base}/content-fixture`);
     const result = await page.evaluate(async ({ state, arenaMap, hunterId, a, b }) => {
@@ -189,7 +191,7 @@ async function checkControls(browser, base) {
       fillFollowOptions(follow, roster, null); const followUnknown = follow.options[1].textContent;
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
       return { first, replaced, unknown, unknownTimed, fallback, channel, healing, bleedCleared, burnt, burntHidden, trackHeight, healthStyle, normalLowHp, activeLowHp, deadLowHp, shieldShown, bleedGain, bleedTick, directHit, mixedHit, lethalHit, bleedElim, risingMixedHit, fractionalBleed, catchupHealHit, healGain, shieldTransitions, bleedTransitions, bandage, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
-    }, { state: snapshot(game), arenaMap: game.map, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
+    }, { state, arenaMap: { ...game.map, gates: [] }, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
     assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
     assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'labels follow a replaced descriptor');
     assert.equal(result.first.clock, result.replaced.clock, 'the frame duration beats both descriptors');

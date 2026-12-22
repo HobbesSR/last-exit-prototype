@@ -10,11 +10,12 @@ export async function checkClientControllers(browser, base) {
   page.on('pageerror', e => { throw e; });
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/controller-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
-  // A frame of the shipped content on the room arena; the controllers only read it, so it needs no physics world.
-  const game = await createGame(4217, generatedMap(), defaultContent()), me = game.players[0], enemy = game.players[8];
+  // A frame of the shipped content on the room arena, arranged for the controllers, which only read it.
+  const game = await createGame(4217, generatedMap(), defaultContent()), state = snapshot(game), me = state.players[0], enemy = state.players[8];
   Object.assign(me, { x: 12000, y: 6000, inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 7 }, null, null, null, null, { kind: 'cell', charge: 100 }], selectedSlot: 0 });
-  Object.assign(enemy, { x: 12100, y: 6000 });
-  game.players = [me, enemy]; game.map.buildings = []; game.map.gates = []; game.map.obstacles = [];
+  Object.assign(enemy, { x: 12100, y: 6000, playerIdx: 1 });
+  state.players = [me, enemy]; state.gates = []; state.bodies = [];
+  const arenaMap = { ...game.map, buildings: [], gates: [], obstacles: [] };
   try {
     await page.goto(`${base}/controller-fixture`);
     const result = await page.evaluate(async ({ state, arenaMap }) => {
@@ -256,7 +257,7 @@ export async function checkClientControllers(browser, base) {
         deathOutcomeVisible, deathOutcomeHiddenInDev, deathOutcomeHiddenInReplay, deathOutcomeRestored,
         beforeDestroy, afterDestroy: { selectionChanges, fullscreenActions, replayActions }, buttonsAfterDestroy: $('equipment-slots').children.length,
         tooltip, sneakReleaseCancelled: sneakRelease.defaultPrevented };
-    }, { state: snapshot(game), arenaMap: game.map });
+    }, { state, arenaMap });
     assert.equal(result.deathOutcomeVisible, true, 'death outcome dialogue is visible when eliminated');
     assert.equal(result.deathOutcomeHiddenInDev, true, 'death outcome dialogue is hidden in dev view');
     assert.equal(result.deathOutcomeHiddenInReplay, true, 'death outcome dialogue is hidden in replay view');
