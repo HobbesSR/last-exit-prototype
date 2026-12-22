@@ -1,7 +1,7 @@
 # Shared interface and lab handoffs (#1778, #772)
 
 The visual review queue (#1939) links the captures from this pass. The browser
-sources and fixtures for the pass are at `f7cb5af066ae14d80fce873dcbca6d9bc2083bdf`.
+sources and fixtures for the pass are at `39733da5eaf8b940faea946d31d2f857d50a47ac`.
 Use the lockfile dependencies and the project's Playwright Chrome channel in
 headless mode. The original run used Windows, Chrome 158 and fresh browser
 contexts. Run from the repository root.
