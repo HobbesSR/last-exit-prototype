@@ -128,24 +128,29 @@ export async function createMatch(seed, size, map, content = defaultContent(), {
     const beforeGround = profiling() ? performance.now() : undefined;
     await prepareGroundItems(publishItems(game), () => preparationPause());
     if (beforeGround !== undefined) observe('prepare.ground', performance.now() - beforeGround);
-    return matchOf(game, payloads, wire, navigation, setupItems);
+    return matchOf(game, payloads, wire, wireKey, navigation, setupItems);
   } catch (error) {
     try { if (game) disposePhysics(game); } finally { navigation.release(); }
     throw error;
   }
 }
 
-function matchOf(game, payloads, wire, navigation, setupItems) {
+function matchOf(game, payloads, wire, wireKey, navigation, setupItems) {
   // Outward IDs for live payload items; recordings keep internal IDs (26).
   const outward = items => { const mapped = wireItemRecords(items, wire); if (mapped !== items) shareItemPublication(items, mapped); return mapped; };
-  let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame, disposedState;
+  let live, spent = [], botWords = new Float64Array(), discontinuities = [], disposedFrame, summary;
+  // What has been read of the match as it stands: its summary, and the ground each kind of viewer's map shows.
+  const grounds = new Map(), changed = () => { summary = undefined; grounds.clear(); };
+  const groundFor = kind => { if (!grounds.has(kind)) grounds.set(kind, live.room.ground(kind)); return grounds.get(kind); };
+  /** What Node reads of the tick, or nothing before the start. */
+  const summarized = () => live && (summary ??= live.room.summary());
   // After the start the game holds the roster and the receive boundary's state, never the match's status (27.2 "Test API").
-  const statuses = () => (disposedFrame?.players ?? live?.frames.players() ?? game.players).map(p => p.status);
+  const statuses = () => summarized()?.statuses ?? game.players.map(p => p.status);
   const seats = seatsOf(game, statuses);
   const started = () => {
     if (disposedFrame) throw new Error('match disposed');
     if (!live) {
-      live = createTickSession(game, wire, navigation.pointer);
+      live = createTickSession(game, { wire, wireKey, navigation: navigation.pointer });
       navigation.release();
     }
     return live;
@@ -169,6 +174,7 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     spent = t ? recordedInbound(match.ids, t.inbound) : [];
     botWords = botCommandWords(t ? t.inbound : []);
     discontinuities = t?.discontinuities ?? [];
+    changed();
     return t && frames.frame();
   };
   /** A frame's gates over the map's geometry, its items each at its place (a body's pose where it has one), and its traps. */
@@ -284,18 +290,29 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     botCommands: () => botWords.slice(),
     frame: () => capture(),
     /** The current frame's state as a recording stores it (docs/26). The match has started. */
-    recorded: () => disposedState ?? live.room.recorded(),
+    recorded: () => live.room.recorded(),
+    /** What the last completed tick left: the phase, the tick spectators are shown and each place's status. */
+    summary: () => summarized(),
+    /** Keeps the match as it stands for spectators, who are shown it once the delay has passed. */
+    remember() { live.room.remember(); changed(); },
+    /** Whose view the player with this label is sent. */
+    watching: id => ({ kind: 'player', slot: playerSlot(game, id) }),
+    /** One view's state with its lists whole, as a session's first map carries it. */
+    view: watching => live.room.view(watching),
+    broadcast: sessions => live.room.broadcast(sessions),
+    build: index => live.room.build(index),
+    delivered: (index, taken) => live.room.delivered(index, taken),
     snapshot: () => capture(true),
     dispose() {
       if (disposedFrame) return;
       try {
         disposedFrame = capture(true);
-        disposedState = live?.room.recorded();
         // Knowledge is the core's (#1357): every seat's last is taken before the match goes, for views projected after.
         live?.projection.decide(game.players.map(p => p.id));
+        live?.room.close();
       }
       finally {
-        try { live?.room.dispose(); live?.match.dispose(); }
+        try { live?.match.dispose(); }
         finally {
           try { disposePhysics(game); }
           finally { navigation.release(); payloads = undefined; }
@@ -309,22 +326,23 @@ function matchOf(game, payloads, wire, navigation, setupItems) {
     /** What a client predicts with that never changes in this match (24.3 proposal 3): sent with the map. */
     constants: () => predictionConstants(game.version, game.content.actorPhysics),
     map: () => structuredClone(wholeMap(game, live ? dynamicOf(capture()) : { gates: mergeGateGeometry({ gates: publishGates(game) }), items: publishItems(game) })),
-    /** Detached immutable payload data; ordinary map queries above remain writable copies. */
-    payloadMap(kind, frame) {
+    /**
+     * Detached immutable payload data; ordinary map queries above remain writable copies. `kind` is whose map it is: a
+     * `recording`'s holds the opening state (26), and a viewer's (`Watching`) the items and gates it is shown.
+     */
+    payloadMap(kind) {
       if (!payloads) throw new Error('match disposed');
       // The map whole, in its own field order, so the payload's JSON is what it was when the map held its stores (#1211).
-      // A spectator's map takes its gates and items from the delayed frame it is shown, whose item poses its bodies carry.
-      // Once started, a player's takes them from `frame`, by default the current one, with every item at its place: the
-      // game's are its setup's (docs/27.2 "Test API"). The recording's is the opening state (26).
-      const shown = kind === 'live' && live ? dynamicOf(frame ?? live.frames.frame()) : undefined;
-      const source = wholeMap(game, { gates: shown?.gates ?? mergeGateGeometry({ gates: publishGates(game) }, kind === 'spectator' ? frame.gates : undefined),
-        items: kind === 'recording' ? publishItems(game) : outward(shown?.items ?? (kind === 'spectator' ? frame.items : publishItems(game))),
+      const geometry = { gates: publishGates(game) }, shown = live && kind !== 'recording' ? groundFor(kind) : undefined;
+      const source = wholeMap(game, { gates: mergeGateGeometry(geometry, shown?.gates),
+        items: shown?.items ?? (kind === 'recording' ? publishItems(game) : outward(publishItems(game))),
         ...(kind !== 'recording' ? { traps: [] } : {}) });
-      return payloads.read(source, { publicMap: kind !== 'recording', itemsJson, gatesJson });
+      return payloads.read(source, { publicMap: kind !== 'recording', itemsJson: shown ? JSON.stringify : itemsJson, gatesJson });
     },
     end({ strand = false } = {}) {
       live?.frames.end({ strand });
       if (!disposedFrame) live?.room.end({ strand });
+      changed();
       game.phase = 'finished';
       if (strand && !live) for (const p of game.players) if (p.role === 'contestant' && p.status === 'active') p.status = 'stranded';
     },

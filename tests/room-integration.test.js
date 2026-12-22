@@ -4,7 +4,7 @@ import { createRoomService } from '../server/room-service.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { createLayerDecoder } from '../shared/frame-layers.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
-import { SPECTATOR_DELAY_TICKS } from '../server/room-views.js';
+import { SPECTATOR_DELAY_TICKS } from '../shared/simulation/room-match.ts';
 import { openArea } from './helpers/arena.js';
 import { readServerMessage } from '../shared/wire-schema.ts';
 

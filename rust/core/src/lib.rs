@@ -14,7 +14,7 @@ mod item_allocation;
 pub mod layout;
 mod math;
 mod navigation;
-mod physics;
+pub mod physics;
 mod runtime_map;
 pub mod runtime_navigation;
 pub mod sight;

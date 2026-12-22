@@ -2,31 +2,103 @@
 //!
 //! Every call that takes a value reads its words (`layout.rs`) from the room's input buffer.
 
+use std::collections::VecDeque;
+use std::rc::Rc;
 use std::slice;
 use std::sync::LazyLock;
 
 use last_exit_core::tick::codec::LiveMatch;
 use last_exit_core::tick::{ActorId, Tick, actor_from_word};
 
-use crate::frames::{Frames, MEMBERS, Opening, Recorder};
+use crate::delivery::{Delivery, Session, ViewKey, Watching};
+use crate::frames::{Frame, Frames, MEMBERS, Opening, Recorder};
+use crate::json::{key, object, text as json};
 use crate::layout::{Boundary, Layout, Writer, decode};
-use crate::records::Seat;
-use crate::schema::{self, Event};
+use crate::records::{Phase, Seat};
+use crate::schema::{self, Event, State};
 
 /// How a room starts following a match that has not stepped.
 #[derive(Layout)]
 pub struct Start {
     pub opening: Opening,
     pub seats: Vec<Seat>,
+    /// The version its messages carry.
+    pub wire_version: u32,
+    /// How far behind the match a spectator is shown it.
+    pub spectator_delay: Tick,
+}
+
+/// A tick's broadcast: every session there is, and the revisions of the current roster and of the delayed frame's.
+#[derive(Layout)]
+pub struct Broadcast {
+    pub sessions: Vec<Session>,
+    pub revision: u32,
+    pub delayed_revision: u32,
 }
 
 pub struct Room {
     frames: Frames,
     recorder: Recorder,
+    delivery: Delivery,
+    /// The frame as things stand, until something changes them.
+    current: Option<Rc<Frame>>,
+    /// The frames remembered for spectators, one a tick, oldest first.
+    history: VecDeque<Rc<Frame>>,
+    spectator_delay: Tick,
+    /// Every place's last view, once the match is gone.
+    last: Option<Vec<State>>,
     input: Vec<f64>,
+    /// The last text written, and the last short list of numbers.
+    text: String,
+    words: Vec<u32>,
     /// The last recorded frame's members: each one's number in [`MEMBERS`], and where its text ends, plus one, or zero for a
     /// list that is the last frame's.
     members: Vec<u32>,
+}
+
+/// Whose view a caller asks for: 0 the player's at `slot`, 1 the dev view, 2 the delayed spectators'.
+fn watching(number: u32, slot: u32) -> Watching {
+    match number {
+        0 => Watching::Player(slot),
+        1 => Watching::Dev,
+        _ => Watching::Spectator,
+    }
+}
+
+impl Room {
+    /// The frame as things stand. `game` is none once the match is gone, which keeps its last.
+    fn frame(&mut self, game: Option<&LiveMatch>) -> Rc<Frame> {
+        if let (None, Some(game)) = (&self.current, game) {
+            self.current = Some(Rc::new(self.frames.frame(game)));
+        }
+        self.current
+            .clone()
+            .expect("a match that is gone left its last frame")
+    }
+
+    /// The newest remembered frame a spectator may be shown, or the oldest there is.
+    fn delayed(&mut self, game: Option<&LiveMatch>) -> Rc<Frame> {
+        let cutoff = self.frames.tick().saturating_sub(self.spectator_delay);
+        let shown = self.history.iter().rev().find(|f| f.tick <= cutoff);
+        match shown.or(self.history.front()).cloned() {
+            Some(frame) => frame,
+            None => self.frame(game),
+        }
+    }
+
+    fn view(&mut self, game: Option<&LiveMatch>, watching: Watching) -> State {
+        let slot = match watching {
+            Watching::Player(slot) => slot,
+            Watching::Dev => return self.frame(game).directed(self.frames.ids()),
+            Watching::Spectator => return self.delayed(game).directed(self.frames.ids()),
+        };
+        let frame = self.frame(game);
+        match (game, &self.last) {
+            (Some(game), _) => self.frames.view(game, &frame, slot),
+            (None, Some(last)) => last[slot as usize].clone(),
+            (None, None) => unreachable!("a match that is gone left its last views"),
+        }
+    }
 }
 
 /// The wire schema's description, and the boundary's, as JSON.
@@ -36,6 +108,7 @@ static BOUNDARY: LazyLock<String> = LazyLock::new(|| {
         .root::<Start>(Writer::JavaScript)
         .root::<Vec<Seat>>(Writer::JavaScript)
         .root::<Event>(Writer::JavaScript)
+        .root::<Broadcast>(Writer::JavaScript)
         .json()
 });
 static MEMBER_NAMES: LazyLock<String> = LazyLock::new(|| MEMBERS.join(","));
@@ -78,7 +151,14 @@ pub unsafe extern "C" fn room_new(
     Box::into_raw(Box::new(Room {
         frames: Frames::new(game, start.opening, seats),
         recorder: Recorder::default(),
+        delivery: Delivery::new(start.wire_version),
+        current: None,
+        history: VecDeque::new(),
+        spectator_delay: start.spectator_delay,
+        last: None,
         input: Vec::new(),
+        text: String::new(),
+        words: Vec::new(),
         members: Vec::new(),
     }))
 }
@@ -114,8 +194,12 @@ pub unsafe extern "C" fn room_seat(room: *mut Room) -> u32 {
     let room = unsafe { &mut *room };
     match decode::<Vec<Seat>>(&room.input) {
         Ok(seats) if seats.len() == room.frames.places().len() => {
-            room.frames
-                .seat(seats.into_iter().map(Into::into).collect());
+            if room
+                .frames
+                .seat(seats.into_iter().map(Into::into).collect())
+            {
+                room.current = None;
+            }
             1
         }
         _ => 0,
@@ -134,12 +218,14 @@ pub unsafe extern "C" fn room_hand_over(
     to_bot: u32,
 ) -> u32 {
     // SAFETY: the caller's contract.
-    let frames = unsafe { &mut (*room).frames };
+    let room = unsafe { &mut *room };
+    let frames = &mut room.frames;
     let known = |actor: &ActorId| frames.slot_of(*actor).is_some();
     let Some(actor) = actor_from_word(actor as u64).filter(known) else {
         return 0;
     };
     frames.hand_over(actor, tick, to_bot != 0);
+    room.current = None;
     1
 }
 
@@ -150,7 +236,9 @@ pub unsafe extern "C" fn room_hand_over(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn room_take(room: *mut Room, game: *const LiveMatch) {
     // SAFETY: the caller's contract.
-    unsafe { (*room).frames.take(&*game) }
+    let (room, game) = unsafe { (&mut *room, &*game) };
+    room.frames.take(game);
+    room.current = None;
 }
 
 /// The room ended the match, stranding its active contestants when `strand` is not 0.
@@ -160,7 +248,9 @@ pub unsafe extern "C" fn room_take(room: *mut Room, game: *const LiveMatch) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn room_end(room: *mut Room, game: *const LiveMatch, strand: u32) {
     // SAFETY: the caller's contract.
-    unsafe { (*room).frames.end(&*game, strand != 0) }
+    let (room, game) = unsafe { (&mut *room, &*game) };
+    room.frames.end(game, strand != 0);
+    room.current = None;
 }
 
 /// Puts the [`Event`] in the input buffer on the last completed tick, as if the tick had made it. For scenarios. 0 when it
@@ -176,6 +266,7 @@ pub unsafe extern "C" fn room_arrange_event(room: *mut Room) -> u32 {
         return 0;
     };
     room.frames.arrange_event(event);
+    room.current = None;
     1
 }
 
@@ -183,12 +274,12 @@ pub unsafe extern "C" fn room_arrange_event(room: *mut Room) -> u32 {
 /// text, and `room_recorded_members` two words for each (`Room::members`).
 ///
 /// # Safety
-/// `room` and `game` are live, and `room` follows `game`.
+/// `room` is live, and `game` is the live match it follows, or null once that is gone.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn room_record(room: *mut Room, game: *const LiveMatch) -> usize {
     // SAFETY: the caller's contract.
-    let (room, game) = unsafe { (&mut *room, &*game) };
-    let frame = room.frames.frame(game);
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    let frame = room.frame(game);
     room.recorder.record(&room.frames, &frame);
     room.members.clear();
     for &(name, end) in &room.recorder.members {
@@ -212,4 +303,198 @@ pub unsafe extern "C" fn room_recorded(room: *const Room) -> *const u8 {
 pub unsafe extern "C" fn room_recorded_members(room: *const Room) -> *const u32 {
     // SAFETY: the caller's contract.
     unsafe { (*room).members.as_ptr() }
+}
+
+/// Keeps the current frame for spectators, in place of one already kept for its tick.
+///
+/// # Safety
+/// `room` is live, and `game` is the live match it follows, or null once that is gone.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_remember(room: *mut Room, game: *const LiveMatch) {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    let frame = room.frame(game);
+    if room.history.back().is_some_and(|f| f.tick == frame.tick) {
+        room.history.pop_back();
+    }
+    room.history.push_back(frame);
+    while room.history.len() > room.spectator_delay as usize + 2 {
+        room.history.pop_front();
+    }
+}
+
+/// Starts the [`Broadcast`] in the input buffer. 0 when it does not decode, or watches a place there is not.
+///
+/// # Safety
+/// As [`room_remember`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_broadcast(room: *mut Room, game: *const LiveMatch) -> u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    let Ok(broadcast) = decode::<Broadcast>(&room.input) else {
+        return 0;
+    };
+    let frames = &room.frames;
+    let key = |session: Session| {
+        let key = match session.watching {
+            Watching::Player(slot) => ViewKey::Player(frames.label_at(slot)?),
+            Watching::Dev => ViewKey::Dev,
+            Watching::Spectator => ViewKey::Spectator,
+        };
+        Some((session, key))
+    };
+    let Some(roster) = broadcast.sessions.into_iter().map(key).collect() else {
+        return 0;
+    };
+    let mut delivery = std::mem::take(&mut room.delivery);
+    delivery.broadcast(roster, |_, watching| {
+        let revision = match watching {
+            Watching::Spectator => broadcast.delayed_revision,
+            _ => broadcast.revision,
+        };
+        (room.view(game, watching), revision)
+    });
+    room.delivery = delivery;
+    1
+}
+
+/// Builds what the broadcast's session at `index` is sent, and returns how many messages. `room_words` has five words for
+/// each, in sending order: where its bytes are and how many, a number the sessions sent the same bytes share (or 0), whether
+/// it goes on a datagram, and 1 for a `fast` message sent whole or 2 for one against a baseline.
+///
+/// # Safety
+/// `room` is live, and `index` is in the broadcast.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_build(room: *mut Room, index: usize) -> usize {
+    // SAFETY: the caller's contract.
+    let room = unsafe { &mut *room };
+    room.delivery.build(index);
+    room.words.clear();
+    for message in &room.delivery.outgoing {
+        let bytes = &message.payload.bytes;
+        room.words.extend([
+            bytes.as_ptr() as usize as u32,
+            bytes.len() as u32,
+            message.payload.shared,
+            message.datagram.into(),
+            u32::from(message.fast) + u32::from(message.delta),
+        ]);
+    }
+    room.delivery.outgoing.len()
+}
+
+/// The session at `index` took the messages built for it whose bits are set in `taken`.
+///
+/// # Safety
+/// As [`room_build`], which was called for `index` last.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_delivered(room: *mut Room, index: usize, taken: u32) {
+    // SAFETY: the caller's contract.
+    unsafe { (*room).delivery.delivered(index, taken) }
+}
+
+/// Writes a view's state as JSON to `room_text_written`, and returns its length: for a session's first map, which carries
+/// it whole. `watching` and `slot` are a [`Watching`]'s ([`watching`]).
+///
+/// # Safety
+/// As [`room_remember`], and `slot` is a place.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_view(
+    room: *mut Room,
+    game: *const LiveMatch,
+    watching: u32,
+    slot: u32,
+) -> usize {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    room.text = json(&room.view(game, self::watching(watching, slot)));
+    room.text.len()
+}
+
+/// Writes what a map payload shows a viewer as JSON to `room_text_written`, and returns its length: `items` as they are sent
+/// and `gates`. A player's items are each at their place. A directed viewer's bodies say where theirs are.
+///
+/// # Safety
+/// As [`room_remember`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_ground(
+    room: *mut Room,
+    game: *const LiveMatch,
+    watching: u32,
+) -> usize {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    let watching = self::watching(watching, 0);
+    let frame = match watching {
+        Watching::Spectator => room.delayed(game),
+        _ => room.frame(game),
+    };
+    let items = match watching {
+        Watching::Player(_) => Rc::new(room.frames.placed_items(&frame)),
+        _ => frame.items.sent(room.frames.ids()),
+    };
+    room.text.clear();
+    object(&mut room.text, |out| {
+        key(out, "items");
+        out.push_str(&json(&items));
+        key(out, "gates");
+        out.push_str(&json(&frame.gates));
+    });
+    room.text.len()
+}
+
+/// The last text written.
+///
+/// # Safety
+/// `room` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_text_written(room: *const Room) -> *const u8 {
+    // SAFETY: the caller's contract.
+    unsafe { (*room).text.as_ptr() }
+}
+
+/// Whether the match is over, the tick a spectator is shown, then each place's status by its number on the wire: what Node
+/// reads of a tick. Returns where they are.
+///
+/// # Safety
+/// As [`room_remember`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_summary(room: *mut Room, game: *const LiveMatch) -> *const u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, game.as_ref()) };
+    let delayed = room.delayed(game).tick;
+    let frame = room.frame(game);
+    room.words.clear();
+    room.words
+        .extend([(frame.phase == Phase::Finished).into(), delayed]);
+    let statuses = frame.players.iter().map(|p| p.status as u32);
+    room.words.extend(statuses);
+    room.words.as_ptr()
+}
+
+/// The last short list of numbers written.
+///
+/// # Safety
+/// `room` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_words(room: *const Room) -> *const u32 {
+    // SAFETY: the caller's contract.
+    unsafe { (*room).words.as_ptr() }
+}
+
+/// The match is about to go. Keeps its last frame and every place's last view, for whoever still asks.
+///
+/// # Safety
+/// `room` and `game` are live, and `room` follows `game`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_close(room: *mut Room, game: *const LiveMatch) {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, &*game) };
+    let frame = room.frame(Some(game));
+    let slots = 0..frame.players.len() as u32;
+    room.last = Some(
+        slots
+            .map(|slot| room.frames.view(game, &frame, slot))
+            .collect(),
+    );
 }

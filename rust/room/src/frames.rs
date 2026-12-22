@@ -20,6 +20,7 @@ use last_exit_core::tick::{
     ItemTuning, Loot, Point, Pose, Presence, Tick,
 };
 
+use crate::ids::{LIMIT, WireIds};
 use crate::json::{Json, text};
 use crate::layout::Layout;
 use crate::records::{
@@ -27,8 +28,8 @@ use crate::records::{
     Projectile, SeatText, Station, Trap, blood, flying, projectile, remaining, variant,
 };
 use crate::schema::{
-    Blood, BodyKind, Discontinuity, Effect, Event, EventKind, Gate, HookFlight, Owner, Participant,
-    PropProfile, Shape, Tether,
+    Blood, BodyKind, Discontinuity, Effect, Event, EventKind, Gate, HookFlight, Item, Owner,
+    Participant, PropProfile, Shape, Tether,
 };
 
 /// How many of the newest events a frame carries.
@@ -61,6 +62,10 @@ pub struct Opening {
     pub slots: u32,
     pub hazard_x: f64,
     pub channel_ticks: Tick,
+    /// How far from a player what it may be sent lies.
+    pub reach: f64,
+    /// The key of the IDs viewers are sent, or none to send them as they are.
+    pub wire_key: Option<Vec<u32>>,
 }
 
 #[derive(Layout)]
@@ -84,28 +89,69 @@ pub struct PlacedItem {
     pub tier: Option<u32>,
 }
 
-/// A record frames share, with its JSON once a recording has asked for it.
-pub struct Kept<T> {
-    pub record: T,
-    text: OnceCell<Box<str>>,
+/// A frame's record as a viewer is sent it.
+pub trait Outward {
+    type Sent;
+    /// `whole` for a viewer who is sent every field of it.
+    fn sent(&self, ids: &WireIds, whole: bool) -> Self::Sent;
 }
 
-impl<T: Json> Kept<T> {
+/// A record frames share, with its JSON and its sent forms once they are asked for.
+pub struct Kept<T: Outward> {
+    pub record: T,
+    text: OnceCell<Box<str>>,
+    sent: [OnceCell<Rc<T::Sent>>; 2],
+}
+
+impl<T: Outward> Kept<T> {
     fn new(record: T) -> Rc<Self> {
         Rc::new(Self {
             record,
             text: OnceCell::new(),
+            sent: Default::default(),
         })
+    }
+
+    pub fn sent(&self, ids: &WireIds, whole: bool) -> Rc<T::Sent> {
+        let sent = || Rc::new(self.record.sent(ids, whole));
+        self.sent[usize::from(whole)].get_or_init(sent).clone()
     }
 }
 
-impl<T: Json> Json for Kept<T> {
+impl<T: Json + Outward> Json for Kept<T> {
     fn json(&self, out: &mut String) {
         out.push_str(self.text.get_or_init(|| text(&self.record).into()));
     }
 }
 
-pub type List<T> = Rc<Vec<Rc<Kept<T>>>>;
+/// A list frames share, and the list of its records' sent forms.
+pub struct Sharing<T: Outward> {
+    rows: Vec<Rc<Kept<T>>>,
+    sent: OnceCell<Rc<Vec<Rc<T::Sent>>>>,
+}
+
+pub type List<T> = Rc<Sharing<T>>;
+
+impl<T: Outward> Sharing<T> {
+    fn new(rows: Vec<Rc<Kept<T>>>) -> Rc<Self> {
+        Rc::new(Self {
+            rows,
+            sent: OnceCell::new(),
+        })
+    }
+
+    /// Every record's whole form.
+    pub fn sent(&self, ids: &WireIds) -> Rc<Vec<Rc<T::Sent>>> {
+        let sent = || Rc::new(self.rows.iter().map(|row| row.sent(ids, true)).collect());
+        self.sent.get_or_init(sent).clone()
+    }
+}
+
+impl<T: Json + Outward> Json for Sharing<T> {
+    fn json(&self, out: &mut String) {
+        self.rows.json(out);
+    }
+}
 
 /// One tick's state. Cloning shares its lists.
 #[derive(Clone)]
@@ -118,7 +164,7 @@ pub struct Frame {
     pub serial: u32,
     pub players: Vec<Player>,
     pub items: List<GroundItem>,
-    pub gates: Rc<Vec<Gate>>,
+    pub gates: List<Gate>,
     pub traps: Vec<Trap>,
     pub projectiles: Vec<Projectile>,
     pub effects: Vec<Effect>,
@@ -229,7 +275,7 @@ impl Ground {
     fn list(&mut self) -> List<GroundItem> {
         let order = &self.order;
         self.list
-            .get_or_insert_with(|| Rc::new(order.values().cloned().collect()))
+            .get_or_insert_with(|| Sharing::new(order.values().cloned().collect()))
             .clone()
     }
 }
@@ -278,6 +324,7 @@ fn event(kind: EventKind, tick: Tick) -> Event {
 
 pub struct Frames {
     opening: Opening,
+    ids: WireIds,
     buildings: Vec<Rc<str>>,
     shapes: Shapes,
     slot_of: BTreeMap<ActorId, u32>,
@@ -290,7 +337,7 @@ pub struct Frames {
     origins: BTreeMap<ItemId, Origin>,
     ground: Ground,
     item_serial: Option<u32>,
-    gates: Rc<Vec<Gate>>,
+    gates: List<Gate>,
     lives: Lives,
     poses: BTreeMap<BodyId, Pose>,
     /// The drawn bodies' records, and those the next frame must write again.
@@ -327,7 +374,9 @@ impl Frames {
                 .collect(),
             events: opening.events.clone(),
         };
+        let key = opening.wire_key.as_ref();
         let mut frames = Self {
+            ids: WireIds::new(key.map(|key| key[..].try_into().expect("a wire key is four words"))),
             buildings: opening
                 .buildings
                 .iter()
@@ -367,12 +416,12 @@ impl Frames {
                 .collect(),
             ground: Ground::default(),
             item_serial: opening.item_serial,
-            gates: Rc::default(),
+            gates: Sharing::new(Vec::new()),
             lives: Lives::start(poses.keys().copied()),
             dirty: poses.keys().copied().collect(),
             poses,
             bodies: BTreeMap::new(),
-            body_list: Rc::default(),
+            body_list: Sharing::new(Vec::new()),
             stage,
             opening,
         };
@@ -389,8 +438,13 @@ impl Frames {
         frames
     }
 
-    /// Who holds each roster place now. Ground records name their dropper by label, so they follow a new one.
-    pub fn seat(&mut self, seats: Vec<SeatText>) {
+    /// Who holds each roster place now, and whether that is news. Ground records name their dropper by label, so they follow
+    /// a new one.
+    pub fn seat(&mut self, seats: Vec<SeatText>) -> bool {
+        let kept = self.seats.iter().map(|seat| &seat.numbers);
+        if kept.eq(seats.iter().map(|seat| &seat.numbers)) {
+            return false;
+        }
         let renamed: BTreeMap<Rc<str>, Rc<str>> = (self.seats.iter().zip(&seats))
             .filter(|(was, now)| was.id != now.id)
             .map(|(was, now)| (was.id.clone(), now.id.clone()))
@@ -414,6 +468,7 @@ impl Frames {
             }
         }
         self.seats = seats;
+        true
     }
 
     /// The match queued a seat change for `tick`, which frames show until that tick completes.
@@ -433,12 +488,64 @@ impl Frames {
         !self.stranded.is_empty()
     }
 
-    pub fn lives(&self) -> &Lives {
-        &self.lives
+    pub fn ids(&self) -> &WireIds {
+        &self.ids
+    }
+
+    pub fn reach(&self) -> f64 {
+        self.opening.reach
+    }
+
+    /// A body's record in the last frame made, if that draws it.
+    pub fn drawn(&self, body: BodyId) -> Option<&Rc<Kept<Body>>> {
+        self.bodies.get(&body)
+    }
+
+    /// These ground items as they are sent, in the ground's order.
+    pub fn ground_of(&self, items: &[ItemId]) -> Vec<Rc<Item>> {
+        let places = items.iter().map(|id| self.ground.places[id]);
+        let places: BTreeSet<u32> = places.collect();
+        let rows = places.iter().map(|place| &self.ground.order[place]);
+        rows.map(|row| row.sent(&self.ids, true)).collect()
+    }
+
+    /// The highest ID any counter has reached, which must stay under [`crate::ids::LIMIT`]. Checked whether or not the IDs
+    /// are keyed, so a run without a key still fails.
+    fn highest_id(&self, game: &LiveMatch) -> u32 {
+        let state = game.game().state();
+        let hook = state.hooks.keys().next_back().map_or(0, |id| id.0);
+        let blood = state.blood.keys().next_back().map_or(0, |id| id.0);
+        let counters = [self.stage.serial, self.item_serial.unwrap_or(0)];
+        counters
+            .into_iter()
+            .chain([self.lives.serial, hook, blood])
+            .max()
+            .unwrap_or(0)
     }
 
     pub fn places(&self) -> &[Place] {
         &self.opening.places
+    }
+
+    /// The label of whoever holds a place.
+    pub fn label_at(&self, slot: u32) -> Option<Rc<str>> {
+        Some(self.seats.get(slot as usize)?.id.clone())
+    }
+
+    /// The current frame's ground items as they are sent, each at its body's place when it has one.
+    pub fn placed_items(&self, frame: &Frame) -> Vec<Rc<Item>> {
+        let place = |row: &Rc<Kept<GroundItem>>| {
+            let sent = row.sent(&self.ids, true);
+            match self.poses.get(&BodyId::Item(ItemId(row.record.id))) {
+                Some(pose) => Rc::new(Item {
+                    x: Some(pose.at[0]),
+                    y: Some(pose.at[1]),
+                    ..Item::clone(&sent)
+                }),
+                None => sent,
+            }
+        };
+        frame.items.rows.iter().map(place).collect()
     }
 
     pub fn slot_of(&self, actor: ActorId) -> Option<u32> {
@@ -540,6 +647,11 @@ impl Frames {
             self.publish_gates(game);
         }
         self.present(&step.effects, &changes.events);
+        let highest = self.highest_id(game);
+        assert!(
+            highest < LIMIT,
+            "a match counter reached {highest}, outside the outward ID domain"
+        );
     }
 
     /// Whether the catalogue places such an item at tier zero, as a roll or a respawn does.
@@ -596,8 +708,9 @@ impl Frames {
             })
             .collect();
         // Naming a gate without changing it keeps the list shared.
-        if gates != *self.gates {
-            self.gates = Rc::new(gates);
+        let kept = self.gates.rows.iter().map(|gate| &gate.record);
+        if !gates.iter().eq(kept) || self.gates.rows.is_empty() {
+            self.gates = Sharing::new(gates.into_iter().map(Kept::new).collect());
         }
     }
 
@@ -707,7 +820,7 @@ impl Frames {
                 None => self.bodies.remove(&body),
             };
         }
-        self.body_list = Rc::new(self.bodies.values().cloned().collect());
+        self.body_list = Sharing::new(self.bodies.values().cloned().collect());
     }
 
     /// A body's record, or none for one the frame does not draw.
@@ -878,7 +991,7 @@ pub struct Recorder {
     /// Each member's position in [`MEMBERS`] and where its text ends; none for a list that is the last frame's.
     pub members: Vec<(usize, Option<usize>)>,
     items: Option<List<GroundItem>>,
-    gates: Option<Rc<Vec<Gate>>>,
+    gates: Option<List<Gate>>,
     bodies: Option<List<Body>>,
 }
 
@@ -922,7 +1035,7 @@ impl Recorder {
     }
 
     /// A list, written only when it is not the one written last.
-    fn kept<T: Json>(&mut self, name: &str, last: Option<Rc<Vec<T>>>, now: &Rc<Vec<T>>) {
+    fn kept<T: Json>(&mut self, name: &str, last: Option<Rc<T>>, now: &Rc<T>) {
         if last.is_some_and(|last| Rc::ptr_eq(&last, now)) {
             self.end(name, false);
         } else {

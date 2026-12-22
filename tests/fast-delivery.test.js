@@ -7,7 +7,7 @@ import { createLayerDecoder } from '../shared/frame-layers.ts';
 import { createDiscoveryDecoder } from '../shared/discovery.ts';
 import { createEventWindow, createFastHistory, createFastReader, fastFrame, holdItemBodies, keptEvents, quantize, FAST_HISTORY_TICKS, DATAGRAM_PAYLOAD_BYTES, MAX_FAST_DATAGRAM_BYTES } from '../shared/fast-state.ts';
 import { participant } from '../shared/simulation/event-records.ts';
-import { framesOf } from '../shared/simulation/tick.ts';
+import { roomOf } from '../shared/simulation/tick.ts';
 import { KEPT_EVENTS } from '../shared/simulation/rules.ts';
 import { deliversFast } from '../server/room-views.js';
 import { EFFECT_KINDS } from '../shared/enum-tables.ts';
@@ -36,20 +36,17 @@ async function play({ lose = () => false, ackDelay = 2, ackEvery = 1, each = () 
   let count = 0, largest = 0;
   const owner = h.joined(made, { ownerKey: made.ownerKey, role: 'gladiator' });
   const other = h.joined(made, { role: 'contestant' }, { datagram: bytes => { largest = Math.max(largest, bytes.length); if (!lose(count++)) received.push(bytes); return true; } });
-  // The views the room projects for the contestant: what it sends, split, is checked against these.
-  const project = made.match.project;
-  made.match.project = (frame, id) => {
-    const view = project(frame, id);
-    if (id === other.session.playerId && view.phase !== 'waiting') projected.set(view.tick, view);
-    return view;
-  };
+  // The contestant's whole view of each tick: what it is sent, split, is checked against these.
+  const keep = () => { const { match } = made, view = match.view(match.watching(other.session.playerId)); projected.set(view.tick, view); };
   const client = fakeClient();
   try {
     h.wake(50);
     owner.send({ type: 'start' });
+    keep();
     for (let i = 0; i < TICKS; i++) {
       each(i, made);
       h.wake(50);
+      keep();
       // The harness stamps an input from its peer's own `state` frames, and the datagram peer has none: both are
       // stamped from the owner's.
       const tick = owner.messages.findLast(m => m.type === 'state').state.tick + 1;
@@ -139,10 +136,10 @@ test('through bursts of loss every event reaches the client once, where the last
   const { other, client, projected, largest } = await play({
     lose: n => n < 100 && n % 20 >= 4 && n % 20 < 12, ackDelay: 3, ackEvery: 2,
     each: (i, room) => {
-      const frames = room.game && framesOf(room.game);
-      if (!burst(i) || !frames) return;
+      const match = room.game && roomOf(room.game);
+      if (!burst(i) || !match) return;
       const actor = participant(room.game, room.game.players[0]);
-      for (let k = 0; k < 2; k++) frames.arrangeEvent({ kind: 'respawned', actor });
+      for (let k = 0; k < 2; k++) match.arrangeEvent({ kind: 'respawned', actor });
     },
   });
   const ticks = [...projected.keys()].sort((a, b) => a - b);
@@ -321,70 +318,38 @@ test('the reader keeps only newer frames, draws with the slow layers it holds, a
   assert.equal(reader.slow([{ id: 7 }], [], 5).tick, 13, 'version 4 was skipped; 5 completes frame 13');
 });
 
-test("a fast message over the edge's four fragments goes on the stream, its deltas on datagrams, and health counts each", async () => {
+test('health counts the fast messages a session took, by the path each went', async () => {
   const h = roomHarness({ reuseMaps: true });
   const made = await h.room();
   const owner = h.joined(made, { ownerKey: made.ownerKey, role: 'gladiator' });
-  const reader = createFastReader(), streamed = [], datagrams = [];
-  // The stream skips the first `fast` it is offered, as a backed-up one does, and the transport refuses the first
-  // datagram, as an ending session's does: neither arrives, so neither may be counted.
-  const refused = { stream: false, datagram: false };
-  const offer = (bytes, into, path) => {
-    const message = readServerMessage(bytes, { baseline: reader.baseline });
-    if (message.type !== 'fast') return true;
-    if (!refused[path]) { refused[path] = true; return false; }
-    into.push({ bytes: bytes.length, tick: message.state.tick });
-    reader.fast(message);
-    return true;
-  };
-  const session = h.service.connect({
-    deliver: payload => typeof payload === 'string' || offer(payload, streamed, 'stream'),
-    datagram: bytes => offer(bytes, datagrams, 'datagram'),
-    close: () => {},
-  });
+  // What the room crate builds is told apart by the flags it comes with (its own tests decide them, `delivery.rs`).
+  const whole = { bytes: new Uint8Array(MAX_FAST_DATAGRAM_BYTES + 1), datagram: false, fast: 'whole' };
+  const small = { bytes: new Uint8Array(DATAGRAM_PAYLOAD_BYTES), datagram: true, fast: 'delta' };
+  const fragmented = { bytes: new Uint8Array(DATAGRAM_PAYLOAD_BYTES + 1), datagram: true, fast: 'delta' };
+  let next = [], refuse = false;
+  const taken = [];
+  const session = h.service.connect({ deliver: payload => !(refuse && payload === whole.bytes), datagram: () => !refuse, close: () => {} });
   h.directory.receive(session, { type: 'join', room: made.id, role: 'contestant' });
-  // A bigger roster or map than this arena's: the contestant's view gains props until a whole frame needs more
-  // than four of the edge's fragments. They do not move, so a delta against an acknowledged frame stays small,
-  // until `moving`: then each moves every tick, and a delta takes more than one fragment.
-  const project = made.match.project;
-  // The props copy one body as it first stood, not as each frame has it: the view's first body may be an actor
-  // that moves, and props copied from it every frame would move too, before `moving`. At spawn, `model` has exact
-  // integer pose fields (`x`, `y`, `angle = 0`), which `exact` packs as short varints instead of fixed 4-byte
-  // floats, so 150 copies (rather than the former 120 under `f32m`/`f32`) are needed for a whole frame to exceed
-  // `MAX_FAST_DATAGRAM_BYTES`. Once moving, each advances by a whole number of metres per tick.
-  let moving = false, model;
-  made.match.project = (frame, id) => {
-    const view = project(frame, id);
-    if (id !== session.playerId || view.phase === 'waiting' || !view.bodies?.length) return view;
-    model ??= view.bodies[0];
-    const props = Array.from({ length: 150 }, (_, i) => ({ ...model, id: 100_000 + i, owner: { kind: 'prop', propId: 100_000 + i }, ...(moving ? { x: model.x + view.tick * UNITS_PER_METRE } : {}) }));
-    return { ...view, bodies: [...view.bodies, ...props] };
-  };
+  const { build, delivered } = made.match, at = () => [...made.clients].findIndex(client => client.datagrams);
+  made.match.build = index => index === at() ? next : build(index);
+  made.match.delivered = (index, bits) => { if (index === at()) taken.push(bits); else delivered(index, bits); };
   try {
     h.wake(50); owner.send({ type: 'start' });
-    for (let i = 0; i < 4; i++) h.wake(50);
-    assert.ok(refused.stream && streamed.length >= 3 && datagrams.length === 0, `${streamed.length} whole frames streamed, ${datagrams.length} sent as datagrams`);
-    assert.ok(streamed.every(m => m.bytes > MAX_FAST_DATAGRAM_BYTES), 'each over the limit');
-    h.service.acknowledge(session, reader.newest());
-    for (let i = 0; i < 3; i++) h.wake(50);
-    assert.ok(refused.datagram);
-    assert.equal(datagrams.length, 2, 'deltas against the acknowledged frame fit, but for the one refused');
-    assert.ok(datagrams.every(m => m.bytes <= DATAGRAM_PAYLOAD_BYTES), `still props: ${datagrams.map(m => m.bytes)} B, one fragment each`);
-    moving = true;
-    for (let i = 0; i < 3; i++) { h.service.acknowledge(session, reader.newest()); h.wake(50); }
-    const fragmented = datagrams.slice(2).filter(m => m.bytes > DATAGRAM_PAYLOAD_BYTES).length;
-    assert.ok(fragmented >= 2 && datagrams.slice(2).every(m => m.bytes <= MAX_FAST_DATAGRAM_BYTES), `moving props: ${datagrams.slice(2).map(m => m.bytes)} B`);
-    // Health counts each apart, without the profiler, only what was taken, and keeps the counts once the room
-    // retires (24.2 "Byte budget").
     const counts = () => { const m = h.service.metrics(); return [m.fastDatagrams, m.fastFragmentedDeltas, m.fastStreamed]; };
-    assert.deepEqual(counts(), [datagrams.length, fragmented, streamed.length]);
+    const sent = (messages, refused = false) => { next = messages; refuse = refused; h.wake(50); return counts(); };
+    assert.deepEqual(sent([whole]), [0, 0, 1], 'one too large for datagrams goes on the stream');
+    assert.deepEqual(sent([small]), [1, 0, 1]);
+    assert.deepEqual(sent([fragmented]), [2, 1, 1]);
+    // A backed-up stream skips, and an ending session's transport refuses: neither arrives, so neither is counted.
+    assert.deepEqual(sent([whole, small], true), [2, 1, 1]);
+    assert.deepEqual(taken.slice(1), [1, 1, 1, 0], 'and the room crate is told which were taken');
     owner.send({ type: 'finish' });
     h.wake(50);
-    const sent = counts();
+    const last = counts();
     h.service.disconnect(owner.session); h.service.disconnect(session);
     h.wake(50, 200_000);
     assert.ok(!h.service.rooms.has(made.id), 'the room retired');
-    assert.deepEqual(counts(), sent);
+    assert.deepEqual(counts(), last, 'and its counts are kept (24.2 "Byte budget")');
   } finally { await h.service.close(); }
 });
 

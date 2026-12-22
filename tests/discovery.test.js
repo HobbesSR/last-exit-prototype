@@ -7,7 +7,7 @@ import { discoveredBy } from './helpers/scenario.js';
 import { createMatch } from '../server/match.js';
 import { generatedMap } from './helpers/room-harness.js';
 import { openArea } from './helpers/arena.js';
-import { broadcast, viewEncoders } from '../server/room-views.js';
+import { broadcast, viewState } from '../server/room-views.js';
 import {
   DISCOVERY_CELL_SIZE,
   DISCOVERY_RADIUS,
@@ -298,6 +298,7 @@ test('room broadcast: dropped frames and catch-up batches preserve client discov
     const delivered = [];
     let shouldDrop = false;
     const session = {
+      number: 1, fastAck: null,
       playerId: c0.id,
       deliver(payload, droppable) {
         if (shouldDrop && droppable) {
@@ -313,8 +314,7 @@ test('room broadcast: dropped frames and catch-up batches preserve client discov
       id: 'test-room',
       match,
       clients: new Set([session]),
-      history: [],
-      ...viewEncoders(),
+      ...viewState(),
     };
 
     const decoder = createDiscoveryDecoder();
@@ -322,11 +322,11 @@ test('room broadcast: dropped frames and catch-up batches preserve client discov
 
     // 1. Initial broadcast: simulate dropped initial keyframe under backpressure
     shouldDrop = true;
-    broadcast(room, match.snapshot());
+    broadcast(room);
     assert.equal(delivered.length, 0, 'initial frame was dropped, nothing delivered');
 
     // Next frame: session that missed the initial keyframe must be sent all
-    broadcast(room, match.snapshot());
+    broadcast(room);
     assert.equal(delivered.length, 1, 'subsequent frame delivered');
     const firstFrame = delivered[0].state;
     const me0 = firstFrame.self;
@@ -337,14 +337,14 @@ test('room broadcast: dropped frames and catch-up batches preserve client discov
     // 2. Advance ticks and simulate a dropped intermediate delta frame
     for (let i = 0; i < 10; i++) match.advance();
     shouldDrop = true;
-    broadcast(room, match.snapshot());
+    broadcast(room);
     assert.equal(delivered.length, 1, 'intermediate frame was dropped, delivered count unchanged');
 
     // Advance more ticks and broadcast
     const exit = match.diagnosticState.map.exit;
     assert.ok(match.teleport(c0.id, exit.x, exit.y));
     for (let i = 0; i < 10; i++) match.advance();
-    broadcast(room, match.snapshot());
+    broadcast(room);
     assert.equal(delivered.length, 2, 'subsequent frame delivered');
     const catchupFrame = delivered[1].state;
     const meCatchup = catchupFrame.self;
@@ -355,7 +355,7 @@ test('room broadcast: dropped frames and catch-up batches preserve client discov
 
     // 3. Catch-up batch: simulate room-service advance() stepping multiple ticks before broadcasting
     for (let i = 0; i < 10; i++) match.advance();
-    broadcast(room, match.snapshot());
+    broadcast(room);
     assert.equal(delivered.length, 3);
     const batchFrame = delivered[2].state;
     const meBatch = batchFrame.self;

@@ -5,6 +5,8 @@ import type { WordWriter } from './words.ts';
 export interface Start {
   opening: Opening;
   seats: readonly Seat[];
+  wireVersion: number;
+  spectatorDelay: number;
 }
 
 export interface Opening {
@@ -26,6 +28,8 @@ export interface Opening {
   slots: number;
   hazardX: number;
   channelTicks: number;
+  reach: number;
+  wireKey: readonly number[] | null;
 }
 
 export interface Place {
@@ -122,12 +126,33 @@ export interface Margin {
   late: boolean;
 }
 
+export interface Broadcast {
+  sessions: readonly Session[];
+  revision: number;
+  delayedRevision: number;
+}
+
+export interface Session {
+  id: number;
+  watching: Watching;
+  fast: boolean;
+  json: boolean;
+  acknowledged: number | null;
+}
+
+export type Watching =
+  | { kind: 'player'; slot: number }
+  | { kind: 'dev' }
+  | { kind: 'spectator' };
+
 export function putStart(w: WordWriter, value: Start): void {
   putOpening(w, value.opening);
   w.u32(value.seats.length);
   for (const item0 of value.seats) {
     putSeat(w, item0);
   }
+  w.u32(value.wireVersion);
+  w.u32(value.spectatorDelay);
 }
 
 export function putOpening(w: WordWriter, value: Opening): void {
@@ -184,6 +209,15 @@ export function putOpening(w: WordWriter, value: Opening): void {
   w.u32(value.slots);
   w.finite(value.hazardX);
   w.u32(value.channelTicks);
+  w.finite(value.reach);
+  if (value.wireKey === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.wireKey.length);
+    for (const item0 of value.wireKey) {
+      w.u32(item0);
+    }
+  }
 }
 
 export function putPlace(w: WordWriter, value: Place): void {
@@ -339,4 +373,41 @@ export function putSeat(w: WordWriter, value: Seat): void {
 export function putMargin(w: WordWriter, value: Margin): void {
   w.u32(value.ticks);
   w.flag(value.late);
+}
+
+export function putBroadcast(w: WordWriter, value: Broadcast): void {
+  w.u32(value.sessions.length);
+  for (const item0 of value.sessions) {
+    putSession(w, item0);
+  }
+  w.u32(value.revision);
+  w.u32(value.delayedRevision);
+}
+
+export function putSession(w: WordWriter, value: Session): void {
+  w.u32(value.id);
+  putWatching(w, value.watching);
+  w.flag(value.fast);
+  w.flag(value.json);
+  if (value.acknowledged === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.acknowledged);
+  }
+}
+
+export function putWatching(w: WordWriter, value: Watching): void {
+  switch (value.kind) {
+    case 'player':
+      w.u32(0);
+      w.u32(value.slot);
+      break;
+    case 'dev':
+      w.u32(1);
+      break;
+    case 'spectator':
+      w.u32(2);
+      break;
+    default: w.unknown(value);
+  }
 }

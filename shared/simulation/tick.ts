@@ -8,7 +8,7 @@ import type { FrameRecords } from './tick-frame.ts';
 import { createTickMatch } from './tick-match.ts';
 import { stepTick } from './tick-step.ts';
 import { projectView, registerViewSource, snapshot as setupSnapshot, viewSourceOf, type ViewSource } from './visibility.ts';
-import { wireIds } from './wire-ids.ts';
+import { wireIds, type WireIdKey } from './wire-ids.ts';
 import type { WireIds } from './wire-ids.ts';
 
 /**
@@ -17,12 +17,13 @@ import type { WireIds } from './wire-ids.ts';
  * core decides each player view of the current tick (#1357). `view` is the rules' source for the rest: the match's seats
  * and the knowledge the core sent.
  */
-export function createTickSession(game: Game, wire?: WireIds, navigation?: number) {
+export function createTickSession(game: Game, { wire, wireKey = null, navigation }: { wire?: WireIds; wireKey?: WireIdKey | null; navigation?: number } = {}) {
   const match = createTickMatch(game, navigation);
   try {
     const frames = new TickFrames(game, match);
     framesByGame.set(game, frames);
-    const ids = match.ids, room = new RoomMatch(game, match);
+    const ids = match.ids, room = new RoomMatch(game, match, { wireKey });
+    roomByGame.set(game, room);
     // The core decides what each player viewer may receive; the room assembles from the frames (27.2, #1357).
     const projection = new TickProjection(game, match, frames);
     const view: ViewSource = { containers: game.map.containers, knowledge: projection, slotOf: id => { const word = ids.actorOfPlayer.get(id); return word === undefined ? undefined : ids.slotOfActor.get(word); } };
@@ -30,6 +31,10 @@ export function createTickSession(game: Game, wire?: WireIds, navigation?: numbe
     return { match, boundary: new TickBoundary(game, match, wire), frames, room, view, projection };
   } catch (error) { match.dispose(); throw error; }
 }
+
+const roomByGame = new WeakMap<Game, RoomMatch>();
+/** What the room crate keeps of a started game's match: for tests arranging a scenario, never the server. */
+export function roomOf(s: Game): RoomMatch | undefined { return roomByGame.get(s); }
 
 const framesByGame = new WeakMap<Game, TickFrames>();
 /** The frame store of a started game's session, a room's included: for tests arranging a scenario, never the server. */
@@ -58,7 +63,7 @@ const sessions = new WeakMap<Game, ReturnType<typeof createTickSession>>();
 /** In-process games share the room's authority, with lazy start for scenario setup. */
 export function startGame(s: Game, navigation?: number) {
   let session = sessions.get(s);
-  if (!session) { session = createTickSession(s, undefined, navigation); sessions.set(s, session); }
+  if (!session) { session = createTickSession(s, navigation === undefined ? {} : { navigation }); sessions.set(s, session); }
   return session;
 }
 

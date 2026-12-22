@@ -38,7 +38,7 @@ pub fn derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// `#[derive(Wire)]` for the room crate's wire schema (`rust/room/src/wire.rs` documents the attributes).
+/// `#[derive(Json)]` for the room crate's JSON (`rust/room/src/json.rs` documents the attributes).
 #[proc_macro_derive(Json, attributes(wire))]
 pub fn derive_json(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -47,6 +47,7 @@ pub fn derive_json(input: TokenStream) -> TokenStream {
         .into()
 }
 
+/// `#[derive(Wire)]` for the room crate's wire schema and its bytes (`rust/room/src/wire.rs` documents the attributes).
 #[proc_macro_derive(Wire, attributes(wire))]
 pub fn derive_wire(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);

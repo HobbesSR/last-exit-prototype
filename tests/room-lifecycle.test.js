@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from '../server/room.js';
-import { SPECTATOR_DELAY_TICKS } from '../server/room-views.js';
+import { SPECTATOR_DELAY_TICKS } from '../shared/simulation/room-match.ts';
 import { startScheduler, TICK_MS } from '../server/scheduler.js';
 import { CLOSE_CODE, CLOSE_REASON } from '../server/protocol.js';
 import { defaultContent } from '../shared/simulation/content.ts';

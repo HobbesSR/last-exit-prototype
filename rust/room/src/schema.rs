@@ -16,9 +16,6 @@
 //! order is its numbering on the wire. Changing anything here changes the bytes, so it takes a new `WIRE_VERSION`
 //! (`shared/protocol.ts`).
 
-// Some declarations are read, not built, until stage 4 encodes them here.
-#![allow(dead_code)]
-
 use std::rc::Rc;
 
 use crate::json::Json;
@@ -32,20 +29,24 @@ const DISPLACEMENT: f64 = 1.0 / 256.0;
 
 /// The messages the codec carries. A session with datagrams is sent `fast` on datagrams and `slow` on its stream (24.5
 /// stage 3), and any other `state`.
+pub const STATE: u32 = 1;
+pub const FAST: u32 = 2;
+pub const SLOW: u32 = 3;
+
 pub fn schema() -> Schema {
     let mut schema = Schema::default();
-    schema.message::<StateMessage>("state", 1);
-    schema.message::<FastMessage>("fast", 2);
-    schema.message::<SlowMessage>("slow", 3);
+    schema.message::<StateMessage>("state", STATE);
+    schema.message::<FastMessage>("fast", FAST);
+    schema.message::<SlowMessage>("slow", SLOW);
     schema
 }
 
-#[derive(Wire)]
+#[derive(Json, Wire)]
 pub struct StateMessage {
     pub state: State,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 #[wire(tag = "phase")]
 pub enum State {
     Live(MatchState),
@@ -71,8 +72,8 @@ pub enum FastState {
 #[derive(Wire)]
 pub struct SlowMessage {
     pub slow_version: u32,
-    pub items: Layer<Item>,
-    pub gates: Layer<Gate>,
+    pub items: Layer<Rc<Item>>,
+    pub gates: Layer<Rc<Gate>>,
     /// The viewer's own discovery, which its `self` carries in a `state`.
     pub discovered: Option<Layer<u32>>,
 }
@@ -81,7 +82,7 @@ pub struct SlowMessage {
 ///
 /// The fast form rounds only what client prediction does not collide with (24.2 decision 3): the viewer's own record and
 /// every body stay exact.
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct MatchState {
     pub tick: u32,
     pub hazard_x: f64,
@@ -89,9 +90,9 @@ pub struct MatchState {
     pub exit_slots: Vec<u32>,
     pub contestants_active: u32,
     #[wire(key = "id")]
-    pub bodies: Option<Layer<Body>>,
+    pub bodies: Option<Layer<Rc<Body>>>,
     #[wire(key = "id")]
-    pub tethers: Option<Layer<Tether>>,
+    pub tethers: Option<Layer<Rc<Tether>>>,
     #[wire(key = "id")]
     pub hook_flights: Option<Vec<HookFlight>>,
     pub prediction_tethered: Option<bool>,
@@ -101,9 +102,9 @@ pub struct MatchState {
     #[wire(key = "playerIdx")]
     pub players: Vec<Observed>,
     #[wire(slow)]
-    pub items: Layer<Item>,
+    pub items: Layer<Rc<Item>>,
     #[wire(slow)]
-    pub gates: Layer<Gate>,
+    pub gates: Layer<Rc<Gate>>,
     #[wire(key = "id")]
     pub traps: Vec<Trap>,
     #[wire(key = "id")]
@@ -122,17 +123,17 @@ pub struct MatchState {
 }
 
 /// The waiting yard's frame (`shared/simulation/waiting.ts`), in the match frame's shape.
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct WaitingState {
     pub tick: u32,
-    pub bodies: Option<Layer<Body>>,
-    pub tethers: Option<Layer<Tether>>,
+    pub bodies: Option<Layer<Rc<Body>>>,
+    pub tethers: Option<Layer<Rc<Tether>>>,
     pub hook_flights: Option<Vec<HookFlight>>,
     #[wire(name = "self")]
     pub own: Option<Own>,
     pub players: Vec<Observed>,
-    pub items: Layer<Item>,
-    pub gates: Layer<Gate>,
+    pub items: Layer<Rc<Item>>,
+    pub gates: Layer<Rc<Gate>>,
     pub traps: Vec<Trap>,
     pub projectiles: Vec<Projectile>,
     pub effects: Vec<Effect>,
@@ -141,7 +142,7 @@ pub struct WaitingState {
 }
 
 /// The viewer's own record. A field is absent when the player has none, never null (24.3 proposal 6).
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Own {
     /// Absent for an actor with a body, whose pose is there only (24.4).
     pub x: Option<f64>,
@@ -183,7 +184,7 @@ pub struct Own {
     pub heard: Option<Vec<Heard>>,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Reload {
     pub slot: u32,
     pub until: f64,
@@ -206,7 +207,7 @@ pub struct Projector {
     pub capacity: f64,
 }
 
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Heard {
     pub x: f64,
     pub y: f64,
@@ -218,7 +219,7 @@ pub struct Heard {
 /// timers, whether a slot is a bot) or unread by the renderer, so it never leaves the server for anyone but the player
 /// it describes. This record is copied, so a field added here reaches every opponent in range
 /// (`tests/projection-contract.test.js` pins the list).
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Observed {
     pub player_idx: u32,
     #[wire(raw, grid = ANGLE)]
@@ -238,7 +239,7 @@ pub struct Observed {
 }
 
 /// An item on the ground, carried, or in a loot table. Each field is copied when present.
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Item {
     #[wire(counter = "item")]
     pub id: Option<u32>,
@@ -265,7 +266,7 @@ pub struct Gate {
 }
 
 /// No production map places traps yet (24.3). Authored traps carry only the fields their kind uses, and `spent` is set only once a mine fires (`tick/hazards.rs`).
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Trap {
     pub id: String,
     pub kind: TrapKind,
@@ -357,7 +358,7 @@ pub struct Participant {
 }
 
 /// A physics body. Its angular velocity and sleep had no reader (#1131 stage 3).
-#[derive(Wire)]
+#[derive(Clone, Json, Wire)]
 pub struct Body {
     #[wire(counter = "body")]
     pub id: u32,

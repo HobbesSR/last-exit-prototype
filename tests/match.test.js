@@ -51,7 +51,7 @@ test('room composition awaits explicit physics factory, stamps pinned rules and 
   assert.equal(header.version, PHYSICS_VERSION);
 });
 
-test('prepared map payloads match detached map queries at live and historical boundaries', async () => {
+test('prepared map payloads match detached map queries before the start', async () => {
   const map = arena();
   map.gates.push({ id: 'gate', x: 300, y: 100, w: 20, h: 20, kind: 'door', open: false, locked: false });
   map.items.push({ id: 'cell', x: 400, y: 200, kind: 'cell', charge: 0 });
@@ -59,14 +59,14 @@ test('prepared map payloads match detached map queries at live and historical bo
   const match = await createMatch(1, undefined, map, content());
   try {
     const old = match.snapshot();
-    const check = (kind, expected, frame) => {
-      const payload = match.payloadMap(kind, frame);
+    const check = (kind, expected) => {
+      const payload = match.payloadMap(kind);
       assert.equal(stringifyWithMap({ type: 'ready', map: payload }), JSON.stringify({ type: 'ready', map: expected }));
       assert.deepEqual(payload, expected);
       return payload;
     };
-    const stripped = (source, overrides = {}) => {
-      const copy = structuredClone({ ...source, traps: [], ...overrides });
+    const stripped = source => {
+      const copy = structuredClone({ ...source, traps: [] });
       delete copy.physicsProps;
       return copy;
     };
@@ -74,19 +74,15 @@ test('prepared map payloads match detached map queries at live and historical bo
     assert.equal(typeof match.diagnosticState.items[0].id, 'number');
     assert.equal(initial.items[0].id, match.diagnosticState.items[0].id, 'delivered and recorded maps carry numeric item relations');
     assert.equal(old.items[0].id, initial.items[0].id, 'frames and map delivery share numeric item identity');
-    check('live', stripped(match.map()));
-    check('spectator', stripped(match.map(), { gates: match.map().gates.map((g, i) => ({ ...g, ...old.gates[i] })), items: old.items }), old);
+    check('player', stripped(match.map()));
     // Doors change through the core that keeps their state (#1214 stage 6a).
     setDoor(match.diagnosticState, 0, { open: true });
     replaceItem(match.diagnosticState, match.diagnosticState.items[0], { ...match.diagnosticState.items[0], x: 420 });
     match.diagnosticState.traps.push({ id: 'private-trap', x: 20, y: 20 });
     const current = check('recording', match.map());
-    check('live', stripped(match.map()));
-    const delayed = check('spectator', stripped(match.map(), { gates: match.map().gates.map((g, i) => ({ ...g, ...old.gates[i] })), items: old.items }), old);
-    assert.equal(delayed.gates[0].open, false);
-    assert.equal(delayed.items[0].x, 400, 'an unstarted frame has no bodies, so its item keeps the pose it was captured at');
-    assert.deepEqual(delayed.traps, []);
-    assert.equal('physicsProps' in delayed, false);
+    const shown = check('player', stripped(match.map()));
+    assert.deepEqual(shown.traps, []);
+    assert.equal('physicsProps' in shown, false);
     assert.equal(initial.gates[0].open, false);
     assert.equal(initial.items[0].x, 400);
     assert.deepEqual(initial.traps, []);
@@ -97,8 +93,7 @@ test('prepared map payloads match detached map queries at live and historical bo
     const finalFrame = match.snapshot();
     match.dispose();
     assert.throws(() => match.payloadMap('recording'), /disposed/);
-    assert.throws(() => match.payloadMap('live'), /disposed/);
-    assert.throws(() => match.payloadMap('spectator', finalFrame), /disposed/);
+    assert.throws(() => match.payloadMap('player'), /disposed/);
     assert.equal(match.map().items[0].x, 420);
     assert.equal(match.snapshot().tick, finalFrame.tick);
   } finally { match.dispose(); }

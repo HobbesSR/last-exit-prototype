@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLayerEncoder, createLayerDecoder } from '../shared/frame-layers.ts';
 import { createMatch } from '../server/match.js';
-import { generatedMap, roomHarness } from './helpers/room-harness.js';
-import { readServerMessage } from '../shared/wire-schema.ts';
+import { generatedMap } from './helpers/room-harness.js';
 
 // What one session is sent of an encoded frame: the keyframe when it lacks it, else the changes.
 function wire(encoded, frame, held) {
@@ -75,34 +74,6 @@ test('changes against a keyframe the decoder lacks keep the last list and say wh
   const stale = decoder.decode({ gates: { k: 2, set: [{ id: 'a', open: true }] } });
   assert.deepEqual(stale.gates, gates); assert.deepEqual(stale.stale, ['gates']);
   assert.deepEqual(decoder.decode({ gates: [{ id: 'b' }] }).gates, [{ id: 'b' }], 'a plain list passes through');
-});
-
-test('a session is sent the keyframe after a skipped frame, while others keep sharing changes', async () => {
-  const h = roomHarness({ devTools: 'all', reuseMaps: true }), { room } = await h.live();
-  try {
-    const watcher = () => {
-      const sizes = [], frames = [], keyed = [], decoder = createLayerDecoder(); let skip = false;
-      const session = h.service.connect({ close() {}, deliver(payload, droppable) {
-        if (skip && droppable) return false;
-        const data = readServerMessage(payload);
-        if (data.type === 'state') { sizes.push(payload.length); keyed.push('all' in data.state.items); frames.push(decoder.decode(data.state)); }
-        return true;
-      } });
-      h.service.receive(session, { type: 'join', room: room.id, mode: 'dev' });
-      return { sizes, frames, keyed, skipping: on => { skip = on; } };
-    };
-    const a = watcher(), b = watcher();
-    for (let i = 0; i < 5; i++) h.wake(50);
-    assert.ok(a.sizes[0] > a.sizes.at(-1) * 5, `first frame carries the keyframes: ${a.sizes[0]} then ${a.sizes.at(-1)}`);
-    // Force a new keyframe while `a` is skipping: it must be sent it whole when it next receives.
-    a.skipping(true);
-    room.layerEncoders.get('dev').encode({ items: [] }); h.wake(50);
-    a.skipping(false); h.wake(50);
-    assert.ok(a.keyed.at(-1) && !b.keyed.at(-1), 'the session that missed the keyframe gets it whole; the other gets changes');
-    const truth = room.match.project(room.match.snapshot(), null);
-    assert.deepEqual(a.frames.at(-1).items, truth.items); assert.equal(a.frames.at(-1).stale, undefined);
-    assert.deepEqual(b.frames.at(-1).items, truth.items);
-  } finally { await h.service.close(); }
 });
 
 test('gate layers address canonical map slots, including zero, and retain legacy id support (#1153)', () => {

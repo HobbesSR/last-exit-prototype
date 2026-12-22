@@ -200,13 +200,14 @@ test('live and delayed map payloads carry keyed item IDs, recordings internal on
     const frame = match.snapshot();
     const recorded = match.payloadMap('recording').items, internal = match.diagnosticState.items.map(i => i.id);
     assert.deepEqual(recorded.map(i => i.id), internal, 'recordings keep internal IDs');
-    for (const kind of ['live', 'spectator']) {
-      const items = match.payloadMap(kind, frame).items;
+    for (const kind of ['player', 'spectator']) {
+      const items = match.payloadMap(kind).items;
       assert.deepEqual(items.map(i => i.id), internal.map(id => wire.id(id, 'item')), `${kind} map items are keyed`);
       // A client is sent each item as frames carry it (#1131 stage 3): no instance identity.
       assert.ok(items.every(item => !Object.hasOwn(item, 'instanceId') && !Object.hasOwn(item, 'lineageId')), `${kind} items carry no instance identity`);
     }
-    assert.equal(match.payloadMap('live').items, match.payloadMap('live').items, 'an unchanged ground maps once');
+    match.start();
+    assert.equal(match.payloadMap('player').items, match.payloadMap('player').items, 'an unchanged ground maps once');
     compare(playerView(match.diagnosticState, frame, null), match.project(frame, null), new Set(), 'directed');
   } finally { match.dispose(); }
 });

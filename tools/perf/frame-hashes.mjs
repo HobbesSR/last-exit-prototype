@@ -48,11 +48,8 @@ for (const id of contents) for (const seed of seeds) {
   }
   const match = await createMatch(seed, size, map, contentById(id));
   const hash = createHash('sha256'), viewHash = createHash('sha256'), mapHash = createHash('sha256');
-  let previousMapFrame;
-  const maps = frame => {
-    for (const kind of ['recording', 'live', 'spectator'])
-      mapHash.update(stringifyWithMap({ map: match.payloadMap(kind, previousMapFrame ?? frame) }));
-    previousMapFrame = frame;
+  const maps = () => {
+    for (const kind of ['recording', 'player', 'dev']) mapHash.update(stringifyWithMap({ map: match.payloadMap(kind) }));
   };
   // Recording start publishes its source map before capturing the first frame.
   if (args.has('payloads')) {
@@ -61,7 +58,7 @@ for (const id of contents) for (const seed of seeds) {
   const record = frame => {
     hash.update(JSON.stringify(frame));
     if (views) for (const viewer of [...frame.players.map(p => p.id), null]) viewHash.update(JSON.stringify(match.project(frame, viewer)));
-    if (args.has('payloads') && ([0, 600, 1200].includes(frame.tick) || match.phase !== 'live')) maps(frame);
+    if (args.has('payloads') && ([0, 600, 1200].includes(frame.tick) || match.phase !== 'live')) maps();
   };
   record(match.snapshot());
   let frames = 1;
