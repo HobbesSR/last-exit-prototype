@@ -1,3 +1,4 @@
+import { PresenceId } from '../enum-tables.ts';
 import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
 import { createGame } from './game.ts';
@@ -104,7 +105,7 @@ async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ 
   setup.state.exits = [];
   setup.state.items = [];
   setup.bots = { ...setup.bots!, roster: [] };
-  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: 'pending', respawnAt: null, bot: false };
+  for (const entry of setup.state.actors) entry.actor = { ...entry.actor, presence: PresenceId.pending, respawnAt: null, bot: false };
   // Nobody is a bot, so the match needs no navigation.
   const match = new TickMatch(game, setup, ids, 0);
   const t = templatesOf(game);
@@ -153,7 +154,7 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
 
 /** Take one completed tick: who is active, where each body stands, its lifetime, and each person's place and aim. */
 function follow(w: Waiting, core: YardMatch, t: DecodedTick): void {
-  for (const e of t.changes.actors) if (e.actor.presence === 'active') core.active.add(e.word); else core.active.delete(e.word);
+  for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) core.active.add(e.word); else core.active.delete(e.word);
   for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === 'actor') core.poses.delete(marker.body.id);
   core.lives.take(t.discontinuities);
   for (const pose of t.changes.poses) if (pose.body.kind === 'actor') core.poses.set(pose.body.id, pose);

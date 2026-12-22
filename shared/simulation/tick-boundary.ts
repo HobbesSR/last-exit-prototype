@@ -1,4 +1,4 @@
-import { kitId } from '../enum-tables.ts';
+import { kitId, PresenceId } from '../enum-tables.ts';
 import { finite } from '../numbers.ts';
 import { inputLeadFrom, queueInput, queueSanitizedInput, resetInput, takeQueued } from './input.ts';
 import type { SanitizedInput } from './input.ts';
@@ -172,9 +172,9 @@ export class TickBoundary {
   readonly #active = new Set<number>();
   constructor(s: Game, match: TickMatch, wire: WireIds = wireIds()) {
     this.s = s; this.match = match; this.wire = wire;
-    for (const e of match.snapshot().state.actors) if (e.actor.presence === 'active') this.#active.add(e.word);
+    for (const e of match.snapshot().state.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word);
     match.follow(t => {
-      for (const e of t.changes.actors) if (e.actor.presence === 'active') this.#active.add(e.word); else this.#active.delete(e.word);
+      for (const e of t.changes.actors) if (e.actor.presence === PresenceId.active) this.#active.add(e.word); else this.#active.delete(e.word);
     });
   }
   /** Whether `p` is active as of the last completed tick. */

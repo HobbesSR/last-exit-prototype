@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { createGame, currentViews, disposePhysics, joinGame, setInput, snapshot, stateOf } from '../shared/simulation.ts';
-import { kitName } from '../shared/enum-tables.ts';
+import { kitName, presenceName } from '../shared/enum-tables.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE } from '../map/live.ts';
@@ -40,11 +40,11 @@ export function copyTraceArena(arena) {
   return map;
 }
 
-// The frozen trace stores kit names in both opening actors and subsequent actor changes.
+// The frozen trace stores kit and presence names in both opening actors and subsequent actor changes.
 function traceActors(table) {
   const actors = table.actors.map(entry => {
     const { actor } = entry;
-    return actor.kit === null ? entry : { ...entry, actor: { ...actor, kit: kitName(actor.kit) } };
+    return { ...entry, actor: { ...actor, presence: presenceName(actor.presence), kit: actor.kit === null ? null : kitName(actor.kit) } };
   });
   return { ...table, actors };
 }

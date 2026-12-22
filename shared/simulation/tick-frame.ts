@@ -1,5 +1,6 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
+import { PresenceId } from '../enum-tables.ts';
 import { compactItems, omitBodyPose } from '../relational-frame.ts';
 import { settledLayer } from '../frame-layers.ts';
 import { publishBodies } from './frame-bodies.ts';
@@ -307,7 +308,7 @@ export class TickFrames {
   end({ strand = false } = {}): void {
     this.#phase = 'finished';
     if (strand) for (const [word, a] of this.#actors)
-      if (a.presence === 'active' && this.s.players[this.ctx.ids.slotOfActor.get(word)!]!.role === 'contestant') this.#stranded.add(word);
+      if (a.presence === PresenceId.active && this.s.players[this.ctx.ids.slotOfActor.get(word)!]!.role === 'contestant') this.#stranded.add(word);
   }
 
   /**

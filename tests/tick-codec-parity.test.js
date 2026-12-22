@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { EffectId, KitId, effectId, effectName, kitId, kitName } from '../shared/enum-tables.ts';
+import { EffectId, KitId, PresenceId, effectId, effectName, kitId, kitName, presenceId, presenceName } from '../shared/enum-tables.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
@@ -204,4 +204,30 @@ test('effect tick words map to the named simulation IDs in both directions', () 
     assert.equal(decoded.presented.effects[0].kind, id);
   }
   assert.throws(() => effectId('0'), RangeError);
+});
+
+const deadlines = { skillReadyAt: 0, weaponReadyAt: 0, transitReadyAt: 0 };
+const emptyInventory = () => ({ slots: Array(codec.SLOT_COUNT).fill(null), selected: 0, reserves: [0, 0, 0], keys: 0, reload: null });
+/** One contestant's record with nothing in progress. */
+const plainActor = fields => ({ presence: PresenceId.active, kit: null, level: 1, kills: 0, hp: 100, maxHp: 100, shield: 0, maxShield: 0, aim: 0,
+  sneak: false, viewLag: 0, inventory: emptyInventory(), channel: null, respawnAt: null, transit: null, bot: false, aggression: null,
+  deadlines, statuses: {}, ...fields });
+const plainState = fields => ({ actors: [], items: [], projectiles: [], hooks: [], gates: [], traps: [], stations: [], exits: [], sensors: [], hazardX: null, ...fields });
+/** A state's words, and the state a snapshot of them (tick 0, no poses) decodes to. */
+function stateWords(state) {
+  const w = new codec.Writer();
+  codec.putState(w, state);
+  return { words: w.words, decoded: codec.decodeSnapshot([0, ...w.words, 0]).state };
+}
+
+test('presence tick words map to the named simulation IDs in both directions', () => {
+  for (const [code, name] of ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'].entries()) {
+    const id = PresenceId[name];
+    assert.equal(presenceId(name), id);
+    assert.equal(presenceName(id), name);
+    const { words, decoded } = stateWords(plainState({ actors: [{ kind: 'contestant', seat: 0, word: 0, actor: plainActor({ presence: id }) }] }));
+    assert.deepEqual(words.slice(0, 3), [1, 0, code], 'one actor, its word, its presence');
+    assert.equal(decoded.actors[0].actor.presence, id);
+  }
+  assert.throws(() => presenceId('respawning'), RangeError, 'a player status is not a presence');
 });

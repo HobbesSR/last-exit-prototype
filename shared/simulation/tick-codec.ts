@@ -1,6 +1,6 @@
 import type { ItemDefinition } from './item-catalogue.ts';
 import type { AmmoFamily, ContainerKind, ToolKind, WeaponType } from '../types.ts';
-import { EffectId, KitId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
+import { EffectId, KitId, PresenceId, TOOL_KINDS, WEAPONS } from '../enum-tables.ts';
 import { bloodRemains } from '../blood.ts';
 import type { ReachRules, RespawnRules } from '../config/reach.ts';
 
@@ -16,7 +16,6 @@ import type { ReachRules, RespawnRules } from '../config/reach.ts';
 export type Point = readonly [number, number];
 export type Tick = number;
 
-export type Presence = 'pending' | 'active' | 'eliminated' | 'escaped' | 'transit' | 'stranded';
 export type Status = 'boost' | 'cloak' | 'reveal' | 'stun';
 /** A status is effective in the half-open interval [activeFrom, expiresAt) (`Window::contains`). */
 export interface Window { activeFrom: Tick; expiresAt: Tick }
@@ -61,7 +60,7 @@ export interface Bleed { pending: number; nextAt: Tick; credit: number | null }
 export interface Aggression { source: number; expiresAt: Tick }
 
 export interface Actor {
-  presence: Presence;
+  presence: PresenceId;
   /** Null for a contestant, whose kit is inert (see `tick-match.ts`). */
   kit: KitId | null;
   level: number;
@@ -508,7 +507,7 @@ export const SURFACE_ROW = 11;
 export const MAX_SPREAD = 8;
 
 const SAFE_INTEGER = 2 ** 53;
-const PRESENCE: readonly Presence[] = ['pending', 'active', 'eliminated', 'escaped', 'transit', 'stranded'];
+const PRESENCE = [PresenceId.pending, PresenceId.active, PresenceId.eliminated, PresenceId.escaped, PresenceId.transit, PresenceId.stranded] as const;
 const KITS = [KitId.warden, KitId.specter, KitId.striker, KitId.hook] as const;
 const FAMILIES: readonly AmmoFamily[] = ['pistol', 'automatic', 'shotgun'];
 const UTILITIES: readonly Utility[] = ['medkit'];

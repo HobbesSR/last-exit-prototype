@@ -1,5 +1,5 @@
 import { discoveryGrid } from '../discovery.ts';
-import { effectName, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
+import { effectName, PresenceId, WEAPONS as WEAPON_ORDER } from '../enum-tables.ts';
 import { effect, event } from './event-records.ts';
 import { PROJECTOR_CAPACITY_RATIO } from './rules.ts';
 import { bodyKey } from './tick-codec.ts';
@@ -21,7 +21,8 @@ import type { BodyId, EventParticipant, Game, GroundItem, InventoryItem, Player,
 //   through `MatchIds`.
 
 const STATUS: Record<Actor['presence'], PlayerStatus> = {
-  pending: 'respawning', active: 'active', eliminated: 'eliminated', escaped: 'escaped', transit: 'transit', stranded: 'stranded',
+  [PresenceId.pending]: 'respawning', [PresenceId.active]: 'active', [PresenceId.eliminated]: 'eliminated',
+  [PresenceId.escaped]: 'escaped', [PresenceId.transit]: 'transit', [PresenceId.stranded]: 'stranded',
 };
 
 /** What a ground record carries that the core does not: generation metadata, kept by ID. */

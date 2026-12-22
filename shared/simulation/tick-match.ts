@@ -1,5 +1,5 @@
 import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
-import { kitId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
+import { kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { MOVEMENT_SPEED, TILE } from '../movement.ts';
 import { mapExits } from '../map/world.ts';
@@ -16,7 +16,7 @@ import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
 import { Reader, SLOT_COUNT, actorWord, decodeAdmissions, decodeBotRoutes, decodeBotTraces, decodeStep, decodeCues, decodeMemory, decodeSnapshot, effectCode, encodeInbound, encodeSetup } from './tick-codec.ts';
-import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Presence, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
+import type { Actor, ActorEntry, BarrelEntry, ContainerEntry, Window, BodyRow, DecodedTick, Presented, Equipment, GateEntry, GroundEntry, Inbound, KnownSetup, Loot, MatchSetup, Memory, MotorSurface, Cue, BotLabel,
   Point, Snapshot, State, StationEntry, Tick, TrapEntry, TrapKind, Tuning } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
@@ -73,8 +73,9 @@ export function botLabel(labels: Iterable<PlayerId>, id: PlayerId): BotLabel {
 }
 const pointOf = (at: { x: number; y: number }): Point => [at.x, at.y];
 
-const PRESENCE: Record<PlayerStatus, Presence> = {
-  active: 'active', eliminated: 'eliminated', escaped: 'escaped', stranded: 'stranded', transit: 'transit', respawning: 'pending',
+const PRESENCE: Record<PlayerStatus, PresenceId> = {
+  active: PresenceId.active, eliminated: PresenceId.eliminated, escaped: PresenceId.escaped, stranded: PresenceId.stranded,
+  transit: PresenceId.transit, respawning: PresenceId.pending,
 };
 
 function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`); }

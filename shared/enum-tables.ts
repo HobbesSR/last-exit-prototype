@@ -24,30 +24,29 @@ export const EffectId = Object.freeze({
 } as const satisfies Record<EffectKind, number>);
 export type EffectId = typeof EffectId[EffectKind];
 
-const kitNames = new Map(KITS.map(name => [KitId[name], name]));
-const effectNames = new Map(EFFECT_KINDS.map(name => [EffectId[name], name]));
-
-export function kitId(name: Kit): KitId {
-  if (typeof name !== 'string' || !Object.hasOwn(KitId, name)) throw new RangeError('Unknown kit: ' + name);
-  return KitId[name];
+/** Both directions between a simulation vocabulary's names and its IDs. Each refuses a value outside the vocabulary. */
+function vocabulary<Name extends string, Id extends number>(ids: Readonly<Record<Name, Id>>, label: string) {
+  const names = new Map((Object.keys(ids) as Name[]).map(name => [ids[name], name] as const));
+  return {
+    id(name: Name): Id {
+      if (typeof name !== 'string' || !Object.hasOwn(ids, name)) throw new RangeError(`Unknown ${label}: ${name}`);
+      return ids[name];
+    },
+    name(id: Id): Name {
+      const name = names.get(id);
+      if (name === undefined) throw new RangeError(`Unknown ${label} ID: ${id}`);
+      return name;
+    },
+  };
 }
 
-export function effectId(name: EffectKind): EffectId {
-  if (typeof name !== 'string' || !Object.hasOwn(EffectId, name)) throw new RangeError('Unknown effect: ' + name);
-  return EffectId[name];
-}
+export const { id: kitId, name: kitName } = vocabulary(KitId, 'kit');
+export const { id: effectId, name: effectName } = vocabulary(EffectId, 'effect');
 
-export function kitName(id: KitId): Kit {
-  const name = kitNames.get(id);
-  if (name === undefined) throw new RangeError('Unknown kit ID: ' + id);
-  return name;
-}
-
-export function effectName(id: EffectId): EffectKind {
-  const name = effectNames.get(id);
-  if (name === undefined) throw new RangeError('Unknown effect ID: ' + id);
-  return name;
-}
+/** Where an actor stands in the core match. A player record carries the related `PlayerStatus` names. */
+export const PresenceId = Object.freeze({ pending: 0, active: 1, eliminated: 2, escaped: 3, transit: 4, stranded: 5 } as const);
+export type PresenceId = typeof PresenceId[keyof typeof PresenceId];
+export const { id: presenceId, name: presenceName } = vocabulary(PresenceId, 'presence');
 
 // Generic bounds reject extra entries; Exclude rejects missing members when a union grows.
 type Missing<T, Entries extends readonly T[]> = Exclude<T, Entries[number]>;
