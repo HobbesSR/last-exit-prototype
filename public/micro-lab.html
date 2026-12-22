@@ -5,22 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172a2b">
   <title>Last Exit | Region Builder Explorer</title>
-  <link rel="stylesheet" href="/interface/base.css"><link rel="stylesheet" href="/micro-lab.css">
+  <link rel="stylesheet" href="/interface/base.css">
+  <link rel="stylesheet" href="/micro-lab.css" data-micro-style>
   <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
   <script src="/vendor/sat/SAT.js"></script>
   <script defer src="/vendor/lucide/lucide.min.js"></script>
-  <script type="module" src="/micro-lab.js"></script>
   <link rel="stylesheet" href="/dev/dev-nav.css">
-  <script type="module" src="/map/tools/lab/legend.ts"></script>
   <script type="module" src="/dev/dev-nav.js"></script>
+  <script type="module" src="/dev/micro-tabs.js"></script>
+  <script type="module" src="/micro-lab.js" data-micro-entry></script>
 </head>
 <body class="ui-page region-builder-page">
-  <main class="lab region-builder">
-    <header class="builder-heading">
-      <div><span class="eyebrow ui-eyebrow">REGION BUILDER</span><h1>Region Builder Explorer</h1></div>
-      <p>Generate, inspect, and walk a region. Controls apply automatically.</p>
-    </header>
-
+  <main class="lab region-builder" aria-label="Region Builder Explorer">
     <div class="builder-actions ui-panel" aria-label="Region actions">
       <button id="generate" type="button" class="ui-button">Generate region</button>
       <button id="edit-region" type="button" disabled class="ui-button">Edit in Region Editor</button>

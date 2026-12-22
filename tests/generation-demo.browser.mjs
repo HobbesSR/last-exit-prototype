@@ -85,7 +85,8 @@ try {
   await page.waitForFunction(x => window.generationDemoDebug().walker.x !== x, start.x, { timeout: 7000 });
   await page.keyboard.up('KeyD');
   // A modal has the keyboard (#1778): reading the notices in Walk mode leaves the walker where it is.
-  await page.locator('.global-tool-nav a[data-notices]').click();
+  await page.getByRole('button', { name: 'Last Exit site map' }).click();
+  await page.locator('#dev-site-map a[data-notices]').click();
   await page.locator('pre.ui-notices-text').focus();
   const reading = await page.evaluate(() => window.generationDemoDebug().walker);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(300); await page.keyboard.up('ArrowRight');

@@ -6,13 +6,15 @@
   font-size: 14px;
 }
 #solveView { flex: 1; min-height: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
-.solve-header, .solve-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.solve-recipe-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-.solve-recipe-controls label { display: grid; gap: 4px; margin: 0; min-width: 0; }
-.solve-recipe-controls label:first-child { flex: 1; max-width: 420px; min-width: 160px; }
-.solve-header h1 { margin: 0 12px 0 0; }
-.solve-header #solveStatus { flex: 1; min-width: 220px; color: var(--ui-success); font-size: 12px; }
-.solve-controls label { display: flex; align-items: center; gap: 8px; margin: 0; }
+.solve-controls, .solve-recipe-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.solve-recipe-controls { padding: 8px 12px; }
+.solve-recipe-controls label { display: flex; align-items: center; white-space: nowrap; gap: 8px; margin: 0; }
+.solve-recipe-controls label:first-child { flex: 1 1 220px; max-width: 320px; min-width: 0; }
+.solve-recipe-controls input { min-width: 0; }
+#solveStatus { flex: 1 1 220px; color: var(--ui-success); font-size: 12px; overflow-wrap: anywhere; }
+.solve-controls { gap: 6px; }
+.solve-controls button { padding-inline: 9px; }
+.solve-controls label { display: flex; align-items: center; gap: 6px; margin: 0; }
 .solve-controls select { width: auto; max-width: 290px; }
 .solve-timeline { display: flex; align-items: center; gap: 12px; margin: 0; }
 .solve-timeline input { flex: 1; min-width: 100px; }
@@ -40,14 +42,11 @@ body {
   display: flex;
   flex-direction: column;
 }
-.app-nav-spacer {
-  flex: 1;
-}
 #status {
   font-size: 12px;
   color: var(--ui-success);
-  display: flex;
-  align-items: center;
+  margin-right: auto;
+  overflow-wrap: anywhere;
 }
 button,
 .file-button,
@@ -85,27 +84,12 @@ button.active {
   overflow: hidden;
   padding: 10px 14px;
 }
-.chain-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 10px;
-}
-.chain-heading h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.chain-heading p {
-  color: var(--ui-text-muted);
-  margin: 5px 0 0;
-  font-size: 12px;
-}
 .chain-actions {
   display: flex;
   gap: 8px;
   align-items: center;
+  padding: 8px 12px;
+  margin-bottom: 10px;
 }
 .chain-file {
   border: 1px solid var(--ui-line);
@@ -1389,10 +1373,7 @@ a.button {
   padding: 8px 12px;
   min-width: 0;
 }
-.world-heading { display: flex; align-items: baseline; gap: 10px; }
-.world-heading h1 { margin: 0; font-size: 18px; }
-.world-heading span, .world-help { color: var(--ui-text-muted); font-size: 12px; }
-.world-help { margin: 0 0 0 auto; }
+.world-help { color: var(--ui-text-muted); font-size: 12px; margin: 0; }
 #sidebar, #worldInspector { scrollbar-color: var(--ui-line-strong) transparent; }
 #sidebar section + section { border-top: 1px solid var(--ui-raised); margin-top: 14px; }
 #worldInspector { min-height: 0; overflow: auto; padding: 0 14px 14px; }
@@ -1418,20 +1399,15 @@ a.button {
 .diagnostics label { display: grid; gap: 3px; min-width: 0; color: var(--ui-text-muted); }
 .diagnostics .ui-select { height: 26px; padding: 0 5px; font-size: inherit; }
 #routes > label { margin-bottom: 6px; }
-#status { max-width: 50%; overflow-wrap: anywhere; }
 @media (max-width: 1100px) and (min-width: 801px) {
   #worldView { grid-template-columns: 224px minmax(0, 1fr) 224px; gap: 8px; padding: 8px; }
   .world-help { display: none; }
-  .world-heading { margin-right: auto; }
 }
 @media (max-width: 800px) {
-  body > .app-nav { flex-wrap: wrap; }
-  body > .app-nav #status { flex-basis: 100%; max-width: 100%; padding: 4px 12px; }
   body { height: auto; min-height: 100vh; overflow: auto; }
   #worldView { grid-template-columns: minmax(0, 1fr); overflow: visible; }
   #worldActions { flex-wrap: wrap; }
   .world-help { display: none; }
-  .world-heading { margin-right: auto; }
   .world-main { grid-row: 2; min-height: 65vh; }
   #mapView { min-height: 60vh; }
   #sidebar { max-height: 60vh; }
@@ -1449,7 +1425,6 @@ a.button {
   #chainEditor { grid-template-columns: minmax(0, 1fr); }
   .author-surface { overflow: auto; }
   .chain-inspector { max-height: none; }
-  .chain-heading { flex-direction: column; align-items: stretch; }
   .chain-actions { flex-wrap: wrap; }
   .chain-tile-stage { grid-template-columns: 24px minmax(0, 360px); grid-template-rows: 24px auto; max-width: 100%; }
   .placeable-workspace .author-surface { flex: none; }

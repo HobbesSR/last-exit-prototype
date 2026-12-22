@@ -7,26 +7,8 @@ body.region-editor-page {
 
 .region-editor {
   padding: 13px 18px 12px;
-  grid-template-rows: auto auto minmax(0,1fr) auto auto;
+  grid-template-rows: auto minmax(0,1fr) auto auto;
   gap: 10px;
-}
-
-.editor-heading {
-  align-items: center;
-}
-
-.region-builder .editor-heading h1 {
-  font-size: 1.25rem;
-}
-
-.editor-heading>a {
-  color: var(--ui-text-muted);
-  text-decoration: none;
-  font-size: .78rem;
-}
-
-.editor-heading>a:hover {
-  color: var(--ui-accent);
 }
 
 .editor-command-bar {
@@ -103,9 +85,9 @@ body.region-editor-page {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
   min-height: 44px;
-  padding: 5px 9px;
+  padding: 5px 6px;
   background: var(--ui-surface);
   border-bottom: 1px solid var(--editor-line);
 }
@@ -150,8 +132,18 @@ body.region-editor-page {
   border-left: 1px solid var(--ui-line-strong);
 }
 
-.toolbar-spacer {
-  flex: 1;
+.editor-toolbar .ui-icon-button {
+  width: 32px;
+  min-height: 32px;
+}
+
+.editor-toolbar #walk-mode {
+  margin-left: auto;
+  font-size: .8rem;
+}
+
+.is-walking .editor-toolbar > :is([data-edit-only], .toolbar-divider) {
+  display: none;
 }
 
 .snap-control {
@@ -475,7 +467,7 @@ body.region-editor-page {
   border-color: var(--ui-line-strong);
 }
 
-.empty-inspector, .inspector-blank, .pane-blank {
+.empty-inspector {
   display: grid;
   justify-items: center;
   text-align: center;
@@ -486,7 +478,7 @@ body.region-editor-page {
   line-height: 1.4;
 }
 
-.empty-inspector strong, .inspector-blank strong, .pane-blank strong {
+.empty-inspector strong {
   color: var(--ui-text);
   font-size: .76rem;
 }
@@ -494,16 +486,6 @@ body.region-editor-page {
 .empty-glyph {
   font-size: 1.5rem;
   color: var(--ui-text-faint);
-}
-
-.inspector-blank, .pane-blank {
-  flex: 1;
-  align-content: center;
-}
-
-.inspector-content:not([hidden])~.inspector-blank,
-.objects-content:not([hidden])~.pane-blank {
-  display: none;
 }
 
 .editor-canvas-stage #author-empty-canvas {
@@ -703,12 +685,6 @@ body.region-editor-page {
     align-items: flex-start;
     flex-direction: column;
   }
-  .editor-toolbar {
-    flex-wrap: wrap;
-  }
-  .toolbar-spacer {
-    min-width: 15px;
-  }
 }
 
 .region-editor [hidden] {
@@ -806,9 +782,6 @@ body.region-editor-page {
   }
   .editor-toolbar {
     gap: 4px;
-  }
-  .region-editor .toolbar-spacer {
-    display: none;
   }
   .editor-canvas-stage {
     min-height: 330px;

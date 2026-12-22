@@ -15,6 +15,10 @@ try {
   const errors = [];
   collectBrowserErrors(page, errors);
   await page.goto(`${base}/dev`);
+  await assertDevNavFits(page, 'Overview');
+  const groups = page.getByRole('group', { name: 'Tool groups' });
+  assert.deepEqual(await groups.getByRole('link').allInnerTexts(), ['Macro Map', 'Micro Map', 'Physics', 'Appearance']);
+  await page.screenshot({ path: 'test-results/lab-overview.png', scale: 'css', clip: { x: 0, y: 0, width: 1440, height: 720 } });
   await page.getByRole('heading', { name: 'Region Builder Explorer' }).click();
   await page.waitForFunction(() => window.microLabDebug?.().result?.brief?.type === 'depot');
   await assertLabStateRoundTrip(page, browser, base, '/dev/micro');
@@ -112,13 +116,28 @@ try {
     await place(point);
     const resized = await debug();
     assert.ok(Math.abs(resized.avatar.x - point.x) < 2 && Math.abs(resized.avatar.y - point.y) < 2, 'resized Shift-click maps to world coordinates');
-    const inspector = page.locator('#diagnostics').locator('..');
-    const beforeScroll = await canvas.boundingBox();
-    await inspector.evaluate(panel => { panel.scrollTop = panel.scrollHeight; });
-    if (viewport.height === 720) assert.ok(await inspector.evaluate(panel => panel.scrollTop > 0), 'long diagnostics scroll inside their panel');
-    assert.deepEqual(await canvas.boundingBox(), beforeScroll, 'inspector scrolling leaves preview fixed');
     await page.screenshot({ path: `test-results/region-workspace-${viewport.width}.png` });
+    if (viewport.width === 1440) {
+      await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
+      const toggle = page.getByRole('button', { name: 'Last Exit site map' });
+      await toggle.press('Space');
+      const menu = page.getByRole('navigation', { name: 'Site map' });
+      assert.equal(await menu.locator('[aria-current="page"]').innerText(), 'Region Builder Explorer');
+      assert.equal(await menu.getByRole('link', { name: 'Placement' }).getAttribute('href'), '/dev/map#placement');
+      await page.screenshot({ path: 'test-results/lab-site-map.png', scale: 'css' });
+      await page.keyboard.press('Escape');
+      assert.equal(await menu.isVisible(), false);
+      assert.equal(await toggle.evaluate(button => button === document.activeElement), true);
+    }
   }
+  // With the single navigation bar the whole inspector fits at 720px.
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const inspector = page.locator('#diagnostics').locator('..');
+  const beforeScroll = await canvas.boundingBox();
+  await inspector.evaluate(panel => { panel.scrollTop = panel.scrollHeight; });
+  assert.ok(await inspector.evaluate(panel => panel.scrollTop > 0), 'long diagnostics scroll inside their panel');
+  assert.deepEqual(await canvas.boundingBox(), beforeScroll, 'inspector scrolling leaves preview fixed');
+  await page.setViewportSize({ width: 1280, height: 720 });
   // Navigation owns its natural height; extra nav content must shrink the workspace
   // rather than push it below the desktop viewport.
   const naturalTop = (await page.locator('.region-builder').boundingBox()).y;
@@ -137,8 +156,10 @@ try {
   // Fractional Windows scaling also needs a full-resolution backing store. Check
   // actual walker pixels as well as placement, so a missing draw transform fails.
   const scaled = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.25 });
-  await scaled.goto(`${base}/dev/micro`);
+  await scaled.goto(`${base}/dev`);
+  await scaled.getByRole('group', { name: 'Tool groups' }).getByRole('link', { name: 'Micro Map' }).click();
   await scaled.waitForFunction(() => window.microLabDebug?.().avatar);
+  await assertDevNavFits(scaled, 'Micro Map', 'Region Builder Explorer');
   await scaled.getByLabel('Builder', { exact: true }).selectOption('region:open');
   await scaled.waitForFunction(() => {
     const c = document.getElementById('preview'), r = c.getBoundingClientRect();
@@ -166,6 +187,8 @@ try {
   });
   await scaled.locator('#preview').click({ position: target, modifiers: ['Shift'] });
   assert.ok(await scaled.evaluate(() => Math.abs(window.microLabDebug().avatar.x - 160) < 2), 'changing display scale in place preserves pointer coordinates');
+  await scaled.getByRole('link', { name: 'Overview', exact: true }).click();
+  await scaled.getByRole('group', { name: 'Tool groups' }).waitFor();
   await scaled.close();
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(x => window.microLabDebug().avatar.x > x, placed.avatar.x);

@@ -223,12 +223,10 @@ export function renderPlaceables(root: HTMLElement): void {
   traceToggle.onchange = () => { traced = traceToggle.checked; preview(); };
 
   root.replaceChildren(
-    el("div", { className: "chain-heading ui-panel" }, el("div", {}, el("h2", {}, "Placeables"),
-      el("p", {}, `Inspect builder objects at ${CELL} units a cell. Parameters try a preview; definitions are read-only.`))),
     el("div", { className: "chain-layout placeable-workspace" },
       el("aside", { className: "chain-sidebar ui-panel" }, el("h3", {}, "Catalogue"), list),
       el("div", { className: "chain-work" },
-        el("header", { className: "object-heading" }, el("span", {}, "Selected placeable"), el("h3", { className: "placeable-title" }, `${placeable.id} `, el("span", {}, placeable.version))),
+        el("header", { className: "object-heading" }, el("span", {}, `${CELL} units per cell`), el("h3", { className: "placeable-title" }, `${placeable.id} `, el("span", {}, placeable.version))),
         el("section", { className: "author-surface" },
           el("label", { className: "placeable-check" }, traceToggle, "Building trace: spaces, allocation and openings"),
           canvas,
@@ -252,7 +250,7 @@ export function renderPlaceables(root: HTMLElement): void {
     ),
   );
   update();
-  repaint = () => { if (!root.hidden) paints.forEach((p) => p()); };
+  repaint = () => { if (root.isConnected && !root.hidden) paints.forEach((p) => p()); };
   if (!resizes) (resizes = new ResizeObserver(() => repaint())).observe(root);
   repaint();
 }

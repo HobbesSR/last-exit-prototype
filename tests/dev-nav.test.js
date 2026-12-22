@@ -19,8 +19,8 @@ test('dev nav resolves every dev route into its group and sub-page', () => {
   for (const [pathname, expectedGroup, expectedItem] of [
     ['/dev', 'overview', null],
     ['/dev/', 'overview', null],
-    ['/dev/map', 'macro', null],
-    ['/dev/map/', 'macro', null],
+    ['/dev/map', 'macro', '/dev/map#world'],
+    ['/dev/map/', 'macro', '/dev/map#world'],
     ['/dev/micro', 'micro', '/dev/micro'],
     ['/dev/micro/', 'micro', '/dev/micro'],
     ['/dev/micro/editor', 'micro', '/dev/micro/editor'],
@@ -36,9 +36,12 @@ test('dev nav resolves every dev route into its group and sub-page', () => {
     assert.equal(resolved.group?.id ?? null, expectedGroup, `${pathname} belongs to ${expectedGroup}`);
     assert.equal(resolved.activeItem?.href ?? null, expectedItem, `${pathname} selects ${expectedItem}`);
   }
+  for (const [hash, tab] of [['#world', 'world'], ['#placement', 'solve'], ['#chain-library', 'chain']]) {
+    assert.equal(resolveDevNavRoute('/dev/map/', hash).activeItem.tab, tab);
+  }
 });
 
-test('dev portal groups pages under Overview, Macro Map, Micro Map, Physics and Appearance', async () => {
+test('Overview lists the same four groups and destinations as the navigation bar', async () => {
   const html = await readFile('public/dev/index.html', 'utf8');
   const sections = [...html.matchAll(/<section\b[^>]*>([\s\S]*?)<\/section>/g)].map((match) => {
     const block = match[1];
@@ -47,20 +50,10 @@ test('dev portal groups pages under Overview, Macro Map, Micro Map, Physics and 
     return { heading, hrefs };
   });
 
-  assert.deepEqual(
-    sections.map((section) => section.heading),
-    ['Overview', 'Macro Map', 'Micro Map', 'Physics', 'Appearance'],
-  );
-  assert.deepEqual(sections[1].hrefs, ['/dev/map']);
-  assert.deepEqual(sections[2].hrefs, [
-    '/dev/micro',
-    '/dev/micro/editor',
-    '/dev/micro/placeables',
-    '/dev/micro/decomposition',
-    '/dev/micro/generation',
-  ]);
-  assert.deepEqual(sections[3].hrefs, ['/dev/physics']);
-  assert.deepEqual(sections[4].hrefs, ['/dev/art']);
+  assert.deepEqual(sections, DEV_NAV_GROUPS.slice(1).map(group => ({
+    heading: group.label,
+    hrefs: group.items.length ? group.items.map(item => item.href) : [group.href],
+  })));
 });
 
 test('every dev page loads the shared dev nav assets', async () => {

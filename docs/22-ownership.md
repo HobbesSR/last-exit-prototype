@@ -73,7 +73,9 @@ named owner decides. Smaller owners that the parts don't list:
 
   A page's own stylesheet keeps only its layout.
 - `public/dev/dev-nav.js` and `.css` own the developer tools' shared navigation
-  bar, and `public/lab-walk.js` the labs' walker keys and gate toggle
+  bar. `public/dev/micro-tabs.js` switches Micro Map workspaces under it and
+  `public/dev/dev-lab.js` binds Share to the active view ([22.8](22.8-development-tools.md)).
+  `public/lab-walk.js` owns the labs' walker keys and gate toggle
   ([20.5](20.5-tools-and-next-boundaries.md)). They are DOM-only, so they sit
   outside the portable core.
 

@@ -2,6 +2,16 @@ import { stateFragment, stateFromFragment, validateLabState } from '/map/tools/t
 import { downloadJson } from '../interface/download.js';
 
 const painted = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+let activeLab;
+
+function showShareStatus(error) {
+  const button = document.querySelector('#lab-share');
+  if (!button) return;
+  button.textContent = error ? 'State error' : 'Share';
+  button.classList.toggle('lab-error', !!error);
+  if (error) button.dataset.tip = error;
+  else delete button.dataset.tip;
+}
 
 /** Register after the lab has wired its controls. An adapter reads live inputs
  * and routes imports through the same operation as a change made by hand. */
@@ -17,21 +27,22 @@ export function installDevLab(adapter) {
   }
   function report(error) {
     adapter.report?.(error.message);
+    lab.error = error.message;
+    if (activeLab !== lab) return;
+    showShareStatus(lab.error);
     const message = document.querySelector('#lab-message');
     if (message) message.textContent = error.message;
-    const button = document.querySelector('#lab-share');
-    if (button) {
-      button.dataset.tip = error.message;
-      button.classList.add('lab-error');
-      button.textContent = 'State error';
-    }
   }
   // Imports are serialized. A failed request rejects its caller without
   // poisoning the next request or silently replacing an unsupported link.
   function schedule(operation) {
-    ready = ready.catch(() => {}).then(operation).then(painted);
+    const request = ready.catch(() => {}).then(operation).then(painted);
+    // Declining to replace a draft leaves the current view usable.
+    ready = request.catch(error => {
+      if (error.name !== 'AbortError') throw error;
+    });
     ready.catch(report);
-    return ready;
+    return request;
   }
   async function apply(value) {
     const state = validateLabState(structuredClone(value));
@@ -39,12 +50,8 @@ export function installDevLab(adapter) {
     await adapter.setState(state);
     await adapter.settled?.();
     retained = state;
-    const button = document.querySelector('#lab-share');
-    if (button) {
-      button.textContent = 'Share';
-      button.classList.remove('lab-error');
-      delete button.dataset.tip;
-    }
+    lab.error = '';
+    if (activeLab === lab) showShareStatus('');
   }
   const handle = {
     get tool() { return adapter.tool; },
@@ -55,15 +62,25 @@ export function installDevLab(adapter) {
     describe: () => structuredClone(adapter.describe()),
   };
   if (adapter.capture) handle.capture = options => adapter.capture(options);
-  globalThis.devLab = Object.freeze(handle);
-  window.addEventListener('hashchange', () => {
-    if (!location.hash.startsWith('#state=')) return;
+  const lab = { handle: Object.freeze(handle), report, error: '' };
+  function activate() {
+    activeLab = lab;
+    globalThis.devLab = lab.handle;
+    showShareStatus(lab.error);
+    adapter.activate?.();
+  }
+  // Micro Map keeps its workspaces alive. Each one owns its state and errors,
+  // while the single Share button and the public handle follow the visible tool.
+  document.querySelector('main')?.addEventListener('labshow', activate);
+  activate();
+  window.addEventListener('hashchange', event => {
+    if (activeLab !== lab || !location.hash.startsWith('#state=')) return;
+    if (event.oldURL && new URL(event.oldURL).pathname !== location.pathname) return;
     schedule(async () => apply(await (adapter.fromFragment ?? stateFromFragment)(location.hash)));
   });
-  const mount = () => addSharing(handle, report);
   if (document.readyState === 'loading' || !document.querySelector('.global-tool-nav')) {
-    document.addEventListener('DOMContentLoaded', mount, { once: true });
-  } else mount();
+    document.addEventListener('DOMContentLoaded', addSharing, { once: true });
+  } else addSharing();
   schedule(async () => {
     const state = await (adapter.fromFragment ?? stateFromFragment)(location.hash);
     if (state) await apply(state);
@@ -75,15 +92,15 @@ export function installDevLab(adapter) {
   return handle;
 }
 
-function addSharing(handle, report) {
+function addSharing() {
   const host = document.querySelector('.global-tool-nav .utility-links');
-  if (!host) return;
+  if (!host || host.querySelector('#lab-share')) return;
   const share = document.createElement('button');
   share.id = 'lab-share';
   share.type = 'button';
   share.className = 'ui-button';
-  share.textContent = 'Share';
   host.prepend(share);
+  showShareStatus(activeLab.error);
   const dialog = document.createElement('dialog');
   dialog.className = 'ui-dialog lab-share-dialog';
   dialog.setAttribute('aria-labelledby', 'lab-share-title');
@@ -104,7 +121,7 @@ function addSharing(handle, report) {
   document.body.append(dialog);
   const find = selector => dialog.querySelector(selector);
   const output = find('textarea'), message = find('#lab-message'), file = find('input');
-  const stateText = () => JSON.stringify(handle.getState(), null, 2);
+  const stateText = () => JSON.stringify(activeLab.handle.getState(), null, 2);
   share.onclick = () => {
     dialog.showModal();
     output.value = '';
@@ -119,20 +136,28 @@ function addSharing(handle, report) {
     const [chosen] = file.files;
     file.value = '';
     if (!chosen) return;
+    const lab = activeLab;
     try {
-      await handle.setState(JSON.parse(await chosen.text()));
-      dialog.close();
-    } catch (error) { report(error); }
+      const text = await chosen.text();
+      if (!dialog.open || activeLab !== lab) return;
+      await lab.handle.setState(JSON.parse(text));
+      if (activeLab === lab) dialog.close();
+    } catch (error) {
+      if (error.name !== 'AbortError') lab.report(error);
+    }
   };
   find('[data-save]').onclick = () => {
+    const { handle } = activeLab;
     try { downloadJson(handle.tool + '-state.json', handle.getState(), 2); }
     catch (error) { message.textContent = error.message; }
   };
   async function copy(link) {
+    const lab = activeLab;
     try {
       if (link) {
         const url = new URL(location.href);
-        url.hash = await stateFragment(handle.getState());
+        url.hash = await stateFragment(lab.handle.getState());
+        if (!dialog.open || activeLab !== lab) return;
         history.replaceState(null, '', url);
         output.value = url.href;
       } else output.value = stateText();

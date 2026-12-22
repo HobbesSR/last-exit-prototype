@@ -11,15 +11,11 @@
   <link rel="stylesheet" href="/dev/physics-lab.css">
 </head>
 <body class="ui-page">
-  <main>
-    <header class="heading">
-      <div><span class="eyebrow ui-eyebrow">SIMULATION WORKBENCH</span><h1>Physics playtest lab</h1></div>
-      <p>Local, isolated content-6 simulation &middot; 20 Hz fixed ticks</p>
-    </header>
+  <main aria-label="Physics playtest">
     <div class="actions ui-panel" aria-label="Simulation actions">
       <button id="reset" class="ui-button">Start / Reset</button><button id="step" class="ui-button">Step tick</button><button id="play" class="ui-button">Play</button>
       <select id="speed" aria-label="Playback speed" class="ui-select"><option value="1">1&times; (live rate)</option><option value="0.5">&frac12;&times; slow</option><option value="0.25">&frac14;&times; slow</option></select>
-      <span class="hint">Scene, seed and tuning apply on Reset.</span>
+      <span class="hint">Local content-6 &middot; 20 Hz &middot; Scene, seed and tuning apply on Reset.</span>
     </div>
     <div class="workspace">
       <section class="panel parameters ui-panel" aria-label="Scene and actor controls">

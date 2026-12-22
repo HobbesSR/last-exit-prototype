@@ -5,23 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#172a2b">
   <title>Last Exit | Decomposition lab</title>
-  <link rel="stylesheet" href="/interface/base.css"><link rel="stylesheet" href="/decomposition-lab.css">
-  <script type="module" src="/decomposition-lab.js"></script>
+  <link rel="stylesheet" href="/interface/base.css">
+  <link rel="stylesheet" href="/decomposition-lab.css" data-micro-style>
+  <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script>
+  <script src="/vendor/sat/SAT.js"></script>
+  <script defer src="/vendor/lucide/lucide.min.js"></script>
   <link rel="stylesheet" href="/dev/dev-nav.css">
-  <script type="module" src="/map/tools/lab/legend.ts"></script>
   <script type="module" src="/dev/dev-nav.js"></script>
+  <script type="module" src="/dev/micro-tabs.js"></script>
+  <script type="module" src="/decomposition-lab.js" data-micro-entry></script>
 </head>
 <body class="ui-page">
-  <main class="lab">
-    <header>
-      <div><span class="eyebrow ui-eyebrow">DEVELOPMENT TOOL</span><h1>Region decomposition</h1><p>Explore structural allocation proposals. These do not create doors, geometry, or walkable routes.</p></div>
-      <div class="mode-switch" role="group" aria-label="Decomposition mode">
-        <button id="mode-tree" type="button" aria-pressed="true" class="ui-button">Tree</button>
-        <button id="mode-flat" type="button" aria-pressed="false" class="ui-button">Flat</button>
-      </div>
-    </header>
+  <main class="lab" aria-label="Region decomposition">
     <section class="workspace" aria-label="Decomposition workspace">
       <aside class="settings-panel ui-panel" aria-label="Settings">
+        <div class="mode-switch" role="group" aria-label="Decomposition mode">
+          <button id="mode-tree" type="button" aria-pressed="true" class="ui-button">Tree</button>
+          <button id="mode-flat" type="button" aria-pressed="false" class="ui-button">Flat</button>
+        </div>
         <h2>Region input</h2>
         <div class="control-group">
           <label>Pattern example<select id="shape" class="ui-select"><option value="neck">Neck — two large areas joined by a narrow strip</option><option value="ring">Ring — keep the courtyard hole</option><option value="l">L shape — irregular connected ground</option><option value="rectangle">Rectangle — one simple area</option></select><small>Changes both proposals immediately.</small></label>

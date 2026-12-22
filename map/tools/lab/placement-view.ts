@@ -17,16 +17,14 @@ type Refusal = Extract<PlacementTraceEvent, { type: 'refusal' }>;
 /** A recording is a delta log. Seeking backwards rebuilds only the selected attempt. */
 export function mountPlacementView(host: HTMLElement, run: () => void, cancel: () => void) {
   host.innerHTML = `
-    <header class="solve-header"><h1>Placement</h1>
-      <button id="solveRecord" class="primary" type="button">Record placement</button>
-      <button id="solveCancel" type="button" disabled>Cancel</button>
-      <span id="solveStatus" role="status">Record a seed to inspect its solve.</span></header>
-    <div class="solve-recipe-controls">
+    <div class="solve-recipe-controls ui-panel">
       <label>Seed<input id="solveSeed" class="ui-input" /></label>
       <label>Zone size<select id="solveSize" class="ui-select"></select></label>
       <button id="solveRandom" type="button">New seed</button>
+      <button id="solveRecord" class="ui-button is-primary" type="button" data-tip="Record the current seed and size to replace the displayed attempts">Record placement</button>
+      <button id="solveCancel" type="button" disabled>Cancel</button>
+      <span id="solveStatus" role="status">Record placement to apply seed and size changes.</span>
     </div>
-    <p class="hint">Seed and size edits apply when you press Record placement. The attempt list belongs to the recorded seed.</p>
     <div class="solve-controls">
       <label>Attempt <select id="solveAttempt" class="ui-select" disabled></select></label>
       <button id="solveResult" type="button" disabled>Show result</button>
@@ -36,8 +34,8 @@ export function mountPlacementView(host: HTMLElement, run: () => void, cancel: (
       <button id="solvePrevRefusal" type="button" disabled>← Refusal</button>
       <button id="solveNextRefusal" type="button" disabled>Refusal →</button>
       <button id="solveFit" type="button">Fit map</button>
-      <label>Events / second <select id="solveSpeed" class="ui-select"><option>5</option><option selected>30</option><option>120</option></select></label>
-      <label>Seams <select id="solveSeams" class="ui-select"><option value="connectivity">Derived connectivity</option><option value="authored">Both authored sides</option><option value="skeleton">Connectivity skeleton (#883)</option><option value="none">None</option></select></label>
+      <label>Events/s <select id="solveSpeed" aria-label="Events per second" class="ui-select"><option>5</option><option selected>30</option><option>120</option></select></label>
+      <label>Seams <select id="solveSeams" class="ui-select"><option value="connectivity">Derived connectivity</option><option value="authored">Both authored sides</option><option value="skeleton">Connectivity skeleton</option><option value="none">None</option></select></label>
     </div>
     <label class="solve-timeline">Event <input id="solveStep" aria-label="Placement event" type="range" min="0" max="0" value="0" disabled><output id="solvePosition">0 / 0</output></label>
     <div class="solve-metadata">

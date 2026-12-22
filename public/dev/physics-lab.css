@@ -1,11 +1,9 @@
 :root { color-scheme: dark; font: 14px var(--ui-font); background: var(--ui-bg); color: var(--ui-text); }
     * { box-sizing: border-box; }
     body { margin: 0; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-    main { flex: 1; min-height: 0; padding: 10px 18px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 9px; }
-    h1, h2, p { margin: 0; } h1 { font-size: 1.4rem; } h2 { font-size: .88rem; }
-    .eyebrow { font-size: .7rem; letter-spacing: .14em; color: var(--ui-accent); }
-    .heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-    .heading p, .hint { color: var(--ui-text-muted); font-size: .8rem; line-height: 1.5; }
+    main { flex: 1; min-height: 0; padding: 10px 18px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 9px; }
+    h2, p { margin: 0; } h2 { font-size: .88rem; }
+    .hint { color: var(--ui-text-muted); font-size: .8rem; line-height: 1.5; }
     .actions { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
     .actions .ui-select { width: auto; }
     .actions .hint { margin-left: auto; }
@@ -43,6 +41,6 @@
     @media (max-width: 1100px) and (min-width: 801px) { .workspace { grid-template-columns: 200px minmax(0, 1fr) 245px; } main { padding: 9px; } }
     @media (max-width: 800px) {
       body { height: auto; min-height: 100dvh; overflow: auto; } main { display: flex; flex-direction: column; padding: 12px; }
-      .heading { display: block; } .heading p { margin-top: 5px; } .actions { flex-wrap: wrap; } .actions .hint { margin-left: 0; }
+      .actions { flex-wrap: wrap; } .actions .hint { margin-left: 0; }
       .workspace { display: flex; flex-direction: column; } .preview { order: -1; height: 520px; } .parameters, .inspector { overflow: visible; }
     }

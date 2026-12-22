@@ -1,13 +1,14 @@
 import { FEATURES, PIECE_COLOURS as palette } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { installDevLab } from '/dev/dev-lab.js';
+import { tabElements } from '/dev/micro-tabs.js';
 import { readDecompositionState, decomposeRegion } from '/map/tools/authoring.ts';
 import { updateTreeExplorer, getTreeState, setTreeState, describeTree } from '/decomposition-tree-panel.js';
 import { downloadJson } from '/interface/download.js';
 import { decompositionExample } from '/map/micro/decomposition/example.ts';
 import { analyzeRegion } from '/map/micro/decomposition/analysis.ts';
 
-const $ = id => document.getElementById(id);
+const $ = tabElements();
 let input, plan, analysis, selectedId, selectedCandidateId, view = 'selected', mode = 'tree', updateTimer;
 let layout = { originX: 0, originY: 0, scale: 1, bounds: null };
 const key = cell => `${cell.x},${cell.y}`;

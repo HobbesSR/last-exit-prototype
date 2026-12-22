@@ -726,7 +726,13 @@ try {
   }
   const authoringBefore = await page.evaluate(() => (window as any).chainLab.snapshot());
   await page.locator("#worldTab").click();
-  await page.locator("#chainTab").click();
+  await page.getByRole("button", { name: "Last Exit site map" }).click();
+  const siteMap = page.getByRole("navigation", { name: "Site map" });
+  assert.equal(await siteMap.locator('[aria-current="page"]').innerText(), "World");
+  await siteMap.getByRole("link", { name: "Chain Library" }).click();
+  await page.locator('#chainTab[aria-current="page"]').waitFor();
+  assert.equal(new URL(page.url()).hash, "#chain-library");
+  assert.equal(await siteMap.isVisible(), false);
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot()), authoringBefore, "changing tabs preserves selected entry and draft");
   const surfaceBeforeScroll = await page.locator("#chainSurface").boundingBox();
   await page.locator("#chainEditor .chain-inspector").evaluate((node: HTMLElement) => { node.scrollTop = node.scrollHeight; });

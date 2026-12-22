@@ -1,4 +1,5 @@
 import { installDevLab } from './dev/dev-lab.js';
+import { tabElements } from './dev/micro-tabs.js';
 import { CHILD_COLOURS, CONTAINER_COLOURS, FEATURES, NAKED_LOOT, OBSTACLE_PART, PART_FILL } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
@@ -13,7 +14,9 @@ import { portalStands } from '/map/micro/sdk.ts';
 import { planBlock } from '/map/micro/strategies/block.ts';
 import { modalOpen } from '/interface/modal.js';
 
-const $ = id => document.getElementById(id), canvas = $('preview'), ctx = canvas.getContext('2d');
+const $ = tabElements(), canvas = $('preview'), ctx = canvas.getContext('2d');
+const workspace = document.querySelector('main');
+const stages = workspace.querySelectorAll('[data-stage]');
 let result, collision, walker = null, stage = 'walk', selectedId, scale = 1, offset = { x: 0, y: 0 };
 /** The block shown: its brief and what it built, from a link (20.5) or the example controls. */
 let shown = null, linked = false;
@@ -42,12 +45,21 @@ function fillCells(cells, color, alpha = 1, borders = false, label = '') { const
 function drawChildBoundary(cells, color) { const size = result.plan.context.cellSize, owned = new Set(cells.map(c => `${c.x},${c.y}`)); ctx.beginPath(); for (const c of cells) { const x = c.x * size, y = c.y * size; for (const [dx, dy, a, b] of [[0,-1,{ x, y },{ x: x + size, y }],[1,0,{ x: x + size, y },{ x: x + size, y: y + size }],[0,1,{ x: x + size, y: y + size },{ x, y: y + size }],[-1,0,{ x, y: y + size },{ x, y }]]) if (!owned.has(`${c.x + dx},${c.y + dy}`)) { const start = project(a), end = project(b); ctx.moveTo(start.x, start.y); ctx.lineTo(end.x, end.y); } } ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); }
 function drawPhysical(showWalker) { if ($('routes').checked) for (const route of result.routes) { ctx.strokeStyle = route.role === 'hunter' ? FEATURES['hunter-route'].color : FEATURES.route.color; ctx.lineWidth = Math.max(2, route.radius * scale * .15); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); } for (const r of result.regions) for (const e of r.elements) { if ($('roofs').checked && e.template.encloses) { const p = project({ x: e.x, y: e.y }); ctx.fillStyle = PART_FILL.roofs + '99'; ctx.fillRect(p.x, p.y, e.template.w * scale, e.template.h * scale); } for (const part of e.template.parts) if (part.part === 'obstacle') { path(outline(transform(part.shape, e.x, e.y))); ctx.fillStyle = PART_FILL[OBSTACLE_PART[part.kind]]; ctx.fill(); ctx.strokeStyle = chrome('text'); ctx.lineWidth = 1; ctx.stroke(); } } for (const r of result.regions) for (const l of r.loot) { const p = project(l); ctx.fillStyle = CONTAINER_COLOURS[l.kind] ?? NAKED_LOOT; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill(); } for (const portal of result.portals) { const p = project(portal.centre); ctx.fillStyle = FEATURES.portal.color; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI * 2); ctx.fill(); } for (const g of collision.map.gates) { const p = project(local(g)); ctx.fillStyle = g.open ? FEATURES['open-door'].color : PART_FILL.doors; ctx.fillRect(p.x - g.w * scale / 2, p.y - g.h * scale / 2, g.w * scale, g.h * scale); } if (showWalker && walker) { const p = project(local(walker)); ctx.fillStyle = walker.role === 'gladiator' ? FEATURES['hunter-walker'].color : FEATURES.walker.color; ctx.beginPath(); ctx.arc(p.x, p.y, radius() * scale, 0, Math.PI * 2); ctx.fill(); } }
 function draw() { ctx.clearRect(0, 0, viewWidth, viewHeight); ctx.fillStyle = chrome('bg'); ctx.fillRect(0, 0, viewWidth, viewHeight); if (!result) return; setupView(); if (stage === 'region') fillCells(result.plan.context.cells, FEATURES.owned.color, .92, true, 'original owned region'); else { for (const [i, r] of result.regions.entries()) fillCells(r.spec.cells, colors[i % colors.length], stage === 'decomposition' ? .92 : .42, stage === 'decomposition', stage === 'decomposition' ? r.spec.id : ''); if (stage === 'generated') drawPhysical(false); if (stage === 'walk') drawPhysical(true); if (stage !== 'decomposition') for (const [i, r] of result.regions.entries()) drawChildBoundary(r.spec.cells, colors[i % colors.length]); } inspect(); }
-function setStage(next) { stage = next; clearKeys(); if (stage === 'walk') { resetWalker(); canvas.focus(); } else walker = null; $('reset').disabled = !result || stage !== 'walk'; document.querySelectorAll('[data-stage]').forEach(b => { b.classList.toggle('active', b.dataset.stage === stage); b.setAttribute('aria-pressed', String(b.dataset.stage === stage)); }); draw(); }
+function setStage(next) { stage = next; clearKeys(); if (stage === 'walk') { resetWalker(); canvas.focus(); } else walker = null; $('reset').disabled = !result || stage !== 'walk'; stages.forEach(b => { b.classList.toggle('active', b.dataset.stage === stage); b.setAttribute('aria-pressed', String(b.dataset.stage === stage)); }); draw(); }
 function toggleGate() { if (!walker || stage !== 'walk') return; const status = toggleNearbyGate(collision.map, walker, radius()); if (status) { $('status').textContent = status; draw(); } }
 function editing(t) { return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|SELECT|BUTTON)$/.test(t.tagName)); }
-addEventListener('keydown', event => { if (editing(event.target) || modalOpen() || stage !== 'walk') return; if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); } if (event.code === 'KeyE' && !event.repeat) toggleGate(); }); addEventListener('keyup', event => keys.delete(event.code)); addEventListener('blur', clearKeys); document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); }); document.addEventListener('focusin', event => { if (event.target !== canvas) clearKeys(); });
-walkWithKeys(keys, () => walker && stage === 'walk' && { map: collision.map, body: walker, radius: radius() }, draw);
-$('shape').addEventListener('change', () => regenerate('Changed shape')); $('seed').addEventListener('change', () => regenerate('Changed seed')); $('new-seed').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 900000) + 100000); regenerate('Created new seed'); }); $('role').addEventListener('change', () => { clearKeys(); if (stage === 'walk') { resetWalker(); draw(); } }); $('routes').addEventListener('change', draw); $('roofs').addEventListener('change', draw); $('piece').addEventListener('change', () => { selectedId = $('piece').value; if (stage === 'walk') resetWalker(); draw(); }); $('reset').addEventListener('click', () => { clearKeys(); resetWalker(); draw(); }); document.querySelectorAll('[data-stage]').forEach(button => button.addEventListener('click', () => setStage(button.dataset.stage))); $('download').addEventListener('click', () => { if (shown) downloadJson(`region-${shown.brief.type}-${shown.brief.seed}.json`, shown.built, 2); });
+addEventListener('keydown', event => {
+  if (!canvas.isConnected || editing(event.target) || modalOpen() || stage !== 'walk') return;
+  if (MOVEMENT_KEYS.includes(event.code)) { keys.add(event.code); event.preventDefault(); }
+  if (event.code === 'KeyE' && !event.repeat) toggleGate();
+});
+addEventListener('keyup', event => keys.delete(event.code));
+addEventListener('blur', clearKeys);
+workspace.addEventListener('labhide', clearKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
+document.addEventListener('focusin', event => { if (event.target !== canvas) clearKeys(); });
+walkWithKeys(keys, () => canvas.isConnected && walker && stage === 'walk' && { map: collision.map, body: walker, radius: radius() }, draw);
+$('shape').addEventListener('change', () => regenerate('Changed shape')); $('seed').addEventListener('change', () => regenerate('Changed seed')); $('new-seed').addEventListener('click', () => { $('seed').value = String(Math.floor(Math.random() * 900000) + 100000); regenerate('Created new seed'); }); $('role').addEventListener('change', () => { clearKeys(); if (stage === 'walk') { resetWalker(); draw(); } }); $('routes').addEventListener('change', draw); $('roofs').addEventListener('change', draw); $('piece').addEventListener('change', () => { selectedId = $('piece').value; if (stage === 'walk') resetWalker(); draw(); }); $('reset').addEventListener('click', () => { clearKeys(); resetWalker(); draw(); }); stages.forEach(button => button.addEventListener('click', () => setStage(button.dataset.stage))); $('download').addEventListener('click', () => { if (shown) downloadJson(`region-${shown.brief.type}-${shown.brief.seed}.json`, shown.built, 2); });
 window.generationDemoDebug = () => structuredClone({ result, shown: shown && { id: shown.brief.id, type: shown.brief.type, built: shown.built }, linked, walker: walker && { ...walker, local: local(walker) }, currentPiece: currentPiece(), selectedId, stage, view: { width: viewWidth, height: viewHeight, scale, offset } });
 
 /**
@@ -100,7 +112,8 @@ async function openLinkedOrExample() {
   if (await openLinked()) return;
   const note = $('status').textContent; regenerate('Built the example'); if (location.hash) $('status').textContent = note;
 }
-addEventListener('hashchange', () => {
+addEventListener('hashchange', event => {
+  if (!canvas.isConnected || new URL(event.oldURL).pathname !== location.pathname) return;
   if (!location.hash.startsWith('#state=')) void openLinkedOrExample();
 });
 installDevLab({
@@ -115,7 +128,7 @@ installDevLab({
   setState(state) {
     if (state.brief?.type !== 'block') throw new Error('Generation Trace needs a block brief');
     const stageName = state.stage ?? 'walk';
-    if (![...document.querySelectorAll('[data-stage]')].some(item => item.dataset.stage === stageName)) throw new Error('Unknown stage');
+    if (![...stages].some(item => item.dataset.stage === stageName)) throw new Error('Unknown stage');
     if (!['contestant', 'gladiator'].includes(state.role ?? 'contestant')) throw new Error('Unknown walker role');
     if (state.walker && ![state.walker.x, state.walker.y].every(Number.isFinite)) throw new Error('Invalid walker position');
     show(state.brief);

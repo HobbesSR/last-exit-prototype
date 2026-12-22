@@ -266,7 +266,7 @@ function renderPlay(): void {
 }
 
 function setStatus(text: string, bad = false): void {
-  $("status").textContent = `World: ${text}`;
+  $("status").textContent = text;
   $("status").style.color = bad ? "var(--ui-warning)" : "";
 }
 
@@ -912,25 +912,45 @@ input("seed").onkeydown = (event) => {
   if (event.key === "Enter") generateMap();
 };
 
-type Tab = "world" | "chain" | "solve";
+const tabs = ["world", "solve", "chain"] as const;
+type Tab = typeof tabs[number];
+const tabLinks = document.querySelectorAll<HTMLAnchorElement>("a[data-map-tab]");
+
 function showTab(tab: Tab): void {
   if (tab === "solve") syncPlacementControls();
   $("worldView").hidden = tab !== "world";
   $("solveView").hidden = tab !== "solve";
-  $("solveTab").classList.toggle("active", tab === "solve");
   if (tab !== "solve") solveView.hide();
   $("chainViewContainer").hidden = tab !== "chain";
-  $("worldTab").classList.toggle("active", tab === "world");
-  $("chainTab").classList.toggle("active", tab === "chain");
+  for (const link of tabLinks) {
+    const active = link.dataset.mapTab === tab;
+    link.classList.toggle("active", active);
+    link.ariaCurrent = active ? "page" : null;
+  }
   if (tab === "chain") renderChainLibrary();
   else if (tab === "world") resize();
 }
-$("solveTab").onclick = () => showTab("solve");
-$("worldTab").onclick = () => {
-  showTab("world");
-  if (!map && !busy) generateMap();
-};
-$("chainTab").onclick = () => showTab("chain");
+
+// The site map can open a specific tab from another lab. Within the lab, both
+// sets of links switch the existing workspace, keeping the draft and recipe.
+function openLinkedTab(): void {
+  const tab = tabs.find(name => $<HTMLAnchorElement>(`${name}Tab`).hash === location.hash) ?? "world";
+  showTab(tab);
+  if (tab === "world" && !map && !busy) generateMap();
+}
+window.addEventListener("hashchange", () => {
+  if (!location.hash.startsWith("#state=")) openLinkedTab();
+});
+// Switch immediately, including after the inspector or an import changed only
+// the visible view. Keep browser history and native open-in-new-tab shortcuts.
+for (const link of tabLinks) {
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (link.hash !== location.hash) history.pushState(null, "", link.hash);
+    openLinkedTab();
+  });
+}
 
 let drag: { x: number; y: number; camera: typeof camera; moved: boolean } | null = null;
 canvas.onpointerdown = (event) => {
@@ -1158,7 +1178,7 @@ installDevLab({
   },
   fromFragment: hash => stateFromFragment(hash, raw =>
     (raw as { tool?: string } | null)?.tool === "library" ? validateLabState(raw) : mapLabState(raw)),
-  start: () => generateMap(),
+  start: openLinkedTab,
   report: message => fail(new Error(`the link's state can't be opened: ${message}`)),
 });
 

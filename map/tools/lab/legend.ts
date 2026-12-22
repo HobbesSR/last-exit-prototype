@@ -21,6 +21,10 @@ export function renderLegend(legend: HTMLElement, keys: Feature[]) {
   }
 }
 
-for (const legend of document.querySelectorAll<HTMLElement>("[data-features]")) {
-  renderLegend(legend, legend.dataset.features!.split(" ") as Feature[]);
+export function renderPageLegends() {
+  for (const legend of document.querySelectorAll<HTMLElement>("[data-features]")) {
+    renderLegend(legend, legend.dataset.features!.split(" ") as Feature[]);
+  }
 }
+
+renderPageLegends();

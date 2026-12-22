@@ -3,57 +3,40 @@
   box-sizing: border-box;
 }
 .portal-container {
-  max-width: 920px;
-  margin: 3rem auto 4rem;
-  padding: 0 2rem;
-}
-.portal-container h1 {
-  font-size: 2rem;
-  margin: 0.35rem 0 0.5rem;
-}
-.portal-intro {
-  margin: 0;
-  color: var(--ui-text-muted);
-  line-height: 1.5;
-}
-.portal-section {
-  margin-top: 2.25rem;
-}
-.overview-panel {
-  padding: 1.15rem 1.35rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.overview-panel p {
-  margin: 0;
-  color: var(--ui-text-muted);
-  font-size: 0.95rem;
-  line-height: 1.45;
-  max-width: 560px;
-}
-.overview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-}
-.grid {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 20px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-  gap: 1.15rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 12px;
+}
+.portal-section, .overview-actions {
+  grid-column: 1 / -1;
+}
+.portal-section .ui-section-heading {
+  margin-bottom: 12px;
+}
+.overview-actions, .grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .card {
-  padding: 1.35rem;
+  padding: 14px 16px;
+  height: 100%;
 }
-.card h3 {
-  margin: 0 0 0.45rem;
-  font-size: 1.15rem;
+.grid .card {
+  flex: 1 1 max(250px, 30%);
+  height: auto;
 }
+.card h2, .card h3 { margin: 0 0 6px; }
+.card h3 { font-size: 1rem; }
 .card p {
   margin: 0;
   color: var(--ui-text-muted);
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   line-height: 1.45;
+}
+@media (max-width: 560px) {
+  .portal-container { grid-template-columns: minmax(0, 1fr); }
 }

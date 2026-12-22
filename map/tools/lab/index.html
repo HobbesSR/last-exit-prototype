@@ -12,18 +12,11 @@
     <script type="module" src="/map/tools/lab/app.ts"></script>
   </head>
   <body class="ui-page">
-    <nav class="app-nav">
-      <button id="worldTab" type="button" class="ui-button active">World</button>
-      <button id="solveTab" type="button" class="ui-button">Placement</button>
-      <button id="chainTab" type="button" class="ui-button">Chain Library</button>
-      <div class="app-nav-spacer"></div>
-      <span id="status" role="status">Loading…</span>
-    </nav>
-    <main>
+    <main aria-label="Macro Map">
       <div id="solveView" class="tab-view" hidden></div>
       <div id="worldView" class="tab-view">
         <header id="worldActions" class="ui-panel">
-          <div class="world-heading"><h1>World</h1><span>Generation chain</span></div>
+          <span id="status" role="status">Loading…</span>
           <p class="world-help">Select a cell to inspect / Drag to pan / Scroll to zoom</p>
           <details class="world-action-menu" name="world-actions">
             <summary>Save / load</summary>
@@ -188,21 +181,10 @@
         </aside>
       </div>
       <div id="chainViewContainer" class="tab-view" hidden>
-        <div class="chain-heading ui-panel">
-          <div>
-            <h2>Chain Library</h2>
-            <p>Author the generation chain's version 3 input library.</p>
-          </div>
-          <div class="chain-actions">
-            <button id="chainLoadBundled" type="button" class="ui-button">Edit bundled library</button
-            ><button id="chainExport" type="button" class="ui-button">Export JSON</button
-            ><label class="chain-file"
-              >Import JSON<input
-                id="chainImport"
-                type="file"
-                accept=".json,application/json"
-            /></label>
-          </div>
+        <div class="chain-actions ui-panel">
+          <button id="chainLoadBundled" type="button" class="ui-button">Edit bundled library</button>
+          <button id="chainExport" type="button" class="ui-button">Export JSON</button>
+          <label class="chain-file">Import JSON<input id="chainImport" type="file" accept=".json,application/json" /></label>
         </div>
         <div class="chain-layout">
           <aside class="chain-sidebar ui-panel">

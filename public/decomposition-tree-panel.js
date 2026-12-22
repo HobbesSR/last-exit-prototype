@@ -2,8 +2,9 @@ import { FEATURES, PIECE_COLOURS } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { decomposeRegion } from '/map/tools/authoring.ts';
 import { downloadJson } from '/interface/download.js';
+import { tabElements } from '/dev/micro-tabs.js';
 
-const $ = id => document.getElementById(id);
+const $ = tabElements();
 const scoreLabels = { generatorFitness: 'Generator fitness', coverage: 'Assigned coverage', roomTargetCloseness: 'Room size preference', pieceComplexity: 'Piece cost', seams: 'Shared boundary cost', residualQuality: 'Residual cost', preservedHoles: 'Intact original holes', largestIntactArea: 'Largest intact piece' };
 let input, inputKey, portfolio, alternativeIndex = 0, selectedId;
 const nodes = root => [root, ...root.children.flatMap(nodes)];

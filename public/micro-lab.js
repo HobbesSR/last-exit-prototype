@@ -1,4 +1,5 @@
 import { installDevLab } from './dev/dev-lab.js';
+import { openMicroTab, tabElements } from './dev/micro-tabs.js';
 import { chrome } from '/interface/chrome.js';
 import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
@@ -19,9 +20,11 @@ import { microMetrics } from '/map/micro/metrics.ts';
 import { createRegionMask, elementShapes, hunterClearance, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
 import { modalOpen } from '/interface/modal.js';
 
-const $ = id => document.getElementById(id);
-const editing = document.body.hasAttribute('data-region-editor');
-const editorPath = '/dev/micro/editor', transferKey = 'last-exit-editor-transfer';
+// Explorer and Editor share this code. The editor's ?editor module URL gives
+// each workspace its own live document, history, camera and keyboard state.
+const editing = new URL(import.meta.url).searchParams.has('editor');
+const $ = tabElements();
+const workspace = document.querySelector('main');
 const canvas = $('preview'), ctx = canvas.getContext('2d');
 let surface = { width: canvas.width, height: canvas.height };
 const title = name => name.charAt(0).toUpperCase() + name.slice(1);
@@ -156,7 +159,7 @@ function portalWarning() {
   banner.dataset.tip = promise.join('\n');
 }
 $('portal-warning-details')?.addEventListener('click', () => {
-  const checks = document.querySelector('.editor-diagnostics');
+  const checks = workspace.querySelector('.editor-diagnostics');
   checks.open = true;
   ($('buildings').querySelector('.error') ?? checks).scrollIntoView({ block: 'nearest' });
 });
@@ -291,8 +294,9 @@ function toggleGate() {
   const status = toggleNearbyGate(collision, avatar, walkerRadius());
   if (status) { $('status').textContent = status; draw(); }
 }
-walkWithKeys(keys, () => walkActive() && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
+walkWithKeys(keys, () => canvas.isConnected && walkActive() && avatar && collision && { map: collision, body: avatar, radius: walkerRadius() }, draw);
 addEventListener('keydown', event => {
+  if (!canvas.isConnected) return;
   // A modal (the notices among them) has the keyboard: no shortcut, edit or walk under it.
   if (modalOpen() || editing && document.querySelector('dialog[open]')) return;
   if (editing && (event.ctrlKey || event.metaKey) && event.code === 'KeyS' && author?.isActive()) {
@@ -331,6 +335,7 @@ function clearHeldKeys() {
   spaceHeld = usedSpaceToPan = false;
 }
 canvas.addEventListener('blur', clearHeldKeys);
+workspace.addEventListener('labhide', clearHeldKeys);
 addEventListener('blur', clearHeldKeys);
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearHeldKeys(); });
 document.addEventListener('focusin', () => keys.clear());
@@ -354,7 +359,7 @@ const author = editing ? createAuthorController({
 }) : null;
 
 function syncEditorWalkUi() {
-  document.body.classList.toggle('is-walking', editorWalk);
+  if (workspace.isConnected) document.body.classList.toggle('is-walking', editorWalk);
   $('walk-mode').setAttribute('aria-pressed', String(editorWalk));
   $('editor-walk-controls').hidden = $('walk-note').hidden = !editorWalk;
   $('author-hint').hidden = editorWalk;
@@ -363,7 +368,7 @@ function syncEditorWalkUi() {
   canvas.setAttribute('aria-label', editorWalk ? 'Region walking canvas' : 'Region editing canvas');
   if (editorWalk) canvas.setAttribute('aria-describedby', 'walk-note');
   else canvas.removeAttribute('aria-describedby');
-  for (const controls of document.querySelectorAll('[data-edit-only]')) controls.inert = editorWalk;
+  for (const controls of workspace.querySelectorAll('[data-edit-only]')) controls.inert = editorWalk;
 }
 
 function setEditorWalk(active, focus = true) {
@@ -386,17 +391,18 @@ function setEditorWalk(active, focus = true) {
 }
 $('walk-mode')?.addEventListener('click', () => setEditorWalk(!editorWalk));
 
-function sendToEditor(document) {
+$('edit-region')?.addEventListener('click', async () => {
+  const state = {
+    tool: 'region-editor', version: 1, document: importedReference ?? result,
+    bodyProfile: specOf(result).bodyProfile ?? 'live',
+  };
   try {
-    sessionStorage.setItem(transferKey, JSON.stringify(document));
-    location.assign(editorPath);
+    const editor = await openMicroTab('/dev/micro/editor');
+    if (editor) await editor.setState(state);
   } catch (error) {
+    if (error.name === 'AbortError') return;
     $('status').textContent = `Could not open the editor: ${error.message}. Use Download JSON and open the file in the editor.`;
   }
-}
-
-$('edit-region')?.addEventListener('click', () => {
-  sendToEditor(importedReference ? { document: importedReference } : { result, bodyProfile: specOf(result).bodyProfile ?? 'live' });
 });
 $('generate')?.addEventListener('click', generate);
 $('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
@@ -431,7 +437,7 @@ if (editing) addEventListener('beforeunload', event => {
   event.preventDefault();
   event.returnValue = true;
 });
-window.microLabDebug = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length, openGates: collision.gates.filter(g => g.open).length } });
+const debugView = () => structuredClone({ mode: editing ? 'author' : 'generate', authored: author?.debugState() ?? null, result, imported: imported?.id ?? null, buildings: traces, promise, promiseFailures, portalRoutes, drawn, portalWarning: editing ? !$('portal-warning').hidden : null, view: { zoom, pan, scale, offset, origin, ...surface }, walkerRadius: avatar ? walkerRadius() : null, avatar: avatar && { x: avatar.x, y: avatar.y, role: avatar.role }, collision: collision && { obstacles: collision.obstacles.length, gates: collision.gates.length, openGates: collision.gates.filter(g => g.open).length } });
 
 function prepareAuthoredReference(reference) {
   const errors = authoredReferenceErrors(reference);
@@ -492,7 +498,9 @@ async function openLinked() {
     return false;
   } catch (error) { $('status').textContent = `Import rejected: the link's brief can't be read (${error.message}).`; return false; }
 }
-if (!editing) addEventListener('hashchange', () => { if (location.hash.startsWith('#brief=')) void openLinked(); });
+if (!editing) addEventListener('hashchange', event => {
+  if (canvas.isConnected && new URL(event.oldURL).pathname === location.pathname && location.hash.startsWith('#brief=')) void openLinked();
+});
 // Draw in CSS pixels while retaining a full-resolution backing store. This keeps
 // labels, strokes, zoom and pointer projection consistent across display scales.
 function resizePreview() {
@@ -543,9 +551,9 @@ function applyView(state) {
   if (gates && (!Array.isArray(gates) || gates.some(open => typeof open !== 'boolean'))) throw new Error('Invalid gate states');
   if (editing) {
     if (document ?? brief) {
-      if (!openEditorDocument(document ?? brief, bodyProfile)) throw new Error('Import cancelled');
+      if (!openEditorDocument(document ?? brief, bodyProfile)) throw new DOMException('Import cancelled', 'AbortError');
     } else {
-      if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) throw new Error('Import cancelled');
+      if (author.isDirty() && !confirm('Replace the current region and discard unsaved changes?')) throw new DOMException('Import cancelled', 'AbortError');
       setEditorWalk(false, false);
       author.clear();
       result = collision = avatar = null;
@@ -594,6 +602,7 @@ function applyView(state) {
 
 installDevLab({
   tool, tools: editing ? [tool] : [tool, 'region-workshop'], ownsState: true,
+  activate: () => { window.microLabDebug = debugView; },
   getState: currentView, setState: applyView,
   describe: () => ({
     id: result?.brief.id, type: result?.brief.type, seed: result?.brief.seed,
@@ -604,15 +613,6 @@ installDevLab({
   capture: () => canvas.toDataURL(),
   report: message => { $('status').textContent = `Import rejected: ${message}`; },
   start: async () => {
-    if (!editing) {
-      if (!await openLinked()) generate();
-      return;
-    }
-    const raw = sessionStorage.getItem(transferKey);
-    if (raw) {
-      sessionStorage.removeItem(transferKey);
-      const transfer = JSON.parse(raw);
-      openEditorDocument(transfer.document ?? transfer.result, transfer.bodyProfile);
-    }
+    if (!editing && !await openLinked()) generate();
   },
 });

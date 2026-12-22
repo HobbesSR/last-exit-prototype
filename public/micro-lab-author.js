@@ -948,7 +948,7 @@ export function createAuthorController(host) {
     placementFlags = placementIssues(shownObjects, placementContext());
     warnings = [...compiled.warnings, ...[...placementFlags.values()].flat().map(issue => `Placement: ${issue.text}`)];
     const { type, seed, cells, portals } = reference.brief;
-    $('author-brief-summary').textContent = `${type} \u00b7 seed ${seed} \u00b7 ${cells.length} cells`;
+    $('author-brief-summary').textContent = `Seed ${seed} \u00b7 ${cells.length} cells`;
     const generalSummary = $('author-general-summary');
     if (generalSummary) {
       const items = [
