@@ -1,5 +1,5 @@
 import { HTTP_ENDPOINT } from '/shared/protocol.ts';
-import { downloadUrl } from '/download.js';
+import { downloadUrl } from '/interface/download.js';
 import { $, time } from '/ui.js';
 
 // The archive dialog: the list of saved broadcasts, playing or downloading one, and the owner's

@@ -27,7 +27,11 @@ test('chrome colours derive from the swatches', () => {
 });
 
 test('pages on the shared chrome use no colours of their own', () => {
-  for (const file of ['public/interface/base.css', 'public/dev/dev-nav.css', 'public/dev/portal.css'])
+  for (const file of [
+    'public/interface/base.css', 'public/dev/dev-nav.css', 'public/dev/portal.css', 'public/dev/physics-lab.css',
+    'public/style.css', 'public/touch.css', 'public/micro-lab.css', 'public/region-editor.css',
+    'public/generation-demo.css', 'public/decomposition-lab.css', 'map/tools/lab/style.css',
+  ])
     assert.deepEqual(rawColours(readFileSync(file, 'utf8')), [], file);
   const portal = readFileSync('public/dev/index.html', 'utf8');
   assert.doesNotMatch(portal, /<style|style="/, 'the /dev overview keeps its styles in portal.css');

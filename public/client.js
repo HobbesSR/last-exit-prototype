@@ -10,7 +10,7 @@ import * as profiler from '/shared/profiler.ts';
 import { CLIENT_MESSAGE, HTTP_ENDPOINT } from '/shared/protocol.ts';
 import { contentById, contentReach } from '/shared/simulation/content.ts';
 import { transitOptions } from '/shared/simulation/transit.ts';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 import { createLobbyController } from '/lobby-controller.js';
 import { createDeployController } from '/deploy-controller.js';
 import { createArchiveController } from '/archive-controller.js';

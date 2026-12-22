@@ -1,3 +1,4 @@
+import { bindTooltips } from './interface/tooltip.js';
 import { formatEvent } from '/shared/events.ts';
 import { playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.ts';
 import { nearbyGate } from '/shared/gate-query.ts';
@@ -204,13 +205,7 @@ export function createHUDController(actions) {
   }
   listen(window, 'blur', cancelDrag);
   listen(document, 'visibilitychange', () => { if (document.hidden) cancelDrag(); });
-  let suppressNextClick = false;
-  document.addEventListener('click', e => {
-    if (suppressNextClick) {
-      suppressNextClick = false;
-      e.preventDefault(); e.stopImmediatePropagation();
-    }
-  }, { capture: true, signal: listeners.signal });
+  bindTooltips(listeners.signal);
   for (const [id, action] of [['skill', 'skill'], ['interact', 'interact'], ['drop-item', 'drop'], ['arrange-item', 'arrange'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
     listen($(id), 'click', () => actions[action]?.());
   }
@@ -225,51 +220,6 @@ export function createHUDController(actions) {
     listen(chip, 'click', () => actions.dropAmmo?.(family));
     $('ammo-reserves').append(chip); reserveChips.set(family, chip);
   }
-  const showTooltip = (target) => {
-    const tip = $('tooltip'); setText(tip, target.dataset.tip); setHidden(tip, false);
-    const box = target.getBoundingClientRect(); tip.style.left = `${Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, box.left + box.width / 2 - tip.offsetWidth / 2))}px`;
-    tip.style.top = `${box.top > tip.offsetHeight + 14 ? box.top - tip.offsetHeight - 9 : box.bottom + 9}px`;
-  };
-  listen(document, 'pointerover', e => {
-    const target = e.target.closest('[data-tip]'); if (!target || e.pointerType === 'touch') return;
-    showTooltip(target);
-  });
-  listen(document, 'pointerout', e => { if (e.target.closest('[data-tip]') && e.pointerType !== 'touch') setHidden($('tooltip'), true); });
-
-  let touchTipTimeout, activeTouchTip, touchStartX, touchStartY;
-  listen(document, 'pointerdown', e => {
-    if (e.pointerType !== 'touch') return;
-    const target = e.target.closest('[data-tip]');
-    if (!target) return;
-    touchStartX = e.clientX; touchStartY = e.clientY;
-    touchTipTimeout = setTimeout(() => {
-      activeTouchTip = target;
-      showTooltip(target);
-      if (navigator.vibrate) navigator.vibrate(50);
-    }, 500);
-  });
-  const cancelTouchTip = () => {
-    clearTimeout(touchTipTimeout);
-    if (activeTouchTip) { setHidden($('tooltip'), true); activeTouchTip = null; }
-  };
-  listen(document, 'pointerup', e => {
-    if (activeTouchTip && e.pointerType === 'touch') {
-      suppressNextClick = true;
-      setTimeout(() => { suppressNextClick = false; }, 0);
-    }
-    cancelTouchTip();
-  });
-  listen(document, 'pointercancel', cancelTouchTip);
-  listen(document, 'pointermove', e => {
-    if (e.pointerType !== 'touch') return;
-    if (Math.hypot(e.clientX - touchStartX, e.clientY - touchStartY) > 8) {
-      clearTimeout(touchTipTimeout);
-      cancelTouchTip();
-    }
-  });
-  listen(document, 'contextmenu', e => {
-    if (e.target.closest('[data-tip]')) e.preventDefault();
-  });
   /** The interact button's last full render (label, tip, whether a case hint may take it) and the arena's case hint. */
   let interact = null, caseHint = false, pickupHint = null, trunkHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
@@ -719,6 +669,6 @@ export function createHUDController(actions) {
     },
     setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
-    destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); $('tooltip').hidden = true; }
+    destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); }
   };
 }

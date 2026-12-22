@@ -12,7 +12,8 @@
     <script type="module" src="/micro-lab.js"></script>
     <link rel="stylesheet" href="/dev/dev-nav.css">
     <script type="module" src="/map/tools/lab/legend.ts"></script>
-  <script type="module" src="/dev/dev-nav.js"></script>
+  <script defer src="/vendor/lucide/lucide.min.js"></script>
+    <script type="module" src="/dev/dev-nav.js"></script>
   </head>
   <body class="ui-page region-builder-page region-editor-page" data-region-editor>
     <main class="lab region-builder region-editor">
@@ -28,14 +29,14 @@
         </div>
         <div class="fill-picker" role="group" aria-label="Fills" data-edit-only>
           <label>Fill<select id="author-fill-select" aria-label="Active fill" disabled class="ui-select"></select></label>
-          <button id="author-fill-new" type="button" title="Add an empty fill" disabled class="ui-button">New fill</button>
-          <button id="author-fill-duplicate" type="button" title="Copy the shown fill" disabled class="ui-button">Duplicate fill</button>
-          <button id="author-fill-delete" type="button" title="Delete the shown fill" disabled class="ui-button">Delete fill</button>
+          <button id="author-fill-new" type="button" data-tip="Add an empty fill" disabled class="ui-button">New fill</button>
+          <button id="author-fill-duplicate" type="button" data-tip="Copy the shown fill" disabled class="ui-button">Duplicate fill</button>
+          <button id="author-fill-delete" type="button" data-tip="Delete the shown fill" disabled class="ui-button">Delete fill</button>
         </div>
         <div class="editor-commands">
           <button id="new-region" type="button" class="ui-button">New Region</button>
           <label class="import-control">Import JSON<input id="import" type="file" accept=".json,application/json"></label>
-          <button id="download" type="button" title="Save region JSON (Ctrl+S)" disabled class="ui-button">Save JSON</button>
+          <button id="download" type="button" data-tip="Save region JSON (Ctrl+S)" disabled class="ui-button">Save JSON</button>
         </div>
       </div>
       <section class="editor-workspace" aria-label="Region Editor workspace">
@@ -52,42 +53,42 @@
         <section class="preview-panel editor-preview" aria-label="Region canvas and view controls">
           <div class="editor-toolbar" role="toolbar" aria-label="Region editing tools">
             <div class="tool-group mode-toggle" role="group" aria-label="Editing mode" data-edit-only>
-              <button type="button" data-author-mode="brief" aria-pressed="false" title="Brief mode: edit what builders receive" disabled class="ui-button">Brief</button>
-              <button type="button" data-author-mode="fill" aria-pressed="true" title="Fill mode: edit one example of what goes inside it" disabled class="ui-button">Fill</button>
+              <button type="button" data-author-mode="brief" aria-pressed="false" data-tip="Brief mode: edit what builders receive" disabled class="ui-button">Brief</button>
+              <button type="button" data-author-mode="fill" aria-pressed="true" data-tip="Fill mode: edit one example of what goes inside it" disabled class="ui-button">Fill</button>
             </div>
             <span class="toolbar-divider"></span>
             <div id="author-fill-tools" class="tool-group" role="group" aria-label="Fill tools" data-edit-only>
-              <button type="button" class="ui-button tool-button" data-author-tool="select" aria-label="Select and move" title="Select and move (A)">↖</button>
-              <button type="button" class="ui-button tool-button" data-author-tool="placeable" aria-label="Placeable" title="Placeable (S)">◇</button>
-              <button type="button" class="ui-button tool-button" data-author-tool="polygon" aria-label="Freeform polygon" title="Freeform polygon (D)">⬠</button>
-              <button type="button" class="ui-button tool-button" data-author-tool="run" aria-label="Wall or fence run" title="Wall or fence run (F)">&#9644;</button>
-              <button type="button" class="ui-button tool-button" data-author-tool="loot" aria-label="Loot" title="Loot (L)">&#9673;</button>
-              <button type="button" class="ui-button tool-button" data-author-tool="relinquish" aria-label="Relinquish cells" title="Relinquish cells: brief cells this fill gives up (Q)">&#9638;</button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="select" aria-label="Select and move" data-tip="Select and move (A)"><i data-lucide="mouse-pointer-2" aria-hidden="true"></i></button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="placeable" aria-label="Placeable" data-tip="Placeable (S)"><i data-lucide="box" aria-hidden="true"></i></button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="polygon" aria-label="Freeform polygon" data-tip="Freeform polygon (D)"><i data-lucide="pentagon" aria-hidden="true"></i></button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="run" aria-label="Wall or fence run" data-tip="Wall or fence run (F)"><i data-lucide="fence" aria-hidden="true"></i></button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="loot" aria-label="Loot" data-tip="Loot (L)"><i data-lucide="package-open" aria-hidden="true"></i></button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="relinquish" aria-label="Relinquish cells" data-tip="Relinquish cells: brief cells this fill gives up (Q)"><i data-lucide="grid-2x2-x" aria-hidden="true"></i></button>
             </div>
             <div id="author-brief-tools" class="tool-group boundary-tools" role="group" aria-label="Brief tools" data-edit-only hidden>
-              <button type="button" data-author-tool="footprint" title="Paint region cells (W)" class="ui-button">Cells</button>
-              <button type="button" data-author-tool="outline" title="Draw region outline (B)" class="ui-button">Outline</button>
-              <button type="button" data-author-tool="portal" title="Draw or select portals (O)" class="ui-button">Portal</button>
-              <button type="button" data-author-tool="passable" title="Draw or select internal passable edges (T)" class="ui-button">Passable</button>
-              <button type="button" data-author-tool="hint" title="Draw or select hints (I)" class="ui-button">Hint</button>
+              <button type="button" data-author-tool="footprint" data-tip="Paint region cells (W)" class="ui-button">Cells</button>
+              <button type="button" data-author-tool="outline" data-tip="Draw region outline (B)" class="ui-button">Outline</button>
+              <button type="button" data-author-tool="portal" data-tip="Draw or select portals (O)" class="ui-button">Portal</button>
+              <button type="button" data-author-tool="passable" data-tip="Draw or select internal passable edges (T)" class="ui-button">Passable</button>
+              <button type="button" data-author-tool="hint" data-tip="Draw or select hints (I)" class="ui-button">Hint</button>
             </div>
             <span class="toolbar-divider"></span>
             <div class="tool-group" data-edit-only>
-              <button type="button" class="ui-button tool-button" data-author-tool="hand" aria-label="Pan canvas" title="Pan canvas (H)">✥</button>
+              <button type="button" class="ui-icon-button tool-button" data-author-tool="hand" aria-label="Pan canvas" data-tip="Pan canvas (H)"><i data-lucide="hand" aria-hidden="true"></i></button>
             </div>
             <span class="toolbar-divider"></span>
             <label class="snap-control" data-edit-only>Snap<select id="author-poly-snap" aria-label="Canvas snap" class="ui-select"><option value="cell">Cell</option><option value="half">Half-cell</option><option value="quarter">Quarter-cell</option><option value="free">Free (Alt)</option></select></label>
             <span class="toolbar-divider"></span>
             <div class="tool-group" data-edit-only>
-              <button id="author-undo" type="button" aria-label="Undo" title="Undo" class="ui-button">↶</button>
-              <button id="author-redo" type="button" aria-label="Redo" title="Redo" class="ui-button">↷</button>
+              <button id="author-undo" type="button" aria-label="Undo" data-tip="Undo" class="ui-icon-button"><i data-lucide="undo-2" aria-hidden="true"></i></button>
+              <button id="author-redo" type="button" aria-label="Redo" data-tip="Redo" class="ui-icon-button"><i data-lucide="redo-2" aria-hidden="true"></i></button>
             </div>
             <span class="toolbar-spacer"></span>
             <div class="walk-controls" id="editor-walk-controls" hidden>
               <label>Walk as<select id="role" aria-label="Walk as" class="ui-select"><option value="contestant">Contestant</option><option value="gladiator">Hunter</option></select></label>
               <button id="reset" type="button" class="ui-button">Reset walker</button>
             </div>
-            <button id="walk-mode" type="button" aria-pressed="false" aria-controls="editor-walk-controls" title="Walk mode (M)" disabled class="ui-button">Walk mode</button>
+            <button id="walk-mode" type="button" aria-pressed="false" aria-controls="editor-walk-controls" data-tip="Walk mode (M)" disabled class="ui-button">Walk mode</button>
           </div>
           <div class="editor-canvas-stage">
             <div class="canvas-wrap">
@@ -100,7 +101,7 @@
                 </div>
                 <div id="portal-warning" class="portal-warning" role="alert" hidden><strong>Portal promise not met:</strong>
                   <span id="portal-warning-summary"></span>
-                  <button id="portal-warning-details" type="button" aria-label="Show all in Region checks" title="Show all in Region checks" class="ui-button">Show all</button>
+                  <button id="portal-warning-details" type="button" aria-label="Show all in Region checks" data-tip="Show all in Region checks" class="ui-button">Show all</button>
                 </div>
                 <div id="author-context-menu" role="menu" aria-label="Canvas actions" hidden>
                 </div>
@@ -127,7 +128,7 @@
               <div id="author-placeable-controls" class="parameter-group" hidden>
                 <div class="placeable-picker-section">
                   <div class="section-header"><h3>Placeable</h3>
-                    <button id="author-placeable-expand" type="button" title="Browse and filter all placeables" class="ui-button">Browse all…</button>
+                    <button id="author-placeable-expand" type="button" data-tip="Browse and filter all placeables" class="ui-button">Browse all…</button>
                   </div>
                   <div id="author-placeable-picker-scroll" class="placeable-picker-scroll">
                     <div id="author-placeable-id" class="author-palette" role="group" aria-label="Placeable kind"></div>
@@ -165,11 +166,11 @@
               <div id="author-boundary-controls" class="parameter-group" hidden><h3 id="author-boundary-title">Region geometry</h3>
                 <p id="author-boundary-help" class="author-meta"></p>
                 <div id="author-hint-options" class="author-button-row" role="group" aria-label="New hint strength" hidden>
-                  <button id="author-hint-strong" type="button" aria-pressed="false" title="Draw strong hints: both sides suggest a wall" class="ui-button">Strong</button>
-                  <button id="author-hint-weak" type="button" aria-pressed="true" title="Draw weak hints: one side suggests a wall" class="ui-button">Weak</button>
+                  <button id="author-hint-strong" type="button" aria-pressed="false" data-tip="Draw strong hints: both sides suggest a wall" class="ui-button">Strong</button>
+                  <button id="author-hint-weak" type="button" aria-pressed="true" data-tip="Draw weak hints: one side suggests a wall" class="ui-button">Weak</button>
                 </div>
                 <button id="author-toggle-hint-strength" type="button" hidden class="ui-button">Make strong</button>
-                <button id="author-merge-portal" type="button" title="Join the selected portal and the one it touches" hidden class="ui-button">Merge with touching portal</button>
+                <button id="author-merge-portal" type="button" data-tip="Join the selected portal and the one it touches" hidden class="ui-button">Merge with touching portal</button>
                 <div id="author-outline-actions" class="author-button-row" hidden>
                   <button id="author-finish-outline" type="button" class="ui-button">Finish outline</button>
                   <button id="author-cancel-outline" type="button" class="ui-button">Cancel outline</button>
@@ -215,9 +216,9 @@
                   </details>
                 </div>
                 <label>Item note<textarea id="author-item-note" rows="2" placeholder="Intent note for this item..."></textarea></label>
-                <button id="author-rotate-selected" type="button" title="Rotate clockwise (R)" class="ui-button">Rotate (R)</button>
-                <button id="author-group-selected" type="button" title="Group selected objects (Ctrl+G)" hidden class="ui-button">Group</button>
-                <button id="author-ungroup-selected" type="button" title="Ungroup selected objects (Ctrl+Shift+G)" hidden class="ui-button">Ungroup</button>
+                <button id="author-rotate-selected" type="button" data-tip="Rotate clockwise (R)" class="ui-button">Rotate (R)</button>
+                <button id="author-group-selected" type="button" data-tip="Group selected objects (Ctrl+G)" hidden class="ui-button">Group</button>
+                <button id="author-ungroup-selected" type="button" data-tip="Ungroup selected objects (Ctrl+Shift+G)" hidden class="ui-button">Ungroup</button>
                 <button id="author-delete-selected" type="button" class="ui-button danger">Delete item</button>
               </div>
               <div id="author-placement-rules" class="parameter-group" role="group" aria-labelledby="author-placement-title" hidden><h3 id="author-placement-title">Placement rules</h3>

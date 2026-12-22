@@ -1,7 +1,7 @@
 import { FEATURES, PIECE_COLOURS as palette } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { updateTreeExplorer } from '/decomposition-tree-panel.js';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 import { decompositionExample, planExample } from '/map/micro/decomposition/example.ts';
 import { analyzeRegion } from '/map/micro/decomposition/analysis.ts';
 

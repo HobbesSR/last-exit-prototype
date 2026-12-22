@@ -2,7 +2,7 @@ import { validateLibrary } from "../../macro/src/chain/library.ts";
 import type { ChainLibrary, ChainTileDesign } from "../../macro/src/chain/library.ts";
 import { CHAIN_LIBRARIES, CHAIN_LIBRARY } from "../core.ts";
 import { renderableDraft } from "./draft-safety.ts";
-import { download } from "./download.ts";
+import { download } from "/interface/download.js";
 import { state, $, select, area, declaredRegionTypeIds, section, list, current, option, field, heading, paragraph, status, changed, closePopup, configureAuthor } from "./chain-author-shared.ts";
 import { renderClasses } from "./chain-author-classes.ts";
 import { renderTiles, renderGallery } from "./chain-author-tiles.ts";

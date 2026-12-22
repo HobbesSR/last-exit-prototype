@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/interface/base.css" />
     <link rel="stylesheet" href="/map/tools/lab/style.css" />
     <link rel="stylesheet" href="/dev/dev-nav.css" />
+    <script defer src="/vendor/lucide/lucide.min.js"></script>
     <script type="module" src="/dev/dev-nav.js"></script>
     <script type="module" src="/map/tools/lab/app.ts"></script>
   </head>
@@ -87,7 +88,7 @@
               <label>Contestants<input id="contestantCount" type="number" min="0" step="1" /></label>
               <label>Hunters<input id="hunterCount" type="number" min="0" step="1" /></label>
             </div>
-            <label title="Starter tools the region holding the first spawn sites near it (#1659); empty asks for none"
+            <label data-tip="Starter tools the region holding the first spawn sites near it (#1659); empty asks for none"
               >Starter tools<input id="starterToolCount" type="number" min="0" step="1" placeholder="none"
             /></label>
             <label
@@ -96,7 +97,7 @@
                 <option value="draft">The Chain Library tab's draft</option>
               </select></label
             >
-            <label title="Connectivity skeleton (experimental, #883): before the fill, a random spanning tree of seams is forced open, so every slot connects. Applies to any library source, in World and in Placement."
+            <label data-tip="Connectivity skeleton (experimental, #883): before the fill, a random spanning tree of seams is forced open, so every slot connects. Applies to any library source, in World and in Placement."
               >Skeleton<select id="skeleton">
                 <option value="off" selected>Off</option>
                 <option value="kruskal">Kruskal (balanced)</option>
@@ -104,7 +105,7 @@
                 <option value="prim">Prim (short spurs)</option>
               </select></label
             >
-            <label title="Skeleton only (#883): the share of other seams also forced open, those joining slots farthest apart on the tree first."
+            <label data-tip="Skeleton only (#883): the share of other seams also forced open, those joining slots farthest apart on the tree first."
               >Extra open<select id="skeletonExtraOpen" disabled>
                 <option value="0">0%</option>
                 <option value="0.15" selected>15%</option>
@@ -127,14 +128,13 @@
         </aside>
         <div class="world-main">
           <div id="mapView">
-            <canvas id="map" aria-label="Generated map"></canvas>
+            <canvas id="map" data-tip-pointer aria-label="Generated map"></canvas>
             <div class="zoom-controls">
-              <button id="zoomOut" type="button" title="Zoom out" class="ui-button">−</button
+              <button id="zoomOut" type="button" aria-label="Zoom out" data-tip="Zoom out" class="ui-icon-button"><i data-lucide="minus" aria-hidden="true"></i></button
               ><span id="zoomLevel">100%</span
-              ><button id="zoomIn" type="button" title="Zoom in" class="ui-button">+</button
-              ><button id="zoomReset" type="button" title="Fit the map: 100%" class="ui-button">Fit</button>
+              ><button id="zoomIn" type="button" aria-label="Zoom in" data-tip="Zoom in" class="ui-icon-button"><i data-lucide="plus" aria-hidden="true"></i></button
+              ><button id="zoomReset" type="button" data-tip="Fit the map: 100%" class="ui-button">Fit</button>
             </div>
-            <div id="tooltip" class="map-tooltip" hidden></div>
           </div>
           <div id="diagnosticsResizer" class="resizer" aria-label="Resize diagnostics pane" title="Drag to resize, click to hide" role="separator" tabindex="0"></div>
           <div id="diagnosticsPane" class="diagnostics">

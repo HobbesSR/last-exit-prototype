@@ -1,6 +1,6 @@
 import { chrome } from '/interface/chrome.js';
 import { exploreDecomposition } from '/map/micro/decomposition/explore.ts';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 
 const $ = id => document.getElementById(id);
 const colors = ['#54c7bb', '#6f9de0', '#d884a8', '#d7a65d', '#a18ada', '#72b777', '#dc7d66', '#70b9d8'];

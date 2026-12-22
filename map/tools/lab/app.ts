@@ -23,7 +23,7 @@ import { liveChainParams, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
 import { MAX_ARENA_SEED } from "../../../shared/simulation/rules.ts";
 import { chainDraft, renderChainLibrary } from "./chain-author.ts";
-import { download } from "./download.ts";
+import { download } from "/interface/download.js";
 import type { LabReply, LabRequest } from "./worker.ts";
 import { PARTS, addElementParts, partPaths } from "./parts.ts";
 import type { Part } from "./parts.ts";
@@ -835,17 +835,10 @@ function renderInspector(): void {
   }));
 }
 
-const tooltip = $("tooltip");
-
-/** The inspector's first lines for the cell under the pointer. */
+/** The shared tooltip follows the pointer over the inspector's current cell. */
 function showTooltip(event: PointerEvent): void {
   const at = cellAt(event);
-  tooltip.hidden = !at;
-  if (!at) return;
-  tooltip.textContent = inspection(at).filter(Boolean).slice(0, 5).join("\n");
-  const box = $("mapView").getBoundingClientRect();
-  tooltip.style.left = `${event.clientX - box.left + 14}px`;
-  tooltip.style.top = `${event.clientY - box.top + 14}px`;
+  canvas.dataset.tip = at ? inspection(at).filter(Boolean).slice(0, 5).join("\n") : "";
 }
 
 // ── Saving and loading ──────────────────────────────────────────────────────
@@ -950,7 +943,7 @@ canvas.onpointermove = (event) => {
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
   if (!drag.moved) return;
-  tooltip.hidden = true;
+  delete canvas.dataset.tip;
   camera = { ...drag.camera, x: drag.camera.x + dx, y: drag.camera.y + dy };
   fitted = false;
   draw();
@@ -965,7 +958,7 @@ canvas.onpointerup = (event) => {
   renderInspector();
   draw();
 };
-canvas.onpointerleave = () => (tooltip.hidden = true);
+canvas.onpointerleave = () => { delete canvas.dataset.tip; };
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
   const box = canvas.getBoundingClientRect();

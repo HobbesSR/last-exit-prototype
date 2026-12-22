@@ -1,3 +1,4 @@
+import { bindTooltips } from '../interface/tooltip.js';
 import { NOTICES_URL, bindNotices } from '../interface/notices.js';
 
 export const DEV_NAV_GROUPS = [
@@ -120,4 +121,6 @@ if (typeof document !== 'undefined') {
   renderDevNav();
   // One binding serves every notices link on a dev page, the overview's included.
   bindNotices();
+  bindTooltips();
+  globalThis.lucide?.createIcons();
 }

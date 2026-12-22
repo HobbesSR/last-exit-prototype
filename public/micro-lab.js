@@ -13,7 +13,7 @@ import { briefFromFragment, jsonFromFragment } from '/map/micro/brief-link.ts';
 import { firstDifference } from '/map/micro/difference.ts';
 import { canOccupy } from '/shared/movement.ts';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 import { microMetrics } from '/map/micro/metrics.ts';
 import { createRegionMask, elementShapes, hunterClearance, portalStands, spreadPoints, validatePortalReach } from '/map/micro/sdk.ts';
 import { modalOpen } from '/interface/modal.js';

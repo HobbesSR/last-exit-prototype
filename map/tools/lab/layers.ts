@@ -13,7 +13,7 @@ import { designsNotUsed, drawAllocation, drawDesignGraph, drawOpenings, drawSpan
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RouteMeasure } from "../routes.ts";
 import { openChainEntry } from "./chain-author.ts";
-import { download } from "./download.ts";
+import { download } from "/interface/download.js";
 import { PARTS, PART_FILL } from "./parts.ts";
 import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords, standInShadowAnchors } from "../standins.ts";
 import { isAppearanceName } from "../../../shared/appearance-names.ts";

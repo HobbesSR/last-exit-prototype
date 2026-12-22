@@ -61,6 +61,11 @@ named owner decides. Smaller owners that the parts don't list:
   tool (#1778, [11.1](11.1-world-and-art-direction.md#10-interface-chrome)):
   - `tokens.css` holds the colour, font and radius tokens, derived from 11.1's swatches;
   - `base.css` holds the shared `ui-` components;
+  - `chrome.js` resolves those tokens for canvas drawing;
+  - `download.js` saves URLs, JSON and blobs for every page;
+  - `tooltip.js` binds `data-tip` controls for hover, keyboard focus and touch.
+    The Map Lab canvas supplies the cell text and requests pointer positioning.
+    Lucide supplies button icons for the game and labs (21.1);
   - `notices.js` is the open-source notices modal that every notices link opens;
   - `modal.js` is the one check page shortcuts make before acting, so a modal dialog keeps the keyboard.
 

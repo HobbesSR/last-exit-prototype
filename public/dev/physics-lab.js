@@ -1,3 +1,4 @@
+import { downloadJson } from '/interface/download.js';
 import { chrome } from '/interface/chrome.js';
 import { bodyRelations } from '../../shared/relational-frame.ts';
 import { contentSizes } from '../../shared/simulation/content.ts';
@@ -256,9 +257,7 @@ button('play', () => { if (playing) stop(); else play(); });
 byId('speed').addEventListener('change', () => { if (playing) { stop(); play(); } });
 button('export', () => { byId('recording').value = JSON.stringify(lab.export(), null, 2); status('Pinned configuration, ordered trace, and retained frames exported.'); });
 button('download', () => {
-  const data = JSON.stringify(lab.export(), null, 2), url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-  const link = document.createElement('a'); link.href = url; link.download = `physics-${lab.config.scene}-${lab.config.seed}-${lab.game.tick}.json`;
-  document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadJson(`physics-${lab.config.scene}-${lab.config.seed}-${lab.game.tick}.json`, lab.export(), 2);
 });
 button('import', async () => { stop(); await lab.import(JSON.parse(byId('recording').value)); refresh(); status(`Imported and reran ${lab.trace.length} ticks; retained frames match.`); });
 window.addEventListener('keydown', event => {

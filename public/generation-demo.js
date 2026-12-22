@@ -1,7 +1,7 @@
 import { CHILD_COLOURS, CONTAINER_COLOURS, FEATURES, NAKED_LOOT, OBSTACLE_PART, PART_FILL } from '/map/tools/drawing.ts';
 import { chrome } from '/interface/chrome.js';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
-import { downloadJson } from '/download.js';
+import { downloadJson } from '/interface/download.js';
 import { microMetrics } from '/map/micro/metrics.ts';
 import { outline, transform } from '/shared/shape.ts';
 import { builtMapCollision, builtMapFrame } from '/map/micro/adapter.ts';
