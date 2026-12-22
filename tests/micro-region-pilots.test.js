@@ -36,6 +36,21 @@ test('connective ground keeps routes and only scatters loose common supplies', (
   }
 });
 
+test('a shipyard told to fence strong hints leaves weak ones open and keeps its loads', () => {
+  const input = { ...briefOf('shipyard')('fences', 7, cellsOf(30, 24), [{ id: 'east', axis: 'v', x: 30, y: 4, length: 3 }]),
+    hints: [{ axis: 'h', x: 4, y: 0, length: 20, strength: 'strong' }, { axis: 'h', x: 4, y: 24, length: 20, strength: 'weak' }] };
+  const all = buildRegion(input), strong = buildRegion({ ...input, parameters: { shipyardFences: 'strong' } });
+  const split = result => [true, false].map(fence => result.elements.filter(e => e.label.startsWith('yard-edge-wall') === fence));
+  const top = element => element.y < 12 * input.cellSize;
+  const [fences, loads] = split(all), [kept, sameLoads] = split(strong);
+  assert.ok(loads.length && fences.some(top) && fences.some(e => !top(e)), 'both hints are fenced by default');
+  assert.deepEqual(kept, fences.filter(top));
+  assert.deepEqual(sameLoads, loads);
+  assert.deepEqual(strong.loot, all.loot);
+  checkAccess(strong);
+  assert.throws(() => buildRegion({ ...input, parameters: { shipyardFences: 'weak' } }), /shipyardFences must be strong/);
+});
+
 test('shipyard turns rows into both arms, keeps case access and leaves thin ground clear', () => {
   const yard = briefOf('shipyard');
   const input = yard('elbow', 7, cellsOf(36, 36, (x, y) => y < 15 || x < 15), [
