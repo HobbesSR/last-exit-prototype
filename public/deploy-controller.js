@@ -126,12 +126,12 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
       // Before the start a player is placed wherever there is room and can change in the lobby (#235); a
       // private match already under way admits only the role chosen.
       const places = r.phase === 'lobby' || r.kind === 'matchmade' ? r.open.contestant + r.open.gladiator : r.open[selectedRole];
-      const join = document.createElement('button'); join.type = 'button'; join.className = 'secondary-button'; join.textContent = 'Join';
+      const join = document.createElement('button'); join.type = 'button'; join.className = 'ui-button secondary-button'; join.textContent = 'Join';
       join.disabled = !places; join.ariaLabel = `Join ${label}`; join.onclick = () => deploy(() => connect({ room: r.id, role: selectedRole, ...player() }));
       actions.append(join);
       // An `owner` policy asks that this browser hold the room's owner key.
       if (devPolicy === 'all' || devPolicy === 'owner' && ownsRoom(r.id)) {
-        const dev = document.createElement('button'); dev.type = 'button'; dev.className = 'icon-button'; dev.innerHTML = icon('eye');
+        const dev = document.createElement('button'); dev.type = 'button'; dev.className = 'ui-icon-button icon-button'; dev.innerHTML = icon('eye');
         dev.ariaLabel = `Dev view of ${label}`; dev.dataset.tip = 'Dev view';
         dev.onclick = () => deploy(() => connect({ room: r.id, mode: 'dev' }));
         actions.append(dev);
