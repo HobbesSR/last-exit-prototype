@@ -11,8 +11,7 @@
  * The module is a build output, never committed: each host builds its own (docs/27).
  */
 
-/** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 106;
+import { BOUNDARY } from './core-boundary.generated.ts';
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -23,7 +22,6 @@ declare const WebAssembly: {
 /** The production contract: memory and buffer entry points only, never per-scalar calls (docs/27). */
 export interface CoreExports {
   readonly memory: { readonly buffer: ArrayBuffer };
-  adapter_version(): number;
   /** A buffer of `bytes` in WASM memory for JavaScript to fill, and its release. */
   core_alloc(bytes: number): number;
   core_free(pointer: number, bytes: number): void;
@@ -82,8 +80,8 @@ const EMBEDDED = { core: './core-wasm.generated.ts', room: './room-wasm.generate
 let loaded: { module: keyof typeof EMBEDDED; core: Promise<CoreExports> } | undefined;
 
 function load(module: keyof typeof EMBEDDED): Promise<CoreExports> {
-  loaded ??= { module, core: (import(EMBEDDED[module]) as Promise<{ WASM_BASE64: string }>).then(
-    ({ WASM_BASE64 }) => loadCore(decodeBase64(WASM_BASE64)),
+  loaded ??= { module, core: (import(EMBEDDED[module]) as Promise<{ WASM_BASE64: string; WASM_BOUNDARY: string }>).then(
+    ({ WASM_BASE64, WASM_BOUNDARY }) => { checkBoundary(module, WASM_BOUNDARY); return loadCore(decodeBase64(WASM_BASE64)); },
     error => { throw new Error(`the ${module} module is not built (npm run core:build): ${(error as Error).message}`); }) };
   return loaded.core;
 }
@@ -113,13 +111,17 @@ function decodeBase64(base64: string): Uint8Array {
   return bytes;
 }
 
-/** Instantiates the core and checks its adapter version before anything else is called. */
+/**
+ * Refuses a module built for another boundary than this source has: its layouts, or its exports' names or argument counts,
+ * differ (docs/27.5 stage 7). `tools/build-core.mjs` derives both sides, so nobody raises a version.
+ */
+export function checkBoundary(module: keyof typeof BOUNDARY, built: string): void {
+  if (built !== BOUNDARY[module])
+    throw new Error(`the ${module} module was built for boundary ${built}, and this source has ${BOUNDARY[module]}; rebuild it (npm run core:build)`);
+}
+
+/** Instantiates a module. */
 export async function loadCore(bytes: ArrayBuffer | ArrayBufferView): Promise<CoreExports> {
   const { instance } = await WebAssembly.instantiate(bytes, {});
-  const core = instance.exports as unknown as CoreExports;
-  const version = core.adapter_version();
-  if (version !== CORE_ADAPTER_VERSION)
-    throw new Error(`the core module speaks adapter version ${version}, this loader ${CORE_ADAPTER_VERSION}: rust/core/src/lib.rs's ` +
-      `ADAPTER_VERSION and CORE_ADAPTER_VERSION here disagree, or the module predates a change; rebuild it (npm run core:build)`);
-  return core;
+  return instance.exports as unknown as CoreExports;
 }

@@ -2,13 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { CORE_WASM, LAYOUTS, ROOM_LAYOUTS, ROOM_WASM, WIRE, layoutsOf, roomLayoutsOf, wireOf } from '../tools/build-core.mjs';
+import { BOUNDARY, CORE_WASM, LAYOUTS, ROOM_LAYOUTS, ROOM_WASM, WIRE, boundariesOf, boundarySource, layoutsOf, roomLayoutsOf, wireOf } from '../tools/build-core.mjs';
 import { generateLayouts } from '../tools/generate-layouts.mjs';
 import { WordReader, WordWriter } from '../shared/simulation/words.ts';
 
 test('the committed layouts and wire schema are what the built Rust declares', () => {
   assert.equal(readFileSync(LAYOUTS, 'utf8'), layoutsOf(readFileSync(CORE_WASM)), 'run npm run core:build and commit the result');
   assert.equal(readFileSync(ROOM_LAYOUTS, 'utf8'), roomLayoutsOf(readFileSync(ROOM_WASM)), 'run npm run core:build and commit the result');
+  assert.equal(readFileSync(BOUNDARY, 'utf8'), boundarySource(boundariesOf(readFileSync(CORE_WASM), readFileSync(ROOM_WASM))), 'run npm run core:build and commit the result');
   assert.equal(readFileSync(WIRE, 'utf8'), wireOf(readFileSync(ROOM_WASM)), 'run npm run core:build and commit the result');
 });
 
