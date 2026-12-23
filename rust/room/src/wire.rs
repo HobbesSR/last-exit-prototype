@@ -104,9 +104,15 @@ pub struct Schema {
     /// Each fast list's rounded fields, and the fields left to the reliable stream.
     quanta: BTreeMap<&'static str, Vec<(&'static str, f64)>>,
     slow: Vec<&'static str>,
+    /// Numbers a client must know besides.
+    constants: Vec<(&'static str, u32)>,
 }
 
 impl Schema {
+    pub fn constant(&mut self, name: &'static str, value: u32) {
+        self.constants.push((name, value));
+    }
+
     pub fn message<T: Wire>(&mut self, name: &'static str, id: u32) {
         let Type::Record(record) = T::describe(self) else {
             panic!("message {name} is not a record")
@@ -249,13 +255,18 @@ impl Schema {
             )
         });
         let slow = self.slow.iter().map(|name| format!("\"{name}\""));
+        let constants = self
+            .constants
+            .iter()
+            .map(|(name, value)| format!("\"{name}\":{value}"));
         format!(
-            "{{\"enums\":{{{}}},\"records\":{{{}}},\"messages\":{{{}}},\"quanta\":{{{}}},\"slow\":[{}]}}",
+            "{{\"enums\":{{{}}},\"records\":{{{}}},\"messages\":{{{}}},\"quanta\":{{{}}},\"slow\":[{}],\"constants\":{{{}}}}}",
             join(enums),
             join(records),
             join(messages),
             join(quanta),
-            join(slow)
+            join(slow),
+            join(constants)
         )
     }
 }
@@ -754,7 +765,7 @@ mod tests {
                  \"Whole\":[{tick},{{\"name\":\"items\",\"type\":{{\"layer\":\"Entry\"}}}},\
                  {{\"name\":\"entries\",\"type\":{{\"list\":\"Entry\"}}}},{{\"name\":\"revision\",\"type\":\"uint\"}}]}},\
                  \"messages\":{{\"fast\":{{\"id\":2,\"record\":\"FastWhole\"}}}},\
-                 \"quanta\":{{\"entries\":{{\"maxX\":0.25}}}},\"slow\":[\"items\"]}}"
+                 \"quanta\":{{\"entries\":{{\"maxX\":0.25}}}},\"slow\":[\"items\"],\"constants\":{{}}}}"
             )
         );
     }

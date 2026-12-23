@@ -3,7 +3,9 @@ use std::collections::BTreeMap;
 
 use super::state::{ActorId, BodyId, ContainerId, GateId, ItemId, Kit, Point, StationId, Tick};
 
-const REPEAT_TICKS: Tick = 10;
+/// How long a tick with no new input repeats the last one's movement and aim before the player is taken to be idle. A single
+/// late packet is far more common than a player letting go of every key. The client's prediction does the same.
+pub const REPEAT_TICKS: Tick = 10;
 
 #[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 #[layout(ids = "TargetId", value = "id")]

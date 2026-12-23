@@ -85,7 +85,7 @@ use std::slice;
 /// 103: the setup tuning and item catalogue are laid out by their Rust declarations (`layout.rs`, #1493).
 /// 104: so is every other value the match exchanges, and an inbound row follows its word count (#1493).
 /// 105: what a viewer may receive no longer crosses, since the room crate asks the core for it (#1493).
-pub const ADAPTER_VERSION: u32 = 105;
+pub const ADAPTER_VERSION: u32 = 106;
 
 /// Exported to JavaScript as `adapter_version`.
 #[unsafe(no_mangle)]

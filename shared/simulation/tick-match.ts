@@ -547,20 +547,12 @@ export class TickMatch {
     this.#write(w => { for (const row of rows) w.framed(() => putInbound(w, row)); });
     core.match_submit(game, tick, rows.length);
     const flags = core.match_submit_flags(game) >>> 0;
-    const queued = Array.from(new Uint8Array(core.memory.buffer, flags, rows.length), flag => flag === 1);
-    const accepted = rows.filter((_, i) => queued[i]);
-    if (accepted.length) for (const take of this.#submitted) take(tick, accepted);
-    return queued;
+    return Array.from(new Uint8Array(core.memory.buffer, flags, rows.length), flag => flag === 1);
   }
   readonly #followers: ((completed: CompletedTick, effects: readonly Effect[]) => void)[] = [];
-  readonly #submitted: ((tick: Tick, rows: readonly Inbound[]) => void)[] = [];
-  /**
-   * Hand every completed tick and what it presents to `take` as the step decodes it, before the step returns, and, given `submitted`, the rows
-   * the match queued for a tick as they are submitted (the frames, `room-match.ts`).
-   */
-  follow(take: (completed: CompletedTick, effects: readonly Effect[]) => void, submitted?: (tick: Tick, rows: readonly Inbound[]) => void): void {
+  /** Hand every completed tick and what it presents to `take` as the step decodes it, before the step returns (the frames, `room-match.ts`). */
+  follow(take: (completed: CompletedTick, effects: readonly Effect[]) => void): void {
     this.#followers.push(take);
-    if (submitted) this.#submitted.push(submitted);
   }
   /** Step one tick, or null once the match is over. */
   step(): CompletedTick | null {

@@ -10,7 +10,7 @@ import { verifyBotCommands } from '../server/replay-verify.js';
 import { packRuntimeMap } from '../server/map-pack.js';
 import { createFileReplayStore } from '../server/replay-store.js';
 import { SCHEMA, recordingFit } from '../shared/recording.ts';
-import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 import { portalGraphOf } from '../shared/navigation/portal-graph.ts';
 import { readArchive } from './helpers/recordings.js';

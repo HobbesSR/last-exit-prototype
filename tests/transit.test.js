@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, setInput, snapshot, step } from '../shared/simulation.ts';
 import { contentById, contentReach } from '../shared/simulation/content.ts';
-import { queueInput, consumeInput } from '../shared/simulation/input.ts';
+import { sanitizeInput } from '../shared/client-input.ts';
 import { transitOptions } from '../shared/simulation/transit.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
@@ -72,14 +72,9 @@ test('with a travel time the gladiator is out of the world until it lands, and t
   } finally { disposePhysics(s); }
 });
 
-test('the transit input is bounded, sent once, and never repeated by a starved queue', () => {
-  const p = { id: 'g0', input: {}, lastSeq: -1 };
-  assert.equal(queueInput(p, { seq: 1, transit: 'st3' }, 0).transit, 'st3');
-  assert.equal('transit' in queueInput(p, { seq: 2, transit: 'x'.repeat(65) }, 0), false);
-  assert.equal('transit' in queueInput(p, { seq: 3, transit: 7 }, 0), false);
-  assert.equal('transit' in queueInput(p, { seq: 4 }, 0), false, 'absent unless sent');
-  for (let i = 0; i < 4; i++) consumeInput(p, 0);
-  assert.equal(consumeInput(p, 1).transit, undefined);
+test('the transit input is bounded, and absent unless sent', () => {
+  assert.equal(sanitizeInput({ transit: 'st3' }, 1).transit, 'st3');
+  for (const input of [{ transit: 'x'.repeat(65) }, { transit: 7 }, {}]) assert.equal('transit' in sanitizeInput(input, 1), false);
 });
 
 test('the body leaves on departure and is placed on landing', async () => {

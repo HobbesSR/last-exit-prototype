@@ -22,24 +22,24 @@ async function hunt(planning, { graph = true } = {}) {
   // A copy of the map carries no portal graph.
   const { s, players: [gladiator] } = await stagePhysics(graph ? map : { ...map }, { content,
     actors: [{ role: 'gladiator', x: 300, y: 480 }, { role: 'contestant', bot: false, x: 2900, y: 288 }] });
-  const { match, boundary } = startGame(s);
+  const { match, room } = startGame(s);
   /** Step until the gladiator has a route that begins east of `x`; its points. */
   const plan = (after = 0) => {
     for (let i = 0; i < 120; i++) { stepGame(s); const route = match.botRoute(gladiator.id); if (route[0]?.x > after) return route; }
     return null;
   };
-  return { s, crossings, exit: map.exit, gladiator, boundary, plan };
+  return { s, crossings, exit: map.exit, gladiator, room, plan };
 }
 const length = route => route.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - route[i].x, p.y - route[i].y), 0);
 
 test('a gladiator plans only as far as the crossing after next, then on to the goal', async t => {
-  const { s, crossings, exit, gladiator, boundary, plan } = await hunt('portals');
+  const { s, crossings, exit, gladiator, room, plan } = await hunt('portals');
   t.after(() => disposePhysics(s));
   const route = plan();
   assert.ok(route?.length, 'it plans');
   assert.deepEqual(route.at(-1), crossings[1], 'the first leg ends at the second crossing');
   // Standing in the third region, the next crossing leads into the goal's region, so the leg is the trip's end.
-  assert.ok(boundary.teleport(gladiator.id, [2 * WIDTH + 200, 480]));
+  assert.ok(room.teleport(gladiator.id, [2 * WIDTH + 200, 480]));
   assert.deepEqual(plan(1700)?.at(-1), exit, 'it plans to the exit');
 });
 

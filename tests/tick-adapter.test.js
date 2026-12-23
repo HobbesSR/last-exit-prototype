@@ -4,13 +4,12 @@ import { EntityId, CarriedId, FactId, factName, kitId, ObservationId, RejectionI
 import { createGame, disposePhysics, playerView } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
-import { inputOf, targetOf } from '../shared/simulation/tick-boundary.ts';
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
-import { sanitizeInput } from '../shared/simulation/input.ts';
+import { sanitizeInput } from '../shared/client-input.ts';
 import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 import { wireIds } from '../shared/simulation/wire-ids.ts';
-import { startGame } from '../shared/simulation/tick.ts';
+import { createTickSession, startGame } from '../shared/simulation/tick.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
 import { createFrameEncoder, createRecordingReader } from '../shared/recording-format.ts';
 import { SCHEMA } from '../shared/recording.ts';
@@ -100,21 +99,21 @@ test('a bot match holds its frames and views\' knowledge equal to the match ever
 });
 
 test('a hook is a flight on the frame, then a tether from caster to target, and the view of its caster says so', async () => {
-  await run((s, { boundary, room }, step) => {
+  await run((s, { room }, step) => {
     const g = s.players.find(p => p.role === 'gladiator'), c = s.players.find(p => p.role === 'contestant'), gi = s.players.indexOf(g);
-    boundary.seat(g.id, 'join');
+    room.seat(g.id, 'join');
     // Beside the contestants, clear of the locked door between them and the gladiators' spawn. A warp keeps the body's ID
     // and renews its generation, so a viewer does not interpolate across it.
     const bodyOfG = () => room.frame().bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === gi);
     const before = bodyOfG();
-    assert.ok(boundary.teleport(g.id, [now(s, c).x, now(s, c).y + 150]));
+    assert.ok(room.teleport(g.id, [now(s, c).x, now(s, c).y + 150]));
     step();
     const after = bodyOfG();
     assert.deepEqual([after.id, after.generation, after.discontinuity], [before.id, before.generation + 1, undefined]);
     let flew = 0, pulled = 0;
     for (let seq = 1; seq <= 60 && !pulled; seq++) {
       const [at, to] = [now(s, g), now(s, c)];
-      boundary.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), skill: seq === 1 });
+      room.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), skill: seq === 1 });
       step();
       const frame = room.frame(), view = playerView(s, g.id);
       const own = frame.bodies.find(b => b.owner.kind === 'actor' && b.owner.playerIdx === gi);
@@ -131,26 +130,24 @@ test('a hook is a flight on the frame, then a tether from caster to target, and 
   }, c => { c.roster.gladiators = [{ name: 'G', kit: 'hook' }]; });
 });
 
-test('player input waits in its buffer under 24, and only the tick about to run is submitted', async () => {
-  await run((s, { match, boundary }, step) => {
-    const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-    const spent = t => t.inbound.filter(r => r.kind === 'command' && r.command.actor === actor).map(r => r.command.seq);
-    boundary.seat(c.id, 'join');
-    c.inputLeadTicks = 3;
+const commandsOf = (match, p, t) => t.inbound.filter(r => r.kind === 'command' && r.command.actor === match.ids.actorOfPlayer.get(p.id)).map(r => r.command);
+
+test('player input waits for its tick under 24, and only the tick about to run is submitted', async () => {
+  await run((s, { match, room }, step) => {
+    const [c] = s.players, spent = t => commandsOf(match, c, t).map(command => command.seq);
+    room.seat(c.id, 'join');
+    room.roundTrip(c.id, 0); // the least lead: four ticks past the next
     // A late stamp and one beyond the lead are refused; so is a sequence at or below the last received.
-    assert.equal(boundary.input(c.id, { seq: 1, tick: 0, x: 1 }), null);
-    assert.equal(boundary.input(c.id, { seq: 2, tick: 5, x: 1 }), null);
-    assert.equal(c.inputMarginNext, -1);
-    assert.ok(boundary.input(c.id, { seq: 3, tick: 2, x: 1 }));
+    assert.equal(room.input(c.id, { seq: 1, tick: 0, x: 1 }), null);
+    assert.equal(room.input(c.id, { seq: 2, tick: 6, x: 1 }), null);
+    assert.ok(room.input(c.id, { seq: 3, tick: 2, x: 1 }));
     // A newer input stamped earlier supersedes what is queued for its tick or later (24), on arrival, so the core never
     // sees seq 3, however the actor's activity turns out.
-    assert.ok(boundary.input(c.id, { seq: 4, tick: 1, x: 1, aim: 0.25 }));
-    assert.deepEqual(c.inputQueue.map(q => q.seq), [4]);
-    assert.equal(boundary.input(c.id, { seq: 4, tick: 3 }), null);
+    assert.ok(room.input(c.id, { seq: 4, tick: 1, x: 1, aim: 0.25 }));
+    assert.equal(room.input(c.id, { seq: 4, tick: 3 }), null);
     const x0 = now(s, c).x;
     assert.deepEqual(spent(step()), [4]);
-    assert.equal(c.lastSeq, 4);
-    assert.equal(c.inputMargin, -1);
+    assert.deepEqual([now(s, c).lastSeq, now(s, c).inputMargin], [4, -1], 'the worst arrival is the margin');
     assert.deepEqual(spent(step()), []);
     // Held movement repeats, so the player keeps moving east.
     const at = now(s, c);
@@ -160,37 +157,33 @@ test('player input waits in its buffer under 24, and only the tick about to run 
 });
 
 test('unstamped input is spent one a tick in arrival order, the oldest dropped on overflow', async () => {
-  await run((s, { match, boundary }, step) => {
-    const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-    boundary.seat(c.id, 'join');
-    for (let seq = 1; seq <= 5; seq++) assert.ok(boundary.input(c.id, { seq, x: 1 }));
+  await run((s, { match, room }, step) => {
+    const [c] = s.players;
+    room.seat(c.id, 'join');
+    for (let seq = 1; seq <= 5; seq++) assert.ok(room.input(c.id, { seq, x: 1 }));
     const seqs = [];
-    for (let i = 0; i < 5; i++) {
-      const t = step();
-      seqs.push(...t.inbound.filter(r => r.kind === 'command' && r.command.actor === actor).map(r => r.command.seq));
-    }
+    for (let i = 0; i < 5; i++) seqs.push(...commandsOf(match, c, step()).map(command => command.seq));
     assert.deepEqual(seqs, [2, 3, 4, 5]);
   });
 });
 
 test('a seat handoff never spends what the previous connection queued', async () => {
-  await run((s, { match, boundary }, step) => {
-    const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-    const commands = t => t.inbound.filter(r => r.kind === 'command' && r.command.actor === actor).map(r => r.command);
-    boundary.seat(c.id, 'join');
+  await run((s, { match, room }, step) => {
+    const [c] = s.players, commands = t => commandsOf(match, c, t);
+    room.seat(c.id, 'join');
     // The first connection queues for the handoff tick and a later one, with high sequences.
-    assert.ok(boundary.input(c.id, { seq: 90, tick: 1, attack: true }));
-    assert.ok(boundary.input(c.id, { seq: 91, tick: 3, interact: true }));
+    assert.ok(room.input(c.id, { seq: 90, tick: 1, attack: true }));
+    assert.ok(room.input(c.id, { seq: 91, tick: 3, interact: true }));
     // A resume before tick 1: the new connection numbers from the start.
-    boundary.seat(c.id, 'join');
-    assert.ok(boundary.input(c.id, { seq: 1, tick: 1, x: 1 }));
+    room.seat(c.id, 'join');
+    assert.ok(room.input(c.id, { seq: 1, tick: 1, x: 1 }));
     assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['player', 1]]);
     for (let i = 0; i < 3; i++) assert.deepEqual(commands(step()), []);
     assert.equal(match.acknowledged(c.id), 1);
-    assert.equal(c.lastSeq, 1);
+    assert.equal(now(s, c).lastSeq, 1);
     // Leaving with input queued: only the bot's command is spent.
-    assert.ok(boundary.input(c.id, { seq: 50, tick: s.tick + 1, attack: true }));
-    boundary.seat(c.id, 'leave');
+    assert.ok(room.input(c.id, { seq: 50, tick: s.tick + 1, attack: true }));
+    room.seat(c.id, 'leave');
     assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['bot', 2]]);
     assert.equal(match.acknowledged(c.id), 2);
     assert.deepEqual(commands(step()).map(x => [x.source, x.seq]), [['bot', 3]]);
@@ -198,35 +191,34 @@ test('a seat handoff never spends what the previous connection queued', async ()
   });
 });
 
-test('the boundary takes acknowledgment, margins and observations from the match', async () => {
-  await run((s, { match, boundary }, step) => {
-    const [c, other] = s.players;
-    const lagOf = rows => rows.find(r => r.observation.kind === ObservationId.viewLag)?.observation.ticks;
+test('a connection\'s acknowledgment, margins and observations come from the match', async () => {
+  await run((s, { match, room }, step) => {
+    const [c, other] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
+    const observed = t => t.inbound.filter(r => r.kind === 'observation').map(r => r.observation);
+    const lags = t => observed(t).filter(o => o.kind === ObservationId.viewLag).map(o => o.ticks);
     // Hand the seat to a connection: the join is an observation, and the core clears the bot flag.
-    assert.deepEqual(boundary.seat(c.id, 'join'), { kind: 'observation', observation: { kind: ObservationId.join, actor: match.ids.actorOfPlayer.get(c.id), kit: null, botLabel: null } });
-    const rows = boundary.roundTrip(c.id, 200), committed = lagOf(rows);
-    assert.deepEqual(rows.map(r => r.observation.kind), [ObservationId.viewLag, ObservationId.inputLead]);
-    assert.ok(boundary.input(c.id, { seq: 0, tick: 1, x: 1 }));
-    step();
-    assert.equal(c.bot, false);
-    assert.equal(c.lastSeq, 0);
-    assert.equal(c.inputMargin, 0);
-    assert.equal(now(s, c).viewLagTicks, committed);
+    assert.ok(room.seat(c.id, 'join'));
+    assert.ok(room.roundTrip(c.id, 200));
+    assert.ok(room.input(c.id, { seq: 0, tick: 1, x: 1 }));
+    const first = step(), [committed] = lags(first);
+    assert.deepEqual(observed(first), [{ kind: ObservationId.join, actor, kit: null, botLabel: null },
+      { kind: ObservationId.viewLag, actor, ticks: 4 }, { kind: ObservationId.inputLead, actor, ticks: 16 }]);
+    const taken = now(s, c);
+    assert.deepEqual([c.bot, taken.lastSeq, taken.inputMargin, taken.viewLagTicks], [false, 0, 0, committed]);
     // An unchanged measurement records nothing. A change and its correction before the next tick are both rows, since
-    // each is compared with the last reported, not the committed, lag.
-    assert.deepEqual(boundary.roundTrip(c.id, 200), []);
-    const raised = lagOf(boundary.roundTrip(c.id, 400));
-    assert.ok(raised > committed);
-    assert.equal(lagOf(boundary.roundTrip(c.id, 200)), committed);
-    step();
+    // each is compared with the last given, not the committed, lag.
+    for (const ms of [200, 400, 200]) room.roundTrip(c.id, ms);
+    assert.deepEqual(lags(step()), [6, committed]);
     assert.equal(now(s, c).viewLagTicks, committed);
     // A dev teleport warps the body before T's solve; one onto another player is refused, as the old dev rule refused it.
-    boundary.teleport(c.id, [250, 500]);
+    assert.equal(room.teleport(c.id, [NaN, 500]), false);
+    assert.ok(room.teleport(c.id, [249.5, 500]));
     let t = step(), at = now(s, c);
+    assert.deepEqual(observed(t).map(o => o.to), [[250, 500]], 'to a whole point');
     assert.ok(t.discontinuities.some(d => d.kind === 'warped' && d.body.kind === EntityId.actor));
     assert.ok(Math.abs(at.x - 250) < 20 && Math.abs(at.y - 500) < 20, `${at.x},${at.y}`);
     const before = [at.x, at.y], onto = now(s, other);
-    boundary.teleport(c.id, [onto.x, onto.y]);
+    room.teleport(c.id, [onto.x, onto.y]);
     t = step();
     at = now(s, c);
     assert.ok(!t.discontinuities.some(d => d.kind === 'warped'));
@@ -246,36 +238,53 @@ test('with discovery off the core keeps no memory to send, as the old game keeps
   }, c => { c.discovery = false; });
 });
 
+/** `fn(send, ids)` where `send(input)` is what the core is given for a client's input. */
+async function sending(fn, { wireKey, selectable = true } = {}) {
+  const s = await game(c => { if (selectable) c.transit = 'selectable'; else delete c.transit; }), session = createTickSession(s, { wireKey });
+  try {
+    const { match, room } = session, [c] = s.players;
+    room.seat(c.id, 'join');
+    let seq = 0;
+    fn(input => {
+      assert.ok(room.input(c.id, { seq: seq++, ...input }));
+      return commandsOf(match, c, stepTick(session))[0].input;
+    }, match.ids);
+  } finally { session.room.dispose(); session.match.dispose(); }
+}
+
 test('a nominated target maps onto the core, through the wire key for an item, and a failed one reaches it unresolved', async () => {
-  await run((s, { match }) => {
-    const ids = match.ids, wire = wireIds([1, 2, 3, 4]), outward = wire.id(7, 'item');
-    const target = t => inputOf(ids, { interact: true, target: t }, wire);
+  const wireKey = [1, 2, 3, 4], unresolved = { kind: TargetId.unresolved };
+  await sending((send, ids) => {
+    const target = t => send({ interact: true, target: t });
     assert.deepEqual(target({ kind: 'extraction' }).target, { kind: TargetId.extraction });
     assert.deepEqual(target({ kind: 'gate', gateIdx: 1 }).target, { kind: TargetId.gate, id: 1 });
     assert.deepEqual(target({ kind: 'station', id: 'c0' }).target, { kind: TargetId.station, id: ids.chargerIndex.get('c0') });
     assert.deepEqual(target({ kind: 'station', id: 's1' }).target, { kind: TargetId.station, id: ids.transitIndex.get('s1') });
-    assert.deepEqual(target({ kind: 'item', id: outward }).target, { kind: TargetId.item, id: 7 });
-    // R8 never falls through to another target: a nomination of nothing reaches the core unresolved, which rejects it.
-    for (const t of [{ kind: 'gate', gateIdx: 9 }, { kind: 'station', id: 'nowhere' }]) {
-      assert.deepEqual([target(t).interact, target(t).target], [true, { kind: TargetId.unresolved }], JSON.stringify(t));
+    assert.deepEqual(target({ kind: 'item', id: wireIds(wireKey).id(7, 'item') }).target, { kind: TargetId.item, id: 7 });
+    // R8 never falls through to another target: a nomination of nothing reaches the core unresolved, which rejects it. No
+    // item has the outward ID 0.
+    for (const t of [{ kind: 'gate', gateIdx: 9 }, { kind: 'gate', gateIdx: 2 ** 40 }, { kind: 'station', id: 'nowhere' }, { kind: 'container', id: 0 }, { kind: 'item', id: 0 }]) {
+      assert.deepEqual([target(t).interact, target(t).target], [true, unresolved], JSON.stringify(t));
     }
-    assert.deepEqual([inputOf(ids, { interact: true }).interact, inputOf(ids, { interact: true }).target], [true, null]);
+    const plain = send({ interact: true });
+    assert.deepEqual([plain.interact, plain.target], [true, null]);
     // A failed nomination allows no other gesture, not even a valid rail destination; movement and combat stand.
-    const failed = inputOf(ids, { x: 1, attack: true, interact: true, transit: 's1', target: { kind: 'station', id: 'nowhere' } }, wire);
-    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, { kind: TargetId.unresolved }, null, [1, 0], true]);
+    const failed = send({ x: 1, attack: true, interact: true, transit: 's1', target: { kind: 'station', id: 'nowhere' } });
+    assert.deepEqual([failed.interact, failed.target, failed.transit, failed.movement, failed.attack], [true, unresolved, null, [1, 0], true]);
     // Unpressed, it still takes the rail away; the core asks nothing and rejects nothing.
-    const quiet = inputOf(ids, { transit: 's1', target: { kind: 'gate', gateIdx: 9 } }, wire);
-    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, { kind: TargetId.unresolved }, null]);
-    assert.equal(inputOf(ids, { interact: true, transit: 's1' }).transit, ids.transitIndex.get('s1'), 'no nomination, so the rail stands');
-    const rail = { interact: true, transit: 'nowhere', x: 1, attack: true };
-    const refused = inputOf(ids, rail);
+    const quiet = send({ transit: 's1', target: { kind: 'gate', gateIdx: 9 } });
+    assert.deepEqual([quiet.interact, quiet.target, quiet.transit], [false, unresolved, null]);
+    assert.equal(send({ interact: true, transit: 's1' }).transit, ids.transitIndex.get('s1'), 'no nomination, so the rail stands');
+    const refused = send({ interact: true, transit: 'nowhere', x: 1, attack: true });
     assert.deepEqual([refused.interact, refused.transit, refused.movement, refused.attack], [false, null, [1, 0], true]);
-    const automatic = inputOf(ids, rail, wire, false);
+    // A drag into the world names the slot it leaves. Alone, a slot is a selection.
+    assert.deepEqual([send({ drop: true, slot: 2 }), send({ drop: true }), send({ slot: 2 })].map(i => [i.drop, i.slot]),
+      [[{ kind: 'slot', slot: 2 }, null], [{ kind: 'selected' }, null], [null, 2]]);
+  }, { wireKey });
+  await sending(send => {
+    const automatic = send({ interact: true, transit: 'nowhere' });
     assert.deepEqual([automatic.interact, automatic.transit], [true, null], 'automatic transit keeps the interact');
-    // An item ID outside the core's range names nothing, keyed or not.
-    assert.equal(targetOf(ids, { kind: 'item', id: 2 ** 32 }, wireIds()), null);
-    assert.equal(targetOf(ids, { kind: 'item', id: 2 ** 20 }, wire), null);
-  });
+  }, { selectable: false });
   // The wire keeps a target's shape and bounds. A malformed one is kept as `unresolved` so the core can
   // refuse the nomination without allowing rail travel.
   assert.deepEqual(sanitizeInput({ target: { kind: 'gate', gateIdx: 2, extra: 1 } }, 1).target, { kind: 'gate', gateIdx: 2 });
@@ -285,10 +294,6 @@ test('a nominated target maps onto the core, through the wire key for an item, a
     // Unpressed, nothing is kept, a wire-sent mark included (review 1055).
     assert.equal(sanitizeInput({ transit: 's1', target: t }, 1).target, undefined, JSON.stringify(t));
   }
-  await run((s, { match }) => {
-    const input = inputOf(match.ids, sanitizeInput({ interact: true, target: { kind: 'door' } }, 1));
-    assert.deepEqual([input.interact, input.target], [true, { kind: TargetId.unresolved }]);
-  });
   assert.equal(sanitizeInput({ interact: true, transit: 's1' }, 1).transit, 's1');
 });
 
@@ -308,13 +313,13 @@ test('a malformed nomination from a client reaches the core through validation a
   // A wire-sent mark is malformed like any other target, so released it records no press (review 1055).
   for (const [interact, target] of [[true, { kind: 'door' }], [true, { kind: 'unresolved' }], [false, { kind: 'door' }], [false, { kind: 'unresolved' }]]) {
     const label = JSON.stringify({ interact, target });
-    await run((s, { match, boundary }, step) => {
+    await run((s, { match, room }, step) => {
       const [c] = s.players, actor = match.ids.actorOfPlayer.get(c.id);
-      c.bot = false;
+      room.seat(c.id, 'join');
       const validated = validateClientMessage({ type: CLIENT_MESSAGE.INPUT, seq: 0, tick: 1, x: 1, interact, transit: 's1', target });
       assert.ok(validated.ok, validated.reason);
       const { type: _type, ...input } = validated.message;
-      assert.ok(boundary.sanitizedInput(c.id, input), 'admitted');
+      assert.ok(room.sanitizedInput(c.id, input), 'admitted');
       const t = step();
       const spent = t.inbound.find(row => row.kind === 'command' && row.command.actor === actor).command.input;
       assert.deepEqual([spent.interact, spent.target, spent.transit, spent.movement], [interact, interact ? { kind: TargetId.unresolved } : null, null, [1, 0]], label);
@@ -403,14 +408,14 @@ test("the core's projection keeps arranged effects aligned and redecides when a 
   try {
     // Two effects a scenario arranged before the start: one beside C0, one beside the far contestant, which outlives it.
     s.effects = [{ id: 900, x: 150, y: 290, kind: 'scan', radius: 30, life: 6 }, { id: 901, x: 2500, y: 290, kind: 'shock', radius: 30, life: 40 }];
-    const session = startGame(s), { boundary, room } = session, step = () => stepTick(session);
+    const session = startGame(s), { room } = session, step = () => stepTick(session);
     const [near, far] = s.players;
     assert.deepEqual(playerView(s, near.id).effects.map(e => e.id), [900], 'the far arranged effect is out of reach');
     // C0 picks up the med kit at its feet: a loot effect is made while both arranged ones are drawn.
-    boundary.seat(near.id, 'join');
+    room.seat(near.id, 'join');
     let effects = [];
     for (let seq = 1; seq <= 20 && !effects.some(e => e.kind === 'loot'); seq++) {
-      boundary.input(near.id, { seq, interact: true });
+      room.input(near.id, { seq, interact: true });
       step();
       ({ effects } = room.frame());
       // Each view's effects are the frame's own, less what is out of reach.
@@ -431,11 +436,11 @@ test("the core's projection keeps arranged effects aligned and redecides when a 
 test('blood a bleed throws lands behind the bleeder, reaches frames, views and recordings, and leaves at its lifetime (#1558)', async () => {
   // Test-local bleed: a long pool draining every other tick, and a short decal lifetime, so drops land and leave quickly.
   const LIFETIME = 6;
-  await run((s, { boundary, room, match }, step) => {
+  await run((s, { room, match }, step) => {
     const g = s.players.find(p => p.role === 'gladiator'), c = s.players.find(p => p.role === 'contestant');
     // Both held still by their seats: the gladiator strikes until the contestant bleeds, then stops.
-    boundary.seat(g.id, 'join'); boundary.seat(c.id, 'join');
-    assert.ok(boundary.teleport(g.id, [now(s, c).x, now(s, c).y + 40]));
+    room.seat(g.id, 'join'); room.seat(c.id, 'join');
+    assert.ok(room.teleport(g.id, [now(s, c).x, now(s, c).y + 40]));
     step();
     const record = recordingRoundTrip(), word = match.ids.actorOfPlayer.get(c.id);
     const bleeding = () => match.snapshot().state.actors.find(e => e.id === word).value.vitals.bleed !== null;
@@ -444,7 +449,7 @@ test('blood a bleed throws lands behind the bleeder, reaches frames, views and r
     for (let seq = 1; seq <= 40; seq++) {
       const [at, to] = [now(s, g), now(s, c)];
       struck ||= bleeding();
-      boundary.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), attack: !struck });
+      room.input(g.id, { seq, aim: Math.atan2(to.y - at.y, to.x - at.x), attack: !struck });
       const t = step();
       if (!t) break;
       const snap = match.snapshot(), frame = room.frame();

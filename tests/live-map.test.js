@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
-import { now } from './helpers/scenario.js';
+import { now, nextSeq } from './helpers/scenario.js';
 import { generatedMap } from './helpers/room-harness.js';
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -23,12 +23,12 @@ test('live sites allow charging, extraction, and safe hunter redeployment', asyn
   identifyItems(game);
   const hunter = game.players.find(player => player.role === 'gladiator');
   hunter.status = 'respawning'; hunter.respawnAt = 1;
-  const { boundary } = startGame(game);
-  const press = (player, input) => { setInput(game, player.id, { seq: player.lastSeq + 1, ...input }); step(game); };
+  const { room } = startGame(game);
+  const press = (player, input) => { setInput(game, player.id, { seq: nextSeq(game, player), ...input }); step(game); };
   press(contestant, { interact: true });
   for (let i = 0; i < game.content.channelTicks; i++) step(game);
   assert.equal(now(game, contestant).inventory[0].charge, 1);
-  assert.ok(boundary.teleport(contestant.id, [map.exit.x, map.exit.y]));
+  assert.ok(room.teleport(contestant.id, [map.exit.x, map.exit.y]));
   step(game);
   press(contestant, { interact: true });
   for (let i = 0; i < game.content.channelTicks; i++) step(game);

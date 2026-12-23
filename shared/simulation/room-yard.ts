@@ -1,7 +1,8 @@
 import { WIRE_VERSION } from '../protocol.ts';
-import { actorShapesOf } from './room-match.ts';
-import { putActorShapes, putWaiting, putYardStart, type Waiting } from './room-layout.generated.ts';
+import { actorShapesOf, clientInputOf } from './room-match.ts';
+import { putActorShapes, putClientInput, putWaiting, putYardStart, type Waiting } from './room-layout.generated.ts';
 import { WordWriter } from './words.ts';
+import type { SanitizedInput } from '../client-input.ts';
 import type { CoreExports } from '../core.ts';
 import type { Game } from '../types.ts';
 import type { TickMatch } from './tick-match.ts';
@@ -15,6 +16,11 @@ interface YardExports {
   yard_open(yard: number): number;
   yard_take(yard: number, game: number): void;
   yard_people(yard: number): number;
+  yard_connect(yard: number, slot: number): void;
+  yard_leave(yard: number, slot: number): void;
+  yard_admit(yard: number, slot: number, tick: number): number;
+  yard_spend(yard: number, game: number): number;
+  yard_facing(yard: number, slot: number): number;
   yard_message(yard: number, game: number, slot: number, revision: number, json: number): number;
   yard_message_bytes(yard: number): number;
 }
@@ -23,7 +29,7 @@ type YardCore = CoreExports & YardExports;
 const decoder = new TextDecoder();
 const live = new FinalizationRegistry<{ core: YardCore; pointer: number }>(({ core, pointer }) => core.yard_free(pointer));
 
-/** What a room's waiting yard is shown as, made by the room crate (`rust/room/src/yard.rs`). */
+/** The connections of a room's waiting yard and what it is shown as, kept by the room crate (`rust/room/src/yard.rs`). */
 export class RoomYard {
   readonly #core: YardCore;
   #pointer: number;
@@ -65,6 +71,21 @@ export class RoomYard {
     this.#write(w => putWaiting(w, waiting));
     if (!this.#core.yard_people(this.#live())) throw new RangeError('room-yard: the room crate refused the people');
   }
+
+  /** The person at `slot` is on a new connection, or has left. */
+  connect(slot: number): void { this.#core.yard_connect(this.#live(), slot); }
+  leave(slot: number): void { this.#core.yard_leave(this.#live(), slot); }
+  /** Queue the input of the person at `slot`, `tick` being the yard's last. False when it is refused. */
+  input(slot: number, input: SanitizedInput, tick: number): boolean {
+    this.#write(w => putClientInput(w, clientInputOf(input)));
+    return !!this.#core.yard_admit(this.#live(), slot, tick);
+  }
+  /** Spend what everyone last told of has queued for the yard's tick: in its match's next tick, or standing still without one. */
+  spend(): void {
+    if (!this.#core.yard_spend(this.#live(), this.#match?.handle.pointer ?? 0)) throw new Error('room-yard: the yard refused a command');
+  }
+  /** Which way the person at `slot` looks while the match has not loaded. */
+  facing(slot: number): number { return this.#core.yard_facing(this.#live(), slot); }
 
   /** What the person at `slot` is sent: the codec's bytes, or JSON text. */
   message(slot: number, revision: number, json: boolean): Uint8Array | string {

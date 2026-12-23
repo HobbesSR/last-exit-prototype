@@ -8,7 +8,6 @@ import { contentById } from '../../shared/simulation/content.ts';
 import { HZ } from '../../shared/simulation/rules.ts';
 import { closedGateShapes, firstContact, staticShapes } from '../../shared/simulation/swept.ts';
 import { RoomMatch } from '../../shared/simulation/room-match.ts';
-import { TickBoundary } from '../../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../../shared/simulation/tick-match.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { SQUISH, squishShell, stepSquish } from './squish-shell.js';
@@ -53,7 +52,7 @@ function startLab(s, props) {
       for (const prop of props.slice(1))
         match.labSpring(core, ids.propNumber.get(prop.id), JELLY.ring, JELLY.stiffness, JELLY.damping, JELLY.maxForce);
     }
-    return { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match, { extraProps: props.map(prop => prop.shape) }) };
+    return { s, match, room: new RoomMatch(s, match, { extraProps: props.map(prop => prop.shape) }) };
   } catch (error) { match.dispose(); throw error; }
 }
 
@@ -205,9 +204,9 @@ export class PhysicsLab {
     const command = { seq: this.game.tick + 1, x: Number(input.x) || 0, y: Number(input.y) || 0,
       aim: Number(input.aim) || 0, skill: !!input.skill, attack: !!input.attack,
       interact: !!input.interact };
-    const { boundary, match } = this.session;
+    const { room, match } = this.session;
     if (this.game.phase !== 'live') throw new Error('the lab match has finished');
-    boundary.input(player.id, command);
+    room.input(player.id, command);
     for (const [id, impulse] of this.impulses) match.labImpulse(id, impulse);
     stepTick(this.session);
     this.impulses.clear();
@@ -222,8 +221,8 @@ export class PhysicsLab {
     if (this.trace.length >= MAX_ACTIONS) throw new RangeError('recording action limit reached');
     if (![value.x, value.y].every(n => Number.isFinite(n) && Math.abs(n) <= 1e9)) throw new RangeError('representable finite impulse required');
     const actorId = this.selected;
-    const player = this.game.players.find(p => p.id === actorId);
-    if (!player || !this.session.boundary.active(player)) throw new RangeError('selected actor is unavailable');
+    const slot = this.game.players.findIndex(p => p.id === actorId);
+    if (this.session.room.summary().statuses[slot] !== 'active') throw new RangeError('selected actor is unavailable');
     const max = this.game.content.actorPhysics.maxImpulse;
     const [x, y] = cappedImpulse(value.x, value.y, max), previous = this.impulses.get(actorId);
     this.impulses.set(actorId, previous ? cappedImpulse(previous[0] + x, previous[1] + y, max) : [x, y]);

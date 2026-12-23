@@ -13,7 +13,7 @@ import { teleport } from '../shared/simulation/dev.ts';
 import { atan2 } from '../shared/math.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
-import { now } from './helpers/scenario.js';
+import { now, nextSeq } from './helpers/scenario.js';
 import { createWaiting, enterWaiting, leaveWaiting, stepWaiting, waitingView } from '../shared/simulation/waiting.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createMatch } from '../server/match.js';
@@ -141,7 +141,7 @@ async function bleedingScene(follow, observe) {
     for (const p of s.players) { p.bot = false; p.input = {}; }
     teleport(s, a.id, 120, 200); teleport(s, g.id, 160, 200);
     startGame(s); follow(s);
-    for (let i = 0; i < 40 && !roomOf(s).frame().blood; i++) { setInput(s, g.id, { seq: g.lastSeq + 1, attack: true, aim: Math.PI }); step(s); }
+    for (let i = 0; i < 40 && !roomOf(s).frame().blood; i++) { setInput(s, g.id, { seq: nextSeq(s, g), attack: true, aim: Math.PI }); step(s); }
     assert.ok(roomOf(s).frame().blood, 'the strike drew blood');
     observe(s);
   } finally { disposePhysics(s); }
@@ -164,9 +164,9 @@ async function stagedScene(follow, observe) {
     b.inventory[0] = pistol(12, 'b-gun');
     identifyItems(s);
     startGame(s); follow(s);
-    setInput(s, a.id, { seq: a.lastSeq + 1, reload: true });
-    setInput(s, b.id, { seq: b.lastSeq + 1, attack: true, aim: 0 });
-    setInput(s, g.id, { seq: g.lastSeq + 1, skill: true, aim: atan2(a.y - g.y, a.x - g.x) });
+    setInput(s, a.id, { seq: nextSeq(s, a), reload: true });
+    setInput(s, b.id, { seq: nextSeq(s, b), attack: true, aim: 0 });
+    setInput(s, g.id, { seq: nextSeq(s, g), skill: true, aim: atan2(a.y - g.y, a.x - g.x) });
     step(s); step(s);
     const frame = roomOf(s).frame();
     assert.ok(now(s, a).reload && frame.projectiles.length && frame.hookFlights?.length, 'the scene stages all three');

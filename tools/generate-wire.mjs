@@ -23,9 +23,11 @@ function source(value) {
   return `{ ${Object.entries(value).map(([key, child]) => `${key}: ${source(child)}`).join(', ')} }`;
 }
 
-export function generateWire({ enums, records, messages, quanta, slow }) {
+export function generateWire({ enums, records, messages, quanta, slow, constants }) {
   const lines = [];
   for (const [name, values] of Object.entries(enums)) lines.push(`export const ${table(name)} = Object.freeze(${source(values)} as const);`);
+  lines.push('', '// What a client and the receive boundary agree on (rust/room/src/receive.rs, and REPEAT_TICKS in rust/core/src/tick/input.rs).');
+  for (const [name, value] of Object.entries(constants)) lines.push(`export const ${name} = ${value};`);
   lines.push('', '/** Every record, by name, as the descriptor codec reads it. */', 'export const WIRE_RECORDS = {');
   for (const [name, fields] of Object.entries(records)) {
     lines.push(`  ${name}: { fields: [`);

@@ -62,7 +62,7 @@ pub use hearing::{Cue, Hearing};
 pub use hook::HookTuning;
 pub use input::{
     AmmoFamily, BotLabel, Carried, Command, CommandSource, DropAmmo, DropSlot, Inbound, Input,
-    Observation, Target,
+    Observation, REPEAT_TICKS, Target,
 };
 pub use interaction::{InteractionClaim, InteractionIntent, InteractionRules};
 pub use inventory::{
@@ -79,7 +79,7 @@ pub use projector::{
     CAPACITY_RATIO as PROJECTOR_CAPACITY_RATIO, Phase as ProjectorPhase, Projector,
 };
 pub use reaches::{Basis, Reach, Reaches, Respawn, reach_limit};
-pub use rewind::{RewindFrame, RewindHistory, Rewound};
+pub use rewind::{MAX_REWIND_TICKS, RewindFrame, RewindHistory, Rewound};
 pub use sizes::{ActorSizes, RoleSizes};
 pub use solve::{
     AfterSolve, BeforeSolve, BodySpec, Contact, ContactKind, Motor, Path, PredictionIsland, Solved,

@@ -6,13 +6,14 @@ use std::rc::Rc;
 
 use last_exit_core::tick::codec::LiveMatch;
 use last_exit_core::tick::{
-    ActorId, ActorKind, BodyId, Discontinuity as Marker, Pose, Presence, Tick,
+    ActorId, ActorKind, BodyId, Command, CommandSource, Discontinuity as Marker, Inbound, Input,
+    Pose, Presence, REPEAT_TICKS, Tick,
 };
 
 use crate::frames::{ActorShapes, Lives};
 use crate::ids::{Counter, WireIds};
 use crate::layout::Layout;
-use crate::records::Margin;
+use crate::receive::{ClientInput, Receiver};
 use crate::schema::{
     Body, BodyKind, Discontinuity, Observed, Own, Owner, PlayerStatus, State, WaitingState,
 };
@@ -28,10 +29,6 @@ pub struct Person {
     pub y: f64,
     pub heading: f64,
     pub hp: f64,
-    /// One past the last input sequence the yard has spent.
-    pub consumed: u32,
-    pub input_stalled: Option<u32>,
-    pub input_margin: Option<Margin>,
 }
 
 /// The yard as Node has it: everyone in arrival order.
@@ -47,6 +44,18 @@ pub struct YardFrames {
     lives: Lives,
     poses: BTreeMap<BodyId, Pose>,
     waiting: Waiting,
+    connections: BTreeMap<u32, Connection>,
+}
+
+/// The input of someone waiting.
+#[derive(Default)]
+struct Connection {
+    receiver: Receiver,
+    /// Taken while their seat was still arriving, so the match could not spend it. It is their command on the first tick their
+    /// body is in, unless a newer one is due then.
+    carried: Option<ClientInput>,
+    /// Which way they last looked before the match had loaded.
+    facing: f64,
 }
 
 /// Everyone's body in slot order, each with its actor's slot.
@@ -60,6 +69,7 @@ impl YardFrames {
             lives: Lives::default(),
             poses: BTreeMap::new(),
             waiting: Waiting::default(),
+            connections: BTreeMap::new(),
         }
     }
 
@@ -69,6 +79,84 @@ impl YardFrames {
 
     pub fn people(&mut self, waiting: Waiting) {
         self.waiting = waiting;
+    }
+
+    pub fn connect(&mut self, slot: u32) {
+        let connection = Connection {
+            receiver: Receiver::fresh(),
+            ..Connection::default()
+        };
+        self.connections.insert(slot, connection);
+    }
+
+    pub fn leave(&mut self, slot: u32) {
+        self.connections.remove(&slot);
+    }
+
+    pub fn admit(&mut self, slot: u32, input: ClientInput, tick: Tick) -> bool {
+        (self.connections.get_mut(&slot))
+            .is_some_and(|connection| connection.receiver.admit(input, tick))
+    }
+
+    pub fn facing(&self, slot: u32) -> f64 {
+        self.connections.get(&slot).map_or(0.0, |c| c.facing)
+    }
+
+    /// Takes everyone's input for the yard's tick. False when the match refuses a command.
+    ///
+    /// Someone whose seat is still freeing, or whose body is still arriving, cannot spend it yet, so it is carried. Without a
+    /// match there is nothing to move, and they only turn.
+    pub fn spend(&mut self, game: Option<&mut LiveMatch>) -> bool {
+        let tick = self.waiting.tick;
+        let Some(game) = game else {
+            for person in &self.waiting.people {
+                let Some(connection) = self.connections.get_mut(&person.slot) else {
+                    continue;
+                };
+                let receiver = &mut connection.receiver;
+                let input = receiver.take(tick);
+                let consumed = (input.as_ref()).map_or(receiver.consumed, |i| i.seq as u32 + 1);
+                receiver.acknowledge(consumed, true);
+                match input {
+                    Some(input) => connection.facing = input.aim,
+                    None if receiver.stalled > Some(REPEAT_TICKS) => connection.facing = 0.0,
+                    None => {}
+                }
+            }
+            return true;
+        };
+        let at = game.tick() + 1;
+        let mut queued = true;
+        for person in &self.waiting.people {
+            let Some(connection) = self.connections.get_mut(&person.slot) else {
+                continue;
+            };
+            // Taken whether or not it can be spent.
+            let due = connection.receiver.take(tick);
+            let input = due.or(connection.carried.take());
+            let Some(actor) = seated(game, person) else {
+                connection.carried = input;
+                continue;
+            };
+            let Some(input) = input else { continue };
+            queued &= game.queue(
+                at,
+                Inbound::Command(Command {
+                    actor,
+                    source: CommandSource::Player,
+                    tick: at,
+                    seq: input.seq,
+                    // Nobody can be harmed in the yard, so nothing else reaches the match.
+                    input: Input {
+                        movement: [input.x, input.y],
+                        aim: Some(input.aim),
+                        sneak: input.sneak,
+                        ..Input::default()
+                    },
+                }),
+            );
+        }
+        queued
     }
 
     /// The yard's last completed tick, which follows the one taken before.
@@ -84,6 +172,17 @@ impl YardFrames {
         }
         self.lives.take(&done.discontinuities);
         self.poses.extend(&done.changes.poses);
+        for person in &self.waiting.people {
+            let Some(connection) = self.connections.get_mut(&person.slot) else {
+                continue;
+            };
+            // A seat the match has spent nothing for yet (a new one, or one a new connection took over) keeps what this
+            // connection last had acknowledged.
+            let spent = person.actor.and_then(|a| game.game().acknowledged(a));
+            let receiver = &mut connection.receiver;
+            let consumed = spent.map_or(receiver.consumed, |seq| seq as u32 + 1);
+            receiver.acknowledge(consumed, seated(game, person).is_some());
+        }
     }
 
     fn bodies(&self, game: Option<&LiveMatch>) -> Bodies {
@@ -137,7 +236,10 @@ impl YardFrames {
         };
         let (own, others): (Vec<_>, Vec<_>) =
             (self.waiting.people.iter()).partition(|p| p.slot == slot);
-        let own = own.first().map(|p| own_record(p, at(p)));
+        let own = own.first().map(|p| {
+            let connection = self.connections.get(&slot);
+            own_record(p, connection.map(|c| &c.receiver), at(p))
+        });
         let players = others.iter().map(|p| observed(p, at(p))).collect();
         let observed_body = |(owner, mut body): (u32, Body)| {
             if owner != slot {
@@ -167,6 +269,12 @@ impl YardFrames {
 
 type Place = (Option<f64>, Option<f64>);
 
+/// The person's actor, once its body is in.
+fn seated(game: &LiveMatch, person: &Person) -> Option<ActorId> {
+    let actors = &game.game().state().actors;
+    (person.actor).filter(|actor| actors[actor].presence == Presence::Active)
+}
+
 /// Nothing in the yard changes what a person starts with, so most of a record is what everyone has.
 fn observed(p: &Person, (x, y): Place) -> Observed {
     Observed {
@@ -184,7 +292,7 @@ fn observed(p: &Person, (x, y): Place) -> Observed {
     }
 }
 
-fn own_record(p: &Person, (x, y): Place) -> Own {
+fn own_record(p: &Person, receiver: Option<&Receiver>, (x, y): Place) -> Own {
     Own {
         x,
         y,
@@ -203,9 +311,9 @@ fn own_record(p: &Person, (x, y): Place) -> Own {
         boost: Some(0),
         stun: Some(0),
         heading: Some(p.heading),
-        last_seq: Some(p.consumed as i32 - 1),
-        input_stalled: p.input_stalled,
-        input_margin: p.input_margin.map(Margin::signed),
+        last_seq: Some(receiver.map_or(-1, |r| r.consumed as i32 - 1)),
+        input_stalled: receiver.and_then(|r| r.stalled),
+        input_margin: receiver.and_then(|r| r.margin),
         player_idx: Some(p.slot),
         ..Own::default()
     }

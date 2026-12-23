@@ -90,12 +90,12 @@ test('the core bot planner drives an actual contestant around a crate toward a c
 });
 
 test('a narrow corridor queues a bot behind an actor without tunneling, then it resumes when clear', async t => {
-  const { s, players: [p, blocker], boundary } = await play(t, field({ obstacles: CORRIDOR, items: [cell(500)] }), [bot(200), standing('contestant', 300)]);
+  const { s, players: [p, blocker], room } = await play(t, field({ obstacles: CORRIDOR, items: [cell(500)] }), [bot(200), standing('contestant', 300)]);
   run(s, 40);
   assert.ok(now(s, p).x < now(s, blocker).x - 20, `the bot waited outside the blocker: ${now(s, p).x}`);
   assert.ok(now(s, blocker).x - now(s, p).x < 30, 'it came to the queue instead of stopping at observation range');
   assert.ok(now(s, p).y > 390 && now(s, p).y < 410, `it stayed inside the corridor: ${now(s, p).y}`);
-  assert.ok(boundary.teleport(blocker.id, [650, 500]));
+  assert.ok(room.teleport(blocker.id, [650, 500]));
   run(s, 60);
   assert.ok(now(s, p).x > 390, `it resumed once the corridor cleared: ${now(s, p).x}`);
 });
@@ -123,11 +123,11 @@ test('a game is refused without dynamic navigation', async () => {
 });
 
 test('a teleport discards a stale detour and the bot plans toward its goal from the new spot', async t => {
-  const { s, players: [p], match, boundary } = await play(t, field({ props: [{ id: 'crate', profile: 'crate', x: 300, y: 400 }], items: [cell(480)] }), [bot(150)]);
+  const { s, players: [p], match, room } = await play(t, field({ props: [{ id: 'crate', profile: 'crate', x: 300, y: 400 }], items: [cell(480)] }), [bot(150)]);
   let detoured = false;
   run(s, 14, () => { detoured ||= Math.abs(now(s, p).y - 400) > 5; });
   assert.ok(detoured, 'the bot is mid-detour');
-  assert.ok(boundary.teleport(p.id, [150, 650]));
+  assert.ok(room.teleport(p.id, [150, 650]));
   // The warp lands in its tick and the core clears the route there, so the bot plans afresh from the next.
   run(s, 3);
   const [dx, dy] = movement(stepGame(s), match, p);

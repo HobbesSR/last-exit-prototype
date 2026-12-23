@@ -12,7 +12,7 @@ import { carriedCell } from '../shared/equipment.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { arena, openField } from './helpers/arena.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { now, stagePhysics } from './helpers/scenario.js';
+import { nextSeq, now, stagePhysics } from './helpers/scenario.js';
 
 // The core rules on the shipped content and its engine (#920). Scenes stand on open ground, people rather than
 // bots unless a case says otherwise; cases that need a whole match play the room arena, and cases that never
@@ -29,7 +29,7 @@ async function scene(actors, map = openField(2400).map, content = defaultContent
 }
 const contestant = (x, y = Y, extra) => ({ role: 'contestant', x, y, ...extra });
 const gladiator = (x, y = Y, extra) => ({ role: 'gladiator', x, y, ...extra });
-function input(s, p, values) { assert.ok(setInput(s, p.id, { seq: p.lastSeq + 1, ...values })); step(s); }
+function input(s, p, values) { assert.ok(setInput(s, p.id, { seq: nextSeq(s, p), ...values })); step(s); }
 /** The shipped content on the room arena, without its world: for cases that never step. */
 const still = () => createGameRecord(4217, generatedMap(), defaultContent());
 
@@ -63,7 +63,7 @@ test('clients cannot send positions or amplify movement and stale inputs are rej
     assert.ok(now(s, p).x > x, 'it moves');
     assert.equal(now(s, p).x, now(plain.s, plain.players[0]).x, 'exactly as far as a unit input');
     assert.equal(now(s, p).hp, now(plain.s, plain.players[0]).hp); assert.equal(now(s, p).keys, 0);
-    assert.equal(setInput(s, p.id, { seq: p.lastSeq, x: 1 }), false);
+    assert.equal(setInput(s, p.id, { seq: now(s, p).lastSeq, x: 1 }), false);
     // A starved queue repeats the movement for a while, then the body comes to rest.
     for (let i = 0; i < 60; i++) step(s);
     const stopped = now(s, p).x; step(s); assert.equal(now(s, p).x, stopped);
@@ -87,19 +87,20 @@ test('snapshots are independent copies including bot routes and input acknowledg
   const expectedRoute = structuredClone(route);
   route[0].x += 99; route.push({ ...route[0] });
   assert.deepEqual(match.botRoute(bot.id), expectedRoute);
-  assert.ok(setInput(s, human.id, { seq: human.lastSeq + 1, x: 1, y: 0 }));
+  const seq = now(s, human).lastSeq + 1;
+  assert.ok(setInput(s, human.id, { seq, x: 1, y: 0 }));
   step(s);
   const frame = snapshot(s), mine = frame.players.find(p => p.id === human.id), theirs = frame.players.find(p => p.id === bot.id);
   const frameRoute = structuredClone(theirs.route);
   assert.ok(frameRoute?.length > 0, 'the snapshot carries the bot route');
   assert.deepEqual(frameRoute, match.botRoute(bot.id));
-  assert.equal(mine.lastSeq, human.lastSeq);
+  assert.equal(mine.lastSeq, seq);
   assert.ok(mine.lastSeq >= 0);
   const accepted = structuredClone(mine.input), before = JSON.stringify(frame);
   const otherRoute = snapshot(s).players.find(p => p.id === bot.id).route;
   otherRoute[0].x += 99; otherRoute.push({ ...otherRoute[0] });
   assert.deepEqual(match.botRoute(bot.id), frameRoute, 'mutating a private snapshot leaves the core route intact');
-  assert.ok(setInput(s, human.id, { seq: human.lastSeq + 1, x: -1, y: 0 }));
+  assert.ok(setInput(s, human.id, { seq: now(s, human).lastSeq + 1, x: -1, y: 0 }));
   for (let i = 0; i < 20; i++) step(s);
   assert.deepEqual(theirs.route, frameRoute);
   assert.deepEqual(mine.input, accepted);
@@ -169,10 +170,10 @@ test('each input is spent by exactly one tick, so a press is neither merged away
     assert.ok(setInput(s, p.id, { seq: 2, x: 1 }));
     step(s);
     assert.ok(now(s, p).cooldown > 0, 'the first tick spent the press');
-    assert.equal(p.lastSeq, 1, 'and acknowledged only the input it actually spent');
+    assert.equal(now(s, p).lastSeq, 1, 'and acknowledged only the input it actually spent');
     const cooldown = now(s, p).cooldown, x = now(s, p).x;
     step(s);
-    assert.equal(p.lastSeq, 2, 'the next tick spends the next input');
+    assert.equal(now(s, p).lastSeq, 2, 'the next tick spends the next input');
     assert.ok(now(s, p).x > x, 'which carried the movement that would have been merged away');
     assert.ok(now(s, p).cooldown < cooldown, 'and the press did not fire a second time');
     // A starved queue repeats movement so a single late packet does not stop the player dead, but it

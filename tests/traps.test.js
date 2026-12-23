@@ -79,11 +79,11 @@ test('spiders grapple either role, release targets beyond the leash, and keep ta
   try {
     step(s); assert.ok(now(s, p).stun > 0, 'grappled'); assert.ok(now(s, p).hp < 100);
     const view = playerView(s, p.id); assert.equal(Object.hasOwn(view.traps[0], 'targetId'), false);
-    assert.ok(startGame(s).boundary.teleport(p.id, [trap.homeX - 500, now(s, p).y]));
+    assert.ok(startGame(s).room.teleport(p.id, [trap.homeX - 500, now(s, p).y]));
     step(s); assert.equal(stateOf(s).traps[0].targetId, null);
     const crawled = stateOf(s).traps[0];
     assert.ok(Math.hypot(crawled.x - trap.homeX, crawled.y - trap.homeY) <= 360);
-    assert.ok(startGame(s).boundary.teleport(g.id, [trap.homeX + 50, trap.homeY]));
+    assert.ok(startGame(s).room.teleport(g.id, [trap.homeX + 50, trap.homeY]));
     const before = now(s, g).hp;
     for (let i = 0; i <= s.content.traps.spider.cooldown; i++) step(s);
     assert.ok(now(s, g).stun > 0); assert.ok(now(s, g).hp < before);

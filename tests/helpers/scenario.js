@@ -32,6 +32,8 @@ function settle(s, actors, players) {
  * arrangement, not the match: read what the match did here, by roster place, and arrange mid-match through commands.
  */
 export const now = (s, p) => stateOf(s).players[s.players.indexOf(p)];
+/** The sequence number after the last one a tick spent for `p`. */
+export const nextSeq = (s, p) => matchOf(s) ? now(s, p).lastSeq + 1 : 0;
 /** The discovery cells `p` has discovered: the core's once started (27.2 "Projection and knowledge"), else as arranged. */
 export const discoveredBy = (s, p) => new Set((matchOf(s) ? matchOf(s).memory(p.id) : p.discovery)?.discovered ?? []);
 /** The cues `p` hears that last past the game's tick. */

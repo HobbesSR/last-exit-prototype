@@ -75,7 +75,7 @@ test('a partial pickup changes only its own record, in its place', async () => {
   try {
     step(s);
     const [near, far] = snapshot(s).items;
-    assert.ok(startGame(s).boundary.teleport(p.id, [120, 300]));
+    assert.ok(startGame(s).room.teleport(p.id, [120, 300]));
     step(s);
     assert.deepEqual(snapshot(s).items, [{ ...near, count: 8 }, far]);
   } finally { disposePhysics(s); }

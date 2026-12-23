@@ -420,6 +420,16 @@ impl LiveMatch {
         flags.iter().map(|&queued| u32::from(queued)).sum()
     }
 
+    /// Queues one inbound row for `tick`. False when the match refuses it.
+    pub fn queue(&mut self, tick: Tick, row: Inbound) -> bool {
+        self.game.submit(tick, row)
+    }
+
+    /// The last completed tick, or zero.
+    pub fn tick(&self) -> Tick {
+        self.game.tick
+    }
+
     pub fn flags(&self) -> &[u8] {
         &self.flags
     }

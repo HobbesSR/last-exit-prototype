@@ -34,12 +34,12 @@ export function checkFrame(frame, snap, tick, words) {
 /**
  * Hold a started game's frame, kept from tick to tick by what each tick changed, to one made at once from the core's state:
  * a change the store missed stays missing, so one check at the end of a run finds it. What only a match's history holds (the
- * IDs bodies were given, where an item came from, the events and effects) is left out. The game cannot step after this.
+ * IDs bodies were given, where an item came from, the events and effects, what each connection sent) is left out. The game cannot step after this.
  */
 export function checkKept(s) {
   const { match, room } = startGame(s), fresh = new RoomMatch(s, match);
   const comparable = ({ players, items, gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, blood, bodies }) => ({
-    players, gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, blood,
+    players: players.map(({ lastSeq, inputStalled, inputMargin, inputLeadTicks, ...player }) => player), gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, blood,
     items: items.map(({ nodeId, tier, ...item }) => item).sort((a, b) => a.id - b.id),
     bodies: bodies.map(({ id, generation, discontinuity, ...body }) => body) });
   assert.deepEqual(comparable(room.frame()), comparable(fresh.frame()), `tick ${s.tick}: the kept frame`);

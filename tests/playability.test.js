@@ -14,7 +14,7 @@ import { lineClear, reachClear } from '../shared/sight.ts';
 import { buildingAt } from '../shared/view.ts';
 import { carriedCell } from '../shared/equipment.ts';
 import { openField } from './helpers/arena.js';
-import { everywhere, now, stagePhysics } from './helpers/scenario.js';
+import { everywhere, now, stagePhysics, nextSeq } from './helpers/scenario.js';
 
 // On the shipped content and its engine (#920 stage 2b). The streets generator's own property (connected, loopy
 // street mazes with separated spawns) went with the legacy generator; the engine pins a map's obstacles and gates at
@@ -25,7 +25,7 @@ const Y = 576, LENGTH = 3600;
 const PARK = [{ role: 'contestant', bot: false, x: 200, y: 150 }, { role: 'gladiator', bot: false, x: 200, y: 1000 }];
 const stage = (map, actors) => stagePhysics(map, { content, actors: [...actors, ...PARK] });
 const dispose = async (made, body) => { try { await body(made); } finally { disposePhysics(made.s); } };
-const press = (s, p, values) => { setInput(s, p.id, { seq: p.lastSeq + 1, ...values }); step(s); };
+const press = (s, p, values) => { setInput(s, p.id, { seq: nextSeq(s, p), ...values }); step(s); };
 const hold = (s, p, values, ticks) => { for (let i = 0; i < ticks; i++) press(s, p, values); };
 
 // A hall of four 18-unit walls at HALL, 250 square. Its north wall has a 50-wide window; its south wall is solid, or
@@ -122,7 +122,7 @@ test('dropping a selected charged cell frees a slot, preserves charge, and does 
     assert.equal(cell.pickupAfter, free, 'the record carries the one-second delay');
     assert.ok(canOccupy(s.map, cell.x, cell.y, actorRadius(s, p)));
     // Standing on it, the dropper is refused until the delay has passed; then it is theirs again, charge intact.
-    assert.ok(startGame(s).boundary.teleport(p.id, [cell.x, cell.y]));
+    assert.ok(startGame(s).room.teleport(p.id, [cell.x, cell.y]));
     let collected = null;
     for (let i = 0; i < 3 * HZ && !collected; i++) {
       step(s);
@@ -140,10 +140,10 @@ test('gladiators killed by contestants respawn after twenty seconds with upgrade
   await dispose(await stage(map, [{ role: 'contestant', bot: false, x: 1500, y: Y }, { role: 'gladiator', bot: false, x: 1532, y: Y }]), ({ s, players: [p, g] }) => {
     Object.assign(g, { hp: 1, maxHp: 400, level: 3, kills: 2 });
     p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', instanceId: itemId(s, 'pistol-1'), lineageId: itemId(s, 'pistol-1') };
-    setInput(s, p.id, { seq: p.lastSeq + 1, attack: true, aim: 0 });
+    setInput(s, p.id, { seq: nextSeq(s, p), attack: true, aim: 0 });
     for (let i = 0; i < 10; i++) { step(s); if (now(s, g).status === 'respawning') break; }
     assert.equal(now(s, g).status, 'respawning'); assert.equal(now(s, p).kills, 1);
-    assert.ok(setInput(s, p.id, { seq: p.lastSeq + 1, attack: false }));
+    assert.ok(setInput(s, p.id, { seq: nextSeq(s, p), attack: false }));
     assert.equal(now(s, g).respawnAt - s.tick, s.content.gladiatorRespawnTicks); assert.equal(s.content.gladiatorRespawnTicks, 20 * 20, 'twenty seconds');
     const killed = s.tick;
     while (s.tick < killed + s.content.gladiatorRespawnTicks - 1) step(s);
@@ -188,7 +188,7 @@ test('contestant bots initiate close-range fights after opening grace without be
     assert.equal(now(s, target).hp, 100, 'opening grace avoids an immediate spawn fight');
     while (s.tick < 30 * HZ) step(s);
     const nearX = now(s, p).x + (now(s, p).x < s.map.width - 150 ? 85 : -85);
-    assert.ok(startGame(s).boundary.teleport(target.id, [nearX, now(s, p).y]));
+    assert.ok(startGame(s).room.teleport(target.id, [nearX, now(s, p).y]));
     step(s);
     for (let i = 0; i < 20; i++) step(s);
     assert.ok(now(s, target).hp < 100, 'nearby contestant is challenged without retaliation trigger');

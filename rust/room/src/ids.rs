@@ -46,6 +46,14 @@ fn permute(value: u32, key: &Key) -> u32 {
     (l << HALF) | r
 }
 
+fn unpermute(value: u32, key: &Key) -> u32 {
+    let (mut l, mut r) = (value >> HALF, value & MASK);
+    for &k in key.iter().rev() {
+        (l, r) = (r ^ round(l, k), l);
+    }
+    (l << HALF) | r
+}
+
 /// One counter's key: each word of the match's mixed with the counter's number.
 fn of_counter(key: &Key, counter: u32) -> Key {
     let mut index = 0;
@@ -81,6 +89,20 @@ impl WireIds {
             out = permute(out, key);
         }
         out
+    }
+
+    /// The counter's ID that `id` stands for, or none for one no counter gives: what a client names comes back through here.
+    pub fn inward(&self, id: u32, counter: Counter) -> Option<u32> {
+        let Some(keys) = &self.0 else { return Some(id) };
+        if !(1..=LIMIT).contains(&id) {
+            return None;
+        }
+        let key = &keys[counter as usize];
+        let mut inner = unpermute(id, key);
+        while inner == 0 {
+            inner = unpermute(inner, key);
+        }
+        Some(inner - 1)
     }
 }
 
@@ -118,6 +140,14 @@ mod tests {
         assert!(!seen.contains(&0));
         assert_ne!(ids.outward(7, Counter::Item), ids.outward(7, Counter::Body));
         assert_eq!(WireIds::default().outward(0, Counter::Item), 0);
+        assert!(
+            (0..LIMIT).all(|id| {
+                ids.inward(ids.outward(id, Counter::Item), Counter::Item) == Some(id)
+            })
+        );
+        for foreign in [0, LIMIT + 1, u32::MAX] {
+            assert_eq!(ids.inward(foreign, Counter::Item), None);
+        }
     }
 
     #[test]

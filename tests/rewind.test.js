@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { createGame, disposePhysics, setInput, step, snapshot } from '../shared/simulation.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { viewLagFrom, MAX_REWIND_TICKS } from '../shared/simulation/rewind.ts';
-import { HZ, INTERPOLATION_DELAY_TICKS } from '../shared/simulation/rules.ts';
+import { MAX_VIEW_LAG_TICKS } from '../shared/wire-schema.generated.ts';
+import { HZ } from '../shared/simulation/rules.ts';
 import { createMatch } from '../server/match.js';
 import { openField } from './helpers/arena.js';
 import { roomHarness } from './helpers/room-harness.js';
@@ -32,23 +32,15 @@ const duel = (body, obstacles) => async () => {
   try { await body(seat(s)); } finally { disposePhysics(s); }
 };
 /** Build `ticks` of history with the target where it currently stands. */
-const settle = (s, ticks = MAX_REWIND_TICKS) => { for (let i = 0; i < ticks; i++) step(s); };
-
-test('view lag is the half trip plus the delay the receive buffer holds a frame', () => {
-  assert.equal(viewLagFrom(0), 0, 'no measurement, no compensation');
-  assert.equal(viewLagFrom(null), 0);
-  // 100 ms round trip is 50 ms one way, one tick at 20 Hz, plus the buffer's own two.
-  assert.equal(viewLagFrom(1000 / HZ * 2), 1 + INTERPOLATION_DELAY_TICKS);
-  assert.equal(viewLagFrom(10000), MAX_REWIND_TICKS, 'a hopeless connection is bounded, not believed');
-});
+const settle = (s, ticks = MAX_VIEW_LAG_TICKS) => { for (let i = 0; i < ticks; i++) step(s); };
 
 async function swingAtPastPosition({ measured = false, obstacles = [] } = {}) {
   let hp;
   await duel(({ s, attacker, target }) => {
-    const { boundary } = startGame(s);
-    if (measured) assert.ok(boundary.roundTrip(attacker.id, 1000 / HZ * 2));
+    const { room } = startGame(s);
+    if (measured) assert.ok(room.roundTrip(attacker.id, 1000 / HZ * 2));
     settle(s);
-    assert.ok(boundary.teleport(target.id, [away, y]));
+    assert.ok(room.teleport(target.id, [away, y]));
     step(s);
     assert.ok(setInput(s, attacker.id, { seq: 1, attack: true, aim: 0 }));
     step(s);

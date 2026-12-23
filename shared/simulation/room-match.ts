@@ -1,21 +1,26 @@
 import { CONTAINER_BODIES } from './containers.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
-import { effectId, ObservationId } from '../enum-tables.ts';
+import { effectId, kitId } from '../enum-tables.ts';
+import { safeInteger } from '../numbers.ts';
+import { sanitizeInput, type SanitizedInput } from '../client-input.ts';
+import { playerSlot } from './relations.ts';
+import { botLabel } from './tick-match.ts';
 import { WordWriter } from './words.ts';
 import { PlayerStatusNames } from '../wire-schema.generated.ts';
 import { POTENTIAL_RADIUS } from '../view.ts';
 import { WIRE_VERSION } from '../protocol.ts';
-import { putBroadcast, putEvent, putSeat, putStart, type ActorShapes, type Broadcast, type Event, type Opening, type Seat, type Shape, type Watching } from './room-layout.generated.ts';
+import { putBroadcast, putClientInput, putEvent, putSeat, putSeatChange, putStart, type ActorShapes, type Broadcast, type ClientInput, type Event, type Opening, type Seat, type Shape, type Watching } from './room-layout.generated.ts';
 import type { WireIdKey } from './wire-ids.ts';
 import { RecordedState, type RecordedMember } from '../recorded-state.ts';
 import type { CoreExports } from '../core.ts';
 import type { BodyShape } from '../physics/types.ts';
-import type { Inbound, Tick } from './tick-codec.ts';
+import type { Point, Tick } from './tick-codec.ts';
 import type { TickMatch } from './tick-match.ts';
-import type { Game, GameEventPayload, Player, PlayerStatus, Snapshot } from '../types.ts';
+import type { Game, GameEventPayload, Kit, PlayerId, PlayerInput, PlayerStatus, Snapshot } from '../types.ts';
 
-// The room crate's side of a match (`rust/room`, docs/27.5): the store that builds each tick's frame from the core's own state.
-// This is its adapter: it writes what only the game record holds (the opening, and who sits where) and reads bytes back.
+// The room crate's side of a match (`rust/room`, docs/27.5): it takes what arrives from the match's connections, and builds
+// each tick's frame from the core's own state. This is its adapter: it writes what only the game record holds (the opening,
+// and who sits where) and what clients send, and reads bytes back.
 
 /** The room crate's `room_*` exports (`rust/room/src/exports.rs`). */
 interface RoomExports {
@@ -25,7 +30,11 @@ interface RoomExports {
   room_free(room: number): void;
   room_input(room: number, words: number): number;
   room_seat(room: number): number;
-  room_hand_over(room: number, actor: number, tick: number, toBot: number): number;
+  room_admit(room: number, slot: number): number;
+  room_submit_due(room: number, game: number): number;
+  room_measured(room: number, game: number, slot: number, roundTripMs: number): number;
+  room_change_seat(room: number, game: number, recorded: number): number;
+  room_teleport(room: number, game: number, slot: number, x: number, y: number): number;
   room_take(room: number, game: number): void;
   room_end(room: number, game: number, strand: number): void;
   room_arrange_event(room: number): number;
@@ -55,7 +64,16 @@ const WATCHING = { player: 0, dev: 1, spectator: 2 } as const;
 /** The members `Recorder` names without writing while a tick leaves them alone. */
 const KEPT = new Set(['items', 'gates', 'bodies']);
 
-export const marginOf = ({ inputMargin }: Pick<Player, 'inputMargin'>) => inputMargin === undefined ? null : { ticks: Math.abs(inputMargin), late: inputMargin < 0 };
+/** A checked client input as the room crate reads one. */
+export const clientInputOf = (input: SanitizedInput): ClientInput => ({
+  seq: input.seq, tick: input.tick ?? null, x: input.x ?? 0, y: input.y ?? 0, aim: input.aim ?? 0, sneak: input.sneak === true,
+  attack: input.attack === true, skill: input.skill === true, interact: input.interact === true, drop: input.drop === true, reload: input.reload === true,
+  slot: input.slot ?? null, moveSlot: input.moveSlot ? [input.moveSlot.from, input.moveSlot.to] : null,
+  dropAmmo: input.dropAmmo ?? null, transit: input.transit ?? null, target: input.target ?? null,
+});
+/** A raw input checked as the protocol checks one, or null for one without a sequence number. */
+export const checkedInput = (input: PlayerInput | null | undefined): SanitizedInput | null =>
+  input && safeInteger(input.seq) && input.seq >= 0 ? sanitizeInput(input, input.seq) : null;
 export function actorShapesOf(s: Game): ActorShapes {
   const { actor } = templatesOf(s);
   return { contestant: shapeOf(actor.contestant.shape), gladiator: shapeOf(actor.gladiator.shape) };
@@ -100,7 +118,7 @@ export interface Outgoing {
 /** What Node reads of a tick: the match's phase, the tick spectators are shown, and each place's status. */
 export interface Summary { readonly phase: 'live' | 'finished'; readonly delayedTick: Tick; readonly statuses: readonly PlayerStatus[] }
 
-/** One match's frames and what its viewers are sent, kept by the room crate. Construct it before the match's first step; it follows every one. */
+/** One match's connections, its frames and what its viewers are sent, kept by the room crate. Construct it before the match's first step; it follows every one. */
 export class RoomMatch {
   readonly #s: Game;
   readonly #match: TickMatch;
@@ -112,6 +130,8 @@ export class RoomMatch {
   /** The messages several sessions are sent this broadcast, by their number. */
   readonly #shared = new Map<number, Uint8Array>();
   #summary: Summary | null = null;
+  /** The roster the room crate was last told. */
+  #seated: readonly Seat[];
   #closed = false;
 
   constructor(s: Game, match: TickMatch, { extraProps = [], wireKey = null, reach = POTENTIAL_RADIUS }: { extraProps?: readonly BodyShape[]; wireKey?: WireIdKey | null; reach?: number } = {}) {
@@ -121,7 +141,8 @@ export class RoomMatch {
     this.#core = room;
     this.#names = decoder.decode(new Uint8Array(room.memory.buffer, room.room_text(MEMBER_NAMES), room.room_text_length(MEMBER_NAMES))).split(',');
     const w = new WordWriter();
-    putStart(w, { opening: openingOf(s, match, extraProps, wireKey, reach), seats: this.#seats(), wireVersion: WIRE_VERSION, spectatorDelay: SPECTATOR_DELAY_TICKS });
+    putStart(w, { opening: openingOf(s, match, extraProps, wireKey, reach), seats: this.#seated = this.#seats(), selectableTransit: s.content.transit === 'selectable',
+      held: s.players.map(p => ({ person: !p.bot, viewLag: p.viewLagTicks ?? 0, lead: p.inputLeadTicks ?? null, taken: p.inputStalled !== undefined })), wireVersion: WIRE_VERSION, spectatorDelay: SPECTATOR_DELAY_TICKS });
     const words = w.done(), buffer = room.core_alloc(words.byteLength) >>> 0;
     try {
       new Float64Array(room.memory.buffer, buffer, words.length).set(words);
@@ -133,7 +154,7 @@ export class RoomMatch {
     // drawn for their `life` from the start as the frames draw them.
     s.players.forEach((p, slot) => match.stand(match.ids.actorAtSlot[slot]!, p.x, p.y));
     for (const e of s.effects) match.arrangeEffect(effectId(e.kind), e.x, e.y, e.radius, s.tick + e.life);
-    match.follow(() => { this.#summary = null; this.#sit(); room.room_take(this.#live(), match.handle.pointer); }, (tick, rows) => this.#queued(tick, rows));
+    match.follow(() => { this.#summary = null; this.#sit(); room.room_take(this.#live(), match.handle.pointer); });
   }
 
   #live(): number {
@@ -152,21 +173,60 @@ export class RoomMatch {
     new Float64Array(this.#core.memory.buffer, input, words.length).set(words);
   }
 
-  /** Who holds each place, and the receive boundary's state for them (`tick-boundary.ts`), from the game's roster. */
-  #seats(): Seat[] {
-    return this.#s.players.map(p => ({ id: p.id, name: p.name, kit: p.kit, consumed: p.lastSeq + 1, inputStalled: p.inputStalled ?? null,
-      inputMargin: marginOf(p), inputLeadTicks: p.inputLeadTicks ?? null }));
-  }
+  /** Who holds each place, from the game's roster. */
+  #seats(): Seat[] { return this.#s.players.map(({ id, name, kit }) => ({ id, name, kit })); }
   #sit(): void {
-    if (this.#closed) return;
+    if (this.#closed || this.#s.players.every((p, i) => { const seat = this.#seated[i]!; return p.id === seat.id && p.name === seat.name && p.kit === seat.kit; })) return;
     const seats = this.#seats();
     this.#write(w => { w.u32(seats.length); for (const seat of seats) putSeat(w, seat); });
     if (!this.#core.room_seat(this.#live())) throw new RangeError('room-match: the room crate refused the roster');
+    this.#seated = seats;
   }
-  /** A join or leave the match queued is a seat change frames show until its tick completes. */
-  #queued(tick: Tick, rows: readonly Inbound[]): void {
-    for (const row of rows) if (row.kind === 'observation' && (row.observation.kind === ObservationId.join || row.observation.kind === ObservationId.leave))
-      this.#core.room_hand_over(this.#live(), row.observation.actor, tick, row.observation.kind === ObservationId.leave ? 1 : 0);
+
+  /** Queue a client input until its tick. The input as admitted, or null when it is refused on arrival. */
+  input(id: PlayerId, input: PlayerInput | null | undefined): SanitizedInput | null {
+    const checked = checkedInput(input);
+    return checked && this.sanitizedInput(id, checked);
+  }
+  /** The same for an input the transport has checked. */
+  sanitizedInput(id: PlayerId, input: SanitizedInput): SanitizedInput | null {
+    const slot = playerSlot(this.#s, id);
+    if (slot === undefined) return null;
+    this.#write(w => putClientInput(w, clientInputOf(input)));
+    return this.#core.room_admit(this.#live(), slot) ? input : null;
+  }
+  /** Give the match the commands its next tick spends. */
+  submitDue(): void {
+    if (!this.#core.room_submit_due(this.#live(), this.#match.handle.pointer)) throw new Error('room-match: the match refused a command');
+  }
+  /** The round trip measured for a player, or that there is none. False for no such player. */
+  roundTrip(id: PlayerId, roundTripMs: number | null | undefined): boolean {
+    const slot = playerSlot(this.#s, id);
+    if (slot === undefined || this.#closed) return false;
+    if (!this.#core.room_measured(this.#live(), this.#match.handle.pointer, slot, roundTripMs ?? NaN)) throw new Error('room-match: the match refused a measurement');
+    return true;
+  }
+  /**
+   * A connection takes over its player's place, bringing `kit` if it is a gladiator's, or leaves it to a bot. `relabeled`
+   * says the place has just taken a new label, whose rank among the labels its bot decides by. A `recorded` change is not
+   * queued: a replay submits the recording's own row. False for no such player.
+   */
+  seat(id: PlayerId, kind: 'join' | 'leave', { kit, relabeled = false, recorded = false }: { kit?: Kit | undefined; relabeled?: boolean; recorded?: boolean } = {}): boolean {
+    const slot = playerSlot(this.#s, id), person = kind === 'join';
+    if (slot === undefined || this.#closed) return false;
+    this.#write(w => putSeatChange(w, { slot, person, kit: person && kit !== undefined ? kitId(kit) : null,
+      botLabel: person && relabeled ? botLabel(this.#match.ids.playerOfActor.values(), id) : null }));
+    if (!this.#core.room_change_seat(this.#live(), this.#match.handle.pointer, recorded ? 1 : 0)) throw new Error('room-match: the match refused a seat change');
+    this.#s.players[slot]!.bot = !person;
+    return true;
+  }
+  /** Ask for a dev teleport on the next tick. False unless the player is active and the point is one. */
+  teleport(id: PlayerId, [x, y]: Point): boolean {
+    const slot = playerSlot(this.#s, id);
+    if (slot === undefined || this.#closed) return false;
+    const asked = this.#core.room_teleport(this.#live(), this.#match.handle.pointer, slot, x, y);
+    if (asked === 2) throw new Error('room-match: the match refused a teleport');
+    return asked === 1;
   }
 
   /** The room ended the match: it is finished, and with `strand` its active contestants are stranded. */

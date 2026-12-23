@@ -73,7 +73,7 @@ export async function botTrace(seed, arena, observe = () => {}, prepareMap = map
  * Put a player at the nearest legal spot to `target` that `fits` accepts, as a dev teleport would,
  * searching outward in rings. Throws rather than characterizing a scene that never happened.
  */
-function place(s, boundary, p, target, fits = () => true) {
+function place(s, room, p, target, fits = () => true) {
   // The others' places and the gates as of the last completed tick, read again after each attempt steps the match.
   let state, players, gates;
   const read = () => {
@@ -89,7 +89,7 @@ function place(s, boundary, p, target, fits = () => true) {
       if (!fits({ x, y }) || !canOccupy(s.map, x, y, radius, true) || !gatesClear(gates, x, y, radius)
         || s.players.some((q, i) => q !== p && players[i].status === 'active'
           && hypot(x - players[i].x, y - players[i].y) < radius + actorRadius(s, q))) continue;
-      if (!boundary.teleport(p.id, [x, y])) continue;
+      if (!room.teleport(p.id, [x, y])) continue;
       const warped = stepGame(s)?.discontinuities.some(d => d.kind === 'devWarped');
       if (warped) return;
       read();
@@ -132,21 +132,21 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
       carried('med-b', 'med', { count: 2 }), carried('cell', 'cell', { charge: 0 }), null];
     identifyItems(s);
     p.hp = 45;
-    const { match, boundary } = startGame(s, navigation);
+    const { match, room } = startGame(s, navigation);
     // What the match did, by roster place: the players above are the arrangement (docs/27.2 "Test API").
     const now = who => stateOf(s).players[s.players.indexOf(who)];
     const press = (who, values) => {
-      assert.ok(setInput(s, who.id, { seq: who.lastSeq + 1, ...values }));
+      assert.ok(setInput(s, who.id, { seq: now(who).lastSeq + 1, ...values }));
       return stepGame(s);
     };
     const advance = ticks => { for (let i = 0; i < ticks; i++) stepGame(s); };
-    const warp = (who, target, fits) => place(s, boundary, who, target, fits);
+    const warp = (who, target, fits) => place(s, room, who, target, fits);
     capture('joined');
     // Two inputs arriving between two ticks: each is spent by its own tick rather than merged.
-    setInput(s, p.id, { seq: p.lastSeq + 1, slot: 1, moveSlot: { from: 1, to: 2 } });
-    setInput(s, p.id, { seq: p.lastSeq + 2, attack: true });
-    stepGame(s); assert.equal(p.lastSeq, 0); capture('queued-first-spent');
-    stepGame(s); assert.equal(p.lastSeq, 1); capture('queued-second-spent');
+    setInput(s, p.id, { seq: now(p).lastSeq + 1, slot: 1, moveSlot: { from: 1, to: 2 } });
+    setInput(s, p.id, { seq: now(p).lastSeq + 2, attack: true });
+    stepGame(s); assert.equal(now(p).lastSeq, 0); capture('queued-first-spent');
+    stepGame(s); assert.equal(now(p).lastSeq, 1); capture('queued-second-spent');
     // Selection and dropping spend separate weapon-slot actions under R1.
     press(p, { slot: 3 }); press(p, { drop: true });
     assert.equal(now(p).inventory[3], null); capture('drop');

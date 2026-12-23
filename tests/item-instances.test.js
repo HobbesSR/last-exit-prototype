@@ -13,7 +13,7 @@ import { createReplayTimeline } from '../public/replay-timeline.js';
 import { openArea } from './helpers/arena.js';
 import { readArchive } from './helpers/recordings.js';
 import { identifyItems, registeredItemId as itemId } from './helpers/item-identity.js';
-import { now } from './helpers/scenario.js';
+import { now, nextSeq } from './helpers/scenario.js';
 
 // No generated map, bots or hazards: only the world/inventory transition is under test.
 const arena = () => ({ width: 600, height: 400,
@@ -226,7 +226,7 @@ test('recording roundtrip and backward seeks retain exact item-instance frames',
   const byId = rows => rows.sort((a, b) => a[0] - b[0]);
   assert.deepEqual(byId(now(s, p).inventory.filter(Boolean).map(i => [i.instanceId, i.lineageId, i.quality])),
     byId([['med-root', 'med-root', undefined], ['rifle-root', 'rifle-root', 2], ['cell-root', 'cell-root', undefined]].map(([id, lineage, quality]) => [itemId(s, id), itemId(s, lineage), quality])));
-  const press = input => { assert.ok(setInput(s, p.id, { seq: p.lastSeq + 1, ...input })); step(s); retain(); };
+  const press = input => { assert.ok(setInput(s, p.id, { seq: nextSeq(s, p), ...input })); step(s); retain(); };
   for (let slot = 0; slot < 3; slot++) {
     if (slot !== now(s, p).selectedSlot) press({ slot });
     press({ drop: true });

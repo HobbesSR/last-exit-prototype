@@ -1,16 +1,14 @@
 import { EntityId, ObservationId, PresenceId } from '../enum-tables.ts';
-import { queueInput, queueSanitizedInput, consumeInput, resetInput, takeQueued } from './input.ts';
-import type { SanitizedInput } from './input.ts';
+import type { SanitizedInput } from '../client-input.ts';
 import { createGame } from './game.ts';
 import { makePlayer, playerName } from './state.ts';
 import { PHYSICS_VERSION } from './rules.ts';
 import { defaultContent } from './content.ts';
 import { predictionConstants } from './physics-presentation.ts';
-import { rollMargin } from './tick-boundary.ts';
-import { actorWord, emptyInput } from './tick-codec.ts';
+import { actorWord } from './tick-codec.ts';
 import { matchSetup, TickMatch } from './tick-match.ts';
 import { initRoom } from '../core.ts';
-import { marginOf } from './room-match.ts';
+import { checkedInput } from './room-match.ts';
 import { RoomYard } from './room-yard.ts';
 import type { WaitingMap } from '../waiting-yard.ts';
 import type { WireIdKey } from './wire-ids.ts';
@@ -48,8 +46,6 @@ interface YardMatch {
   base: Tick;
   /** Where each seated body stands, by actor word. */
   places: Map<number, Point>;
-  /** Actor words active as of the last completed tick. */
-  active: Set<number>;
 }
 
 export interface Waiting {
@@ -63,11 +59,6 @@ export interface Waiting {
   seats: Map<PlayerId, number>;
   /** Seats given up since the last step, which the core frees at its end, so none is taken again before then. */
   released: Set<number>;
-  /**
-   * Input taken while a person's seat was still arriving, which the core could not spend: it becomes their command on
-   * the first tick their body is in, unless a newer one is due then.
-   */
-  carried: Map<PlayerId, PlayerInput>;
   capacity: WaitingCapacity;
   /** The roster `waitingSeats` last built, kept until someone arrives, changes or leaves, so an unchanged yard
    * hands out the same array and its serialized seats message is reused (server/room-views.js). */
@@ -119,7 +110,6 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
     slots: new Map(),
     seats: new Map(),
     released: new Set(),
-    carried: new Map(),
     capacity: capacity ?? { contestants: roster.contestants.length, gladiators: roster.gladiators.length },
     roster: null,
     arrivals: 0,
@@ -136,13 +126,12 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
       this.players = [];
       this.slots.clear();
       this.seats.clear();
-      this.carried.clear();
       this.roster = null;
     }
   };
   w.ready = startYard(map, w.capacity).then(({ game, match }) => {
     if (w.disposed) { match.dispose(); return; }
-    const core: YardMatch = { match, base: w.tick, places: new Map(), active: new Set() };
+    const core: YardMatch = { match, base: w.tick, places: new Map() };
     w.shown.open(game, match);
     match.follow(t => follow(w, core, t));
     w.core = core;
@@ -152,9 +141,8 @@ export function createWaiting(map: WaitingMap, { wireKey = null, capacity }: { w
   return w;
 }
 
-/** Take one completed tick: who is active, where each body stands, and each person's place and aim. */
+/** Take one completed tick: where each body stands, and each person's place and aim. */
 function follow(w: Waiting, core: YardMatch, t: CompletedTick): void {
-  for (const e of t.changes.actors) if (e.value.presence === PresenceId.active) core.active.add(e.id); else core.active.delete(e.id);
   for (const marker of t.discontinuities) if (marker.kind === 'removed' && marker.body.kind === EntityId.actor) core.places.delete(marker.body.id);
   for (const pose of t.changes.poses) if (pose.id.kind === EntityId.actor) core.places.set(pose.id.id, pose.value.at);
   const aims = new Map(t.changes.actors.map(e => [e.id, e.value.aim] as const));
@@ -223,16 +211,12 @@ export function changeWaiting(w: Waiting, id: PlayerId, role: Role, kit: Kit): P
 function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, continuing: boolean): Player {
   const old = w.players.find(p => p.id === id);
   const p = makePlayer(id, playerName(name), role, kit, 0);
-  p.bot = false; resetInput(p);
+  p.bot = false;
   const at = old ?? w.map.spawns[w.arrivals++ % w.map.spawns.length]!;
   p.x = at.x; p.y = at.y;
   if (old) {
     p.heading = old.heading;
-    if (continuing) Object.assign(p, { input: old.input, lastSeq: old.lastSeq, receivedSeq: old.receivedSeq, inputQueue: old.inputQueue, inputTick: old.inputTick, inputStalled: old.inputStalled });
-    // Timing metadata only when present, so an unstamped waiting player carries no trace of it.
-    if (continuing) for (const key of ['inputMargin', 'inputMarginNext', 'inputLeadTicks'] as const) if (old[key] !== undefined) p[key] = old[key];
     w.players[w.players.indexOf(old)] = p;
-    if (!continuing) w.carried.delete(id);
     if (old.role !== role) unseat(w, id);
     else if (!continuing && w.seats.has(id)) observe(w, { kind: ObservationId.join, actor: w.seats.get(id)!, kit: null, botLabel: null });
   } else {
@@ -242,15 +226,18 @@ function place(w: Waiting, id: PlayerId, role: Role, kit: Kit, name: string, con
     while (taken.has(slot as PlayerIdx)) slot++;
     w.slots.set(id, slot as PlayerIdx);
   }
+  // The connection's input is kept by slot, so a change on the same one carries it on.
+  if (!continuing) w.shown.connect(slotOf(w, id));
   w.roster = null;
   seat(w, p);
   return p;
 }
 
 export function leaveWaiting(w: Waiting, id: PlayerId): void {
+  const slot = w.slots.get(id);
+  if (slot !== undefined) w.shown.leave(slot);
   w.players = w.players.filter(p => p.id !== id);
   w.slots.delete(id);
-  w.carried.delete(id);
   w.roster = null;
   unseat(w, id);
 }
@@ -266,53 +253,29 @@ export function waitingSeats(w: Waiting): WaitingSeat[] {
 
 /** Queue one input from someone waiting; false when it is refused. Only movement, aim and sneak are spent. */
 export function waitingInput(w: Waiting, id: PlayerId, input: PlayerInput | null | undefined): boolean {
-  const p = w.players.find(p => p.id === id);
-  return !!p && !!queueInput(p, input, w.tick);
+  const checked = checkedInput(input);
+  return !!checked && waitingSanitizedInput(w, id, checked);
 }
 
 /** Queue an input already validated and sanitized at the protocol boundary. */
 export function waitingSanitizedInput(w: Waiting, id: PlayerId, input: SanitizedInput): boolean {
-  const p = w.players.find(p => p.id === id);
-  return !!p && !!queueSanitizedInput(p, input, w.tick);
+  const slot = w.slots.get(id);
+  return slot !== undefined && w.shown.input(slot, input, w.tick);
 }
 
 /**
- * One tick: each seated person's due input goes to the core as a match's would, the core walks everyone, and what it
- * spent is acknowledged on each connection. Nothing else happens. Until the match is ready, input is spent standing still.
- * A person whose seat is still freeing or arriving cannot spend this tick, so their due input is carried to the first
- * tick their body is in, and the
- * connection keeps its acknowledgement across the change of seat.
+ * One tick: the room crate gives each seated person's due input to the core as it would a match's, the core walks everyone,
+ * and the crate acknowledges what it spent on each connection. Until the match is ready, input is spent standing still.
  */
 export function stepWaiting(w: Waiting): void {
+  if (w.disposed) return;
   w.tick++;
-  const core = w.core;
-  if (!core || w.disposed) {
-    for (const p of w.players) p.heading = consumeInput(p, w.tick).aim || 0;
+  show(w).spend();
+  if (!w.core) {
+    for (const p of w.players) p.heading = w.shown.facing(slotOf(w, p.id));
     return;
   }
-  const tick = w.tick - core.base, rows: Inbound[] = [];
-  for (const p of w.players) {
-    // Taken for everyone first: a person still waiting for a seat to free, or for its body to arrive, keeps it.
-    const due = takeQueued(p, w.tick), held = w.carried.get(p.id);
-    const input = held && (!due || (due.seq ?? -1) <= (held.seq ?? -1)) ? held : due;
-    const word = w.seats.get(p.id);
-    if (word === undefined || !core.active.has(word)) { if (input) w.carried.set(p.id, input); continue; }
-    w.carried.delete(p.id);
-    if (input) rows.push({ kind: 'command', command: { actor: word, source: 'player', tick, seq: input.seq!,
-      input: { ...emptyInput(), movement: [input.x ?? 0, input.y ?? 0], aim: input.aim ?? null, sneak: input.sneak === true } } });
-  }
-  core.match.submit(tick, rows);
-  core.match.step();
-  // As a match's receive boundary acknowledges (`tick-boundary.ts`), by seat rather than roster label.
-  for (const p of w.players) {
-    // A seat the core has spent nothing for yet (a new one, after a resume's reset or a role change) keeps what the
-    // connection last had acknowledged.
-    const word = w.seats.get(p.id), sequence = (word === undefined ? null : core.match.acknowledgedActor(word)) ?? p.lastSeq;
-    if (sequence !== p.lastSeq) p.inputStalled = 0;
-    else if (word !== undefined && core.active.has(word)) p.inputStalled = (p.inputStalled ?? 0) + 1;
-    p.lastSeq = sequence;
-    rollMargin(p);
-  }
+  w.core.match.step();
   w.released.clear();
   // Anyone left without a seat while one was being freed takes it now.
   seatAll(w);
@@ -320,8 +283,7 @@ export function stepWaiting(w: Waiting): void {
 
 /** What the room crate is told of the yard: its tick, and everyone there in arrival order. */
 function show(w: Waiting): RoomYard {
-  w.shown.people({ tick: w.tick, people: w.players.map(p => ({ slot: slotOf(w, p.id), actor: w.seats.get(p.id) ?? null, x: p.x, y: p.y, heading: p.heading, hp: p.hp,
-    consumed: p.lastSeq + 1, inputStalled: p.inputStalled ?? null, inputMargin: marginOf(p) })) });
+  w.shown.people({ tick: w.tick, people: w.players.map(p => ({ slot: slotOf(w, p.id), actor: w.seats.get(p.id) ?? null, x: p.x, y: p.y, heading: p.heading, hp: p.hp })) });
   return w.shown;
 }
 

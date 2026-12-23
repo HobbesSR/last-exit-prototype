@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGameRecord, createGame, disposePhysics, PHYSICS_VERSION, setInput, stateOf, step as stepRaw, snapshot as snapshotRaw } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { queueInput } from '../shared/simulation/input.ts';
+import { sanitizeInput } from '../shared/client-input.ts';
 import { Writable } from 'node:stream';
 import { SCHEMA, minimumReaderForMatch, recordingFit } from '../shared/recording.ts';
 import { createReplayWriter } from '../server/replay-writer.js';
@@ -33,7 +33,8 @@ const pistol = (ammo, id = 'gun') => ({ kind: 'weapon', weaponType: 'pistol', am
 let seq = 0;
 const step = s => { identifyItems(s); return stepRaw(s); };
 const snapshot = s => { identifyItems(s); return snapshotRaw(s); };
-const tick = (s, p, input = {}) => { setInput(s, p.id, { seq: ++seq, ...input }); step(s); };
+// The first input starts the match, which needs every arranged item's ID.
+const tick = (s, p, input = {}) => { identifyItems(s); setInput(s, p.id, { seq: ++seq, ...input }); step(s); };
 
 test('reloading is opt-in on the one physics rules version, requires item instances and leaves non-reloading content without reserves', async t => {
   const { s, p } = await fixture(t);
@@ -135,16 +136,15 @@ test('switching slots interrupts a reload and dropping ammo publishes the reserv
 // An ammo family outside the three is a type error in the core, so the "laser" refusal has no equivalent.
 
 test('wire input: L2 commands are validated and absent unless sent, so older inputs keep their shape', () => {
-  const p = { inputQueue: [], receivedSeq: -1 };
-  const plain = queueInput(p, { seq: 1, x: 1 }, 0);
+  const plain = sanitizeInput({ x: 1 }, 1);
   assert.equal(Object.hasOwn(plain, 'reload'), false);
   assert.equal(Object.hasOwn(plain, 'dropAmmo'), false);
-  assert.equal(queueInput(p, { seq: 2, reload: 'yes' }, 0).reload, undefined);
-  assert.equal(queueInput(p, { seq: 3, reload: true }, 0).reload, true);
+  assert.equal(sanitizeInput({ reload: 'yes' }, 2).reload, undefined);
+  assert.equal(sanitizeInput({ reload: true }, 3).reload, true);
   for (const [n, dropAmmo] of [[4, { family: 'laser', count: 1 }], [5, { family: 'automatic', count: 0 }], [6, { family: 'automatic', count: 1.5 }], [7, { family: 'automatic', count: 1e6 }], [8, 'rifle']]) {
-    assert.equal(queueInput(p, { seq: n, dropAmmo }, 0).dropAmmo, undefined, JSON.stringify(dropAmmo));
+    assert.equal(sanitizeInput({ dropAmmo }, n).dropAmmo, undefined, JSON.stringify(dropAmmo));
   }
-  assert.deepEqual(queueInput(p, { seq: 9, dropAmmo: { family: 'shotgun', count: 6, extra: 1 } }, 0).dropAmmo, { family: 'shotgun', count: 6 });
+  assert.deepEqual(sanitizeInput({ dropAmmo: { family: 'shotgun', count: 6, extra: 1 } }, 9).dropAmmo, { family: 'shotgun', count: 6 });
 });
 
 test('the owner sees reserves and reload progress; other players and older content do not', async t => {

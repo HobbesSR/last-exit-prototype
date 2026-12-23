@@ -13,7 +13,6 @@ import { rect } from '../shared/shape.ts';
 import { elementPartOutlines } from '../map/tools/drawing.ts';
 import { placeableCatalog } from '../public/region-editor-objects.js';
 import { wireCodec } from '../shared/wire-schema.ts';
-import { TickBoundary } from '../shared/simulation/tick-boundary.ts';
 import { matchSetup, TickMatch } from '../shared/simulation/tick-match.ts';
 import { stepTick } from '../shared/simulation/tick-step.ts';
 import { RoomMatch } from '../shared/simulation/room-match.ts';
@@ -92,7 +91,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
   setup.wall = null;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
-  const session = { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match) };
+  const session = { s, match, room: new RoomMatch(s, match) };
 
   try {
     const initial = session.room.frame();
@@ -112,7 +111,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
     let detonationFrame = null;
     for (let tick = 1; tick <= 35; tick++) {
       if (tick === 1) {
-        session.boundary.input(s.players[0].id, { seq: tick, attack: true, aim: 0 });
+        session.room.input(s.players[0].id, { seq: tick, attack: true, aim: 0 });
       }
       stepTick(session);
       const frame = session.room.frame();
@@ -210,7 +209,7 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
   setup.wall = null;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
-  const session = { s, match, boundary: new TickBoundary(s, match), room: new RoomMatch(s, match) };
+  const session = { s, match, room: new RoomMatch(s, match) };
 
   try {
     let ignitedAtTick = null;

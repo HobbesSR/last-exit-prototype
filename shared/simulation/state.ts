@@ -3,13 +3,12 @@ import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
 import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
 import { CONTESTANT_HP, DEFAULT_KIT, GLADIATOR_HP, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
-import { queueInput, resetInput } from './input.ts';
 import { defaultContent, matchDuration, type MapSizeInput } from './content.ts';
 import { clearRoute } from './geometry.ts';
 import { createDiscovery, attachDiscovery, discover } from '../discovery.ts';
 import { initializeItemInstances } from '../item-instances.ts';
 import { emptyReserves, loadMapWeapons } from './ammo.ts';
-import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, PlayerInput, Role } from '../types.ts';
+import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, Role } from '../types.ts';
 import type { CoreSight } from '../sight-core.ts';
 
 /**
@@ -112,6 +111,12 @@ export function hasKit(game: Game, name: string | undefined): name is Kit {
   return name !== undefined && Object.hasOwn(game.content.kits, name);
 }
 
+/** A place changes hands before its match starts: nothing is known of the new connection, or of the bot. */
+export function startConnection(p: Player): void {
+  p.input = {}; p.lastSeq = -1; p.inputStalled = 0;
+  delete p.inputLeadTicks; delete p.viewLagTicks;
+}
+
 /**
  * A player takes over a bot's place of `role`. Before the start the game's players say which places are open. A started
  * match's status is the core's, not the game's, so its caller passes the `slot` it chose from the match's records.
@@ -123,7 +128,7 @@ export function joinGame(s: Game, id: PlayerId, role: Role = 'contestant', kit: 
   p.id = id; p.name = playerName(name); p.bot = false;
   if (hasKit(s, kit)) p.kit = kit;
   indexRoster(s.players, true);
-  resetInput(p); delete p.viewLagTicks; clearRoute(p);
+  startConnection(p); clearRoute(p);
   return p;
 }
 /**
@@ -140,22 +145,11 @@ export function changeSeat(s: Game, id: PlayerId, role: Role, kit?: string): Pla
   if (to !== from) {
     const { name } = from;
     Object.assign(from, rosterBot(s, from.role, s.players.filter(p => p.role === from.role).indexOf(from)), { bot: true });
-    resetInput(from); delete from.viewLagTicks; delete from.route;
+    startConnection(from); delete from.route;
     to.id = id; to.name = name; to.bot = false;
-    resetInput(to); delete to.viewLagTicks; clearRoute(to);
+    startConnection(to); clearRoute(to);
     indexRoster(s.players, true);
   }
   if (hasKit(s, kit)) to.kit = kit;
   return to;
-}
-/**
- * Accept one client input into that player's queue, or reject it.
- *
- * Returns the accepted input so a caller can record exactly what was queued, and literal `false`
- * on rejection. A tick spends one of these; see `input.ts` for why that replaced coalescing.
- */
-export function setInput(s: Game, id: PlayerId, input: PlayerInput | null | undefined): PlayerInput | false {
-  const p = playerById(s, id);
-  if (!p) return false;
-  return queueInput(p, input, s.tick) ?? false;
 }

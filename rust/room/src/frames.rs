@@ -21,6 +21,7 @@ use last_exit_core::tick::{
 };
 
 use crate::ids::{LIMIT, WireIds};
+use crate::intake::Intake;
 use crate::json::{Json, text};
 use crate::layout::Layout;
 use crate::records::{
@@ -440,8 +441,7 @@ impl Frames {
     /// Who holds each roster place now, and whether that is news. Ground records name their dropper by label, so they follow
     /// a new one.
     pub fn seat(&mut self, seats: Vec<SeatText>) -> bool {
-        let kept = self.seats.iter().map(|seat| &seat.numbers);
-        if kept.eq(seats.iter().map(|seat| &seat.numbers)) {
+        if self.seats == seats {
             return false;
         }
         let renamed: BTreeMap<Rc<str>, Rc<str>> = (self.seats.iter().zip(&seats))
@@ -485,6 +485,10 @@ impl Frames {
 
     pub fn stranded(&self) -> bool {
         !self.stranded.is_empty()
+    }
+
+    pub fn stations(&self) -> &[Station] {
+        &self.opening.stations
     }
 
     pub fn ids(&self) -> &WireIds {
@@ -886,7 +890,7 @@ impl Frames {
     }
 
     /// The players' records, in roster order.
-    pub fn players(&self, game: &LiveMatch) -> Vec<Player> {
+    pub fn players(&self, game: &LiveMatch, intake: &Intake) -> Vec<Player> {
         let label = |actor| self.label(actor);
         let actors = &game.game().state().actors;
         (self.opening.places.iter().zip(&self.seats).zip(0..))
@@ -898,6 +902,7 @@ impl Frames {
                     player_idx,
                     place,
                     seat,
+                    receiver: intake.receiver(player_idx),
                     handover: self.handovers.get(&actor).copied(),
                     stranded: self.stranded.contains(&actor),
                     at: game.presented().at(actor).filter(|_| !drawn),
@@ -911,7 +916,7 @@ impl Frames {
     }
 
     /// The frame of the last completed tick.
-    pub fn frame(&mut self, game: &LiveMatch) -> Frame {
+    pub fn frame(&mut self, game: &LiveMatch, intake: &Intake) -> Frame {
         self.publish_bodies(game);
         let (state, tick) = (game.game().state(), self.tick);
         let label = |actor| self.label(actor);
@@ -950,7 +955,7 @@ impl Frames {
             },
             exit_slots: exits.collect(),
             serial: self.stage.serial,
-            players: self.players(game),
+            players: self.players(game, intake),
             gates: self.gates.clone(),
             traps: (self.opening.traps.iter().zip(state.traps.values()))
                 .map(|(authored, trap)| Trap::of(authored, trap, tick, &label))

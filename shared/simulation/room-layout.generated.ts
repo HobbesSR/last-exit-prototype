@@ -2,9 +2,19 @@
 // Change the Rust type and run `npm run core:build`. The Rust type also documents each field.
 import type { WordWriter } from './words.ts';
 
+export const KitId = Object.freeze({
+  warden: 0,
+  specter: 1,
+  striker: 2,
+  hook: 3,
+} as const);
+export type KitId = typeof KitId[keyof typeof KitId];
+
 export interface Start {
   opening: Opening;
   seats: readonly Seat[];
+  held: readonly Held[];
+  selectableTransit: boolean;
   wireVersion: number;
   spectatorDelay: number;
 }
@@ -115,16 +125,61 @@ export interface Seat {
   id: string;
   name: string;
   kit: string;
-  consumed: number;
-  inputStalled: number | null;
-  inputMargin: Margin | null;
-  inputLeadTicks: number | null;
 }
 
-export interface Margin {
-  ticks: number;
-  late: boolean;
+export interface Held {
+  person: boolean;
+  viewLag: number;
+  lead: number | null;
+  taken: boolean;
 }
+
+export interface SeatChange {
+  slot: number;
+  person: boolean;
+  kit: KitId | null;
+  botLabel: BotLabel | null;
+}
+
+export interface BotLabel {
+  rank: number;
+  opportunistic: boolean;
+}
+
+export interface ClientInput {
+  seq: number;
+  tick: number | null;
+  x: number;
+  y: number;
+  aim: number;
+  sneak: boolean;
+  attack: boolean;
+  skill: boolean;
+  interact: boolean;
+  drop: boolean;
+  reload: boolean;
+  slot: number | null;
+  moveSlot: readonly [number, number] | null;
+  dropAmmo: DropAmmo | null;
+  transit: string | null;
+  target: ClientTarget | null;
+}
+
+export interface DropAmmo {
+  family: AmmoFamily;
+  count: number;
+}
+
+export const AmmoFamilyNames = Object.freeze(['pistol', 'automatic', 'shotgun'] as const);
+export type AmmoFamily = typeof AmmoFamilyNames[number];
+
+export type ClientTarget =
+  | { kind: 'extraction' }
+  | { kind: 'gate'; gateIdx: number }
+  | { kind: 'station'; id: string }
+  | { kind: 'item'; id: number }
+  | { kind: 'container'; id: number }
+  | { kind: 'unresolved' };
 
 export interface Broadcast {
   sessions: readonly Session[];
@@ -162,9 +217,6 @@ export interface Person {
   y: number;
   heading: number;
   hp: number;
-  consumed: number;
-  inputStalled: number | null;
-  inputMargin: Margin | null;
 }
 
 export function putStart(w: WordWriter, value: Start): void {
@@ -173,6 +225,11 @@ export function putStart(w: WordWriter, value: Start): void {
   for (const item0 of value.seats) {
     putSeat(w, item0);
   }
+  w.u32(value.held.length);
+  for (const item0 of value.held) {
+    putHeld(w, item0);
+  }
+  w.flag(value.selectableTransit);
   w.u32(value.wireVersion);
   w.u32(value.spectatorDelay);
 }
@@ -374,27 +431,114 @@ export function putSeat(w: WordWriter, value: Seat): void {
   w.text(value.id);
   w.text(value.name);
   w.text(value.kit);
-  w.u32(value.consumed);
-  if (value.inputStalled === null) w.flag(false);
+}
+
+export function putHeld(w: WordWriter, value: Held): void {
+  w.flag(value.person);
+  w.u32(value.viewLag);
+  if (value.lead === null) w.flag(false);
   else {
     w.flag(true);
-    w.u32(value.inputStalled);
+    w.u32(value.lead);
   }
-  if (value.inputMargin === null) w.flag(false);
+  w.flag(value.taken);
+}
+
+export function putSeatChange(w: WordWriter, value: SeatChange): void {
+  w.u32(value.slot);
+  w.flag(value.person);
+  if (value.kit === null) w.flag(false);
   else {
     w.flag(true);
-    putMargin(w, value.inputMargin);
+    w.below(value.kit, 4);
   }
-  if (value.inputLeadTicks === null) w.flag(false);
+  if (value.botLabel === null) w.flag(false);
   else {
     w.flag(true);
-    w.u32(value.inputLeadTicks);
+    putBotLabel(w, value.botLabel);
   }
 }
 
-export function putMargin(w: WordWriter, value: Margin): void {
-  w.u32(value.ticks);
-  w.flag(value.late);
+export function putBotLabel(w: WordWriter, value: BotLabel): void {
+  w.u32(value.rank);
+  w.flag(value.opportunistic);
+}
+
+export function putClientInput(w: WordWriter, value: ClientInput): void {
+  w.integer(value.seq);
+  if (value.tick === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.integer(value.tick);
+  }
+  w.finite(value.x);
+  w.finite(value.y);
+  w.finite(value.aim);
+  w.flag(value.sneak);
+  w.flag(value.attack);
+  w.flag(value.skill);
+  w.flag(value.interact);
+  w.flag(value.drop);
+  w.flag(value.reload);
+  if (value.slot === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.slot);
+  }
+  if (value.moveSlot === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.moveSlot[0]);
+    w.u32(value.moveSlot[1]);
+  }
+  if (value.dropAmmo === null) w.flag(false);
+  else {
+    w.flag(true);
+    putDropAmmo(w, value.dropAmmo);
+  }
+  if (value.transit === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.text(value.transit);
+  }
+  if (value.target === null) w.flag(false);
+  else {
+    w.flag(true);
+    putClientTarget(w, value.target);
+  }
+}
+
+export function putDropAmmo(w: WordWriter, value: DropAmmo): void {
+  w.name(AmmoFamilyNames, value.family);
+  w.u32(value.count);
+}
+
+export function putClientTarget(w: WordWriter, value: ClientTarget): void {
+  switch (value.kind) {
+    case 'extraction':
+      w.u32(0);
+      break;
+    case 'gate':
+      w.u32(1);
+      w.integer(value.gateIdx);
+      break;
+    case 'station':
+      w.u32(2);
+      w.text(value.id);
+      break;
+    case 'item':
+      w.u32(3);
+      w.u32(value.id);
+      break;
+    case 'container':
+      w.u32(4);
+      w.u32(value.id);
+      break;
+    case 'unresolved':
+      w.u32(5);
+      break;
+    default: w.unknown(value);
+  }
 }
 
 export function putBroadcast(w: WordWriter, value: Broadcast): void {
@@ -465,15 +609,4 @@ export function putPerson(w: WordWriter, value: Person): void {
   w.finite(value.y);
   w.finite(value.heading);
   w.finite(value.hp);
-  w.u32(value.consumed);
-  if (value.inputStalled === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.u32(value.inputStalled);
-  }
-  if (value.inputMargin === null) w.flag(false);
-  else {
-    w.flag(true);
-    putMargin(w, value.inputMargin);
-  }
 }

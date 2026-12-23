@@ -8,13 +8,15 @@ use std::slice;
 use std::sync::LazyLock;
 
 use last_exit_core::tick::codec::LiveMatch;
-use last_exit_core::tick::{ActorId, Tick, actor_from_word};
+use last_exit_core::tick::{Inbound, Tick};
 
 use crate::delivery::{Delivery, Session, ViewKey, Watching};
 use crate::frames::{ActorShapes, Frame, Frames, MEMBERS, Opening, Recorder};
 use crate::ids::WireIds;
+use crate::intake::{Held, Intake, SeatChange};
 use crate::json::{key, object, text as json};
 use crate::layout::{Boundary, Layout, Writer, decode};
+use crate::receive::{ClientInput, lead_from, view_lag_from};
 use crate::records::{Phase, Seat};
 use crate::schema::{self, Event, State, StateMessage};
 use crate::yard::{Waiting, YardFrames};
@@ -24,6 +26,10 @@ use crate::yard::{Waiting, YardFrames};
 pub struct Start {
     pub opening: Opening,
     pub seats: Vec<Seat>,
+    /// What is known of each place's connection, in the same order.
+    pub held: Vec<Held>,
+    /// Whether a player picks where a transit station takes them.
+    pub selectable_transit: bool,
     /// The version its messages carry.
     pub wire_version: u32,
     /// How far behind the match a spectator is shown it.
@@ -55,6 +61,7 @@ pub struct Yard {
 
 pub struct Room {
     frames: Frames,
+    intake: Intake,
     recorder: Recorder,
     delivery: Delivery,
     /// The frame as things stand, until something changes them.
@@ -86,7 +93,7 @@ impl Room {
     /// The frame as things stand. `game` is none once the match is gone, which keeps its last.
     fn frame(&mut self, game: Option<&LiveMatch>) -> Rc<Frame> {
         if let (None, Some(game)) = (&self.current, game) {
-            self.current = Some(Rc::new(self.frames.frame(game)));
+            self.current = Some(Rc::new(self.frames.frame(game, &self.intake)));
         }
         self.current
             .clone()
@@ -124,6 +131,8 @@ static BOUNDARY: LazyLock<String> = LazyLock::new(|| {
     Boundary::default()
         .root::<Start>(Writer::JavaScript)
         .root::<Vec<Seat>>(Writer::JavaScript)
+        .root::<SeatChange>(Writer::JavaScript)
+        .root::<ClientInput>(Writer::JavaScript)
         .root::<Event>(Writer::JavaScript)
         .root::<Broadcast>(Writer::JavaScript)
         .root::<YardStart>(Writer::JavaScript)
@@ -167,9 +176,12 @@ pub unsafe extern "C" fn room_new(
     let Ok(start) = decode::<Start>(words) else {
         return std::ptr::null_mut();
     };
+    let actors = start.opening.places.iter().map(|place| place.actor);
+    let intake = Intake::new(actors.zip(start.held), start.selectable_transit);
     let seats = start.seats.into_iter().map(Into::into).collect();
     Box::into_raw(Box::new(Room {
         frames: Frames::new(game, start.opening, seats),
+        intake,
         recorder: Recorder::default(),
         delivery: Delivery::new(start.wire_version),
         current: None,
@@ -226,27 +238,123 @@ pub unsafe extern "C" fn room_seat(room: *mut Room) -> u32 {
     }
 }
 
-/// The match queued a change of `actor`'s seat for `tick`: to a bot, or to a person. 0 for an unknown actor.
+impl Room {
+    /// Queues rows for the next tick. False when the match refuses one.
+    fn queue(&mut self, game: &mut LiveMatch, rows: impl IntoIterator<Item = Inbound>) -> bool {
+        let tick = game.tick() + 1;
+        rows.into_iter().all(|row| game.queue(tick, row))
+    }
+}
+
+/// A client input the protocol has checked, a [`ClientInput`] in the input buffer, from the connection at `slot`. 0 when it is
+/// refused: out of order, late, too far ahead, or not one.
 ///
 /// # Safety
 /// `room` is live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn room_hand_over(
-    room: *mut Room,
-    actor: f64,
-    tick: Tick,
-    to_bot: u32,
-) -> u32 {
+pub unsafe extern "C" fn room_admit(room: *mut Room, slot: u32) -> u32 {
     // SAFETY: the caller's contract.
     let room = unsafe { &mut *room };
-    let frames = &mut room.frames;
-    let known = |actor: &ActorId| frames.slot_of(*actor).is_some();
-    let Some(actor) = actor_from_word(actor as u64).filter(known) else {
+    let tick = room.frames.tick();
+    decode::<ClientInput>(&room.input)
+        .is_ok_and(|input| room.intake.admit(slot, input, tick))
+        .into()
+}
+
+/// Gives the match the commands its next tick spends. 0 when it refuses one.
+///
+/// # Safety
+/// `room` and `game` are live, and `room` follows `game`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_submit_due(room: *mut Room, game: *mut LiveMatch) -> u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, &mut *game) };
+    let (ids, stations) = (room.frames.ids(), room.frames.stations());
+    let due = room.intake.due(game, ids, stations);
+    room.queue(game, due).into()
+}
+
+/// The round trip measured for the connection at `slot`, or that it has none, a NaN. 0 when the match refuses what changed.
+///
+/// # Safety
+/// As [`room_submit_due`], and `slot` is a place.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_measured(
+    room: *mut Room,
+    game: *mut LiveMatch,
+    slot: u32,
+    round_trip_ms: f64,
+) -> u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, &mut *game) };
+    let rows = room.intake.measured(slot, measured(round_trip_ms));
+    room.current = None;
+    room.queue(game, rows).into()
+}
+
+fn measured(round_trip_ms: f64) -> Option<f64> {
+    (!round_trip_ms.is_nan()).then_some(round_trip_ms)
+}
+
+/// How far behind the match a client with this round trip sees it, and the lead its stamps get: for measurements taken before
+/// a match starts.
+#[unsafe(no_mangle)]
+pub extern "C" fn room_view_lag_from(round_trip_ms: f64) -> Tick {
+    view_lag_from(measured(round_trip_ms))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn room_lead_from(round_trip_ms: f64) -> Tick {
+    lead_from(measured(round_trip_ms))
+}
+
+/// A place changes hands, as the [`SeatChange`] in the input buffer says. The match is told unless `recorded` is not 0: a
+/// replay gives it the row its recording holds. 0 when it does not decode, or the match refuses it.
+///
+/// # Safety
+/// As [`room_submit_due`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_change_seat(
+    room: *mut Room,
+    game: *mut LiveMatch,
+    recorded: u32,
+) -> u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, &mut *game) };
+    let Ok(change) = decode::<SeatChange>(&room.input) else {
         return 0;
     };
-    frames.hand_over(actor, tick, to_bot != 0);
+    let Some(place) = room.frames.places().get(change.slot as usize) else {
+        return 0;
+    };
+    let actor = place.actor;
+    let row = room.intake.change(change);
+    room.frames
+        .hand_over(actor, game.tick() + 1, !change.person);
     room.current = None;
-    1
+    (recorded != 0 || room.queue(game, [row])).into()
+}
+
+/// Asks for a dev teleport of the player at `slot` on the next tick. 0 when they are not active or the point is not one, and 2
+/// when the match refuses it.
+///
+/// # Safety
+/// As [`room_submit_due`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn room_teleport(
+    room: *mut Room,
+    game: *mut LiveMatch,
+    slot: u32,
+    x: f64,
+    y: f64,
+) -> u32 {
+    // SAFETY: the caller's contract.
+    let (room, game) = unsafe { (&mut *room, &mut *game) };
+    match room.intake.teleport(game, slot, [x, y]) {
+        None => 0,
+        Some(row) if room.queue(game, [row]) => 1,
+        Some(_) => 2,
+    }
 }
 
 /// Takes the tick the match has just completed.
@@ -258,6 +366,7 @@ pub unsafe extern "C" fn room_take(room: *mut Room, game: *const LiveMatch) {
     // SAFETY: the caller's contract.
     let (room, game) = unsafe { (&mut *room, &*game) };
     room.frames.take(game);
+    room.intake.acknowledge(game);
     room.current = None;
 }
 
@@ -581,6 +690,60 @@ pub unsafe extern "C" fn yard_open(yard: *mut Yard) -> u32 {
 pub unsafe extern "C" fn yard_take(yard: *mut Yard, game: *const LiveMatch) {
     // SAFETY: the caller's contract.
     unsafe { (*yard).frames.take(&*game) }
+}
+
+/// Someone enters the yard at `slot` on a new connection. Their input starts over.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_connect(yard: *mut Yard, slot: u32) {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).frames.connect(slot) }
+}
+
+/// Whoever is at `slot` leaves.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_leave(yard: *mut Yard, slot: u32) {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).frames.leave(slot) }
+}
+
+/// A client input for the person at `slot`, as [`room_admit`] takes one. `tick` is the yard's last.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_admit(yard: *mut Yard, slot: u32, tick: Tick) -> u32 {
+    // SAFETY: the caller's contract.
+    let yard = unsafe { &mut *yard };
+    decode::<ClientInput>(&yard.input)
+        .is_ok_and(|input| yard.frames.admit(slot, input, tick))
+        .into()
+}
+
+/// Spends what everyone last told of (`yard_people`) has queued for the yard's tick: as commands for the match's next tick, or
+/// standing still when there is no match yet. 0 when the match refuses one.
+///
+/// # Safety
+/// `yard` is live, and `game` is the live match it follows, or null before that has loaded.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_spend(yard: *mut Yard, game: *mut LiveMatch) -> u32 {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).frames.spend(game.as_mut()) }.into()
+}
+
+/// Which way the person at `slot` looks while there is no match to say.
+///
+/// # Safety
+/// `yard` is live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn yard_facing(yard: *const Yard, slot: u32) -> f64 {
+    // SAFETY: the caller's contract.
+    unsafe { (*yard).frames.facing(slot) }
 }
 
 /// Everyone who is there, a [`Waiting`] in the input buffer. 0 when it does not decode.

@@ -478,7 +478,7 @@ export function createRoom({
     }
   }
 
-  /** @param {import('../shared/simulation/input.ts').SanitizedInput} input */
+  /** @param {import('../shared/client-input.ts').SanitizedInput} input */
   function onInput(clientId, input) {
     if (isCurrent()) admitInput(clientMap.get(clientId), input, true);
   }

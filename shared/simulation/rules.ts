@@ -21,7 +21,7 @@ export const isArenaSeed = (seed: number): boolean => Number.isInteger(seed) && 
  * Ticks the client's receive buffer holds a frame before drawing it. A presentation choice that hit
  * resolution has to know about: it is part of how far behind a player's view runs when they aim.
  */
-export const INTERPOLATION_DELAY_TICKS = 2;
+export { INTERPOLATION_DELAY_TICKS } from '../wire-schema.generated.ts';
 /**
  * How many of the newest events a match keeps (`event`, loot.ts), and so how many a frame carries. A reader of
  * fast frames, which hold events longer, draws this many too (24.5.1 "Events"; fast-state.ts).

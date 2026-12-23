@@ -1,26 +1,25 @@
 import { start, stop } from '../profiler.ts';
 import { hydrateFrame } from '../relational-frame.ts';
 import { playerSlot } from './relations.ts';
-import { TickBoundary } from './tick-boundary.ts';
 import { RoomMatch } from './room-match.ts';
 import { matchSetup, TickMatch, createTickMatch } from './tick-match.ts';
 import { stepTick } from './tick-step.ts';
-import type { WireIdKey, WireIds } from './wire-ids.ts';
+import type { WireIdKey } from './wire-ids.ts';
 import type { Watching } from './room-layout.generated.ts';
-import type { BloodDrop, Game, GameEvent, GroundItem, Player, PlayerId, PlayerIdx, Projectile, Snapshot, Trap } from '../types.ts';
+import type { BloodDrop, Game, GameEvent, GroundItem, Player, PlayerId, PlayerIdx, PlayerInput, Projectile, Snapshot, Trap } from '../types.ts';
 
 /**
  * Start the authority after the caller finishes arranging the match's initial state. The core steps it, and the room crate
  * keeps its frames and decides and writes what its viewers are sent (`room-match.ts`, docs/27.5).
  */
-export function createTickSession(game: Game, { wire, wireKey = null, navigation }: { wire?: WireIds; wireKey?: WireIdKey | null; navigation?: number } = {}) {
+export function createTickSession(game: Game, { wireKey = null, navigation }: { wireKey?: WireIdKey | null; navigation?: number } = {}) {
   const match = createTickMatch(game, navigation);
   try {
     const room = new RoomMatch(game, match, { wireKey });
     // From here on the core's memory is the knowledge; the game's setup copies would only go stale.
     for (const p of game.players) { delete p.discovery; delete p.heard; }
     roomByGame.set(game, { match, room });
-    return { s: game, match, boundary: new TickBoundary(game, match, wire), room };
+    return { s: game, match, room };
   } catch (error) { match.dispose(); throw error; }
 }
 
@@ -72,6 +71,14 @@ export function startGame(s: Game, navigation?: number) {
   let session = sessions.get(s);
   if (!session) { session = createTickSession(s, navigation === undefined ? {} : { navigation }); sessions.set(s, session); }
   return session;
+}
+
+/**
+ * Give an in-process game one client input for a player, starting the game if it has not. The input as admitted, or false
+ * when it is refused. A tick spends one of these (`rust/room/src/receive.rs`).
+ */
+export function setInput(s: Game, id: PlayerId, input: PlayerInput | null | undefined): PlayerInput | false {
+  return startGame(s).room.input(id, input) ?? false;
 }
 
 /**

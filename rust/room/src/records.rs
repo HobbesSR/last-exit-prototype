@@ -15,6 +15,7 @@ use last_exit_core::tick::{
 
 use crate::json::Json;
 use crate::layout::Layout;
+use crate::receive::Receiver;
 use crate::schema::{
     AmmoFamily, Blood, BodyKind, Channel, ContainerVariant, Discontinuity, EffectKind, ItemKind,
     Owner, PlayerStatus, Projector, ProjectorState, Shape, ToolKind, TrapKind, Weapon,
@@ -225,32 +226,12 @@ impl From<ActorKind> for Role {
     }
 }
 
-/// Who holds a roster place, and the receive boundary's state for them, which Node keeps until stage 5 (docs/27.5).
+/// Who holds a roster place.
 #[derive(Clone, Debug, Layout, PartialEq)]
 pub struct Seat {
     pub id: String,
     pub name: String,
     pub kit: String,
-    /// The newest input sequence a tick has consumed, plus one: zero before any.
-    pub consumed: u32,
-    pub input_stalled: Option<u32>,
-    /// How early the newest stamped inputs came, in ticks, and how late when `late`.
-    pub input_margin: Option<Margin>,
-    pub input_lead_ticks: Option<Tick>,
-}
-
-#[derive(Clone, Copy, Debug, Layout, PartialEq)]
-pub struct Margin {
-    pub ticks: u32,
-    pub late: bool,
-}
-
-impl Margin {
-    /// The ticks to spare, negative when late.
-    pub fn signed(self) -> i32 {
-        let ticks = self.ticks as i32;
-        if self.late { -ticks } else { ticks }
-    }
 }
 
 /// What is fixed about a roster place.
@@ -359,6 +340,7 @@ pub struct PlayerContext<'a> {
     pub player_idx: u32,
     pub place: &'a Place,
     pub seat: &'a SeatText,
+    pub receiver: &'a Receiver,
     pub handover: Option<Handover>,
     pub stranded: bool,
     /// Where an actor without a body last stood.
@@ -369,12 +351,11 @@ pub struct PlayerContext<'a> {
 }
 
 /// A [`Seat`] with its text shared.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SeatText {
     pub id: Rc<str>,
     pub name: Rc<str>,
     pub kit: Rc<str>,
-    pub numbers: Seat,
 }
 
 impl From<Seat> for SeatText {
@@ -383,7 +364,6 @@ impl From<Seat> for SeatText {
             id: seat.id.as_str().into(),
             name: seat.name.as_str().into(),
             kit: seat.kit.as_str().into(),
-            numbers: seat,
         }
     }
 }
@@ -424,8 +404,8 @@ fn channel(channel: core::Channel, stations: &[Station], ticks: Tick) -> Option<
 
 impl Player {
     pub fn of(actor: &Actor, c: &PlayerContext) -> Self {
-        let (tick, numbers, vitals, carried) =
-            (c.tick, &c.seat.numbers, &actor.vitals, &actor.inventory);
+        let (tick, receiver, vitals, carried) =
+            (c.tick, c.receiver, &actor.vitals, &actor.inventory);
         let slots = &carried.slots[..c.place.inventory_slots.min(carried.slots.len())];
         let kept = !slots.is_empty();
         let weapon = if kept {
@@ -470,7 +450,7 @@ impl Player {
             input: Input {
                 sneak: c.handover.is_none().then_some(actor.sneak),
             },
-            last_seq: numbers.consumed as i32 - 1,
+            last_seq: receiver.consumed as i32 - 1,
             seat: c.place.seat,
             inventory: kept.then(|| {
                 let carried = |item: &core::CarriedItem| CarriedItem {
@@ -489,9 +469,9 @@ impl Player {
                 automatic: carried.reserves[1],
                 shotgun: carried.reserves[2],
             }),
-            input_stalled: numbers.input_stalled,
-            input_margin: numbers.input_margin.map(Margin::signed),
-            input_lead_ticks: numbers.input_lead_ticks,
+            input_stalled: receiver.stalled,
+            input_margin: receiver.margin,
+            input_lead_ticks: receiver.lead,
             view_lag_ticks: positive(actor.view_lag).filter(|_| c.handover.is_none()),
             reload: carried.reload.map(|reload| Reload {
                 slot: reload.slot.into(),

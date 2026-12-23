@@ -17,6 +17,12 @@ export const ToolKindNames = Object.freeze(['grappling-hook', 'shield-projector'
 export const TrapKindNames = Object.freeze(['mine', 'turret', 'flame', 'spider'] as const);
 export const WeaponNames = Object.freeze(['pistol', 'rifle', 'shotgun', 'smg'] as const);
 
+// What a client and the receive boundary agree on (rust/room/src/receive.rs, and REPEAT_TICKS in rust/core/src/tick/input.rs).
+export const INTERPOLATION_DELAY_TICKS = 2;
+export const MAX_INPUT_LEAD_TICKS = 28;
+export const MAX_VIEW_LAG_TICKS = 10;
+export const REPEAT_TICKS = 10;
+
 /** Every record, by name, as the descriptor codec reads it. */
 export const WIRE_RECORDS = {
   Blood: { fields: [
