@@ -311,12 +311,17 @@ try {
   // T sends the followed player to the open ground under the cursor (#247).
   const view = await dev.evaluate(() => { const box = document.querySelector('#game canvas').getBoundingClientRect(); return { ...window.arenaDebug(), left: box.left, top: box.top }; });
   const subjectAt = () => stateOf(room.game).players.find(p => p.id === subject), before = subjectAt();
+  // The match refuses a spot someone stands on, and the bots keep walking.
+  const others = stateOf(room.game).players.filter(p => p.id !== subject && p.status === 'active');
   const spot = [[300, 0], [-300, 0], [0, 250], [0, -250], [250, 200], [-250, -200]].map(([dx, dy]) => ({ x: Math.round(before.x + dx), y: Math.round(before.y + dy) }))
-    .find(point => canOccupy(room.game.map, point.x, point.y, 12));
+    .find(point => canOccupy(room.game.map, point.x, point.y, 12) && others.every(p => Math.hypot(p.x - point.x, p.y - point.y) > 100));
   assert.ok(spot, 'there is open ground near the subject');
   await dev.mouse.move(view.left + (spot.x - view.camera.x) * view.camera.zoom, view.top + (spot.y - view.camera.y) * view.camera.zoom);
+  const real = room.match.teleport; let asked = null;
+  room.match.teleport = (id, x, y) => { asked = { x, y, admitted: real(id, x, y) }; return asked.admitted; };
   await dev.keyboard.press('KeyT');
-  await until(() => { const at = subjectAt(); return Math.hypot(at.x - spot.x, at.y - spot.y) < 3; }, () => `the subject was teleported to ${JSON.stringify(spot)}: at ${subjectAt().x},${subjectAt().y}`);
+  await until(() => { const at = subjectAt(); return Math.hypot(at.x - spot.x, at.y - spot.y) < 3; }, () => `the subject was teleported to ${JSON.stringify(spot)}: at ${subjectAt().x},${subjectAt().y}, asked ${JSON.stringify(asked)}`);
+  room.match.teleport = real;
   await dev.waitForFunction(() => document.getElementById('toast').textContent.endsWith('moved'));
   await dev.keyboard.press('Escape');
   await dev.waitForFunction(() => window.arenaDebug().follow === null);
