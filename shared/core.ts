@@ -63,15 +63,15 @@ export interface CoreExports {
   /** For the parity check with `shared/playable-area.ts` and `shared/shape-queries.ts` only. */
   collision_inside(map: number, x: number, y: number, radius: number): number;
   collision_depth(map: number, collider: number, x: number, y: number, radius: number): number;
-  // Bounded local prediction islands (`rust/core/src/tick/solve.rs`, #1428).
+  // One prediction island, stepped by hand: the solver witness of `tests/physics-openings.test.js` and `physics-world.browser.mjs`.
   prediction_new(words: number, length: number): number;
   prediction_free(island: number): void;
   prediction_step(island: number, x: number, y: number, acceleration: number, observe: number): number;
-  // Batched motor query (`rust/core/src/tick/motor.rs`, #1241).
-  motor_query_new(surfaces: number, surfaceCount: number): number;
-  motor_query_free(query: number): void;
-  motor_query_input(query: number, words: number): number;
-  motor_query_run(query: number, useSurfaces: number, actorCount: number): number;
+  // The local player's prediction (`rust/core/src/tick/prediction.rs`, #2178), through `shared/physics/predictor-core.ts`.
+  predictor_new(words: number, length: number): number;
+  predictor_free(predictor: number): void;
+  predictor_correct(predictor: number, words: number, length: number): number;
+  predictor_input(predictor: number, words: number, length: number): number;
 }
 
 /** The generated modules holding each WASM module's bytes; named through variables so tsc need not find them. */

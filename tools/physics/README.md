@@ -16,6 +16,13 @@ Sequential P9 client measurement (after other tests finish):
 node tests/bench-client.mjs --json
 ```
 
+What a bad link does to the local player (#2178, about 10 s), and the local game over one while `npm run dev` runs:
+
+```powershell
+node tools/physics/prediction-feel.mjs
+node tools/physics/play-bad-link.mjs --profile=wifi
+```
+
 The client benchmark uses `defaultContent()` unless `--content=<id>` selects
 another shipped set, and includes `physicsPrediction` statistics on live runs.
 

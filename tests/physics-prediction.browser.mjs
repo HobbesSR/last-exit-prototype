@@ -22,32 +22,31 @@ try {
   collectBrowserErrors(page, errors);
   await page.goto(base);
   const result = await page.evaluate(async () => {
-    const { createPhysicsPrediction, PREDICTION_LIMITS } = await import('/physics-prediction.js');
+    const { createPhysicsPrediction } = await import('/physics-prediction.js');
     const map = { width: 600, height: 400, obstacles: [], gates: [],
       playableArea: { cellSize: 100, rows: Array.from({ length: 4 }, (_, y) => ({ y, runs: [[0, 6]] })) } };
-    const own = (x = 100, vx = 0) => ({ id: 'actor:self', actorId: 'self', kind: 'actor',
+    const own = (x = 100, vx = 0) => ({ id: 1, actorId: 'self', kind: 'actor',
       shape: { kind: 'circle', radius: 9.6 }, x, y: 200, vx, vy: 0, angle: 0, generation: 1 });
     const frame = (tick, lastSeq = -1, x = 100, vx = 0) => ({ tick, physicsProfile: 'P2',
       predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4 },
       players: [{ id: 'self', role: 'contestant', x, y: 200, status: 'active', boost: 0, stun: 0, lastSeq, hp: 100 }],
       bodies: [own(x, vx)], tethers: [], gates: [] });
-    let clock = 0;
-    const predictor = await createPhysicsPrediction(map, 'self', { clock: () => clock });
+    const predictor = await createPhysicsPrediction(map, 'self');
     try {
       predictor.correct(frame(1));
       // Stamped a tick ahead of the next, as the client's clock aims (#1096), so frame 2 leaves it pending.
       const afterInput = { ...predictor.input({ seq: 0, tick: 3, x: 1, y: 0, attack: true }) };
-      clock = 75; // A 75 ms synthetic delivery delay.
       const beforeCorrection = { ...predictor.value() };
       predictor.correct(frame(2, -1));
       const afterReplay = { ...predictor.value() };
       const replayed = predictor.stats().replayed;
       predictor.correct(frame(3, 0, afterInput.x, afterInput.vx));
       const acknowledged = { ...predictor.value() };
-      for (let seq = 1; seq <= PREDICTION_LIMITS.replay + 1; seq++)
-        predictor.input({ seq, tick: 3 + seq, x: 1, y: 0 });
-      const cap = predictor.stats();
-      return { afterInput, beforeCorrection, afterReplay, replayed, acknowledged, cap,
+      // The frames stop for 30 ticks, then one arrives.
+      for (let seq = 1; seq <= 30; seq++) predictor.input({ seq, tick: 3 + seq, x: 1, y: 0 });
+      const silent = predictor.stats().tick;
+      predictor.correct(frame(30, 27, 300, 180));
+      return { afterInput, beforeCorrection, afterReplay, replayed, acknowledged, silent, resumed: predictor.stats(),
         resources: performance.getEntriesByType('resource').map(entry => entry.name) };
     } finally { predictor.dispose(); }
   });
@@ -56,9 +55,8 @@ try {
   assert.ok(Math.abs(result.afterReplay.x - result.afterInput.x) < 0.001, 'delayed correction replays pending input once');
   assert.equal(result.replayed, 1);
   assert.ok(Math.abs(result.acknowledged.x - result.afterInput.x) < 0.001, 'acknowledged input is not replayed');
-  assert.equal(result.cap.reason, 'replay-cap');
-  assert.ok(result.cap.replayed <= 8);
-  assert.equal(result.cap.inputs, 0);
+  assert.equal(result.silent, 19, 'prediction stops 16 ticks past the last frame');
+  assert.deepEqual([result.resumed.tick, result.resumed.replayed], [33, 3], 'and the next frame resumes it, with the inputs still unspent');
   assert.ok(result.resources.some(name => /core-wasm\.generated/.test(name)), 'Chrome loaded the core, which holds Rapier (#1192)');
   assert.deepEqual(errors, []);
   await page.close();
@@ -71,7 +69,7 @@ try {
   await live.getByRole('button', { name: 'Start match', exact: true }).click();
   await live.waitForFunction(version => window.arenaDebug?.().phase === 'live' &&
     window.arenaDebug().version === version &&
-    window.arenaDebug().physicsPrediction?.rebuilds > 0, PHYSICS_VERSION, { timeout: 15000 });
+    window.arenaDebug().physicsPrediction?.tick > 0, PHYSICS_VERSION, { timeout: 15000 });
   const initial = await live.evaluate(() => window.arenaDebug());
   await live.evaluate(() => {
     window.__predictionSamples = [];
@@ -91,19 +89,19 @@ try {
   assert.ok(moved.debug.me.x > initial.me.x + 40, 'real server consumed browser movement');
   assert.ok(moved.samples.some(sample => sample.predicted > sample.authority + 0.1),
     'own predicted pose leads the received authoritative frame');
-  assert.ok(moved.debug.physicsPrediction.rebuilds > 0 && moved.debug.physicsPrediction.replayed <= 8);
+  assert.ok(moved.debug.physicsPrediction.hold === null && moved.debug.physicsPrediction.replayed <= 16);
   const previousId = moved.debug.me.id;
   await live.reload();
   await live.waitForFunction(id => window.arenaDebug?.().phase === 'live' &&
-    window.arenaDebug().me?.id === id && window.arenaDebug().physicsPrediction?.rebuilds > 0,
+    window.arenaDebug().me?.id === id && window.arenaDebug().physicsPrediction?.tick > 0,
   previousId, { timeout: 15000 });
   const resumed = await live.evaluate(() => window.arenaDebug());
   await live.keyboard.down('KeyD'); await live.waitForTimeout(650); await live.keyboard.up('KeyD');
   await live.waitForFunction(x => window.arenaDebug().me.x > x + 40, resumed.me.x, { timeout: 5000 });
-  assert.ok((await live.evaluate(() => window.arenaDebug().physicsPrediction.replayed)) <= 8);
+  assert.ok((await live.evaluate(() => window.arenaDebug().physicsPrediction.replayed)) <= 16);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, browser: browser.version(), scheduling: 'synthetic 75 ms delay plus live socket',
-    checks: ['production predictor and Rapier in the core', 'own pose', 'delayed correction', 'replay cap',
+  console.log(JSON.stringify({ passed: true, browser: browser.version(), scheduling: 'late and missing frames, plus live socket',
+    checks: ['production predictor and Rapier in the core', 'own pose', 'delayed correction', 'prediction horizon',
       'live input/projection/presentation wiring', 'reload reconnect'] }));
   await live.close();
 } finally { await browser.close(); await server.close(); }

@@ -2,7 +2,7 @@ import { itemCatalogue } from './item-catalogue.ts';
 import { EntityId, type EffectId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
 import { TILE } from '../movement.ts';
-import { motorTuning } from '../motor-core.ts';
+import { motorSurfaces, motorTuning } from '../motor-core.ts';
 import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
@@ -18,7 +18,7 @@ import { contentSizes } from './content.ts';
 import { actorWord, bodyOrder } from './tick-codec.ts';
 import { getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
 import { WordReader, WordWriter } from './words.ts';
-import type { BodyRef, BodySpec as CoreBody, BotLabel, CompletedTick, Cue, Effect, Inbound, Known, Memory, MotorSurface, Opening, Point, Row, Setup, Snapshot,
+import type { BodyRef, BodySpec as CoreBody, BotLabel, CompletedTick, Cue, Effect, Inbound, Known, Memory, Opening, Point, Row, Setup, Snapshot,
   Tick } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, PlayerId, PlayerIdx, StationId, TrapId } from '../types.ts';
@@ -174,8 +174,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   };
 
   // --- Floors ------------------------------------------------------------
-  const surfaces: MotorSurface[] = (s.map.motorSurfaces ?? []).map(f => ({ id: f.id, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
-    speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
+  const surfaces = motorSurfaces(s.map.motorSurfaces);
 
   return {
     setup: { seed: s.seed, timeLimit: s.timeLimit, opening, bodies: bodies.sort((a, b) => bodyOrder(a.id, b.id)),

@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 32 adds optional explosive-barrel `profile` and `fuse` fields to `OwnerProp` (#1739). */
-export const WIRE_VERSION = 33;
+/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 34 adds the player's own `dash` (#2178). */
+export const WIRE_VERSION = 34;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

@@ -7,7 +7,7 @@ import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRad
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
-import { PREDICTION_LIMITS } from '/physics-prediction-limits.js';
+import { easeEye } from './eye.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
 import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint, lightingFields } from './appearance.js';
@@ -23,9 +23,6 @@ import {
   FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
-
-// Eye settling time constant, chosen to match the previous `delta / 40` at 60 Hz.
-const EYE_TAU_MS = 31;
 
 /**
  * The arena's Phaser scene: lifecycle, input, the camera and its eased eye, sight and shade, and the
@@ -259,9 +256,6 @@ export function makeArenaScene(api) {
      * step at the input tick.
      */
     stepEye(state, map, actorBodies, self, selfBody, rawDelta, delta) {
-      // Exponential, so the eye settles on the same time constant whatever the frame rate; a plain
-      // fraction of the frame delta eases faster on a slow client than a fast one.
-      const ease = 1 - Math.exp(-delta / EYE_TAU_MS);
       // A followed replay subject drives the same eased eye the player's own view uses, so a followed
       // camera glides exactly like a live one and cuts only when the subject changes or teleports.
       // A directed view's eye is the followed player or nobody: never the viewer's own player, whose
@@ -273,19 +267,17 @@ export function makeArenaScene(api) {
       const focus = api.directed() ? follow : self;
       const focusBody = api.directed() ? followBody : selfBody;
       const eyeBodyKey = focus ? { focusId: focus.id, bodyId: focusBody?.id, generation: focusBody?.generation,
-        predictionCut: api.localPhysics?.() ? api.predictionCut?.() : undefined,
         profile: focusBody ? state.physicsProfile : undefined,
         placementTick: focusBody?.discontinuity === 'placed' ? state.tick : null } : null;
       const previousEyeBodyKey = this.eyeBodyKey;
       const bodyCut = eyeBodyKey && previousEyeBodyKey && (focusBody || previousEyeBodyKey.bodyId != null) &&
         (eyeBodyKey.focusId !== previousEyeBodyKey.focusId || eyeBodyKey.bodyId !== previousEyeBodyKey.bodyId ||
-          eyeBodyKey.generation !== previousEyeBodyKey.generation || eyeBodyKey.profile !== previousEyeBodyKey.profile || eyeBodyKey.predictionCut !== previousEyeBodyKey.predictionCut ||
+          eyeBodyKey.generation !== previousEyeBodyKey.generation || eyeBodyKey.profile !== previousEyeBodyKey.profile ||
           eyeBodyKey.placementTick != null && eyeBodyKey.placementTick !== previousEyeBodyKey.placementTick);
       this.eyeBodyKey = eyeBodyKey;
-      if (!focus) this.eye = null;
-      else if (!this.eye || bodyCut || Math.hypot(focus.x - this.eye.x, focus.y - this.eye.y) > 150 ||
-        api.localPhysics?.() && ((rawDelta ?? delta) > PREDICTION_LIMITS.eyeSnapMs || !sweptClear(map, this.eye, focus, selfBody ? bodyRadius(selfBody.shape) : 12))) this.eye = { x: focus.x, y: focus.y };
-      else { this.eye.x = Phaser.Math.Linear(this.eye.x, focus.x, ease); this.eye.y = Phaser.Math.Linear(this.eye.y, focus.y, ease); }
+      const local = api.localPhysics?.(), correction = local ? api.takeCorrection?.() : null;
+      this.eye = easeEye(this.eye, focus, { cut: bodyCut, local, correction, delta, rawDelta,
+        clear: (from, to) => sweptClear(map, from, to, selfBody ? bodyRadius(selfBody.shape) : 12) });
       return this.eye;
     }
     /** Cover only playable ground with the out-of-sight shade wash so void never takes fog (#1606). */

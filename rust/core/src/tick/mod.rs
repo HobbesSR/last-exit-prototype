@@ -10,6 +10,7 @@ pub mod codec;
 mod combat;
 mod content;
 mod discovery;
+mod drive;
 mod hazards;
 mod hearing;
 mod hook;
@@ -24,6 +25,7 @@ mod opening;
 mod order;
 mod output;
 mod placement;
+mod prediction;
 pub mod presentation;
 mod projectile;
 mod projector;
@@ -73,12 +75,15 @@ pub use inventory::{
     SLOT_COUNT, ToolKind, Utility,
 };
 pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules, ItemSwitches};
-pub use motor::{MotorQuery, MotorSurface, MotorTuning};
+pub use motor::{MotorSurface, MotorTuning};
 pub use movement::{Movement, MovementIntent};
 pub use opening::Opening;
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
+pub use prediction::{
+    PREDICTION_HORIZON, Predicted, Prediction, PredictionFrame, PredictionInput, PredictionMap,
+};
 pub use projector::{
     CAPACITY_RATIO as PROJECTOR_CAPACITY_RATIO, Phase as ProjectorPhase, Projector,
 };

@@ -1,256 +1,129 @@
+// The browser's half of prediction: that the core is given what the client holds, and that its corrections reach the eye.
+// The replay itself is the core's (rust/core/src/tick/prediction/tests.rs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPhysicsPrediction, PREDICTION_LIMITS } from '../public/physics-prediction.js';
-import { openArea } from './helpers/arena.js';
+import { createPhysicsPrediction } from '../public/physics-prediction.js';
+import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
+import { arena, openArea } from './helpers/arena.js';
+import { identifyItems } from './helpers/item-identity.js';
+import { renderedPlayerView } from './helpers/relational.js';
 
-const map = () => ({ width: 600, height: 400, obstacles: [], gates: [],
-  playableArea: openArea(600, 400, 100) });
-const player = (extra = {}) => ({ id: 'self', role: 'contestant', status: 'active', x: 100, y: 200,
+const map = (extra = {}) => ({ width: 600, height: 400, obstacles: [], gates: [], playableArea: openArea(600, 400, 100), ...extra });
+const player = (extra = {}) => ({ id: 'self', playerIdx: 0, role: 'contestant', status: 'active', x: 100, y: 200,
   boost: 0, stun: 0, lastSeq: -1, inventory: ['kept'], health: 80, ...extra });
-const body = (extra = {}) => ({ id: 'actor:self', actorId: 'self', kind: 'actor',
-  shape: { kind: 'circle', radius: 9.6 }, x: 100, y: 200, angle: 0,
-  vx: 0, vy: 0, generation: 1, ...extra });
-const frame = (tick, extra = {}) => ({ tick, physicsProfile: 'P2',
-  predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4 },
+const body = (extra = {}) => ({ id: 1, owner: { kind: 'actor', playerIdx: 0 }, kind: 'actor',
+  shape: { kind: 'circle', radius: 9.6 }, x: 100, y: 200, angle: 0, vx: 0, vy: 0, generation: 1, ...extra });
+const frame = (tick, extra = {}) => ({ tick, physicsProfile: 'P2', predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4, surfaces: true },
   players: [player()], bodies: [body()], tethers: [], gates: [], ...extra });
-// Stamped for the tick after the correction `after`, one tick per sequence number (#1096).
-const move = (seq, after = 1) => ({ seq, tick: after + 1 + seq, x: 1, y: 0, sneak: false, attack: true, interact: true });
-const predictor = (arena = map(), clock = () => 0) => createPhysicsPrediction(arena, 'self', { clock });
+const right = seq => ({ seq, tick: seq + 2, x: 1, y: 0, sneak: false, attack: true, interact: true });
+const using = async (on, run) => { const p = await createPhysicsPrediction(on, 'self'); try { return run(p); } finally { p.dispose(); } };
+/** Where eight ticks of walking right end. */
+const walked = (on, first = frame(1)) => using(on, p => { p.correct(first); for (let seq = 0; seq < 8; seq++) p.input(right(seq)); return p.value().x; });
 
-test('optional step observer captures input and replay contacts without changing prediction', async () => {
-  const samples = [];
-  const plain = await predictor();
-  const observed = await createPhysicsPrediction(map(), 'self', { clock: () => 0, observeStep(sample) {
-    assert.equal(observed.stats().tick, sample.tick, 'callback sees the completed step tick');
-    assert.ok(observed.value().x > 100, 'callback sees the completed movement');
-    samples.push(structuredClone(sample));
-    // Diagnostics belong to the observer, never to retained solver state.
-    sample.contacts.length = 0;
-  } });
-  const proxy = { id: 'prop:witness', kind: 'prop', shape: { kind: 'circle', radius: 12 },
-    x: 130, y: 200, angle: 0, vx: 0, vy: 0, generation: 1 };
+test('prediction moves only the player, and leaves gameplay and the frame alone', () => using(map(), p => {
+  const first = frame(1);
+  p.correct(first);
+  const moved = p.input(right(0));
+  assert.ok(moved.x > 100 && moved.x < 130, `one tick moved ${moved.x}`);
+  assert.deepEqual([moved.y, moved.inventory, moved.health], [200, ['kept'], 80]);
+  assert.deepEqual(first, frame(1));
+  assert.deepEqual(p.input(right(0)), moved, 'a sent input cannot run twice');
+  assert.deepEqual({ ...p.stats(), error: null }, { hold: null, tick: 2, replayed: 0, corrections: 0, error: null });
+  // The server spent it and agrees, so the next frame moves nothing.
+  p.correct(frame(2, { players: [player({ lastSeq: 0 })], bodies: [body({ x: moved.x, vx: 180 })] }));
+  assert.deepEqual([p.value().x, p.stats().error, p.stats().corrections], [moved.x, 0, 0]);
+}));
+
+test('walls, closed gates and solid bodies in view stop the player; open gates, loot and what is not sent do not', async () => {
+  const gate = open => map({ gates: [{ id: 'door', gateIdx: 0, x: 130, y: 200, w: 20, h: 100, kind: 'gate', open }] });
+  const beside = extra => frame(1, { bodies: [body(), { ...body({ id: 2, x: 130 }), owner: { kind: 'actor', playerIdx: 1 }, ...extra }] });
+  const free = await walked(map());
+  assert.ok(free > 150);
+  assert.equal(await walked(gate(true)), free);
+  assert.equal(await walked(gate(true), frame(1, { gates: [{ gateIdx: 0, open: true }] })), free);
+  assert.equal(await walked(map(), beside({ owner: { kind: 'item', itemId: 9 } })), free);
+  for (const [what, x] of [
+    ['wall', await walked(map({ obstacles: [{ id: 'wall', x: 130, y: 150, w: 20, h: 100 }] }))],
+    ['closed gate', await walked(gate(true), frame(1, { gates: [{ gateIdx: 0, open: false }] }))],
+    ['player', await walked(map(), beside({}))],
+    ['prop', await walked(map(), beside({ kind: 'prop', owner: { kind: 'prop', propId: 0 } }))],
+  ]) assert.ok(x < 122, `${what}: reached ${x}`);
+  assert.ok(await walked(map({ motorSurfaces: [{ id: 'slow', x: 0, y: 0, w: 600, h: 400, priority: 0, speed: 0.5, traction: 0.5, braking: 0.5 }] })) < free - 20,
+    'an authored floor slows the prediction');
+});
+
+test('the eye is asked to hide a mistake, to show a push, and to cut to a placement', () => using(map(), p => {
+  p.correct(frame(1));
+  assert.deepEqual(p.takeCorrection(), { x: 0, y: 0, placed: false });
+  p.input(right(0)); p.input(right(1));
+  const ahead = p.value().x;
+  // The input came too late: the server had nothing to spend.
+  p.correct(frame(2));
+  const back = p.value().x - ahead;
+  assert.ok(back < -1);
+  assert.deepEqual(p.takeCorrection(), { x: back, y: 0, placed: false });
+  assert.deepEqual(p.takeCorrection(), { x: 0, y: 0, placed: false }, 'each is given once');
+  // The server spent it, and something moved the player as well.
+  p.correct(frame(3, { players: [player({ lastSeq: 1 })], bodies: [body({ y: 230 })] }));
+  assert.equal(p.value().y, 230);
+  assert.deepEqual(p.takeCorrection(), { x: 0, y: 0, placed: false });
+  p.correct(frame(4, { players: [player({ lastSeq: 1 })], bodies: [body({ discontinuity: 'placed' })] }));
+  assert.equal(p.takeCorrection().placed, true);
+}));
+
+test('while tethered the player is the server\'s; a finished player has no motion to predict', () => using(map(), p => {
+  p.correct(frame(1));
+  p.correct(frame(2, { predictionTethered: true }));
+  assert.equal(p.stats().hold, 'tethered');
+  assert.equal(p.input(right(1)).x, 100);
+  p.correct(frame(3, { tethers: [{ id: 5, a: 7, b: 1 }] }));
+  assert.equal(p.stats().hold, 'tethered');
+  p.correct(frame(4));
+  assert.equal(p.stats().hold, null);
+  p.correct(frame(5, { players: [player({ status: 'eliminated' })], bodies: [] }));
+  assert.equal(p.stats().hold, 'absent');
+}));
+
+/** Plays a match holding Dash and a pistol, three inputs ahead of it, and compares every tick. `press(i)` adds to input `i`. */
+async function alongside(press) {
+  const content = { ...defaultContent(), roster: { contestants: ['A'], gladiators: [] } };
+  const game = await createGame(7, arena({ cols: 8, rows: 6, spawns: [{ x: 400, y: 400 }] }).map, content);
+  const p = await createPhysicsPrediction(game.map, 'c0');
   try {
-    const correction = frame(1, { bodies: [body(), proxy] });
-    for (const p of [plain, observed]) {
-      p.correct(correction);
-      for (let seq = 0; seq < 3; seq++) p.input({ ...move(seq), ...(seq === 2 ? { tick: 5 } : {}) });
+    game.players[0].bot = false;
+    game.players[0].inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 7, instanceId: 'g', lineageId: 'g' };
+    game.players[0].inventory[4] = { kind: 'tool', tool: 'dash', instanceId: 't', lineageId: 't' };
+    game.players[0].selectedSlot = 0;
+    identifyItems(game);
+    step(game);
+    p.correct(renderedPlayerView(game, 'c0'));
+    const LEAD = 3, start = game.tick, shown = [], truth = [];
+    for (let i = 1; i <= 14; i++) {
+      const input = { seq: i, tick: start + i, x: 0, y: 1, aim: 0.4, ...press(i) };
+      setInput(game, 'c0', input);
+      const { x, y } = p.input(input);
+      shown.push({ x, y });
+      if (i <= LEAD) continue;
+      step(game);
+      const { x: atX, y: atY } = stateOf(game).players[0];
+      truth.push({ x: atX, y: atY });
+      p.correct(renderedPlayerView(game, 'c0'));
     }
-    assert.deepEqual(observed.value(), plain.value());
-    assert.deepEqual(observed.stats(), plain.stats());
-    for (const p of [plain, observed]) p.correct(frame(2, { players: [player({ lastSeq: 0 })], bodies: [body(), proxy] }));
-    assert.deepEqual(observed.value(), plain.value(), 'observing replay leaves the result unchanged');
-    assert.deepEqual(observed.stats(), plain.stats());
-    assert.equal(samples.filter(s => s.context === 'input').length, 4);
-    assert.equal(samples.filter(s => s.context === 'replay').length, 3);
-    assert.deepEqual(samples.filter(s => s.context === 'input').map(s => s.seq), [0, 1, undefined, 2]);
-    for (const context of ['input', 'replay']) assert.ok(samples.some(s => s.context === context &&
-      s.contacts.some(c => c.a === 'actor:self' && c.b === 'proxy:prop:witness' && c.type === 'start')),
-    `${context} reports an actual predictor contact`);
-  } finally { plain.dispose(); observed.dispose(); }
+    truth.forEach((at, i) => assert.ok(Math.hypot(at.x - shown[i].x, at.y - shown[i].y) < 1e-6, `tick ${start + i + 1}: ${JSON.stringify([shown[i], at])}`));
+    assert.equal(p.stats().corrections, 0);
+    const { inventory } = stateOf(game).players[0];
+    return { dashed: truth.at(-1).x > 480, gun: Boolean(inventory[0]), tool: Boolean(inventory[4]) };
+  } finally { p.dispose(); disposePhysics(game); }
+}
+
+test('a Dash is predicted where the match takes it, from the press and from any frame since', async () => {
+  assert.deepEqual(await alongside(i => ({ skill: i === 5 })), { dashed: true, gun: true, tool: true });
 });
 
-test('local prediction moves with Rapier, replays unconsumed inputs once, and keeps gameplay authoritative', async () => {
-  const p = await predictor();
-  try {
-    const correction = frame(10);
-    p.correct(correction);
-    const first = p.input(move(0, 10));
-    assert.ok(first.x > 100 && first.x < 130, `one tick moved ${first.x}`);
-    assert.equal(first.y, 200);
-    const once = { ...p.value() };
-    p.input(move(0, 10));
-    assert.deepEqual(p.value(), once, 'duplicate sequence cannot advance the world');
-    assert.deepEqual([p.value().inventory, p.value().health], [['kept'], 80],
-      'predicted attack and interact do not resolve gameplay');
-    assert.deepEqual(correction, frame(10), 'input does not mutate the correction');
-    p.input(move(1, 10));
-    const twice = p.value().x;
-    assert.ok(twice > once.x);
-
-    // Tick 11 ran and spent the input stamped for it; the one stamped 12 is still to come.
-    p.correct(frame(11, { players: [player({ lastSeq: 0 })], bodies: [body({ x: once.x, vx: once.vx })] }));
-    assert.equal(p.stats().replayed, 1, 'only the input for a tick not yet run is replayed');
-    assert.ok(Math.abs(p.value().x - twice) < 0.001, 'fresh correction replays one pending tick');
-    p.input(move(0, 10)); p.input(move(1, 10));
-    assert.ok(Math.abs(p.value().x - twice) < 0.001, 'a sent input cannot run twice');
-  } finally { p.dispose(); }
-});
-
-test('a tick no input was stamped for replays as a repeat, and a stamp stepping back supersedes', async () => {
-  const steady = await predictor(), gapped = await predictor();
-  try {
-    steady.correct(frame(1)); gapped.correct(frame(1));
-    for (let seq = 0; seq < 3; seq++) steady.input(move(seq));
-    // No input for tick 3: the server repeats the held movement, so prediction does too.
-    gapped.input(move(0)); gapped.input({ ...move(1), tick: 4 });
-    assert.ok(Math.abs(gapped.value().x - steady.value().x) < 0.001, 'a gap moves as the held input');
-    assert.equal(gapped.stats().tick, 4);
-    // The client's clock steps back to tick 3: what was predicted for tick 4 is dropped, as the server drops it.
-    gapped.input({ ...move(2), tick: 3, x: 0 });
-    assert.equal(gapped.stats().inputs, 2);
-    assert.equal(gapped.stats().tick, 3);
-  } finally { steady.dispose(); gapped.dispose(); }
-});
-
-test('a late discarded press or release cannot become held movement after correction', async () => {
-  for (const heldX of [0, 1]) {
-    const discarded = await predictor(), control = await predictor();
-    try {
-      for (const p of [discarded, control]) {
-        p.correct(frame(1));
-        p.input({ seq: 0, tick: 2, x: heldX });
-        p.correct(frame(2, { players: [player({ lastSeq: 0 })] }));
-      }
-      discarded.input({ seq: 1, tick: 3, x: 1 - heldX });
-      // Authority spent seq 0 and repeated it: seq 1 arrived too late for tick 3.
-      for (const p of [discarded, control]) {
-        p.correct(frame(3, { players: [player({ lastSeq: 0, inputStalled: 1 })] }));
-        p.input({ seq: 2, tick: 5, x: 0 });
-      }
-      assert.deepEqual(discarded.value(), control.value(), 'tick 4 repeats the acknowledged movement');
-      assert.equal(discarded.stats().tick, 5);
-    } finally { discarded.dispose(); control.dispose(); }
-  }
-});
-
-test('same-tick authorized proxy blocks movement; omission of hidden body does not supply its collision', async () => {
-  const proxy = { id: 'actor:other', actorId: 'other', kind: 'actor',
-    shape: { kind: 'circle', radius: 9.6 }, x: 130, y: 200, angle: 0,
-    vx: 0, vy: 0, generation: 1 };
-  const open = await predictor(), blocked = await predictor();
-  try {
-    open.correct(frame(1));
-    blocked.correct(frame(1, { bodies: [body(), proxy] }));
-    for (let seq = 0; seq < 5; seq++) { open.input(move(seq)); blocked.input(move(seq)); }
-    assert.ok(open.value().x > 130, `omitted hidden proxy left room: ${open.value().x}`);
-    assert.ok(blocked.value().x < 112, `authorized proxy stopped travel: ${blocked.value().x}`);
-    assert.equal(blocked.stats().reason, null);
-  } finally { open.dispose(); blocked.dispose(); }
-});
-
-test('walking across both range edges of a stationary prop keeps pending replay', async () => {
-  const arena = map();
-  arena.width = 1800;
-  arena.playableArea.rows = Array.from({ length: 4 }, (_, y) => ({ y, runs: [[0, 18]] }));
-  const prop = { id: 'prop:crate', kind: 'prop', shape: { kind: 'circle', radius: 12 },
-    x: 1000, y: 250, angle: 0, vx: 0, vy: 0, generation: 1 };
-  const p = await predictor(arena);
-  const correction = tick => {
-    const x = 650 + 20 * (tick - 1);
-    return frame(tick, { players: [player({ x, lastSeq: tick - 2 })],
-      bodies: [body({ x, vx: 400 }), prop] });
-  };
-  try {
-    p.correct(correction(1));
-    for (let seq = 0; seq < 3; seq++) p.input(move(seq));
-    assert.equal(p.stats().inputs, 3);
-    let rangeChanges = 0, wasNear = false;
-    for (let tick = 2; tick <= 36; tick++) {
-      const authoritative = correction(tick);
-      const ownX = authoritative.bodies[0].x;
-      const reach = 9.6 + authoritative.predictionMotor.maxSpeed * PREDICTION_LIMITS.replay / 20 + 48 + prop.shape.radius;
-      const near = Math.abs(prop.x - ownX) <= reach;
-      if (near !== wasNear) rangeChanges++;
-      wasNear = near;
-      p.correct(authoritative);
-      assert.equal(p.stats().reason, null, `correction ${tick} at x=${ownX}`);
-      assert.equal(p.stats().replayed, 2, `correction ${tick} replays both unconsumed inputs`);
-      p.input(move(tick + 1));
-      assert.equal(p.stats().inputs, 3, `tick ${tick} retains three pending inputs`);
-      assert.equal(p.stats().reason, null, `tick ${tick} continues prediction`);
-      assert.ok(p.value().x > ownX, `tick ${tick} remains ahead of authority`);
-    }
-    assert.equal(rangeChanges, 2, 'crate enters and leaves the replay horizon');
-    assert.equal(p.stats().cuts, 0);
-  } finally { p.dispose(); }
-});
-
-test('prediction reads authored surfaces only when the authority says it does', async () => {
-  // A half-speed, half-traction floor everywhere. Without a character profile the authority ignores it (actorMotor).
-  const floor = { ...map(), motorSurfaces: [{ id: 'slow', x: 0, y: 0, w: 600, h: 400, priority: 0, speed: 0.5, traction: 0.5, braking: 0.5 }] };
-  const moved = async (arena, surfaces) => {
-    const p = await predictor(arena);
-    try {
-      p.correct(frame(10, { predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4, surfaces } }));
-      return p.input(move(0, 10)).x - 100;
-    } finally { p.dispose(); }
-  };
-  const bare = await moved(map(), true);
-  assert.equal(await moved(floor, false), bare, 'no-profile authority: the floor changes nothing');
-  assert.ok(await moved(floor, true) < bare, 'profiled authority: the floor slows the predicted step');
-});
-
-test('map wall remains a fixed blocker in the prediction island', async () => {
-  const arena = map();
-  arena.obstacles.push({ id: 'wall', x: 130, y: 150, w: 20, h: 100 });
-  const p = await predictor(arena);
-  try {
-    p.correct(frame(1));
-    for (let seq = 0; seq < 6; seq++) p.input(move(seq));
-    assert.ok(p.value().x < 122, `wall stopped travel: ${p.value().x}`);
-    assert.equal(p.stats().reason, null);
-  } finally { p.dispose(); }
-});
-
-test('sensor loot lifecycle does not invalidate an unrelated local contact island', async () => {
-  const p = await predictor();
-  try {
-    // Stamped for tick 3, so the frame for tick 2 leaves it to replay.
-    p.correct(frame(1)); p.input(move(0, 2));
-    const loot = { ...body({ id: 'item:loot', actorId: undefined }), kind: 'prop', itemId: 'loot' };
-    p.correct(frame(2, { bodies: [body(), loot] }));
-    assert.equal(p.stats().reason, null);
-    assert.equal(p.stats().replayed, 1);
-    assert.ok(p.value().x > 100, 'sensor appearance neither blocks nor discards movement');
-  } finally { p.dispose(); }
-});
-
-test('corrections detach from input frames and cut on gaps, profile, generation, placement and tether', async () => {
-  for (const [label, next, reason] of [
-    ['gap', frame(3), 'frame-gap'],
-    ['profile', frame(2, { physicsProfile: 'P3' }), 'profile-or-generation'],
-    ['generation', frame(2, { bodies: [body({ generation: 2 })] }), 'profile-or-generation'],
-    ['placement', frame(2, { bodies: [body({ discontinuity: 'placed' })] }), 'placement'],
-    ['tether', frame(2, { tethers: [{ a: 'actor:self', b: 'actor:other' }] }), 'tethered'],
-    ['hidden tether', frame(2, { predictionTethered: true }), 'tethered'],
-  ]) {
-    const p = await predictor();
-    try {
-      const first = frame(1);
-      p.correct(first);
-      p.input(move(0));
-      first.bodies[0].x = 999;
-      first.players[0].health = 1;
-      p.correct(next);
-      assert.equal(p.stats().reason, reason, label);
-      assert.equal(p.value().x, 100, `${label} snaps to authority`);
-      assert.equal(p.stats().inputs, 0, `${label} clears pending input`);
-    } finally { p.dispose(); }
-  }
-});
-
-test('stale authority and replay overflow cut speculative movement at their limits', async () => {
-  let now = 0;
-  const stale = await predictor(map(), () => now);
-  try {
-    stale.correct(frame(1));
-    now = PREDICTION_LIMITS.staleMs + 1;
-    stale.input(move(0));
-    assert.equal(stale.stats().reason, 'stale-authority');
-    assert.equal(stale.value().x, 100);
-    assert.equal(stale.stats().inputs, 0);
-  } finally { stale.dispose(); }
-
-  const capped = await predictor();
-  try {
-    capped.correct(frame(1));
-    for (let seq = 0; seq <= PREDICTION_LIMITS.replay; seq++) capped.input(move(seq));
-    assert.equal(capped.stats().reason, 'replay-cap');
-    assert.equal(capped.value().x, 100);
-    assert.equal(capped.stats().inputs, 0);
-    capped.input(move(PREDICTION_LIMITS.replay));
-    assert.equal(capped.stats().inputs, 0, 'cut input cannot be re-admitted');
-    for (let tick = 2; tick < 40; tick++) capped.correct(frame(tick));
-    assert.equal(capped.stats().frames, PREDICTION_LIMITS.frames);
-  } finally { capped.dispose(); }
+test('a press with a drop dashes unless the drop takes the Dash, as in the match', async () => {
+  const both = { skill: true, drop: true }, at5 = extra => i => i === 5 ? { ...both, ...extra } : {};
+  assert.deepEqual(await alongside(at5()), { dashed: true, gun: false, tool: true }, 'the selected gun');
+  assert.deepEqual(await alongside(at5({ slot: 4 })), { dashed: false, gun: true, tool: false }, 'the Dash, by its slot');
+  assert.deepEqual(await alongside(i => i === 4 ? { slot: 4 } : at5()(i)), { dashed: false, gun: true, tool: false }, 'the Dash, selected by an input not yet spent');
 });

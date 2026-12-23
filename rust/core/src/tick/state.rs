@@ -28,7 +28,7 @@ ids!(
 );
 
 /// The order of these variants is the actor-kind order in 27.2 A6.
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum ActorKind {
     Contestant,
     Gladiator,

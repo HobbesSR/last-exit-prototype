@@ -168,7 +168,11 @@ pub fn boundary() -> Boundary {
         .root::<LabSpring>(JavaScript)
         // A list of these is a prediction island's bodies.
         .root::<BodySpec>(JavaScript)
+        .root::<PredictionMap>(JavaScript)
+        .root::<PredictionFrame>(JavaScript)
+        .root::<PredictionInput>(JavaScript)
         .root::<LootDraw>(JavaScript)
+        .root::<Predicted>(Core)
         .root::<LiveStep>(Core)
         .root::<Snapshot>(Core)
         .root::<Memory>(Core)

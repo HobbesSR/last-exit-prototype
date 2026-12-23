@@ -1012,52 +1012,75 @@ pub unsafe extern "C" fn prediction_step(
         .as_ptr()
 }
 
-/// Allocates a batched motor query (`tick::MotorQuery`) with `surface_count` pre-sorted
-/// 7-word surface rows (`x, y, w, h, speed, traction, braking`).
-///
-/// # Safety
-/// `surfaces` points to `surface_count * 7` initialized `f64`s, or `surface_count == 0`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn motor_query_new(
-    surfaces: *const f64,
-    surface_count: usize,
-) -> *mut tick::MotorQuery {
-    let words = unsafe { items(surfaces, surface_count * 7) };
-    Box::into_raw(Box::new(tick::MotorQuery::new(words)))
+/// A player's prediction and the words of its last answer.
+pub struct Predictor {
+    prediction: tick::Prediction,
+    output: Vec<f64>,
 }
 
-/// Frees a `MotorQuery` allocated by `motor_query_new`.
-///
-/// # Safety
-/// `query` came from `motor_query_new` and has not been freed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn motor_query_free(query: *mut tick::MotorQuery) {
-    if !query.is_null() {
-        unsafe { drop(Box::from_raw(query)) }
+impl Predictor {
+    fn answer(&mut self, predicted: Option<tick::Predicted>) -> *const f64 {
+        let Some(predicted) = predicted else {
+            return std::ptr::null();
+        };
+        self.output.clear();
+        layout::Layout::put(&predicted, &mut self.output);
+        self.output.as_ptr()
     }
 }
 
-/// Resizes the query's input buffer to `words` `f64`s and returns its pointer.
+/// Starts predicting on a map (`PredictionMap`), or null for words that do not decode.
 ///
 /// # Safety
-/// `query` is live.
+/// `words` points to `len` initialized f64 values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn motor_query_input(query: *mut tick::MotorQuery, words: usize) -> *mut f64 {
-    unsafe { (*query).input(words).as_mut_ptr() }
+pub unsafe extern "C" fn predictor_new(words: *const f64, len: usize) -> *mut Predictor {
+    let words = unsafe { items(words, len) };
+    layout::decode(words).map_or(std::ptr::null_mut(), |map| {
+        Box::into_raw(Box::new(Predictor {
+            prediction: tick::Prediction::new(map),
+            output: Vec::new(),
+        }))
+    })
 }
 
-/// Evaluates `actor_count` actors in `query`'s input buffer and returns the output pointer
-/// (`3 * actor_count` `f64`s: `vx, vy, accel` per actor).
+/// # Safety
+/// `predictor` came from `predictor_new` and has not been freed.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn predictor_free(predictor: *mut Predictor) {
+    drop(unsafe { Box::from_raw(predictor) });
+}
+
+/// Takes a `PredictionFrame` and returns a `Predicted`, valid until the next call, or null for words that do not decode.
 ///
 /// # Safety
-/// `query` is live and its input buffer holds `8 + actor_count * 6` words.
+/// `predictor` is live, and `words` points to `len` initialized f64 values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn motor_query_run(
-    query: *mut tick::MotorQuery,
-    use_surfaces: u32,
-    actor_count: usize,
+pub unsafe extern "C" fn predictor_correct(
+    predictor: *mut Predictor,
+    words: *const f64,
+    len: usize,
 ) -> *const f64 {
-    unsafe { (*query).run(use_surfaces != 0, actor_count).as_ptr() }
+    let (predictor, words) = unsafe { (&mut *predictor, items(words, len)) };
+    let predicted = layout::decode(words).ok();
+    let predicted = predicted.and_then(|frame| predictor.prediction.correct(frame));
+    predictor.answer(predicted)
+}
+
+/// Takes a `PredictionInput` and returns a `Predicted`, valid until the next call, or null before any frame.
+///
+/// # Safety
+/// `predictor` is live, and `words` points to `len` initialized f64 values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn predictor_input(
+    predictor: *mut Predictor,
+    words: *const f64,
+    len: usize,
+) -> *const f64 {
+    let (predictor, words) = unsafe { (&mut *predictor, items(words, len)) };
+    let predicted = layout::decode(words).ok();
+    let predicted = predicted.and_then(|input| predictor.prediction.input(input));
+    predictor.answer(predicted)
 }
 
 #[cfg(test)]

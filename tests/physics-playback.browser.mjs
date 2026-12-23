@@ -43,7 +43,7 @@ try {
     }
     scene.update(performance.now(), 16);
     return { calls, actorX: scene.actors.get('self').container.x,
-      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/prediction-core\.ts/i.test(entry.name)) };
+      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/predictor-core\.ts/i.test(entry.name)) };
   });
   assert.ok(result.calls.some(([method, args]) => method === 'propDraw' && args[0] === 'prop-circle-fill' && args[3] === 550 && args[4] === 400), 'visible circle uses recorded pose');
   assert.ok(result.calls.some(([method, args]) => method === 'propDraw' && args[0] === 'prop-box-fill' && args[1] === 36 && args[2] === 24 && args[3] === 600 && args[4] === 400 && args[5] === 0.5), 'rotated box uses recorded shape');
@@ -102,10 +102,11 @@ try {
   const local = await page.evaluate(() => {
     const { map, state, player, api } = window.fixture, scene = window.scene;
     api.localPhysics = () => true;
-    api.predictionCut = () => 1;
+    api.takeCorrection = () => ({ x: 0, y: 0, placed: true });
     player.x = 600; player.y = 400;
     scene.update(performance.now(), 16);
     const first = { x: scene.eye.x, sprite: scene.actors.get('self').container.x };
+    api.takeCorrection = () => null;
     // The render body's retained pose is still 670. Only the local character uses prediction.
     map.obstacles.push({ id: 'correction-wall', x: 625, y: 300, w: 10, h: 200 });
     player.x = 660;

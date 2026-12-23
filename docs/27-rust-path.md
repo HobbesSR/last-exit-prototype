@@ -419,9 +419,10 @@ solver and the old world adapter was retired in #1428 stage 4.
 - **The fixture.** Under `f32` `rapier2d`, `behavior-physics-1.v8.gz` passed unchanged (the scripted snapshots and
   both bot matches; the decided recapture D8 was not needed then). Moving to `rapier2d-f64` (`#1475`) joins the
   `#1463` recapture batch.
-- **Client prediction** (`public/physics-prediction.js`) builds a correction-local island through
-  `shared/physics/prediction-core.ts` and the core `prediction_*` exports. It reuses the match solver
-  for one actor and fixed visible proxies ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)).
+- **Client prediction** is the core's, beside the solver (`tick/prediction.rs`, the `predictor_*` exports, #2178). The browser
+  passes frames and inputs and reads back a pose and what was corrected
+  ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)). The `prediction_*` exports remain for
+  the test that Node and Chrome step an island identically.
 - **Retired with rapier.js:** the P0 comparison lab's engine harness (`tools/physics/rapier.mjs`, its runner,
   report, queries and lab prediction, and the jelly lab), which used rapier.js features the game never did
   (snapshots, shape casts, native springs, contact impulses). Their evidence stays in `docs/reports` and the 42.x

@@ -128,7 +128,7 @@ fn dash(ctx: &Context<'_>, id: ActorId, actor: &Actor, situation: &Situation, in
     if length <= 0.0 {
         return;
     }
-    let reach = movement::DASH_SPEED * (f64::from(movement::DASH_DURATION) / TICK_RATE);
+    let reach = drive::DASH_SPEED * (f64::from(drive::DASH_DURATION) / TICK_RATE);
     let (x, y) = (heading[0] / length, heading[1] / length);
     let clear = ctx.swept_clear(
         Some(id),

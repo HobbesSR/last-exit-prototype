@@ -58,7 +58,7 @@ try {
   assert.notEqual(zoomed.marker, dev.marker, 'zoom changes the marker scale');
   checkCircles(zoomed);
   await page.keyboard.press('Backquote');
-  await page.waitForFunction(() => !window.arenaDebug().devFeed && window.arenaDebug().actors?.every(a => !a.geometry.visible));
+  await page.waitForFunction(() => !window.arenaDebug().devFeed && window.arenaDebug().actors?.length && window.arenaDebug().actors.every(a => !a.geometry.visible));
   const returned = await page.evaluate(() => window.arenaDebug().actors[0].geometry);
   assert.equal(returned.visible, false, 'stepping back to the player view hides the overlay');
   assert.deepEqual(returned.commands, [], 'ordinary view exposes no geometry draw commands');
