@@ -54,7 +54,7 @@ export const SETS = {
       'shared-rules', 'content', 'enum-tables', 'events', 'relational-projection', 'wire-ids'],
     slow: ['characterization-physics-bots', 'tick-adapter-match', 'view-live-map', 'reloading'],
     browser: ['hearing', 'transit'],
-    sources: ['rust/room/**', 'shared/wire-schema.generated.ts', 'shared/simulation*', 'shared/simulation/**', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
+    sources: ['rust/room/**', 'shared/wire-schema.generated.ts', 'shared/simulation*', 'shared/simulation/**', 'shared/client-input.ts', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
       'shared/config/**', 'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
       'shared/frame-layers.ts', 'shared/relational-frame.ts', 'shared/input-clock.ts', 'shared/navigation/**', 'shared/map.ts', 'shared/map/**', 'shared/playable-area.ts', 'shared/types.ts', 'shared/waiting-yard.ts',
       'shared/events.ts', 'shared/item-allocation-core.ts',
@@ -76,7 +76,7 @@ export const SETS = {
     slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
     sources: ['server/**', 'rust/edge/**', 'rust/room/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts',
-      'shared/recording-format.ts', 'shared/keyed-list.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'map/live*.ts'],
+      'shared/recording-format.ts', 'shared/keyed-list.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'shared/client-input.ts', 'map/live*.ts'],
   },
   macro: {
     about: 'macro generation, the chain and its library, map tools and the Map Lab (also npm run test:mapgen)',

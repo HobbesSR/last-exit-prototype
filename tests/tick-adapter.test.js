@@ -211,7 +211,7 @@ test('a connection\'s acknowledgment, margins and observations come from the mat
     assert.deepEqual(lags(step()), [6, committed]);
     assert.equal(now(s, c).viewLagTicks, committed);
     // A dev teleport warps the body before T's solve; one onto another player is refused, as the old dev rule refused it.
-    assert.equal(room.teleport(c.id, [NaN, 500]), false);
+    for (const at of [[NaN, 500], [null, null], ['250', '500']]) assert.equal(room.teleport(c.id, at), false);
     assert.ok(room.teleport(c.id, [249.5, 500]));
     let t = step(), at = now(s, c);
     assert.deepEqual(observed(t).map(o => o.to), [[250, 500]], 'to a whole point');

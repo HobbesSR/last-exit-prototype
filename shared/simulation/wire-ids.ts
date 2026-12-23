@@ -34,7 +34,7 @@ export interface WireIds {
   readonly identity: boolean;
   /** The outward ID for an internal one of a domain. */
   readonly id: (value: number, domain: WireIdDomain) => number;
-  /** The internal ID for an outward one (tests; and the input boundary should a client ever name one). */
+  /** The internal ID for an outward one (the room crate maps what a client names, `rust/room/src/ids.rs`). */
   readonly internal: (value: number, domain: WireIdDomain) => number;
 }
 

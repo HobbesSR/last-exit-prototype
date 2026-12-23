@@ -223,7 +223,8 @@ export class RoomMatch {
   /** Ask for a dev teleport on the next tick. False unless the player is active and the point is one. */
   teleport(id: PlayerId, [x, y]: Point): boolean {
     const slot = playerSlot(this.#s, id);
-    if (slot === undefined || this.#closed) return false;
+    // Checked before the crossing, which would make a number of anything.
+    if (slot === undefined || this.#closed || !Number.isFinite(x) || !Number.isFinite(y)) return false;
     const asked = this.#core.room_teleport(this.#live(), this.#match.handle.pointer, slot, x, y);
     if (asked === 2) throw new Error('room-match: the match refused a teleport');
     return asked === 1;

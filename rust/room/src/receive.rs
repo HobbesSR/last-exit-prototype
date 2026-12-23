@@ -149,9 +149,11 @@ impl Receiver {
             return false;
         }
         // A newer input replaces whatever is queued for its tick or later, as from a client whose clock stepped back, so
-        // spending still follows sequence order.
+        // spending still follows sequence order. One whose tick has run goes too: nothing takes a player's input while they
+        // are out, so it would otherwise pile up for the rest of the match.
+        let last = u64::from(tick);
         self.queue
-            .retain(|queued| queued.tick.is_some_and(|tick| tick < stamp));
+            .retain(|queued| queued.tick.is_some_and(|at| at > last && at < stamp));
         self.queue.push_back(input);
         true
     }
@@ -227,6 +229,20 @@ mod tests {
         assert!(r.admit(input(1, Some(14)), 12));
         assert_eq!(spent(&mut r, 15), None, "its tick has run");
         assert_eq!(spent(&mut r, 14), None, "and it is gone");
+    }
+
+    #[test]
+    fn input_nobody_takes_does_not_pile_up() {
+        let mut r = Receiver::fresh();
+        for tick in 0..1000 {
+            assert!(r.admit(input(tick, Some(tick + 3)), tick as Tick));
+            assert!(r.queue.len() <= 3);
+        }
+        assert_eq!(
+            spent(&mut r, 1001),
+            Some(998),
+            "what is still to come stays"
+        );
     }
 
     #[test]
