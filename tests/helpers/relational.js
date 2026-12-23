@@ -5,10 +5,10 @@ import { seatMetadata } from '../../shared/simulation/relations.ts';
 import { createFrameNormalizer } from '../../shared/relational-frame.ts';
 import { predictionConstants } from '../../shared/simulation/physics-presentation.ts';
 /** A view as the browser renders it: its welcome's roster, map and match constants joined in (24.3 proposal 3). */
-export function renderedPlayerView(game, frame, id) {
+export function renderedPlayerView(game, id) {
   const frames = createFrameNormalizer();
-  frames.envelope({ roster: seatMetadata(frame), map: game.map, constants: predictionConstants(game.version, game.content.actorPhysics) });
-  return frames.normalize(playerView(game, frame, id));
+  frames.envelope({ roster: seatMetadata(game), map: game.map, constants: predictionConstants(game.version, game.content.actorPhysics) });
+  return frames.normalize(playerView(game, id));
 }
 export function renderedSnapshot(map, frame) {
   return createFrameNormalizer(map).normalize(frame);

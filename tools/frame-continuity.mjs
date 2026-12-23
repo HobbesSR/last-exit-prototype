@@ -55,7 +55,7 @@ async function botMatch(seed) {
       c.core(JSON.stringify(completed));
       if (s.tick % 100 === 0) c.core(JSON.stringify(match.snapshot()));
       c.frame(frameText(frame));
-      for (const id of VIEWERS) c.views(canonical(playerView(s, frame, id)));
+      for (const id of VIEWERS) c.views(canonical(playerView(s, id)));
       if (s.tick % 100 === 0 || s.phase !== 'live') c.cut(s.tick);
     }
     return c.chunks;

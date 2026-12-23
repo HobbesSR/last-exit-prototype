@@ -4,7 +4,8 @@ import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
-import { HZ } from '../shared/simulation/rules.ts';
+import { HZ, MAX_PLAYER_NAME } from '../shared/simulation/rules.ts';
+import { playerName } from '../shared/simulation/state.ts';
 import { BOT_PLANNER_VERSION, createMatch } from './match.js';
 
 function renamedPlayer(player) {
@@ -79,6 +80,19 @@ function recordedReplayContent(archive) {
   return content;
 }
 
+/**
+ * An opening player whose name was cut through a surrogate pair, named as a match cuts it now (26). Matches once stored the
+ * cut as it fell, and no schema marks the change. Only the very cut of the name the player joined with is translated, so any
+ * other name still has to match.
+ */
+function wholeNames(players, commands) {
+  const joined = new Map(commands.filter(command => command.type === 'join').map(({ id, name }) => [id, name]));
+  return players.map(player => {
+    const name = joined.get(player.id);
+    return typeof name === 'string' && player.name === name.slice(0, MAX_PLAYER_NAME) ? { ...player, name: playerName(name) } : player;
+  });
+}
+
 const seatCommands = new Set(['join', 'resume', 'choose', 'leave']);
 
 /**
@@ -122,7 +136,8 @@ export async function reconstructReplayStart(archive) {
     ...(first.state.items && { items: first.state.items.map(canonicalItemNames) }),
     players: first.state.players.map(renamedPlayer),
   } : first.state;
-  const expected = archive.schema < EXIT_SLOTS_SCHEMA ? exitSlotsOpening(renamed, map, content) : renamed;
+  const opening = archive.schema < EXIT_SLOTS_SCHEMA ? exitSlotsOpening(renamed, map, content) : renamed;
+  const expected = { ...opening, players: wholeNames(opening.players, commands) };
   const duration = Number.isSafeInteger(first.state.duration) && first.state.duration > 0 ? first.state.duration : undefined;
   const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph, timeLimit: duration });
   try {

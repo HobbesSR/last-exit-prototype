@@ -6,8 +6,7 @@ import { EntityId, CarriedId, KitId, ObservationId, TargetId, carriedId, carried
 import { inboundOfRecorded, recordedInbound } from '../shared/simulation/tick-record.ts';
 import { CORE_ADAPTER_VERSION } from '../shared/core.ts';
 import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
-import { createGame, disposePhysics, playerView, snapshot, step } from '../shared/simulation.ts';
-import { currentViews } from '../shared/simulation/tick.ts';
+import { createGame, disposePhysics, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { EFFECT_LIFE, PROJECTOR_CAPACITY_RATIO } from '../shared/simulation/rules.ts';
 import { SLOT_COUNT, bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
@@ -83,40 +82,6 @@ test('a live match gives its bot traces in the shape the diagnostics read', asyn
     assert.deepEqual(match.botRoute(s.players[0].id), traces[0].route);
   } finally {
     match?.dispose();
-    disposePhysics(s);
-  }
-});
-
-test('Rust match_admit (currentView) and TS decideByRules (playerView) produce identical views', async () => {
-  const { map } = arena({
-    cols: 12, rows: 6, seed: 19,
-    obstacles: [{ id: 'w0', kind: 'wall', x: 600, y: 200, w: 30, h: 200 }],
-    gates: [{ id: 'g0', x: 400, y: 300, w: 26, h: 54, open: false, locked: false, kind: 'door' }],
-    physicsProps: [{ id: 'p0', profile: 'crate', x: 300, y: 300 }, { id: 'p1', profile: 'crate', x: 2000, y: 300 }],
-    items: [
-      { id: 'i0', kind: 'med', x: 240, y: 300 },
-      { id: 'i1', kind: 'access', x: 2100, y: 300 },
-    ],
-    traps: [{ id: 't0', kind: 'mine', x: 350, y: 300, homeX: 350, homeY: 300, heading: 0, offset: 0, cooldown: 0, spent: false }],
-    spawns: [{ x: 180, y: 300 }, { x: 2200, y: 300 }],
-    hunterSpawns: [{ x: 1100, y: 300 }],
-  });
-  const content = structuredClone(defaultContent());
-  content.roster = { contestants: ['C0', 'C1'], gladiators: [{ name: 'G0', kit: 'striker' }] };
-  const s = await createGame(19, map, content);
-  try {
-    step(s);
-    const frame = snapshot(s);
-    const rustViews = currentViews(s, s.players.map(p => p.id));
-    for (let i = 0; i < s.players.length; i++) {
-      const p = s.players[i];
-      assert.deepEqual(
-        rustViews[i],
-        playerView(s, frame, p.id),
-        `admission.rs and visibility.ts disagreed for viewer ${p.id}`,
-      );
-    }
-  } finally {
     disposePhysics(s);
   }
 });

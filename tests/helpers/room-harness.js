@@ -1,6 +1,7 @@
 import { createFrameNormalizer } from '../../shared/relational-frame.ts';
 import { createRoomService } from '../../server/room-service.js';
 import { createRoomDirectory } from '../../server/room-directory.js';
+import { RecordedState } from '../../shared/recorded-state.ts';
 import { createLayerDecoder } from '../../shared/frame-layers.ts';
 import { generateLiveMap, DEFAULT_LIVE_ZONE_SIZE, zoneSizeName } from '../../map/live.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
@@ -71,7 +72,7 @@ export function roomHarness({ finalize, reportError, reportReject = null, startW
     const writer = { header: structuredClone(header), frames: [], marks: [], blocked: false, finishCalls: 0,
       append(state, commands, botCommandDigest) {
         if (this.blocked) return false;
-        this.frames.push(structuredClone({ state, commands, ...(botCommandDigest === undefined ? {} : { botCommandDigest }) }));
+        this.frames.push(structuredClone({ state: state instanceof RecordedState ? JSON.parse(state.text) : state, commands, ...(botCommandDigest === undefined ? {} : { botCommandDigest }) }));
       },
       mark(marker) { this.marks.push(structuredClone(marker)); return true; },
       async finish(result) {

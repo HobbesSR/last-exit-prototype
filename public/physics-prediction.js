@@ -5,7 +5,7 @@ import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-
 import { createMotorQuery } from '../shared/motor-core.ts';
 import { MOVEMENT_SPEED } from '../shared/movement.ts';
 import { HZ } from '../shared/simulation/rules.ts';
-import { REPEAT_TICKS } from '../shared/simulation/input.ts';
+import { REPEAT_TICKS } from '../shared/wire-schema.generated.ts';
 import { bodyRadius } from '../shared/physics/presentation-geometry.ts';
 
 import { PREDICTION_LIMITS } from './physics-prediction-limits.js';

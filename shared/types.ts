@@ -946,10 +946,6 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   input: PlayerInput;
   /** The newest sequence a tick has *consumed*. What the client reconciles against. */
   lastSeq: number;
-  /** Inputs accepted but not yet spent, in sequence order. A tick spends at most one. */
-  inputQueue?: PlayerInput[] | undefined;
-  /** The newest sequence *accepted*, which guards ordering and duplicates on arrival. */
-  receivedSeq?: number | undefined;
   /** Consecutive ticks with no input to spend, so a repeat is distinguishable from a real input. */
   inputStalled?: number | undefined;
   /**
@@ -958,8 +954,6 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
    * none arrived. The client steers its send rate by it (`shared/input-clock.ts`).
    */
   inputMargin?: number | undefined;
-  /** The same, gathered for the next tick from arrivals since the last. Never transmitted. */
-  inputMarginNext?: number | undefined;
   /** How far ahead of the next tick a stamp may be, from latency the server measured itself. */
   inputLeadTicks?: number | undefined;
   /** How far behind this player's view runs, in ticks, from latency the server measured itself. */
@@ -987,8 +981,6 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   respawnAt?: Tick | null | undefined;
   /** Where a gladiator in transit lands, and on which tick (#692); present only while `status` is `transit`. */
   transit?: { to: StationId; arriveAt: Tick } | undefined;
-  /** The tick the last client packet was accepted on, used to expire stale input. */
-  inputTick?: Tick | undefined;
   /** World distance covered this tick; motion mines read it. */
   movedThisTick?: World | undefined;
   aggressor?: PlayerId | undefined;

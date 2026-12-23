@@ -48,7 +48,7 @@ impl<'a> Reader<'a> {
         self.at == self.words.len()
     }
 
-    pub(crate) fn fail<T>(&self, what: &'static str) -> Result<T> {
+    pub fn fail<T>(&self, what: &'static str) -> Result<T> {
         Err(CodecError {
             at: self.at,
             what,
@@ -57,11 +57,11 @@ impl<'a> Reader<'a> {
     }
 
     /// An enum's tag; the derive refuses one no variant has with [`Reader::refuse_tag`].
-    pub(crate) fn tag(&mut self) -> Result<u32> {
+    pub fn tag(&mut self) -> Result<u32> {
         self.u32()
     }
 
-    pub(crate) fn refuse_tag<T>(&mut self) -> Result<T> {
+    pub fn refuse_tag<T>(&mut self) -> Result<T> {
         self.at -= 1;
         self.fail("unknown tag")
     }

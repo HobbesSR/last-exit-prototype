@@ -1,4 +1,4 @@
-// Engine-free joins shared by projections, discovery, live drawing and replay.
+// Engine-free joins shared by discovery, live drawing and replay.
 // Captured records are immutable: unchanged values keep their source identity.
 type Id = string | number;
 type Owner = { kind: 'actor'; playerIdx: number } | { kind: 'item'; itemId: Id } | { kind: 'prop'; propId: Id }
@@ -33,41 +33,15 @@ export function bodyRelations(bodies: readonly object[] = EMPTY) {
   return value;
 }
 
-const poseCache = new WeakMap<Row, WeakMap<Row, Row>>(), compactCache = new WeakMap<object, object>();
-const expandedRecords = new WeakMap<Row, Row>(), expandedLists = new WeakMap<readonly object[], Row[]>();
+const poseCache = new WeakMap<Row, WeakMap<Row, Row>>();
 function atBody(record: Row, body: Row | undefined): Row {
   if (!body || record.x === body.x && record.y === body.y) return record;
-  const original = expandedRecords.get(record);
-  if (original && original.x === body.x && original.y === body.y) return original;
   let byBody = poseCache.get(record);
   if (!byBody) poseCache.set(record, byBody = new WeakMap());
   let posed = byBody.get(body);
   if (!posed) { posed = { ...record, x: body.x, y: body.y }; if (Object.isFrozen(record)) Object.freeze(posed); byBody.set(body, posed); }
   return posed;
 }
-export function omitBodyPose<T extends object>(record: T): Omit<T, 'x' | 'y'> {
-  let copy = Object.isFrozen(record) ? compactCache.get(record) : undefined;
-  if (!copy) {
-    const { x, y, ...rest } = record as T & { x?: number; y?: number };
-    copy = rest;
-    if (Object.isFrozen(record)) {
-      compactCache.set(record, copy = Object.freeze(copy));
-      expandedRecords.set(copy as Row, record as Row);
-    }
-  }
-  return copy as Omit<T, 'x' | 'y'>;
-}
-const compactLists = new WeakMap<readonly object[], { ids: Set<Id>; list: object[] }>();
-export function compactItems<T extends object>(items: readonly T[], bodies: readonly object[] = EMPTY): Array<Omit<T, 'x' | 'y'>> {
-  const physical = bodyRelations(bodies).items;
-  const was = compactLists.get(items);
-  if (was && was.ids.size === physical.size && [...physical.keys()].every(id => was.ids.has(id))) return was.list as T[];
-  const list = physical.size ? items.map(item => physical.has((item as Row).id!) ? omitBodyPose(item) : item) : items;
-  if (list !== items) expandedLists.set(list, rows(items));
-  compactLists.set(items, { ids: new Set(physical.keys()), list: list as object[] });
-  return list as T[];
-}
-
 function sameBodies(a: ReadonlyMap<Id, Row>, b: ReadonlyMap<Id, Row>) {
   return a.size === b.size && [...a].every(([id, body]) => b.get(id) === body);
 }
@@ -77,8 +51,7 @@ function poseItems(items: Row[], bodies: ReadonlyMap<Id, Row>) {
   if (was && sameBodies(was.bodies, bodies)) return was.list;
   let changed = false;
   const list = items.map(item => { const posed = atBody(item, bodies.get(item.id!)); changed ||= posed !== item; return posed; });
-  const original = expandedLists.get(items);
-  const result = original && list.every((row, i) => row === original[i]) ? original : changed ? list : items;
+  const result = changed ? list : items;
   itemLists.set(items, { bodies, list: result });
   return result;
 }

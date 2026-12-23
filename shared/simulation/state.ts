@@ -3,13 +3,12 @@ import { assertEnumKeys, KITS, WEAPONS } from '../enum-tables.ts';
 import { WORLD_WIDTH, WORLD_HEIGHT } from '../map.ts';
 import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT } from '../equipment.ts';
 import { CONTESTANT_HP, DEFAULT_KIT, GLADIATOR_HP, MAX_PLAYER_NAME, ROLES, VERSION } from './rules.ts';
-import { queueInput, resetInput } from './input.ts';
 import { defaultContent, matchDuration, type MapSizeInput } from './content.ts';
 import { clearRoute } from './geometry.ts';
 import { createDiscovery, attachDiscovery, discover } from '../discovery.ts';
 import { initializeItemInstances } from '../item-instances.ts';
 import { emptyReserves, loadMapWeapons } from './ammo.ts';
-import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, PlayerInput, Role } from '../types.ts';
+import type { Game, GameMap, ItemAllocator, ItemId, Kit, MatchMap, Player, PlayerId, Role } from '../types.ts';
 import type { CoreSight } from '../sight-core.ts';
 
 /**
@@ -101,6 +100,11 @@ function rosterBot(s: Game, role: Role, index: number): { id: PlayerId; name: st
 function attachSeat(player: Player, seat: number): void {
   player.seat = seat;
 }
+/**
+ * A player's name as a match holds it. A cut may not leave half a character, which UTF-8 cannot carry. Older recordings hold
+ * the half, so `server/replay-start.js` translates it.
+ */
+export const playerName = (name: string): string => name.slice(0, MAX_PLAYER_NAME).toWellFormed();
 /** A roster place as a match first holds it, before the map has placed it. */
 export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, index: number): Player {
   return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
@@ -108,6 +112,12 @@ export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, ind
 /** createGameRecord checks the vocabulary. A match can offer a subset of it. */
 export function hasKit(game: Game, name: string | undefined): name is Kit {
   return name !== undefined && Object.hasOwn(game.content.kits, name);
+}
+
+/** A place changes hands before its match starts: nothing is known of the new connection, or of the bot. */
+export function startConnection(p: Player): void {
+  p.input = {}; p.lastSeq = -1; p.inputStalled = 0;
+  delete p.inputLeadTicks; delete p.viewLagTicks;
 }
 
 /**
@@ -118,10 +128,10 @@ export function joinGame(s: Game, id: PlayerId, role: Role = 'contestant', kit: 
   if (s.phase !== 'live') return null;
   const p = slot === undefined ? s.players.find(p => p.bot && p.role === role && p.status === 'active') : s.players[slot];
   if (!p || !p.bot || p.role !== role) return null;
-  p.id = id; p.name = name.slice(0, MAX_PLAYER_NAME); p.bot = false;
+  p.id = id; p.name = playerName(name); p.bot = false;
   if (hasKit(s, kit)) p.kit = kit;
   indexRoster(s.players, true);
-  resetInput(p); delete p.viewLagTicks; clearRoute(p);
+  startConnection(p); clearRoute(p);
   return p;
 }
 /**
@@ -138,22 +148,11 @@ export function changeSeat(s: Game, id: PlayerId, role: Role, kit?: string): Pla
   if (to !== from) {
     const { name } = from;
     Object.assign(from, rosterBot(s, from.role, s.players.filter(p => p.role === from.role).indexOf(from)), { bot: true });
-    resetInput(from); delete from.viewLagTicks; delete from.route;
+    startConnection(from); delete from.route;
     to.id = id; to.name = name; to.bot = false;
-    resetInput(to); delete to.viewLagTicks; clearRoute(to);
+    startConnection(to); clearRoute(to);
     indexRoster(s.players, true);
   }
   if (hasKit(s, kit)) to.kit = kit;
   return to;
-}
-/**
- * Accept one client input into that player's queue, or reject it.
- *
- * Returns the accepted input so a caller can record exactly what was queued, and literal `false`
- * on rejection. A tick spends one of these; see `input.ts` for why that replaced coalescing.
- */
-export function setInput(s: Game, id: PlayerId, input: PlayerInput | null | undefined): PlayerInput | false {
-  const p = playerById(s, id);
-  if (!p) return false;
-  return queueInput(p, input, s.tick) ?? false;
 }

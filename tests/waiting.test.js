@@ -4,10 +4,14 @@ import { generatedMap, roomHarness } from './helpers/room-harness.js';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createWaiting, enterWaiting, changeWaiting, leaveWaiting, waitingInput, waitingSanitizedInput, stepWaiting, waitingView, waitingSeats, waitingConstants } from '../shared/simulation/waiting.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
+import { sanitizeInput } from '../shared/client-input.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { entityName } from '../shared/enum-tables.ts';
 import { CLIENT_MESSAGE, validateClientMessage } from '../shared/protocol.ts';
 
+/** The last input the yard has acknowledged to someone waiting. */
+const lastSeq = (w, id) => waitingView(w, id).self.lastSeq;
 const frames = peer => peer.messages.filter(m => m.type === 'state').map(m => m.state);
 
 test('every arrival point in the waiting yard fits the biggest body', () => {
@@ -15,6 +19,22 @@ test('every arrival point in the waiting yard fits the biggest body', () => {
   assert.ok(yard.spawns.length >= 11, 'room for a full roster without stacking');
   for (const at of yard.spawns) assert.ok(canOccupy(yard, at.x, at.y, 23), `${at.x},${at.y}`);
   assert.equal(yard.exit, undefined, 'nothing to escape to');
+});
+
+test('an input numbered past what the core counts is refused in the yard, and the yard goes on', async () => {
+  const w = createWaiting(waitingYard());
+  await w.ready;
+  try {
+    enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    stepWaiting(w);
+    assert.equal(waitingInput(w, 'a', { seq: 2 ** 32 }), false);
+    assert.equal(waitingInput(w, 'a', { seq: 1, tick: 2 ** 40 }), false);
+    stepWaiting(w);
+    assert.equal(waitingView(w, 'a').self.lastSeq, -1);
+    assert.equal(waitingInput(w, 'a', { seq: 2, x: 1 }), true);
+    stepWaiting(w);
+    assert.equal(waitingView(w, 'a').self.lastSeq, 2);
+  } finally { w.dispose(); }
 });
 
 test('the waiting simulation walks people, shows everyone, and keeps their place across a role change', async () => {
@@ -31,9 +51,8 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.equal(waitingInput(w, 'nobody', { seq: 9, x: 1 }), false);
     for (let i = 0; i < 4; i++) stepWaiting(w);
     const walked = w.players.find(p => p.id === 'a');
-    assert.ok(walked.x > start.x, 'moved east'); assert.equal(walked.lastSeq, 4, 'the queue holds four, so the first was dropped');
+    assert.ok(walked.x > start.x, 'moved east'); assert.equal(lastSeq(w, 'a'), 4, 'the queue holds four, so the first was dropped');
     assert.equal(walked.hp, walked.maxHp, 'an attack does nothing here');
-    walked.inputLeadTicks = 5;
 
     const view = waitingView(w, 'b');
     assert.equal(view.phase, 'waiting');
@@ -60,10 +79,10 @@ test('the waiting simulation walks people, shows everyone, and keeps their place
     assert.equal(changeWaiting(w, 'nobody', 'gladiator', 'specter'), null);
     changeWaiting(w, 'a', 'gladiator', 'specter');
     const changed = w.players.find(p => p.id === 'a');
-    assert.equal(changed.inputLeadTicks, 5, 'a same-connection role/kit change keeps the measured input lead');
-    assert.deepEqual({ x: changed.x, y: changed.y, role: changed.role, kit: changed.kit, lastSeq: changed.lastSeq }, { x: walked.x, y: walked.y, role: 'gladiator', kit: 'specter', lastSeq: 4 });
-    assert.equal(waitingInput(w, 'a', { seq: 5, tick: w.tick + 1 + changed.inputLeadTicks + 1 }), false, 'a stamp beyond the preserved lead is refused');
-    assert.equal(waitingInput(w, 'a', { seq: 6, tick: w.tick + 1 + changed.inputLeadTicks }), true, 'the preserved lead remains the accepted boundary');
+    assert.deepEqual({ x: changed.x, y: changed.y, role: changed.role, kit: changed.kit, lastSeq: lastSeq(w, 'a') }, { x: walked.x, y: walked.y, role: 'gladiator', kit: 'specter', lastSeq: 4 });
+    assert.equal(waitingInput(w, 'a', { seq: 4 }), false, 'and the connection goes on numbering');
+    assert.equal(waitingInput(w, 'a', { seq: 5, tick: w.tick + 1 + MAX_INPUT_LEAD_TICKS + 1 }), false, 'a stamp beyond the lead is refused');
+    assert.equal(waitingInput(w, 'a', { seq: 6, tick: w.tick + 1 + MAX_INPUT_LEAD_TICKS }), true);
     assert.equal(w.players.length, 2, 'the same person, not another');
 
     // Until the next tick a's new body is not in, so it is described with its place; b keeps its body.
@@ -167,7 +186,7 @@ test('a resume replacing a live connection starts the yard input afresh, where t
     const resumed = back.messages.find(m => m.type === 'welcome').state.players.find(p => p.id === welcome.id);
     assert.deepEqual({ x: resumed.x, lastSeq: resumed.lastSeq }, { x: stood, lastSeq: -1 }, 'where they stood, with nothing acknowledged');
     for (let seq = 0; seq < 12; seq++) { back.send({ type: 'input', seq, x: -1 }); h.wake(50); }
-    assert.equal(yard().lastSeq, 11, 'the new connection numbers from zero');
+    assert.equal(lastSeq(room.waiting, welcome.id), 11, 'the new connection numbers from zero');
     assert.ok(yard().x < stood, 'and walks the way it asks');
   } finally { await h.service.close(); }
 });
@@ -179,15 +198,15 @@ test('a role change carries a next-tick input across placement and keeps the ack
     enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
     stepWaiting(w);
     for (let seq = 0; seq < 4; seq++) { assert.equal(waitingInput(w, 'a', { seq, tick: w.tick + 1, x: 1 }), true); stepWaiting(w); }
-    assert.equal(w.players[0].lastSeq, 3);
+    assert.equal(lastSeq(w, 'a'), 3);
     // Seq 4 is stamped for the tick the new seat is still arriving in.
     assert.equal(waitingInput(w, 'a', { seq: 4, tick: w.tick + 1, x: 0, y: 1 }), true);
     changeWaiting(w, 'a', 'gladiator', 'specter');
     stepWaiting(w);
     const arrived = { ...w.players[0] };
-    assert.equal(arrived.lastSeq, 3, 'the placement frame keeps what the connection had acknowledged');
+    assert.equal(lastSeq(w, 'a'), 3, 'the placement frame keeps what the connection had acknowledged');
     stepWaiting(w);
-    assert.equal(w.players[0].lastSeq, 4, 'the carried input is spent on the first tick the body is in');
+    assert.equal(lastSeq(w, 'a'), 4, 'the carried input is spent on the first tick the body is in');
     for (let i = 0; i < 3; i++) stepWaiting(w);
     assert.ok(w.players[0].y > arrived.y, 'and walks the way it asked');
   } finally { w.dispose(); }
@@ -201,7 +220,7 @@ test('a role change into a seat freed in the same tick carries its due input unt
     stepWaiting(w);
     assert.equal(waitingInput(w, 'a', { seq: 0, tick: w.tick + 1, x: 1 }), true);
     stepWaiting(w);
-    assert.equal(w.players.find(p => p.id === 'a').lastSeq, 0);
+    assert.equal(lastSeq(w, 'a'), 0);
     // The only gladiator seat is released by the leave and free only after the next step.
     leaveWaiting(w, 'g');
     assert.equal(waitingInput(w, 'a', { seq: 1, tick: w.tick + 1, x: 0, y: 1 }), true);
@@ -209,12 +228,12 @@ test('a role change into a seat freed in the same tick carries its due input unt
     const a = () => w.players.find(p => p.id === 'a');
     stepWaiting(w);
     assert.equal(w.seats.get('a'), 2 ** 32, 'seated in the freed gladiator seat after the step that frees it');
-    assert.equal(a().lastSeq, 0, 'the acknowledgement holds while the seat frees');
+    assert.equal(lastSeq(w, 'a'), 0, 'the acknowledgement holds while the seat frees');
     stepWaiting(w);
-    assert.equal(a().lastSeq, 0, 'and while the body arrives');
+    assert.equal(lastSeq(w, 'a'), 0, 'and while the body arrives');
     const arrived = a().y;
     stepWaiting(w);
-    assert.equal(a().lastSeq, 1, 'the carried stamp is spent on the first tick the body is in');
+    assert.equal(lastSeq(w, 'a'), 1, 'the carried stamp is spent on the first tick the body is in');
     for (let i = 0; i < 3; i++) stepWaiting(w);
     assert.ok(a().y > arrived, 'and walks the way it asked');
   } finally { w.dispose(); }
@@ -324,19 +343,17 @@ test('waiting admission distinguishes raw markers from validated failed nominati
   const w = createWaiting(waitingYard());
   await w.ready;
   try {
-    const p = enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
     assert.equal(waitingInput(w, 'a', { seq: NaN }), false);
     assert.equal(waitingInput(w, 'a', { seq: 0, target: { kind: 'unresolved' }, transit: 's1' }), true);
-    assert.equal(p.inputQueue[0].target, undefined);
-    assert.equal(p.inputQueue[0].interact, false);
-    assert.equal(p.inputQueue[0].transit, undefined);
+    // A raw marker is malformed like any other target, so it asks for nothing.
+    const raw = sanitizeInput({ target: { kind: 'unresolved' }, transit: 's1' }, 0);
+    assert.deepEqual([raw.target, raw.interact, raw.transit], [undefined, false, undefined]);
     const validated = validateClientMessage({ type: CLIENT_MESSAGE.INPUT, seq: 1, tick: 1, interact: true, target: { kind: 'unresolved' }, transit: 's1' });
     assert.equal(validated.ok, true);
     const { type: _type, ...input } = validated.message;
     assert.equal(waitingSanitizedInput(w, 'a', input), true);
-    assert.deepEqual(p.inputQueue[0].target, { kind: 'unresolved' });
-    assert.equal(p.inputQueue[0].interact, false);
-    assert.equal(p.inputQueue[0].transit, undefined);
+    assert.deepEqual([input.target, input.interact, input.transit], [{ kind: 'unresolved' }, false, undefined]);
     assert.equal(waitingSanitizedInput(w, 'a', input), false);
   } finally { w.dispose(); }
 });

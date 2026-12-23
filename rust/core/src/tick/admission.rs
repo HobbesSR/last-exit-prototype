@@ -1,14 +1,12 @@
 //! Who may receive what (27.2 "The core's projection (#1357 …)"): for one viewer at the last
-//! completed tick, the records it may be sent. The rules are those of the TypeScript `projectView`
-//! (`visibility.ts`, `physics-presentation.ts`, `ground-items.ts`), which this must equal on every
-//! viewer and tick.
+//! completed tick, the records it may be sent. This is the only copy of those rules: the room crate
+//! (`rust/room/src/views.rs`) builds each player's view from the answer.
 //!
 //! Everything here is derived from the core's own output. Items, props and traps are map-sized,
 //! so they sit in a uniform grid kept from each completed tick's changes, and a viewer reads the
 //! cells around it. Actors, hooks, projectiles and effects are the active set and are read as
 //! they are.
 
-use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::output::{Changes, Discontinuity, Pose};
@@ -185,6 +183,10 @@ impl Spatial {
         space
     }
 
+    pub(super) fn item_at(&self, item: ItemId) -> Option<Point> {
+        self.items.position(item)
+    }
+
     fn pose(&mut self, body: BodyId, at: Point) {
         match body {
             BodyId::Actor(_) | BodyId::Item(_) => {}
@@ -195,7 +197,7 @@ impl Spatial {
         self.poses.insert(body, at);
     }
 
-    /// A completed tick, as `tick-frame.ts`'s `take` folds it: removals, then each record's
+    /// A completed tick, folded in order: removals, then each record's
     /// place, then the bodies' own.
     pub(super) fn take(&mut self, changes: &Changes, discontinuities: &[Discontinuity]) {
         for removed in &changes.removed {
@@ -262,13 +264,8 @@ impl Learned {
     }
 }
 
-/// The cells from the `held`th on: what a caller holding that many of the learned order lacks.
-pub fn since(cells: &[u32], held: usize) -> &[u32] {
-    cells.get(held..).unwrap_or(&[])
-}
-
 /// What one viewer may receive, each list in the order the wire reads it.
-#[derive(Debug, Default, Layout, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Admitted {
     /// By actor.
     pub players: Vec<ActorId>,
@@ -681,6 +678,19 @@ mod tests {
                 expires_at: 99,
             },
         );
+        // The caster is admitted, but its hook has flown out of reach.
+        state.hooks.insert(
+            HookId(4),
+            Hook {
+                owner: P,
+                phase: HookPhase::Flying {
+                    position: [REACH, 0.0],
+                    direction: [1.0, 0.0],
+                    travelled: 0.0,
+                },
+                expires_at: 99,
+            },
+        );
         let seen = presented.admit(&state, V, REACH, false);
         assert_eq!(seen.tethers, vec![HookId(1)]);
         assert_eq!(seen.flights, vec![HookId(2), HookId(3)]);
@@ -822,15 +832,6 @@ mod tests {
         // No memory learns nothing.
         presented.learn(G, None);
         assert_eq!(presented.learned(G), None);
-    }
-
-    #[test]
-    fn held_cells_are_sliced_off_the_front() {
-        let cells = [3, 9, 1, 5];
-        assert_eq!(since(&cells, 0), &cells);
-        assert_eq!(since(&cells, 3), &[5]);
-        assert_eq!(since(&cells, 4), &[] as &[u32]);
-        assert_eq!(since(&cells, 9), &[] as &[u32]);
     }
 
     #[test]

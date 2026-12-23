@@ -1,9 +1,9 @@
-import { renderedPlayerView as playerView } from './helpers/relational.js';
+import { renderedPlayerView as playerView, renderedSnapshot } from './helpers/relational.js';
 import { identifyItems } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { createGameRecord, disposePhysics, step, snapshot, joinGame, setInput } from '../shared/simulation.ts';
+import { createGame, createGameRecord, disposePhysics, step, snapshot, joinGame, setInput } from '../shared/simulation.ts';
 import { changeSeat } from '../shared/simulation/state.ts';
 import { contestantLook } from '../public/appearance.js';
 import { defaultContent, contentById, contentSizes, CONTENT_ID, matchDuration } from '../shared/simulation/content.ts';
@@ -209,7 +209,7 @@ test('content stays out of every frame, and is named once instead', async t => {
   assert.equal(Object.hasOwn(frame, 'content'), false, 'a frame does not repeat the tables');
   assert.equal(JSON.stringify(frame).includes(CONTENT_ID), false);
   // Nor does it leak through a player view, which is a projection of the frame.
-  const view = playerView(s, frame, s.players[0].id);
+  const view = playerView(s, s.players[0].id);
   assert.equal(Object.hasOwn(view, 'content'), false);
   // The frame records the values it was played with, read from the match's own content. A view does not repeat
   // them: a client has them from the content descriptor its welcome names (24.3 proposal 3).
@@ -246,8 +246,9 @@ test('the roster is the one place a capacity is stated', () => {
   assert.deepEqual(gladiators.map(p => p.id), ['g0']);
 });
 
-test('a contestant roster place is recorded and every view carries the frame\'s place (#792)', () => {
-  const s = game();
+test('a contestant roster place is recorded and every view carries the frame\'s place (#792)', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent());
+  t.after(() => disposePhysics(s));
   const contestants = s.players.filter(p => p.role === 'contestant');
   const gladiators = s.players.filter(p => p.role === 'gladiator');
   assert.deepEqual(contestants.map(p => p.seat), contestants.map((_, i) => i), 'a place starts at its roster index');
@@ -270,29 +271,17 @@ test('a contestant roster place is recorded and every view carries the frame\'s 
   const recorded = new Map(frame.players.map(p => [p.id, p.seat]));
   for (const p of s.players) assert.equal(recorded.get(p.id), p.seat, `${p.id} records its seat`);
   assert.ok(Object.hasOwn(frame.players.find(p => p.id === 'runner'), 'seat'), 'the snapshot record serializes the seat');
-  const directed = new Map(playerView(s, frame, 'spectator').players.map(p => [p.id, p]));
+  const directed = new Map(playerView(s, 'spectator').players.map(p => [p.id, p]));
   for (const p of s.players) assert.equal(directed.get(p.id)?.seat, p.seat, `${p.id} carries its recorded seat`);
-  assert.equal(playerView(s, frame, 'runner').players.find(p => p.id === 'runner').seat, 2, 'an own record carries it too');
+  assert.equal(playerView(s, 'runner').players.find(p => p.id === 'runner').seat, 2, 'an own record carries it too');
 });
 
-test('a delayed spectator view carries the seat of the frame it shows, not the join after it (#792)', () => {
-  const s = game();
-  const before = snapshot(s); // c0 still holds seat 0
-  const joined = joinGame(s, 'late', 'contestant', 'warden', 'Late'); // takes seat 0 after the frame
-  assert.equal(joined.id, 'late');
-
-  // The delayed frame is projected against the live match, so a live-state lookup would lose c0's seat.
-  const delayed = playerView(s, before, 'spectator');
-  assert.equal(delayed.players.find(p => p.id === 'c0').seat, 0, 'the old frame keeps its own title holder');
-  assert.equal(delayed.players.find(p => p.id === 'late'), undefined, 'the joiner is not in a frame from before the join');
-  assert.equal(playerView(s, snapshot(s), 'spectator').players.find(p => p.id === 'late').seat, 0, 'the live view reports the joiner');
-});
-
-test('a frame from before schema 16 projects without a seat and keeps the id fallback costume (#792)', () => {
-  const s = game();
+test('a frame from before schema 16 is drawn without a seat and keeps the id fallback costume (#792)', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent());
+  t.after(() => disposePhysics(s));
   const old = snapshot(s);
   for (const p of old.players) delete p.seat; // what a recording written before schema 16 looks like
-  const view = playerView(s, old, 'spectator');
+  const view = renderedSnapshot(s.map, old);
   assert.ok(view.players.every(p => !Object.hasOwn(p, 'seat')), 'no seat is invented for an older frame');
   for (const p of view.players.filter(p => p.role === 'contestant')) {
     const place = Number(p.id.slice(1)); // c0..c7 encode the same place the missing seat would give
@@ -353,13 +342,12 @@ test('matchDuration resolves per-size overrides by stated size and falls back to
     assert.equal(matchDuration(current, size), minutes * 60 * 20);
   }
 
-  // A match created at a stated size carries that size's timeLimit, snapshot duration, and presentation.durationTicks.
+  // A match created at a stated size carries that size's timeLimit and presentation.durationTicks.
   const { map } = openField(1200);
   const match = await createMatch(4217, { zoneWidth: 24, zoneHeight: 12 }, map, custom);
   t.after(() => match.dispose());
   assert.equal(match.diagnosticState.timeLimit, 540 * 20);
   assert.equal(matchSetup(match.diagnosticState).setup.timeLimit, 540 * 20);
-  assert.equal(match.snapshot().duration, 540 * 20);
   assert.equal(match.presentation.durationTicks, 540 * 20);
 });
 

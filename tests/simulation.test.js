@@ -2,8 +2,9 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import { itemId } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, couldSee, POTENTIAL, TILE, DURATION } from '../shared/simulation.ts';
+import { createGameRecord, createGame, disposePhysics, joinGame, setInput, stateOf, step, snapshot, visibleTo, TILE, DURATION } from '../shared/simulation.ts';
 import { startGame } from '../shared/simulation/tick.ts';
+import { POTENTIAL_RADIUS } from '../shared/view.ts';
 import { moveBody } from '../shared/movement.ts';
 import { lineClear } from '../shared/sight.ts';
 import { initCoreSight } from '../shared/sight-core.ts';
@@ -11,7 +12,7 @@ import { carriedCell } from '../shared/equipment.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { arena, openField } from './helpers/arena.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { now, stagePhysics } from './helpers/scenario.js';
+import { nextSeq, now, stagePhysics } from './helpers/scenario.js';
 
 // The core rules on the shipped content and its engine (#920). Scenes stand on open ground, people rather than
 // bots unless a case says otherwise; cases that need a whole match play the room arena, and cases that never
@@ -28,7 +29,7 @@ async function scene(actors, map = openField(2400).map, content = defaultContent
 }
 const contestant = (x, y = Y, extra) => ({ role: 'contestant', x, y, ...extra });
 const gladiator = (x, y = Y, extra) => ({ role: 'gladiator', x, y, ...extra });
-function input(s, p, values) { assert.ok(setInput(s, p.id, { seq: p.lastSeq + 1, ...values })); step(s); }
+function input(s, p, values) { assert.ok(setInput(s, p.id, { seq: nextSeq(s, p), ...values })); step(s); }
 /** The shipped content on the room arena, without its world: for cases that never step. */
 const still = () => createGameRecord(4217, generatedMap(), defaultContent());
 
@@ -62,7 +63,7 @@ test('clients cannot send positions or amplify movement and stale inputs are rej
     assert.ok(now(s, p).x > x, 'it moves');
     assert.equal(now(s, p).x, now(plain.s, plain.players[0]).x, 'exactly as far as a unit input');
     assert.equal(now(s, p).hp, now(plain.s, plain.players[0]).hp); assert.equal(now(s, p).keys, 0);
-    assert.equal(setInput(s, p.id, { seq: p.lastSeq, x: 1 }), false);
+    assert.equal(setInput(s, p.id, { seq: now(s, p).lastSeq, x: 1 }), false);
     // A starved queue repeats the movement for a while, then the body comes to rest.
     for (let i = 0; i < 60; i++) step(s);
     const stopped = now(s, p).x; step(s); assert.equal(now(s, p).x, stopped);
@@ -86,19 +87,20 @@ test('snapshots are independent copies including bot routes and input acknowledg
   const expectedRoute = structuredClone(route);
   route[0].x += 99; route.push({ ...route[0] });
   assert.deepEqual(match.botRoute(bot.id), expectedRoute);
-  assert.ok(setInput(s, human.id, { seq: human.lastSeq + 1, x: 1, y: 0 }));
+  const seq = now(s, human).lastSeq + 1;
+  assert.ok(setInput(s, human.id, { seq, x: 1, y: 0 }));
   step(s);
   const frame = snapshot(s), mine = frame.players.find(p => p.id === human.id), theirs = frame.players.find(p => p.id === bot.id);
   const frameRoute = structuredClone(theirs.route);
   assert.ok(frameRoute?.length > 0, 'the snapshot carries the bot route');
   assert.deepEqual(frameRoute, match.botRoute(bot.id));
-  assert.equal(mine.lastSeq, human.lastSeq);
+  assert.equal(mine.lastSeq, seq);
   assert.ok(mine.lastSeq >= 0);
   const accepted = structuredClone(mine.input), before = JSON.stringify(frame);
   const otherRoute = snapshot(s).players.find(p => p.id === bot.id).route;
   otherRoute[0].x += 99; otherRoute.push({ ...otherRoute[0] });
   assert.deepEqual(match.botRoute(bot.id), frameRoute, 'mutating a private snapshot leaves the core route intact');
-  assert.ok(setInput(s, human.id, { seq: human.lastSeq + 1, x: -1, y: 0 }));
+  assert.ok(setInput(s, human.id, { seq: now(s, human).lastSeq + 1, x: -1, y: 0 }));
   for (let i = 0; i < 20; i++) step(s);
   assert.deepEqual(theirs.route, frameRoute);
   assert.deepEqual(mine.input, accepted);
@@ -117,7 +119,7 @@ test('directed views are unfogged, player views withhold private fields, and nei
   for (let i = 0; i < 40; i++) step(s);
   const frame = snapshot(s);
   const c = s.players.find(p => p.role === 'contestant');
-  const mine = playerView(s, frame, c.id), directed = playerView(s, frame, 'presenter-1');
+  const mine = playerView(s, c.id), directed = playerView(s, 'presenter-1');
   // A directed view is the one without `self`; neither says which it is, since the client knows how it joined.
   assert.ok(mine.self); assert.equal(Object.hasOwn(directed, 'self'), false);
   for (const view of [mine, directed]) assert.equal(Object.hasOwn(view, 'directed'), false);
@@ -138,35 +140,23 @@ test('directed views are unfogged, player views withhold private fields, and nei
   assert.equal(setInput(s, 'presenter-1', { seq: 1, x: 1 }), false, 'a non-player id has no input authority');
 });
 
-test('historical projections use historical player membership and contestant totals', () => {
-  const s = still(), p = s.players.find(q => q.role === 'contestant');
-  const frame = snapshot(s);
-  p.status = 'eliminated'; p.id = 'replacement';
-  const view = playerView(s, frame, frame.players[0].id);
-  assert.ok(view.self, 'a player view');
-  assert.equal(view.contestantsActive, 8);
-  assert.equal(playerView(s, frame, null).contestantsActive, 8);
-});
-
 test('the server transmits what could become visible while gameplay still turns on true sight', async () => {
   // A contestant close behind solid cover: reachable, but not actually in sight.
   const cover = { id: 'sight-block', x: 660, y: Y - 80, w: 30, h: 160, kind: 'fence' };
   const { s, players: [p, c] } = await scene([gladiator(600), contestant(750)], openField(2400, { obstacles: [cover] }).map);
   try {
     assert.equal(visibleTo(s, p, c), false, 'true sight is blocked by cover');
-    assert.equal(couldSee(p, c), true, 'but it is close enough to matter next tick');
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), true, 'so it is transmitted');
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true, 'so it is transmitted');
     // A cloak can drop the instant its owner fires, so cloaked actors are carried too and hidden client side.
     c.cloak = 40;
     assert.equal(visibleTo(s, p, c), false);
-    assert.equal(couldSee(p, c), true);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true);
     // Beyond the transmit radius nothing is sent at all, cover or no cover.
-    c.cloak = 0; c.x = p.x + POTENTIAL + 10;
-    assert.equal(couldSee(p, c), false);
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), false);
+    c.cloak = 0; c.x = p.x + POTENTIAL_RADIUS + 10;
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), false);
     // A reveal outranks distance entirely, because it makes the target visible to gladiators anywhere.
     c.revealed = 30;
-    assert.equal(couldSee(p, c), true);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), true);
   } finally { disposePhysics(s); }
 });
 
@@ -180,10 +170,10 @@ test('each input is spent by exactly one tick, so a press is neither merged away
     assert.ok(setInput(s, p.id, { seq: 2, x: 1 }));
     step(s);
     assert.ok(now(s, p).cooldown > 0, 'the first tick spent the press');
-    assert.equal(p.lastSeq, 1, 'and acknowledged only the input it actually spent');
+    assert.equal(now(s, p).lastSeq, 1, 'and acknowledged only the input it actually spent');
     const cooldown = now(s, p).cooldown, x = now(s, p).x;
     step(s);
-    assert.equal(p.lastSeq, 2, 'the next tick spends the next input');
+    assert.equal(now(s, p).lastSeq, 2, 'the next tick spends the next input');
     assert.ok(now(s, p).x > x, 'which carried the movement that would have been merged away');
     assert.ok(now(s, p).cooldown < cooldown, 'and the press did not fire a second time');
     // A starved queue repeats movement so a single late packet does not stop the player dead, but it
@@ -208,7 +198,7 @@ test('live visibility hides distant and cloaked enemies, sensor reveals restore 
     // Out of sight 2000 units off, then in sight at 40.
     p.x = c.x + 2000;
     assert.equal(visibleTo(s, p, c), false);
-    assert.equal(playerView(s, snapshot(s), p.id).players.some(t => t.id === c.id), false);
+    assert.equal(playerView(s, p.id).players.some(t => t.id === c.id), false);
     p.x = c.x - 40; assert.equal(visibleTo(s, p, c), true);
     c.cloak = 10; assert.equal(visibleTo(s, p, c), false);
     c.revealed = 10; assert.equal(visibleTo(s, p, c), true);

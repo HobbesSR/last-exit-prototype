@@ -53,7 +53,7 @@ function trace(name, viewers) {
     sample(s, frame) {
       samples++;
       digest.update(JSON.stringify(frame));
-      for (const id of viewers(s)) digest.update(canonical(close(playerView(s, frame, id))));
+      for (const id of viewers(s)) digest.update(canonical(close(playerView(s, id))));
     },
     finish() { result[name] = { samples, sha256: digest.digest('hex') }; },
   };

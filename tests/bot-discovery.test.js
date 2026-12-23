@@ -57,14 +57,14 @@ test('a bot routes to a cell it has seen and not to one it has not', async t => 
   const { map } = arena({ cols: 32, rows: 10, items: [cell] });
   const { s, players: [bot] } = await stagePhysics(map, { actors: [{ role: 'contestant', x: 576, y: 960 }, { role: 'contestant', bot: false, x: 6000, y: 1660 }] });
   t.after(() => disposePhysics(s));
-  const { match, boundary } = startGame(s);
+  const { match, room } = startGame(s);
   const end = () => match.botRoute(bot.id).at(-1);
   const toCell = at => at && Math.hypot(at.x - cell.x, at.y - cell.y) < 150;
   // Far beyond what it sees it has no cell to go to, so it plans an exploration and never a route to the cell.
   let planned = 0;
   for (let i = 0; i < 60; i++) { stepGame(s); if (end()) planned++; assert.ok(!toCell(end()), 'an unseen cell is not a destination'); }
   assert.ok(planned, 'it explores');
-  assert.ok(boundary.teleport(bot.id, [5000, 960]));
+  assert.ok(room.teleport(bot.id, [5000, 960]));
   let known;
   for (let i = 0; i < 60 && !toCell(known); i++) { stepGame(s); known = end(); }
   assert.ok(toCell(known), 'a seen cell is');
@@ -121,7 +121,7 @@ test('a contestant routes over unknown ground with the same intent until it surv
       { role: 'contestant', x: 5200, y: 960 }, { role: 'contestant', bot: false, x: 6000, y: 1660 },
     ] });
     t.after(() => disposePhysics(s));
-    const { match, boundary } = startGame(s);
+    const { match, room } = startGame(s);
     const support = createKnowledgePlanner(s.map, defaultActorSizes().contestant).support(cellIndexAt(s.map, 3360, 960));
     const learnedLayout = () => {
       const { discovered, surveyed } = match.memory(bot.id);
@@ -130,8 +130,8 @@ test('a contestant routes over unknown ground with the same intent until it surv
     const id = itemId(s, cell.id);
     stepGame(s);
     assert.ok(match.memory(bot.id).items.some(item => item.id === id), 'the core remembered the cell from its first view');
-    assert.ok(boundary.teleport(bot.id, [576, 960]));
-    worlds.push({ s, bot, match, boundary, learnedLayout });
+    assert.ok(room.teleport(bot.id, [576, 960]));
+    worlds.push({ s, bot, match, room, learnedLayout });
   }
 
   const advance = ({ s, bot, match }) => {
@@ -162,7 +162,7 @@ test('a contestant routes over unknown ground with the same intent until it surv
   assert.ok(route.some((point, i) => !sweptClear(blocked.s.map, i ? route[i - 1] : { x: position[0], y: position[1] }, point, 12)),
     'the speculative route crosses the hidden wall');
 
-  for (const { boundary, bot } of worlds) assert.ok(boundary.teleport(bot.id, [2500, 960]));
+  for (const { room, bot } of worlds) assert.ok(room.teleport(bot.id, [2500, 960]));
   let differentInput = false;
   for (let i = 0; i < 40; i++) {
     const a = advance(blocked), b = advance(open);
@@ -178,17 +178,15 @@ test('a contestant routes over unknown ground with the same intent until it surv
   assert.fail('the surveyed wall should change the route and movement command');
 });
 
-test('item, door and survey memory stay out of snapshots and every projection', async t => {
-  const { s, p } = await lone();
+test('item, door and survey memory stay out of frames and every view', async t => {
+  const s = await createGame(4217, generatedMap(), defaultContent()), [p] = s.players, { match } = startGame(s);
   t.after(() => disposePhysics(s));
-  p.discovery.items.set('remembered-cell', { id: 'remembered-cell', kind: 'cell', x: p.x + 5000, y: p.y });
-  // Door observations and surveyed cells, which navigation's knowledge filter reads (22.6, #423), stay private too.
-  p.discovery.gates = new Map([['remembered-door', { open: false, locked: true }]]);
-  p.discovery.surveyed = new Set([1, 2, 3]);
-  const frame = snapshot(s);
-  for (const secret of ['remembered-cell', 'remembered-door', 'surveyed', 'revision']) {
-    assert.equal(JSON.stringify(frame).includes(secret), false, secret);
-    for (const viewer of s.players) assert.equal(JSON.stringify(playerView(s, frame, viewer.id)).includes(secret), false, viewer.id);
+  stepGame(s);
+  const memory = match.memory(p.id);
+  assert.ok(memory.surveyed.size ?? memory.surveyed.length, 'the bot has surveyed cells, which navigation reads (22.6, #423)');
+  for (const secret of ['surveyed', 'revision', 'memory']) {
+    assert.equal(JSON.stringify(snapshot(s)).includes(`"${secret}"`), false, secret);
+    for (const viewer of s.players) assert.equal(JSON.stringify(playerView(s, viewer.id)).includes(`"${secret}"`), false, viewer.id);
   }
 });
 
@@ -205,10 +203,10 @@ async function openedDoor(t, x, y) {
     { role: 'contestant', bot: false, x: 575, y: 330 }, { role: 'contestant', bot: false, x: 1700, y: 880 }] });
   t.after(() => disposePhysics(s));
   opener.keys = 1;
-  const { match, boundary } = startGame(s);
+  const { match, room } = startGame(s);
   for (let i = 0; i < 3; i++) stepGame(s);
   assert.ok(match.memory(bot.id).items.length, 'the bot remembers the cell');
-  assert.ok(boundary.teleport(bot.id, [x, y]));
+  assert.ok(room.teleport(bot.id, [x, y]));
   const through = () => { const route = match.botRoute(bot.id); return route.length > 0 && !route.some(q => q.y >= 800); };
   for (let i = 0; i < 80 && !match.botRoute(bot.id).some(q => q.y >= 800); i++) stepGame(s);
   assert.ok(match.botRoute(bot.id).some(q => q.y >= 800), 'it routes round by the gap');

@@ -54,21 +54,23 @@ test('matches use eager and deferred flat maps across WASM growth and disposal',
     'plain graph-backed matches archive the same flat sections');
   let routed = false;
   for (let i = 0; i < 24; i++) {
-    const expected = current.advance();
+    current.advance();
+    const expected = current.frame();
     assert.ok(expected.players.every(p => !Object.hasOwn(p, 'route')), 'the ordinary frame omits private routes');
     const snapshot = current.snapshot();
     routed ||= snapshot.players.some(p => p.route?.length);
     for (const { match } of variants) {
-      assert.deepEqual(match.advance(), expected);
+      match.advance();
+      assert.deepEqual(match.frame(), expected);
       assert.deepEqual(match.snapshot(), snapshot);
     }
   }
   assert.ok(routed, 'the comparison covers a bot following a route');
   for (const { match, decoded, expectedGraph } of variants) {
-    const snapshot = match.snapshot();
+    const frame = match.frame();
     match.dispose();
     assert.deepEqual(match.recordingSetup().portalGraph, expectedGraph, 'setup survives simulation and disposal');
-    assert.deepEqual(match.snapshot(), snapshot, 'disposal retains the last private snapshot');
+    assert.deepEqual(match.frame(), frame, 'disposal retains the last frame');
     assert.equal(portalGraphOf(decoded), undefined);
   }
 });

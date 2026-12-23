@@ -9,14 +9,12 @@ import { factName } from '../../shared/enum-tables.ts';
 import { copyTraceArena } from '../characterization-physics-scenarios.js';
 import { startGame } from '../../shared/simulation/tick.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
-import { playerView } from '../../shared/simulation/visibility.ts';
-import { checkFrame, checkKnowledge, checkProjection, checkRecords } from '../helpers/tick-frame.js';
+import { checkFrame, checkKept, checkKnowledge } from '../helpers/tick-frame.js';
 
 // A whole bot match on the new tick's path (27.3 "Node adapter (3d.2)"), on a chain arena stored in the frozen fixture, so no
 // map is generated here. The match runs on an in-process session with today's default content to its end. Each tick's
-// frame (27.3 "Frames (3d.3)") is held to the snapshot's poses and projected for one player in turn, the frame store's
-// records to the snapshot every tenth tick, and the knowledge the core sends with its decisions to its cues every tick and
-// to its memory wherever a tick's discovery changed it. The cheap witness is ../tick-adapter.test.js.
+// frame (27.3 "Frames (3d.3)") is held to the snapshot's poses, what each view says its player knows to the core's cues
+// every tick and to its memory wherever a tick's discovery changed it, and the last frame to one made afresh. The cheap witness is ../tick-adapter.test.js.
 
 const { arenas } = deserialize(gunzipSync(readFileSync(new URL('../fixtures/behavior-physics-1.v8.gz', import.meta.url))));
 
@@ -27,37 +25,33 @@ function play() {
     const map = copyTraceArena(arenas[9]);
     const s = await createGame(9, map, defaultContent());
     try {
-      const session = startGame(s), { match, frames, projection } = session, facts = new Map();
-      let views = checkProjection(s, session.projection, frames.frame(), 0);
+      const session = startGame(s), { match, room } = session, facts = new Map(), left = [];
       const words = s.players.map(p => match.ids.actorOfPlayer.get(p.id));
       let t;
-      while ((t = stepTick({ s, ...session }))) {
+      while ((t = stepTick(session))) {
         for (const e of t.changes.events) { const kind = factName(e.fact.kind); facts.set(kind, (facts.get(kind) ?? 0) + 1); };
         // Memory is decoded for those the tick's discovery names, and for everyone every hundredth tick and at the end.
         const learned = new Set([...t.discovery.gates, ...t.discovery.samples].map(x => x.actor));
         const whole = t.tick % 100 === 0 || s.phase !== 'live';
-        const snap = match.snapshot();
-        checkKnowledge(s, match, projection, t.tick, p => whole || learned.has(match.ids.actorOfPlayer.get(p.id)));
-        const frame = frames.frame();
-        checkFrame(frame, snap, t.tick, words);
-        // The frame store's records are folded from the change lists; a drift persists, so every tenth tick catches it.
-        if (whole || t.tick % 10 === 0) checkRecords(frames, snap, t.tick);
-        // One player's view a tick, in turn: every player is projected hundreds of times over the match.
-        const i = t.tick % s.players.length;
-        assert.equal(playerView(s, frame, s.players[i].id).self.playerIdx, i);
-        // Every player's view from the core's decision equals the TypeScript rules', every tick (#1357).
-        views += checkProjection(s, session.projection, frame, t.tick);
+        checkKnowledge(s, t.tick, p => whole || learned.has(match.ids.actorOfPlayer.get(p.id)));
+        const frame = room.frame();
+        checkFrame(frame, match.snapshot(), t.tick, words);
+        left.push(...frame.events.filter(e => e.kind === 'pod_powered' && e.tick === t.tick).map(e => e.slotsRemaining));
       }
-      return { phase: s.phase, facts, views };
+      checkKept(s);
+      return { phase: s.phase, facts, left };
     } finally { disposePhysics(s); }
   })();
 }
 
-test('a whole bot match on the new path keeps its frames and knowledge equal to the match', async () => {
-  const { phase, facts } = await play();
+test('a whole bot match keeps its frames and views\' knowledge equal to the match', async () => {
+  const { phase, facts, left } = await play();
   // It ran to its end, and the bots played: they picked up loot, charged cells and reached the pods.
   assert.equal(phase, 'finished');
   assert.ok(facts.get('pickup') && facts.get('cellCharged') && facts.get('escaped'), JSON.stringify([...facts]));
+  // Each escape says how many slots are left over every exit after it.
+  assert.equal(left.length, facts.get('escaped'));
+  assert.ok(left.every((slots, i) => slots === left[0] - i), left.join());
 });
 
 // The body ceiling leaves most of this arena's loot at its stored spot. Claims read those records (#1301).

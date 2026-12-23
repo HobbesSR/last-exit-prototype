@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, createGameRecord, disposePhysics, snapshot } from '../shared/simulation.ts';
+import { createGame, createGameRecord, disposePhysics } from '../shared/simulation.ts';
 import { allocateItemId, ensureItemIdentity, initializeItemInstances, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
 import { allocateInCore, ensureInCore, initItemAllocation, nextItemIdInCore } from '../shared/item-allocation-core.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -51,7 +51,6 @@ test('reload identities validate before normalization mutates records and join t
     initializeItemInstances(s);
     assert.equal(typeof p.reload.instanceId, 'number');
     assert.equal(p.reload.instanceId, itemIdForLabel(s, label));
-    assert.equal(snapshot(s).players[0].reload.instanceId, p.reload.instanceId);
     assert.ok(allocateItemId(s) > p.reload.instanceId);
   }
 });

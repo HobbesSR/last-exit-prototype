@@ -81,5 +81,5 @@ for (const n of Object.keys(summary).filter(n => /^(views|rooms|early)-/.test(n)
   console.log(`${n}: rooms ${s.meta.rooms} clients ${s.meta.clients}+${s.meta.spectators}; tick ${f(s.tick.mean)}/${f(s.tick.p99)}/${f(s.tick.max)} over ${s.tick.over}/${s.meta.ticks}; playerView ${f(s.stages['sim.playerView']?.mean)} encode ${f(s.stages['loop.encode']?.mean)} serialize ${f(s.stages['loop.serialize']?.mean)} record ${f(s.stages['loop.record']?.mean)} snapshot.clone ${f(s.stages['sim.snapshot.clone']?.mean)}`);
 }
 console.log('\n## Memory');
-for (const [n, s] of Object.entries(summary)) console.log(`${n}: state ${s.memory.stateBytes.map(b => (b / 1024).toFixed(0)).join('/')} KiB, history ${s.memory.historyBytes.map(b => (b / 2 ** 20).toFixed(1)).join('/')} MiB, heap last ${f(s.memory.samples.at(-1)?.heapMB)} MiB max ${f(Math.max(...s.memory.samples.map(m => m.heapMB)))}`);
+for (const [n, s] of Object.entries(summary)) console.log(`${n}: state ${s.memory.stateBytes.map(b => (b / 1024).toFixed(0)).join('/')} KiB, room module ${f(s.memory.moduleBytes / 2 ** 20)} MiB, heap last ${f(s.memory.samples.at(-1)?.heapMB)} MiB max ${f(Math.max(...s.memory.samples.map(m => m.heapMB)))}`);
 if (summaryOut) await writeFile(summaryOut, zlib.gzipSync(JSON.stringify(summary)));

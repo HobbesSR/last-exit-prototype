@@ -2,7 +2,7 @@ import { renderedPlayerView as playerView } from './helpers/relational.js';
 import { identifyItems } from './helpers/item-identity.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics, setInput, stateOf, step, snapshot, } from '../shared/simulation.ts';
+import { disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { WEAPONS, TOOL_SLOT } from '../shared/equipment.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue, SHIPPED_ITEMS, toolCooldown } from '../shared/simulation/item-catalogue.ts';
@@ -79,7 +79,7 @@ test('slot selection is validated and held; firing uses the selected weapon and 
   assert.equal(now(s, p).hp, 50); assert.ok(now(s, p).channel);
   for (let i = 0; i < s.content.channelTicks; i++) step(s);
   assert.equal(now(s, p).hp, 90); assert.equal(now(s, p).inventory[3], null); assert.equal(now(s, p).weapon, 0);
-  const view = playerView(s, snapshot(s), s.players[1].id);
+  const view = playerView(s, s.players[1].id);
   assert.equal(Object.hasOwn(view.players.find(other => other.id === p.id), 'inventory'), false);
 }));
 

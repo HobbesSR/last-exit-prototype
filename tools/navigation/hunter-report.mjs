@@ -8,12 +8,12 @@
 // close on the newest cue they hear (opportunists and the rest apart, #685), how many transits gladiators took (#683), and route-search work (expansions, repaths, portal plans) and the bot phase's cost. Runs sequentially under the bench lock.
 import { writeFileSync } from 'node:fs';
 import { generateLiveMap, liveZoneSize } from '../../map/live.ts';
-import { step } from '../../shared/simulation.ts';
 import { contentById } from '../../shared/simulation/content.ts';
 import { isOpportunistic } from '../../shared/simulation/bots.ts';
 import { prebuiltTiles } from '../../shared/simulation/bot-routes.ts';
 import { visibleTo } from '../../shared/simulation/visibility.ts';
-import { heardBy } from '../../shared/simulation/hearing.ts';
+import { matchOf, stateOf } from '../../shared/simulation/tick.ts';
+import { setDoor } from '../../shared/simulation/doors.ts';
 import { adoptPackedTiles } from '../../shared/free-space.ts';
 import { createMatch } from '../../server/match.js';
 import * as profiler from '../../shared/profiler.ts';
@@ -34,16 +34,28 @@ async function playMatch(size, seed, contentId) {
   const map = generateLiveMap(seed, content, zone);
   for (const tiles of prebuiltTiles(map, content)) adoptPackedTiles(map, tiles);
   const match = await createMatch(seed, zone, map, content), s = match.diagnosticState;
-  const gladiators = s.players.filter(p => p.role === 'gladiator'), anchor = new Map(gladiators.map(p => [p, { x: p.x, y: p.y, tick: 0 }]));
-  let travelled = 0, still = 0, seeing = 0, hearing = 0, active = 0, ticks = 0, lastShot = s.serial, reached = 0, transits = 0;
+  match.start();
+  // This tool's own copy of the players: refreshed from the match after each tick, since the game keeps only its roster.
+  const core = matchOf(s), players = s.players.map(p => ({ ...p }));
+  let now;
+  const refresh = () => {
+    now = stateOf(s);
+    now.players.forEach((p, slot) => Object.assign(players[slot], p));
+    // Doors block sight, which `visibleTo` reads from the game.
+    for (const { gateIdx, open, locked } of now.gates) setDoor(s, gateIdx, { open, locked });
+  };
+  const heardBy = p => core.heard(p.id).filter(cue => cue.until > s.tick).map(({ at: [x, y], tick }) => ({ x, y, tick }));
+  refresh();
+  const gladiators = players.filter(p => p.role === 'gladiator'), anchor = new Map(gladiators.map(p => [p, { x: p.x, y: p.y, tick: 0 }]));
+  let travelled = 0, still = 0, seeing = 0, hearing = 0, active = 0, ticks = 0, lastShot = -1, reached = 0, transits = 0;
   const shotDistances = [], arrivals = [], contacts = [], heardCues = new Map(gladiators.map(p => [p, new Map()]));
-  const contestants = s.players.filter(p => p.role === 'contestant'), closing = { opportunist: [0, 0], cautious: [0, 0] };
+  const contestants = players.filter(p => p.role === 'contestant'), closing = { opportunist: [0, 0], cautious: [0, 0] };
   const sums = Object.fromEntries(WORK.map(name => [name, 0]));
   profiler.reset(); profiler.enable(true);
   while (s.phase === 'live' && ticks < MAX_TICKS) {
     const before = new Map(gladiators.map(p => [p, { x: p.x, y: p.y }]));
-    const listening = contestants.filter(p => p.status === 'active').map(p => ({ p, cue: heardBy(p, s.tick).at(-1), x: p.x, y: p.y })).filter(entry => entry.cue);
-    step(s); ticks++;
+    const listening = contestants.filter(p => p.status === 'active').map(p => ({ p, cue: heardBy(p).at(-1), x: p.x, y: p.y })).filter(entry => entry.cue);
+    match.advance(); ticks++; refresh();
     const frame = profiler.frame() ?? {};
     for (const name of WORK) sums[name] += frame[name] ?? 0;
     for (const { p, cue, x, y } of listening) {
@@ -52,9 +64,10 @@ async function playMatch(size, seed, contentId) {
       sum[0] += Math.hypot(x - cue.x, y - cue.y) - Math.hypot(p.x - cue.x, p.y - cue.y); sum[1]++;
     }
     // A shot is a contestant's new projectiles in one tick, however many pellets; measured from where the shooter stands.
-    const shooters = new Set(s.projectiles.filter(q => q.id >= lastShot && !q.trap).map(q => q.owner)); lastShot = s.serial;
+    const shooters = new Set(now.projectiles.filter(q => q.id > lastShot && !q.trap).map(q => q.owner));
+    lastShot = Math.max(lastShot, ...now.projectiles.map(q => q.id));
     for (const id of shooters) {
-      const shooter = s.players.find(p => p.id === id);
+      const shooter = players.find(p => p.id === id);
       if (shooter?.role !== 'contestant') continue;
       const near = gladiators.filter(p => p.status === 'active').map(p => Math.hypot(p.x - shooter.x, p.y - shooter.y));
       if (near.length) shotDistances.push(Math.min(...near));
@@ -66,9 +79,9 @@ async function playMatch(size, seed, contentId) {
       if (p.railCd === 180) transits++;
       const was = before.get(p);
       travelled += Math.hypot(p.x - was.x, p.y - was.y);
-      const seen = s.players.filter(t => t.role === 'contestant' && t.status === 'active' && visibleTo(s, p, t));
+      const seen = players.filter(t => t.role === 'contestant' && t.status === 'active' && visibleTo(s, p, t));
       if (seen.length) seeing++;
-      const cues = heardBy(p, s.tick), held = heardCues.get(p);
+      const cues = heardBy(p), held = heardCues.get(p);
       if (cues.length) hearing++;
       for (const cue of cues) if (!held.has(`${cue.x},${cue.y},${cue.tick}`)) held.set(`${cue.x},${cue.y},${cue.tick}`, { ...cue, reached: false, arrived: false, contact: false, far: Math.hypot(p.x - cue.x, p.y - cue.y) > FAR });
       for (const cue of held.values()) if (!cue.reached && Math.hypot(p.x - cue.x, p.y - cue.y) < REACHED) { cue.reached = true; reached++; }

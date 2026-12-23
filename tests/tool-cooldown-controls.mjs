@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGameRecord, snapshot } from '../shared/simulation.ts';
+import { createGame, snapshot } from '../shared/simulation.ts';
 import { roomPolicyMap } from './helpers/room-harness.js';
 
 // Tool slot cooldown indicator (#1646): ready indicator, progress bar & timer, completion flash,
@@ -10,9 +10,9 @@ export async function checkToolCooldownControls(browser, base) {
   page.on('pageerror', e => { throw e; });
   const html = (await readFile('public/index.html', 'utf8')).replace('<script type="module" src="/client.js"></script>', '');
   await page.route('**/tool-cooldown-fixture', route => route.fulfill({ contentType: 'text/html', body: html }));
-  const game = createGameRecord(4217, roomPolicyMap(9)), me = game.players[0];
+  const game = await createGame(4217, roomPolicyMap(9)), state = snapshot(game), me = state.players[0];
   Object.assign(me, { inventory: [null, null, null, null, { kind: 'tool', tool: 'dash' }], selectedSlot: 0, cooldown: 0 });
-  game.players = [me];
+  state.players = [me];
   try {
     await page.goto(`${base}/tool-cooldown-fixture`);
     const result = await page.evaluate(async ({ state, arenaMap }) => {
@@ -105,7 +105,7 @@ export async function checkToolCooldownControls(browser, base) {
 
       hud.destroy();
       return { dashReady, dashStart, dashMid, dashDone, hookCooling, grenadeStart, grenadeEmptied, stunPulse, shieldProjector, customHz, unknownIdle, unknownHelperIdle, unknownStart, unknownMid, unknownDone, killed, seeked };
-    }, { state: snapshot(game), arenaMap: game.map });
+    }, { state, arenaMap: game.map });
 
     assert.equal(result.dashReady.ready, true);
     assert.equal(result.dashReady.cooling, false);

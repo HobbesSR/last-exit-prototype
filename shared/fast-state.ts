@@ -2,48 +2,9 @@
 // slow layers (items, gates and the viewer's own discovery) stay on the reliable stream as keyframe layers
 // (frame-layers.ts, discovery.ts), and everything else is fast state, sent on datagrams as changes against a
 // frame the client has acknowledged. The wire schema declares where that line falls and which fields the fast part
-// rounds (`slow`, `envelope` and `grid` in rust/room/src/schema.rs); this module applies it.
+// rounds (`slow`, `envelope` and `grid` in rust/room/src/schema.rs), the room crate sends it (rust/room/src/delivery.rs), and this
+// module reads it.
 import { KEPT_EVENTS } from './simulation/rules.ts';
-import { FAST_QUANTA, SLOW_FIELDS } from './wire-schema.generated.ts';
-
-/**
- * `value` rounded to the nearest whole multiple of `quantum`, as the codec's `{ grid }` type carries it; never -0.
- * A non-finite value stays non-finite, so the codec refuses it rather than sending a made-up 0.
- */
-export function quantize(value: number, quantum: number): number {
-  const rounded = Math.round(value / quantum) * quantum;
-  return rounded === 0 ? 0 : rounded;
-}
-
-type Fields = Record<string, unknown>;
-function quantizeRecord(record: Fields, quanta: Readonly<Record<string, number>>): Fields {
-  const out = { ...record };
-  for (const field in quanta) if (typeof out[field] === 'number') out[field] = quantize(out[field], quanta[field]!);
-  return out;
-}
-
-/**
- * The fast part of a projected player view, as it is transmitted: the view without its slow layers, with
- * `FAST_QUANTA`'s fields rounded. Rounding comes after disclosure and before any comparison, so a value moving
- * within its quantum sends nothing, and a frame kept as a baseline is the rounded one (24.2 "Quantization
- * boundary"). A new object; records with no rounded field are the projection's own, shared with the view, and a
- * rounded record is a copy, so the view keeps its exact values. It takes the view as the projection gives it,
- * before the transport adds `rosterRevision`, which the `fast` message carries beside it.
- */
-export function fastFrame<T extends Record<string, unknown>>(view: T): Record<string, unknown> {
-  const fast: Record<string, unknown> = { ...view };
-  for (const field of SLOW_FIELDS) delete fast[field];
-  const self = fast.self as Record<string, unknown> | undefined;
-  if (self?.discovered !== undefined) {
-    const { discovered: _discovered, ...rest } = self;
-    fast.self = rest;
-  }
-  for (const list in FAST_QUANTA) {
-    const records = fast[list];
-    if (Array.isArray(records) && records.length) fast[list] = records.map(record => quantizeRecord(record as Fields, FAST_QUANTA[list]!));
-  }
-  return fast;
-}
 
 /** How many ticks of sent fast frames a view keeps as baselines, 1.6 s (24.2 "Acknowledgement and baselines"). */
 export const FAST_HISTORY_TICKS = 32;
@@ -62,10 +23,10 @@ export const MAX_FAST_DATAGRAM_BYTES = DATAGRAM_PAYLOAD_BYTES * MAX_FAST_FRAGMEN
 type FastFrame = Record<string, unknown>;
 
 /**
- * One view's sent fast frames, by tick, as baselines for its deltas (24.5.1 "Stage 3's contracts"). It keeps the
+ * The fast frames a reader holds, by tick, as baselines for their deltas (24.5.1 "Stage 3's contracts"). It keeps the
  * last `ticks` ticks behind the newest recorded. A tick recorded twice (a paused room re-sending its tick after
  * a dev teleport) is never a baseline: the reader may hold either frame, so an acknowledgement of it is ambiguous.
- * The client's copy of the frames it holds can use the same, since the codec rebuilds the frames exactly.
+ * The server keeps the same of what it sent, since the codec rebuilds the frames exactly.
  */
 export function createFastHistory(ticks = FAST_HISTORY_TICKS) {
   const frames = new Map<number, FastFrame | null>();
@@ -81,28 +42,6 @@ export function createFastHistory(ticks = FAST_HISTORY_TICKS) {
 }
 
 type Event = { id: unknown; tick: number };
-
-/**
- * The events a view's fast frames carry (24.5.1 "Events"). A match keeps only its newest `KEPT_EVENTS`
- * (rules.ts), and over datagrams an event would reach a client only if a frame holding it arrived before that
- * many newer ones pushed it out. One view's window keeps each event in its frames for `ticks` ticks after the tick
- * it happened, the history's span, so a client that keeps any frame within the history's span receives it: the
- * events the frame was projected with, after any older ones still in the window, in the order they happened.
- * Returns a function from each sent fast frame to the frame to send, the frame itself when no older event is kept.
- * Ids are the projection's, compared for equality only, since a keyed match maps them (#1164).
- */
-export function createEventWindow(ticks = FAST_HISTORY_TICKS) {
-  let kept: Event[] = [];
-  return (frame: FastFrame): FastFrame => {
-    const events = frame.events as Event[] | undefined;
-    if (!events) return frame;
-    const tick = frame.tick as number, current = new Set(events.map(event => event.id));
-    // Anything kept but no longer projected is older than every projected event, so it goes first.
-    const older = kept.filter(event => !current.has(event.id) && event.tick > tick - ticks);
-    kept = [...older, ...events];
-    return older.length ? { ...frame, events: kept } : frame;
-  };
-}
 
 /**
  * A reader's events (24.5.1 "Events"): the `KEPT_EVENTS` newest of those it held and those a new frame carries, each
@@ -163,7 +102,7 @@ type Keyed = { id: unknown };
  * The frame to draw is the fast part with the item-body hold applied, its events as `keptEvents` gives them (the
  * frame's window merged with those already held, so none repeats or goes missing), the slow layers held, and the
  * message's roster revision. The reader de-duplicates events because it alone knows which frames arrived. An event
- * is in a view's window for one unbroken run of ticks (`createEventWindow`), so one the newest frame carries was
+ * is in a view's window for one unbroken run of ticks (`EventWindow`, rust/room/src/delivery.rs), so one the newest frame carries was
  * received before exactly when the frame kept before it carried it too.
  */
 export function createFastReader(ticks = FAST_HISTORY_TICKS) {

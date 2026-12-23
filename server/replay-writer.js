@@ -1,8 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { isSettledLayer } from '../shared/frame-layers.ts';
-import { itemsText } from '../shared/simulation/ground-items.ts';
-import { gatesText } from '../shared/simulation/frame-gates.ts';
-import { bodiesText } from '../shared/simulation/frame-bodies.ts';
+import { RecordedState } from '../shared/recorded-state.ts';
 import { stringifyWithMap } from './map-payload.js';
 import { FRAME_ENCODING, KEYFRAME_EVERY, frameText } from '../shared/recording-format.ts';
 
@@ -15,46 +12,31 @@ export const MAX_DIAGNOSTIC_MARKS = 512;
 const asError = error => error instanceof Error ? error : new Error(String(error));
 const aborted = signal => { if (signal?.aborted) throw asError(signal.reason || 'Replay recording was aborted'); };
 
-// A frame as its state's top-level keys with their JSON, and its commands' JSON, from which the worker
-// stores a keyframe or a delta (26, shared/recording-format.ts). Reuse ground item and gate JSON from their
-// owners (#655) and reuse body JSON by published list and by frozen record (#1374). `kept(key, list)` gives that JSON
-// and its length for a kept list; the worker is sent it only when it changed,
-// so an entry for a kept list carries `null` for its JSON. Keys go in the same order and undefined values are
-// left out, as JSON.stringify does. `bytes` is the UTF-8 length of the frame's full line, which the queue
-// charges whatever the worker stores.
-const KEPT = new Set(['items', 'gates']);
-const listText = { items: itemsText, gates: gatesText, bodies: bodiesText };
-function frameParts(state, commands, kept, referenceKept = false, botCommandDigest) {
+// A frame as its state's top-level members with their JSON, and its commands' JSON, from which the worker
+// stores a keyframe or a delta (26, shared/recording-format.ts). A match gives a RecordedState, whose text it has
+// already; any other state is written here as JSON.stringify writes it. `bytes` is the UTF-8 length of the frame's full
+// line, which the queue charges whatever the worker stores.
+function frameParts(state, commands, botCommandDigest) {
   if (state === null || typeof state !== 'object' || 'toJSON' in state) {
     const line = JSON.stringify({ state, commands, botCommandDigest });
-    return { line, bytes: Buffer.byteLength(line) };
+    return { line, bytes: Buffer.byteLength(line), members: [] };
   }
-  const entries = [];
-  let bytes = 0;
-  for (const key of Object.keys(state)) {
-    const value = state[key];
-    // Kept keys are plain ASCII words, so the key and its quotes and colon are 3 + length bytes.
-    if (Array.isArray(value) && (KEPT.has(key) || (key === 'bodies' && isSettledLayer(value)))) {
-      const list = kept(key, value);
-      entries.push([key, referenceKept ? null : list.json]);
-      bytes += 3 + key.length + list.bytes;
-      continue;
-    }
-    const json = JSON.stringify(value);
-    if (json === undefined) continue;
-    entries.push([key, json]); bytes += Buffer.byteLength(JSON.stringify(key)) + 1 + Buffer.byteLength(json);
-  }
+  const members = state instanceof RecordedState ? state.members : Object.keys(state).flatMap(name => {
+    const json = JSON.stringify(state[name]);
+    return json === undefined ? [] : [{ name, json, bytes: Buffer.byteLength(json), kept: false }];
+  });
   const commandsJson = JSON.stringify(commands), digestJson = JSON.stringify(botCommandDigest);
   const tail = `}${commandsJson === undefined ? '' : `,"commands":${commandsJson}`}${digestJson === undefined ? '' : `,"botCommandDigest":${digestJson}`}}`;
-  bytes += 10 + Math.max(0, entries.length - 1) + Buffer.byteLength(tail);
-  return { entries, commands: commandsJson, botCommandDigest: digestJson, bytes };
+  const bytes = members.reduce((sum, { name, bytes }) => sum + Buffer.byteLength(JSON.stringify(name)) + 1 + bytes,
+    10 + Math.max(0, members.length - 1) + Buffer.byteLength(tail));
+  return { members, commands: commandsJson, botCommandDigest: digestJson, bytes };
 }
 
 // A frame's full line, `JSON.stringify({ state, commands })`, and its byte count, for checking the byte
 // contract (26) without a worker. Keyframes are stored as exactly this line; deltas rebuild it.
-export function frameLine(state, commands, kept) {
-  const frame = frameParts(state, commands, kept);
-  return { line: frame.line ?? frameText(frame), bytes: frame.bytes };
+export function frameLine(state, commands) {
+  const { line, members, ...frame } = frameParts(state, commands);
+  return { line: line ?? frameText({ ...frame, entries: members.map(({ name, json }) => [name, json]) }), bytes: frame.bytes };
 }
 
 // The header line: the caller's header, then the stored form's own facts.
@@ -92,14 +74,8 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
   // Retained bytes stay charged until the worker's gzip write acknowledges them: a frame's full line,
   // which bounds both the message the worker holds and the record it stores.
   const fits = bytes => queuedBytes + bytes <= (queueBytes ?? Math.max(DEFAULT_QUEUE_BYTES, headerBytes + DEFAULT_QUEUE_FRAMES * bytes));
-  const last = {}, sent = {};
-  let lastBodyList;
-  const keptText = (key, list) => {
-    if (key === 'bodies' && lastBodyList === list) return last.bodies;
-    const text = listText[key](list);
-    if (key === 'bodies') lastBodyList = list;
-    return last[key] = text;
-  };
+  // Each kept list's member the worker holds.
+  const sent = {};
   // Install observers before serializing the header: even a synchronous header
   // failure destroys the injected stream, which may emit its error later.
   output?.on('error', fail);
@@ -141,17 +117,18 @@ export function createReplayWriter({ header, output, outputPath, publish, onErro
       if (completion || ending) throw new Error('Cannot append to a finalized replay');
       if (failed) return false;
       let frame;
-      try { frame = frameParts(state, commands, keptText, true, botCommandDigest); }
+      try { frame = frameParts(state, commands, botCommandDigest); }
       catch (error) { fail(error); return false; }
-      const bytes = frame.bytes + 1;
+      const { members, ...rest } = frame, bytes = frame.bytes + 1;
       if (!fits(bytes)) { droppedFrames++; return false; }
-      const updates = {};
-      for (const [key, json] of frame.entries ?? []) {
-        if (json === null && last[key].json !== sent[key]) updates[key] = last[key].json;
-      }
+      // The worker is sent a kept list only when it changed: an entry's null stands for the last one sent.
+      const updates = {}, changed = members.filter(member => member.kept && sent[member.name] !== member);
+      for (const { name, json } of changed) updates[name] = json;
+      const entries = members.map(({ name, json, kept }) => [name, kept ? null : json]);
       queuedBytes += bytes;
-      if (!send({ ...frame, type: 'frame', bytes, updates })) return false;
-      Object.assign(sent, updates); frames++; return true;
+      if (!send({ ...rest, entries, type: 'frame', bytes, updates })) return false;
+      for (const member of changed) sent[member.name] = member;
+      frames++; return true;
     },
     mark(marker) {
       if (completion || ending || failed) return false;

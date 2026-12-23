@@ -9,7 +9,7 @@ import { canOccupy } from '../shared/movement.ts';
 import { setDoor } from '../shared/simulation/doors.ts';
 import { sightOf } from '../shared/simulation/sight-runtime.ts';
 import { openField } from './helpers/arena.js';
-import { now, stagePhysics } from './helpers/scenario.js';
+import { now, stagePhysics, nextSeq } from './helpers/scenario.js';
 
 const gate = (id, x, y, extra = {}) => ({ id, x, y, w: 26, h: 54, open: false, locked: false, kind: 'door', ...extra });
 const area = (gates, obstacles = []) => ({ width: 4000, height: 4000, obstacles, gates });
@@ -59,7 +59,7 @@ async function arena({ gates = [], obstacles = [], stations = [], role = 'contes
   for (const q of s.players) q.input = {};
   return { s, p: players[0] };
 }
-const press = (s, p, values) => { setInput(s, p.id, { seq: p.lastSeq + 1, ...values }); step(s); };
+const press = (s, p, values) => { setInput(s, p.id, { seq: nextSeq(s, p), ...values }); step(s); };
 const dispose = async (made, body) => { try { await body(made); } finally { disposePhysics(made.s); } };
 
 test('an edge basis lets the core reach a door from beyond the centre reach (#1982 step 3c)', async () => {

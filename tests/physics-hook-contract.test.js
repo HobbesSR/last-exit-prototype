@@ -87,13 +87,13 @@ test('prediction cuts on a real hook pull and resumes from authority after relea
   const prediction = await createPhysicsPrediction(map, 'c0', { clock: () => 0 });
   try {
     s.players.forEach(p => { p.bot = false; });
-    prediction.correct(playerView(s, snapshot(s), 'c0'));
+    prediction.correct(playerView(s, 'c0'));
     setInput(s, 'g0', { seq: 1, skill: true, aim: 0 });
-    for (let i = 0; i < 3; i++) { step(s); prediction.correct(playerView(s, snapshot(s), 'c0')); }
+    for (let i = 0; i < 3; i++) { step(s); prediction.correct(playerView(s, 'c0')); }
     assert.equal(prediction.stats().reason, 'tethered');
     assert.equal(prediction.stats().replayed, 0);
     setInput(s, 'g0', { seq: 4, skill: true }); step(s);
-    prediction.correct(playerView(s, snapshot(s), 'c0'));
+    prediction.correct(playerView(s, 'c0'));
     assert.equal(prediction.stats().reason, null);
     assert.ok(Number.isFinite(prediction.value().x));
   } finally { prediction.dispose(); disposePhysics(s); }

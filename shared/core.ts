@@ -1,14 +1,18 @@
 /**
  * The one loader for the Rust core (`rust/core`, docs/27), shared by Node and the browser.
- * `initCore` instantiates the module `tools/build-core.mjs` embeds, once per process (per thread in
+ * `initCore` instantiates a module `tools/build-core.mjs` embeds, once per process (per thread in
  * the server's room workers), before anything uses it: shared code cannot await mid-tick.
+ *
+ * There are two modules (docs/27.5 "Two WASM modules from one core"): the core, for the browser, and the room crate's, which
+ * holds the same core and what a match sends its viewers, for a host that runs matches. That is Node, and a page that asks
+ * with `initRoom`. A process or page loads one of them, never both.
  * `loadCore` takes bytes directly, for tests that load a module of their own.
  *
  * The module is a build output, never committed: each host builds its own (docs/27).
  */
 
 /** The adapter contract this loader speaks: `ADAPTER_VERSION` in `rust/core/src/lib.rs`. */
-export const CORE_ADAPTER_VERSION = 104;
+export const CORE_ADAPTER_VERSION = 106;
 
 // The project's lib is ES2023 without the DOM, which is where TypeScript declares WebAssembly.
 // Both hosts have it; this names only what the loader uses.
@@ -72,19 +76,30 @@ export interface CoreExports {
   motor_query_run(query: number, useSurfaces: number, actorCount: number): number;
 }
 
-/** The generated module holding the core's bytes; named through a variable so tsc need not find it. */
-const EMBEDDED = './core-wasm.generated.ts';
-let embedded: Promise<CoreExports> | undefined;
+/** The generated modules holding each WASM module's bytes; named through variables so tsc need not find them. */
+const EMBEDDED = { core: './core-wasm.generated.ts', room: './room-wasm.generated.ts' };
+/** The module this process or page loads, chosen by the first caller. */
+let loaded: { module: keyof typeof EMBEDDED; core: Promise<CoreExports> } | undefined;
+
+function load(module: keyof typeof EMBEDDED): Promise<CoreExports> {
+  loaded ??= { module, core: (import(EMBEDDED[module]) as Promise<{ WASM_BASE64: string }>).then(
+    ({ WASM_BASE64 }) => loadCore(decodeBase64(WASM_BASE64)),
+    error => { throw new Error(`the ${module} module is not built (npm run core:build): ${(error as Error).message}`); }) };
+  return loaded.core;
+}
 
 /**
- * The process's one core: the module `tools/build-core.mjs` embeds, instantiated once and shared by
- * every caller. Node and the browser import it the same way, so neither
- * host supplies the bytes. It only loads; which sight a game uses is given to the game (`createGame`).
+ * The process's one core, instantiated once and shared by every caller. It only loads; which sight a game uses is given
+ * to the game (`createGame`).
  */
 export function initCore(): Promise<CoreExports> {
-  return embedded ??= (import(EMBEDDED) as Promise<{ CORE_WASM_BASE64: string }>).then(
-    ({ CORE_WASM_BASE64 }) => loadCore(decodeBase64(CORE_WASM_BASE64)),
-    error => { throw new Error(`the core module is not built (npm run core:build): ${(error as Error).message}`); });
+  return loaded?.core ?? load('process' in globalThis ? 'room' : 'core');
+}
+
+/** The same, for a host that runs matches. A page calls it before anything loads the core, which could not send a match's views. */
+export async function initRoom(): Promise<CoreExports> {
+  if (loaded?.module === 'core') throw new Error('this page has loaded the core module, and a match needs the room module (initRoom before initCore)');
+  return load('room');
 }
 
 /**

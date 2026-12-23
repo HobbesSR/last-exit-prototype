@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 
 use super::{ActorId, AfterSolve, BodyId, GateId, ItemId, Point, Tick, View};
 
-/// Half a second at 20 Hz: the bounded rewind window (`shared/simulation/rewind.ts`).
+/// Half a second at 20 Hz: the bounded rewind window. It bounds the worst unfairness to a target, who can be hit
+/// after stepping behind cover on their own screen (24.7 "Lag compensation").
 pub const MAX_REWIND_TICKS: usize = 10;
 
 /// A post-apply record of the data used for eligibility at one tick (27.2 R3, R12).

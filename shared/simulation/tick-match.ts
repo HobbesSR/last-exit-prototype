@@ -16,9 +16,9 @@ import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
 import { SLOT_COUNT, actorWord, bodyOrder } from './tick-codec.ts';
-import { getAdmissions, getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putAdmissionRequest, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
+import { getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
 import { WordReader, WordWriter } from './words.ts';
-import type { Actor, Admissions, Barrel, BodyRef, BodySpec as CoreBody, BotLabel, CatalogueEntry, Combat, CompletedTick, Container, ContainerKind, Cue, Effect, Equipment, Gate, GroundItem,
+import type { Actor, Barrel, BodyRef, BodySpec as CoreBody, BotLabel, CatalogueEntry, Combat, CompletedTick, Container, ContainerKind, Cue, Effect, Equipment, Gate, GroundItem,
   Inbound, ItemTuning, Known, Loot, Memory, MotorSurface, Point, Row, Setup, Snapshot, State, Station, Status, Tick, Trap, TrapKind, Window } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
@@ -452,7 +452,6 @@ interface MatchExports {
   match_bot_traces(game: number): number;
   match_heard(game: number, actor: number): number;
   match_acknowledged(game: number, actor: number): number;
-  match_admit(game: number): number;
   match_stand(game: number, actor: number, x: number, y: number): void;
   match_arrange_effect(game: number, kind: number, x: number, y: number, radius: number, expiresAt: number): number;
   match_lab_spring(game: number): number;
@@ -526,6 +525,8 @@ export class TickMatch {
     if (this.#pointer === 0) throw new Error('tick-match: the match is disposed');
     return this.#pointer;
   }
+  /** The core and the live match in it, for the room crate's store that reads it (`room-match.ts`). */
+  get handle(): { core: CoreExports; pointer: number } { return { core: this.#core, pointer: this.#live() }; }
   /** The value in the last call's output at `pointer`, which `read` must read to its end. */
   #read<T>(pointer: number, read: (r: WordReader) => T): T {
     const core = this.#core, length = core.match_output_len(this.#pointer);
@@ -546,20 +547,12 @@ export class TickMatch {
     this.#write(w => { for (const row of rows) w.framed(() => putInbound(w, row)); });
     core.match_submit(game, tick, rows.length);
     const flags = core.match_submit_flags(game) >>> 0;
-    const queued = Array.from(new Uint8Array(core.memory.buffer, flags, rows.length), flag => flag === 1);
-    const accepted = rows.filter((_, i) => queued[i]);
-    if (accepted.length) for (const take of this.#submitted) take(tick, accepted);
-    return queued;
+    return Array.from(new Uint8Array(core.memory.buffer, flags, rows.length), flag => flag === 1);
   }
   readonly #followers: ((completed: CompletedTick, effects: readonly Effect[]) => void)[] = [];
-  readonly #submitted: ((tick: Tick, rows: readonly Inbound[]) => void)[] = [];
-  /**
-   * Hand every completed tick and what it presents to `take` as the step decodes it, before the step returns, and, given `submitted`, the rows
-   * the match queued for a tick as they are submitted (the frames, `tick-frame.ts`).
-   */
-  follow(take: (completed: CompletedTick, effects: readonly Effect[]) => void, submitted?: (tick: Tick, rows: readonly Inbound[]) => void): void {
+  /** Hand every completed tick and what it presents to `take` as the step decodes it, before the step returns (the frames, `room-match.ts`). */
+  follow(take: (completed: CompletedTick, effects: readonly Effect[]) => void): void {
     this.#followers.push(take);
-    if (submitted) this.#submitted.push(submitted);
   }
   /** Step one tick, or null once the match is over. */
   step(): CompletedTick | null {
@@ -591,18 +584,6 @@ export class TickMatch {
       pos: xy(trace.pos), target: xy(trace.target), leg: xy(trace.leg), waypoint: xy(trace.waypoint), steered: xy(trace.steered), movement: xy(trace.movement),
       route: route.map(xy) }));
   }
-  /**
-   * What each viewer may receive at the last completed tick, decided by the core in one call (docs/27.2 "The core's
-   * projection"). `held` is how many of its discovered cells the caller already holds; `stranded`, whether the room ended the
-   * match stranding its active contestants. `reach` is the potential radius.
-   */
-  admit(viewers: readonly { id: PlayerId; held: number }[], reach: number, stranded: boolean): Admissions {
-    const game = this.#live(), core = this.#core;
-    this.#write(w => putAdmissionRequest(w, { reach, stranded, viewers: viewers.map(v => ({ actor: this.#actor(v.id), held: v.held })) }));
-    const pointer = core.match_admit(game) >>> 0;
-    if (pointer === 0) throw new Error('tick-match: the core refused the admission request');
-    return this.#read(pointer, getAdmissions);
-  }
   /** An effect arranged before the start, drawn until `expiresAt`; in the frame's order, so effect indices agree. */
   arrangeEffect(kind: EffectId, x: number, y: number, radius: number, expiresAt: Tick): void {
     if (!this.#core.match_arrange_effect(this.#live(), kind, x, y, radius, expiresAt)) throw new RangeError('tick-match: the core refused an arranged effect');
@@ -628,10 +609,8 @@ export class TickMatch {
   /** The cues a player hears as of the last completed tick, oldest first. */
   heard(id: PlayerId): Cue[] { return this.#read(this.#core.match_heard(this.#live(), this.#actor(id)), r => r.list(getCue)); }
   /** The last command sequence spent for the player, or null. */
-  acknowledged(id: PlayerId): number | null { return this.acknowledgedActor(this.#actor(id)); }
-  /** The last command sequence spent for an actor word, for a caller that seats people itself (the waiting yard). */
-  acknowledgedActor(word: number): number | null {
-    const seq = this.#core.match_acknowledged(this.#live(), word);
+  acknowledged(id: PlayerId): number | null {
+    const seq = this.#core.match_acknowledged(this.#live(), this.#actor(id));
     return seq < 0 ? null : seq;
   }
   /** Whether `dispose` has freed the match, after which nothing can be asked of it. */

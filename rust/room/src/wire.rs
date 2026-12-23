@@ -9,29 +9,58 @@
 //! - [`PerKind`]: a value for each of an enum's kinds.
 //!
 //! [`Fast`] is a record's form in datagrams, from the same declaration. The attributes that decide it are on the fields:
-//! - `slow`: left out, for the reliable stream. That stream's own list is `SLOW_LAYERS` in `server/room-views.js` and the
-//!   `slow` message's record, so a new slow field goes there too;
+//! - `slow`: left out, for the reliable stream. That stream's own list is the `slow` message's record, so a new slow field goes
+//!   there too;
 //! - `envelope`: left out, since the message carries it beside the record;
 //! - `key = "id"`: a list whose entries are matched by that field, so a delta carries only those that changed;
 //! - `grid = QUANTUM`, on a listed record's field: rounded to a multiple of that quantum.
 //!
 //! One record has a fast form, since `FAST_QUANTA` and `SLOW_FIELDS` name its lists alone.
 //!
+//! The derive also writes the bytes: a value whole or its changes, with its IDs mapped and its grid fields rounded before.
+//!
 //! `name = "self"` gives a field a name that is not its own in camel case. `counter = "item"` names the match-wide counter an ID comes from, so the projection sends its keyed form
 //! (`shared/simulation/wire-ids.ts`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
-use std::marker::PhantomData;
+use std::rc::Rc;
+
+use crate::bytes::{Bytes, quantize};
+use crate::ids::WireIds;
+use crate::json::{Json, key, object};
 
 pub use last_exit_layout_derive::Wire;
 
 pub trait Wire {
+    /// Whether a record may leave the field out.
+    const OPTIONAL: bool = false;
     fn describe(schema: &mut Schema) -> Type;
     /// The type as a record's field, and whether the field may be absent.
     fn field(schema: &mut Schema) -> (Type, bool) {
         (Self::describe(schema), false)
     }
+    fn write(&self, out: &mut Bytes);
+    /// The changes from a value the reader holds; the value whole, for a type without a form for them.
+    fn write_change(&self, _was: &Self, out: &mut Bytes) {
+        self.write(out);
+    }
+    /// Whether a record's field holds a value, and the forms of one that does.
+    fn present(&self) -> bool {
+        true
+    }
+    fn write_field(&self, out: &mut Bytes) {
+        self.write(out);
+    }
+    fn write_field_change(&self, was: &Self, out: &mut Bytes) {
+        self.write_change(was, out);
+    }
+    /// Whether the two would be written alike.
+    fn same(&self, was: &Self) -> bool;
+    /// Replaces the IDs of counters with their outward forms.
+    fn outward(&mut self, _ids: &WireIds) {}
+    /// Rounds what the datagram form rounds: a listed record's grid fields, and a record's keyed lists.
+    fn round(&mut self) {}
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -75,9 +104,15 @@ pub struct Schema {
     /// Each fast list's rounded fields, and the fields left to the reliable stream.
     quanta: BTreeMap<&'static str, Vec<(&'static str, f64)>>,
     slow: Vec<&'static str>,
+    /// Numbers a client must know besides.
+    constants: Vec<(&'static str, u32)>,
 }
 
 impl Schema {
+    pub fn constant(&mut self, name: &'static str, value: u32) {
+        self.constants.push((name, value));
+    }
+
     pub fn message<T: Wire>(&mut self, name: &'static str, id: u32) {
         let Type::Record(record) = T::describe(self) else {
             panic!("message {name} is not a record")
@@ -220,13 +255,18 @@ impl Schema {
             )
         });
         let slow = self.slow.iter().map(|name| format!("\"{name}\""));
+        let constants = self
+            .constants
+            .iter()
+            .map(|(name, value)| format!("\"{name}\":{value}"));
         format!(
-            "{{\"enums\":{{{}}},\"records\":{{{}}},\"messages\":{{{}}},\"quanta\":{{{}}},\"slow\":[{}]}}",
+            "{{\"enums\":{{{}}},\"records\":{{{}}},\"messages\":{{{}}},\"quanta\":{{{}}},\"slow\":[{}],\"constants\":{{{}}}}}",
             join(enums),
             join(records),
             join(messages),
             join(quanta),
-            join(slow)
+            join(slow),
+            join(constants)
         )
     }
 }
@@ -271,22 +311,81 @@ fn join(parts: impl Iterator<Item = String>) -> String {
 }
 
 macro_rules! plain {
-    ($($ty:ty => $name:literal),*) => {$(
+    ($($ty:ty => $name:literal, |$out:ident, $value:ident| $write:expr;)*) => {$(
         impl Wire for $ty {
             fn describe(_: &mut Schema) -> Type {
                 Type::Plain($name)
             }
+            fn write(&self, $out: &mut Bytes) {
+                let $value = self;
+                $write;
+            }
+            fn same(&self, was: &Self) -> bool {
+                self == was
+            }
         }
     )*};
 }
-plain!(u32 => "uint", i32 => "sint", f64 => "exact", bool => "bool", String => "str");
+plain! {
+    u32 => "uint", |out, value| out.uint((*value).into());
+    i32 => "sint", |out, value| out.sint((*value).into());
+    f64 => "exact", |out, value| out.exact(*value);
+    bool => "bool", |out, value| out.byte((*value).into());
+    String => "str", |out, value| out.string(value);
+}
 
 impl<T: Wire> Wire for Option<T> {
+    const OPTIONAL: bool = true;
     fn describe(schema: &mut Schema) -> Type {
         Type::Nullable(Box::new(T::describe(schema)))
     }
     fn field(schema: &mut Schema) -> (Type, bool) {
         (T::describe(schema), true)
+    }
+    fn present(&self) -> bool {
+        self.is_some()
+    }
+    fn write(&self, out: &mut Bytes) {
+        out.byte(self.is_some().into());
+        self.write_field(out);
+    }
+    fn write_field(&self, out: &mut Bytes) {
+        if let Some(value) = self {
+            value.write(out);
+        }
+    }
+    fn write_field_change(&self, was: &Self, out: &mut Bytes) {
+        if let (Some(value), Some(was)) = (self, was) {
+            value.write_change(was, out);
+        }
+    }
+    fn same(&self, was: &Self) -> bool {
+        match (self, was) {
+            (Some(value), Some(was)) => value.same(was),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+    fn outward(&mut self, ids: &WireIds) {
+        if let Some(value) = self {
+            value.outward(ids);
+        }
+    }
+}
+
+/// A record shared as it was made: its IDs are outward already, and nothing in it rounds.
+impl<T: Wire> Wire for Rc<T> {
+    fn describe(schema: &mut Schema) -> Type {
+        T::describe(schema)
+    }
+    fn write(&self, out: &mut Bytes) {
+        T::write(self, out);
+    }
+    fn write_change(&self, was: &Self, out: &mut Bytes) {
+        T::write_change(self, was, out);
+    }
+    fn same(&self, was: &Self) -> bool {
+        Rc::ptr_eq(self, was) || T::same(self, was)
     }
 }
 
@@ -294,19 +393,236 @@ impl<T: Wire> Wire for Vec<T> {
     fn describe(schema: &mut Schema) -> Type {
         Type::List(Box::new(T::describe(schema)))
     }
+    fn write(&self, out: &mut Bytes) {
+        write_list(self, out);
+    }
+    fn same(&self, was: &Self) -> bool {
+        same_list(self, was)
+    }
+    fn outward(&mut self, ids: &WireIds) {
+        for item in self {
+            item.outward(ids);
+        }
+    }
 }
 
-/// A list sent whole or as changes against a keyframe.
-pub struct Layer<T>(PhantomData<T>);
+pub fn write_list<T: Wire>(list: &[T], out: &mut Bytes) {
+    out.count(list.len());
+    for item in list {
+        item.write(out);
+    }
+}
+
+fn same_list<T: Wire>(list: &[T], was: &[T]) -> bool {
+    list.len() == was.len() && list.iter().zip(was).all(|(now, was)| now.same(was))
+}
+
+/// A field that holds a keyed list.
+pub trait Rows {
+    type Row: Wire;
+    fn rows(&self) -> &[Self::Row];
+    fn round(&mut self);
+}
+
+impl<T: Wire> Rows for Vec<T> {
+    type Row = T;
+    fn rows(&self) -> &[T] {
+        self
+    }
+    fn round(&mut self) {
+        for row in self {
+            Wire::round(row);
+        }
+    }
+}
+
+/// Only a whole list has rows, which are shared and so never round.
+impl<T: Wire> Rows for Layer<T> {
+    type Row = T;
+    fn rows(&self) -> &[T] {
+        match self {
+            Self::Plain(list) => list,
+            Self::Keyed(_) => panic!("a layer's changes are not a keyed list"),
+        }
+    }
+    fn round(&mut self) {}
+}
+
+impl<R: Rows> Rows for Option<R> {
+    type Row = R::Row;
+    fn rows(&self) -> &[R::Row] {
+        self.as_ref().map_or(&[], Rows::rows)
+    }
+    fn round(&mut self) {
+        if let Some(rows) = self {
+            rows.round();
+        }
+    }
+}
+
+/// A keyed list's changes: what is added, changed and dropped, then the order when the reader would not rebuild it (the
+/// baseline's order, with additions after).
+pub fn write_rows_change<T: Wire, K: Ord + Wire>(
+    list: &[T],
+    was: &[T],
+    key: impl Fn(&T) -> K,
+    out: &mut Bytes,
+) {
+    let baseline: BTreeMap<K, &T> = was.iter().map(|row| (key(row), row)).collect();
+    let keys: Vec<K> = list.iter().map(&key).collect();
+    let present: BTreeSet<&K> = keys.iter().collect();
+    assert_eq!(present.len(), keys.len(), "two rows have one key");
+    let (mut added, mut changed) = (Vec::new(), Vec::new());
+    for (row, key) in list.iter().zip(&keys) {
+        match baseline.get(key) {
+            None => added.push(row),
+            Some(was) if !row.same(was) => changed.push((key, row, *was)),
+            Some(_) => {}
+        }
+    }
+    let was: Vec<K> = was.iter().map(&key).collect();
+    let (kept, dropped): (Vec<&K>, Vec<&K>) = was.iter().partition(|key| present.contains(key));
+    let ordered = kept.iter().zip(&keys).all(|(kept, now)| *kept == now);
+    let lengths = [added.len(), changed.len(), dropped.len()];
+    let mut flags = u8::from(!ordered) << 3;
+    for (i, length) in lengths.iter().enumerate() {
+        flags |= u8::from(*length > 0) << i;
+    }
+    out.byte(flags);
+    if !added.is_empty() {
+        out.count(added.len());
+        added.iter().for_each(|row| row.write(out));
+    }
+    if !changed.is_empty() {
+        out.count(changed.len());
+        for (key, row, was) in changed {
+            key.write(out);
+            row.write_change(was, out);
+        }
+    }
+    if !dropped.is_empty() {
+        out.count(dropped.len());
+        dropped.iter().for_each(|key| key.write(out));
+    }
+    if !ordered {
+        write_list(&keys, out);
+    }
+}
+
+/// A number a field holds, or may, for the forms its attributes choose.
+pub trait Number {
+    fn number(&self) -> f64;
+    fn quantize(&mut self, quantum: f64);
+}
+
+impl Number for f64 {
+    fn number(&self) -> f64 {
+        *self
+    }
+    fn quantize(&mut self, quantum: f64) {
+        *self = quantize(*self, quantum);
+    }
+}
+
+impl Number for Option<f64> {
+    fn number(&self) -> f64 {
+        self.expect("a field is written only when it is present")
+    }
+    fn quantize(&mut self, quantum: f64) {
+        if let Some(value) = self {
+            value.quantize(quantum);
+        }
+    }
+}
+
+/// A list sent whole, or as changes against a keyframe. A viewer of a frame shares its list with the frame's others.
+#[derive(Clone)]
+pub enum Layer<T> {
+    Plain(Rc<Vec<T>>),
+    Keyed(Keyed<T>),
+}
+
+/// The changes since keyframe `k`, with the keyframe itself for a session that lacks it.
+#[derive(Clone)]
+pub struct Keyed<T> {
+    pub k: u32,
+    pub all: Option<Rc<Vec<T>>>,
+    pub set: Vec<T>,
+    pub drop: Vec<u32>,
+}
+
+impl<T> Default for Layer<T> {
+    fn default() -> Self {
+        Self::Plain(Rc::default())
+    }
+}
 
 impl<T: Wire> Wire for Layer<T> {
     fn describe(schema: &mut Schema) -> Type {
         Type::Layer(Box::new(T::describe(schema)))
     }
+    fn write(&self, out: &mut Bytes) {
+        let Keyed { k, all, set, drop } = match self {
+            Self::Plain(list) => {
+                out.byte(0);
+                return write_list(list, out);
+            }
+            Self::Keyed(keyed) => keyed,
+        };
+        let held = [all.is_some(), !set.is_empty(), !drop.is_empty()];
+        out.byte(1 | u8::from(held[0]) << 1 | u8::from(held[1]) << 2 | u8::from(held[2]) << 3);
+        k.write(out);
+        if let Some(all) = all {
+            write_list(all, out);
+        }
+        if held[1] {
+            write_list(set, out);
+        }
+        if held[2] {
+            write_list(drop, out);
+        }
+    }
+    fn same(&self, was: &Self) -> bool {
+        match (self, was) {
+            (Self::Plain(now), Self::Plain(was)) => Rc::ptr_eq(now, was) || same_list(now, was),
+            (Self::Keyed(now), Self::Keyed(was)) => {
+                now.k == was.k
+                    && now.drop == was.drop
+                    && now.all.is_some() == was.all.is_some()
+                    && same_list(&now.set, &was.set)
+            }
+            _ => false,
+        }
+    }
+}
+
+impl<T: Json> Json for Layer<T> {
+    fn json(&self, out: &mut String) {
+        match self {
+            Self::Plain(list) => list.json(out),
+            Self::Keyed(Keyed { k, all, set, drop }) => object(out, |out| {
+                key(out, "k");
+                k.json(out);
+                if let Some(all) = all {
+                    key(out, "all");
+                    all.json(out);
+                }
+                if !set.is_empty() {
+                    key(out, "set");
+                    set.json(out);
+                }
+                if !drop.is_empty() {
+                    key(out, "drop");
+                    drop.json(out);
+                }
+            }),
+        }
+    }
 }
 
 /// A `V` for each kind of the enum `K` that has one.
-pub struct PerKind<K, V>(PhantomData<(K, V)>);
+#[derive(Clone)]
+pub struct PerKind<K, V>(pub Vec<(K, V)>);
 
 impl<K: Wire, V: Wire> Wire for PerKind<K, V> {
     fn describe(schema: &mut Schema) -> Type {
@@ -315,24 +631,83 @@ impl<K: Wire, V: Wire> Wire for PerKind<K, V> {
         };
         Type::PerKind(kinds, Box::new(V::describe(schema)))
     }
+    fn write(&self, out: &mut Bytes) {
+        out.count(self.0.len());
+        for (kind, value) in &self.0 {
+            kind.write(out);
+            value.write(out);
+        }
+    }
+    fn same(&self, was: &Self) -> bool {
+        self.0.len() == was.0.len()
+            && (self.0.iter().zip(&was.0))
+                .all(|(now, was)| now.0.same(&was.0) && now.1.same(&was.1))
+    }
+}
+
+impl<K: Json, V: Json> Json for PerKind<K, V> {
+    fn json(&self, out: &mut String) {
+        object(out, |out| {
+            for (i, (kind, value)) in self.0.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                kind.json(out);
+                out.push(':');
+                value.json(out);
+            }
+        });
+    }
 }
 
 /// A value sent whole, or as its changes against one the reader holds.
-pub struct Delta<T>(PhantomData<T>);
+pub enum Delta<T> {
+    Whole(Rc<T>),
+    Against { id: u32, was: Rc<T>, now: Rc<T> },
+}
 
 impl<T: Wire> Wire for Delta<T> {
     fn describe(schema: &mut Schema) -> Type {
         Type::Delta(Box::new(T::describe(schema)))
     }
+    fn write(&self, out: &mut Bytes) {
+        match self {
+            Self::Whole(value) => {
+                out.byte(0);
+                value.write(out);
+            }
+            Self::Against { id, was, now } => {
+                out.byte(1);
+                id.write(out);
+                now.write_change(was, out);
+            }
+        }
+    }
+    fn same(&self, _: &Self) -> bool {
+        unreachable!("a delta holds no delta")
+    }
 }
 
 /// A record's form in datagrams (the module documentation).
-pub struct Fast<T>(PhantomData<T>);
+pub struct Fast<T>(pub T);
 
 impl<T: Wire> Wire for Fast<T> {
     fn describe(schema: &mut Schema) -> Type {
         let record = T::describe(schema).record_name();
         schema.fast(&record)
+    }
+    fn write(&self, out: &mut Bytes) {
+        out.fast = true;
+        self.0.write(out);
+        out.fast = false;
+    }
+    fn write_change(&self, was: &Self, out: &mut Bytes) {
+        out.fast = true;
+        self.0.write_change(&was.0, out);
+        out.fast = false;
+    }
+    fn same(&self, was: &Self) -> bool {
+        self.0.same(&was.0)
     }
 }
 
@@ -364,7 +739,7 @@ mod tests {
         slots: Vec<Option<Kind>>,
     }
 
-    #[derive(Wire)]
+    #[derive(PartialEq, Wire)]
     #[wire(snake)]
     #[allow(dead_code)]
     enum Kind {
@@ -390,16 +765,9 @@ mod tests {
                  \"Whole\":[{tick},{{\"name\":\"items\",\"type\":{{\"layer\":\"Entry\"}}}},\
                  {{\"name\":\"entries\",\"type\":{{\"list\":\"Entry\"}}}},{{\"name\":\"revision\",\"type\":\"uint\"}}]}},\
                  \"messages\":{{\"fast\":{{\"id\":2,\"record\":\"FastWhole\"}}}},\
-                 \"quanta\":{{\"entries\":{{\"maxX\":0.25}}}},\"slow\":[\"items\"]}}"
+                 \"quanta\":{{\"entries\":{{\"maxX\":0.25}}}},\"slow\":[\"items\"],\"constants\":{{}}}}"
             )
         );
-    }
-
-    #[derive(Wire)]
-    #[allow(dead_code)]
-    struct Misnamed {
-        #[wire(key = "nobody")]
-        entries: Vec<Entry>,
     }
 
     #[test]
@@ -408,11 +776,5 @@ mod tests {
         let mut schema = Schema::default();
         schema.message::<Entry>("state", 1);
         schema.json();
-    }
-
-    #[test]
-    #[should_panic(expected = "Entry has no field nobody")]
-    fn a_list_is_keyed_by_a_field_its_record_has() {
-        Schema::default().message::<Fast<Misnamed>>("fast", 1);
     }
 }

@@ -21,7 +21,7 @@ async function scenario() {
     game.players.forEach(p => { p.bot = false; });
     const trace = [], views = [], states = [];
     const capture = () => {
-      const frame = snapshot(game), view = playerView(game, frame, 'c0');
+      const frame = snapshot(game), view = playerView(game, 'c0');
       states.push(frame);
       views.push(view);
       trace.push({ tick: frame.tick, flight: frame.hookFlights, projected: view.hookFlights,
@@ -48,7 +48,8 @@ try {
     body: await readFile('node_modules/@kninnug/constrainautor/lib/Constrainautor.min.mjs', 'utf8') }));
   await page.route('**/', async route => {
     const response = await route.fetch();
-    const html = (await response.text()).replace('"sat":',
+    // Without the client, which loads the core module: the match this page runs needs the room module (docs/27.4).
+    const html = (await response.text()).replace('<script type="module" src="/client.js"></script>', '').replace('"sat":',
       '"clipper-lib":"data:text/javascript,export default window.ClipperLib",' +
       '"delaunator":"data:text/javascript,export default window.Delaunator",' +
       '"@kninnug/constrainautor":"/test-constrainautor.mjs",' +

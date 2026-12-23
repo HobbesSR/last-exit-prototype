@@ -4,12 +4,11 @@ import assert from 'node:assert/strict';
 import { roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import { wireCodec } from '../shared/wire-schema.ts';
 import { WIRE_VERSION } from '../shared/protocol.ts';
-import { createGame, disposePhysics, setInput, step, snapshot, playerView } from '../shared/simulation.ts';
+import { createGame, disposePhysics, setInput, step, playerView } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
-import { targetOf } from '../shared/simulation/tick-boundary.ts';
-import { matchSetup } from '../shared/simulation/tick-match.ts';
-import { wireIds } from '../shared/simulation/wire-ids.ts';
-import { sanitizeInput } from '../shared/simulation/input.ts';
+import { sanitizeInput } from '../shared/client-input.ts';
+import { startGame } from '../shared/simulation/tick.ts';
+import { stepTick } from '../shared/simulation/tick-step.ts';
 import { openArea } from './helpers/arena.js';
 
 // Loot containers reach players (#1468 slice 1): a room projects each one to the viewers in range as a body whose owner
@@ -66,15 +65,16 @@ test('a nomination of a container maps through the boundary and opens it', async
   const s = await createGame(17, arena([container('case-1', 160, 200), container('case-2', 400, 300)]), content());
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
-  const { ids } = matchSetup(s);
-  assert.deepEqual(targetOf(ids, { kind: 'container', id: 1 }, wireIds()), { kind: TargetId.container, id: 1 });
-  assert.equal(targetOf(ids, { kind: 'container', id: 2 }, wireIds()), null, 'a container the map lacks names nothing');
   assert.deepEqual(sanitizeInput({ seq: 1, interact: true, target: { kind: 'container', id: 0 } }, 1).target, { kind: 'container', id: 0 });
   assert.equal(sanitizeInput({ seq: 1, interact: true, target: { kind: 'container', id: -1 } }, 1).target.kind, 'unresolved');
-  const [a] = s.players;
-  setInput(s, a.id, { seq: 1, interact: true, target: { kind: 'container', id: 0 } });
-  step(s);
-  const view = playerView(s, snapshot(s), a.id);
+  const [a] = s.players, session = startGame(s), nominate = (seq, id) => {
+    setInput(s, a.id, { seq, interact: true, target: { kind: 'container', id } });
+    return stepTick(session).inbound.find(row => row.command?.source === 'player').command.input.target;
+  };
+  assert.deepEqual(nominate(1, 1), { kind: TargetId.container, id: 1 });
+  assert.deepEqual(nominate(2, 2), { kind: TargetId.unresolved }, 'a container the map lacks names nothing');
+  nominate(3, 0);
+  const view = playerView(s, a.id);
   assert.deepEqual(containerBodies(view).map(b => [b.owner.containerId, b.owner.opened]), [[0, true], [1, false]]);
   assert.equal(JSON.stringify(view).includes('"roll"'), false);
 });

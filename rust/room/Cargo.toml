@@ -8,8 +8,9 @@ license.workspace = true
 publish.workspace = true
 
 [lib]
-# cdylib is the module tools/build-core.mjs reads the wire schema from; rlib lets `cargo test` run natively.
+# cdylib is the module Node's room host loads, with every core export in it; rlib lets `cargo test` run natively.
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+last-exit-core = { path = "../core" }
 last-exit-layout-derive = { path = "../layout-derive" }

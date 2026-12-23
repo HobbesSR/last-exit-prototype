@@ -146,7 +146,7 @@ test('a static rear marker opens once, projects by map index and rolls only comm
   step(s);
   const frame = snapshot(s);
   assert.deepEqual(frame.openedTrunks, [1]);
-  assert.deepEqual(playerView(s, frame, a.id).openedTrunks, [1]);
+  assert.deepEqual(playerView(s, a.id).openedTrunks, [1]);
   const [drop] = stateOf(s).items;
   assert.equal(drop.tier, 0);
   assert.deepEqual(map.containers[1].labels, ['common']);

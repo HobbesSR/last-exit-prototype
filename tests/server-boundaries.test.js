@@ -54,9 +54,10 @@ test('every wire message and HTTP payload sent or handled in server/ or public/ 
   const serverBuilderByKey = {
     WELCOME: ['playerWelcomeMessage', 'spectatorWelcomeMessage', 'devWelcomeMessage'],
     READY: ['readyMessage'],
-    STATE: ['stateMessage'],
-    FAST: ['fastMessage'],
-    SLOW: ['slowMessage'],
+    // The room crate writes these, from the declaration their schema comes from (`rust/room/src/schema.rs`).
+    STATE: [],
+    FAST: [],
+    SLOW: [],
     SEATS: ['seatsMessage'],
     LOBBY: ['lobbyMessage'],
     CHOOSE: ['chooseReplyMessage'],

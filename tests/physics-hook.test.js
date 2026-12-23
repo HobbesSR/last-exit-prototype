@@ -38,7 +38,7 @@ test('a hook flies, attaches on impact and clears when the caster warps', async 
     const attached = snapshot(s);
     assert.equal(attached.hookFlights.length, 0);
     assert.equal(attached.tethers[0]?.id, flight.id);
-    assert.ok(startGame(s).boundary.teleport('g0', [150, 550]));
+    assert.ok(startGame(s).room.teleport('g0', [150, 550]));
     step(s);
     assert.deepEqual(snapshot(s).tethers, []);
   } finally { disposePhysics(s); }

@@ -1,15 +1,12 @@
 import { gzipSync } from 'node:zlib';
-import { waitingSeats } from '../shared/simulation/waiting.ts';
+import { waitingMessages, waitingSeats } from '../shared/simulation/waiting.ts';
 import { zoneSizeName } from '../map/live.ts';
 import * as profiler from '../shared/profiler.ts';
-import { createLayerEncoder } from '../shared/frame-layers.ts';
-import { createDiscoveryEncoder } from '../shared/discovery.ts';
 import { stringifyWithMap } from './map-payload.js';
-import { SERVER_MESSAGE, WIRE_VERSION, assertServerMessage, fastMessage, lobbyMessage, slowMessage, stateMessage, seatsMessage } from './protocol.js';
-import { GZIP_FORMAT, wireCodec } from '../shared/wire-schema.ts';
-import { against, writeVarintTo } from '../shared/wire-codec.ts';
-import { createEventWindow, createFastHistory, fastFrame, DATAGRAM_PAYLOAD_BYTES, MAX_FAST_DATAGRAM_BYTES } from '../shared/fast-state.ts';
-export const SPECTATOR_DELAY_TICKS = 60;
+import { SERVER_MESSAGE, WIRE_VERSION, assertServerMessage, lobbyMessage, seatsMessage } from './protocol.js';
+import { GZIP_FORMAT } from '../shared/wire-schema.ts';
+import { writeVarintTo } from '../shared/wire-codec.ts';
+import { DATAGRAM_PAYLOAD_BYTES } from '../shared/fast-state.ts';
 
 const HEADER_VERSION = (() => {
   const buf = new Uint8Array(9);
@@ -32,16 +29,6 @@ export const send = (session, value) => {
     ? encodeCompressedMessage(json)
     : json;
   return session.deliver(payload);
-};
-/**
- * A `state` message written as a session's join negotiated (24.1): the descriptor codec's bytes, or JSON text
- * for a dev-tools session that asked for it. Above, `send` encodes `welcome` and `ready` as `GZIP_FORMAT`
- * binary frames; every other message stays plain JSON text. A payload is a `Uint8Array` exactly when it is
- * binary, which is how the transport below tells a binary frame from text.
- */
-const writeState = (frame, encoding) => {
-  const message = stateMessage(frame);
-  return encoding === 'json' ? JSON.stringify(message) : wireCodec().encode(message);
 };
 const lobbyPayload = room => lobbyMessage({
   room: room.id, name: room.name, started: room.started, matchmade: !!room.matchmade, size: zoneSizeName(room.size),
@@ -70,17 +57,15 @@ export function broadcastLobby(room) {
 function createRosterRevisions() {
   const byContent = new Map();
   return roster => {
-    const text = rosterText(roster);
+    const text = JSON.stringify(roster);
     let seats = byContent.get(text);
     if (!seats) {
       const revision = byContent.size + 1;
-      byContent.set(text, seats = { revision, json: JSON.stringify(seatsMessage(roster, revision)) });
+      byContent.set(text, seats = { revision, roster, json: JSON.stringify(seatsMessage(roster, revision)) });
     }
     return seats;
   };
 }
-const rosterJson = new WeakMap();
-const rosterText = roster => { let json = rosterJson.get(roster); if (json === undefined) rosterJson.set(roster, json = JSON.stringify(roster)); return json; };
 /** A roster's revision in this room, as a welcome or ready names it beside the roster it delivers. */
 export const rosterRevision = (room, roster) => room.rosterRevisions(roster).revision;
 /** A session is sent `seats` when the revision its next state names is not the one it holds. */
@@ -91,75 +76,52 @@ function deliverSeats(session, seats) {
   return true;
 }
 /** Only players receive waiting-yard frames. Watchers wait for the start. */
-export function broadcastWaiting(room, view) {
-  const seats = room.rosterRevisions(waitingSeats(room.waiting));
-  for (const session of room.clients) if (session.playerId) {
-    if (!deliverSeats(session, seats)) continue;
-    session.deliver(writeState({ ...view(room.waiting, session.playerId), rosterRevision: seats.revision }, session.stateEncoding), true);
+export function broadcastWaiting(room) {
+  const seats = room.rosterRevisions(waitingSeats(room.waiting)), sessions = [...room.clients].filter(session => session.playerId && deliverSeats(session, seats));
+  const messages = waitingMessages(room.waiting, sessions.map(session => ({ id: session.playerId, json: session.stateEncoding === 'json' })), seats.revision);
+  for (const [i, session] of sessions.entries()) session.deliver(messages[i], true);
+}
+/** Whose view a session is sent: its player's place, the match as it stands, or the match as it was a while ago. */
+const watching = (room, session) => session.playerId ? room.match.watching(session.playerId) : { kind: session.dev ? 'dev' : 'spectator' };
+/** The roster now, or for a delayed view the one its frame had. */
+function rosterSeats(room, kind) {
+  const shown = kind === 'spectator' ? room.match.summary().delayedTick : undefined;
+  return room.rosters.find(seats => seats.tick === shown)?.seats ?? room.rosterRevisions(room.match.seatMetadata());
+}
+/** What a session is shown of the match when it is sent the map: its view with every list whole. */
+export function matchView(room, session) {
+  const whose = watching(room, session);
+  return { map: room.match.payloadMap(whose.kind), state: room.match.view(whose), ...rosterSeats(room, whose.kind), constants: room.match.constants() };
+}
+/** Keeps the frame and roster a spectator is shown once the delay has passed. */
+export function remember(room) {
+  room.match.remember();
+  const { tick } = room.match, { delayedTick } = room.match.summary();
+  room.rosters = room.rosters.filter(seats => seats.tick !== tick && seats.tick >= delayedTick);
+  room.rosters.push({ tick, seats: room.rosterRevisions(room.match.seatMetadata()) });
+}
+
+/**
+ * Sends every session its view of the match as it stands. The room crate decides what each is sent and keeps what each
+ * holds (`rust/room/src/delivery.rs`). This side owns the rosters and the transport: it says which messages were taken.
+ */
+export function broadcast(room) {
+  const sessions = [...room.clients], current = rosterSeats(room, 'dev'), delayed = rosterSeats(room, 'spectator');
+  profiler.start('loop.encode');
+  const views = sessions.map(session => watching(room, session));
+  room.match.broadcast({ revision: current.revision, delayedRevision: delayed.revision,
+    sessions: sessions.map((session, i) => ({ id: session.number, watching: views[i], fast: deliversFast(session), json: session.stateEncoding === 'json', acknowledged: session.fastAck })) });
+  profiler.stop('loop.encode');
+  for (const [i, session] of sessions.entries()) {
+    if (!deliverSeats(session, views[i].kind === 'spectator' ? delayed : current)) continue;
+    profiler.start('loop.serialize');
+    const messages = room.match.build(i);
+    profiler.stop('loop.serialize');
+    let taken = 0;
+    for (const [m, message] of messages.entries()) if (deliverMessage(room, session, message)) taken |= 1 << m;
+    room.match.delivered(i, taken);
   }
-}
-export function spectatorFrame(room) {
-  const cutoff = Math.max(0, room.match.tick - SPECTATOR_DELAY_TICKS);
-  return room.history.findLast(frame => frame.tick <= cutoff) || room.history[0] || room.match.frame();
-}
-// An owner can finish the match and publish another frame for the same tick.
-// Replace that tick's entry to keep the spectator delay window intact.
-export function remember(room, frame) {
-  if (room.history.at(-1)?.tick === frame.tick) room.history[room.history.length - 1] = frame;
-  else room.history.push(frame);
-  while (room.history.length > SPECTATOR_DELAY_TICKS + 2) room.history.shift();
-}
-export function broadcast(room, state) {
-  const views = new Map(), payloads = new Map(), delayed = spectatorFrame(room), fastViews = new Set();
-  // The core decides every player view of this tick in one call (#1357).
-  room.match.decide?.([...room.clients].flatMap(session => session.playerId ? [session.playerId] : []));
-  for (const session of room.clients) {
-    // The dev view is the directed view without the delay: every dev session shares one payload.
-    const key = session.playerId || (session.dev ? 'dev' : 'spectator');
-    let view = views.get(key);
-    if (view === undefined) {
-      const captured = session.playerId || session.dev ? state : delayed;
-      const projected = room.match.project(captured, session.playerId);
-      profiler.start('loop.encode');
-      const layers = encoderFor(room.layerEncoders, key, createLayerEncoder).encode(projected);
-      const me = session.playerId && projected.self;
-      if (me?.discovered) layers.discovered = encoderFor(room.discoveryEncoders, key, createDiscoveryEncoder).encode(me.discovered);
-      profiler.stop('loop.encode');
-      views.set(key, view = { state: projected, layers, roster: room.rosterRevisions(room.match.seatMetadata(captured)) });
-    }
-    // Marked before the roster can hold the frame back: a window kept through a skipped tick stays unbroken.
-    if (deliversFast(session)) fastViews.add(key);
-    if (!deliverSeats(session, view.roster)) continue;
-    if (deliversFast(session)) { deliverSplit(room, session, key, view); continue; }
-    // Items, gates and contestant discovery go as changes against a keyframe, and whole to a session
-    // not yet delivered that keyframe (shared/frame-layers.ts, shared/discovery.ts). Sessions in the
-    // same place and encoding share one payload.
-    const held = session.layerKeys ||= {};
-    const whole = Object.entries(view.layers).filter(([layer, encoded]) => 'k' in encoded && held[layer] !== encoded.k).map(([layer]) => layer);
-    const variant = `${key}|${whole}|${session.stateEncoding}`;
-    let payload = payloads.get(variant);
-    if (payload === undefined) {
-      // The revision is the transport's, like the layers: the projection does not carry it.
-      const frame = { ...view.state, rosterRevision: view.roster.revision };
-      for (const [layer, encoded] of Object.entries(view.layers)) {
-        if (layer === 'discovered') continue;
-        frame[layer] = 'plain' in encoded ? encoded.plain : whole.includes(layer) ? encoded.all() : encoded.changes;
-      }
-      if (view.layers.discovered) {
-        const disc = whole.includes('discovered') ? view.layers.discovered.all() : view.layers.discovered.changes;
-        frame.self = { ...frame.self, discovered: disc };
-      }
-      profiler.start('loop.serialize');
-      payloads.set(variant, payload = writeState(frame, session.stateEncoding));
-      profiler.stop('loop.serialize');
-    }
-    if (session.deliver(payload, true) !== false) for (const layer of whole) held[layer] = view.layers[layer].k;
-  }
-  // A view nobody holds any more (a player who left) takes its keyframes and slow version with it, and a view not
-  // delivered fast (one resumed on a WebSocket) its event window.
-  for (const encoders of [room.layerEncoders, room.discoveryEncoders, room.slowVersions]) for (const key of encoders.keys()) if (!views.has(key)) encoders.delete(key);
-  for (const key of room.fastEvents.keys()) if (!fastViews.has(key)) room.fastEvents.delete(key);
-  profiler.count('loop.viewsBuilt', views.size); profiler.count('loop.viewsSent', room.clients.size);
+  profiler.count('loop.viewsBuilt', new Set(views.map(view => `${view.kind}${view.slot}`)).size); profiler.count('loop.viewsSent', sessions.length);
 }
 /**
  * How a session is sent match frames (24.5.1 "Stage 3's contracts"), one condition: a player session with
@@ -169,87 +131,29 @@ export function broadcast(room, state) {
  */
 export const deliversFast = session => Boolean(session.playerId && session.datagrams && session.stateEncoding === 'binary');
 
-const SLOW_LAYERS = ['items', 'gates', 'discovered'];
-/**
- * A player view's slow layers this tick, and their version: a number that changes, per view, whenever what the
- * layers say changes (a new keyframe, or new changes against one). It is compared by content, so a tick that
- * changes no item, gate or discovery sends no `slow` message.
- */
-function slowLayers(room, key, view) {
-  if (view.slow) return view.slow;
-  const changes = {};
-  for (const layer of SLOW_LAYERS) {
-    const encoded = view.layers[layer];
-    if (encoded) changes[layer] = 'plain' in encoded ? encoded.plain : encoded.changes;
-  }
-  const text = JSON.stringify(changes), held = room.slowVersions.get(key);
-  const version = held?.text === text ? held.version : (held?.version ?? 0) + 1;
-  if (held?.version !== version) room.slowVersions.set(key, { version, text });
-  return view.slow = { version, changes };
-}
-
-/**
- * The split delivery to one player session (24.2, 24.5 stage 3). The slow layers go on the stream as a `slow`
- * message when the session does not hold their current version, as keyframe layers exactly as `state` carries
- * them. The fast part goes as a `fast` message on a datagram: a delta against the newest frame the session has
- * acknowledged while the history still holds it, else whole, so a session that has acknowledged nothing yet is
- * sent the whole frame every tick. Each sent frame joins the session's history. A message too large for
- * `MAX_FAST_DATAGRAM_BYTES` goes on the stream instead, where it can be skipped like a `state` frame. The fast part
- * carries the view's event window (`createEventWindow`), so an event outlives the loss of the frames that held it.
- */
-function deliverSplit(room, session, key, view) {
-  const slow = slowLayers(room, key, view);
-  const held = session.layerKeys ||= {};
-  const whole = SLOW_LAYERS.filter(layer => view.layers[layer] && 'k' in view.layers[layer] && held[layer] !== view.layers[layer].k);
-  if (session.slowVersion !== slow.version || whole.length) {
-    const layers = {};
-    for (const [layer, changes] of Object.entries(slow.changes)) layers[layer] = whole.includes(layer) ? view.layers[layer].all() : changes;
-    profiler.start('loop.serialize');
-    const bytes = wireCodec().encode(slowMessage({ slowVersion: slow.version, ...layers }));
-    profiler.stop('loop.serialize');
-    if (session.deliver(bytes, true) !== false) {
-      session.slowVersion = slow.version;
-      for (const layer of whole) held[layer] = view.layers[layer].k;
-    }
-  }
-  const frame = view.fast ??= encoderFor(room.fastEvents, key, createEventWindow)(fastFrame(view.state));
-  const history = session.fastHistory ??= createFastHistory();
-  const base = session.fastAck === null || session.fastAck === undefined ? undefined : history.get(session.fastAck);
-  profiler.start('loop.serialize');
-  const bytes = wireCodec().encode(fastMessage({
-    rosterRevision: view.roster.revision, slowVersion: slow.version,
-    state: base ? against(session.fastAck, base, frame) : frame,
-  }));
-  profiler.stop('loop.serialize');
-  profiler.count(base ? 'loop.fastDelta' : 'loop.fastWhole');
-  // The limit is the edge's: four fragments of DATAGRAM_PAYLOAD_BYTES (fast-state.ts), past which it sends nothing.
-  const streamed = bytes.length > MAX_FAST_DATAGRAM_BYTES;
-  if (streamed) profiler.count('loop.fastStreamed');
-  const sent = streamed ? session.deliver(bytes, true) !== false : session.datagram(bytes) !== false;
-  if (!sent) return;
-  history.record(frame.tick, frame);
+const decoder = new TextDecoder();
+/** Whether the session took a message. One it did not is skipped, and what it carries is sent again. */
+function deliverMessage(room, session, { bytes, datagram, fast }) {
+  if (fast) profiler.count(fast === 'delta' ? 'loop.fastDelta' : 'loop.fastWhole');
+  if (fast && !datagram) profiler.count('loop.fastStreamed');
+  const payload = session.stateEncoding === 'json' ? decoder.decode(bytes) : bytes;
+  const taken = (datagram ? session.datagram(payload) : session.deliver(payload, true)) !== false;
   // 24.2 asks that overflow be counted in production, so the room counts it whether or not the profiler is on
   // (`fastSends`, read by `metrics()`). Steady deltas taking more than one fragment are the cue for priority packing.
   // Only messages the session took count: a skipped one is built again next tick and counted then, if sent.
-  const sends = room.fastSends;
-  if (streamed) sends.streamed++;
-  else { sends.datagrams++; if (base && bytes.length > DATAGRAM_PAYLOAD_BYTES) sends.fragmentedDeltas++; }
+  if (taken && fast) {
+    const sends = room.fastSends;
+    if (!datagram) sends.streamed++;
+    else { sends.datagrams++; if (fast === 'delta' && bytes.length > DATAGRAM_PAYLOAD_BYTES) sends.fragmentedDeltas++; }
+  }
+  return taken;
 }
 
 /**
- * The keyframe encoders a room's views keep, one of each kind per view, its slow layers' versions, its fast views'
- * event windows and its roster revisions, and how many `fast` messages it has sent on datagrams, how many of those
- * were deltas over one fragment, and how many went on the stream (`fastSends`, 24.2 "Byte budget and overflow").
- * Every room starts with them.
+ * What a room's views keep on this side: its roster revisions, the rosters a delayed view may still name, by tick, and how
+ * many `fast` messages it has sent on datagrams, how many of those were deltas over one fragment, and how many went on the
+ * stream (`fastSends`, 24.2 "Byte budget and overflow"). Every room starts with them.
  */
-export function viewEncoders() {
-  return {
-    layerEncoders: new Map(), discoveryEncoders: new Map(), slowVersions: new Map(), fastEvents: new Map(), rosterRevisions: createRosterRevisions(),
-    fastSends: { datagrams: 0, fragmentedDeltas: 0, streamed: 0 },
-  };
-}
-function encoderFor(encoders, key, create) {
-  let encoder = encoders.get(key);
-  if (!encoder) encoders.set(key, encoder = create());
-  return encoder;
+export function viewState() {
+  return { rosterRevisions: createRosterRevisions(), rosters: [], fastSends: { datagrams: 0, fragmentedDeltas: 0, streamed: 0 } };
 }

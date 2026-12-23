@@ -1,28 +1,25 @@
 import type { Game, GroundItem, ItemId, ItemKey, Vec2 } from '../types.ts';
-import { publishedListText, wholeListText } from './published-list-text.ts';
+import { publishedListText } from './published-list-text.ts';
 
-// The ground list follows the shared-frame model (#655, 22.1 "Frames"): a published frame holds `s.items`
-// and its records by reference, so both are frozen when published. A step that changes the ground replaces
-// what it touches instead of editing it, and a tick that changes nothing copies nothing. Map setup, before
-// the first frame, may still edit records in place.
+// A game's ground before its match starts, when the room crate takes it over. A map payload holds a published `s.items` and
+// its records by reference, so both are frozen when published, and a change after that replaces what it touches instead of
+// editing it. Map setup, before the first publication, may still edit records in place.
 
 /** Positions by item id, per list. Built on demand and carried across a copy that only replaces records. */
 const indexes = new WeakMap<readonly GroundItem[], Map<ItemId, number>>();
 /** Records by id, independent of positions: removing a pickup need not rebuild the ground for body ownership checks. */
 const records = new WeakMap<readonly GroundItem[], Map<ItemId, GroundItem>>();
-/** Lists a frame holds. Marked, not frozen: V8 walks a frozen array more slowly in `filter` and `JSON.stringify`. */
+/** Lists a payload holds. Marked, not frozen: V8 walks a frozen array more slowly in `filter` and `JSON.stringify`. */
 const published = new WeakSet<readonly object[]>();
 
 /**
  * Records by coarse cell, so a rule that reaches a few units looks at a few cells instead of the whole map (#641).
- * Two cell sizes: fine cells serve pickup and interact reach, wide cells a viewer's reach, which would cover
- * thousands of fine ones. A record sits in one cell of each size.
+ * Two cell sizes: fine cells serve a short reach, wide cells one that would cover thousands of fine ones. A record sits in one cell of each size.
  * `order` restores list order: the list only ever appends, removes and replaces in place, so a sequence number
  * given on entry, and kept by a replacement, sorts exactly as positions do. A grid belongs to one list and moves
- * to the copy when that list is copied, so a list that a frame still holds never sees a later change.
+ * to the copy when that list is copied, so a published list never sees a later change.
  * Only a frozen record sits in a cell, since nothing can move it there. One not yet published may still be
- * edited in place, so it waits in `loose`, which every query reads, until a frame has frozen it. A harness that
- * steps a game must therefore publish a frame each tick (docs 31.2).
+ * edited in place, so it waits in `loose`, which every query reads, until it is.
  */
 interface Entry { order: number; buckets: GroundItem[][] }
 interface Level { size: number; cells: Map<number, GroundItem[]> }
@@ -173,40 +170,6 @@ export function itemsNear(target: Pick<Game, 'items'> | readonly GroundItem[], a
   return inOrder(grid, candidates(grid, at, reach));
 }
 
-/** Frame lists that copy a published ground list with a few records swapped (physics poses): each swap by the record it replaces. */
-const posed = new WeakMap<readonly GroundItem[], { ground: readonly GroundItem[]; swaps: Map<GroundItem, GroundItem> }>();
-
-/** A frame's copy of the published `ground` with the records at some positions swapped; `framedItems` still reads the ground's grid. */
-export function poseItems(ground: readonly GroundItem[], swaps: ReadonlyMap<number, GroundItem>): GroundItem[] {
-  const list = ground.slice(), byRecord = new Map<GroundItem, GroundItem>();
-  for (const [at, record] of swaps) { byRecord.set(list[at]!, record); list[at] = record; }
-  posed.set(list, { ground, swaps: byRecord });
-  return list;
-}
-
-/** Index a ground list for `framedItems` now, rather than on its first query: the frame store's (`tick-frame.ts`). */
-export function indexGround(list: readonly GroundItem[]): void { gridOf(list); }
-
-/**
- * The records of a frame's item list that pass `keep`, in list order: exactly `frame.filter(keep)` whenever `keep`
- * passes nothing farther than `reach` from `at`. The grid only spares testing the rest. The grid is that of the live
- * ground list the frame holds or a posed copy of: `own` (an unstarted game's), or an indexed list (`indexGround`), whose grid moves to
- * each copy, so only the newest list of a lineage holds one. A frame list of an older ground (an older frame) is
- * filtered whole.
- */
-export function framedItems(own: readonly GroundItem[] | undefined, frame: readonly GroundItem[], at: Vec2, reach: number, keep: (item: GroundItem) => boolean): GroundItem[] {
-  const pose = posed.get(frame), base = pose?.ground ?? frame;
-  const live = base === own || grids.has(base) ? base : undefined;
-  if (!Number.isFinite(at.x) || !Number.isFinite(at.y) || !live) return frame.filter(keep);
-  const grid = gridOf(live), near = candidates(grid, at, reach);
-  if (frame === live) return inOrder(grid, near.filter(keep));
-  // A posed record may have moved out of the cells its ground record sits in, so every swap is a candidate.
-  const offered = new Set(near), out: GroundItem[] = [];
-  for (const record of pose!.swaps.keys()) offered.add(record);
-  for (const record of inOrder(grid, [...offered])) { const item = pose!.swaps.get(record) ?? record; if (keep(item)) out.push(item); }
-  return out;
-}
-
 function positions(list: readonly GroundItem[]): Map<ItemId, number> {
   let index = indexes.get(list);
   if (!index) { index = new Map(list.map((item, i) => [item.id, i])); indexes.set(list, index); }
@@ -254,7 +217,7 @@ export function replaceItem(s: Game, item: GroundItem, next: GroundItem): void {
   if (order !== undefined) enter(grids.get(list)!, next, order);
 }
 
-/** Freeze the ground list and its new records for frames to share. Free when nothing changed since the last frame. */
+/** Freeze the ground list and its new records for payloads to share. Free when nothing changed since the last time. */
 export function publishItems(s: Game): readonly GroundItem[] {
   const list = s.items;
   if (!published.has(list)) {
@@ -264,32 +227,10 @@ export function publishItems(s: Game): readonly GroundItem[] {
   return list;
 }
 
-function isFrameItemList(list: readonly GroundItem<ItemKey>[]): boolean {
-  return published.has(list) || posed.has(list as readonly GroundItem[]);
-}
-
 /**
- * `JSON.stringify(list)`, kept per published or posed list and per frozen record, since neither is edited once a
- * frame holds it. A recording serializes the ground every tick, and an unchanged ground is then free (#655 stage 3).
+ * `JSON.stringify(list)`, kept per published list and per frozen record, since neither is edited once published.
  * Any other list is serialized whole.
  */
 export function itemsJson(list: readonly GroundItem<ItemKey>[]): string {
-  return isFrameItemList(list) ? publishedListText(list).json : JSON.stringify(list);
-}
-
-export function itemsText(list: readonly GroundItem<ItemKey>[]) {
-  return isFrameItemList(list) ? publishedListText(list) : wholeListText(list);
-}
-
-/** Carry immutable-list serialization caching to body-pose-free frame publications. */
-export function shareItemPublication(source: readonly object[], adapted: readonly object[]): void {
-  if (published.has(source) || posed.has(source as readonly GroundItem[])) published.add(adapted);
-  if (source === adapted || posed.has(adapted as readonly GroundItem[])) return;
-  // Carry the ground grid across the shared converter's compact and hydrated lists.
-  // This only associates records; the converter alone owns joining body poses.
-  const origin = posed.get(source as readonly GroundItem[])?.ground ?? source as readonly GroundItem[];
-  if (origin === adapted) return;
-  const swaps = new Map<GroundItem, GroundItem>();
-  for (let i = 0; i < origin.length; i++) if (origin[i] !== adapted[i]) swaps.set(origin[i]!, adapted[i] as GroundItem);
-  posed.set(adapted as readonly GroundItem[], { ground: origin, swaps });
+  return published.has(list) ? publishedListText(list) : JSON.stringify(list);
 }

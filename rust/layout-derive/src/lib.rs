@@ -10,14 +10,16 @@
 //! - on a field, `name = "text"`: its TypeScript name, by default its own in camel case, or its variant's when unnamed;
 //! - on an enum, `ids = "FactId"`: TypeScript carries a variant's number in place of its name, from the generated constant
 //!   of that name. Enums may share a constant when they agree on every number they both have;
-//! - on an enum, `kebab`: its variants' TypeScript names are in kebab case, by default camel case;
+//! - on an enum, `kebab` or `snake`: its variants' TypeScript names are in that case, by default camel case;
 //! - on an enum, `value = "id"`: the TypeScript name of each variant's one unnamed field;
 //! - on a variant, `tag = 9`: its number, by default its position.
 //!
 //! A struct of one unnamed field is that field, so an ID type is its number.
 //!
-//! `wire.rs` holds `#[derive(Wire)]`, the same idea for what a room sends its viewers.
+//! `wire.rs` holds `#[derive(Wire)]`, the same idea for what a room sends its viewers, and `json.rs` `#[derive(Json)]`, a
+//! record's JSON text.
 
+mod json;
 mod wire;
 
 use proc_macro::TokenStream;
@@ -36,7 +38,16 @@ pub fn derive(input: TokenStream) -> TokenStream {
         .into()
 }
 
-/// `#[derive(Wire)]` for the room crate's wire schema (`rust/room/src/wire.rs` documents the attributes).
+/// `#[derive(Json)]` for the room crate's JSON (`rust/room/src/json.rs` documents the attributes).
+#[proc_macro_derive(Json, attributes(wire))]
+pub fn derive_json(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    json::expand(&input)
+        .unwrap_or_else(Error::into_compile_error)
+        .into()
+}
+
+/// `#[derive(Wire)]` for the room crate's wire schema and its bytes (`rust/room/src/wire.rs` documents the attributes).
 #[proc_macro_derive(Wire, attributes(wire))]
 pub fn derive_wire(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
@@ -49,7 +60,7 @@ pub fn derive_wire(input: TokenStream) -> TokenStream {
 struct Options {
     check: Option<Path>,
     skip: bool,
-    kebab: bool,
+    separator: Option<char>,
     name: Option<String>,
     ids: Option<String>,
     value: Option<String>,
@@ -69,7 +80,9 @@ fn options(attributes: &[Attribute], known: &[&str]) -> Result<Options> {
             } else if meta.path.is_ident("skip") {
                 found.skip = true;
             } else if meta.path.is_ident("kebab") {
-                found.kebab = true;
+                found.separator = Some('-');
+            } else if meta.path.is_ident("snake") {
+                found.separator = Some('_');
             } else if meta.path.is_ident("name") {
                 found.name = Some(meta.value()?.parse::<LitStr>()?.value());
             } else if meta.path.is_ident("ids") {
@@ -132,10 +145,10 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
     let Options {
         check,
         ids,
-        kebab,
+        separator,
         value: value_name,
         ..
-    } = options(&input.attrs, &["check", "ids", "kebab", "value"])?;
+    } = options(&input.attrs, &["check", "ids", "kebab", "snake", "value"])?;
     let (put, get, describe) = match &input.data {
         Data::Struct(data) if matches!(&data.fields, Fields::Unnamed(f) if f.unnamed.len() == 1) => {
             let ty = &data.fields.iter().next().expect("one field").ty;
@@ -164,7 +177,7 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                 let tag = options(&variant.attrs, &["tag"])?
                     .tag
                     .unwrap_or(position as u32);
-                let named = variant_name(&ident.to_string(), kebab.then_some('-'));
+                let named = variant_name(&ident.to_string(), separator);
                 match &variant.fields {
                     Fields::Unit => {
                         puts.push(quote!(Self::#ident => crate::layout::Layout::put(&#tag, w)));

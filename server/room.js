@@ -7,7 +7,8 @@ import { createMatch, createLobby } from './match.js';
 import { randomWireIdKey } from './wire-key.js';
 import { DEFAULT_LIVE_ZONE_SIZE, zoneSizeName } from '../map/live.ts';
 import { TICK_MS, MAX_CATCHUP } from './scheduler.js';
-import { send, sendLobby, broadcast, broadcastLobby, broadcastWaiting, spectatorFrame, remember, rosterRevision, viewEncoders, SPECTATOR_DELAY_TICKS } from './room-views.js';
+import { send, sendLobby, broadcast, broadcastLobby, broadcastWaiting, matchView, remember, rosterRevision, viewState } from './room-views.js';
+import { SPECTATOR_DELAY_TICKS } from '../shared/simulation/room-match.ts';
 import { createWaiting, enterWaiting, changeWaiting, leaveWaiting, waitingInput, waitingSanitizedInput, stepWaiting, waitingView, waitingSeats, waitingConstants } from '../shared/simulation/waiting.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { JSON_STATE_REFUSED } from '../shared/protocol.ts';
@@ -89,6 +90,7 @@ export function createRoom({
   const drawWireKey = () => wireKey === 'random' ? randomWireIdKey() : wireKey;
   const clientMap = new Map();
   const pendingTeleports = [];
+  let connections = 0;
   let resolveDeferredMap, rejectDeferredMap;
 
   const isCurrent = () => Boolean(state && !state.finished && !state.disposed && !state.closing);
@@ -108,13 +110,12 @@ export function createRoom({
       stateEncoding: 'binary',
       diagnosticCount: 0,
       diagnosticAt: -Infinity,
-      layerKeys: {},
-      // Whether the session's transport has datagrams (onJoin's `transport`); the newest acknowledged fast frame's
-      // tick, the fast frames sent and the slow version held, for the split delivery (room-views.js).
+      // The room crate knows the connection by this number, never used twice.
+      number: ++connections,
+      // Whether the session's transport has datagrams (onJoin's `transport`), and the newest fast frame's tick it has
+      // acknowledged, for the split delivery (room-views.js).
       datagrams: false,
       fastAck: null,
-      fastHistory: null,
-      slowVersion: null,
       deliver: (payload, droppable) => deliver(clientId, payload, droppable),
       datagram: payload => datagram(clientId, payload),
       close: (code, reason) => closeClient(clientId, code, reason),
@@ -164,11 +165,10 @@ export function createRoom({
       debt: 0,
       steppedAt: 0,
       spectators: 0,
-      history: [],
       matchmade,
       name,
       resumes: new Map(),
-      ...viewEncoders(),
+      ...viewState(),
       // Where players walk until the start (#236): its own simulation, never recorded, gone once the match starts.
       waiting: createWaiting(waitingYard(), { wireKey: drawWireKey(),
         capacity: { contestants: lobby.capacity('contestant'), gladiators: lobby.capacity('gladiator') } }),
@@ -263,18 +263,14 @@ export function createRoom({
    * when the match starts or, if they join a live match, in their welcome.
    */
   function view(client) {
-    const shown = viewOf(client);
-    return { ...shown, rosterRevision: rosterRevision(state, shown.roster) };
+    const { map, state: shown, roster, constants } = viewOf(client);
+    return { map, state: shown, roster, constants, rosterRevision: rosterRevision(state, roster) };
   }
   function viewOf(client) {
     // `constants` come with the map they belong to: the yard's, then the match's in the start's `ready` (24.3).
     if (client.playerId && state.waiting) return { map: state.waiting.map, state: waitingView(state.waiting, client.playerId), roster: waitingSeats(state.waiting), constants: waitingConstants() };
     if (!state.match || !state.started) return { map: null, state: null, roster: state.seats.seatMetadata(), constants: null };
-    const constants = state.match.constants();
-    if (client.playerId) { const frame = state.match.frame(); return { map: state.match.payloadMap('live', frame), state: state.match.project(frame, client.playerId), roster: state.match.seatMetadata(frame), constants }; }
-    // A spectator is shown the delayed frame; the dev view the present one.
-    const frame = client.dev ? state.match.frame() : spectatorFrame(state);
-    return { map: state.match.payloadMap('spectator', frame), state: state.match.project(frame, null), roster: state.match.seatMetadata(frame), constants };
+    return matchView(state, client);
   }
 
   // A dev pause stops the room's clock: no tick runs, so tick order and RNG are untouched, and owed time
@@ -302,20 +298,20 @@ export function createRoom({
     state.waiting?.dispose();
     state.waiting = null;
     state.waitingDebt = 0;
-    const frame = state.match.frame();
     state.recording.open(state.match);
-    record(frame);
-    remember(state, frame);
+    record();
+    remember(state);
     // Leave the waiting area and give watchers their initial map and frame.
     for (const client of state.clients) sendEnvelope(client, readyMessage({ ...described(), ...view(client) }));
     broadcastLobby(state);
-    broadcast(state, frame);
+    broadcast(state);
     onMatchStart();
   }
 
-  function record(frame, spent, botWords) {
+  /** Records the match's current frame. */
+  function record(spent, botWords) {
     const commands = state.inputs.splice(0);
-    state.recording.append(frame, commands, spent, botWords);
+    state.recording.append(state.match.recorded(), commands, spent, botWords);
   }
 
   function finish() {
@@ -325,10 +321,12 @@ export function createRoom({
     settlePause();
     state.waiting?.dispose();
     state.waiting = null;
-    state.match?.dispose();
-    const finalization = state.recording.finish(state.match);
-    onFinalization(finalization);
-    return finalization;
+    try { state.match?.dispose(); }
+    finally {
+      // The archive is finished even when the match cannot close cleanly.
+      onFinalization(state.recording.finish(state.match));
+    }
+    return state.recording.finalization;
   }
 
   // A joined client's welcome, then the recording's status when one is showing.
@@ -480,7 +478,7 @@ export function createRoom({
     }
   }
 
-  /** @param {import('../shared/simulation/input.ts').SanitizedInput} input */
+  /** @param {import('../shared/client-input.ts').SanitizedInput} input */
   function onInput(clientId, input) {
     if (isCurrent()) admitInput(clientMap.get(clientId), input, true);
   }
@@ -530,10 +528,9 @@ export function createRoom({
     }
     if (data.type === CLIENT_MESSAGE.FINISH && client.owner) {
       state.match.end({ strand: true });
-      const snapshot = state.match.frame();
-      record(snapshot);
-      remember(state, snapshot);
-      broadcast(state, snapshot);
+      record();
+      remember(state);
+      broadcast(state);
       void finish();
     }
   }
@@ -557,17 +554,16 @@ export function createRoom({
   }
 
   function advanceFrame() {
-    const frame = state.match.advance();
-    profiler.start('loop.record'); record(frame, state.match.spent(), state.match.botCommands?.()); profiler.stop('loop.record');
-    remember(state, frame);
-    return frame;
+    state.match.advance();
+    profiler.start('loop.record'); record(state.match.spent(), state.match.botCommands?.()); profiler.stop('loop.record');
+    remember(state);
   }
 
   function advancePausedTeleport() {
     // Resolve the explicit dev request in one tick. Scheduler wakes still leave the match paused.
-    const frame = advanceFrame();
-    const warped = answerTeleports(state.match.teleportSucceeded), finished = frame.phase === 'finished';
-    if (warped || finished) broadcast(state, frame);
+    advanceFrame();
+    const warped = answerTeleports(state.match.teleportSucceeded), finished = state.match.phase === 'finished';
+    if (warped || finished) broadcast(state);
     if (finished) void finish();
   }
 
@@ -599,7 +595,7 @@ export function createRoom({
    */
   function onAck(clientId, tick) {
     const client = clientMap.get(clientId);
-    if (!client || !state.match || tick > state.match.tick) return;
+    if (!client || !state.match || !Number.isInteger(tick) || tick < 0 || tick > state.match.tick) return;
     if (client.fastAck === null || tick > client.fastAck) client.fastAck = tick;
   }
 
@@ -611,7 +607,7 @@ export function createRoom({
     if (!owed) return;
     state.waitingDebt -= owed * TICK_MS;
     for (let i = 0; i < Math.min(owed, MAX_CATCHUP); i++) stepWaiting(state.waiting);
-    broadcastWaiting(state, waitingView);
+    broadcastWaiting(state);
   }
 
   /** Advance one room's countdowns, idle retirement, waiting yard, or live simulation. */
@@ -639,7 +635,7 @@ export function createRoom({
       if (wallNow() - state.emptySince >= EMPTY_ROOM_GRACE_MS) {
         state.match.end({ strand: true });
         state.inputs.push({ type: 'abandoned', reason: 'No viewers after reconnect grace' });
-        record(state.match.frame());
+        record();
         void finish();
         return { retired: false, live: false, stepped: 0 };
       }
@@ -657,19 +653,19 @@ export function createRoom({
     state.steppedAt = now;
     // Offer every tick to the bounded recorder; storage pressure never delays gameplay.
     // Only the newest state reaches clients after a catch-up batch.
-    let frame, simulated = 0;
+    let simulated = 0;
     for (let i = 0; i < ticks; i++) {
-      frame = advanceFrame();
+      advanceFrame();
       simulated++;
       if (pendingTeleports.length) answerTeleports(state.match.teleportSucceeded);
       if (state.match.phase === 'finished') break;
     }
     // The sim fell behind wall time; tick numbers stay continuous, so only this marker shows it.
-    if (owed > MAX_CATCHUP && frame) {
-      state.recording.markDiagnostic({ tick: frame.tick, kind: 'server-stall', wakeMs: Math.round(elapsed), owed, simulated });
+    if (owed > MAX_CATCHUP) {
+      state.recording.markDiagnostic({ tick: state.match.tick, kind: 'server-stall', wakeMs: Math.round(elapsed), owed, simulated });
     }
     profiler.start('loop.broadcast');
-    broadcast(state, frame);
+    broadcast(state);
     profiler.stop('loop.broadcast');
     if (state.match.phase === 'finished') void finish();
     return { retired: false, live: true, stepped: simulated };
@@ -696,9 +692,8 @@ export function createRoom({
     state.closing = true;
     state.recording.discard(state.started);
     if (state.started && !state.finished) {
-      state.match.end();
-      record(state.match.frame());
-      void finish();
+      try { state.match.end(); record(); }
+      finally { void finish(); }
     }
     const waitingReady = state.waiting?.ready;
     state.waiting?.dispose();
@@ -780,10 +775,7 @@ export function createRoom({
     get inputs() { return state?.inputs; },
     get debt() { return state?.debt; },
     get spectators() { return state?.spectators; },
-    get history() { return state?.history; },
     get resumes() { return state?.resumes; },
-    get layerEncoders() { return state?.layerEncoders; },
-    get discoveryEncoders() { return state?.discoveryEncoders; },
     get waiting() { return state?.waiting; },
     get waitingDebt() { return state?.waitingDebt; },
     get pausedAt() { return state?.pausedAt; },

@@ -28,7 +28,7 @@ test('loot never blocks actor placement, and its pickup and drop are typed disco
     const p = s.players[0]; p.bot = false;
     const item = { kind: EntityId.item, id: s.items[0].id };
     stepGame(s); // the first tick admits the item's body
-    assert.ok(startGame(s).boundary.teleport(p.id, [300, 200]), 'a placement onto loot is accepted');
+    assert.ok(startGame(s).room.teleport(p.id, [300, 200]), 'a placement onto loot is accepted');
     const seen = [];
     for (let seq = 1; seq <= 3; seq++) { setInput(s, p.id, { seq }); seen.push(...stepGame(s).discontinuities); }
     assert.deepEqual(seen.find(d => d.kind === 'removed' && d.body.kind === EntityId.item)?.body, item, 'the pickup removes the cell');
@@ -42,10 +42,11 @@ test('client maps omit crate authoring while recordings retain engine-free physi
   const { map, content } = parts();
   const match = await createMatch(445, undefined, map, content);
   try {
-    assert.equal(Object.hasOwn(match.payloadMap('live'), 'physicsProps'), false);
-    assert.equal(Object.hasOwn(match.payloadMap('spectator', match.snapshot()), 'physicsProps'), false);
+    match.start();
+    assert.equal(Object.hasOwn(match.payloadMap('player'), 'physicsProps'), false);
+    assert.equal(Object.hasOwn(match.payloadMap('spectator'), 'physicsProps'), false);
     assert.equal(match.map().physicsProps[0].id, 'hidden');
-    const a = match.snapshot(), b = match.advance();
+    const a = match.snapshot(); match.advance(); const b = match.frame();
     const timeline = createReplayTimeline({ schema: 12, minSchema: 10, map: match.map(), frames: [{ state: a }, { state: b }] });
     // State-only timeline preserves recorded body and item identity across backward seeks.
     assert.deepEqual(timeline.at(b.tick).state.bodies, b.bodies);

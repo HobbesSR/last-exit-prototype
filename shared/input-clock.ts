@@ -1,9 +1,9 @@
 import { HZ } from './simulation/rules.ts';
-import { MAX_INPUT_LEAD_TICKS } from './simulation/input.ts';
+import { MAX_INPUT_LEAD_TICKS } from './wire-schema.generated.ts';
 
 /**
  * The client's half of tick-stamped input (#1096, 24): which server tick each input is for, and when
- * to send the next one. The server's half is the buffer in `shared/simulation/input.ts`.
+ * to send the next one. The server's half is the buffer in `rust/room/src/receive.rs`.
  *
  * Stamps advance one tick per input, so a tick spends at most one and sending order is spending
  * order. The clock keeps inputs arriving a `target` margin of ticks before their tick by changing
@@ -18,7 +18,7 @@ import { MAX_INPUT_LEAD_TICKS } from './simulation/input.ts';
  * clock jumps forward; running further ahead of it than any server would buffer means a different
  * clock, so it steps back, and the server lets the newer input supersede what it buffered.
  *
- * Pure: every call takes the time, so a model (`tests/bench-input-timing.mjs`) runs the same code.
+ * Pure: every call takes the time, so a test or model runs the same code.
  */
 
 const TICK_MS = 1000 / HZ;

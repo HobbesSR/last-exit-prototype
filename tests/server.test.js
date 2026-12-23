@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createArenaServer, EMPTY_ROOM_GRACE_MS } from '../server/index.js';
 import { WIRE_VERSION } from '../server/protocol.js';
 import { VERSION, PHYSICS_VERSION, isArenaSeed } from '../shared/simulation/rules.ts';
-import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
 import { listen } from './helpers/listen.js';
 import { until } from './helpers/until.js';
 import { attachTestEdge, next, open, createRoom, readSocketMessage } from './helpers/arena-socket.js';

@@ -856,17 +856,6 @@ export type Carried =
   | { kind: typeof CarriedId['killReward']; actor: number }
   | { kind: typeof CarriedId['gateObserved']; actor: number; gate: number; open: boolean; locked: boolean };
 
-export interface AdmissionRequest {
-  reach: number;
-  stranded: boolean;
-  viewers: readonly Viewer[];
-}
-
-export interface Viewer {
-  actor: number;
-  held: number;
-}
-
 export interface LabSpring {
   a: number;
   b: number;
@@ -1035,42 +1024,6 @@ export interface Snapshot {
   poses: readonly Row<BodyId, Pose>[];
 }
 
-export interface Admissions {
-  tick: number;
-  viewers: readonly Admission[];
-}
-
-export interface Admission {
-  actor: number;
-  admitted: Admitted;
-  learned: LearnedCells | null;
-  heard: readonly Cue[];
-}
-
-export interface Admitted {
-  players: readonly number[];
-  items: readonly number[];
-  bodies: readonly BodyId[];
-  tethers: readonly number[];
-  flights: readonly number[];
-  traps: readonly number[];
-  projectiles: readonly number[];
-  effects: readonly number[];
-  blood: readonly number[];
-  openedTrunks: readonly number[];
-}
-
-export interface LearnedCells {
-  total: number;
-  fresh: readonly number[];
-}
-
-export interface Cue {
-  at: readonly [number, number];
-  tick: number;
-  until: number;
-}
-
 export interface Memory {
   discovered: readonly number[];
   seen: readonly number[];
@@ -1083,6 +1036,12 @@ export interface Memory {
 export interface RememberedItem {
   at: readonly [number, number];
   item: GroundItem;
+}
+
+export interface Cue {
+  at: readonly [number, number];
+  tick: number;
+  until: number;
 }
 
 export interface BotRoute {
@@ -2442,20 +2401,6 @@ export function putCarried(w: WordWriter, value: Carried): void {
   }
 }
 
-export function putAdmissionRequest(w: WordWriter, value: AdmissionRequest): void {
-  w.finite(value.reach);
-  w.flag(value.stranded);
-  w.u32(value.viewers.length);
-  for (const item0 of value.viewers) {
-    putViewer(w, item0);
-  }
-}
-
-export function putViewer(w: WordWriter, value: Viewer): void {
-  w.integer(value.actor);
-  w.u32(value.held);
-}
-
 export function putLabSpring(w: WordWriter, value: LabSpring): void {
   w.u32(value.a);
   w.u32(value.b);
@@ -3108,52 +3053,6 @@ export function getSnapshot(r: WordReader): Snapshot {
   };
 }
 
-export function getAdmissions(r: WordReader): Admissions {
-  return {
-    tick: r.u32(),
-    viewers: r.list(getAdmission),
-  };
-}
-
-export function getAdmission(r: WordReader): Admission {
-  return {
-    actor: r.integer(),
-    admitted: getAdmitted(r),
-    learned: r.flag() ? getLearnedCells(r) : null,
-    heard: r.list(getCue),
-  };
-}
-
-export function getAdmitted(r: WordReader): Admitted {
-  return {
-    players: r.list(r => r.integer()),
-    items: r.list(r => r.u32()),
-    bodies: r.list(getBodyId),
-    tethers: r.list(r => r.u32()),
-    flights: r.list(r => r.u32()),
-    traps: r.list(r => r.u32()),
-    projectiles: r.list(r => r.u32()),
-    effects: r.list(r => r.u32()),
-    blood: r.list(r => r.u32()),
-    openedTrunks: r.list(r => r.u32()),
-  };
-}
-
-export function getLearnedCells(r: WordReader): LearnedCells {
-  return {
-    total: r.u32(),
-    fresh: r.list(r => r.u32()),
-  };
-}
-
-export function getCue(r: WordReader): Cue {
-  return {
-    at: [r.finite(), r.finite()],
-    tick: r.u32(),
-    until: r.u32(),
-  };
-}
-
 export function getMemory(r: WordReader): Memory {
   return {
     discovered: r.list(r => r.u32()),
@@ -3169,6 +3068,14 @@ export function getRememberedItem(r: WordReader): RememberedItem {
   return {
     at: [r.finite(), r.finite()],
     item: getGroundItem(r),
+  };
+}
+
+export function getCue(r: WordReader): Cue {
+  return {
+    at: [r.finite(), r.finite()],
+    tick: r.u32(),
+    until: r.u32(),
   };
 }
 

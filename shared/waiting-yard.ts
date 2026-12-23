@@ -1,6 +1,8 @@
 import { openPlayableArea } from './playable-area.ts';
-import type { Obstacle, ObstacleId, ObstacleKind, Vec2, World } from './types.ts';
-import type { WaitingMap } from './simulation/waiting.ts';
+import type { GameMap, Obstacle, ObstacleId, ObstacleKind, Vec2, World } from './types.ts';
+
+/** A yard's map is a match's without an exit. */
+export type WaitingMap = Omit<GameMap, 'exit' | 'entry'>;
 
 /**
  * The fixed area players wait in before a match starts (#236, 17.3 #15): one hand-made yard, the

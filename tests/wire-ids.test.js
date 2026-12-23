@@ -4,14 +4,16 @@ import { readFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { gunzipSync } from 'node:zlib';
 import { copyTraceArena, scriptedTrace } from './characterization-physics-scenarios.js';
-import { assertWireDomain, wireIds, WIRE_ID_BITS, WIRE_ID_DOMAINS, WIRE_ID_LIMIT } from '../shared/simulation/wire-ids.ts';
+import { wireIds, WIRE_ID_BITS, WIRE_ID_DOMAINS, WIRE_ID_LIMIT } from '../shared/simulation/wire-ids.ts';
 import { WIRE_ID_FIELDS } from '../shared/wire-schema.generated.ts';
-import { createGame, disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, setInput, step } from '../shared/simulation.ts';
+import { matchOf, roomOf, startGame } from '../shared/simulation/tick.ts';
+import { RoomMatch } from '../shared/simulation/room-match.ts';
 import { teleport } from '../shared/simulation/dev.ts';
 import { atan2 } from '../shared/math.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
-import { now } from './helpers/scenario.js';
+import { now, nextSeq } from './helpers/scenario.js';
 import { createWaiting, enterWaiting, leaveWaiting, stepWaiting, waitingView } from '../shared/simulation/waiting.ts';
 import { waitingYard } from '../shared/waiting-yard.ts';
 import { createMatch } from '../server/match.js';
@@ -54,12 +56,14 @@ test('the keyed mapping takes [0, 2^20 - 1) one-to-one onto [1, 2^20), inverts e
   assert.equal(identity.id(WIRE_ID_LIMIT + 5), WIRE_ID_LIMIT + 5, 'the identity maps nothing');
 });
 
-test('a counter outgrowing the outward domain fails loudly, keyed or not', () => {
-  assert.throws(() => assertWireDomain({ serial: WIRE_ID_LIMIT, bodies: [] }), RangeError);
-  assert.throws(() => assertWireDomain({ serial: 3, itemSerial: WIRE_ID_LIMIT }), RangeError);
-  assert.throws(() => assertWireDomain({ serial: 3, bodies: [{ id: WIRE_ID_LIMIT }] }), RangeError);
-  assert.throws(() => assertWireDomain({ serial: 3, hookFlights: [{ id: WIRE_ID_LIMIT }] }), RangeError);
-  assert.doesNotThrow(() => assertWireDomain({ serial: WIRE_ID_LIMIT - 1, itemSerial: 4, bodies: [{ id: 9 }], tethers: [{ id: 2 }] }));
+test('a match counter outgrowing the outward domain stops the tick, though the match has no key', async () => {
+  const s = await createGame(1, { width: 600, height: 400, playableArea: openArea(600, 400, 100), obstacles: [], gates: [], hazards: [], spawns: [{ x: 100, y: 200 }],
+    stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] },
+  { ...structuredClone(contentById('content-7')), roster: { contestants: ['A'], gladiators: [] } });
+  try {
+    s.serial = WIRE_ID_LIMIT;
+    assert.throws(() => step(s), WebAssembly.RuntimeError);
+  } finally { matchOf(s)?.dispose(); }
 });
 
 // Where each declared record kind sits in a view. The fields themselves come from WIRE_ID_FIELDS, so a
@@ -123,17 +127,34 @@ function compare(identity, keyed, coverage, label) {
   if (keyed.self?.reload) assert.deepEqual(Object.keys(keyed.self.reload), ['slot', 'until'], `${label}: reload names its slot`);
 }
 
+const openFloor = () => ({ width: 800, height: 400, playableArea: openArea(800, 400, 100), obstacles: [], gates: [], hazards: [],
+  spawns: [{ x: 120, y: 200 }, { x: 220, y: 300 }, { x: 600, y: 200 }], stations: [], chargers: [], sensors: [], items: [],
+  traps: [], buildings: [], exit: { x: 750, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] });
+
+/** A gladiator's strike and the blood it draws (#1558), which only bleed content has. */
+async function bleedingScene(follow, observe) {
+  const content = { ...withReloading(), discovery: false, roster: { contestants: ['A'], gladiators: [{ name: 'G', kit: 'striker' }] },
+    bleed: { intervalTicks: 2, share: 0, floor: 1, weapons: {}, melee: 40, bloodTicks: 40, flight: contentById('content-18').bleed.flight } };
+  const s = await createGame(17, { ...openFloor(), spawns: [{ x: 120, y: 200 }, { x: 600, y: 200 }] }, content);
+  try {
+    const [a, g] = s.players;
+    for (const p of s.players) { p.bot = false; p.input = {}; }
+    teleport(s, a.id, 120, 200); teleport(s, g.id, 160, 200);
+    startGame(s); follow(s);
+    for (let i = 0; i < 40 && !roomOf(s).frame().blood; i++) { setInput(s, g.id, { seq: nextSeq(s, g), attack: true, aim: Math.PI }); step(s); }
+    assert.ok(roomOf(s).frame().blood, 'the strike drew blood');
+    observe(s);
+  } finally { disposePhysics(s); }
+}
+
 /**
  * What the scripted trace never captures, in one tick on an open floor: a reload in progress, a shot in
  * the air and a hook in flight.
  */
-async function stagedScene(observe) {
+async function stagedScene(follow, observe) {
   const content = { ...withReloading(), discovery: false,
     roster: { contestants: ['A', 'B'], gladiators: [{ name: 'G', kit: 'hook' }] } };
-  const map = { width: 800, height: 400, playableArea: openArea(800, 400, 100), obstacles: [], gates: [], hazards: [],
-    spawns: [{ x: 120, y: 200 }, { x: 220, y: 300 }, { x: 600, y: 200 }], stations: [], chargers: [], sensors: [], items: [],
-    traps: [], buildings: [], exit: { x: 750, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] };
-  const s = await createGame(17, map, content);
+  const s = await createGame(17, openFloor(), content);
   try {
     const [a, b, g] = s.players;
     for (const p of s.players) { p.bot = false; p.input = {}; }
@@ -142,36 +163,40 @@ async function stagedScene(observe) {
     a.inventory[0] = pistol(5, 'a-gun'); a.reserves.pistol = 20;
     b.inventory[0] = pistol(12, 'b-gun');
     identifyItems(s);
-    setInput(s, a.id, { seq: a.lastSeq + 1, reload: true });
-    setInput(s, b.id, { seq: b.lastSeq + 1, attack: true, aim: 0 });
-    setInput(s, g.id, { seq: g.lastSeq + 1, skill: true, aim: atan2(a.y - g.y, a.x - g.x) });
+    startGame(s); follow(s);
+    setInput(s, a.id, { seq: nextSeq(s, a), reload: true });
+    setInput(s, b.id, { seq: nextSeq(s, b), attack: true, aim: 0 });
+    setInput(s, g.id, { seq: nextSeq(s, g), skill: true, aim: atan2(a.y - g.y, a.x - g.x) });
     step(s); step(s);
-    const frame = snapshot(s);
+    const frame = roomOf(s).frame();
     assert.ok(now(s, a).reload && frame.projectiles.length && frame.hookFlights?.length, 'the scene stages all three');
-    // Blood (#1558) needs bleed content; its records are arranged on the frame, within everyone's reach.
-    frame.blood = [{ id: 0, x: 150, y: 220, fromX: 120, fromY: 200, thrown: 1, landed: 5, until: 50, radius: 9 },
-      { id: 3, x: 580, y: 210, fromX: 600, fromY: 200, thrown: 2, landed: 6, until: 51, radius: 5.5 }];
-    for (const [index, kind] of ['shield_cracked', 'stun_pulse'].entries()) {
-      frame.events.push({ id: 999 + index, tick: frame.tick, kind, actor: { playerIdx: 0, name: 'A' }, cell: 12 });
-      assert.ok(playerView(s, frame, a.id).events.some(event => event.kind === kind));
-      assert.ok(!playerView(s, frame, b.id).events.some(event => event.kind === kind));
-      assert.ok(!playerView(s, frame, null).events.some(event => event.kind === kind));
-    }
-    observe(s, frame);
+    for (const kind of ['shield_cracked', 'stun_pulse']) for (const room of follow(s)) room.arrangeEvent({ kind, actor: { playerIdx: 0, name: 'A' }, cell: 12 });
+    const told = watching => roomOf(s).view(watching).events.map(event => event.kind);
+    assert.deepEqual([{ kind: 'player', slot: 0 }, { kind: 'player', slot: 1 }, { kind: 'dev' }].map(who => told(who).filter(kind => kind === 'shield_cracked' || kind === 'stun_pulse').length), [2, 0, 0],
+      'only its own player is told');
+    observe(s);
   } finally { disposePhysics(s); }
 }
 
 test('every view is its identity view with exactly the declared IDs keyed, and relations resolve', async () => {
   const coverage = new Set();
   let views = 0;
-  const observe = (s, frame) => {
-    for (const id of [...s.players.map(p => p.id), null]) {
-      compare(playerView(s, frame, id), playerView(s, frame, id, wire), coverage, `tick ${frame.tick} ${id}`);
+  // A second room beside the game's own, with the key, follows the match from its first tick.
+  const keyed = new WeakMap();
+  const follow = s => {
+    if (!keyed.has(s)) keyed.set(s, new RoomMatch(s, matchOf(s), { wireKey: KEY }));
+    return [roomOf(s), keyed.get(s)];
+  };
+  const observe = s => {
+    const [plain, mapped] = follow(s);
+    for (const watching of [...s.players.map((_, slot) => ({ kind: 'player', slot })), { kind: 'dev' }]) {
+      compare(plain.view(watching), mapped.view(watching), coverage, `tick ${s.tick} ${watching.slot ?? 'dev'}`);
       views++;
     }
   };
   await scriptedTrace(fixture.arenas[4217], observe);
-  await stagedScene(observe);
+  await stagedScene(follow, observe);
+  await bleedingScene(follow, observe);
   assert.ok(views > 100);
   // The scene reaches every kind that carries an ID; a field never seen is not proven mapped.
   const expected = Object.entries(WIRE_ID_FIELDS).flatMap(([kind, fields]) => Object.keys(fields).map(f => `${kind}.${f}`));
@@ -193,20 +218,20 @@ test('the waiting yard keys its own body IDs', async () => {
   } finally { plain.dispose(); keyed.dispose(); }
 });
 
-test('live and delayed map payloads carry keyed item IDs, recordings internal ones, and projections use the match key', async () => {
+test('live and delayed map payloads carry keyed item IDs, recordings internal ones, and views use the match key', async () => {
   const map = copyTraceArena(fixture.arenas[4217]);
   const match = await createMatch(4217, undefined, map, contentById(fixture.content), { wireKey: KEY });
   try {
-    const frame = match.snapshot();
+    match.start();
     const recorded = match.payloadMap('recording').items, internal = match.diagnosticState.items.map(i => i.id);
     assert.deepEqual(recorded.map(i => i.id), internal, 'recordings keep internal IDs');
-    for (const kind of ['live', 'spectator']) {
-      const items = match.payloadMap(kind, frame).items;
+    for (const kind of ['player', 'spectator']) {
+      const items = match.payloadMap(kind).items;
       assert.deepEqual(items.map(i => i.id), internal.map(id => wire.id(id, 'item')), `${kind} map items are keyed`);
       // A client is sent each item as frames carry it (#1131 stage 3): no instance identity.
       assert.ok(items.every(item => !Object.hasOwn(item, 'instanceId') && !Object.hasOwn(item, 'lineageId')), `${kind} items carry no instance identity`);
     }
-    assert.equal(match.payloadMap('live').items, match.payloadMap('live').items, 'an unchanged ground maps once');
-    compare(playerView(match.diagnosticState, frame, null), match.project(frame, null), new Set(), 'directed');
+    assert.equal(match.payloadMap('player').items, match.payloadMap('player').items, 'an unchanged ground maps once');
+    compare(new RoomMatch(match.diagnosticState, matchOf(match.diagnosticState)).view({ kind: 'dev' }), match.view({ kind: 'dev' }), new Set(), 'directed');
   } finally { match.dispose(); }
 });

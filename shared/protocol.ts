@@ -1,8 +1,8 @@
 import { finite, safeInteger } from './numbers.ts';
 import { ROLES } from './simulation/rules.ts';
-import { sanitizeInput } from './simulation/input.ts';
-import type { SanitizedInput } from './simulation/input.ts';
-import type { WaitingMap } from './simulation/waiting.ts';
+import { sanitizeInput } from './client-input.ts';
+import type { SanitizedInput } from './client-input.ts';
+import type { WaitingMap } from './waiting-yard.ts';
 import type { PredictionConstants } from './simulation/physics-presentation.ts';
 import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projected, Role, SeatMetadata, Snapshot, Tick } from './types.ts';
 
@@ -10,7 +10,7 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * Single source of truth for the live wire formats between server and browser (docs/24-networking-privacy.md).
  *
  * Linked contracts (owned in their own modules, not restated here):
- * - Live frame and entity field projections: `rust/room/src/schema.rs`, applied by `shared/simulation/projection-contract.ts`
+ * - Live frame and entity field projections: `rust/room/src/schema.rs`, made by `rust/room/src/views.rs`
  * - Keyframe-delta layer encoding (`items`, `gates`, `bodies`, `tethers`): `shared/frame-layers.ts`
  * - Contestant room discovery delta encoding (`me.discovered`): `shared/discovery.ts`
  * - Content display descriptor (`presentation`): `shared/presentation.ts`
@@ -154,7 +154,7 @@ export interface ChooseMessage {
 export type InputMessage = SanitizedInput & {
   type: typeof CLIENT_MESSAGE.INPUT;
   seq: number;
-  /** The tick the input is for (#1096, `shared/simulation/input.ts`). */
+  /** The tick the input is for (#1096, `rust/room/src/receive.rs`). */
   tick: Tick;
 };
 

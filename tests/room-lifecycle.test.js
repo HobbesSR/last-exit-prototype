@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRoom } from '../server/room.js';
-import { SPECTATOR_DELAY_TICKS } from '../server/room-views.js';
+import { SPECTATOR_DELAY_TICKS } from '../shared/simulation/room-match.ts';
 import { startScheduler, TICK_MS } from '../server/scheduler.js';
 import { CLOSE_CODE, CLOSE_REASON } from '../server/protocol.js';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -293,6 +293,19 @@ test('A room that closes or retires before its start discards the recording it o
     assert.deepEqual(h.replays.discarded, [`unstarted-${end}`], end);
     assert.equal(h.replays.finished.length, 0);
   }
+});
+
+test('A match that cannot be disposed cleanly still has its recording finished', async () => {
+  const { room, replays } = makeRoomHarness();
+  await room.onCreate({ id: 'broken', ownerKey: 'k', map: generatedMap(), content: defaultContent() }).ready;
+  room.onJoin('host', { role: 'contestant', ownerKey: 'k' });
+  room.onMessage('host', { type: 'start' });
+  room.tick(TICK_MS, 0);
+  const { match } = room, dispose = match.dispose;
+  match.dispose = () => { dispose(); throw new Error('broken'); };
+  assert.throws(() => room.close(), /broken/);
+  await room.finalization;
+  assert.equal(replays.finished.length, 1);
 });
 
 test('Match start resets scheduler debt and matchmade start does not bill its wake as tick debt', async t => {

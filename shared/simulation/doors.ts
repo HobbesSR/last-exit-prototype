@@ -3,7 +3,7 @@ import type { Game, Gate } from '../types.ts';
 
 // The sight core owns the game's gate set from `createGame` on. These records supply the match's initial gate
 // state (`tick-match.ts`). `setDoor` updates both the sight masks and these records. A running match owns its
-// own gate state and publishes changes through `tick-frame.ts`. The records keep their identity and key order
+// own gate state, and frames publish it from there. The records keep their identity and key order
 // for setup snapshots. Read-only door fields keep direct writes from bypassing the sight masks.
 
 /** Door fields in the order `setDoor` writes them. */

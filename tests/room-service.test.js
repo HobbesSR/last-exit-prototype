@@ -261,7 +261,7 @@ test('fake sessions retain owner checks, spectator delay and safe live-session r
   const eye = h.joined(room, { mode: 'spectator', ownerKey: room.ownerKey });
   assert.equal(eye.messages[0].state.tick, 0); assert.equal(eye.session.playerId, null);
   for (let i = 0; i < 70; i++) h.wake(50);
-  assert.equal(eye.messages.at(-1).state.tick, 10); assert.equal(room.history.length, 62);
+  assert.equal(eye.messages.at(-1).state.tick, 10);
   const welcome = owner.messages.find(m => m.type === 'welcome');
   const resumed = h.joined(room, { ownerKey: room.ownerKey, resumeKey: welcome.resumeKey });
   assert.equal(resumed.session.playerId, owner.session.playerId); assert.equal(owner.session.room, null);

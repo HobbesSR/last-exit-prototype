@@ -41,7 +41,7 @@ async function trace(seed) {
       step(s);
       const frame = snapshot(s), st = stateOf(s);
       for (const record of [frame, st.traps, st.projectiles]) digest.update(JSON.stringify(record));
-      for (const id of ['c0', 'g0', 'spectator']) digest.update(JSON.stringify(playerView(s, frame, id)));
+      for (const id of ['c0', 'g0', 'spectator']) digest.update(JSON.stringify(playerView(s, id)));
       for (const e of frame.effects) if (!effects.has(e.id)) { effects.add(e.id); if (e.kind === 'shock') counts.shock++; if (e.kind === 'grapple') counts.grapple++; }
       for (const e of st.events) if (!events.has(e.id)) { events.add(e.id); if (e.kind === 'eliminated') counts.eliminated++; }
       for (const p of st.projectiles) if (!seenProjectiles.has(p.id)) { seenProjectiles.add(p.id); if (p.trap) counts.turretShots++; }

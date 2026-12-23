@@ -42,7 +42,7 @@ const expected = [];
 let fullBytes = 0;
 try {
   do {
-    const state = expected.length ? match.advance() : match.snapshot();
+    const state = expected.length ? (match.advance(), match.frame()) : match.frame();
     const line = JSON.stringify({ state, commands: [] });
     expected.push(sha256(line)); fullBytes += Buffer.byteLength(line) + 1;
     assert.equal(writer.append(state, []), true, 'a healthy witness must retain every frame');

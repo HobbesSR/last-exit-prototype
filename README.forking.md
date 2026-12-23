@@ -13,7 +13,7 @@ For a new region, gladiator kit or item, start with the [content authoring guide
 1. **Set the duration.** [Match setup](shared/simulation/tick-match.ts) passes `channelTicks` through the [tick adapter](shared/simulation/tick-codec.ts). At 20 ticks per second, changing 60 to 40 would save a second.
 2. **Press `E` once.** The [browser](public/input-controller.js) sends an interact request. The player can release the key.
 3. **Resolve the attempt.** The [Rust interaction rules](rust/core/src/tick/interaction.rs) check the battery and the station, start charging and decide on each tick whether charging can continue.
-4. **Draw the bar.** Follow the start and completion ticks from the [tick records](shared/simulation/tick-records.ts) to the [HUD](public/hud-controller.js). Compare the current tick with those two values to see how far the bar should have filled.
+4. **Draw the bar.** Follow the start and completion ticks from the [frame store](rust/room/src/frames.rs) to the [HUD](public/hud-controller.js). Compare the current tick with those two values to see how far the bar should have filled.
 
 **Decide which actions should speed up.** Charging, escaping and medkits share the duration. If all three should change, try a [new content set](README.authoring.md#try-new-tuning). If only charging should change, the tick and the records feeding the progress bar both need to know which duration applies.
 

@@ -57,49 +57,6 @@ pub struct LiveStep {
     pub effects: Vec<Effect>,
 }
 
-/// Which viewers to decide at the last completed tick (`LiveMatch::admit`).
-#[derive(Layout)]
-pub struct AdmissionRequest {
-    /// The potential radius.
-    pub reach: f64,
-    /// Whether the room ended the match stranding its active contestants.
-    pub stranded: bool,
-    pub viewers: Vec<Viewer>,
-}
-
-#[derive(Layout)]
-pub struct Viewer {
-    pub actor: ActorId,
-    /// How many of its discovered cells the caller already has.
-    pub held: usize,
-}
-
-/// Every viewer's answer, in the order asked.
-#[derive(Layout)]
-pub struct Admissions {
-    pub tick: Tick,
-    pub viewers: Vec<Admission>,
-}
-
-/// What one viewer may receive and what it knows (27.2 "The core's projection").
-#[derive(Layout)]
-pub struct Admission {
-    pub actor: ActorId,
-    pub admitted: super::admission::Admitted,
-    /// None for a viewer that keeps no memory.
-    pub learned: Option<LearnedCells>,
-    /// Its live cues, oldest first.
-    pub heard: Vec<Cue>,
-}
-
-#[derive(Layout)]
-pub struct LearnedCells {
-    /// How many cells it has discovered.
-    pub total: usize,
-    /// Those past the caller's `held`, in the order learned.
-    pub fresh: Vec<u32>,
-}
-
 /// A bot's remaining route.
 #[derive(Layout)]
 pub struct BotRoute {
@@ -200,14 +157,12 @@ pub fn boundary() -> Boundary {
     Boundary::default()
         .root::<Setup>(JavaScript)
         .root::<Inbound>(JavaScript)
-        .root::<AdmissionRequest>(JavaScript)
         .root::<LabSpring>(JavaScript)
         // A list of these is a prediction island's bodies.
         .root::<BodySpec>(JavaScript)
         .root::<LootDraw>(JavaScript)
         .root::<LiveStep>(Core)
         .root::<Snapshot>(Core)
-        .root::<Admissions>(Core)
         .root::<Memory>(Core)
         .root::<Cue>(Core)
         .root::<BotRoute>(Core)
@@ -371,6 +326,8 @@ pub struct LiveMatch {
     game: Match,
     rules: Combat,
     presented: super::presentation::Presentation,
+    /// The last completed tick, for a room to read.
+    last: Option<LiveStep>,
     input: Vec<f64>,
     flags: Vec<u8>,
     output: Vec<f64>,
@@ -406,6 +363,7 @@ impl LiveMatch {
             game,
             rules,
             presented,
+            last: None,
             input: Vec::new(),
             flags: Vec::new(),
             output: Vec::new(),
@@ -460,6 +418,16 @@ impl LiveMatch {
             *flag = u8::from(decode::<Inbound>(row).is_ok_and(|row| game.submit(tick, row)));
         }
         flags.iter().map(|&queued| u32::from(queued)).sum()
+    }
+
+    /// Queues one inbound row for `tick`. False when the match refuses it.
+    pub fn queue(&mut self, tick: Tick, row: Inbound) -> bool {
+        self.game.submit(tick, row)
+    }
+
+    /// The last completed tick, or zero.
+    pub fn tick(&self) -> Tick {
+        self.game.tick
     }
 
     pub fn flags(&self) -> &[u8] {
@@ -547,7 +515,7 @@ impl LiveMatch {
             effects: made.to_vec(),
         };
         self.send(&step);
-        let tick = step.completed;
+        let tick = &step.completed;
         if self.game.sampler.is_some() {
             let named: BTreeSet<ActorId> = tick
                 .discovery
@@ -560,7 +528,32 @@ impl LiveMatch {
                 self.presented.learn(actor, self.game.memory(actor));
             }
         }
+        self.last = Some(step);
         true
+    }
+
+    /// The match itself, as of its last completed tick.
+    pub fn game(&self) -> &Match {
+        &self.game
+    }
+
+    /// Every dynamic body's committed pose.
+    pub fn poses(&mut self) -> BTreeMap<BodyId, Pose> {
+        self.game.bodies.dynamic_poses()
+    }
+
+    /// What the last completed tick presents beside its records.
+    pub fn presented(&self) -> &super::presentation::Presentation {
+        &self.presented
+    }
+
+    /// The last completed tick; none before the first.
+    pub fn last(&self) -> Option<&LiveStep> {
+        self.last.as_ref()
+    }
+
+    pub fn rules(&self) -> &Combat {
+        &self.rules
     }
 
     /// An effect arranged before the start (`Presentation::arrange`). False for an unknown kind,
@@ -586,48 +579,6 @@ impl LiveMatch {
     pub fn stand(&mut self, actor: f64, at: Point) {
         if let Some(actor) = word_actor(actor) {
             self.presented.stand(actor, at);
-        }
-    }
-
-    /// Answers the [`AdmissionRequest`] in the input buffer. False when it does not decode.
-    pub fn admit(&mut self) -> bool {
-        self.output.clear();
-        let Ok(request) = decode::<AdmissionRequest>(&self.input) else {
-            return false;
-        };
-        let viewers = request
-            .viewers
-            .iter()
-            .map(|viewer| self.admission(viewer, request.reach, request.stranded));
-        let admissions = Admissions {
-            tick: self.game.tick,
-            viewers: viewers.collect(),
-        };
-        self.send(&admissions);
-        true
-    }
-
-    /// Nothing, for an actor the match does not have.
-    fn admission(&self, viewer: &Viewer, reach: f64, stranded: bool) -> Admission {
-        let (game, presented, actor) = (&self.game, &self.presented, viewer.actor);
-        if !game.state().actors.contains_key(&actor) {
-            return Admission {
-                actor,
-                admitted: Default::default(),
-                learned: None,
-                heard: Vec::new(),
-            };
-        }
-        let mut heard = game.heard(actor);
-        heard.retain(|cue| cue.until > game.tick);
-        Admission {
-            actor,
-            admitted: presented.admit(game.state(), actor, reach, stranded),
-            learned: presented.learned(actor).map(|cells| LearnedCells {
-                total: cells.len(),
-                fresh: super::admission::since(cells, viewer.held).to_vec(),
-            }),
-            heard,
         }
     }
 

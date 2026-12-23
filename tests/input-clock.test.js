@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInputClock, DEFAULT_TARGET_MARGIN } from '../shared/input-clock.ts';
-import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 
 // The client's half of tick-stamped input (#1096). Time is passed in, so nothing here waits.

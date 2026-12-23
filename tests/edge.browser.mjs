@@ -1,3 +1,5 @@
+import { MissingBaseline } from '../shared/wire-codec.ts';
+import { readServerMessage } from '../shared/wire-schema.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -53,11 +55,14 @@ try {
   assert.ok(counts.sends > 20 && counts.acks > 10, `fast state went as datagrams and was acknowledged (${JSON.stringify(counts)})`);
 
   // Under loss (24.5.1 "Stage 3's contracts"): each fast datagram the player's session sends is noted, delta or whole,
-  // as the room decides (a delta when the acknowledged frame is in the session's history).
+  // as its bytes say: a reader holding no baseline can read a whole one alone.
   const live = server.rooms.get(room), client = [...live.clients].find(c => c.playerId), datagram = client.datagram;
   const sent = [];
+  const kindOf = bytes => {
+    try { readServerMessage(bytes); return 'whole'; } catch (error) { if (error instanceof MissingBaseline) return 'delta'; throw error; }
+  };
   client.datagram = bytes => {
-    sent.push(client.fastAck !== null && client.fastAck !== undefined && !!client.fastHistory?.get(client.fastAck) ? 'delta' : 'whole');
+    sent.push(kindOf(bytes));
     return datagram(bytes);
   };
   const drawnTick = () => page.evaluate(() => window.arenaDebug().buffer.newest);

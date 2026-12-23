@@ -6,7 +6,7 @@ import { clickArenaAction } from './helpers/arena-menu.js';
 import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { canOccupy } from '../shared/movement.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
-import { MAX_INPUT_LEAD_TICKS } from '../shared/simulation/input.ts';
+import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
 import { generatedMap, reusedMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { hydrateFrame } from '../shared/relational-frame.ts';
@@ -51,8 +51,11 @@ try {
   const stepped = await page.evaluate(() => ({ ...window.arenaDebug(), hud: document.getElementById('live-hud').hidden }));
   assert.equal(stepped.vision, null); assert.equal(stepped.hud, true);
   // Following someone else in their sight: the stepped-out player is just another actor to them.
-  // Input bookkeeping is the receive boundary's, on the game's player; where a body is and its status are the match's.
-  const body = room.game.players.find(p => p.id === subject), bodyAt = stateOf(room.game).players.find(p => p.id === subject);
+  // The newest input that reaches the player, spent or not, is counted on its way into the match.
+  let received = -1;
+  const { acceptSanitizedInput } = room.match, self = () => stateOf(room.game).players.find(p => p.id === subject);
+  room.match.acceptSanitizedInput = (id, input) => { if (id === subject) received = input.seq; return acceptSanitizedInput(id, input); };
+  const bodyAt = stateOf(room.game).players.find(p => p.id === subject);
   const far = stateOf(room.game).players.filter(p => p.bot && p.status === 'active').sort((a, b) => Math.hypot(b.x - bodyAt.x, b.y - bodyAt.y) - Math.hypot(a.x - bodyAt.x, a.y - bodyAt.y))[0];
   await page.locator('#dev-focus').selectOption(far.id);
   await page.waitForFunction(({ far, subject }) => window.arenaDebug().viewer === far && window.arenaDebug().vision
@@ -62,16 +65,16 @@ try {
   await page.waitForFunction(() => window.arenaDebug().fog === false && window.arenaDebug().viewer === null && window.arenaDebug().vision === null);
   assert.ok(room.match.roster().some(p => p.id === subject), 'stepping out keeps the slot');
   // Received, not spent: a stamped input that arrived late is discarded (#1096), so `lastSeq` need never
-  // catch up with `receivedSeq`. What matters is that nothing more arrives.
-  await until(() => !(body.inputQueue?.length), () => `the last player inputs drained: queued ${body.inputQueue?.length ?? 0}`);
-  const parked = body.receivedSeq;
+  // catch up. What matters is that nothing more arrives once those on their way have.
+  await page.waitForTimeout(300);
+  const parked = received;
   await page.keyboard.down('KeyD'); await page.waitForTimeout(400); await page.keyboard.up('KeyD');
-  assert.equal(body.receivedSeq, parked, 'no input reaches the player while in the dev view');
+  assert.equal(received, parked, 'no input reaches the player while in the dev view');
   await page.locator('#dev-focus').selectOption(far.id);
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('Backquote');
   await page.waitForFunction(() => !window.arenaDebug().devFeed && !window.arenaDebug().directed && window.arenaDebug().vision);
-  await until(() => body.lastSeq > parked + 3, () => `input resumes after stepping back: ${body.lastSeq} vs ${parked}`);
+  await until(() => self().lastSeq > parked + 3, () => `input resumes after stepping back: ${self().lastSeq} vs ${parked}`);
   assert.equal(room.spectators, 0, 'the dev socket closed');
   await clickArenaAction(page, 'Dev view');
   await page.waitForFunction(id => window.arenaDebug().devFeed && window.arenaDebug().follow === id && window.arenaDebug().fog === false, far.id);
@@ -97,8 +100,8 @@ try {
   // present frame, told apart by how far past it they declare they run; each is listed as an arena
   // named for that.
   const frame = room.match.snapshot();
-  const recording = extra => ({ id: `held-${extra}`, schema: SCHEMA, minSchema: MIN_SCHEMA, hz: 20, map: room.match.payloadMap('spectator', frame),
-    roster: room.match.seatMetadata(frame), frames: [{ state: room.match.project(frame, null), commands: [] }], recording: { complete: true, droppedFrames: 0, endTick: frame.tick + extra } });
+  const recording = extra => ({ id: `held-${extra}`, schema: SCHEMA, minSchema: MIN_SCHEMA, hz: 20, map: room.match.payloadMap('dev'),
+    roster: room.match.seatMetadata(frame), frames: [{ state: room.match.view({ kind: 'dev' }), commands: [] }], recording: { complete: true, droppedFrames: 0, endTick: frame.tick + extra } });
   await page.evaluate(({ recordings, rows }) => {
     const held = window.heldReplays = {}, realFetch = window.realFetch = window.fetch;
     window.fetch = (url, options) => {
@@ -308,12 +311,17 @@ try {
   // T sends the followed player to the open ground under the cursor (#247).
   const view = await dev.evaluate(() => { const box = document.querySelector('#game canvas').getBoundingClientRect(); return { ...window.arenaDebug(), left: box.left, top: box.top }; });
   const subjectAt = () => stateOf(room.game).players.find(p => p.id === subject), before = subjectAt();
+  // The match refuses a spot someone stands on, and the bots keep walking.
+  const others = stateOf(room.game).players.filter(p => p.id !== subject && p.status === 'active');
   const spot = [[300, 0], [-300, 0], [0, 250], [0, -250], [250, 200], [-250, -200]].map(([dx, dy]) => ({ x: Math.round(before.x + dx), y: Math.round(before.y + dy) }))
-    .find(point => canOccupy(room.game.map, point.x, point.y, 12));
+    .find(point => canOccupy(room.game.map, point.x, point.y, 12) && others.every(p => Math.hypot(p.x - point.x, p.y - point.y) > 100));
   assert.ok(spot, 'there is open ground near the subject');
   await dev.mouse.move(view.left + (spot.x - view.camera.x) * view.camera.zoom, view.top + (spot.y - view.camera.y) * view.camera.zoom);
+  const real = room.match.teleport; let asked = null;
+  room.match.teleport = (id, x, y) => { asked = { x, y, admitted: real(id, x, y) }; return asked.admitted; };
   await dev.keyboard.press('KeyT');
-  await until(() => { const at = subjectAt(); return Math.hypot(at.x - spot.x, at.y - spot.y) < 3; }, () => `the subject was teleported to ${JSON.stringify(spot)}: at ${subjectAt().x},${subjectAt().y}`);
+  await until(() => { const at = subjectAt(); return Math.hypot(at.x - spot.x, at.y - spot.y) < 3; }, () => `the subject was teleported to ${JSON.stringify(spot)}: at ${subjectAt().x},${subjectAt().y}, asked ${JSON.stringify(asked)}`);
+  room.match.teleport = real;
   await dev.waitForFunction(() => document.getElementById('toast').textContent.endsWith('moved'));
   await dev.keyboard.press('Escape');
   await dev.waitForFunction(() => window.arenaDebug().follow === null);
@@ -358,10 +366,10 @@ try {
   await page.waitForFunction(() => !window.arenaDebug().paused && document.getElementById('paused-banner').hidden);
   await page.waitForFunction(() => window.pauseInputs.length >= 3);
   const resumedInputs = await page.evaluate(() => { window.restorePauseSend(); return window.pauseInputs.slice(0, 3); });
-  const lead = body.inputLeadTicks ?? MAX_INPUT_LEAD_TICKS;
+  const lead = self().inputLeadTicks ?? MAX_INPUT_LEAD_TICKS;
   for (const input of resumedInputs) assert.ok(input.tick - (input.frameTick + 1) <= lead,
     `first resumed input fits the measured lead ${lead}: ${JSON.stringify(input)}`);
-  await until(() => body.lastSeq >= body.receivedSeq - 3, () => 'resumed input is spent without a sync-window stall');
+  await until(() => self().lastSeq >= received - 3, () => 'resumed input is spent without a sync-window stall');
 
   const takeover = dev.getByRole('button', { name: 'Take over bot' });
   await dev.locator('#dev-focus').selectOption(subject);

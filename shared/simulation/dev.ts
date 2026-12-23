@@ -15,7 +15,7 @@ import { hypot } from '../math.ts';
  * map's occupancy rule, or one overlapping another active player, and returns where it landed. Solid props
  * are the start's to resolve: the match places each opening body clear of them (`place_opening`). A bot's
  * route is dropped so it plans again from there; nothing else about the player changes. A started match's
- * teleport is the receive boundary's (`tick-boundary.ts`).
+ * teleport is the room crate's (`rust/room/src/intake.rs`).
  */
 export function teleport(s: Game, id: PlayerId, x: number, y: number): Vec2 | null {
   const p = playerById(s, id);

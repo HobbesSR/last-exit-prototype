@@ -1,14 +1,15 @@
 // The built core carries no host math, SIMD or fused multiply-add (docs/27 "Physics", #1192).
 // Rapier and its math crates are dependencies, which clippy's guard does not reach, so the module
-// itself is checked. About 0.1 s: one decode of the module the global setup already built.
+// itself is checked. Both modules hold the core that decides a match (docs/27.5). About 0.1 s for each: one decode of the
+// module the global setup already built.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { auditCore, demangle } from '../tools/core-wasm-audit.mjs';
-import { CORE_WASM } from '../tools/build-core.mjs';
+import { CORE_WASM, ROOM_WASM } from '../tools/build-core.mjs';
 
-test('the core module imports nothing and has no SIMD or fused multiply-add', () => {
-  const report = auditCore(readFileSync(CORE_WASM));
+for (const [name, file] of [['core', CORE_WASM], ['room', ROOM_WASM]]) test(`the ${name} module imports nothing and has no SIMD or fused multiply-add`, () => {
+  const report = auditCore(readFileSync(file));
   assert.deepEqual(report.problems, []);
   // Rapier's code is in the module: its math comes from the `libm` crate (enhanced-determinism).
   assert.ok(report.math.some(name => name.startsWith('libm::')), report.math.join('\n'));

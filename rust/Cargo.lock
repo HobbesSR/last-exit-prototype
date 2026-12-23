@@ -613,6 +613,7 @@ dependencies = [
 name = "last-exit-room"
 version = "0.0.0"
 dependencies = [
+ "last-exit-core",
  "last-exit-layout-derive",
 ]
 
