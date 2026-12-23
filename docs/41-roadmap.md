@@ -14,8 +14,8 @@ items moved to rank 7 (#1092's closing comment).
 The loot rework (#1431) closed on 2026-12-13 with stages 1 to 8 shipped by default. Exit stages 6.2 and 6.3
 and loot novelty are deferred in [16](16-deferred.md), and its remaining region loot work moved to rank 1's
 tracker (#1431's closing comment).
-The remaining Rust migration (#1493) finished on 2026-12-23 ([27.5](27.5-remaining-migration.md)). Client prediction was left out of it and is deferred in
-[16](16-deferred.md) (#2178).
+The remaining Rust migration (#1493) finished on 2026-12-23 ([27.5](27.5-remaining-migration.md)). Client prediction, its stage 6, was
+built separately in #2181 ([29.2](29.2-physics-state-networking.md#prediction-and-reconciliation)); #2178 stays open for Corey's playtest.
 
 ## Order
 
