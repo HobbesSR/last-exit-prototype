@@ -10,12 +10,16 @@ const MAX_SPREAD: usize = 8;
 #[derive(Clone, Debug, Layout)]
 #[layout(check = WeaponTuning::refused)]
 pub struct WeaponTuning {
+    #[layout(optional)]
     pub bloom: f64,
     pub damage: f64,
     pub speed: f64,
     pub life: Tick,
     pub cooldown: Tick,
     pub spread: Vec<f64>,
+    /// The rounds a firearm holds when it first appears on the ground.
+    pub ammo: u32,
+    pub max_ammo: u32,
 }
 
 impl WeaponTuning {
@@ -28,13 +32,13 @@ impl WeaponTuning {
 
 #[derive(Layout)]
 pub struct WeaponDefinition {
+    #[layout(name = "weaponType")]
     pub kind: WeaponKind,
+    #[layout(name = "spec")]
     pub shot: WeaponTuning,
-    pub capacity: u32,
-    /// The rounds a firearm holds when it first appears on the ground: the content's `ammo`.
-    pub ammo: u32,
     pub hearing_range: f64,
     pub ammo_family: AmmoFamily,
+    #[layout(optional)]
     pub magazine: Option<MagazineTuning>,
 }
 
@@ -83,14 +87,16 @@ impl ThrowableTuning {
 
 #[derive(Layout)]
 pub enum ItemTuning {
-    Weapon(WeaponDefinition),
+    Weapon(#[layout(flatten)] WeaponDefinition),
     Battery {
         /// Whole charges the cell holds (17.8 LR11).
         capacity: u32,
     },
-    Consumable(ConsumableDefinition),
+    Consumable(#[layout(flatten)] ConsumableDefinition),
     Tool {
+        #[layout(optional)]
         cooldown: Option<Tick>,
+        #[layout(optional)]
         throwable: Option<ThrowableTuning>,
     },
     /// A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed.
@@ -105,6 +111,7 @@ pub enum ItemTuning {
 pub struct ItemDefinition {
     pub tier: u8,
     pub labels: Vec<String>,
+    #[layout(flatten)]
     pub tuning: ItemTuning,
 }
 
@@ -168,7 +175,7 @@ impl Layout for ItemCatalogue {
         let entry = types.record::<Self>("CatalogueEntry", |types| {
             vec![
                 ("id", String::describe(types)),
-                ("item", ItemDefinition::describe(types)),
+                ("", ItemDefinition::describe(types)),
             ]
         });
         Type::List(Box::new(entry))
@@ -374,6 +381,8 @@ impl Default for ItemCatalogue {
                 life: 24,
                 cooldown: 8,
                 spread: vec![0.0],
+                ammo: 48,
+                max_ammo: 192,
             },
             WeaponTuning {
                 bloom: 0.0,
@@ -382,6 +391,8 @@ impl Default for ItemCatalogue {
                 life: 28,
                 cooldown: 4,
                 spread: vec![0.0],
+                ammo: 90,
+                max_ammo: 360,
             },
             WeaponTuning {
                 bloom: 0.0,
@@ -390,12 +401,14 @@ impl Default for ItemCatalogue {
                 life: 12,
                 cooldown: 18,
                 spread: vec![-0.18, -0.09, 0.0, 0.09, 0.18],
+                ammo: 24,
+                max_ammo: 96,
             },
         ];
-        for ((kind, capacity, ammo, ammo_family), shot) in [
-            (WeaponKind::Pistol, 192, 48, AmmoFamily::Pistol),
-            (WeaponKind::Rifle, 360, 90, AmmoFamily::Automatic),
-            (WeaponKind::Shotgun, 96, 24, AmmoFamily::Shotgun),
+        for ((kind, ammo_family), shot) in [
+            (WeaponKind::Pistol, AmmoFamily::Pistol),
+            (WeaponKind::Rifle, AmmoFamily::Automatic),
+            (WeaponKind::Shotgun, AmmoFamily::Shotgun),
         ]
         .into_iter()
         .zip(shots)
@@ -408,8 +421,6 @@ impl Default for ItemCatalogue {
                     tuning: ItemTuning::Weapon(WeaponDefinition {
                         kind,
                         shot,
-                        capacity,
-                        ammo,
                         hearing_range: 0.0,
                         ammo_family,
                         magazine: None,

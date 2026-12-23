@@ -20,10 +20,12 @@ fn rules() -> Combat {
         melee: 7.0,
         blood: BloodRules {
             lifetime: 50,
-            flight_ticks: 4,
-            near_distance: 20.0,
-            far_distance: 44.0,
-            arc_radians: std::f64::consts::FRAC_PI_2,
+            flight: BloodFlight {
+                flight_ticks: 4,
+                near_distance: 20.0,
+                far_distance: 44.0,
+                arc_radians: std::f64::consts::FRAC_PI_2,
+            },
         },
     });
     rules
@@ -83,7 +85,7 @@ fn hold(game: &mut Match, rules: &Combat, ticks: Tick) -> CompletedTick {
 
 fn kit_rules() -> Combat {
     let mut rules = rules();
-    rules.items.kit_channel = true;
+    rules.items.switches.kit_channel = true;
     rules
 }
 
@@ -722,7 +724,7 @@ fn each_bleed_step_throws_a_drop_behind_the_aim_that_lands_and_leaves_at_its_lif
     let mut rules = rules();
     let blood = &mut rules.rules.bleed.as_mut().unwrap().blood;
     blood.lifetime = 6;
-    blood.flight_ticks = 5;
+    blood.flight.flight_ticks = 5;
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     let actor = scenario.state.actors.get_mut(&A).unwrap();

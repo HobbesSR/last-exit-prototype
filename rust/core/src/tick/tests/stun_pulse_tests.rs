@@ -48,7 +48,7 @@ fn pulse(game: &mut Match, tick: Tick, drop: Option<DropSlot>) -> CompletedTick 
 
 fn combat() -> Combat {
     let mut combat = Combat::default();
-    combat.items.dedicated_tool_slot = true;
+    combat.items.switches.dedicated_tool_slot = true;
     combat
 }
 

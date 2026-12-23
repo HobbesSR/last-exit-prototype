@@ -13,6 +13,10 @@
 //! - an `Option` is 0, or 1 then the value;
 //! - a struct is its fields, and an enum its variant's position then that variant's fields.
 //!
+//! A content file leaves out what it does not set, and keeps related settings at its top level. `#[layout(optional)]` and
+//! `#[layout(flatten)]` give a type that shape in TypeScript; its words are the same without them, but a missing number or
+//! bool is written as zero.
+//!
 //! Nothing is padded: a reader takes what the declaration says and never steps by a stride.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -390,12 +394,28 @@ pub enum Type {
     List(Box<Type>),
     Array(Box<Type>, usize),
     Option(Box<Type>),
+    /// A record's key that may be left out: an option, or a single number or bool, zero without it.
+    Optional(Box<Type>),
     /// IDs and values, ascending by ID.
     Table(Box<(Type, Type)>),
     /// A struct or enum in [`Types`].
     Named(&'static str),
 }
 
+impl Type {
+    pub fn optional(self) -> Self {
+        assert!(
+            matches!(
+                self,
+                Self::Option(_) | Self::Number | Self::Index | Self::Integer | Self::Flag
+            ),
+            "only an Option, a number or a bool may be optional"
+        );
+        Self::Optional(Box::new(self))
+    }
+}
+
+/// A flattened field's name is empty.
 type Fields = Vec<(&'static str, Type)>;
 /// Each variant's name, number and fields.
 type Variants = Vec<(&'static str, u32, Fields)>;
@@ -525,6 +545,7 @@ fn json_type(ty: &Type) -> String {
             format!("{{\"array\":{},\"length\":{length}}}", json_type(item))
         }
         Type::Option(item) => format!("{{\"option\":{}}}", json_type(item)),
+        Type::Optional(item) => format!("{{\"optional\":{}}}", json_type(item)),
         Type::Table(row) => {
             format!(
                 "{{\"id\":{},\"value\":{}}}",

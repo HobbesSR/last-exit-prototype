@@ -465,8 +465,8 @@ fn mine_impulse_uses_linear_falloff_deterministic_zero_distance_and_canonical_bo
     let rules = Combat::default();
     assert_eq!(rules.hazards.mine.trigger, 65.0);
     assert_eq!(rules.hazards.mine.blast, 120.0);
-    assert_eq!(rules.hazards.mine.world_impulse, 300.0);
-    assert_eq!(rules.hazards.mine.actor_impulse_limit, 600.0);
+    assert_eq!(rules.hazards.mine_push.world, 300.0);
+    assert_eq!(rules.hazards.mine_push.actor, 600.0);
 
     let mut game = scenario.start(1, 10);
     submit(

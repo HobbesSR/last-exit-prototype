@@ -4,13 +4,10 @@
 //! The WASM module uses plain exports, not wasm-bindgen: the adapter passes flat typed buffers in
 //! WASM memory (docs/27, rule 1), so there is no generated JavaScript glue to keep in step.
 
-mod action_types;
 pub mod collision;
 pub mod discovery;
-mod drop_planner;
 mod floor_drag;
 mod grid;
-mod item_allocation;
 pub mod layout;
 mod math;
 mod navigation;
@@ -23,75 +20,6 @@ pub mod tick;
 
 use std::alloc::{Layout, alloc, dealloc};
 use std::slice;
-
-/// The version of the contract between this module and its JavaScript adapter. A loader checks it
-/// before calling anything else, and it changes whenever an export's meaning or layout does.
-///
-/// 43: the new tick's live adapter (`match_*`, 27.3 3d.1) and its word layout (`tick/codec.rs`).
-/// 44: `Fact::Escaped` carries the slots left after it (27.3 3d.2).
-/// 45: a pose row carries the body's whole pose (27.3 3d.3).
-/// 46: the opening discovery at setup and an unresolved nomination target (27.3 3d.4).
-/// 49: runtime map rule tables and flat navigation uploads (27, #1318).
-/// 50: committed bot planning and the setup roster (27.2, #1321).
-/// 51: private bot routes move from the completed tick to `match_bot_routes` (27.2, #1338).
-/// 52: the setup carries arranged knowledge for scenarios (27.2 "Test API", #1358).
-/// 55: retire old-world phase 5, 6, 7, hazard and gate-detail exports (#1358).
-/// 56: retire the phase-three harness and 13 other store and debug exports, and add
-/// `match_lab_spring`, `match_lab_impulse` and `match_lab_diagnostics` (#1391).
-/// 57: bounded match setup diagnostics via `match_setup_error_at` and
-/// `match_setup_error_reason` (#1416).
-/// 60: batched `motor_query_*` exports for prediction and the waiting yard (#1241).
-/// 62: the waiting yard's `Arrive` and `Depart` observations and the setup's `endless` flag (#1428 stage 2).
-/// 63: batched fog queries (#1222).
-/// 64: bounded prediction islands use the tick solver (#1428 stage 3).
-/// 65: retire the old World exports (#1428 stage 4).
-/// 68: loot containers (#1468): a container table in the state tables, `Container` bodies, entities and targets, the
-/// `ContainerOpened` fact, the catalogue's initial rounds, and the parity-only `loot_draw` export.
-/// 69: retire `SweptMap` and its `swept_*` exports (#1475 stage 2); `match_new` drops the `swept` argument.
-/// 70: retire `CollisionMap` from `Match` (#1475 stage 3); `match_new` drops the `collision` argument.
-/// 71: ammo families/weapon rename, `ammo` item kind, `ammo-canister` variant, and authored catalogue order (#1487, #1463 batch).
-/// 75: channels replace charging (17.8 LR11, LR12, #1538): `Actor.channel`, an exit list with per-exit slots, whole-charge
-/// batteries with a `capacity`, `channel_ticks` in the interaction rules, and `ChannelStarted` and `ChannelStopped` facts.
-/// 76: bleed, the bandage and the channelled health kit (#1558, 17.8 LR9, LR10): `Vitals.bleed`, `Projectile.bleed`, the
-/// `Bandage` loot and `Cure` item kinds, the `Kit` channel target, and `kit_channel` and `bleed` in the setup's tuning.
-/// 77: blood (#1558 step 4, 17.8 LR9): `State.blood` in the state tables, the tick's thrown blood in the change list,
-/// admitted blood per viewer, and the decal lifetime in the setup's bleed tuning.
-/// 78: burn (#1558 step 5, 17.8 LR10): `Vitals.burnt` in the actor row, and the flame and wall burn shares in the setup's
-/// hazard tuning.
-/// 79: the bleed drain (#1570, 17.8 "Bleed drain"): the setup's bleed tuning has a share, a floor and the unmodified
-/// maximum health in place of a fixed per-step drain, and a blood row carries its decal `radius`.
-/// 80: cumulative bleed drain (`Vitals.bleed_drained`) and hit damage (`Vitals.hit_damaged`) in the actor row for HUD
-/// damage animation (#1572).
-/// 81: contestant tools in catalogue, loot and inventory rows, plus grapple flight, anchored rope and snap facts (#1582).
-/// 82: shield projector state in actor rows, per-cell capacity, and shield crack facts (#1585).
-/// 83: stun pulse tool, ring effect, and stun pulse facts (#1586).
-/// 84: contestant dash tool, dash state in actor rows, dash effect, and dashed facts (#1587).
-/// 85: stackable throwable tools, throwable projectile tags, detonation facts and effects (#1588).
-/// 86: remove the ordinary shield consumable item and Utility::Shield (#1602).
-/// 87: cumulative `Inventory.reloads_completed` for HUD reload completion feedback (#1614).
-/// 88: `ItemRules.auto_reload` in setup tuning (#1615).
-/// 89: `ItemRules.manual_weapon_pickup` in setup tuning (#1607).
-/// 90: blood flight duration, landing range and arc in setup tuning (#1566).
-/// 91: the hazard wall carries its own close tick in match setup (#1627).
-/// 92: `CombatRules.death_blood` in setup tuning (#1621).
-/// 93: `Settings.blood_search` in bot setup (#1633).
-/// 94: `match_bot_traces` diagnostic export (#1628).
-/// 95: `ItemTuning::Tool` carries authored tool `cooldown` ticks through the setup catalogue (#1646).
-/// 96: `ItemRules.manual_tool_pickup` in setup tuning (#1741).
-/// 97: static trunk marker, outward normal and common draw in container rows (#1978).
-/// 98: each role's hurt, hit and clearance sizes close the setup tuning, replacing the core's own copies (#1982).
-/// 99: interaction reaches, their basis and the respawn rules follow the sizes in the setup tuning (#1982).
-/// 102: trunk faces only carry geometry. All containers use their roll weights and labels (#2064).
-/// 103: the setup tuning and item catalogue are laid out by their Rust declarations (`layout.rs`, #1493).
-/// 104: so is every other value the match exchanges, and an inbound row follows its word count (#1493).
-/// 105: what a viewer may receive no longer crosses, since the room crate asks the core for it (#1493).
-pub const ADAPTER_VERSION: u32 = 106;
-
-/// Exported to JavaScript as `adapter_version`.
-#[unsafe(no_mangle)]
-pub extern "C" fn adapter_version() -> u32 {
-    ADAPTER_VERSION
-}
 
 /// Writes the boundary's description (`layout::Boundary::json`, UTF-8) into `out` when it fits `capacity`, and returns its
 /// length. `tools/build-core.mjs` generates the TypeScript half from it; nothing calls it at run time.
@@ -1135,11 +1063,6 @@ pub unsafe extern "C" fn motor_query_run(
 #[cfg(test)]
 mod tests {
     use std::ptr::{null, null_mut};
-
-    #[test]
-    fn exports_the_adapter_version() {
-        assert_eq!(super::adapter_version(), super::ADAPTER_VERSION);
-    }
 
     #[test]
     fn match_new_records_bounded_setup_error() {

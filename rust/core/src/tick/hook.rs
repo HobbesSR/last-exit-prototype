@@ -40,7 +40,9 @@ pub struct HookTuning {
     pub stiffness: f64,
     pub damping: f64,
     pub pull_speed: f64,
+    #[layout(name = "durationTicks")]
     pub duration: u32,
+    #[layout(name = "cooldownTicks")]
     pub cooldown: u32,
     pub standoff: f64,
     pub target_distance: f64,

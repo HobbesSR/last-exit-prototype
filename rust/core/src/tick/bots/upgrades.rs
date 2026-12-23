@@ -94,7 +94,10 @@ mod tests {
     #[test]
     fn full_inventory_replaces_lowest_tier_first_and_preserves_other_items() {
         let rules = ItemRules {
-            dedicated_tool_slot: true,
+            switches: ItemSwitches {
+                dedicated_tool_slot: true,
+                ..ItemSwitches::default()
+            },
             ..ItemRules::default()
         };
         let mut inventory = Inventory::default();

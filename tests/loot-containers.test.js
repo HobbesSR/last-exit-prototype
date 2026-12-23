@@ -10,7 +10,7 @@ import { putLootDraw } from '../shared/simulation/tick-layout.generated.ts';
 import { WordWriter } from '../shared/simulation/words.ts';
 import { trunkContainers } from '../shared/simulation/containers.ts';
 import { itemRoll } from '../shared/loot-tiers.ts';
-import { coreCatalogue, matchSetup } from '../shared/simulation/tick-match.ts';
+import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 
@@ -55,7 +55,7 @@ test('the core\'s container draw equals drawLoot over random keys, weights, labe
     const seed = Math.floor(random() * 2 ** 40);
     const expected = drawLoot(catalogue, seed, key, weights, labels);
     const w = new WordWriter();
-    putLootDraw(w, { seed: seed % 2 ** 32, weights, labels, key, catalogue: coreCatalogue(catalogue) });
+    putLootDraw(w, { seed: seed % 2 ** 32, weights, labels, key, catalogue });
     const words = w.done(), bytes = words.length * 8, pointer = core.core_alloc(bytes) >>> 0;
     let index;
     try {
@@ -86,9 +86,8 @@ test('a contestant opens a container through the match: the frames record it and
   const { ids, setup } = matchSetup(s);
   assert.deepEqual(ids.containerIds, ['case-1', 'case-2']);
   assert.equal(ids.containerIndex.get('case-2'), 1);
-  assert.deepEqual(setup.state.containers.map(c => [c.id, c.value.kind.kind, c.value.opened, c.value.roll.key]),
-    [[0, 'gun-case', false, 'case-1'], [1, 'starred-case', false, 'case-2']]);
-  assert.deepEqual(setup.state.containers[0].value.roll.weights, siteWeights(s.map, s.map.containers[0]));
+  assert.deepEqual(setup.opening.containers.map(c => [c.kind, c.id]), [['gun-case', 'case-1'], ['starred-case', 'case-2']]);
+  assert.deepEqual(setup.opening.containers[0].weights, siteWeights(s.map, s.map.containers[0]));
   assert.equal(setup.bodies.filter(b => b.id.kind === EntityId.container).length, 2);
 
   const [a] = s.players;

@@ -1,34 +1,13 @@
-import type { AmmoFamily, MatchContent, Tick, ToolKind, WeaponSpec, WeaponType } from '../types.ts';
+import type { MatchContent, Tick, ToolKind, WeaponSpec, WeaponType } from '../types.ts';
+import type { CatalogueEntry, ThrowableTuning } from './tick-layout.generated.ts';
 
-type Magazine = NonNullable<NonNullable<MatchContent['reloading']>['weapons'][WeaponType]>;
-type ItemMetadata = { tier: number; labels: readonly string[] };
-type WeaponDefinition = ItemMetadata & {
-  kind: 'weapon'; id: string; weaponType: WeaponType; spec: WeaponSpec;
-  ammoFamily: AmmoFamily; hearingRange: number; magazine?: Magazine;
-};
-
-export interface ThrowableTuning {
-  stackCapacity: number;
-  spawnCount: number;
-  cooldown: number;
-  speed: number;
-  life: number;
-  blastRadius: number;
-  damage: number;
-  impulse: number;
-  actorImpulseLimit: number;
-  stunTicks: number;
-  silent: boolean;
-}
-
-export type ItemDefinition = WeaponDefinition | (ItemMetadata & (
-  | { kind: 'battery'; id: string; /** Whole charges the cell holds (17.8 LR11). */ capacity: number }
-  | { kind: 'consumable'; id: 'medkit'; amount: number; stackCapacity: number; cooldown: number }
-  | { kind: 'tool'; id: ToolKind; cooldown?: Tick; throwable?: ThrowableTuning }
-  /** A bandage (#1558): on the ground until a bleeding contestant takes it, which ends the bleed. */
-  | { kind: 'cure'; id: 'bandage' }
-  | { kind: 'ammo'; id: string; family: AmmoFamily; count: number }
-));
+// An item is what the core declares (`rust/core/src/tick/catalogue.rs`). These only narrow the IDs a kind has here, and give
+// a weapon its displayed name.
+type Entry<Kind extends CatalogueEntry['kind']> = Exclude<CatalogueEntry, { kind: Exclude<CatalogueEntry['kind'], Kind> }>;
+type WeaponDefinition = Entry<'weapon'> & { spec: WeaponSpec };
+type ToolDefinition = Entry<'tool'> & { id: ToolKind };
+export type ItemDefinition = WeaponDefinition | ToolDefinition | Entry<'battery' | 'ammo'>
+  | (Entry<'consumable'> & { id: 'medkit' }) | (Entry<'cure'> & { id: 'bandage' });
 
 // Authored item values. MatchContent retains its historical shape for recordings and callers.
 const BASE_ITEMS = {
@@ -103,13 +82,13 @@ const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;
 /** Authored throwable tuning for a stackable tool, or undefined for non-throwables. */
 export function throwableTuning(id: string): ThrowableTuning | undefined {
   const def = authoredItems[id];
-  return def?.kind === 'tool' ? def.throwable : undefined;
+  return def?.kind === 'tool' ? def.throwable ?? undefined : undefined;
 }
 
 /** Authored cooldown in ticks for an active tool, or undefined when the tool has no cooldown. */
 export function toolCooldown(id: string): Tick | undefined {
   const def = authoredItems[id];
-  return def?.kind === 'tool' ? def.throwable?.cooldown ?? def.cooldown : undefined;
+  return def?.kind === 'tool' ? def.throwable?.cooldown ?? def.cooldown ?? undefined : undefined;
 }
 
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
@@ -175,13 +154,13 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       return resolveWeapon(content, item);
     }
     if (item.kind === 'tool') {
-      if (item.cooldown !== undefined && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
+      if (item.cooldown != null && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
         throw new RangeError(`Item ${id} has invalid tool cooldown`);
       }
-      if (item.cooldown !== undefined && item.throwable) {
+      if (item.cooldown != null && item.throwable) {
         throw new RangeError(`Item ${id} cannot set both tool cooldown and throwable tuning`);
       }
-      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown === undefined) {
+      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown == null) {
         throw new RangeError(`Item ${id} requires a tool cooldown`);
       }
       if (item.throwable) {

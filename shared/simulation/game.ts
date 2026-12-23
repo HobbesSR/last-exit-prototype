@@ -4,7 +4,6 @@ import { prepareMovementGeometry } from '../movement.ts';
 import { prepareSightIndex } from '../sight.ts';
 import { initRoom } from '../core.ts';
 import { initCoreSight } from '../sight-core.ts';
-import { initItemAllocation } from '../item-allocation-core.ts';
 import { attachSight } from './sight-runtime.ts';
 import { ownDoors } from './doors.ts';
 import { validateActorPhysics } from './actor-physics.ts';
@@ -29,8 +28,7 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   if (yieldControl) { await prepareMovementGeometry(map, yieldControl); await prepareSightIndex(map, yieldControl); }
   await initRoom(); // the game may be stepped and its views sent, which the core module alone cannot do
   const sight = await initCoreSight();
-  const itemAllocator = await initItemAllocation();
-  const s = createGameRecord(seed, map, content, sight, itemAllocator, size, timeLimit);
+  const s = createGameRecord(seed, map, content, sight, size, timeLimit);
   attachSight(s, sight);
   if (yieldControl) await yieldControl();
   // The core's collision upload, sight index and gate set, which the match's opening placement and its ticks query:

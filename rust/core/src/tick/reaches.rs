@@ -30,7 +30,7 @@ pub fn reach_limit(reach: f64, basis: Basis, actor_radius: f64, target_radius: f
     }
 }
 
-/// Every interaction reach one match states, with the sizes `Edge` adds (the setup's tuning, `Setup::combat`).
+/// Every interaction reach one match's content states, with the sizes `Edge` adds (`Combat::of`).
 #[derive(Clone, Copy, Debug, Layout, PartialEq)]
 #[layout(check = Reaches::refused)]
 pub struct Reaches {

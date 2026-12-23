@@ -1,6 +1,5 @@
 //! Movement, Overdrive and hook skill rules at the intake and resolve boundaries.
 
-use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 
@@ -29,12 +28,10 @@ fn drops_tool(input: Input, inventory: &Inventory) -> bool {
     }
 }
 
-#[derive(Layout)]
 pub struct Movement {
     pub motor: MotorTuning,
-    /// In [`surface_order`] once indexed (`index_surfaces`), which a decoded setup does.
+    /// In [`surface_order`], with an index over them.
     surfaces: Vec<MotorSurface>,
-    #[layout(skip)]
     surface_index: Grid,
     pub hook: HookTuning,
     pub boost_duration: Tick,
@@ -75,6 +72,25 @@ impl Movement {
         &self.surfaces
     }
 
+    pub fn new(
+        motor: MotorTuning,
+        surfaces: Vec<MotorSurface>,
+        hook: HookTuning,
+        boost_duration: Tick,
+        boost_cooldown: Tick,
+    ) -> Self {
+        let mut movement = Self {
+            motor,
+            surfaces,
+            surface_index: Grid::for_bounds([]),
+            hook,
+            boost_duration,
+            boost_cooldown,
+        };
+        movement.index_surfaces();
+        movement
+    }
+
     #[cfg(test)]
     pub fn with_surfaces(mut self, surfaces: Vec<MotorSurface>) -> Self {
         self.surfaces = surfaces;
@@ -82,8 +98,8 @@ impl Movement {
         self
     }
 
-    /// Orders the surfaces and builds the index over them, which does not cross with them.
-    pub fn index_surfaces(&mut self) {
+    /// Orders the surfaces and builds the index over them.
+    fn index_surfaces(&mut self) {
         let surfaces = &mut self.surfaces;
         surfaces.sort_unstable_by(surface_order);
         self.surface_index = Grid::for_bounds(surfaces.iter().map(|surface| {

@@ -9,11 +9,11 @@ pub(super) const EXTRACTION_RESERVE: u32 = 1;
 #[derive(Layout)]
 pub struct MagazineTuning {
     pub family: AmmoFamily,
+    #[layout(name = "magazine")]
     pub capacity: u32,
     pub reload_ticks: Tick,
 }
 
-#[derive(Layout)]
 pub struct ReloadTuning {
     /// Indexed by ammo family.
     pub reserve_capacity: [u32; 3],
@@ -415,7 +415,7 @@ impl Inventory {
             Loot::Bandage => return None,
         };
         if let EquipmentKind::Tool { kind, count } = equipment.kind {
-            if !rules.dedicated_tool_slot {
+            if !rules.switches.dedicated_tool_slot {
                 return None;
             }
             if let Some(tuning) = rules.catalogue.throwable(kind) {
@@ -488,7 +488,7 @@ impl Inventory {
             self.insert(TOOL_SLOT, id, lineage, equipment);
             return Some(Transfer::whole(1));
         }
-        if !rules.manual_weapon_pickup
+        if !rules.switches.manual_weapon_pickup
             && let EquipmentKind::Firearm { kind, rounds } = equipment.kind
             && let Some(existing) = self.slots.iter_mut().flatten().find(|item| {
                 item.equipment.quality == equipment.quality
@@ -501,7 +501,7 @@ impl Inventory {
                 let EquipmentKind::Firearm { rounds: held, .. } = &mut existing.equipment.kind else {
                     unreachable!("matched firearm");
                 };
-                let take = available(rounds, *held, rules.catalogue.weapon_at_tier(kind, equipment.quality).capacity);
+                let take = available(rounds, *held, rules.catalogue.weapon_at_tier(kind, equipment.quality).shot.max_ammo);
                 *held += take;
                 take
             };

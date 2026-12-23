@@ -7,6 +7,8 @@
 //! Attributes, all under `#[layout(...)]`:
 //! - on a type, `check = path`: a `fn(&Self) -> Option<&'static str>` run after decoding, whose message refuses the value;
 //! - on a field, `skip`: not carried. Decoding fills it with `Default::default()`;
+//! - on a field, `optional`: its TypeScript key may be left out or null. An `Option` is then `None`, and a number or bool is zero;
+//! - on a field, `flatten`: its type's own fields stand in its place in TypeScript, as a content file has them;
 //! - on a field, `name = "text"`: its TypeScript name, by default its own in camel case, or its variant's when unnamed;
 //! - on an enum, `ids = "FactId"`: TypeScript carries a variant's number in place of its name, from the generated constant
 //!   of that name. Enums may share a constant when they agree on every number they both have;
@@ -60,6 +62,8 @@ pub fn derive_wire(input: TokenStream) -> TokenStream {
 struct Options {
     check: Option<Path>,
     skip: bool,
+    optional: bool,
+    flatten: bool,
     separator: Option<char>,
     name: Option<String>,
     ids: Option<String>,
@@ -79,6 +83,10 @@ fn options(attributes: &[Attribute], known: &[&str]) -> Result<Options> {
                 found.check = Some(meta.value()?.parse()?);
             } else if meta.path.is_ident("skip") {
                 found.skip = true;
+            } else if meta.path.is_ident("optional") {
+                found.optional = true;
+            } else if meta.path.is_ident("flatten") {
+                found.flatten = true;
             } else if meta.path.is_ident("kebab") {
                 found.separator = Some('-');
             } else if meta.path.is_ident("snake") {
@@ -116,8 +124,20 @@ fn carried(fields: &Fields) -> Result<Carried<'_>> {
             return Err(Error::new_spanned(field, "Layout needs named fields"));
         };
         let Options {
-            skip, name: named, ..
-        } = options(&field.attrs, &["skip", "name"])?;
+            skip,
+            optional,
+            flatten,
+            name: named,
+            ..
+        } = options(&field.attrs, &["skip", "optional", "flatten", "name"])?;
+        if skip && (optional || flatten || named.is_some())
+            || flatten && (optional || named.is_some())
+        {
+            return Err(Error::new_spanned(
+                field,
+                "`skip` and `flatten` stand alone",
+            ));
+        }
         if skip {
             out.read
                 .push(quote!(#name: ::core::default::Default::default()));
@@ -128,10 +148,20 @@ fn carried(fields: &Fields) -> Result<Carried<'_>> {
         out.kept.push(name);
         out.read
             .push(quote!(#name: <#ty as crate::layout::Layout>::get(r)?));
-        out.describe
-            .push(quote!((#label, <#ty as crate::layout::Layout>::describe(types))));
+        out.describe.push(described(ty, &label, optional, flatten));
     }
     Ok(out)
+}
+
+/// A field's TypeScript name and type. A flattened field has no name.
+fn described(ty: &syn::Type, label: &str, optional: bool, flatten: bool) -> Tokens {
+    let label = if flatten { "" } else { label };
+    let described = quote!(<#ty as crate::layout::Layout>::describe(types));
+    if optional {
+        quote!((#label, #described.optional()))
+    } else {
+        quote!((#label, #described))
+    }
 }
 
 fn expand(input: &DeriveInput) -> Result<Tokens> {
@@ -199,8 +229,12 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                     }
                     Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
                         let ty = &fields.unnamed[0].ty;
-                        let field = options(&fields.unnamed[0].attrs, &["name"])?
-                            .name
+                        let Options { name, flatten, .. } =
+                            options(&fields.unnamed[0].attrs, &["name", "flatten"])?;
+                        if flatten && name.is_some() {
+                            return Err(Error::new_spanned(fields, "`flatten` stands alone"));
+                        }
+                        let field = name
                             .or_else(|| value_name.clone())
                             .unwrap_or_else(|| variant_name(&ident.to_string(), None));
                         puts.push(quote!(Self::#ident(value) => {
@@ -210,9 +244,8 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                         gets.push(
                             quote!(#tag => Self::#ident(<#ty as crate::layout::Layout>::get(r)?)),
                         );
-                        describes.push(quote!((#named, #tag, ::std::vec![
-                            (#field, <#ty as crate::layout::Layout>::describe(types))
-                        ])));
+                        let value = described(ty, &field, false, flatten);
+                        describes.push(quote!((#named, #tag, ::std::vec![#value])));
                     }
                     Fields::Unnamed(fields) => {
                         return Err(Error::new_spanned(

@@ -46,7 +46,7 @@ for (const [reserve, name] of [
     let match;
     try {
       const { setup, ids } = matchSetup(s);
-      setup.combat.items.drops.bodyCapacity = 3;
+      setup.world.bodyCapacity = 3;
       const actor = ids.actorOfPlayer.get(p.id);
       const slot = frame => frame.state.actors.find(row => row.id === actor).value.inventory.slots[0];
       match = new TickMatch(s, setup, ids);

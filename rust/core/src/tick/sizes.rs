@@ -1,6 +1,6 @@
 //! How big each role is, as a match's content states it (52, #1982).
 //!
-//! A content set states each role's sizes (`shared/config/body.ts`); the setup's tuning carries the three the tick
+//! A content set states each role's sizes (`shared/config/body.ts`); the setup carries the three the tick
 //! reads beyond the physics body (`BodySpec`): the radius movement and combat treat the role as occupying, the radius
 //! a shot contacts, and the room a planned route keeps from geometry.
 
@@ -36,7 +36,7 @@ pub struct ActorSizes {
 
 impl Default for ActorSizes {
     /// The content-21 sizes for a core built without a setup. A match always overwrites them from the
-    /// setup's tuning, which TypeScript builds from its content.
+    /// setup (`MatchWorld::sizes`), which TypeScript resolves from its content.
     fn default() -> Self {
         Self {
             contestant: RoleSizes {

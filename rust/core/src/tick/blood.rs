@@ -56,17 +56,23 @@ pub struct Bleeder {
 }
 
 /// Fixed for the match. The range is in world units and the full arc is centred opposite the bleeder's aim.
-#[derive(Clone, Copy, Debug, Layout, PartialEq)]
-#[layout(check = BloodRules::refused)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BloodRules {
     pub lifetime: Tick,
+    pub flight: BloodFlight,
+}
+
+/// How a bleed's drop flies: for `flight_ticks`, to land between the two distances, within an arc of `arc_radians`.
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[layout(check = BloodFlight::refused)]
+pub struct BloodFlight {
     pub flight_ticks: Tick,
     pub near_distance: f64,
     pub far_distance: f64,
     pub arc_radians: f64,
 }
 
-impl BloodRules {
+impl BloodFlight {
     /// What a setup may not state.
     fn refused(&self) -> Option<&'static str> {
         (self.flight_ticks == 0
@@ -117,12 +123,13 @@ pub fn throw(
 ) -> Blood {
     let Bleeder { actor, at, aim, .. } = bleeder;
     let [angle, reach] = blood_sample(seed, tick, actor);
-    let heading = aim + PI + (angle - 0.5) * rules.arc_radians;
-    let full = rules.near_distance + reach * (rules.far_distance - rules.near_distance);
+    let heading = aim + PI + (angle - 0.5) * rules.flight.arc_radians;
+    let full = rules.flight.near_distance
+        + reach * (rules.flight.far_distance - rules.flight.near_distance);
     let target = [at[0] + cos(heading) * full, at[1] + sin(heading) * full];
     let size = radius(bleeder.fullness);
     let distance = full * contact(at, target, size).clamp(0.0, 1.0);
-    let landed = tick.saturating_add(rules.flight_ticks);
+    let landed = tick.saturating_add(rules.flight.flight_ticks);
     Blood {
         radius: size,
         from: at,
@@ -230,10 +237,12 @@ mod tests {
     };
     const RULES: BloodRules = BloodRules {
         lifetime: 30,
-        flight_ticks: 5,
-        near_distance: 16.0,
-        far_distance: 29.0,
-        arc_radians: std::f64::consts::FRAC_PI_4,
+        flight: BloodFlight {
+            flight_ticks: 5,
+            near_distance: 16.0,
+            far_distance: 29.0,
+            arc_radians: std::f64::consts::FRAC_PI_4,
+        },
     };
 
     fn at(at: Point, aim: f64) -> Bleeder {
@@ -258,19 +267,23 @@ mod tests {
                 let (dx, dy) = (drop.at[0] - 100.0, drop.at[1] - 50.0);
                 let distance = crate::math::hypot(dx, dy);
                 assert!(
-                    (RULES.near_distance - 1e-9..=RULES.far_distance + 1e-9).contains(&distance),
+                    (RULES.flight.near_distance - 1e-9..=RULES.flight.far_distance + 1e-9)
+                        .contains(&distance),
                     "{distance}"
                 );
                 // Behind: the angle between the throw and the aim's reverse is within half the arc.
                 let behind = [-cos(aim), -sin(aim)];
                 let along = (dx * behind[0] + dy * behind[1]) / distance;
-                assert!(along >= cos(RULES.arc_radians / 2.0) - 1e-9, "{along}");
+                assert!(
+                    along >= cos(RULES.flight.arc_radians / 2.0) - 1e-9,
+                    "{along}"
+                );
                 assert_eq!(
                     (drop.thrown, drop.landed, drop.until),
                     (
                         tick,
-                        tick + RULES.flight_ticks,
-                        tick + RULES.flight_ticks + RULES.lifetime
+                        tick + RULES.flight.flight_ticks,
+                        tick + RULES.flight.flight_ticks + RULES.lifetime
                     )
                 );
                 assert_eq!(drop.from, [100.0, 50.0]);

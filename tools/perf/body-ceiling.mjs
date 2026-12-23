@@ -115,9 +115,9 @@ async function cell(map, size, kind, count, condition) {
     const extra = bodies(s, kind, count, awake, rng);
     if (condition === 'mixed') extra.push(...movers(s, extra, rng));
     const { setup, ids } = matchSetup(s, extra);
-    const drops = setup.combat.items.drops;
-    drops.bodyCapacity = drops.optionalBodyCapacity = Math.max(drops.bodyCapacity, extra.length + s.players.length + (s.map.physicsProps?.length ?? 0));
-    setup.wall = null; setup.state.exits = [];
+    const { world } = setup;
+    world.bodyCapacity = world.optionalBodyCapacity = Math.max(world.bodyCapacity, extra.length + s.players.length + (s.map.physicsProps?.length ?? 0));
+    setup.wall = false; setup.opening.exits = [];
     // Floor drag scales each body's own damping, so cells with movers zero it to keep them moving.
     if (moving) for (const { value: { params } } of setup.bodies) params.damping = params.damping.map(d => d === null ? null : 0);
     const core = new TickMatch(s, setup, ids);

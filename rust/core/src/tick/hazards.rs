@@ -16,7 +16,7 @@ const SPIDER_REACHED: f64 = 20.0;
 const SPIDER_RADIUS: f64 = 15.0;
 pub(super) const TARGET_CONTEST: u64 = 0x7472_6170_0000_0000;
 
-#[derive(Debug, Layout, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub struct Wall {
     pub map_width: f64,
     pub grace_ticks: Tick,
@@ -56,16 +56,20 @@ impl HazardMap {
     }
 }
 
-#[derive(Layout)]
+#[derive(Clone, Copy, Layout)]
 pub struct MineTuning {
     pub trigger: f64,
     pub blast: f64,
     pub damage: f64,
-    pub world_impulse: f64,
-    pub actor_impulse_limit: f64,
 }
 
-#[derive(Layout)]
+/// How hard a mine's blast pushes: at most `world` for a body, and `actor` in all for an actor.
+pub struct MinePush {
+    pub world: f64,
+    pub actor: f64,
+}
+
+#[derive(Clone, Copy, Layout)]
 pub struct TurretTuning {
     pub range: f64,
     pub cooldown: Tick,
@@ -74,7 +78,7 @@ pub struct TurretTuning {
     pub life: Tick,
 }
 
-#[derive(Layout)]
+#[derive(Clone, Copy, Layout)]
 pub struct FlameTuning {
     pub cycle: Tick,
     pub warn_at: Tick,
@@ -85,7 +89,7 @@ pub struct FlameTuning {
     pub damage: f64,
 }
 
-#[derive(Layout)]
+#[derive(Clone, Copy, Layout)]
 pub struct SpiderTuning {
     pub leash: f64,
     pub acquire: f64,
@@ -126,9 +130,9 @@ impl BurnShares {
     }
 }
 
-#[derive(Layout)]
 pub struct HazardRules {
     pub mine: MineTuning,
+    pub mine_push: MinePush,
     pub turret: TurretTuning,
     pub flame: FlameTuning,
     pub spider: SpiderTuning,
@@ -142,8 +146,10 @@ impl Default for HazardRules {
                 trigger: 65.0,
                 blast: 120.0,
                 damage: 45.0,
-                world_impulse: 300.0,
-                actor_impulse_limit: 600.0,
+            },
+            mine_push: MinePush {
+                world: 300.0,
+                actor: 600.0,
             },
             turret: TurretTuning {
                 range: 650.0,
@@ -221,9 +227,14 @@ impl HazardRules {
             trap.kind = match previous.kind {
                 TrapKind::Mine { spent: true } => continue,
                 TrapKind::Mine { spent: false } => TrapKind::Mine {
-                    spent: self
-                        .mine
-                        .resolve(&targets, id, trap.position, barrel_rules, effects),
+                    spent: self.mine.resolve(
+                        &self.mine_push,
+                        &targets,
+                        id,
+                        trap.position,
+                        barrel_rules,
+                        effects,
+                    ),
                 },
                 TrapKind::Turret { .. } => self.turret.resolve(&targets, id, &mut trap, effects),
                 TrapKind::Flame { offset, .. } => {
@@ -279,6 +290,7 @@ impl Targets<'_, '_> {
 impl MineTuning {
     fn resolve<C, P>(
         &self,
+        push: &MinePush,
         targets: &Targets<'_, '_>,
         id: TrapId,
         origin: Point,
@@ -306,8 +318,8 @@ impl MineTuning {
                 origin,
                 radius: self.blast,
                 inclusive: false,
-                impulse: self.world_impulse,
-                actor_impulse_limit: self.actor_impulse_limit,
+                impulse: push.world,
+                actor_impulse_limit: push.actor,
             },
             |effects, actor, _falloff| {
                 hit(

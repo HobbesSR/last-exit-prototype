@@ -178,7 +178,7 @@ impl EquipmentIntent {
     pub fn new(ctx: &Context<'_>, id: ActorId, has_inventory: bool, threatened: bool) -> Self {
         let actor = &ctx.view.state.actors[&id];
         let tick = ctx.view.tick;
-        let kit_channel = ctx.rules.items.kit_channel;
+        let kit_channel = ctx.rules.items.switches.kit_channel;
         let mut view = Self {
             input: Input::default(),
             cell: None,
@@ -355,7 +355,7 @@ fn wants_loot(ctx: &Context<'_>, equip: &EquipmentIntent, loot: Loot) -> bool {
                 .as_ref()
                 .is_some_and(|magazine| inventory.reserve_room(magazine.family, tuning) > 0)
         } else {
-            rounds < items.catalogue.weapon_at_tier(kind, quality).capacity
+            rounds < items.catalogue.weapon_at_tier(kind, quality).shot.max_ammo
         }
     };
     match loot {
@@ -432,7 +432,7 @@ pub(super) fn visible_upgrade(
     let item = ctx.view.state.items.get(&id)?;
     let inventory = &ctx.view.state.actors[&actor].inventory;
     let mut upgrade_equipment = equipment;
-    if ctx.rules.items.manual_weapon_pickup {
+    if ctx.rules.items.switches.manual_weapon_pickup {
         if !wants_manual_firearm(ctx, inventory, item) {
             return None;
         }
@@ -583,6 +583,7 @@ pub(super) fn choose(
             })
             .or_else(|| {
                 item_rules
+                    .switches
                     .dedicated_tool_slot
                     .then_some(ordinary_slots.len() - 1)
             })
@@ -597,7 +598,7 @@ pub(super) fn choose(
         _ => None,
     };
     let in_loot_range = |target, at| nearby_loot(pos, at, previous_loot == Some(target));
-    let loot = if item_rules.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
+    let loot = if item_rules.switches.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
         None
     } else if actor.channel.is_none() && enemy.is_none_or(|d| d > 250.0) {
         if let Some(slot) = battery_drop_slot {
@@ -611,7 +612,7 @@ pub(super) fn choose(
             let (at, tier) = visible_upgrade(ctx, id, pos, item_id)
                 .filter(|&(at, _, _)| in_loot_range(target, at))
                 .map_or((at, 0), |(at, tier, _)| (at, tier));
-            let wanted = if item_rules.manual_weapon_pickup
+            let wanted = if item_rules.switches.manual_weapon_pickup
                 && matches!(
                     item.loot,
                     Loot::Equipment(Equipment {

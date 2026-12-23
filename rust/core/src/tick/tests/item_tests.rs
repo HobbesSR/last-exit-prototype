@@ -81,7 +81,10 @@ fn cell(charge: u32) -> EquipmentKind {
 #[test]
 fn dedicated_tool_slot_does_not_expand_ordinary_pickup_capacity() {
     let rules = ItemRules {
-        dedicated_tool_slot: true,
+        switches: ItemSwitches {
+            dedicated_tool_slot: true,
+            ..ItemSwitches::default()
+        },
         ..ItemRules::default()
     };
     let mut inventory = Inventory::default();
@@ -110,7 +113,10 @@ fn dedicated_tool_slot_does_not_expand_ordinary_pickup_capacity() {
 #[test]
 fn grappling_hook_uses_only_the_dedicated_slot() {
     let rules = ItemRules {
-        dedicated_tool_slot: true,
+        switches: ItemSwitches {
+            dedicated_tool_slot: true,
+            ..ItemSwitches::default()
+        },
         ..ItemRules::default()
     };
     let hook = loot(EquipmentKind::Tool {
@@ -582,7 +588,7 @@ fn manual_firearm_pickup_fills_an_empty_slot_and_leaves_bundle_overflow_as_loose
     let mut game = scenario.start(30, 10);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
-    rules.items.manual_weapon_pickup = true;
+    rules.items.switches.manual_weapon_pickup = true;
 
     game.step(&rules).unwrap();
     assert!(game.state().items.contains_key(&gun));
@@ -642,8 +648,8 @@ fn manual_firearm_swap_preserves_the_dropped_magazine_and_ignores_owner_locked_d
     let mut game = scenario.start(30, 30);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
-    rules.items.dedicated_tool_slot = true;
-    rules.items.manual_weapon_pickup = true;
+    rules.items.switches.dedicated_tool_slot = true;
+    rules.items.switches.manual_weapon_pickup = true;
 
     // A spectator taking over the bot can swap on their first player input tick.
     assert!(game.submit(
@@ -704,8 +710,8 @@ fn tool(kind: ToolKind) -> EquipmentKind {
 
 fn manual_tool_rules() -> Combat {
     let mut rules = Combat::default();
-    rules.items.dedicated_tool_slot = true;
-    rules.items.manual_tool_pickup = true;
+    rules.items.switches.dedicated_tool_slot = true;
+    rules.items.switches.manual_tool_pickup = true;
     rules
 }
 
@@ -1196,7 +1202,8 @@ fn a_duplicate_firearm_tops_up_to_capacity_and_the_rest_stays_on_the_ground() {
         .items
         .catalogue
         .weapon_mut(WeaponKind::Pistol)
-        .capacity = 142;
+        .shot
+        .max_ammo = 142;
     let tick = game.step(&rules).unwrap();
     assert!(has(
         &tick,
@@ -1925,7 +1932,7 @@ fn auto_reload_waits_for_cooldown_then_resumes_held_fire() {
     let mut game = on.start(31, 40);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
-    rules.items.auto_reload = true;
+    rules.items.switches.auto_reload = true;
     // Tick 1 fires the last round (pistol cooldown = 8, so weapon_ready_at = 9).
     submit(
         &mut game,
@@ -2046,7 +2053,7 @@ fn auto_reload_without_reserve_is_silent() {
     let mut game = dry.start(31, 10);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
-    rules.items.auto_reload = true;
+    rules.items.switches.auto_reload = true;
     submit(
         &mut game,
         A,
@@ -2084,7 +2091,7 @@ fn auto_reload_yields_to_same_tick_reserve_drop_and_stun() {
     let mut game = precedence.start(31, 10);
     let mut rules = Combat::default();
     enable_reloading(&mut rules.items);
-    rules.items.auto_reload = true;
+    rules.items.switches.auto_reload = true;
     submit(
         &mut game,
         A,

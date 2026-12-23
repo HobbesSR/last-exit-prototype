@@ -2,32 +2,6 @@
 // Change the Rust type and run `npm run core:build`. The Rust type also documents each field.
 import type { Row, WordReader, WordWriter } from './words.ts';
 
-export const PresenceId = Object.freeze({
-  pending: 0,
-  active: 1,
-  eliminated: 2,
-  escaped: 3,
-  transit: 4,
-  stranded: 5,
-} as const);
-export type PresenceId = typeof PresenceId[keyof typeof PresenceId];
-
-export const KitId = Object.freeze({
-  warden: 0,
-  specter: 1,
-  striker: 2,
-  hook: 3,
-} as const);
-export type KitId = typeof KitId[keyof typeof KitId];
-
-export const EquipmentId = Object.freeze({
-  firearm: 0,
-  stack: 1,
-  cell: 2,
-  tool: 3,
-} as const);
-export type EquipmentId = typeof EquipmentId[keyof typeof EquipmentId];
-
 export const EntityId = Object.freeze({
   actor: 0,
   item: 1,
@@ -65,12 +39,38 @@ export const ObservationId = Object.freeze({
 } as const);
 export type ObservationId = typeof ObservationId[keyof typeof ObservationId];
 
+export const KitId = Object.freeze({
+  warden: 0,
+  specter: 1,
+  striker: 2,
+  hook: 3,
+} as const);
+export type KitId = typeof KitId[keyof typeof KitId];
+
 export const CarriedId = Object.freeze({
   impulse: 0,
   killReward: 1,
   gateObserved: 2,
 } as const);
 export type CarriedId = typeof CarriedId[keyof typeof CarriedId];
+
+export const PresenceId = Object.freeze({
+  pending: 0,
+  active: 1,
+  eliminated: 2,
+  escaped: 3,
+  transit: 4,
+  stranded: 5,
+} as const);
+export type PresenceId = typeof PresenceId[keyof typeof PresenceId];
+
+export const EquipmentId = Object.freeze({
+  firearm: 0,
+  stack: 1,
+  cell: 2,
+  tool: 3,
+} as const);
+export type EquipmentId = typeof EquipmentId[keyof typeof EquipmentId];
 
 export const FactId = Object.freeze({
   hit: 0,
@@ -153,185 +153,156 @@ export type EffectId = typeof EffectId[keyof typeof EffectId];
 export interface Setup {
   seed: number;
   timeLimit: number;
-  state: State;
+  opening: Opening;
   bodies: readonly Row<BodyId, BodySpec>[];
   hazardAreas: readonly (readonly [number, number, number, number])[];
-  wall: Wall | null;
+  wall: boolean;
   bounds: readonly [number, number, number, number] | null;
   entryX: number;
-  bots: Settings;
-  combat: Combat;
+  roster: readonly RosterBot[];
+  content: MatchRules;
+  catalogue: readonly CatalogueEntry[];
+  world: MatchWorld;
   known: readonly Row<number, Known>[];
   endless: boolean;
 }
 
-export interface State {
-  actors: readonly Row<number, Actor>[];
-  items: readonly Row<number, GroundItem>[];
+export interface Opening {
+  players: readonly Place[];
+  items: readonly MapItem[];
+  nextItem?: number | null | undefined;
+  gates: readonly MapGate[];
+  traps: readonly MapTrap[];
+  chargers: readonly Spot[];
+  stations: readonly Spot[];
+  containers: readonly MapContainer[];
+  exits: readonly Spot[];
+  sensors: readonly Spot[];
+  barrels: readonly number[];
+  buildings: readonly string[];
+  hazardX: number;
   projectiles: readonly Row<number, Projectile>[];
-  hooks: readonly Row<number, Hook>[];
-  gates: readonly Row<number, Gate>[];
-  traps: readonly Row<number, Trap>[];
-  stations: readonly Row<number, Station>[];
-  containers: readonly Row<number, Container>[];
-  barrels: readonly Row<number, Barrel>[];
-  exits: readonly Extraction[];
-  sensors: readonly (readonly [number, number])[];
-  hazardX: number | null;
-  blood: readonly Row<number, Blood>[];
-  bloodThrown: number;
 }
 
-export interface Actor {
-  presence: PresenceId;
-  kit: KitId | null;
-  level: number;
-  kills: number;
-  vitals: Vitals;
-  aim: number;
-  sneak: boolean;
-  viewLag: number;
-  inventory: Inventory;
-  projector: Projector | null;
-  dash: Dash | null;
-  channel: Channel | null;
-  respawnAt: number | null;
-  transit: Transit | null;
+export interface Place extends Spot {
+  actor: number;
+  id: string;
+  kit: string;
   bot: boolean;
-  aggression: Aggression | null;
-  deadlines: Deadlines;
-  statuses: readonly Row<Status, Window>[];
-}
-
-export interface Vitals {
-  health: Pool;
-  shield: Pool;
-  bleed: Bleed | null;
-  burnt: number;
-  bleedDrained: number;
-  hitDamaged: number;
-}
-
-export interface Pool {
-  current: number;
-  max: number;
-}
-
-export interface Bleed {
-  pending: number;
-  nextAt: number;
-  credit: number | null;
-}
-
-export interface Inventory {
-  slots: readonly [CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null];
-  selected: number;
-  reserves: readonly [number, number, number];
+  hp: number;
+  maxHp: number;
+  shield: number;
   keys: number;
-  reload: Reload | null;
-  reloadsCompleted: number;
+  kills: number;
+  level: number;
+  status: PlayerStatus;
+  heading: number;
+  input: HeldInput;
+  viewLagTicks?: number | null | undefined;
+  cooldown: number;
+  attackCd: number;
+  railCd: number;
+  boost: number;
+  cloak: number;
+  revealed: number;
+  stun: number;
+  inventory?: readonly (HeldItem | null)[] | null | undefined;
+  selectedSlot?: number | null | undefined;
+  reserves?: HeldReserves | null | undefined;
+  reloadsCompleted?: number | null | undefined;
+  respawnAt?: number | null | undefined;
+  aggressor?: string | null | undefined;
+  aggressionUntil?: number | null | undefined;
 }
 
-export interface CarriedItem {
-  id: number;
-  lineage: number;
-  equipment: Equipment;
+export interface Spot {
+  x: number;
+  y: number;
 }
 
-export interface Equipment {
-  kind: EquipmentKind;
-  quality: number;
+export const PlayerStatusNames = Object.freeze(['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit'] as const);
+export type PlayerStatus = typeof PlayerStatusNames[number];
+
+export interface HeldInput {
+  sneak?: boolean | null | undefined;
 }
 
-export type EquipmentKind =
-  | { kind: typeof EquipmentId['firearm']; weapon: WeaponKind; rounds: number }
-  | { kind: typeof EquipmentId['stack']; utility: Utility; count: number }
-  | { kind: typeof EquipmentId['cell']; charge: number; capacity: number }
-  | { kind: typeof EquipmentId['tool']; tool: ToolKind; count: number };
+export interface HeldItem extends Item {
+  instanceId?: number | null | undefined;
+}
+
+export interface Item {
+  kind: ItemKind;
+  lineageId?: number | null | undefined;
+  quality?: number | null | undefined;
+  weaponType?: WeaponKind | null | undefined;
+  ammo?: number | null | undefined;
+  charge?: number | null | undefined;
+  capacity?: number | null | undefined;
+  count?: number | null | undefined;
+  family?: AmmoFamily | null | undefined;
+  tool?: ToolKind | null | undefined;
+}
+
+export const ItemKindNames = Object.freeze(['weapon', 'cell', 'med', 'access', 'tool', 'ammo', 'bandage'] as const);
+export type ItemKind = typeof ItemKindNames[number];
 
 export const WeaponKindNames = Object.freeze(['pistol', 'rifle', 'shotgun', 'smg'] as const);
 export type WeaponKind = typeof WeaponKindNames[number];
 
-export const UtilityNames = Object.freeze(['medkit'] as const);
-export type Utility = typeof UtilityNames[number];
+export const AmmoFamilyNames = Object.freeze(['pistol', 'automatic', 'shotgun'] as const);
+export type AmmoFamily = typeof AmmoFamilyNames[number];
 
 export const ToolKindNames = Object.freeze(['grappling-hook', 'shield-projector', 'stun-pulse', 'dash', 'explosive-grenade', 'flashbang', 'concussion-grenade', 'throwing-star'] as const);
 export type ToolKind = typeof ToolKindNames[number];
 
-export interface Reload {
-  slot: number;
-  item: number;
-  readyAt: number;
+export interface HeldReserves {
+  pistol: number;
+  automatic: number;
+  shotgun: number;
 }
 
-export interface Projector {
-  item: number;
-  phase: Phase;
-  readyAt: number;
-  shield: number;
+export interface MapItem extends Item, Spot {
+  id: number;
+  buildingId?: string | null | undefined;
+  droppedBy?: string | null | undefined;
+  pickupAfter?: number | null | undefined;
 }
 
-export const PhaseNames = Object.freeze(['unpowered', 'charging', 'active', 'recovering'] as const);
-export type Phase = typeof PhaseNames[number];
-
-export interface Dash {
-  window: Window;
-  aim: number;
+export interface MapGate extends Spot {
+  kind: string;
+  open: boolean;
+  locked?: boolean | null | undefined;
+  buildingId?: string | null | undefined;
 }
 
-export interface Window {
-  activeFrom: number;
-  expiresAt: number;
+export interface MapTrap extends Spot {
+  kind: MapTrapKind;
+  homeX: number;
+  homeY: number;
+  heading: number;
+  offset: number;
+  cooldown: number;
+  spent: boolean;
+  aiming?: boolean | null | undefined;
+  firing?: boolean | null | undefined;
+  warning?: boolean | null | undefined;
+  targetId?: string | null | undefined;
 }
 
-export interface Channel {
-  target: ChannelTarget;
-  cell: number;
-  started: number;
+export const MapTrapKindNames = Object.freeze(['mine', 'turret', 'flame', 'spider'] as const);
+export type MapTrapKind = typeof MapTrapKindNames[number];
+
+export interface MapContainer extends Spot {
+  id: string;
+  kind: MapContainerKind;
+  normal?: Spot | null | undefined;
+  labels: readonly string[];
+  weights: readonly [number, number, number, number, number, number];
 }
 
-export type ChannelTarget =
-  | { kind: 'station'; station: number }
-  | { kind: 'exit'; exit: number }
-  | { kind: 'kit' };
-
-export interface Transit {
-  destination: number;
-  origin: readonly [number, number];
-  arriveAt: number;
-}
-
-export interface Aggression {
-  source: number;
-  expiresAt: number;
-}
-
-export interface Deadlines {
-  skillReadyAt: number;
-  weaponReadyAt: number;
-  transitReadyAt: number;
-}
-
-export const StatusNames = Object.freeze(['boost', 'cloak', 'reveal', 'stun'] as const);
-export type Status = typeof StatusNames[number];
-
-export interface GroundItem {
-  building: number | null;
-  loot: Loot;
-  lineage: number | null;
-  unplacedAt: readonly [number, number] | null;
-  droppedBy: number | null;
-  pickupReadyAt: number;
-}
-
-export type Loot =
-  | { kind: 'accessKey' }
-  | { kind: 'equipment'; equipment: Equipment }
-  | { kind: 'ammo'; family: AmmoFamily; count: number }
-  | { kind: 'bandage' };
-
-export const AmmoFamilyNames = Object.freeze(['pistol', 'automatic', 'shotgun'] as const);
-export type AmmoFamily = typeof AmmoFamilyNames[number];
+export const MapContainerKindNames = Object.freeze(['gun-case', 'starred-case', 'ammo-canister', 'trunk'] as const);
+export type MapContainerKind = typeof MapContainerKindNames[number];
 
 export interface Projectile {
   source: Entity;
@@ -357,84 +328,6 @@ export type Entity =
   | { kind: typeof EntityId['container']; id: number }
   | { kind: typeof EntityId['match'] }
   | { kind: typeof EntityId['blood']; id: number };
-
-export interface Hook {
-  owner: number;
-  phase: HookPhase;
-  expiresAt: number;
-}
-
-export type HookPhase =
-  | { kind: 'flying'; position: readonly [number, number]; direction: readonly [number, number]; travelled: number }
-  | { kind: 'pulling'; target: number; length: number }
-  | { kind: 'grappleFlying'; position: readonly [number, number]; aim: number; travelled: number; item: number }
-  | { kind: 'anchored'; point: readonly [number, number]; length: number; item: number };
-
-export interface Gate {
-  building: number | null;
-  open: boolean;
-  locked: boolean;
-  door: boolean;
-  position: readonly [number, number];
-}
-
-export interface Trap {
-  position: readonly [number, number];
-  heading: number;
-  readyAt: number;
-  kind: TrapKind;
-}
-
-export type TrapKind =
-  | { kind: 'mine'; spent: boolean }
-  | { kind: 'turret'; aiming: boolean }
-  | { kind: 'flame'; offset: number; warning: boolean; firing: boolean }
-  | { kind: 'spider'; home: readonly [number, number]; target: number | null };
-
-export interface Station {
-  kind: StationKind;
-  position: readonly [number, number];
-}
-
-export const StationKindNames = Object.freeze(['charging', 'transit'] as const);
-export type StationKind = typeof StationKindNames[number];
-
-export interface Container {
-  kind: ContainerKind;
-  opened: boolean;
-  roll: ContainerRoll;
-}
-
-export type ContainerKind =
-  | { kind: 'gun-case' }
-  | { kind: 'starred-case' }
-  | { kind: 'ammo-canister' }
-  | { kind: 'trunk'; at: readonly [number, number]; normal: readonly [number, number] };
-
-export interface ContainerRoll {
-  key: string;
-  weights: readonly [number, number, number, number, number, number];
-  labels: readonly string[];
-}
-
-export interface Barrel {
-  fuse: number | null;
-  igniter: Entity | null;
-}
-
-export interface Extraction {
-  position: readonly [number, number];
-  slots: number;
-}
-
-export interface Blood {
-  radius: number;
-  from: readonly [number, number];
-  at: readonly [number, number];
-  thrown: number;
-  landed: number;
-  until: number;
-}
 
 export type BodyId =
   | { kind: typeof EntityId['actor']; id: number }
@@ -462,24 +355,6 @@ export interface BodyParams {
   groups: number;
 }
 
-export interface Wall {
-  mapWidth: number;
-  graceTicks: number;
-  closeTick: number;
-}
-
-export interface Settings {
-  hearing: boolean;
-  hunting: Hunting;
-  portals: boolean;
-  selectableTransit: boolean;
-  bloodSearch: boolean;
-  roster: readonly RosterBot[];
-}
-
-export const HuntingNames = Object.freeze(['none', 'sweep', 'front'] as const);
-export type Hunting = typeof HuntingNames[number];
-
 export interface RosterBot {
   actor: number;
   opportunistic: boolean;
@@ -487,27 +362,49 @@ export interface RosterBot {
   rank: number;
 }
 
-export interface Combat {
-  sizes: ActorSizes;
+export interface MatchRules extends ItemSwitches {
+  actorPhysics: ActorPhysics;
+  worldPhysics: WorldPhysics;
   reaches: Reaches;
   respawn: Respawn;
-  movement: Movement;
-  rules: CombatRules;
-  items: ItemRules;
-  interactions: InteractionRules;
-  hazards: HazardRules;
-  discoveryCellSize: number;
+  hook: HookTuning;
+  itemInstances: ItemInstances;
+  reloading?: Reloading | null | undefined;
+  kits: Kits;
+  traps: Traps;
+  channelTicks: number;
+  exitSlots: number;
+  gladiatorRespawnTicks: number;
+  hazardGraceTicks: number;
+  hazardCloseLeadTicks?: number | null | undefined;
+  deathBlood?: DeathBloodRules | null | undefined;
+  explosiveBarrel?: ExplosiveBarrelRules | null | undefined;
+  bleed?: BleedContent | null | undefined;
+  burn?: BurnShares | null | undefined;
+  hearing?: HeardGunfire | null | undefined;
+  transitTime?: TransitTime | null | undefined;
+  hearingResponse?: HearingResponse | null | undefined;
+  hunting?: Hunting | null | undefined;
+  hunterPlanning?: HunterPlanning | null | undefined;
+  transit?: TransitChoice | null | undefined;
+  bloodSearch?: boolean | null | undefined;
 }
 
-export interface ActorSizes {
-  contestant: RoleSizes;
-  gladiator: RoleSizes;
+export interface ItemSwitches {
+  dedicatedToolSlot?: boolean | null | undefined;
+  autoReload?: boolean | null | undefined;
+  manualWeaponPickup?: boolean | null | undefined;
+  manualToolPickup?: boolean | null | undefined;
+  kitChannel?: boolean | null | undefined;
 }
 
-export interface RoleSizes {
-  hurt: number;
-  hit: number;
-  clearance: number;
+export interface ActorPhysics {
+  maxImpulse: number;
+}
+
+export interface WorldPhysics {
+  maxImpulse: number;
+  dropReserve?: number | null | undefined;
 }
 
 export interface Reaches {
@@ -533,34 +430,6 @@ export interface Respawn {
   clearance: number;
 }
 
-export interface Movement {
-  motor: MotorTuning;
-  surfaces: readonly MotorSurface[];
-  hook: HookTuning;
-  boostDuration: number;
-  boostCooldown: number;
-}
-
-export interface MotorTuning {
-  baseSpeed: readonly [number, number];
-  boost: readonly [number, number];
-  stun: number;
-  sneak: number;
-  acceleration: number;
-  braking: number;
-}
-
-export interface MotorSurface {
-  id: string;
-  priority: number;
-  origin: readonly [number, number];
-  size: readonly [number, number];
-  speed: number;
-  traction: number;
-  braking: number;
-  drag: number | null;
-}
-
 export interface HookTuning {
   range: number;
   speed: number;
@@ -568,180 +437,50 @@ export interface HookTuning {
   stiffness: number;
   damping: number;
   pullSpeed: number;
-  duration: number;
-  cooldown: number;
+  durationTicks: number;
+  cooldownTicks: number;
   standoff: number;
   targetDistance: number;
   breakDistance: number;
 }
 
-export interface CombatRules {
-  meleeDamage: readonly [number, number, number, number];
-  wardenCooldown: number;
-  specterCooldown: number;
-  respawnTicks: number;
-  hearing: Hearing | null;
-  bleed: BleedRules | null;
-  deathBlood: DeathBloodRules | null;
-  explosiveBarrel: ExplosiveBarrelRules | null;
-}
-
-export interface Hearing {
-  ticks: number;
-  width: number;
-  height: number;
-  cellSize: number;
-}
-
-export interface BleedRules {
-  bleeding: Bleeding;
-  weapons: readonly [number, number, number, number];
-  melee: number;
-  blood: BloodRules;
-}
-
-export interface Bleeding {
-  interval: number;
-  share: number;
-  floor: number;
-  bound: number;
-}
-
-export interface BloodRules {
-  lifetime: number;
-  flightTicks: number;
-  nearDistance: number;
-  farDistance: number;
-  arcRadians: number;
-}
-
-export interface DeathBloodRules {
-  lifetime: number;
-  count: number;
-  flightTicks: number;
-  nearDistance: number;
-  farDistance: number;
-  minFullness: number;
-  maxFullness: number;
-}
-
-export interface ExplosiveBarrelRules {
-  radius: number;
-  fuseTicks: number;
-  chainFuseTicks: number;
-  blastRadius: number;
-  damage: number;
-  impulse: number;
-  actorImpulseLimit: number;
-}
-
-export interface ItemRules {
-  catalogue: readonly CatalogueEntry[];
-  reloading: ReloadTuning | null;
-  drops: DropTuning;
-  dedicatedToolSlot: boolean;
-  autoReload: boolean;
-  manualWeaponPickup: boolean;
-  manualToolPickup: boolean;
-  kitChannel: boolean;
-}
-
-export interface CatalogueEntry {
-  id: string;
-  item: ItemDefinition;
-}
-
-export interface ItemDefinition {
-  tier: number;
-  labels: readonly string[];
-  tuning: ItemTuning;
-}
-
-export type ItemTuning =
-  | { kind: 'weapon'; weapon: WeaponDefinition }
-  | { kind: 'battery'; capacity: number }
-  | { kind: 'consumable'; consumable: ConsumableDefinition }
-  | { kind: 'tool'; cooldown: number | null; throwable: ThrowableTuning | null }
-  | { kind: 'cure' }
-  | { kind: 'ammo'; family: AmmoFamily; count: number };
-
-export interface WeaponDefinition {
-  kind: WeaponKind;
-  shot: WeaponTuning;
-  capacity: number;
-  ammo: number;
-  hearingRange: number;
-  ammoFamily: AmmoFamily;
-  magazine: MagazineTuning | null;
-}
-
-export interface WeaponTuning {
-  bloom: number;
-  damage: number;
-  speed: number;
-  life: number;
-  cooldown: number;
-  spread: readonly number[];
-}
-
-export interface MagazineTuning {
-  family: AmmoFamily;
-  capacity: number;
-  reloadTicks: number;
-}
-
-export interface ConsumableDefinition {
-  amount: number;
-  stackCapacity: number;
-  cooldown: number;
-}
-
-export interface ThrowableTuning {
-  stackCapacity: number;
-  spawnCount: number;
-  cooldown: number;
-  speed: number;
-  life: number;
-  blastRadius: number;
-  damage: number;
-  impulse: number;
-  actorImpulseLimit: number;
-  stunTicks: number;
-  silent: boolean;
-}
-
-export interface ReloadTuning {
-  reserveCapacity: readonly [number, number, number];
-}
-
-export interface DropTuning {
+export interface ItemInstances {
   groundCapacity: number;
-  optionalBodyCapacity: number;
-  bodyCapacity: number;
-  dropReserve: number;
 }
 
-export interface InteractionRules {
-  tile: number;
-  transitBase: number;
-  transitPerUnit: number;
-  channelTicks: number;
+export interface Reloading {
+  reserves: Reserves;
 }
 
-export interface HazardRules {
+export interface Reserves {
+  pistol: number;
+  automatic: number;
+  shotgun: number;
+}
+
+export interface Kits {
+  warden?: KitRules | null | undefined;
+  specter?: KitRules | null | undefined;
+  striker?: KitRules | null | undefined;
+  hook?: KitRules | null | undefined;
+}
+
+export interface KitRules {
+  damage: number;
+  cooldown: number;
+}
+
+export interface Traps {
   mine: MineTuning;
   turret: TurretTuning;
   flame: FlameTuning;
   spider: SpiderTuning;
-  burn: BurnShares;
 }
 
 export interface MineTuning {
   trigger: number;
   blast: number;
   damage: number;
-  worldImpulse: number;
-  actorImpulseLimit: number;
 }
 
 export interface TurretTuning {
@@ -772,9 +511,180 @@ export interface SpiderTuning {
   damage: number;
 }
 
+export interface DeathBloodRules {
+  lifetime: number;
+  count: number;
+  flightTicks: number;
+  nearDistance: number;
+  farDistance: number;
+  minFullness: number;
+  maxFullness: number;
+}
+
+export interface ExplosiveBarrelRules {
+  radius: number;
+  fuseTicks: number;
+  chainFuseTicks: number;
+  blastRadius: number;
+  damage: number;
+  impulse: number;
+  actorImpulseLimit: number;
+}
+
+export interface BleedContent {
+  intervalTicks: number;
+  share: number;
+  floor: number;
+  weapons: WeaponBleed;
+  melee: number;
+  bloodTicks: number;
+  flight: BloodFlight;
+}
+
+export interface WeaponBleed {
+  pistol?: number | null | undefined;
+  rifle?: number | null | undefined;
+  shotgun?: number | null | undefined;
+  smg?: number | null | undefined;
+}
+
+export interface BloodFlight {
+  flightTicks: number;
+  nearDistance: number;
+  farDistance: number;
+  arcRadians: number;
+}
+
 export interface BurnShares {
   flame: number;
   wall: number;
+}
+
+export interface HeardGunfire {
+  ticks: number;
+}
+
+export interface TransitTime {
+  base: number;
+  perUnit: number;
+}
+
+export const HearingResponseNames = Object.freeze(['temperament'] as const);
+export type HearingResponse = typeof HearingResponseNames[number];
+
+export const HuntingNames = Object.freeze(['sweep', 'front'] as const);
+export type Hunting = typeof HuntingNames[number];
+
+export const HunterPlanningNames = Object.freeze(['portals'] as const);
+export type HunterPlanning = typeof HunterPlanningNames[number];
+
+export const TransitChoiceNames = Object.freeze(['selectable'] as const);
+export type TransitChoice = typeof TransitChoiceNames[number];
+
+export type CatalogueEntry = {
+  id: string;
+} & ItemDefinition;
+
+export type ItemDefinition = {
+  tier: number;
+  labels: readonly string[];
+} & ItemTuning;
+
+export type ItemTuning =
+  | { kind: 'weapon' } & WeaponDefinition
+  | { kind: 'battery'; capacity: number }
+  | { kind: 'consumable' } & ConsumableDefinition
+  | { kind: 'tool'; cooldown?: number | null | undefined; throwable?: ThrowableTuning | null | undefined }
+  | { kind: 'cure' }
+  | { kind: 'ammo'; family: AmmoFamily; count: number };
+
+export interface WeaponDefinition {
+  weaponType: WeaponKind;
+  spec: WeaponTuning;
+  hearingRange: number;
+  ammoFamily: AmmoFamily;
+  magazine?: MagazineTuning | null | undefined;
+}
+
+export interface WeaponTuning {
+  bloom?: number | null | undefined;
+  damage: number;
+  speed: number;
+  life: number;
+  cooldown: number;
+  spread: readonly number[];
+  ammo: number;
+  maxAmmo: number;
+}
+
+export interface MagazineTuning {
+  family: AmmoFamily;
+  magazine: number;
+  reloadTicks: number;
+}
+
+export interface ConsumableDefinition {
+  amount: number;
+  stackCapacity: number;
+  cooldown: number;
+}
+
+export interface ThrowableTuning {
+  stackCapacity: number;
+  spawnCount: number;
+  cooldown: number;
+  speed: number;
+  life: number;
+  blastRadius: number;
+  damage: number;
+  impulse: number;
+  actorImpulseLimit: number;
+  stunTicks: number;
+  silent: boolean;
+}
+
+export interface MatchWorld {
+  sizes: ActorSizes;
+  motor: MotorTuning;
+  surfaces: readonly MotorSurface[];
+  boostDuration: number;
+  contestantHealth: number;
+  extent: readonly [number, number];
+  tile: number;
+  discoveryCellSize: number;
+  optionalBodyCapacity: number;
+  bodyCapacity: number;
+}
+
+export interface ActorSizes {
+  contestant: RoleSizes;
+  gladiator: RoleSizes;
+}
+
+export interface RoleSizes {
+  hurt: number;
+  hit: number;
+  clearance: number;
+}
+
+export interface MotorTuning {
+  baseSpeed: readonly [number, number];
+  boost: readonly [number, number];
+  stun: number;
+  sneak: number;
+  acceleration: number;
+  braking: number;
+}
+
+export interface MotorSurface {
+  id: string;
+  priority: number;
+  origin: readonly [number, number];
+  size: readonly [number, number];
+  speed: number;
+  traction: number;
+  braking: number;
+  drag: number | null;
 }
 
 export interface Known {
@@ -903,6 +813,218 @@ export interface Changes {
   events: readonly Event[];
 }
 
+export interface Actor {
+  presence: PresenceId;
+  kit: KitId | null;
+  level: number;
+  kills: number;
+  vitals: Vitals;
+  aim: number;
+  sneak: boolean;
+  viewLag: number;
+  inventory: Inventory;
+  projector: Projector | null;
+  dash: Dash | null;
+  channel: Channel | null;
+  respawnAt: number | null;
+  transit: Transit | null;
+  bot: boolean;
+  aggression: Aggression | null;
+  deadlines: Deadlines;
+  statuses: readonly Row<Status, Window>[];
+}
+
+export interface Vitals {
+  health: Pool;
+  shield: Pool;
+  bleed: Bleed | null;
+  burnt: number;
+  bleedDrained: number;
+  hitDamaged: number;
+}
+
+export interface Pool {
+  current: number;
+  max: number;
+}
+
+export interface Bleed {
+  pending: number;
+  nextAt: number;
+  credit: number | null;
+}
+
+export interface Inventory {
+  slots: readonly [CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null, CarriedItem | null];
+  selected: number;
+  reserves: readonly [number, number, number];
+  keys: number;
+  reload: Reload | null;
+  reloadsCompleted: number;
+}
+
+export interface CarriedItem {
+  id: number;
+  lineage: number;
+  equipment: Equipment;
+}
+
+export interface Equipment {
+  kind: EquipmentKind;
+  quality: number;
+}
+
+export type EquipmentKind =
+  | { kind: typeof EquipmentId['firearm']; weapon: WeaponKind; rounds: number }
+  | { kind: typeof EquipmentId['stack']; utility: Utility; count: number }
+  | { kind: typeof EquipmentId['cell']; charge: number; capacity: number }
+  | { kind: typeof EquipmentId['tool']; tool: ToolKind; count: number };
+
+export const UtilityNames = Object.freeze(['medkit'] as const);
+export type Utility = typeof UtilityNames[number];
+
+export interface Reload {
+  slot: number;
+  item: number;
+  readyAt: number;
+}
+
+export interface Projector {
+  item: number;
+  phase: Phase;
+  readyAt: number;
+  shield: number;
+}
+
+export const PhaseNames = Object.freeze(['unpowered', 'charging', 'active', 'recovering'] as const);
+export type Phase = typeof PhaseNames[number];
+
+export interface Dash {
+  window: Window;
+  aim: number;
+}
+
+export interface Window {
+  activeFrom: number;
+  expiresAt: number;
+}
+
+export interface Channel {
+  target: ChannelTarget;
+  cell: number;
+  started: number;
+}
+
+export type ChannelTarget =
+  | { kind: 'station'; station: number }
+  | { kind: 'exit'; exit: number }
+  | { kind: 'kit' };
+
+export interface Transit {
+  destination: number;
+  origin: readonly [number, number];
+  arriveAt: number;
+}
+
+export interface Aggression {
+  source: number;
+  expiresAt: number;
+}
+
+export interface Deadlines {
+  skillReadyAt: number;
+  weaponReadyAt: number;
+  transitReadyAt: number;
+}
+
+export const StatusNames = Object.freeze(['boost', 'cloak', 'reveal', 'stun'] as const);
+export type Status = typeof StatusNames[number];
+
+export interface GroundItem {
+  building: number | null;
+  loot: Loot;
+  lineage: number | null;
+  unplacedAt: readonly [number, number] | null;
+  droppedBy: number | null;
+  pickupReadyAt: number;
+}
+
+export type Loot =
+  | { kind: 'accessKey' }
+  | { kind: 'equipment'; equipment: Equipment }
+  | { kind: 'ammo'; family: AmmoFamily; count: number }
+  | { kind: 'bandage' };
+
+export interface Hook {
+  owner: number;
+  phase: HookPhase;
+  expiresAt: number;
+}
+
+export type HookPhase =
+  | { kind: 'flying'; position: readonly [number, number]; direction: readonly [number, number]; travelled: number }
+  | { kind: 'pulling'; target: number; length: number }
+  | { kind: 'grappleFlying'; position: readonly [number, number]; aim: number; travelled: number; item: number }
+  | { kind: 'anchored'; point: readonly [number, number]; length: number; item: number };
+
+export interface Gate {
+  building: number | null;
+  open: boolean;
+  locked: boolean;
+  door: boolean;
+  position: readonly [number, number];
+}
+
+export interface Trap {
+  position: readonly [number, number];
+  heading: number;
+  readyAt: number;
+  kind: TrapKind;
+}
+
+export type TrapKind =
+  | { kind: 'mine'; spent: boolean }
+  | { kind: 'turret'; aiming: boolean }
+  | { kind: 'flame'; offset: number; warning: boolean; firing: boolean }
+  | { kind: 'spider'; home: readonly [number, number]; target: number | null };
+
+export interface Container {
+  kind: ContainerKind;
+  opened: boolean;
+  roll: ContainerRoll;
+}
+
+export type ContainerKind =
+  | { kind: 'gun-case' }
+  | { kind: 'starred-case' }
+  | { kind: 'ammo-canister' }
+  | { kind: 'trunk'; at: readonly [number, number]; normal: readonly [number, number] };
+
+export interface ContainerRoll {
+  key: string;
+  weights: readonly [number, number, number, number, number, number];
+  labels: readonly string[];
+}
+
+export interface Barrel {
+  fuse: number | null;
+  igniter: Entity | null;
+}
+
+export interface Extraction {
+  position: readonly [number, number];
+  slots: number;
+}
+
+export interface Blood {
+  radius: number;
+  from: readonly [number, number];
+  at: readonly [number, number];
+  thrown: number;
+  landed: number;
+  until: number;
+}
+
 export interface Pose {
   at: readonly [number, number];
   angle: number;
@@ -1024,6 +1146,31 @@ export interface Snapshot {
   poses: readonly Row<BodyId, Pose>[];
 }
 
+export interface State {
+  actors: readonly Row<number, Actor>[];
+  items: readonly Row<number, GroundItem>[];
+  projectiles: readonly Row<number, Projectile>[];
+  hooks: readonly Row<number, Hook>[];
+  gates: readonly Row<number, Gate>[];
+  traps: readonly Row<number, Trap>[];
+  stations: readonly Row<number, Station>[];
+  containers: readonly Row<number, Container>[];
+  barrels: readonly Row<number, Barrel>[];
+  exits: readonly Extraction[];
+  sensors: readonly (readonly [number, number])[];
+  hazardX: number | null;
+  blood: readonly Row<number, Blood>[];
+  bloodThrown: number;
+}
+
+export interface Station {
+  kind: StationKind;
+  position: readonly [number, number];
+}
+
+export const StationKindNames = Object.freeze(['charging', 'transit'] as const);
+export type StationKind = typeof StationKindNames[number];
+
 export interface Memory {
   discovered: readonly number[];
   seen: readonly number[];
@@ -1102,7 +1249,7 @@ export interface LabForce {
 export function putSetup(w: WordWriter, value: Setup): void {
   w.integer(value.seed);
   w.u32(value.timeLimit);
-  putState(w, value.state);
+  putOpening(w, value.opening);
   w.u32(value.bodies.length);
   for (const row0 of value.bodies) {
     putBodyId(w, row0.id);
@@ -1115,11 +1262,7 @@ export function putSetup(w: WordWriter, value: Setup): void {
     w.finite(item0[2]);
     w.finite(item0[3]);
   }
-  if (value.wall === null) w.flag(false);
-  else {
-    w.flag(true);
-    putWall(w, value.wall);
-  }
+  w.flag(value.wall);
   if (value.bounds === null) w.flag(false);
   else {
     w.flag(true);
@@ -1129,8 +1272,16 @@ export function putSetup(w: WordWriter, value: Setup): void {
     w.finite(value.bounds[3]);
   }
   w.finite(value.entryX);
-  putSettings(w, value.bots);
-  putCombat(w, value.combat);
+  w.u32(value.roster.length);
+  for (const item0 of value.roster) {
+    putRosterBot(w, item0);
+  }
+  putMatchRules(w, value.content);
+  w.u32(value.catalogue.length);
+  for (const item0 of value.catalogue) {
+    putCatalogueEntry(w, item0);
+  }
+  putMatchWorld(w, value.world);
   w.u32(value.known.length);
   for (const row0 of value.known) {
     w.integer(row0.id);
@@ -1139,345 +1290,267 @@ export function putSetup(w: WordWriter, value: Setup): void {
   w.flag(value.endless);
 }
 
-export function putState(w: WordWriter, value: State): void {
-  w.u32(value.actors.length);
-  for (const row0 of value.actors) {
-    w.integer(row0.id);
-    putActor(w, row0.value);
+export function putOpening(w: WordWriter, value: Opening): void {
+  w.u32(value.players.length);
+  for (const item0 of value.players) {
+    putPlace(w, item0);
   }
   w.u32(value.items.length);
-  for (const row0 of value.items) {
-    w.u32(row0.id);
-    putGroundItem(w, row0.value);
+  for (const item0 of value.items) {
+    putMapItem(w, item0);
   }
+  if (value.nextItem == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.nextItem);
+  }
+  w.u32(value.gates.length);
+  for (const item0 of value.gates) {
+    putMapGate(w, item0);
+  }
+  w.u32(value.traps.length);
+  for (const item0 of value.traps) {
+    putMapTrap(w, item0);
+  }
+  w.u32(value.chargers.length);
+  for (const item0 of value.chargers) {
+    putSpot(w, item0);
+  }
+  w.u32(value.stations.length);
+  for (const item0 of value.stations) {
+    putSpot(w, item0);
+  }
+  w.u32(value.containers.length);
+  for (const item0 of value.containers) {
+    putMapContainer(w, item0);
+  }
+  w.u32(value.exits.length);
+  for (const item0 of value.exits) {
+    putSpot(w, item0);
+  }
+  w.u32(value.sensors.length);
+  for (const item0 of value.sensors) {
+    putSpot(w, item0);
+  }
+  w.u32(value.barrels.length);
+  for (const item0 of value.barrels) {
+    w.u32(item0);
+  }
+  w.u32(value.buildings.length);
+  for (const item0 of value.buildings) {
+    w.text(item0);
+  }
+  w.finite(value.hazardX);
   w.u32(value.projectiles.length);
   for (const row0 of value.projectiles) {
     w.u32(row0.id);
     putProjectile(w, row0.value);
   }
-  w.u32(value.hooks.length);
-  for (const row0 of value.hooks) {
-    w.u32(row0.id);
-    putHook(w, row0.value);
-  }
-  w.u32(value.gates.length);
-  for (const row0 of value.gates) {
-    w.u32(row0.id);
-    putGate(w, row0.value);
-  }
-  w.u32(value.traps.length);
-  for (const row0 of value.traps) {
-    w.u32(row0.id);
-    putTrap(w, row0.value);
-  }
-  w.u32(value.stations.length);
-  for (const row0 of value.stations) {
-    w.u32(row0.id);
-    putStation(w, row0.value);
-  }
-  w.u32(value.containers.length);
-  for (const row0 of value.containers) {
-    w.u32(row0.id);
-    putContainer(w, row0.value);
-  }
-  w.u32(value.barrels.length);
-  for (const row0 of value.barrels) {
-    w.u32(row0.id);
-    putBarrel(w, row0.value);
-  }
-  w.u32(value.exits.length);
-  for (const item0 of value.exits) {
-    putExtraction(w, item0);
-  }
-  w.u32(value.sensors.length);
-  for (const item0 of value.sensors) {
-    w.finite(item0[0]);
-    w.finite(item0[1]);
-  }
-  if (value.hazardX === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.finite(value.hazardX);
-  }
-  w.u32(value.blood.length);
-  for (const row0 of value.blood) {
-    w.u32(row0.id);
-    putBlood(w, row0.value);
-  }
-  w.u32(value.bloodThrown);
 }
 
-export function putActor(w: WordWriter, value: Actor): void {
-  w.below(value.presence, 6);
-  if (value.kit === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.below(value.kit, 4);
-  }
-  w.u32(value.level);
+export function putPlace(w: WordWriter, value: Place): void {
+  w.integer(value.actor);
+  w.text(value.id);
+  w.text(value.kit);
+  w.flag(value.bot);
+  putSpot(w, value);
+  w.finite(value.hp);
+  w.finite(value.maxHp);
+  w.finite(value.shield);
+  w.u32(value.keys);
   w.u32(value.kills);
-  putVitals(w, value.vitals);
-  w.finite(value.aim);
-  w.flag(value.sneak);
-  w.u32(value.viewLag);
-  putInventory(w, value.inventory);
-  if (value.projector === null) w.flag(false);
+  w.u32(value.level);
+  w.name(PlayerStatusNames, value.status);
+  w.finite(value.heading);
+  putHeldInput(w, value.input);
+  w.u32(value.viewLagTicks ?? 0);
+  w.u32(value.cooldown);
+  w.u32(value.attackCd);
+  w.u32(value.railCd);
+  w.u32(value.boost);
+  w.u32(value.cloak);
+  w.u32(value.revealed);
+  w.u32(value.stun);
+  if (value.inventory == null) w.flag(false);
   else {
     w.flag(true);
-    putProjector(w, value.projector);
+    w.u32(value.inventory.length);
+    for (const item0 of value.inventory) {
+      if (item0 === null) w.flag(false);
+      else {
+        w.flag(true);
+        putHeldItem(w, item0);
+      }
+    }
   }
-  if (value.dash === null) w.flag(false);
+  w.u32(value.selectedSlot ?? 0);
+  if (value.reserves == null) w.flag(false);
   else {
     w.flag(true);
-    putDash(w, value.dash);
+    putHeldReserves(w, value.reserves);
   }
-  if (value.channel === null) w.flag(false);
-  else {
-    w.flag(true);
-    putChannel(w, value.channel);
-  }
-  if (value.respawnAt === null) w.flag(false);
+  w.u32(value.reloadsCompleted ?? 0);
+  if (value.respawnAt == null) w.flag(false);
   else {
     w.flag(true);
     w.u32(value.respawnAt);
   }
-  if (value.transit === null) w.flag(false);
+  if (value.aggressor == null) w.flag(false);
   else {
     w.flag(true);
-    putTransit(w, value.transit);
+    w.text(value.aggressor);
   }
-  w.flag(value.bot);
-  if (value.aggression === null) w.flag(false);
+  if (value.aggressionUntil == null) w.flag(false);
   else {
     w.flag(true);
-    putAggression(w, value.aggression);
-  }
-  putDeadlines(w, value.deadlines);
-  w.u32(value.statuses.length);
-  for (const row0 of value.statuses) {
-    w.name(StatusNames, row0.id);
-    putWindow(w, row0.value);
+    w.u32(value.aggressionUntil);
   }
 }
 
-export function putVitals(w: WordWriter, value: Vitals): void {
-  putPool(w, value.health);
-  putPool(w, value.shield);
-  if (value.bleed === null) w.flag(false);
-  else {
-    w.flag(true);
-    putBleed(w, value.bleed);
-  }
-  w.finite(value.burnt);
-  w.finite(value.bleedDrained);
-  w.finite(value.hitDamaged);
+export function putSpot(w: WordWriter, value: Spot): void {
+  w.finite(value.x);
+  w.finite(value.y);
 }
 
-export function putPool(w: WordWriter, value: Pool): void {
-  w.finite(value.current);
-  w.finite(value.max);
+export function putHeldInput(w: WordWriter, value: HeldInput): void {
+  w.flag(value.sneak ?? false);
 }
 
-export function putBleed(w: WordWriter, value: Bleed): void {
-  w.finite(value.pending);
-  w.u32(value.nextAt);
-  if (value.credit === null) w.flag(false);
+export function putHeldItem(w: WordWriter, value: HeldItem): void {
+  putItem(w, value);
+  if (value.instanceId == null) w.flag(false);
   else {
     w.flag(true);
-    w.integer(value.credit);
+    w.u32(value.instanceId);
   }
 }
 
-export function putInventory(w: WordWriter, value: Inventory): void {
-  if (value.slots[0] === null) w.flag(false);
+export function putItem(w: WordWriter, value: Item): void {
+  w.name(ItemKindNames, value.kind);
+  if (value.lineageId == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[0]);
+    w.u32(value.lineageId);
   }
-  if (value.slots[1] === null) w.flag(false);
+  if (value.quality == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[1]);
+    w.u32(value.quality);
   }
-  if (value.slots[2] === null) w.flag(false);
+  if (value.weaponType == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[2]);
+    w.name(WeaponKindNames, value.weaponType);
   }
-  if (value.slots[3] === null) w.flag(false);
+  if (value.ammo == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[3]);
+    w.u32(value.ammo);
   }
-  if (value.slots[4] === null) w.flag(false);
+  if (value.charge == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[4]);
+    w.u32(value.charge);
   }
-  if (value.slots[5] === null) w.flag(false);
+  if (value.capacity == null) w.flag(false);
   else {
     w.flag(true);
-    putCarriedItem(w, value.slots[5]);
+    w.u32(value.capacity);
   }
-  w.u32(value.selected);
-  w.u32(value.reserves[0]);
-  w.u32(value.reserves[1]);
-  w.u32(value.reserves[2]);
-  w.u32(value.keys);
-  if (value.reload === null) w.flag(false);
+  if (value.count == null) w.flag(false);
   else {
     w.flag(true);
-    putReload(w, value.reload);
+    w.u32(value.count);
   }
-  w.u32(value.reloadsCompleted);
+  if (value.family == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(AmmoFamilyNames, value.family);
+  }
+  if (value.tool == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(ToolKindNames, value.tool);
+  }
 }
 
-export function putCarriedItem(w: WordWriter, value: CarriedItem): void {
+export function putHeldReserves(w: WordWriter, value: HeldReserves): void {
+  w.u32(value.pistol);
+  w.u32(value.automatic);
+  w.u32(value.shotgun);
+}
+
+export function putMapItem(w: WordWriter, value: MapItem): void {
   w.u32(value.id);
-  w.u32(value.lineage);
-  putEquipment(w, value.equipment);
-}
-
-export function putEquipment(w: WordWriter, value: Equipment): void {
-  putEquipmentKind(w, value.kind);
-  w.u32(value.quality);
-}
-
-export function putEquipmentKind(w: WordWriter, value: EquipmentKind): void {
-  switch (value.kind) {
-    case 0:
-      w.u32(0);
-      w.name(WeaponKindNames, value.weapon);
-      w.u32(value.rounds);
-      break;
-    case 1:
-      w.u32(1);
-      w.name(UtilityNames, value.utility);
-      w.u32(value.count);
-      break;
-    case 2:
-      w.u32(2);
-      w.u32(value.charge);
-      w.u32(value.capacity);
-      break;
-    case 3:
-      w.u32(3);
-      w.name(ToolKindNames, value.tool);
-      w.u32(value.count);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putReload(w: WordWriter, value: Reload): void {
-  w.u32(value.slot);
-  w.u32(value.item);
-  w.u32(value.readyAt);
-}
-
-export function putProjector(w: WordWriter, value: Projector): void {
-  w.u32(value.item);
-  w.name(PhaseNames, value.phase);
-  w.u32(value.readyAt);
-  w.finite(value.shield);
-}
-
-export function putDash(w: WordWriter, value: Dash): void {
-  putWindow(w, value.window);
-  w.finite(value.aim);
-}
-
-export function putWindow(w: WordWriter, value: Window): void {
-  w.u32(value.activeFrom);
-  w.u32(value.expiresAt);
-}
-
-export function putChannel(w: WordWriter, value: Channel): void {
-  putChannelTarget(w, value.target);
-  w.u32(value.cell);
-  w.u32(value.started);
-}
-
-export function putChannelTarget(w: WordWriter, value: ChannelTarget): void {
-  switch (value.kind) {
-    case 'station':
-      w.u32(0);
-      w.u32(value.station);
-      break;
-    case 'exit':
-      w.u32(1);
-      w.u32(value.exit);
-      break;
-    case 'kit':
-      w.u32(2);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putTransit(w: WordWriter, value: Transit): void {
-  w.u32(value.destination);
-  w.finite(value.origin[0]);
-  w.finite(value.origin[1]);
-  w.u32(value.arriveAt);
-}
-
-export function putAggression(w: WordWriter, value: Aggression): void {
-  w.integer(value.source);
-  w.u32(value.expiresAt);
-}
-
-export function putDeadlines(w: WordWriter, value: Deadlines): void {
-  w.u32(value.skillReadyAt);
-  w.u32(value.weaponReadyAt);
-  w.u32(value.transitReadyAt);
-}
-
-export function putGroundItem(w: WordWriter, value: GroundItem): void {
-  if (value.building === null) w.flag(false);
+  putItem(w, value);
+  putSpot(w, value);
+  if (value.buildingId == null) w.flag(false);
   else {
     w.flag(true);
-    w.u32(value.building);
+    w.text(value.buildingId);
   }
-  putLoot(w, value.loot);
-  if (value.lineage === null) w.flag(false);
+  if (value.droppedBy == null) w.flag(false);
   else {
     w.flag(true);
-    w.u32(value.lineage);
+    w.text(value.droppedBy);
   }
-  if (value.unplacedAt === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.finite(value.unplacedAt[0]);
-    w.finite(value.unplacedAt[1]);
-  }
-  if (value.droppedBy === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.integer(value.droppedBy);
-  }
-  w.u32(value.pickupReadyAt);
+  w.u32(value.pickupAfter ?? 0);
 }
 
-export function putLoot(w: WordWriter, value: Loot): void {
-  switch (value.kind) {
-    case 'accessKey':
-      w.u32(0);
-      break;
-    case 'equipment':
-      w.u32(1);
-      putEquipment(w, value.equipment);
-      break;
-    case 'ammo':
-      w.u32(2);
-      w.name(AmmoFamilyNames, value.family);
-      w.u32(value.count);
-      break;
-    case 'bandage':
-      w.u32(3);
-      break;
-    default: w.unknown(value);
+export function putMapGate(w: WordWriter, value: MapGate): void {
+  putSpot(w, value);
+  w.text(value.kind);
+  w.flag(value.open);
+  if (value.locked == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.flag(value.locked);
   }
+  if (value.buildingId == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.text(value.buildingId);
+  }
+}
+
+export function putMapTrap(w: WordWriter, value: MapTrap): void {
+  w.name(MapTrapKindNames, value.kind);
+  putSpot(w, value);
+  w.finite(value.homeX);
+  w.finite(value.homeY);
+  w.finite(value.heading);
+  w.u32(value.offset);
+  w.u32(value.cooldown);
+  w.flag(value.spent);
+  w.flag(value.aiming ?? false);
+  w.flag(value.firing ?? false);
+  w.flag(value.warning ?? false);
+  if (value.targetId == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.text(value.targetId);
+  }
+}
+
+export function putMapContainer(w: WordWriter, value: MapContainer): void {
+  w.text(value.id);
+  w.name(MapContainerKindNames, value.kind);
+  putSpot(w, value);
+  if (value.normal == null) w.flag(false);
+  else {
+    w.flag(true);
+    putSpot(w, value.normal);
+  }
+  w.u32(value.labels.length);
+  for (const item0 of value.labels) {
+    w.text(item0);
+  }
+  w.finite(value.weights[0]);
+  w.finite(value.weights[1]);
+  w.finite(value.weights[2]);
+  w.finite(value.weights[3]);
+  w.finite(value.weights[4]);
+  w.finite(value.weights[5]);
 }
 
 export function putProjectile(w: WordWriter, value: Projectile): void {
@@ -1550,175 +1623,6 @@ export function putEntity(w: WordWriter, value: Entity): void {
   }
 }
 
-export function putHook(w: WordWriter, value: Hook): void {
-  w.integer(value.owner);
-  putHookPhase(w, value.phase);
-  w.u32(value.expiresAt);
-}
-
-export function putHookPhase(w: WordWriter, value: HookPhase): void {
-  switch (value.kind) {
-    case 'flying':
-      w.u32(0);
-      w.finite(value.position[0]);
-      w.finite(value.position[1]);
-      w.finite(value.direction[0]);
-      w.finite(value.direction[1]);
-      w.finite(value.travelled);
-      break;
-    case 'pulling':
-      w.u32(1);
-      w.integer(value.target);
-      w.finite(value.length);
-      break;
-    case 'grappleFlying':
-      w.u32(2);
-      w.finite(value.position[0]);
-      w.finite(value.position[1]);
-      w.finite(value.aim);
-      w.finite(value.travelled);
-      w.u32(value.item);
-      break;
-    case 'anchored':
-      w.u32(3);
-      w.finite(value.point[0]);
-      w.finite(value.point[1]);
-      w.finite(value.length);
-      w.u32(value.item);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putGate(w: WordWriter, value: Gate): void {
-  if (value.building === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.u32(value.building);
-  }
-  w.flag(value.open);
-  w.flag(value.locked);
-  w.flag(value.door);
-  w.finite(value.position[0]);
-  w.finite(value.position[1]);
-}
-
-export function putTrap(w: WordWriter, value: Trap): void {
-  w.finite(value.position[0]);
-  w.finite(value.position[1]);
-  w.finite(value.heading);
-  w.u32(value.readyAt);
-  putTrapKind(w, value.kind);
-}
-
-export function putTrapKind(w: WordWriter, value: TrapKind): void {
-  switch (value.kind) {
-    case 'mine':
-      w.u32(0);
-      w.flag(value.spent);
-      break;
-    case 'turret':
-      w.u32(1);
-      w.flag(value.aiming);
-      break;
-    case 'flame':
-      w.u32(2);
-      w.u32(value.offset);
-      w.flag(value.warning);
-      w.flag(value.firing);
-      break;
-    case 'spider':
-      w.u32(3);
-      w.finite(value.home[0]);
-      w.finite(value.home[1]);
-      if (value.target === null) w.flag(false);
-      else {
-        w.flag(true);
-        w.integer(value.target);
-      }
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putStation(w: WordWriter, value: Station): void {
-  w.name(StationKindNames, value.kind);
-  w.finite(value.position[0]);
-  w.finite(value.position[1]);
-}
-
-export function putContainer(w: WordWriter, value: Container): void {
-  putContainerKind(w, value.kind);
-  w.flag(value.opened);
-  putContainerRoll(w, value.roll);
-}
-
-export function putContainerKind(w: WordWriter, value: ContainerKind): void {
-  switch (value.kind) {
-    case 'gun-case':
-      w.u32(0);
-      break;
-    case 'starred-case':
-      w.u32(1);
-      break;
-    case 'ammo-canister':
-      w.u32(2);
-      break;
-    case 'trunk':
-      w.u32(3);
-      w.finite(value.at[0]);
-      w.finite(value.at[1]);
-      w.finite(value.normal[0]);
-      w.finite(value.normal[1]);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putContainerRoll(w: WordWriter, value: ContainerRoll): void {
-  w.text(value.key);
-  w.finite(value.weights[0]);
-  w.finite(value.weights[1]);
-  w.finite(value.weights[2]);
-  w.finite(value.weights[3]);
-  w.finite(value.weights[4]);
-  w.finite(value.weights[5]);
-  w.u32(value.labels.length);
-  for (const item0 of value.labels) {
-    w.text(item0);
-  }
-}
-
-export function putBarrel(w: WordWriter, value: Barrel): void {
-  if (value.fuse === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.u32(value.fuse);
-  }
-  if (value.igniter === null) w.flag(false);
-  else {
-    w.flag(true);
-    putEntity(w, value.igniter);
-  }
-}
-
-export function putExtraction(w: WordWriter, value: Extraction): void {
-  w.finite(value.position[0]);
-  w.finite(value.position[1]);
-  w.u32(value.slots);
-}
-
-export function putBlood(w: WordWriter, value: Blood): void {
-  w.finite(value.radius);
-  w.finite(value.from[0]);
-  w.finite(value.from[1]);
-  w.finite(value.at[0]);
-  w.finite(value.at[1]);
-  w.u32(value.thrown);
-  w.u32(value.landed);
-  w.u32(value.until);
-}
-
 export function putBodyId(w: WordWriter, value: BodyId): void {
   switch (value.kind) {
     case 0:
@@ -1787,24 +1691,6 @@ export function putBodyParams(w: WordWriter, value: BodyParams): void {
   w.u32(value.groups);
 }
 
-export function putWall(w: WordWriter, value: Wall): void {
-  w.finite(value.mapWidth);
-  w.u32(value.graceTicks);
-  w.u32(value.closeTick);
-}
-
-export function putSettings(w: WordWriter, value: Settings): void {
-  w.flag(value.hearing);
-  w.name(HuntingNames, value.hunting);
-  w.flag(value.portals);
-  w.flag(value.selectableTransit);
-  w.flag(value.bloodSearch);
-  w.u32(value.roster.length);
-  for (const item0 of value.roster) {
-    putRosterBot(w, item0);
-  }
-}
-
 export function putRosterBot(w: WordWriter, value: RosterBot): void {
   w.integer(value.actor);
   w.flag(value.opportunistic);
@@ -1812,27 +1698,94 @@ export function putRosterBot(w: WordWriter, value: RosterBot): void {
   w.u32(value.rank);
 }
 
-export function putCombat(w: WordWriter, value: Combat): void {
-  putActorSizes(w, value.sizes);
+export function putMatchRules(w: WordWriter, value: MatchRules): void {
+  putItemSwitches(w, value);
+  putActorPhysics(w, value.actorPhysics);
+  putWorldPhysics(w, value.worldPhysics);
   putReaches(w, value.reaches);
   putRespawn(w, value.respawn);
-  putMovement(w, value.movement);
-  putCombatRules(w, value.rules);
-  putItemRules(w, value.items);
-  putInteractionRules(w, value.interactions);
-  putHazardRules(w, value.hazards);
-  w.finite(value.discoveryCellSize);
+  putHookTuning(w, value.hook);
+  putItemInstances(w, value.itemInstances);
+  if (value.reloading == null) w.flag(false);
+  else {
+    w.flag(true);
+    putReloading(w, value.reloading);
+  }
+  putKits(w, value.kits);
+  putTraps(w, value.traps);
+  w.u32(value.channelTicks);
+  w.u32(value.exitSlots);
+  w.u32(value.gladiatorRespawnTicks);
+  w.u32(value.hazardGraceTicks);
+  w.u32(value.hazardCloseLeadTicks ?? 0);
+  if (value.deathBlood == null) w.flag(false);
+  else {
+    w.flag(true);
+    putDeathBloodRules(w, value.deathBlood);
+  }
+  if (value.explosiveBarrel == null) w.flag(false);
+  else {
+    w.flag(true);
+    putExplosiveBarrelRules(w, value.explosiveBarrel);
+  }
+  if (value.bleed == null) w.flag(false);
+  else {
+    w.flag(true);
+    putBleedContent(w, value.bleed);
+  }
+  if (value.burn == null) w.flag(false);
+  else {
+    w.flag(true);
+    putBurnShares(w, value.burn);
+  }
+  if (value.hearing == null) w.flag(false);
+  else {
+    w.flag(true);
+    putHeardGunfire(w, value.hearing);
+  }
+  if (value.transitTime == null) w.flag(false);
+  else {
+    w.flag(true);
+    putTransitTime(w, value.transitTime);
+  }
+  if (value.hearingResponse == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HearingResponseNames, value.hearingResponse);
+  }
+  if (value.hunting == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HuntingNames, value.hunting);
+  }
+  if (value.hunterPlanning == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HunterPlanningNames, value.hunterPlanning);
+  }
+  if (value.transit == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(TransitChoiceNames, value.transit);
+  }
+  w.flag(value.bloodSearch ?? false);
 }
 
-export function putActorSizes(w: WordWriter, value: ActorSizes): void {
-  putRoleSizes(w, value.contestant);
-  putRoleSizes(w, value.gladiator);
+export function putItemSwitches(w: WordWriter, value: ItemSwitches): void {
+  w.flag(value.dedicatedToolSlot ?? false);
+  w.flag(value.autoReload ?? false);
+  w.flag(value.manualWeaponPickup ?? false);
+  w.flag(value.manualToolPickup ?? false);
+  w.flag(value.kitChannel ?? false);
 }
 
-export function putRoleSizes(w: WordWriter, value: RoleSizes): void {
-  w.finite(value.hurt);
-  w.finite(value.hit);
-  w.finite(value.clearance);
+export function putActorPhysics(w: WordWriter, value: ActorPhysics): void {
+  w.finite(value.maxImpulse);
+}
+
+export function putWorldPhysics(w: WordWriter, value: WorldPhysics): void {
+  w.finite(value.maxImpulse);
+  w.u32(value.dropReserve ?? 0);
 }
 
 export function putReaches(w: WordWriter, value: Reaches): void {
@@ -1855,45 +1808,6 @@ export function putRespawn(w: WordWriter, value: Respawn): void {
   w.finite(value.clearance);
 }
 
-export function putMovement(w: WordWriter, value: Movement): void {
-  putMotorTuning(w, value.motor);
-  w.u32(value.surfaces.length);
-  for (const item0 of value.surfaces) {
-    putMotorSurface(w, item0);
-  }
-  putHookTuning(w, value.hook);
-  w.u32(value.boostDuration);
-  w.u32(value.boostCooldown);
-}
-
-export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
-  w.finite(value.baseSpeed[0]);
-  w.finite(value.baseSpeed[1]);
-  w.finite(value.boost[0]);
-  w.finite(value.boost[1]);
-  w.finite(value.stun);
-  w.finite(value.sneak);
-  w.finite(value.acceleration);
-  w.finite(value.braking);
-}
-
-export function putMotorSurface(w: WordWriter, value: MotorSurface): void {
-  w.text(value.id);
-  w.finite(value.priority);
-  w.finite(value.origin[0]);
-  w.finite(value.origin[1]);
-  w.finite(value.size[0]);
-  w.finite(value.size[1]);
-  w.finite(value.speed);
-  w.finite(value.traction);
-  w.finite(value.braking);
-  if (value.drag === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.finite(value.drag);
-  }
-}
-
 export function putHookTuning(w: WordWriter, value: HookTuning): void {
   w.finite(value.range);
   w.finite(value.speed);
@@ -1901,252 +1815,66 @@ export function putHookTuning(w: WordWriter, value: HookTuning): void {
   w.finite(value.stiffness);
   w.finite(value.damping);
   w.finite(value.pullSpeed);
-  w.u32(value.duration);
-  w.u32(value.cooldown);
+  w.u32(value.durationTicks);
+  w.u32(value.cooldownTicks);
   w.finite(value.standoff);
   w.finite(value.targetDistance);
   w.finite(value.breakDistance);
 }
 
-export function putCombatRules(w: WordWriter, value: CombatRules): void {
-  w.finite(value.meleeDamage[0]);
-  w.finite(value.meleeDamage[1]);
-  w.finite(value.meleeDamage[2]);
-  w.finite(value.meleeDamage[3]);
-  w.u32(value.wardenCooldown);
-  w.u32(value.specterCooldown);
-  w.u32(value.respawnTicks);
-  if (value.hearing === null) w.flag(false);
-  else {
-    w.flag(true);
-    putHearing(w, value.hearing);
-  }
-  if (value.bleed === null) w.flag(false);
-  else {
-    w.flag(true);
-    putBleedRules(w, value.bleed);
-  }
-  if (value.deathBlood === null) w.flag(false);
-  else {
-    w.flag(true);
-    putDeathBloodRules(w, value.deathBlood);
-  }
-  if (value.explosiveBarrel === null) w.flag(false);
-  else {
-    w.flag(true);
-    putExplosiveBarrelRules(w, value.explosiveBarrel);
-  }
-}
-
-export function putHearing(w: WordWriter, value: Hearing): void {
-  w.u32(value.ticks);
-  w.finite(value.width);
-  w.finite(value.height);
-  w.finite(value.cellSize);
-}
-
-export function putBleedRules(w: WordWriter, value: BleedRules): void {
-  putBleeding(w, value.bleeding);
-  w.finite(value.weapons[0]);
-  w.finite(value.weapons[1]);
-  w.finite(value.weapons[2]);
-  w.finite(value.weapons[3]);
-  w.finite(value.melee);
-  putBloodRules(w, value.blood);
-}
-
-export function putBleeding(w: WordWriter, value: Bleeding): void {
-  w.u32(value.interval);
-  w.finite(value.share);
-  w.finite(value.floor);
-  w.finite(value.bound);
-}
-
-export function putBloodRules(w: WordWriter, value: BloodRules): void {
-  w.u32(value.lifetime);
-  w.u32(value.flightTicks);
-  w.finite(value.nearDistance);
-  w.finite(value.farDistance);
-  w.finite(value.arcRadians);
-}
-
-export function putDeathBloodRules(w: WordWriter, value: DeathBloodRules): void {
-  w.u32(value.lifetime);
-  w.u32(value.count);
-  w.u32(value.flightTicks);
-  w.finite(value.nearDistance);
-  w.finite(value.farDistance);
-  w.finite(value.minFullness);
-  w.finite(value.maxFullness);
-}
-
-export function putExplosiveBarrelRules(w: WordWriter, value: ExplosiveBarrelRules): void {
-  w.finite(value.radius);
-  w.u32(value.fuseTicks);
-  w.u32(value.chainFuseTicks);
-  w.finite(value.blastRadius);
-  w.finite(value.damage);
-  w.finite(value.impulse);
-  w.finite(value.actorImpulseLimit);
-}
-
-export function putItemRules(w: WordWriter, value: ItemRules): void {
-  w.u32(value.catalogue.length);
-  for (const item0 of value.catalogue) {
-    putCatalogueEntry(w, item0);
-  }
-  if (value.reloading === null) w.flag(false);
-  else {
-    w.flag(true);
-    putReloadTuning(w, value.reloading);
-  }
-  putDropTuning(w, value.drops);
-  w.flag(value.dedicatedToolSlot);
-  w.flag(value.autoReload);
-  w.flag(value.manualWeaponPickup);
-  w.flag(value.manualToolPickup);
-  w.flag(value.kitChannel);
-}
-
-export function putCatalogueEntry(w: WordWriter, value: CatalogueEntry): void {
-  w.text(value.id);
-  putItemDefinition(w, value.item);
-}
-
-export function putItemDefinition(w: WordWriter, value: ItemDefinition): void {
-  w.u32(value.tier);
-  w.u32(value.labels.length);
-  for (const item0 of value.labels) {
-    w.text(item0);
-  }
-  putItemTuning(w, value.tuning);
-}
-
-export function putItemTuning(w: WordWriter, value: ItemTuning): void {
-  switch (value.kind) {
-    case 'weapon':
-      w.u32(0);
-      putWeaponDefinition(w, value.weapon);
-      break;
-    case 'battery':
-      w.u32(1);
-      w.u32(value.capacity);
-      break;
-    case 'consumable':
-      w.u32(2);
-      putConsumableDefinition(w, value.consumable);
-      break;
-    case 'tool':
-      w.u32(3);
-      if (value.cooldown === null) w.flag(false);
-      else {
-        w.flag(true);
-        w.u32(value.cooldown);
-      }
-      if (value.throwable === null) w.flag(false);
-      else {
-        w.flag(true);
-        putThrowableTuning(w, value.throwable);
-      }
-      break;
-    case 'cure':
-      w.u32(4);
-      break;
-    case 'ammo':
-      w.u32(5);
-      w.name(AmmoFamilyNames, value.family);
-      w.u32(value.count);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putWeaponDefinition(w: WordWriter, value: WeaponDefinition): void {
-  w.name(WeaponKindNames, value.kind);
-  putWeaponTuning(w, value.shot);
-  w.u32(value.capacity);
-  w.u32(value.ammo);
-  w.finite(value.hearingRange);
-  w.name(AmmoFamilyNames, value.ammoFamily);
-  if (value.magazine === null) w.flag(false);
-  else {
-    w.flag(true);
-    putMagazineTuning(w, value.magazine);
-  }
-}
-
-export function putWeaponTuning(w: WordWriter, value: WeaponTuning): void {
-  w.finite(value.bloom);
-  w.finite(value.damage);
-  w.finite(value.speed);
-  w.u32(value.life);
-  w.u32(value.cooldown);
-  w.u32(value.spread.length);
-  for (const item0 of value.spread) {
-    w.finite(item0);
-  }
-}
-
-export function putMagazineTuning(w: WordWriter, value: MagazineTuning): void {
-  w.name(AmmoFamilyNames, value.family);
-  w.u32(value.capacity);
-  w.u32(value.reloadTicks);
-}
-
-export function putConsumableDefinition(w: WordWriter, value: ConsumableDefinition): void {
-  w.finite(value.amount);
-  w.u32(value.stackCapacity);
-  w.u32(value.cooldown);
-}
-
-export function putThrowableTuning(w: WordWriter, value: ThrowableTuning): void {
-  w.u32(value.stackCapacity);
-  w.u32(value.spawnCount);
-  w.u32(value.cooldown);
-  w.finite(value.speed);
-  w.u32(value.life);
-  w.finite(value.blastRadius);
-  w.finite(value.damage);
-  w.finite(value.impulse);
-  w.finite(value.actorImpulseLimit);
-  w.u32(value.stunTicks);
-  w.flag(value.silent);
-}
-
-export function putReloadTuning(w: WordWriter, value: ReloadTuning): void {
-  w.u32(value.reserveCapacity[0]);
-  w.u32(value.reserveCapacity[1]);
-  w.u32(value.reserveCapacity[2]);
-}
-
-export function putDropTuning(w: WordWriter, value: DropTuning): void {
+export function putItemInstances(w: WordWriter, value: ItemInstances): void {
   w.u32(value.groundCapacity);
-  w.u32(value.optionalBodyCapacity);
-  w.u32(value.bodyCapacity);
-  w.u32(value.dropReserve);
 }
 
-export function putInteractionRules(w: WordWriter, value: InteractionRules): void {
-  w.finite(value.tile);
-  w.finite(value.transitBase);
-  w.finite(value.transitPerUnit);
-  w.u32(value.channelTicks);
+export function putReloading(w: WordWriter, value: Reloading): void {
+  putReserves(w, value.reserves);
 }
 
-export function putHazardRules(w: WordWriter, value: HazardRules): void {
+export function putReserves(w: WordWriter, value: Reserves): void {
+  w.u32(value.pistol);
+  w.u32(value.automatic);
+  w.u32(value.shotgun);
+}
+
+export function putKits(w: WordWriter, value: Kits): void {
+  if (value.warden == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.warden);
+  }
+  if (value.specter == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.specter);
+  }
+  if (value.striker == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.striker);
+  }
+  if (value.hook == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.hook);
+  }
+}
+
+export function putKitRules(w: WordWriter, value: KitRules): void {
+  w.finite(value.damage);
+  w.u32(value.cooldown);
+}
+
+export function putTraps(w: WordWriter, value: Traps): void {
   putMineTuning(w, value.mine);
   putTurretTuning(w, value.turret);
   putFlameTuning(w, value.flame);
   putSpiderTuning(w, value.spider);
-  putBurnShares(w, value.burn);
 }
 
 export function putMineTuning(w: WordWriter, value: MineTuning): void {
   w.finite(value.trigger);
   w.finite(value.blast);
   w.finite(value.damage);
-  w.finite(value.worldImpulse);
-  w.finite(value.actorImpulseLimit);
 }
 
 export function putTurretTuning(w: WordWriter, value: TurretTuning): void {
@@ -2177,9 +1905,223 @@ export function putSpiderTuning(w: WordWriter, value: SpiderTuning): void {
   w.finite(value.damage);
 }
 
+export function putDeathBloodRules(w: WordWriter, value: DeathBloodRules): void {
+  w.u32(value.lifetime);
+  w.u32(value.count);
+  w.u32(value.flightTicks);
+  w.finite(value.nearDistance);
+  w.finite(value.farDistance);
+  w.finite(value.minFullness);
+  w.finite(value.maxFullness);
+}
+
+export function putExplosiveBarrelRules(w: WordWriter, value: ExplosiveBarrelRules): void {
+  w.finite(value.radius);
+  w.u32(value.fuseTicks);
+  w.u32(value.chainFuseTicks);
+  w.finite(value.blastRadius);
+  w.finite(value.damage);
+  w.finite(value.impulse);
+  w.finite(value.actorImpulseLimit);
+}
+
+export function putBleedContent(w: WordWriter, value: BleedContent): void {
+  w.u32(value.intervalTicks);
+  w.finite(value.share);
+  w.finite(value.floor);
+  putWeaponBleed(w, value.weapons);
+  w.finite(value.melee);
+  w.u32(value.bloodTicks);
+  putBloodFlight(w, value.flight);
+}
+
+export function putWeaponBleed(w: WordWriter, value: WeaponBleed): void {
+  w.finite(value.pistol ?? 0);
+  w.finite(value.rifle ?? 0);
+  w.finite(value.shotgun ?? 0);
+  w.finite(value.smg ?? 0);
+}
+
+export function putBloodFlight(w: WordWriter, value: BloodFlight): void {
+  w.u32(value.flightTicks);
+  w.finite(value.nearDistance);
+  w.finite(value.farDistance);
+  w.finite(value.arcRadians);
+}
+
 export function putBurnShares(w: WordWriter, value: BurnShares): void {
   w.finite(value.flame);
   w.finite(value.wall);
+}
+
+export function putHeardGunfire(w: WordWriter, value: HeardGunfire): void {
+  w.u32(value.ticks);
+}
+
+export function putTransitTime(w: WordWriter, value: TransitTime): void {
+  w.finite(value.base);
+  w.finite(value.perUnit);
+}
+
+export function putCatalogueEntry(w: WordWriter, value: CatalogueEntry): void {
+  w.text(value.id);
+  putItemDefinition(w, value);
+}
+
+export function putItemDefinition(w: WordWriter, value: ItemDefinition): void {
+  w.u32(value.tier);
+  w.u32(value.labels.length);
+  for (const item0 of value.labels) {
+    w.text(item0);
+  }
+  putItemTuning(w, value);
+}
+
+export function putItemTuning(w: WordWriter, value: ItemTuning): void {
+  switch (value.kind) {
+    case 'weapon':
+      w.u32(0);
+      putWeaponDefinition(w, value);
+      break;
+    case 'battery':
+      w.u32(1);
+      w.u32(value.capacity);
+      break;
+    case 'consumable':
+      w.u32(2);
+      putConsumableDefinition(w, value);
+      break;
+    case 'tool':
+      w.u32(3);
+      if (value.cooldown == null) w.flag(false);
+      else {
+        w.flag(true);
+        w.u32(value.cooldown);
+      }
+      if (value.throwable == null) w.flag(false);
+      else {
+        w.flag(true);
+        putThrowableTuning(w, value.throwable);
+      }
+      break;
+    case 'cure':
+      w.u32(4);
+      break;
+    case 'ammo':
+      w.u32(5);
+      w.name(AmmoFamilyNames, value.family);
+      w.u32(value.count);
+      break;
+    default: w.unknown(value);
+  }
+}
+
+export function putWeaponDefinition(w: WordWriter, value: WeaponDefinition): void {
+  w.name(WeaponKindNames, value.weaponType);
+  putWeaponTuning(w, value.spec);
+  w.finite(value.hearingRange);
+  w.name(AmmoFamilyNames, value.ammoFamily);
+  if (value.magazine == null) w.flag(false);
+  else {
+    w.flag(true);
+    putMagazineTuning(w, value.magazine);
+  }
+}
+
+export function putWeaponTuning(w: WordWriter, value: WeaponTuning): void {
+  w.finite(value.bloom ?? 0);
+  w.finite(value.damage);
+  w.finite(value.speed);
+  w.u32(value.life);
+  w.u32(value.cooldown);
+  w.u32(value.spread.length);
+  for (const item0 of value.spread) {
+    w.finite(item0);
+  }
+  w.u32(value.ammo);
+  w.u32(value.maxAmmo);
+}
+
+export function putMagazineTuning(w: WordWriter, value: MagazineTuning): void {
+  w.name(AmmoFamilyNames, value.family);
+  w.u32(value.magazine);
+  w.u32(value.reloadTicks);
+}
+
+export function putConsumableDefinition(w: WordWriter, value: ConsumableDefinition): void {
+  w.finite(value.amount);
+  w.u32(value.stackCapacity);
+  w.u32(value.cooldown);
+}
+
+export function putThrowableTuning(w: WordWriter, value: ThrowableTuning): void {
+  w.u32(value.stackCapacity);
+  w.u32(value.spawnCount);
+  w.u32(value.cooldown);
+  w.finite(value.speed);
+  w.u32(value.life);
+  w.finite(value.blastRadius);
+  w.finite(value.damage);
+  w.finite(value.impulse);
+  w.finite(value.actorImpulseLimit);
+  w.u32(value.stunTicks);
+  w.flag(value.silent);
+}
+
+export function putMatchWorld(w: WordWriter, value: MatchWorld): void {
+  putActorSizes(w, value.sizes);
+  putMotorTuning(w, value.motor);
+  w.u32(value.surfaces.length);
+  for (const item0 of value.surfaces) {
+    putMotorSurface(w, item0);
+  }
+  w.u32(value.boostDuration);
+  w.finite(value.contestantHealth);
+  w.finite(value.extent[0]);
+  w.finite(value.extent[1]);
+  w.finite(value.tile);
+  w.finite(value.discoveryCellSize);
+  w.u32(value.optionalBodyCapacity);
+  w.u32(value.bodyCapacity);
+}
+
+export function putActorSizes(w: WordWriter, value: ActorSizes): void {
+  putRoleSizes(w, value.contestant);
+  putRoleSizes(w, value.gladiator);
+}
+
+export function putRoleSizes(w: WordWriter, value: RoleSizes): void {
+  w.finite(value.hurt);
+  w.finite(value.hit);
+  w.finite(value.clearance);
+}
+
+export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
+  w.finite(value.baseSpeed[0]);
+  w.finite(value.baseSpeed[1]);
+  w.finite(value.boost[0]);
+  w.finite(value.boost[1]);
+  w.finite(value.stun);
+  w.finite(value.sneak);
+  w.finite(value.acceleration);
+  w.finite(value.braking);
+}
+
+export function putMotorSurface(w: WordWriter, value: MotorSurface): void {
+  w.text(value.id);
+  w.finite(value.priority);
+  w.finite(value.origin[0]);
+  w.finite(value.origin[1]);
+  w.finite(value.size[0]);
+  w.finite(value.size[1]);
+  w.finite(value.speed);
+  w.finite(value.traction);
+  w.finite(value.braking);
+  if (value.drag === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.finite(value.drag);
+  }
 }
 
 export function putKnown(w: WordWriter, value: Known): void {
@@ -2429,7 +2371,168 @@ export function putLootDraw(w: WordWriter, value: LootDraw): void {
   }
 }
 
-export function getState(r: WordReader): State {
+export function getProjectile(r: WordReader): Projectile {
+  return {
+    source: getEntity(r),
+    position: [r.finite(), r.finite()],
+    velocity: [r.finite(), r.finite()],
+    damage: r.finite(),
+    bleed: r.finite(),
+    activeFrom: r.u32(),
+    expiresAt: r.u32(),
+    tool: r.flag() ? r.name(ToolKindNames) : null,
+  };
+}
+
+export function getEntity(r: WordReader): Entity {
+  switch (r.u32()) {
+    case 0: return { kind: 0, id: r.integer() };
+    case 1: return { kind: 1, id: r.u32() };
+    case 2: return { kind: 2, id: r.u32() };
+    case 3: return { kind: 3, id: r.u32() };
+    case 4: return { kind: 4, id: r.u32() };
+    case 5: return { kind: 5, id: r.u32() };
+    case 6: return { kind: 6, id: r.u32() };
+    case 7: return { kind: 7, id: r.u32() };
+    case 8: return { kind: 8, id: r.u32() };
+    case 9: return { kind: 9, id: r.u32() };
+    case 10: return { kind: 10 };
+    case 11: return { kind: 11, id: r.u32() };
+    default: return r.unknownTag();
+  }
+}
+
+export function getBodyId(r: WordReader): BodyId {
+  switch (r.u32()) {
+    case 0: return { kind: 0, id: r.integer() };
+    case 1: return { kind: 1, id: r.u32() };
+    case 7: return { kind: 7, id: r.u32() };
+    case 4: return { kind: 4, id: r.u32() };
+    case 8: return { kind: 8, id: r.u32() };
+    case 9: return { kind: 9, id: r.u32() };
+    default: return r.unknownTag();
+  }
+}
+
+export function getDoorMemory(r: WordReader): DoorMemory {
+  return {
+    open: r.flag(),
+    locked: r.flag(),
+  };
+}
+
+export function getInbound(r: WordReader): Inbound {
+  switch (r.u32()) {
+    case 0: return { kind: 'command', command: getCommand(r) };
+    case 1: return { kind: 'observation', observation: getObservation(r) };
+    case 2: return { kind: 'carried', carried: getCarried(r) };
+    default: return r.unknownTag();
+  }
+}
+
+export function getCommand(r: WordReader): Command {
+  return {
+    actor: r.integer(),
+    source: r.name(CommandSourceNames),
+    tick: r.u32(),
+    seq: r.integer(),
+    input: getInput(r),
+  };
+}
+
+export function getInput(r: WordReader): Input {
+  return {
+    movement: [r.finite(), r.finite()],
+    aim: r.flag() ? r.finite() : null,
+    sneak: r.flag(),
+    attack: r.flag(),
+    utilitySlot: r.flag() ? r.u32() : null,
+    skill: r.flag(),
+    interact: r.flag(),
+    target: r.flag() ? getTarget(r) : null,
+    slot: r.flag() ? r.u32() : null,
+    moveSlot: r.flag() ? [r.u32(), r.u32()] : null,
+    drop: r.flag() ? getDropSlot(r) : null,
+    reload: r.flag(),
+    dropAmmo: r.flag() ? getDropAmmo(r) : null,
+    transit: r.flag() ? r.u32() : null,
+  };
+}
+
+export function getTarget(r: WordReader): Target {
+  switch (r.u32()) {
+    case 0: return { kind: 0 };
+    case 1: return { kind: 1, id: r.u32() };
+    case 2: return { kind: 2, id: r.u32() };
+    case 3: return { kind: 3, id: r.u32() };
+    case 4: return { kind: 4, id: r.u32() };
+    case 5: return { kind: 5 };
+    default: return r.unknownTag();
+  }
+}
+
+export function getDropSlot(r: WordReader): DropSlot {
+  switch (r.u32()) {
+    case 0: return { kind: 'selected' };
+    case 1: return { kind: 'slot', slot: r.u32() };
+    default: return r.unknownTag();
+  }
+}
+
+export function getDropAmmo(r: WordReader): DropAmmo {
+  return {
+    family: r.name(AmmoFamilyNames),
+    count: r.u32(),
+  };
+}
+
+export function getObservation(r: WordReader): Observation {
+  switch (r.u32()) {
+    case 0: return { kind: 0, actor: r.integer(), ticks: r.u32() };
+    case 1: return { kind: 1, actor: r.integer(), ticks: r.u32() };
+    case 2: return { kind: 2, actor: r.integer(), kit: r.flag() ? r.below(4) as KitId : null, botLabel: r.flag() ? getBotLabel(r) : null };
+    case 3: return { kind: 3, actor: r.integer() };
+    case 4: return { kind: 4, body: getBodyId(r), to: [r.finite(), r.finite()] };
+    case 5: return { kind: 5, actor: r.integer(), at: [r.finite(), r.finite()], aim: r.finite() };
+    case 6: return { kind: 6, actor: r.integer() };
+    default: return r.unknownTag();
+  }
+}
+
+export function getBotLabel(r: WordReader): BotLabel {
+  return {
+    rank: r.u32(),
+    opportunistic: r.flag(),
+  };
+}
+
+export function getCarried(r: WordReader): Carried {
+  switch (r.u32()) {
+    case 0: return { kind: 0, body: getBodyId(r), impulse: [r.finite(), r.finite()] };
+    case 1: return { kind: 1, actor: r.integer() };
+    case 2: return { kind: 2, actor: r.integer(), gate: r.u32(), open: r.flag(), locked: r.flag() };
+    default: return r.unknownTag();
+  }
+}
+
+export function getLiveStep(r: WordReader): LiveStep {
+  return {
+    completed: getCompletedTick(r),
+    effects: r.list(getEffect),
+  };
+}
+
+export function getCompletedTick(r: WordReader): CompletedTick {
+  return {
+    tick: r.u32(),
+    inbound: r.list(getInbound),
+    changes: getChanges(r),
+    discontinuities: r.list(getDiscontinuity),
+    discovery: getDiscovery(r),
+  };
+}
+
+export function getChanges(r: WordReader): Changes {
   return {
     actors: r.table(r => r.integer(), getActor),
     items: r.table(r => r.u32(), getGroundItem),
@@ -2437,14 +2540,14 @@ export function getState(r: WordReader): State {
     hooks: r.table(r => r.u32(), getHook),
     gates: r.table(r => r.u32(), getGate),
     traps: r.table(r => r.u32(), getTrap),
-    stations: r.table(r => r.u32(), getStation),
     containers: r.table(r => r.u32(), getContainer),
     barrels: r.table(r => r.u32(), getBarrel),
     exits: r.list(getExtraction),
-    sensors: r.list(r => ([r.finite(), r.finite()] as readonly [number, number])),
     hazardX: r.flag() ? r.finite() : null,
     blood: r.table(r => r.u32(), getBlood),
-    bloodThrown: r.u32(),
+    removed: r.list(getEntity),
+    poses: r.table(getBodyId, getPose),
+    events: r.list(getEvent),
   };
 }
 
@@ -2625,37 +2728,6 @@ export function getLoot(r: WordReader): Loot {
   }
 }
 
-export function getProjectile(r: WordReader): Projectile {
-  return {
-    source: getEntity(r),
-    position: [r.finite(), r.finite()],
-    velocity: [r.finite(), r.finite()],
-    damage: r.finite(),
-    bleed: r.finite(),
-    activeFrom: r.u32(),
-    expiresAt: r.u32(),
-    tool: r.flag() ? r.name(ToolKindNames) : null,
-  };
-}
-
-export function getEntity(r: WordReader): Entity {
-  switch (r.u32()) {
-    case 0: return { kind: 0, id: r.integer() };
-    case 1: return { kind: 1, id: r.u32() };
-    case 2: return { kind: 2, id: r.u32() };
-    case 3: return { kind: 3, id: r.u32() };
-    case 4: return { kind: 4, id: r.u32() };
-    case 5: return { kind: 5, id: r.u32() };
-    case 6: return { kind: 6, id: r.u32() };
-    case 7: return { kind: 7, id: r.u32() };
-    case 8: return { kind: 8, id: r.u32() };
-    case 9: return { kind: 9, id: r.u32() };
-    case 10: return { kind: 10 };
-    case 11: return { kind: 11, id: r.u32() };
-    default: return r.unknownTag();
-  }
-}
-
 export function getHook(r: WordReader): Hook {
   return {
     owner: r.integer(),
@@ -2701,13 +2773,6 @@ export function getTrapKind(r: WordReader): TrapKind {
     case 3: return { kind: 'spider', home: [r.finite(), r.finite()], target: r.flag() ? r.integer() : null };
     default: return r.unknownTag();
   }
-}
-
-export function getStation(r: WordReader): Station {
-  return {
-    kind: r.name(StationKindNames),
-    position: [r.finite(), r.finite()],
-  };
 }
 
 export function getContainer(r: WordReader): Container {
@@ -2758,155 +2823,6 @@ export function getBlood(r: WordReader): Blood {
     thrown: r.u32(),
     landed: r.u32(),
     until: r.u32(),
-  };
-}
-
-export function getBodyId(r: WordReader): BodyId {
-  switch (r.u32()) {
-    case 0: return { kind: 0, id: r.integer() };
-    case 1: return { kind: 1, id: r.u32() };
-    case 7: return { kind: 7, id: r.u32() };
-    case 4: return { kind: 4, id: r.u32() };
-    case 8: return { kind: 8, id: r.u32() };
-    case 9: return { kind: 9, id: r.u32() };
-    default: return r.unknownTag();
-  }
-}
-
-export function getDoorMemory(r: WordReader): DoorMemory {
-  return {
-    open: r.flag(),
-    locked: r.flag(),
-  };
-}
-
-export function getInbound(r: WordReader): Inbound {
-  switch (r.u32()) {
-    case 0: return { kind: 'command', command: getCommand(r) };
-    case 1: return { kind: 'observation', observation: getObservation(r) };
-    case 2: return { kind: 'carried', carried: getCarried(r) };
-    default: return r.unknownTag();
-  }
-}
-
-export function getCommand(r: WordReader): Command {
-  return {
-    actor: r.integer(),
-    source: r.name(CommandSourceNames),
-    tick: r.u32(),
-    seq: r.integer(),
-    input: getInput(r),
-  };
-}
-
-export function getInput(r: WordReader): Input {
-  return {
-    movement: [r.finite(), r.finite()],
-    aim: r.flag() ? r.finite() : null,
-    sneak: r.flag(),
-    attack: r.flag(),
-    utilitySlot: r.flag() ? r.u32() : null,
-    skill: r.flag(),
-    interact: r.flag(),
-    target: r.flag() ? getTarget(r) : null,
-    slot: r.flag() ? r.u32() : null,
-    moveSlot: r.flag() ? [r.u32(), r.u32()] : null,
-    drop: r.flag() ? getDropSlot(r) : null,
-    reload: r.flag(),
-    dropAmmo: r.flag() ? getDropAmmo(r) : null,
-    transit: r.flag() ? r.u32() : null,
-  };
-}
-
-export function getTarget(r: WordReader): Target {
-  switch (r.u32()) {
-    case 0: return { kind: 0 };
-    case 1: return { kind: 1, id: r.u32() };
-    case 2: return { kind: 2, id: r.u32() };
-    case 3: return { kind: 3, id: r.u32() };
-    case 4: return { kind: 4, id: r.u32() };
-    case 5: return { kind: 5 };
-    default: return r.unknownTag();
-  }
-}
-
-export function getDropSlot(r: WordReader): DropSlot {
-  switch (r.u32()) {
-    case 0: return { kind: 'selected' };
-    case 1: return { kind: 'slot', slot: r.u32() };
-    default: return r.unknownTag();
-  }
-}
-
-export function getDropAmmo(r: WordReader): DropAmmo {
-  return {
-    family: r.name(AmmoFamilyNames),
-    count: r.u32(),
-  };
-}
-
-export function getObservation(r: WordReader): Observation {
-  switch (r.u32()) {
-    case 0: return { kind: 0, actor: r.integer(), ticks: r.u32() };
-    case 1: return { kind: 1, actor: r.integer(), ticks: r.u32() };
-    case 2: return { kind: 2, actor: r.integer(), kit: r.flag() ? r.below(4) as KitId : null, botLabel: r.flag() ? getBotLabel(r) : null };
-    case 3: return { kind: 3, actor: r.integer() };
-    case 4: return { kind: 4, body: getBodyId(r), to: [r.finite(), r.finite()] };
-    case 5: return { kind: 5, actor: r.integer(), at: [r.finite(), r.finite()], aim: r.finite() };
-    case 6: return { kind: 6, actor: r.integer() };
-    default: return r.unknownTag();
-  }
-}
-
-export function getBotLabel(r: WordReader): BotLabel {
-  return {
-    rank: r.u32(),
-    opportunistic: r.flag(),
-  };
-}
-
-export function getCarried(r: WordReader): Carried {
-  switch (r.u32()) {
-    case 0: return { kind: 0, body: getBodyId(r), impulse: [r.finite(), r.finite()] };
-    case 1: return { kind: 1, actor: r.integer() };
-    case 2: return { kind: 2, actor: r.integer(), gate: r.u32(), open: r.flag(), locked: r.flag() };
-    default: return r.unknownTag();
-  }
-}
-
-export function getLiveStep(r: WordReader): LiveStep {
-  return {
-    completed: getCompletedTick(r),
-    effects: r.list(getEffect),
-  };
-}
-
-export function getCompletedTick(r: WordReader): CompletedTick {
-  return {
-    tick: r.u32(),
-    inbound: r.list(getInbound),
-    changes: getChanges(r),
-    discontinuities: r.list(getDiscontinuity),
-    discovery: getDiscovery(r),
-  };
-}
-
-export function getChanges(r: WordReader): Changes {
-  return {
-    actors: r.table(r => r.integer(), getActor),
-    items: r.table(r => r.u32(), getGroundItem),
-    projectiles: r.table(r => r.u32(), getProjectile),
-    hooks: r.table(r => r.u32(), getHook),
-    gates: r.table(r => r.u32(), getGate),
-    traps: r.table(r => r.u32(), getTrap),
-    containers: r.table(r => r.u32(), getContainer),
-    barrels: r.table(r => r.u32(), getBarrel),
-    exits: r.list(getExtraction),
-    hazardX: r.flag() ? r.finite() : null,
-    blood: r.table(r => r.u32(), getBlood),
-    removed: r.list(getEntity),
-    poses: r.table(getBodyId, getPose),
-    events: r.list(getEvent),
   };
 }
 
@@ -3050,6 +2966,32 @@ export function getSnapshot(r: WordReader): Snapshot {
     tick: r.u32(),
     state: getState(r),
     poses: r.table(getBodyId, getPose),
+  };
+}
+
+export function getState(r: WordReader): State {
+  return {
+    actors: r.table(r => r.integer(), getActor),
+    items: r.table(r => r.u32(), getGroundItem),
+    projectiles: r.table(r => r.u32(), getProjectile),
+    hooks: r.table(r => r.u32(), getHook),
+    gates: r.table(r => r.u32(), getGate),
+    traps: r.table(r => r.u32(), getTrap),
+    stations: r.table(r => r.u32(), getStation),
+    containers: r.table(r => r.u32(), getContainer),
+    barrels: r.table(r => r.u32(), getBarrel),
+    exits: r.list(getExtraction),
+    sensors: r.list(r => ([r.finite(), r.finite()] as readonly [number, number])),
+    hazardX: r.flag() ? r.finite() : null,
+    blood: r.table(r => r.u32(), getBlood),
+    bloodThrown: r.u32(),
+  };
+}
+
+export function getStation(r: WordReader): Station {
+  return {
+    kind: r.name(StationKindNames),
+    position: [r.finite(), r.finite()],
   };
 }
 

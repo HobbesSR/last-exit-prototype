@@ -41,7 +41,7 @@ const SUPPORTED_TOOLS: [ToolKind; 7] = [
 
 /// Whether a starred case could yield a tool the bot can use with its current inventory (18, B-10).
 pub(super) fn any_supported_tool(items: &ItemRules, inventory: &Inventory) -> bool {
-    items.dedicated_tool_slot
+    items.switches.dedicated_tool_slot
         && SUPPORTED_TOOLS.iter().any(|&kind| {
             items.catalogue.get(kind.definition_id()).is_some() && can_use_tool(inventory, kind)
         })
@@ -60,7 +60,7 @@ pub(in crate::tick) fn wants_tool(
     count: u32,
     quality: u8,
 ) -> bool {
-    if !items.dedicated_tool_slot || !can_use_tool(inventory, kind) {
+    if !items.switches.dedicated_tool_slot || !can_use_tool(inventory, kind) {
         return false;
     }
     let throwable = items.catalogue.throwable(kind);
@@ -262,7 +262,7 @@ mod tests {
 
     fn rules() -> Combat {
         let mut rules = Combat::default();
-        rules.items.dedicated_tool_slot = true;
+        rules.items.switches.dedicated_tool_slot = true;
         let explosive = ThrowableTuning {
             stack_capacity: 3,
             spawn_count: 2,

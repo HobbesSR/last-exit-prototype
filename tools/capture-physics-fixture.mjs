@@ -12,6 +12,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { CONTENT, botTrace, scriptedTrace, seeds, traceArenas } from '../tests/characterization-physics-scenarios.js';
 import { PHYSICS_VERSION } from '../shared/simulation.ts';
 import { initCore } from '../shared/core.ts';
+import { buildCore } from './build-core.mjs';
 import { prepareTileRevisionNavigation } from './navigation/tile-revision-cache.mjs';
 
 const FILE = 'tests/fixtures/behavior-physics-1.v8.gz';
@@ -19,6 +20,7 @@ const checkpoint = process.argv.find(a => a.startsWith('--checkpoint='))?.split(
 if (!checkpoint) throw new Error('Name the checkpoint: --checkpoint=<name>');
 const cacheDir = process.argv.find(a => a.startsWith('--navigation-cache='))?.slice('--navigation-cache='.length);
 if (cacheDir === '') throw new Error('Name a directory: --navigation-cache=<dir>');
+buildCore(); // A stale core would freeze old rules (27.4).
 if (cacheDir) mkdirSync(cacheDir, { recursive: true });
 const cacheCore = cacheDir ? await initCore() : undefined;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');

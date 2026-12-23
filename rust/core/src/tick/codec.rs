@@ -12,7 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use super::bots::{BotTrace, Settings};
+use super::bots::{BotTrace, RosterBot};
 use super::presentation::{Effect, EffectKind};
 use super::*;
 use crate::discovery::DiscoveryMap;
@@ -22,19 +22,27 @@ use crate::sight::{GateSet, SightIndex};
 
 /// Everything a match start takes besides the map's handles.
 #[derive(Layout)]
-#[layout(check = Setup::refused)]
 pub struct Setup {
     pub seed: u64,
     pub time_limit: Tick,
+    /// What `state` is built from, and empty once it has been.
+    pub opening: Opening,
+    /// Built from `opening` once the content and catalogue it needs are read.
+    #[layout(skip)]
     pub state: State,
     pub bodies: BTreeMap<BodyId, BodySpec>,
     pub hazard_areas: Vec<[f64; 4]>,
-    pub wall: Option<Wall>,
+    /// Whether the hazard wall closes, as the content times it.
+    pub wall: bool,
     /// The world box actors and spots must lie in: `min x, min y, max x, max y`.
     pub bounds: Option<[f64; 4]>,
     pub entry_x: f64,
-    pub bots: Settings,
-    pub combat: Combat,
+    /// In roster order.
+    pub roster: Vec<RosterBot>,
+    pub content: MatchRules,
+    /// The content's items, resolved (`item-catalogue.ts`), in authored order.
+    pub catalogue: ItemCatalogue,
+    pub world: MatchWorld,
     /// Arranged knowledge per contestant (`Scenario::know`). Empty for a room.
     pub known: BTreeMap<ActorId, Known>,
     /// Only the time limit ends the match (`Scenario::endless`): the waiting yard's (#1428).
@@ -171,18 +179,28 @@ pub fn boundary() -> Boundary {
 }
 
 impl Setup {
-    /// Decodes a whole buffer. Any malformed or leftover word is an error.
+    /// Decodes a whole buffer and opens it. Any malformed or leftover word is an error, and so is an opening the match cannot
+    /// hold, at word zero.
     pub fn decode(words: &[f64]) -> Result<Self> {
         let mut setup: Self = decode(words)?;
-        let Combat {
-            movement,
-            reaches,
-            sizes,
-            ..
-        } = &mut setup.combat;
-        movement.index_surfaces();
-        reaches.sizes = *sizes;
-        Ok(setup)
+        let refusal = match setup.open() {
+            Ok(()) => setup.refused(),
+            Err(why) => Some(why),
+        };
+        match refusal {
+            Some(what) => Err(CodecError {
+                at: 0,
+                what,
+                opening_actor: None,
+            }),
+            None => Ok(setup),
+        }
+    }
+
+    fn open(&mut self) -> std::result::Result<(), &'static str> {
+        let opening = std::mem::take(&mut self.opening);
+        self.state = opening.state(self.content.exit_slots, &self.catalogue)?;
+        Ok(())
     }
 
     #[cfg(test)]
@@ -193,7 +211,7 @@ impl Setup {
     }
 
     /// What a setup's parts may not say together.
-    fn refused(&self) -> Option<&'static str> {
+    pub(super) fn refused(&self) -> Option<&'static str> {
         let refusals: [fn(&Self) -> Option<&'static str>; 5] = [
             Self::containers_refused,
             Self::opening_refused,
@@ -216,7 +234,7 @@ impl Setup {
     /// The opening's moving bodies as `try_start` inserts them, held to the body capacity every later placement keeps
     /// (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
     fn opening_refused(&self) -> Option<&'static str> {
-        let (state, drops) = (&self.state, &self.combat.items.drops);
+        let state = &self.state;
         let moving = self.bodies.iter().filter(|(id, spec)| {
             spec.params.kind != crate::physics::KIND_STATIC
                 && match id {
@@ -227,12 +245,12 @@ impl Setup {
                     _ => true,
                 }
         });
-        (moving.count() > drops.body_limit())
+        (moving.count() > DropTuning::ceiling(self.world.body_capacity))
             .then_some("the opening holds more moving bodies than the dynamic-body ceiling")
     }
 
     fn equipment_refused(&self) -> Option<&'static str> {
-        let (state, items) = (&self.state, &self.combat.items);
+        let (state, items, catalogue) = (&self.state, &self.content.items, &self.catalogue);
         let ordinary = items.ordinary_slot_count();
         let tool = |item: &CarriedItem| matches!(item.equipment.kind, EquipmentKind::Tool { .. });
         if items.dedicated_tool_slot
@@ -253,13 +271,13 @@ impl Setup {
         let mut carried = (state.actors.values())
             .flat_map(|actor| actor.inventory.slots.iter().flatten())
             .map(|item| item.equipment.kind);
-        (!ground.all(|kind| items.catalogue.supports(kind))
-            || !carried.all(|kind| items.catalogue.supports_carried(kind)))
+        (!ground.all(|kind| catalogue.supports(kind))
+            || !carried.all(|kind| catalogue.supports_carried(kind)))
         .then_some("opening equipment has no matching item definition")
     }
 
     fn roster_refused(&self) -> Option<&'static str> {
-        let (roster, actors) = (&self.bots.roster, &self.state.actors);
+        let (roster, actors) = (&self.roster, &self.state.actors);
         let seats: BTreeSet<_> = roster.iter().map(|seat| seat.actor).collect();
         if seats.len() != roster.len() || !seats.iter().all(|seat| actors.contains_key(seat)) {
             return Some("invalid bot roster seat");
@@ -284,17 +302,19 @@ impl Setup {
     /// buffers never alias the match's.
     #[allow(clippy::field_reassign_with_default)]
     pub fn into_scenario(self, handles: Handles<'_>) -> (Scenario, Combat, u64, Tick) {
+        let wall = (self.wall).then(|| self.content.wall(self.world.extent[0], self.time_limit));
+        let combat = Combat::of(self.content, self.catalogue, self.world);
         let mut scenario = Scenario::default();
         scenario.state = self.state;
         for (id, spec) in self.bodies {
             scenario.body(id, spec);
         }
-        scenario.floor_drag(self.combat.movement.floor_drag());
-        scenario.reaches(self.combat.reaches);
+        scenario.floor_drag(combat.movement.floor_drag());
+        scenario.reaches(combat.reaches);
         for area in self.hazard_areas {
             scenario.hazard_area(area);
         }
-        if let Some(wall) = self.wall {
+        if let Some(wall) = wall {
             scenario.hazard_wall(wall);
         }
         if let Some([x0, y0, x1, y1]) = self.bounds {
@@ -315,7 +335,7 @@ impl Setup {
         for (actor, known) in self.known {
             scenario.know(actor, known.surveyed, known.gates);
         }
-        (scenario, self.combat, self.seed, self.time_limit)
+        (scenario, combat, self.seed, self.time_limit)
     }
 }
 
@@ -337,7 +357,7 @@ impl LiveMatch {
     pub fn new(setup: &[f64], handles: Handles<'_>) -> Result<Self> {
         let mut setup = Setup::decode(setup)?;
         let planner = super::bots::Planner::new(
-            std::mem::take(&mut setup.bots),
+            setup.content.bots(std::mem::take(&mut setup.roster)),
             setup.entry_x,
             handles.roofs.map(DiscoveryMap::covers),
         );

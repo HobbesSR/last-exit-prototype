@@ -13,7 +13,7 @@ const SPECTER_REVEAL: Tick = 110;
 
 /// Bleed, for content that has it (17.8 LR9, LR10): the pool's fixed drain, and what each weapon kind's shot and the
 /// gladiators' melee add to it. Absent means no bleed anywhere.
-#[derive(Clone, Copy, Debug, Layout)]
+#[derive(Clone, Copy, Debug)]
 pub struct BleedRules {
     pub bleeding: Bleeding,
     /// Pistol, Rifle, Shotgun and Smg, in `WeaponKind` order. A shotgun's every pellet carries it.
@@ -51,7 +51,6 @@ impl ExplosiveBarrelRules {
     }
 }
 
-#[derive(Layout)]
 pub struct CombatRules {
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
@@ -63,13 +62,6 @@ pub struct CombatRules {
     pub bleed: Option<BleedRules>,
     pub death_blood: Option<DeathBloodRules>,
     pub explosive_barrel: Option<ExplosiveBarrelRules>,
-}
-
-impl Combat {
-    /// What a setup may not state.
-    fn refused(&self) -> Option<&'static str> {
-        (self.discovery_cell_size <= 0.0).then_some("world sizes must be positive")
-    }
 }
 
 impl Default for CombatRules {
@@ -87,9 +79,8 @@ impl Default for CombatRules {
     }
 }
 
-/// The staged tick's movement, combat, inventory, interaction, hazard and admission rules.
-#[derive(Layout)]
-#[layout(check = Combat::refused)]
+/// The staged tick's movement, combat, inventory, interaction, hazard and admission rules, which a match derives from its
+/// content (`content.rs`).
 pub struct Combat {
     /// Each role's hurt, hit and clearance sizes, from the match's content (52, #1982).
     pub sizes: ActorSizes,

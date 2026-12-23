@@ -38,51 +38,58 @@ async function game(obstacles = []) {
   return createGame(11, map, content);
 }
 
+/** The state the core opens `s` in. */
+function openingState(s, { setup, ids } = matchSetup(s)) {
+  const match = new TickMatch(s, setup, ids, 0);
+  try { return match.snapshot().state; } finally { match.dispose(); }
+}
+
 test('a game maps to a setup whose IDs and bodies follow the arrangement', async () => {
   const s = await game();
   try {
-    const { setup, ids } = matchSetup(s);
+    const { setup, ids } = matchSetup(s), state = openingState(s, { setup, ids });
+    // The arrangement's own records cross, and the core makes the state of them (docs/27.5 stage 9).
+    assert.equal(setup.opening.items, s.items);
     // Every player is an actor with its own word, and the maps invert.
-    const words = setup.state.actors.map(a => a.id);
+    const words = state.actors.map(a => a.id);
     assert.equal(new Set(words).size, s.players.length);
     for (const p of s.players) assert.equal(ids.playerOfActor.get(ids.actorOfPlayer.get(p.id)), p.id);
     assert.deepEqual(words, [0, 1, 2 ** 32]);
-    assert.equal(setup.state.actors[2].value.kit, KitId.striker);
-    assert.equal(setup.state.actors[0].value.kit, null);
+    assert.equal(state.actors[2].value.kit, KitId.striker);
+    assert.equal(state.actors[0].value.kit, null);
     assert.deepEqual(ids.gateIds.map(id => ids.gateIndex.get(id)), [0, 1]);
     assert.deepEqual(ids.stations.map(x => x.id), ['c0', 's0', 's1']);
     assert.equal(ids.transitIndex.get('s1'), 2);
     assert.deepEqual(ids.propLabels, ['a', 'b']);
-    assert.deepEqual(setup.state.stations.map(x => x.value.kind), ['charging', 'transit', 'transit']);
-    assert.deepEqual(setup.state.gates.map(g => g.value.position), [[400, 300], [700, 300]]);
-    assert.deepEqual(setup.state.traps[1].value.kind, { kind: 'spider', home: [1260, 310], target: null });
-    assert.equal(setup.state.traps[0].value.readyAt, s.tick + 3);
-    assert.equal(setup.combat.items.drops.dropReserve, 48);
+    assert.deepEqual(state.stations.map(x => x.value.kind), ['charging', 'transit', 'transit']);
+    assert.deepEqual(state.gates.map(g => g.value.position), [[400, 300], [700, 300]]);
+    assert.deepEqual(state.traps[1].value.kind, { kind: 'spider', home: [1260, 310], target: null });
+    assert.equal(state.traps[0].value.readyAt, s.tick + 3);
+    // The match's own content crosses as it is, and the core derives its tuning from it (docs/27.5 stage 8).
+    assert.equal(setup.content, s.content);
+    assert.equal(setup.content.worldPhysics.dropReserve, 48);
     // The core takes each role's hurt, hit and clearance from the content, with no copy of its own (#1982 step 3b).
     const sizes = contentSizes(s.content);
     for (const role of ['contestant', 'gladiator']) {
-      assert.deepEqual(setup.combat.sizes[role], { hurt: sizes[role].hurt, hit: sizes[role].hit, clearance: sizes[role].clearance }, role);
+      assert.deepEqual(setup.world.sizes[role], sizes[role], role);
     }
-    // Reaches, their basis and the respawn rules come from the content too (#1982 step 3c).
-    assert.deepEqual(setup.combat.reaches, s.content.reaches);
-    assert.deepEqual(setup.combat.respawn, s.content.respawn);
-    assert.equal(setup.combat.interactions.tile, TILE);
-    assert.equal(setup.combat.discoveryCellSize, DISCOVERY_CELL_SIZE);
-    assert.deepEqual(setup.combat.items.catalogue.map(({ id }) => id), s.content.itemIds);
-    const rifle = setup.combat.items.catalogue.find(({ id }) => id === 'rifle').item;
+    assert.equal(setup.world.tile, TILE);
+    assert.equal(setup.world.discoveryCellSize, DISCOVERY_CELL_SIZE);
+    assert.deepEqual(setup.catalogue.map(({ id }) => id), s.content.itemIds);
+    const rifle = setup.catalogue.find(({ id }) => id === 'rifle');
     assert.equal(rifle.tier, 1);
     assert.ok(rifle.labels.includes('weapon'));
     const { family, magazine, reloadTicks } = s.content.reloading.weapons.rifle;
-    assert.deepEqual(rifle.tuning.weapon.magazine, { family, capacity: magazine, reloadTicks });
+    assert.deepEqual(rifle.magazine, { family, magazine, reloadTicks });
     assert.deepEqual(setup.bounds, [0, 0, s.map.width, s.map.height]);
-    assert.deepEqual(setup.state.items.map(x => x.value.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
+    assert.deepEqual(state.items.map(x => x.value.loot.kind).slice(0, 4), ['equipment', 'equipment', 'accessKey', 'ammo']);
     // Every body row is there.
     const kinds = new Map();
     for (const { id } of setup.bodies) kinds.set(entityName(id.kind), (kinds.get(entityName(id.kind)) ?? 0) + 1);
     assert.equal(kinds.get('actor'), s.players.length);
     // Every ground item starts unplaced, with no body row: the new tick admits them at T1.
     assert.equal(kinds.get('item'), undefined);
-    assert.ok(setup.state.items.every(x => x.value.unplacedAt !== null));
+    assert.ok(state.items.every(x => x.value.unplacedAt !== null));
     assert.equal(kinds.get('prop'), 2);
     assert.equal(kinds.get('gate'), 2);
     assert.equal(kinds.get('geometry'), ids.geometryIds.length);
@@ -106,9 +113,9 @@ for (const [kind, expected] of [
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    const source = { kind: EntityId.actor, id: setup.state.actors[0].id };
+    const source = { kind: EntityId.actor, id: ids.actorOfPlayer.get(s.players[0].id) };
     for (const [id, tool] of [[1, null], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
-      setup.state.projectiles.push({ id, value: { source, tool, position: [470, 120], velocity: [60, 0],
+      setup.opening.projectiles.push({ id, value: { source, tool, position: [470, 120], velocity: [60, 0],
         damage: 1, bleed: 0, activeFrom: 0, expiresAt: 20 } });
     }
     match = new TickMatch(s, setup, ids);
@@ -122,9 +129,9 @@ test('the live tick passes a shot through chain-link and stops thrown tools', as
   let match;
   try {
     const { setup, ids } = matchSetup(s);
-    const source = { kind: EntityId.actor, id: setup.state.actors[0].id };
+    const source = { kind: EntityId.actor, id: ids.actorOfPlayer.get(s.players[0].id) };
     for (const [id, tool] of [[1, null], [2, 'explosive-grenade'], [3, 'throwing-star']]) {
-      setup.state.projectiles.push({ id, value: { source, tool, position: [470, 120], velocity: [60, 0],
+      setup.opening.projectiles.push({ id, value: { source, tool, position: [470, 120], velocity: [60, 0],
         damage: 1, bleed: 0, activeFrom: 0, expiresAt: 20 } });
     }
     match = new TickMatch(s, setup, ids);
@@ -138,27 +145,25 @@ test('the live tick passes a shot through chain-link and stops thrown tools', as
   } finally { match?.dispose(); disposePhysics(s); }
 });
 
-test('match duration and wall close follow the content and declared map size', async () => {
+test('match duration follows the content and declared map size', async () => {
   const { map } = arena({ cols: 6, rows: 4, seed: 11 });
   const timing = defaultContent();
   const cases = [
-    [timing, '12x6', 6 * 60, 30],
-    [timing, '24x12', 9 * 60, 30],
-    [timing, '36x18', 12 * 60, 30],
-    [timing, { zoneWidth: 6, zoneHeight: 4 }, 10 * 60, 30],
-    [contentById('content-18'), '12x6', 10 * 60, 0],
-    // These custom limits leave either five seconds or no time after grace.
-    [timing, '12x6', 6 * 60, 2.5, 65],
-    [timing, '12x6', 6 * 60, 0, 40],
+    [timing, '12x6', 6 * 60],
+    [timing, '24x12', 9 * 60],
+    [timing, '36x18', 12 * 60],
+    [timing, { zoneWidth: 6, zoneHeight: 4 }, 10 * 60],
+    [contentById('content-18'), '12x6', 10 * 60],
+    [timing, '12x6', 6 * 60, 40],
   ];
-  for (const [content, size, seconds, leadSeconds, customLimit] of cases) {
+  // When the wall closes within it is the core's (`MatchRules::wall`), and tested there.
+  assert.equal(timing.hazardCloseLeadTicks, 30 * 20);
+  for (const [content, size, seconds, customLimit] of cases) {
     const limitTicks = customLimit === undefined ? undefined : customLimit * 20;
     const s = await createGame(11, structuredClone(map), content, undefined, size, limitTicks);
     try {
       const { setup } = matchSetup(s);
-      const expectedLimit = (customLimit ?? seconds) * 20;
-      assert.equal(setup.timeLimit, expectedLimit);
-      assert.equal(setup.wall.closeTick, expectedLimit - leadSeconds * 20);
+      assert.equal(setup.timeLimit, (customLimit ?? seconds) * 20);
       assert.equal(describeContent(content, size).durationTicks, seconds * 20);
     } finally { disposePhysics(s); }
   }
@@ -170,8 +175,7 @@ test('countdowns become deadlines and windows at the game\'s tick', async () => 
     const [c, , g] = s.players;
     Object.assign(c, { attackCd: 4, railCd: 2, boost: 3, cloak: 1, stun: 0, revealed: 7, heading: 1.25 }); c.input = { sneak: true };
     Object.assign(g, { cooldown: 9 });
-    const { setup } = matchSetup(s);
-    const a = setup.state.actors[0].value, b = setup.state.actors[2].value;
+    const { actors } = openingState(s), a = actors[0].value, b = actors[2].value;
     assert.deepEqual(a.deadlines, { skillReadyAt: 0, weaponReadyAt: 4, transitReadyAt: 2 });
     assert.deepEqual(a.statuses, [{ id: 'boost', value: { activeFrom: 0, expiresAt: 3 } }, { id: 'cloak', value: { activeFrom: 0, expiresAt: 1 } }, { id: 'reveal', value: { activeFrom: 0, expiresAt: 7 } }]);
     assert.equal(a.aim, 1.25); assert.equal(a.sneak, true);
@@ -198,8 +202,10 @@ test('a game that is not at its start, or holds what the state cannot, is refuse
     refused(() => { c.reload = { slot: 0, instanceId: 1, until: 9 }; }, () => { c.reload = null; }, /reload/);
     // The core numbers new items from the largest it holds, so a counter elsewhere would renumber them.
     const serial = s.itemSerial;
-    refused(() => { s.itemSerial = serial + 5; }, () => { s.itemSerial = serial; }, /next item ID/);
-    assert.ok(matchSetup(s));
+    s.itemSerial = serial + 5;
+    assert.throws(() => openingState(s), /next item ID/);
+    s.itemSerial = serial;
+    assert.ok(openingState(s));
   } finally { disposePhysics(s); }
 });
 
@@ -220,12 +226,11 @@ async function live(fn, adjust = () => {}) {
   } finally { match?.dispose(); disposePhysics(s); }
 }
 
-test('the match snapshot at tick 0 is the setup state', async () => {
+test('the match snapshot at tick 0 holds the arrangement', async () => {
   await live((match, setup, ids, s) => {
     const snap = match.snapshot();
     assert.equal(snap.tick, 0);
-    // Nothing is normalised: the codec round trip returns the state exactly (the wall starts at -80, as the game's does).
-    assert.deepEqual(snap.state, setup.state);
+    // The wall starts at -80, as the game's does.
     assert.equal(snap.state.hazardX, s.hazardX);
     // The dynamic bodies' poses: each actor at its record, then the props. Items have no body until T1.
     const at = (kind, id) => snap.poses.find(p => p.id.kind === kind && p.id.id === id)?.value.at;
@@ -254,7 +259,7 @@ test('two contestants arranged on one point: the first roster place keeps it, wh
       second.x = spot.x; second.y = spot.y;
       const { setup, ids } = matchSetup(s);
       // The bot roster is optional in the setup; the placement takes its order from the actors themselves.
-      if (roster === 'empty') setup.bots.roster = [];
+      if (roster === 'empty') setup.roster = [];
       match = new TickMatch(s, setup, ids);
       const a = openingAt(match, ids, first), b = openingAt(match, ids, second);
       assert.deepEqual(a, [spot.x, spot.y], `${roster}: the first roster place keeps its point`);
@@ -309,10 +314,9 @@ test('items are admitted by T1 under the reserve rule, and the match ends at its
     assert.equal(steps, 40);
     assert.equal(match.step(), null);
   }, setup => {
-    setup.combat.items.drops.bodyCapacity = 9;
-    setup.combat.items.drops.dropReserve = 2;
+    setup.world.bodyCapacity = 9;
+    setup.content = { ...setup.content, hazardGraceTicks: 10, worldPhysics: { ...setup.content.worldPhysics, dropReserve: 2 } };
     setup.timeLimit = 40;
-    setup.wall.graceTicks = 10;
   });
 });
 
@@ -372,8 +376,6 @@ test('building slots survive setup and the core', async () => {
     delete s.map.entry;
     assert.equal(matchSetup(s).setup.entryX, 0);
     assert.deepEqual(ids.buildingIds, ['building-a', 'building-z']);
-    assert.equal(setup.state.gates[0].value.building, 1);
-    assert.equal(setup.state.items[0].value.building, 1);
     match = new TickMatch(s, setup, ids);
     const state = match.snapshot().state;
     assert.equal(state.gates[0].value.building, 1);
@@ -435,14 +437,14 @@ test('a rejected setup reports the Rust CodecError reason and word offset throug
       assert.equal(new TextDecoder().decode(bytes), prefix + '\0');
     } finally { core.core_free(buffer, prefix.length + 1); }
     setup.bounds = bounds;
-    const { catalogue } = setup.combat.items;
-    setup.combat.items.catalogue = catalogue.filter(item => item.id !== 'rifle');
+    const { catalogue } = setup;
+    setup.catalogue = catalogue.filter(item => item.id !== 'rifle');
     assert.throws(
       () => new TickMatch(s, setup, ids),
       /the core refused the match setup: opening equipment has no matching item definition/,
     );
-    setup.combat.items.catalogue = catalogue;
-    setup.bots.roster[0].rank = setup.bots.roster.length + 1;
+    setup.catalogue = catalogue;
+    setup.roster[0].rank = setup.roster.length + 1;
     assert.throws(
       () => new TickMatch(s, setup, ids),
       /tick-match: the core refused the match setup: invalid bot roster ordering \(word \d+\)/,
@@ -462,12 +464,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     Object.assign(c1, { x: 150, y: 500 });
     Object.assign(g, { x: 530, y: 300, bot: false });
     const { setup, ids } = matchSetup(s);
-    const b = content.bleed;
-    assert.deepEqual(setup.combat.rules.bleed, { bleeding: { interval: b.intervalTicks, share: b.share, floor: b.floor, bound: CONTESTANT_HP }, melee: b.melee,
-      blood: { lifetime: b.bloodTicks, flightTicks: 4, nearDistance: 20, farDistance: 44, arcRadians: Math.PI / 2 },
-      weapons: ['pistol', 'rifle', 'shotgun', 'smg'].map(w => b.weapons[w] ?? 0) });
-    assert.equal(setup.combat.items.kitChannel, true);
-    assert.ok(setup.combat.items.catalogue.some(({ id, item }) => item.tuning.kind === 'cure' && id === 'bandage'));
+    assert.ok(setup.catalogue.some(({ id, kind }) => kind === 'cure' && id === 'bandage'));
     match = new TickMatch(s, setup, ids);
     const room = new RoomMatch(s, match);
     const [victim, striker] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
@@ -491,7 +488,7 @@ test('content-bleed-1 builds a setup the core accepts, and a gladiator strike le
     assert.equal(ownOf(c0).hitDamaged, hitDamaged);
     assert.equal('hitDamaged' in record(c1.id), false);
     assert.equal('bleedDrained' in record(c0.id), false, 'no bleedDrained until bleed drains');
-    for (let i = 0; i < b.intervalTicks + 2 && !record(c0.id).bleedDrained; i++) match.step();
+    for (let i = 0; i < content.bleed.intervalTicks + 2 && !record(c0.id).bleedDrained; i++) match.step();
     const drained = record(c0.id).bleedDrained;
     assert.ok(drained > 0, 'bleed drain accumulates on the bleeder');
     assert.equal(record(c0.id).hitDamaged, hitDamaged, 'pure bleed drain does not advance hitDamaged');
@@ -514,7 +511,6 @@ test("content-bleed-1 burns: the wall lowers a contestant's max health but not a
     Object.assign(c0, { x: 150, y: 300 });
     Object.assign(g, { x: 150, y: 500 });
     const { setup, ids } = matchSetup(s);
-    assert.deepEqual(setup.combat.hazards.burn, content.burn);
     match = new TickMatch(s, setup, ids);
     const room = new RoomMatch(s, match);
     const [contestant, gladiator] = [c0, g].map(p => ids.actorOfPlayer.get(p.id));
@@ -580,15 +576,14 @@ test('content-bleed-2 lowers bleed share to 0.15 with fixed floor 2 while keepin
   try {
     const [c0] = s.players;
     const { setup, ids } = matchSetup(s);
-    assert.equal(setup.combat.rules.bleed.bleeding.share, 0.15);
-    assert.equal(setup.combat.rules.bleed.bleeding.floor, 2);
-    const victim = ids.actorOfPlayer.get(c0.id);
-    setup.state.actors.find(a => a.id === victim).value.vitals.bleed = { pending: 20, nextAt: 1, credit: victim };
+    // A harmless shot that bleeds 20, from beside its target.
+    setup.opening.projectiles.push({ id: 1, value: { source: { kind: EntityId.trap, id: 0 }, tool: null, position: [c0.x - 60, c0.y], velocity: [60, 0],
+      damage: 0, bleed: 20, activeFrom: 0, expiresAt: 20 } });
     match = new TickMatch(s, setup, ids);
-    match.step();
-    const after = match.snapshot().state.actors[0].value.vitals;
-    assert.equal(after.bleedDrained, 3, '20 pending * 0.15 = 3 drained on the first step');
-    assert.equal(after.bleed.pending, 17);
+    const vitals = () => match.snapshot().state.actors[0].value.vitals;
+    for (let i = 0; i <= next.bleed.intervalTicks && !vitals().bleedDrained; i++) match.step();
+    assert.equal(vitals().bleedDrained, 3, '20 pending * 0.15 = 3 drained on the first drain');
+    assert.equal(vitals().bleed.pending, 17);
   } finally { match?.dispose(); disposePhysics(s); }
 });
 
@@ -606,9 +601,8 @@ test('both opt-in content sets throw a radial elimination burst (#1621, #1633)',
       Object.assign(c0, { x: 500, y: 300, hp: 1, bot: false });
       Object.assign(g, { x: 530, y: 300, bot: false });
       const { setup, ids } = matchSetup(s);
-      assert.ok(setup.combat.rules.deathBlood, id);
-      assert.equal(setup.combat.rules.deathBlood.count, 8, id);
-      assert.equal(setup.bots.bloodSearch, bloodSearch, id);
+      assert.equal(content.deathBlood.count, 8, id);
+      assert.equal(Boolean(content.bloodSearch), bloodSearch, id);
       match = new TickMatch(s, setup, ids);
       const striker = ids.actorOfPlayer.get(g.id);
       const command = { kind: 'command', command: { actor: striker, source: 'player', tick: 1, seq: 1, input: { ...emptyInput(), attack: true, aim: Math.PI } } };

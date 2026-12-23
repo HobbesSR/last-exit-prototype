@@ -1,14 +1,18 @@
 import { initCore, type CoreExports } from './core.ts';
+import { MOVEMENT_SPEED } from './movement.ts';
+import { HZ } from './simulation/rules.ts';
+import type { MotorTuning } from './simulation/tick-layout.generated.ts';
 import type { MotorSurface, Player, PlayerInput } from './types.ts';
 
-export interface MotorTuningInput {
-  readonly baseSpeed: readonly [number, number];
-  readonly boost: readonly [number, number];
-  readonly stun: number;
-  readonly sneak: number;
-  readonly acceleration: number;
-  readonly braking: number;
-}
+/**
+ * The motor's tuning, for the match and the client's prediction alike. It takes speed per second, while `MOVEMENT_SPEED` is
+ * per tick.
+ */
+export const motorTuning = ({ acceleration, braking }: { acceleration: number; braking: number }): MotorTuning => ({
+  baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
+  boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost],
+  stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak, acceleration, braking,
+});
 
 export interface MotorActorInput {
   readonly role: Player['role'];
@@ -26,8 +30,8 @@ export interface MotorOutput {
 }
 
 export interface MotorQuery {
-  eval(tuning: MotorTuningInput, actor: MotorActorInput, useSurfaces?: boolean): MotorOutput;
-  evalBatch(tuning: MotorTuningInput, actors: readonly MotorActorInput[], useSurfaces?: boolean): MotorOutput[];
+  eval(tuning: MotorTuning, actor: MotorActorInput, useSurfaces?: boolean): MotorOutput;
+  evalBatch(tuning: MotorTuning, actors: readonly MotorActorInput[], useSurfaces?: boolean): MotorOutput[];
   dispose(): void;
 }
 
@@ -56,7 +60,7 @@ export function createMotorQuerySync(core: CoreExports, surfaces: readonly Motor
   const token = { core, pointer };
   let disposed = false;
 
-  const evalBatch = (tuning: MotorTuningInput, actors: readonly MotorActorInput[], useSurfaces = true): MotorOutput[] => {
+  const evalBatch = (tuning: MotorTuning, actors: readonly MotorActorInput[], useSurfaces = true): MotorOutput[] => {
     if (disposed) throw new Error('motor-core: query is disposed');
     if (!actors.length) return [];
     const total = 8 + actors.length * 6;

@@ -14,22 +14,44 @@ const THROW_PROJECTILE_ORDINAL: u32 = 8;
 const OWNER_LOCKOUT: Tick = 20;
 const PICKUP_CONTEST: u64 = 0x7069_636b_0000_0000;
 
-#[derive(Default, Layout)]
+/// How a match's inventory and pickups behave, each off unless its content says otherwise.
+#[derive(Clone, Copy, Debug, Default, Layout, PartialEq)]
+pub struct ItemSwitches {
+    /// Four ordinary slots and a dedicated tool slot.
+    #[layout(optional)]
+    pub dedicated_tool_slot: bool,
+    /// Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held
+    /// (#1615).
+    #[layout(optional)]
+    pub auto_reload: bool,
+    /// Firearms require an interaction. Fresh firearm ammo goes into family reserves (#1607).
+    #[layout(optional)]
+    pub manual_weapon_pickup: bool,
+    /// Tools require an interaction: E takes one into the empty tool slot or swaps out the held tool (#1741).
+    #[layout(optional)]
+    pub manual_tool_pickup: bool,
+    /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
+    /// (#1558).
+    #[layout(optional)]
+    pub kit_channel: bool,
+}
+
+impl ItemSwitches {
+    pub(super) fn ordinary_slot_count(self) -> usize {
+        if self.dedicated_tool_slot {
+            4
+        } else {
+            SLOT_COUNT
+        }
+    }
+}
+
+#[derive(Default)]
 pub struct ItemRules {
     pub catalogue: ItemCatalogue,
     pub reloading: Option<ReloadTuning>,
     pub drops: DropTuning,
-    pub dedicated_tool_slot: bool,
-    /// Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held
-    /// (#1615).
-    pub auto_reload: bool,
-    /// Firearms require an interaction. Fresh firearm ammo goes into family reserves (#1607).
-    pub manual_weapon_pickup: bool,
-    /// Tools require an interaction: E takes one into the empty tool slot or swaps out the held tool (#1741).
-    pub manual_tool_pickup: bool,
-    /// A medkit channels for `channel_ticks` and heals and ends bleeding on completion, instead of healing at once
-    /// (#1558).
-    pub kit_channel: bool,
+    pub switches: ItemSwitches,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -94,7 +116,7 @@ fn reject(facts: &mut Vec<Fact>, actor: ActorId, reason: Rejection) {
 
 impl ItemRules {
     fn manual_firearm(&self, loot: Loot) -> bool {
-        self.manual_weapon_pickup
+        self.switches.manual_weapon_pickup
             && matches!(
                 loot,
                 Loot::Equipment(Equipment {
@@ -105,7 +127,7 @@ impl ItemRules {
     }
 
     fn manual_tool(&self, loot: Loot) -> bool {
-        self.manual_tool_pickup
+        self.switches.manual_tool_pickup
             && matches!(
                 loot,
                 Loot::Equipment(Equipment {
@@ -121,11 +143,7 @@ impl ItemRules {
     }
 
     pub(super) fn ordinary_slot_count(&self) -> usize {
-        if self.dedicated_tool_slot {
-            4
-        } else {
-            SLOT_COUNT
-        }
+        self.switches.ordinary_slot_count()
     }
 
     pub(super) fn prepare(
@@ -156,7 +174,7 @@ impl ItemRules {
                 });
             }
             if let Some(command) = command {
-                if self.dedicated_tool_slot
+                if self.switches.dedicated_tool_slot
                     && !stunned
                     && command.input.skill
                     && let Some(origin) = view.bodies.position(BodyId::Actor(id))
@@ -369,7 +387,7 @@ impl ItemRules {
             && (weapon_blocked
                 || move_selected
                 || usize::from(slot)
-                    >= self.ordinary_slot_count() + usize::from(self.dedicated_tool_slot)
+                    >= self.ordinary_slot_count() + usize::from(self.switches.dedicated_tool_slot)
                 || !inventory.select(slot))
         {
             reject(&mut writes.facts, id, Rejection::SelectSlot);
@@ -392,11 +410,11 @@ impl ItemRules {
             && let EquipmentKind::Stack { kind, count } = item.equipment.kind
             && count > 0
             && match kind {
-                Utility::Medkit if self.kit_channel => actor.vitals.hurt(),
+                Utility::Medkit if self.switches.kit_channel => actor.vitals.hurt(),
                 Utility::Medkit => actor.vitals.health.short(),
             }
         {
-            if self.kit_channel && kind == Utility::Medkit {
+            if self.switches.kit_channel && kind == Utility::Medkit {
                 // The kit is spent when the channel completes, and pressing again during it does nothing.
                 let channelling = actor
                     .channel
@@ -417,7 +435,7 @@ impl ItemRules {
             intents.push(ItemIntent::Utility { actor: id, kind });
             return false;
         }
-        if self.auto_reload
+        if self.switches.auto_reload
             && self.reloading.is_some()
             && input.attack
             && !drops_reload_family
@@ -599,7 +617,7 @@ impl ItemRules {
         let full = record.inventory.slots[..self.ordinary_slot_count()]
             .iter()
             .all(Option::is_some);
-        let manual_rules = self.manual_weapon_pickup || self.manual_tool_pickup;
+        let manual_rules = self.switches.manual_weapon_pickup || self.switches.manual_tool_pickup;
         if nominated.is_none() && (record.bot || !full && !manual_rules) {
             return Vec::new();
         }
@@ -684,7 +702,7 @@ impl ItemRules {
         let twin = held.equipment.quality == quality
             && matches!(held.equipment.kind, EquipmentKind::Tool { kind: held_kind, .. } if held_kind == kind);
         let slot = inventory::TOOL_SLOT as u8;
-        (self.manual_tool_pickup
+        (self.switches.manual_tool_pickup
             && (!bot || nominated)
             && !twin
             && self.swap_fits(inventory, slot, id, item))

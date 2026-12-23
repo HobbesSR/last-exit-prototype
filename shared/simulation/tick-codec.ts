@@ -15,9 +15,6 @@ export type * from './tick-layout.generated.ts';
 /** A body in the core's records, apart from the presentation's `BodyId` (`types.ts`). */
 export type BodyRef = BodyId;
 
-/** The slots an inventory has (`SLOT_COUNT` in `inventory.rs`). */
-export const SLOT_COUNT = 6;
-
 /** `actor_word` (`tick/order.rs`): `(kind << 32) | seat`, as a plain number. */
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
 

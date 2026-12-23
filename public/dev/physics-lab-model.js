@@ -42,7 +42,7 @@ function jellyBodies(at) {
 function startLab(s, props) {
   const { setup, ids } = matchSetup(s, props);
   // Free practice keeps the advancing hazard and extraction out of these small test arenas.
-  setup.wall = null;
+  setup.wall = false;
   setup.timeLimit = MAX_TICKS + 1;
   // All Lab actors are manual, so match setup needs no navigation world.
   const match = new TickMatch(s, setup, ids, 0);

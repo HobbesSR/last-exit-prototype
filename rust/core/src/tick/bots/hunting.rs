@@ -81,7 +81,7 @@ fn front_x(ctx: &Context<'_>, exit_x: f64) -> f64 {
 }
 impl Front {
     pub(super) fn update(&mut self, ctx: &Context<'_>) {
-        if ctx.settings.hunting != Hunting::Front || self.checked == Some(ctx.view.tick) {
+        if ctx.settings.hunting != Some(Hunting::Front) || self.checked == Some(ctx.view.tick) {
             return;
         }
         let tick = ctx.view.tick;
@@ -195,7 +195,7 @@ pub(super) fn target(
     mut stand: impl FnMut(Point) -> Point,
 ) -> Option<Point> {
     let tick = ctx.view.tick;
-    let front_mode = ctx.settings.hunting == Hunting::Front;
+    let front_mode = ctx.settings.hunting == Some(Hunting::Front);
     let goalkeep = front_mode && front.further_right;
     let investigating = front.charger.filter(|(p, t)| {
         front_mode
@@ -532,7 +532,7 @@ mod tests {
         let bodies = game.bodies.before_solve();
         let memory = BTreeMap::new();
         let settings = Settings {
-            hunting,
+            hunting: Some(hunting),
             roster,
             ..Settings::default()
         };

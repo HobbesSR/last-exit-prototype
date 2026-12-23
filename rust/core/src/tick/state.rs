@@ -179,6 +179,19 @@ pub enum Kit {
     Hook,
 }
 
+impl Kit {
+    /// The kit content and players name.
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "warden" => Some(Self::Warden),
+            "specter" => Some(Self::Specter),
+            "striker" => Some(Self::Striker),
+            "hook" => Some(Self::Hook),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub struct GroundItem {
     pub building: Option<u32>,
