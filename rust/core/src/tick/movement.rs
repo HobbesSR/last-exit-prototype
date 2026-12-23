@@ -8,17 +8,13 @@ use crate::floor_drag::{Floor, SURFACE_STRIDE};
 use crate::grid::Grid;
 use crate::math::{cos, sin};
 
+use super::drive::{DASH_COOLDOWN, drive, uses_tool};
 use super::hook;
 use super::inventory::TOOL_SLOT;
-use super::motor::{MotorInput, motor, surface_order};
+use super::motor::{MotorInput, surface_order};
 use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
-pub const DASH_DURATION: Tick = 4;
-/// Standalone/test default for `Movement::prepare`; matches read Dash's cooldown from `ItemCatalogue`.
-pub const DASH_COOLDOWN: Tick = 120;
-pub const DASH_SPEED: f64 = 600.0;
-const DASH_ACCEL: f64 = 48_000.0;
 
 fn drops_tool(input: Input, inventory: &Inventory) -> bool {
     match input.drop {
@@ -212,16 +208,10 @@ impl Movement {
             };
             let mut boosted = status(Status::Boost);
             let stunned = status(Status::Stun);
-            let mut active_dash = if stunned {
-                None
-            } else {
-                actor.dash.filter(|dash| dash.window.contains(tick))
-            };
+            let mut active_dash = actor.dash.filter(|dash| dash.carries(tick, stunned));
             if id.kind == ActorKind::Contestant
-                && input.skill
+                && uses_tool(input.skill, stunned, drops_tool(input, &actor.inventory))
                 && !consumed_skill.contains(&id)
-                && !stunned
-                && !drops_tool(input, &actor.inventory)
                 && let Some(item) = actor.inventory.slots[TOOL_SLOT]
             {
                 match item.equipment.kind {
@@ -257,13 +247,7 @@ impl Movement {
                                 reason: Rejection::SkillCooldown,
                             });
                         } else {
-                            let dash = Dash {
-                                window: Window {
-                                    active_from: tick,
-                                    expires_at: tick.saturating_add(DASH_DURATION),
-                                },
-                                aim,
-                            };
+                            let dash = Dash::begin(tick, aim);
                             let cooldown = match catalogue {
                                 Some(catalogue) => catalogue
                                     .tool_cooldown(ToolKind::Dash)
@@ -326,28 +310,22 @@ impl Movement {
             }
             writes.motors.insert(
                 body,
-                if let Some(dash) = active_dash {
-                    Motor {
-                        velocity: [cos(dash.aim) * DASH_SPEED, sin(dash.aim) * DASH_SPEED],
-                        acceleration: DASH_ACCEL,
-                    }
-                } else {
-                    motor(
-                        &self.motor,
-                        self.surface_index
-                            .at(position[0], position[1])
-                            .into_iter()
-                            .map(|i| &self.surfaces[i as usize]),
-                        MotorInput {
-                            kind: id.kind,
-                            position,
-                            axes: input.movement,
-                            boosted,
-                            stunned,
-                            sneak,
-                        },
-                    )
-                },
+                drive(
+                    &self.motor,
+                    self.surface_index
+                        .at(position[0], position[1])
+                        .into_iter()
+                        .map(|i| &self.surfaces[i as usize]),
+                    MotorInput {
+                        kind: id.kind,
+                        position,
+                        axes: input.movement,
+                        boosted,
+                        stunned,
+                        sneak,
+                    },
+                    active_dash,
+                ),
             );
         }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::tick::movement::{DASH_COOLDOWN, DASH_DURATION};
+use crate::tick::drive::{DASH_COOLDOWN, DASH_DURATION};
 
 fn scenario() -> Scenario {
     let mut scenario = Scenario::default();

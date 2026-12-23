@@ -10,6 +10,7 @@ pub mod codec;
 mod combat;
 mod content;
 mod discovery;
+mod drive;
 mod hazards;
 mod hearing;
 mod hook;
