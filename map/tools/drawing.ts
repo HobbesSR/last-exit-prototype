@@ -47,6 +47,7 @@ export const FEATURES = {
   charger: feature("charger", "#ffe98a"),
   warp: feature("transit station", "#9bd6e6"),
   "starter-tool": feature("starter tool", "#8eddeb"),
+  "extra-charger": feature("extra charger", "#ffc24a"),
   loot: feature("loot", "#ffe06b"),
   "gun-case": feature("gun case", "#b9c7b8"),
   "starred-case": feature("starred case", "#f2d27a"),
@@ -108,7 +109,7 @@ function colours<K extends Feature>(keys: readonly K[]): Record<K, string> {
 
 export const PART_FILL = colours(PARTS);
 export const PORTAL_LINE = FEATURES.portal.color;
-export const SITES = ["spawn", "hunter-spawn", "exit", "charger", "warp", "starter-tool"] as const;
+export const SITES = ["spawn", "hunter-spawn", "exit", "charger", "warp", "starter-tool", "extra-charger"] as const;
 export const SITE_COLOURS: Record<string, string> = colours(SITES);
 export const NAKED_LOOT = FEATURES.loot.color;
 export const CONTAINER_COLOURS: Record<LootContainerKind, string> = colours(["gun-case", "starred-case", "ammo-canister"]);

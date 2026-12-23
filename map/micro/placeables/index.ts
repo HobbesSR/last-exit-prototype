@@ -18,6 +18,8 @@ import { PARK_HEDGE_POCKET } from './park-hedge-pocket.ts';
 import { PARK_HEDGE_BLOCK } from './park-hedge-block.ts';
 import { PLANT_MACHINE } from './plant-machine.ts';
 import { PLANT_PIPE_RUN } from './plant-pipe-run.ts';
+import { WORKS_MACHINE } from './works-machine.ts';
+import { PIPE_RACK } from './pipe-rack.ts';
 import { MARKET_STALL } from './market-stall.ts';
 import { LANDMARK_SITE } from './landmark-site.ts';
 import { EXPLOSIVE_BARREL } from './explosive-barrel.ts';
@@ -53,6 +55,8 @@ export const PLACEABLES: Readonly<Record<string, Placeable<any, unknown>>> = Obj
   [MARKET_STALL.id]: MARKET_STALL,
   [LANDMARK_SITE.id]: LANDMARK_SITE,
   [EXPLOSIVE_BARREL.id]: EXPLOSIVE_BARREL,
+  [WORKS_MACHINE.id]: WORKS_MACHINE,
+  [PIPE_RACK.id]: PIPE_RACK,
 });
 
 

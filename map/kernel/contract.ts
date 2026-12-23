@@ -110,16 +110,23 @@ export const bodiesOf = (parent: Pick<RegionBrief, 'bodies'>): Pick<RegionBrief,
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }
 /**
- * What a guarantee site can be: a core element a class rule asks for, or a starter tool. The chain asks
- * for starter tools by the `starterTools` brief parameter rather than by class rule (#1659, 20.3).
+ * What a guarantee site can be: a core element a class rule asks for, a starter tool, or a region's extra
+ * charger. The last two are asked for by brief parameter rather than by class rule (#1659, 20.3; #1834).
  */
-export type SiteKind = CoreElementKind | 'starter-tool';
+export type SiteKind = CoreElementKind | 'starter-tool' | 'extra-charger';
+export const SITE_KINDS: readonly SiteKind[] = Object.freeze([...CORE_ELEMENT_KINDS, 'starter-tool', 'extra-charger']);
 export interface CoreElementSite extends Site { kind: SiteKind }
 /**
  * The brief parameter that asks a region for this many `starter-tool` sites near its first spawn. The chain
  * gives it to the first region whose brief asks for spawns, when `ChainParams.starterToolCount` is positive.
  */
 export const STARTER_TOOLS_PARAMETER = 'starterTools';
+/**
+ * The brief parameter that asks a region for this many `extra-charger` sites (#1834): chargers beside the
+ * map's dedicated ones, which set pieces promise and the report counts. A class states it, so a region
+ * whose class doesn't can't add a charger unreported.
+ */
+export const EXTRA_CHARGERS_PARAMETER = 'extraChargers';
 export type LootContainerKind = 'gun-case' | 'starred-case' | 'ammo-canister';
 /**
  * The ground each container kind's site reserves, as half extents in world units around the site, axis-aligned

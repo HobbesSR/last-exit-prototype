@@ -57,6 +57,10 @@ export function buildProductionGameMap(built: BuiltRegion, neighbors: readonly B
     });
   }
 
+  // Chargers are core element sites, which stamping leaves to the live adapter.
+  const chargers = regions.flatMap(reg => reg.coreElements.filter(site => site.kind === 'charger' || site.kind === 'extra-charger')
+    .map((site, idx) => ({ id: `${reg.brief.id}-charger-${idx}`, x: origin.x + site.x, y: origin.y + site.y, nodeId: reg.brief.id })));
+
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const c of built.brief.cells) {
     const wx = c.x * cellSize + origin.x;
@@ -76,6 +80,7 @@ export function buildProductionGameMap(built: BuiltRegion, neighbors: readonly B
       playableArea,
       appearance: context.map.appearance ?? {},
       containers,
+      chargers,
       items: [],
       physicsProps: [],
     },

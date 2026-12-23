@@ -9,7 +9,7 @@
  * The report diagnoses; it never rejects or repairs a map (51 principle 9). A defect names
  * an author or a builder to look at.
  */
-import { CORE_ELEMENT_KINDS, STARTER_TOOLS_PARAMETER } from "../../../kernel/contract.ts";
+import { CORE_ELEMENT_KINDS, EXTRA_CHARGERS_PARAMETER, SITE_KINDS, STARTER_TOOLS_PARAMETER } from "../../../kernel/contract.ts";
 import type { CoreElementKind, CoreElementSite, RegionResult, SiteKind } from "../../../kernel/contract.ts";
 import { CHAIN_TILE_SIZE, resolveCount } from "./library.ts";
 import { unprovenComponents } from "./proof.ts";
@@ -17,6 +17,8 @@ import type { Defect, InstanceCoreElementCount, MacroStages, SetPieceInstance } 
 
 const cellKey = (x: number, y: number): string => `${x},${y}`;
 const slotKey = (col: number, row: number): string => `${col},${row}`;
+/** The sites a brief's parameters ask for, by the parameter that does. No set piece class promises one (#1659, #1834). */
+const PARAMETER_SITES: Partial<Record<SiteKind, string>> = { "starter-tool": STARTER_TOOLS_PARAMETER, "extra-charger": EXTRA_CHARGERS_PARAMETER };
 
 export const measurement: MacroStages["measurement"] = (built, reachability, layout, library) => {
   const { cellSize, regions } = built;
@@ -40,16 +42,15 @@ export const measurement: MacroStages["measurement"] = (built, reachability, lay
     const { brief } = region, own = new Set(brief.cells.map(({ x, y }) => cellKey(x, y)));
     const asked = brief.coreElements ?? {}, found = new Map<SiteKind, number>();
     for (const site of region.coreElements) {
-      // A starter tool is the brief's parameter, not a set piece class's promise (#1659).
-      if (site.kind !== "starter-tool") sited.push({ site: site as CoreElementSite & { kind: CoreElementKind }, region });
+      if (PARAMETER_SITES[site.kind] === undefined) sited.push({ site: site as CoreElementSite & { kind: CoreElementKind }, region });
       found.set(site.kind, (found.get(site.kind) ?? 0) + 1);
       if (!own.has(cellKey(Math.floor(site.x / cellSize), Math.floor(site.y / cellSize))))
         defects.push({ kind: "broken-promise", regions: [brief.id], site,
           message: `region ${brief.id} sited a ${site.kind} at ${site.x},${site.y}, outside its own cells` });
     }
-    const tools = brief.parameters?.[STARTER_TOOLS_PARAMETER];
-    for (const kind of [...CORE_ELEMENT_KINDS, "starter-tool"] as const) {
-      const want = kind === "starter-tool" ? (typeof tools === "number" ? tools : 0) : asked[kind] ?? 0, got = found.get(kind) ?? 0;
+    for (const kind of SITE_KINDS) {
+      const parameter = PARAMETER_SITES[kind], stated = parameter && brief.parameters?.[parameter];
+      const want = parameter ? (typeof stated === "number" ? stated : 0) : asked[kind as CoreElementKind] ?? 0, got = found.get(kind) ?? 0;
       if (want !== got) defects.push({ kind: "broken-promise", regions: [brief.id],
         message: `region ${brief.id} sited ${got} ${kind} where its brief asked for ${want}` });
     }

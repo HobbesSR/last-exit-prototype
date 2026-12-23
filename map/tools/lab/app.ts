@@ -153,6 +153,7 @@ function chosenExperiments(): MapExperiments {
   return mapExperiments({
     skeleton,
     shipyardFences: select("shipyardFences").value,
+    plantLayout: select("plantLayout").value,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
   });
 }
@@ -161,6 +162,7 @@ function chosenExperiments(): MapExperiments {
 function fillExperiments(experiments: MapExperiments): void {
   select("skeleton").value = experiments.skeleton ?? "off";
   select("shipyardFences").value = experiments.shipyardFences ?? "all";
+  select("plantLayout").value = experiments.plantLayout ?? "yard";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
   // The menu's values are written as authored ("0.30"), so match by number.
   const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));

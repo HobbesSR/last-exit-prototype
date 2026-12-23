@@ -8,7 +8,7 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withRegionParams } from '../chain.ts';
+import { withPlantWorks, withRegionParams } from '../chain.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -28,6 +28,8 @@ export interface MapExperiments {
   skeletonExtraOpen?: number;
   /** Fence only a shipyard's strong hints (#2050, 54.3). */
   shipyardFences?: 'strong';
+  /** Build plants as works with an extra charger (#1834, 54.2). */
+  plantLayout?: 'works';
 }
 
 export interface MapLabState {
@@ -54,14 +56,18 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
   const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences'];
+  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences } = toggles;
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout } = toggles;
   const result: MapExperiments = {};
   if (shipyardFences !== undefined && shipyardFences !== 'all') {
     if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
     result.shipyardFences = shipyardFences;
+  }
+  if (plantLayout !== undefined && plantLayout !== 'yard') {
+    if (plantLayout !== 'works') throw new Error('experiments.plantLayout must be yard or works');
+    result.plantLayout = plantLayout;
   }
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
@@ -80,8 +86,9 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  * source. Without a skeleton the library's own is cleared, since "off" is stated (review 721).
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
+  const fenced = experiments.shipyardFences ? withRegionParams(library, { shipyardFences: experiments.shipyardFences }) : library;
   return {
-    ...(experiments.shipyardFences ? withRegionParams(library, { shipyardFences: experiments.shipyardFences }) : library),
+    ...(experiments.plantLayout ? withPlantWorks(fenced) : fenced),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }
@@ -97,8 +104,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences }) };
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */
