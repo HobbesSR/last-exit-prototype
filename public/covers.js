@@ -15,10 +15,23 @@ export function coverFrame(map, eye, inside, openings, roofMembers) {
   };
 }
 
-/** A roof's cover: revealed inside its group or at one of its openings, and fully faded then. */
-export function roofCover(group, centre, members, inside) {
-  return { group, ...centre, revealedAlpha: 0,
+/**
+ * A roof's cover: revealed inside its group or at one of its openings, and fully faded then. `roofId` is the roof or
+ * building it draws, by which `roofReveal` finds it.
+ */
+export function roofCover(roofId, group, centre, members, inside) {
+  return { roofId, group, ...centre, revealedAlpha: 0,
     reveals: frame => roofRevealed(inside(frame), openingDistance(frame.map, members, frame.eye, frame.openings)) };
+}
+
+/**
+ * What the fog query asks of each roof over a point (`RoofReveal` in `shared/sight-core.ts`): the test its drawing
+ * fades by, so what is under a roof shows exactly while the roof opens (15 "Covers"). `frameFor` gives the frame's
+ * `coverFrame` for the roof the eye is under.
+ */
+export function roofReveal(covers, frameFor) {
+  let frame;
+  return (roof, eyeRoof) => !!covers.get(roof.id)?.reveals(frame ??= frameFor(eyeRoof));
 }
 
 /** A tree crown's cover: revealed with the eye under or near it, and thinned to `CANOPY_REVEALED_ALPHA`. */
@@ -38,7 +51,8 @@ export function boomCover(group, box) {
 /**
  * Step every cover's fade (15 "Covers"): roofs and tree crowns alike. A cover is revealed when the view
  * is unfogged or its `reveals` holds for the frame, and fades between its covered opacity and its
- * `revealedAlpha` at the roof rate. This is cosmetic: concealment is decided by the core. Every cover
+ * `revealedAlpha` at the roof rate. The fade itself hides nothing:
+ * `reveals` decides for a roof (`roofReveal`), and the core for a crown. Every cover
  * on the map steps, near the view or not, so this grows with map size.
  */
 export function fadeCovers(covers, frame, fadeMs, view) {

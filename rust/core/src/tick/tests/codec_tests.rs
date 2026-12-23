@@ -2313,9 +2313,6 @@ fn live_match_retains_roofs_without_discovery() {
     assert_eq!(retained.roof_at(120.0, 120.0), Some(7));
     assert_eq!(retained.roof_at(420.0, 420.0), Some(3));
     assert_eq!(retained.roof_at(300.0, 300.0), None);
-    assert!(retained.conceals([300.0, 300.0], [120.0, 120.0]));
-    assert!(retained.conceals([120.0, 120.0], [420.0, 420.0]));
-    assert!(!retained.conceals([430.0, 430.0], [420.0, 420.0]));
 }
 
 #[test]

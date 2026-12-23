@@ -21,7 +21,7 @@ function fixture({ spawns = [{ x: 150, y: 400 }], gladiator = false, obstacles =
   return { map, content };
 }
 
-test('point sight applies strict range, roof concealment, and cover; actor exceptions remain separate', async () => {
+test('point sight applies strict range and cover, and ignores roofs; actor exceptions remain separate', async () => {
   const { map, content } = fixture({ gladiator: true });
   const s = await createGame(448, map, content);
   try {
@@ -34,9 +34,7 @@ test('point sight applies strict range, roof concealment, and cover; actor excep
 
     s.map = { ...s.map, roofs: [{ id: 'roof', groupId: 'roof', origin: { x: 180, y: 80 },
       bounds: { x: 180, y: 80, w: 40, h: 40 }, cellSize: 40, cells: [{ x: 0, y: 0 }] }] };
-    assert.equal(visiblePoint(s, viewer, actor), false, 'a target under a different roof is concealed');
-    viewer.x = 190; viewer.y = 100;
-    assert.equal(visiblePoint(s, viewer, actor), true, 'the same roof is visible');
+    assert.equal(visiblePoint(s, viewer, actor), true, 'a roof hides its interior only on a client (15 "Covers")');
 
     s.map = { ...s.map, roofs: [], obstacles: [{ id: 'wall', x: 150, y: 50, w: 20, h: 100 }] };
     viewer.x = 100;

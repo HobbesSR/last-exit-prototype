@@ -475,8 +475,8 @@ function physicalBorders(index: RoofIndex, roof: Roof | Building, cx0: number, c
 }
 
 /**
- * The core's cover tables (15 "Covers"): every cover hides what is beneath it from eyes that are not
- * revealing it, one rule for the renderer, minimap, discovery and bots (`Covers` in the core). Roof
+ * The core's cover tables (15 "Covers", `Covers` in the core): a tree crown hides what is beneath it from
+ * every reader, and a roof only from a client's view, while that client draws it closed. Roof
  * rows carry id, bounds, grid origin, cell size and the cell coordinates; buildings with no authored
  * roof carry id and bounds. Equal IDs share a row key. Only a roof also selects the indoor camera.
  * Crown rows carry a tree's centre, its crown radius and its reveal reach, as `canopyRevealed` draws it.
@@ -506,7 +506,7 @@ export function coverTables(map: CoverMap): { roofs: Float64Array; buildings: Fl
 }
 
 // ---------------------------------------------------------------------------
-// Roof presentation. Cosmetic only: the core decides what a viewer may know.
+// Roof presentation. A client also hides what is under a roof it draws closed (15 "Covers"); the match does not.
 // ---------------------------------------------------------------------------
 
 /** How far apart two walls may sit and still count as one shared edge (wall thickness is thinner). */

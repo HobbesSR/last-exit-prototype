@@ -57,6 +57,20 @@ test('one fog batch uses the current eye roof to choose radius and remembered ga
   assert.deepEqual([...inside.flags], [0, FOG_LIT, 0], 'later batches leave the prior frame result valid');
 });
 
+test('the caller decides which roofs hide what is under them, asked once a roof', () => {
+  const sheds = [{ id: 'near', x: 90, y: 60, w: 40, h: 80 }, { id: 'far', x: 300, y: 60, w: 40, h: 80 }];
+  const map = { width: 400, height: 300, obstacles: [], buildings: sheds, gates: [] };
+  const points = [{ x: 100, y: 100 }, { x: 110, y: 100 }, { x: 320, y: 100 }, { x: 200, y: 100 }];
+  const asked = [];
+  const flags = (eye, reveal) => [...core.fogPoints(map, eye, points, [], reveal).flags];
+  const nearOnly = (roof, eyeRoof) => { asked.push([roof.id, eyeRoof?.id ?? null]); return roof.id === 'near'; };
+  assert.deepEqual(flags({ x: 80, y: 100 }, nearOnly), [0, 0, FOG_CONCEALED, 0], 'an eye outside sees under the revealed roof only');
+  assert.deepEqual(asked, [['near', null], ['far', null]]);
+  asked.length = 0;
+  flags({ x: 320, y: 100 }, nearOnly);
+  assert.deepEqual(asked, [['near', 'far'], ['far', 'far']], 'the caller is told which roof the eye is under');
+});
+
 test('a tree crown conceals through the fog query from beyond its reach, never as a roof', () => {
   // Two trees, so a wrong stride or count across the FFI shows in the second: crowns of 76, reached within 92.
   const tree = { id: 'oak', kind: 'tree', x: 200, y: 100, r: 40, w: 80, h: 80 };

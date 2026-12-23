@@ -21,25 +21,26 @@ const sight = await initCoreSight();
 // engine (#920), which plans over tiles with route repair. Cases that only plan collect a bot's intent
 // on a bare game record and never step.
 
-const openMap = (items, buildings = []) => arena({ cols: 10, rows: 5, items, buildings }).map;
+const openMap = (items, { buildings = [], obstacles = [] } = {}) => arena({ cols: 10, rows: 5, items, buildings, obstacles }).map;
 
-test('the sight that discovers cells remembers the items it sees, not ones under a roof', () => {
+test('the sight that discovers cells remembers the items it sees, under a roof too, not ones behind a wall', () => {
   const building = { id: 'b1', nodeId: 'node-1', x: 384, y: 192, w: 192, h: 192 };
-  const map = openMap([{ id: 'in-view', kind: 'cell', x: 200, y: 320 }, { id: 'roofed', kind: 'cell', x: 480, y: 288 }], [building]);
+  const wall = { id: 'wall', x: 640, y: 100, w: 20, h: 200 };
+  const map = openMap([{ id: 'in-view', kind: 'cell', x: 200, y: 320 }, { id: 'roofed', kind: 'cell', x: 480, y: 288 },
+    { id: 'walled', kind: 'cell', x: 740, y: 200 }], { buildings: [building], obstacles: [wall] });
   const memory = createDiscovery();
   discover(sight, memory, map, { x: 200, y: 200 });
   assert.equal(memory.items, undefined, 'only bots keep item memory');
   discover(sight, memory, map, { x: 200, y: 200 }, undefined, true);
-  assert.deepEqual([...memory.items.keys()], ['in-view']);
+  assert.deepEqual([...memory.items.keys()], ['in-view', 'roofed']);
 });
 
 test('a remembered item is forgotten once its spot is seen empty, and kept while out of sight', () => {
-  const building = { id: 'b1', nodeId: 'node-1', x: 384, y: 192, w: 192, h: 192 };
-  const map = openMap([], [building]);
+  const map = openMap([], { obstacles: [{ id: 'wall', x: 384, y: 100, w: 20, h: 300 }] });
   const memory = createDiscovery();
-  memory.items = new Map([['taken', { id: 'taken', kind: 'cell', x: 200, y: 320 }], ['roofed', { id: 'roofed', kind: 'cell', x: 480, y: 288 }]]);
+  memory.items = new Map([['taken', { id: 'taken', kind: 'cell', x: 200, y: 320 }], ['walled', { id: 'walled', kind: 'cell', x: 480, y: 200 }]]);
   discover(sight, memory, map, { x: 200, y: 200 }, undefined, true);
-  assert.deepEqual([...memory.items.keys()], ['roofed']);
+  assert.deepEqual([...memory.items.keys()], ['walled']);
 });
 
 // A live chain map, as rooms play (the room arena): no street-block graph, so a route runs to its target.
@@ -81,7 +82,7 @@ test('a bot that knows of nothing it needs explores', async t => {
   assert.ok(Math.hypot(now(s, p).x - start.x, now(s, p).y - start.y) > 500, 'it went looking');
 });
 
-test('a bot enters a reachable roofed frontier cell rather than giving it up from outside (#354 review)', async t => {
+test('a bot sees a cell under a roof from outside and goes in for it', async t => {
   const cell = { id: 'indoor-cell', kind: 'cell', x: 864, y: 1632, charge: 0 };
   const { map } = arena({ cols: 10, rows: 20, items: [cell], buildings: [{ id: 'room', x: 768, y: 1536, w: 192, h: 192 }] });
   const roofedCell = cellIndexAt(map, cell.x, cell.y);
@@ -89,7 +90,7 @@ test('a bot enters a reachable roofed frontier cell rather than giving it up fro
   const { s, players: [p] } = await stagePhysics(map, { content: defaultContent(),
     actors: [{ role: 'contestant', x: 576, y: 1632 }, { role: 'contestant', bot: false, x: 1800, y: 3700 }] });
   t.after(() => disposePhysics(s));
-  // Discovery comes from the authoritative match, including the initially concealed roofed cell.
+  // Discovery comes from the authoritative match. The room has no walls, so only its roof stands between them.
   const { match } = startGame(s);
   const actor = match.ids.actorOfPlayer.get(p.id);
   const memory = () => match.memory(p.id);
@@ -101,13 +102,13 @@ test('a bot enters a reachable roofed frontier cell rather than giving it up fro
     movedByIntent ||= row.command.input.movement.some(component => component !== 0);
   };
   advance();
-  assert.equal(memory().seen.includes(roofedCell), false, 'the roof conceals the frontier from outside');
-  for (let i = 0; i < 400 && !memory().seen.includes(roofedCell); i++) advance();
-  assert.ok(movedByIntent, 'the committed commands drove exploration');
-  assert.ok(memory().seen.includes(roofedCell), 'the roofed cell is seen by going in');
-  const inventory = match.snapshot().state.actors.find(entry => entry.id === actor).value.inventory;
-  assert.ok(memory().items.some(item => item.id === itemId(s, 'indoor-cell'))
-    || inventory.slots.some(item => item?.equipment.kind.kind === EquipmentId.cell), 'the cell inside is seen, or already taken');
+  assert.ok(memory().seen.includes(roofedCell), 'the roof hides nothing from the bot (15 "Covers")');
+  assert.ok(memory().items.some(item => item.id === itemId(s, 'indoor-cell')), 'the cell inside is seen from outside');
+  const taken = () => match.snapshot().state.actors.find(entry => entry.id === actor).value.inventory
+    .slots.some(item => item?.equipment.kind.kind === EquipmentId.cell);
+  for (let i = 0; i < 400 && !taken(); i++) advance();
+  assert.ok(movedByIntent, 'the committed commands drove it');
+  assert.ok(taken(), 'it goes in and takes the cell');
 });
 
 test('a contestant routes over unknown ground with the same intent until it surveys a wall (#424)', async t => {
