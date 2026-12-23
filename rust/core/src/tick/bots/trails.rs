@@ -157,11 +157,21 @@ struct Waypoint {
 }
 
 impl Search {
+    /// Whether it is still on the agenda: whatever takes the gladiator away from the blood ends it for good.
+    fn stands(&self, tick: Tick, pos: Point) -> bool {
+        tick < self.until && distance(pos, self.centre) <= SEARCH_RADIUS + ARRIVE
+    }
+
+    /// Something better to do. The time spent on it is no stall.
+    fn pause(&mut self, tick: Tick, pos: Point) {
+        if let Some(waypoint) = &mut self.waypoint {
+            waypoint.closest = distance(pos, waypoint.at);
+            waypoint.progressed = tick;
+        }
+    }
+
     fn next_waypoint(&mut self, ctx: &Context<'_>, id: ActorId, pos: Point) -> Option<Point> {
         let tick = ctx.view.tick;
-        if tick >= self.until || distance(pos, self.centre) > SEARCH_RADIUS + ARRIVE {
-            return None;
-        }
         let safe = |at: Point| at[0] > ctx.wall() + ctx.clearance(id);
         if let Some(waypoint) = &mut self.waypoint {
             let remaining = distance(pos, waypoint.at);
@@ -247,6 +257,7 @@ impl Investigation {
         let lead = self.target.as_ref().map(|target| target.blood);
         self.open
             .retain(|&blood, decal| tick <= decal.fresh_until || lead == Some(blood));
+        self.search = self.search.take().filter(|search| search.stands(tick, pos));
         self.witness(ctx, id, pos);
         let scheduled = (tick + index as Tick).is_multiple_of(DISCOVERY_INTERVAL);
         if interrupted {
@@ -257,7 +268,10 @@ impl Investigation {
                 self.settle(ctx, pos);
             }
             self.open.clear();
-            (self.target, self.search, self.failed) = (None, None, false);
+            (self.target, self.failed) = (None, false);
+            if let Some(search) = &mut self.search {
+                search.pause(tick, pos);
+            }
             return (None, None);
         }
         if let Some(target) = &mut self.target {
@@ -303,7 +317,9 @@ impl Investigation {
             self.aim(ctx, id, pos);
         }
         if let Some(target) = &self.target {
-            self.search = None;
+            if let Some(search) = &mut self.search {
+                search.pause(tick, pos);
+            }
             return (Some(target.at), None);
         }
         let waypoint = self
@@ -760,40 +776,50 @@ mod tests {
         Some(investigation.search.as_ref()?.waypoint.as_ref()?.at)
     }
 
+    /// A gladiator with a search under way at `AT`, distracted at tick 701 by a visible contestant, a shot or fresher
+    /// blood. It is at `during` until the distraction is over, then back at `AT`.
+    fn search_after(distraction: &str, during: Point) -> bool {
+        let (g, c) = (hunter(0), contestant(0));
+        let mut game = start_search(&[decal([710.0, 200.0], 650, 1000)], Some([1390.0, 200.0]));
+        let started = search_waypoint(&game.bots.actors[&g].investigation).unwrap();
+        match distraction {
+            "sight" => game.bodies.warp(BodyId::Actor(c), [1000.0, 200.0], 0.0),
+            "sound" => game.cues.publish(&[Event {
+                id: 0,
+                tick: 701,
+                fact: Fact::Heard {
+                    listener: g,
+                    at: [100.0, 200.0].into(),
+                    until: 900,
+                },
+            }]),
+            _ => {
+                let fresh = decal([400.0, 200.0], 701, 1000);
+                game.state.blood.insert(BloodId(1), fresh);
+            }
+        }
+        // It has something better to do: its goal is no search waypoint, whether or not the search stands.
+        replan(&mut game, 710, during);
+        let trace = game.bots.actors[&g].trace.unwrap();
+        assert!(trace.goal_kind != GoalKind::Search, "{distraction}");
+        game.bodies.warp(BodyId::Actor(c), [1390.0, 200.0], 0.0);
+        let bot = game.bots.actors.get_mut(&g).unwrap();
+        bot.last_seen = None;
+        if let Some(lead) = &mut bot.lead {
+            lead.done = true;
+        }
+        bot.investigation.give_up();
+        let resumed = search_waypoint(replan(&mut game, 720, AT));
+        assert!(resumed.is_none_or(|at| at == started), "{distraction}");
+        resumed.is_some()
+    }
+
     #[test]
-    fn sight_sound_and_fresh_blood_each_end_a_local_search() {
-        let g = hunter(0);
-        let c = contestant(0);
-        let cue = decal([710.0, 200.0], 650, 1000);
-
-        let mut visible = start_search(&[cue], Some([1390.0, 200.0]));
-        assert!(visible.bots.actors[&g].investigation.search.is_some());
-        visible.bodies.warp(BodyId::Actor(c), [1000.0, 200.0], 0.0);
-        assert!(replan(&mut visible, 701, AT).search.is_none());
-
-        let mut heard = start_search(&[cue], None);
-        heard.cues.publish(&[Event {
-            id: 0,
-            tick: 701,
-            fact: Fact::Heard {
-                listener: g,
-                at: [100.0, 200.0].into(),
-                until: 900,
-            },
-        }]);
-        assert!(replan(&mut heard, 701, AT).search.is_none());
-
-        let mut fresh = start_search(&[cue], None);
-        fresh
-            .state
-            .blood
-            .insert(BloodId(1), decal([400.0, 200.0], 701, 1000));
-        let investigation = replan(&mut fresh, 710, AT);
-        assert!(investigation.search.is_none());
-        assert_eq!(
-            investigation.target.as_ref().map(|t| t.blood),
-            Some(BloodId(1))
-        );
+    fn a_search_waits_for_sight_sound_and_fresh_blood_and_ends_once_they_lead_it_away() {
+        for distraction in ["sight", "sound", "blood"] {
+            assert!(search_after(distraction, [740.0, 200.0]), "{distraction}");
+            assert!(!search_after(distraction, [1010.0, 200.0]), "{distraction}");
+        }
     }
 
     #[test]
