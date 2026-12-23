@@ -14,7 +14,7 @@ const library = { type: 'object', description: "a library for the generation cha
 const diagnose = { type: 'boolean', description: "also run the game's per-region portal check, about a minute a game map" };
 const experiments = {
   type: 'object',
-  description: "the Map Lab World tab's experiment toggles, each off when omitted: skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton), shipyardFences (all or strong)",
+  description: "the Map Lab World tab's experiment toggles, each off when omitted: skeleton (kruskal, wilson or prim), skeletonExtraOpen (0, 0.15 or 0.3; 0.15 with a skeleton), shipyardFences (all or strong), plantLayout (yard or works)",
 };
 
 export const MAP_TOOLS = [

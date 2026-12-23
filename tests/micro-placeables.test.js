@@ -48,6 +48,8 @@ const PINNED = {
   'plant-pipe-run': ['plant-pipe-run-1', '3c4eed0ac5a59880'],
   'landmark-site': ['landmark-site-3', '1131ae04a020aab7'],
   'explosive-barrel': ['explosive-barrel-1', '907f9d69d632ed40'],
+  'works-machine': ['works-machine-1', 'a74049914cd49c4a'],
+  'pipe-rack': ['pipe-rack-1', '16b6f8501350d7d5'],
 };
 
 const digest = placeable => createHash('sha256').update(JSON.stringify(placeable.examples.map(params => {

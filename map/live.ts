@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withRegionParams, withoutOffParams } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withPlantWorks, withRegionParams, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
@@ -66,6 +66,8 @@ export interface LiveRegionParams {
   buildingStyles?: string | undefined;
   /** `strong` leaves a shipyard's weak hints unfenced (#2050, experimental). */
   shipyardFences?: 'strong' | undefined;
+  /** `works` builds plants as labyrinthine works, each with an extra charger (#1834, experimental). */
+  plantLayout?: 'works' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
@@ -86,12 +88,16 @@ export function generateLiveMap(
   regionParams: LiveRegionParams = {},
 ): GameMap {
   const params = liveChainParams(content, size);
-  const given = Object.fromEntries(Object.entries(regionParams).filter(([, value]) => value));
-  const library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
+  const { plantLayout, ...shared } = regionParams;
+  if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
+  const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
+  let library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
+  if (plantLayout) library = withPlantWorks(library ?? bundledLibrary(params));
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
   if (given.buildingStyles) map.generator += '-styles';
   if (given.shipyardFences) map.generator += '-shipyard-fences';
+  if (plantLayout) map.generator += '-plant-works';
   return map;
 }
 

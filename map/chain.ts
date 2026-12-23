@@ -7,6 +7,7 @@ import type { ChainMap } from './macro/src/chain/types.ts';
 import type { RegionElement } from './micro/types.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES, GAME_REGION_TYPES } from './engines.ts';
 import { isCellSize } from './kernel/scale.ts';
+import { EXTRA_CHARGERS_PARAMETER } from './kernel/contract.ts';
 import { CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
 import { chainParams } from './macro/src/chain/params.ts';
 export { CHAIN_LIBRARIES, CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
@@ -49,6 +50,16 @@ export function generate(seed: unknown, params: object = {}, library?: unknown, 
 export function withRegionParams(library: ChainLibrary, params: Record<string, string>): ChainLibrary {
   const cellClasses = Object.fromEntries(Object.entries(library.cellClasses)
     .map(([name, cls]) => [name, { ...cls, params: { ...params, ...cls.params } }]));
+  return { ...library, cellClasses };
+}
+
+/**
+ * The library with each `plant` class building the works layout, with one extra charger (#1834, experimental).
+ * Only the plant's classes ask for the charger, so one sited in any other region is still reported.
+ */
+export function withPlantWorks(library: ChainLibrary): ChainLibrary {
+  const cellClasses = Object.fromEntries(Object.entries(library.cellClasses).map(([name, cls]) => [name,
+    cls.regionType === 'plant' ? { ...cls, params: { plantLayout: 'works', [EXTRA_CHARGERS_PARAMETER]: 1, ...cls.params } } : cls]));
   return { ...library, cellClasses };
 }
 
