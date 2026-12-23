@@ -307,7 +307,9 @@ try {
   await preferences.close();
   for (const name of ['lighting', 'wear']) await dev.locator(`#dev-${name}`).click();
   await dev.locator('#dev-focus').selectOption(subject);
-  await dev.waitForFunction(subject => window.arenaDebug().follow === subject, subject);
+  // The camera is drawn on its new subject a frame or more after the follow changes.
+  await dev.waitForFunction(subject => { const { follow, camera, cameraWidth, cameraHeight, actors } = window.arenaDebug(), at = actors.find(a => a.id === subject);
+    return follow === subject && at && Math.hypot(camera.x + cameraWidth / 2 - at.x, camera.y + cameraHeight / 2 - at.y) < 60; }, subject);
   // T sends the followed player to the open ground under the cursor (#247).
   const view = await dev.evaluate(() => { const box = document.querySelector('#game canvas').getBoundingClientRect(); return { ...window.arenaDebug(), left: box.left, top: box.top }; });
   const subjectAt = () => stateOf(room.game).players.find(p => p.id === subject), before = subjectAt();
