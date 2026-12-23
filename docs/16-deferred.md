@@ -93,9 +93,6 @@ elevation (2½D), overlapping floors and finished art remain incomplete under F-
 Multi-floor direction is accepted; collision-plane transitions and navigation-mesh
 design remain future engineering work.
 
-Moving client prediction's reconcile and replay loop into Rust is deferred to #2178, which says when to pick it up
-(Corey, 2026-12-23). The rest of the migration is built ([27.5](27.5-remaining-migration.md)).
-
 Known prototype limitations, kept explicit rather than hidden: possible crowding and accidental
 crossfire, occasional crowded-drop fallback at the original position, and the
 potential-state trust model described in [24](24-networking-privacy.md). No public
