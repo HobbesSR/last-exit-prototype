@@ -173,8 +173,7 @@ export function makeArenaScene(api) {
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
-      this.buildingsById = recorded.buildingsById; this.covers = recorded.covers;
-      this.roofCovers = new Map(this.covers.filter(cover => cover.roofId !== undefined).map(cover => [cover.roofId, cover]));
+      this.buildingsById = recorded.buildingsById; this.covers = recorded.covers; this.roofCovers = recorded.roofCovers;
     }
     makeActor(p, tier) {
       const size = p.role === 'gladiator' ? 65 : 43;

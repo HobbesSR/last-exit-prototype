@@ -9,7 +9,7 @@ import { hypot } from './math.ts';
 
 /** A gate as last seen, kept per client so an unobserved gate is drawn stale rather than current. */
 export type RememberedGate = Gate & { lastSeenTick: Tick };
-/** The map fields roof concealment reads. */
+/** The map fields that say where the roofs are. */
 export type RoofMap = Pick<GameMap, 'buildings'> & { roofs?: Roof[] | undefined; playableArea?: PlayableArea | undefined };
 /** What the cover tables read: the roofs and buildings, and the obstacles whose trees carry crowns. */
 export type CoverMap = RoofMap & { obstacles?: GameMap['obstacles'] | undefined };
