@@ -56,6 +56,16 @@ test('the keyed mapping takes [0, 2^20 - 1) one-to-one onto [1, 2^20), inverts e
   assert.equal(identity.id(WIRE_ID_LIMIT + 5), WIRE_ID_LIMIT + 5, 'the identity maps nothing');
 });
 
+test('a match counter outgrowing the outward domain stops the tick, though the match has no key', async () => {
+  const s = await createGame(1, { width: 600, height: 400, playableArea: openArea(600, 400, 100), obstacles: [], gates: [], hazards: [], spawns: [{ x: 100, y: 200 }],
+    stations: [], chargers: [], sensors: [], items: [], traps: [], buildings: [], exit: { x: 550, y: 200 }, entry: { x: 50, y: 200 }, gaps: [] },
+  { ...structuredClone(contentById('content-7')), roster: { contestants: ['A'], gladiators: [] } });
+  try {
+    s.serial = WIRE_ID_LIMIT;
+    assert.throws(() => step(s), WebAssembly.RuntimeError);
+  } finally { matchOf(s)?.dispose(); }
+});
+
 // Where each declared record kind sits in a view. The fields themselves come from WIRE_ID_FIELDS, so a
 // field declared there is mapped and checked here, and an undeclared ID-like field fails the walk below.
 const LOCATIONS = {

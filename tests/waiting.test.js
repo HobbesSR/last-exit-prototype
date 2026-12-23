@@ -17,6 +17,22 @@ test('every arrival point in the waiting yard fits the biggest body', () => {
   assert.equal(yard.exit, undefined, 'nothing to escape to');
 });
 
+test('an input numbered past what the core counts is refused in the yard, and the yard goes on', async () => {
+  const w = createWaiting(waitingYard());
+  await w.ready;
+  try {
+    enterWaiting(w, 'a', 'contestant', 'warden', 'Ada');
+    stepWaiting(w);
+    assert.equal(waitingInput(w, 'a', { seq: 2 ** 32 }), false);
+    assert.equal(waitingInput(w, 'a', { seq: 1, tick: 2 ** 40 }), false);
+    stepWaiting(w);
+    assert.equal(waitingView(w, 'a').self.lastSeq, -1);
+    assert.equal(waitingInput(w, 'a', { seq: 2, x: 1 }), true);
+    stepWaiting(w);
+    assert.equal(waitingView(w, 'a').self.lastSeq, 2);
+  } finally { w.dispose(); }
+});
+
 test('the waiting simulation walks people, shows everyone, and keeps their place across a role change', async () => {
   const w = createWaiting(waitingYard());
   await w.ready;

@@ -6,7 +6,7 @@
   "compilerOptions": {
     "exactOptionalPropertyTypes": false,
     "resolveJsonModule": true,
-    "lib": ["es2023", "dom", "dom.iterable"]
+    "lib": ["es2023", "es2024.string", "dom", "dom.iterable"]
   },
   "include": ["./**/*.ts", "./**/*.mts", "../../shared/vendor.d.ts"]
 }

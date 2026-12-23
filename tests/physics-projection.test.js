@@ -52,6 +52,20 @@ test('real physics snapshot is detached and its public body is a closed display 
   } finally { disposePhysics(game); }
 });
 
+test('an opponent\'s body is sent without its velocity, which its own player and a directed view are sent', async () => {
+  const map = { ...arena(), spawns: [{ x: 100, y: 200 }, { x: 160, y: 200 }] };
+  const game = await createGame(1, map, { ...content(), roster: { contestants: ['A', 'B'], gladiators: [] } });
+  try {
+    for (const p of game.players) p.bot = false;
+    step(game);
+    const [a, b] = game.players, moves = view => view.bodies.filter(body => body.owner.kind === 'actor')
+      .map(({ owner, ...body }) => [owner.playerIdx, 'vx' in body, 'vy' in body]).sort(([x], [y]) => x - y);
+    assert.deepEqual(moves(playerView(game, a.id)), [[0, true, true], [1, false, false]]);
+    assert.deepEqual(moves(playerView(game, b.id)), [[0, false, false], [1, true, true]]);
+    assert.deepEqual(moves(playerView(game, null)), [[0, true, true], [1, true, true]]);
+  } finally { disposePhysics(game); }
+});
+
 test('physics recording floor is explicit and stamped by the room writer', async () => {
   assert.equal(SCHEMA, 51);
   // Lines with delta frames (#901) need a reader of at least schema 17; this build still reads from MIN_SCHEMA.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createMatch } from '../server/match.js';
 import { broadcast, remember, viewState } from '../server/room-views.js';
 import { contentById } from '../shared/simulation/content.ts';
+import { roomOf } from '../shared/simulation/tick.ts';
 import { arena } from './helpers/arena.js';
 import { readServerMessage } from '../shared/wire-schema.ts';
 
@@ -43,6 +44,18 @@ test('wire self/observed records use numeric relations, one pose and dynamic-onl
     assert.equal(bodyless.bodies.some(b => b.owner.kind === 'actor' && b.owner.playerIdx === 0), false);
     assert.equal(bodyless.players[0].x, 200);
   } finally { out.dispose(); }
+});
+
+test('an event keeps the name its player had, whoever takes the place after', async () => {
+  const match = await createMatch(1153, undefined, scene(), content());
+  try {
+    match.start();
+    roomOf(match.diagnosticState).arrangeEvent({ kind: 'cell_charged', actor: { playerIdx: 0, name: 'Original' } });
+    match.join('late', 'contestant', 'runner', 'Replacement');
+    match.advance();
+    const frame = match.frame();
+    assert.deepEqual([frame.players[0].name, frame.events.find(e => e.kind === 'cell_charged').actor.name], ['Replacement', 'Original']);
+  } finally { match.dispose(); }
 });
 
 test('seat updates follow the selected historical tick and precede its state', async () => {

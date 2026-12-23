@@ -4,12 +4,12 @@
 //! **Disclosure.** Which records a viewer is sent is the core's decision (`rust/core/src/tick/admission.rs`). Which of a
 //! record's fields it is sent depends on how `views.rs` makes the record:
 //! - **Copied: a field declared here is disclosed,** with no other change, to everyone sent the record. These are `Own`,
-//!   `Observed`, `Item`, `Trap`, `Projectile`, `Blood`, `Effect` and `Event`. The fields a copy must not take, because
-//!   code there decides them, are listed beside the projection.
+//!   `Observed`, `Item`, `Trap`, `Projectile`, `Blood`, `Effect` and `Event`. Code there overwrites the fields it
+//!   decides.
 //! - **Built: a field is sent once its builder sets it.** These are all the others. Until then an optional field is
 //!   silently absent, and a required one stops the message from encoding.
 //!
-//! The codec refuses a field that is sent but not declared. A dev session on JSON skips the codec, so there it passes.
+//! A record has no fields but those declared here, in the codec's bytes and in a dev session's JSON alike.
 //!
 //! Types follow 24.3's inventory: body poses are exact numbers, counters, ticks and IDs unsigned integers, content-derived
 //! quantities (hit points, shields, cooldowns, radii, damage) exact numbers, and closed vocabularies tables. A table's

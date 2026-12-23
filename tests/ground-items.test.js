@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGameRecord } from '../shared/simulation.ts';
+import { createGame, createGameRecord, disposePhysics, snapshot, step } from '../shared/simulation.ts';
+import { startGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { addItems, groundItem, groundList, groundPosition, itemsJson, itemsNear, publishItems, removeItem, replaceItem } from '../shared/simulation/ground-items.ts';
 import { openArea } from './helpers/arena.js';
@@ -65,6 +66,19 @@ test('an unchanged ground is published once, frozen, and never cloned', () => {
   // The list itself is marked, not frozen (V8 filters and serializes frozen arrays slowly): a rule's change copies it.
   groundList(s).push(identifiedPile(s, 'c', 100));
   assert.deepEqual(labels(s, first), ['a', 'b']);
+});
+
+test('a partial pickup changes only its own record, in its place', async () => {
+  const s = await createGame(17, arena([pile('near', 120), pile('far', 500)]), content()), [p] = s.players;
+  for (const q of s.players) q.bot = false;
+  p.x = 300; p.y = 300; p.reserves.pistol = 60;
+  try {
+    step(s);
+    const [near, far] = snapshot(s).items;
+    assert.ok(startGame(s).boundary.teleport(p.id, [120, 300]));
+    step(s);
+    assert.deepEqual(snapshot(s).items, [{ ...near, count: 8 }, far]);
+  } finally { disposePhysics(s); }
 });
 
 test('adding to a published ground copies the list once and leaves the published one alone', () => {

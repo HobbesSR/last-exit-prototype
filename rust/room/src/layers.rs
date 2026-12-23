@@ -204,6 +204,7 @@ impl DiscoveryEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::schema::{BodyKind, Owner, Shape};
 
     fn gates(open: &[bool]) -> Rc<Vec<Rc<Gate>>> {
         let gate = |(gate_idx, &open)| {
@@ -243,6 +244,48 @@ mod tests {
         let first = encoder.encode(&list);
         let turned = Rc::new(vec![list[1].clone(), list[0].clone(), list[2].clone()]);
         assert!(encoder.encode(&turned).k() > first.k());
+    }
+
+    fn body(id: u32, x: f64, generation: u32) -> Rc<Body> {
+        Rc::new(Body {
+            id,
+            kind: BodyKind::Prop,
+            shape: Some(Rc::new(Shape::Circle { radius: 6.0 })),
+            x,
+            y: 0.0,
+            angle: 0.0,
+            vx: None,
+            vy: None,
+            generation,
+            owner: Owner::Prop {
+                prop_id: id,
+                profile: None,
+                fuse: None,
+            },
+            discontinuity: None,
+        })
+    }
+
+    #[test]
+    fn a_body_is_sent_its_shape_unless_the_keyframe_has_it_for_that_generation() {
+        let mut encoder = Encoder::default();
+        encoder.encode(&Rc::new(vec![body(1, 0.0, 1), body(2, 0.0, 1)]));
+        let next = Rc::new(vec![body(1, 1.0, 1), body(2, 1.0, 2), body(3, 1.0, 1)]);
+        let sent = encoder.encode(&next).changes.set;
+        let shaped: Vec<_> = sent.iter().map(|b| (b.id, b.shape.is_some())).collect();
+        assert_eq!(shaped, [(1, false), (2, true), (3, true)]);
+    }
+
+    #[test]
+    fn moving_bodies_may_outgrow_the_ordinary_budget_by_their_own_share() {
+        let mut encoder = Encoder::default();
+        let moved = |count| {
+            let x = |id| if id < count { 1.0 } else { 0.0 };
+            Rc::new((0..512).map(|id| body(id, x(id), 1)).collect::<Vec<_>>())
+        };
+        let first = encoder.encode(&moved(0));
+        assert_eq!(encoder.encode(&moved(32)).k(), first.k());
+        assert!(encoder.encode(&moved(33)).k() > first.k());
     }
 
     #[test]

@@ -321,10 +321,12 @@ export function createRoom({
     settlePause();
     state.waiting?.dispose();
     state.waiting = null;
-    state.match?.dispose();
-    const finalization = state.recording.finish(state.match);
-    onFinalization(finalization);
-    return finalization;
+    try { state.match?.dispose(); }
+    finally {
+      // The archive is finished even when the match cannot close cleanly.
+      onFinalization(state.recording.finish(state.match));
+    }
+    return state.recording.finalization;
   }
 
   // A joined client's welcome, then the recording's status when one is showing.
@@ -690,9 +692,8 @@ export function createRoom({
     state.closing = true;
     state.recording.discard(state.started);
     if (state.started && !state.finished) {
-      state.match.end();
-      record();
-      void finish();
+      try { state.match.end(); record(); }
+      finally { void finish(); }
     }
     const waitingReady = state.waiting?.ready;
     state.waiting?.dispose();

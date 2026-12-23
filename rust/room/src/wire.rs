@@ -9,8 +9,8 @@
 //! - [`PerKind`]: a value for each of an enum's kinds.
 //!
 //! [`Fast`] is a record's form in datagrams, from the same declaration. The attributes that decide it are on the fields:
-//! - `slow`: left out, for the reliable stream. That stream's own list is `SLOW_LAYERS` in `server/room-views.js` and the
-//!   `slow` message's record, so a new slow field goes there too;
+//! - `slow`: left out, for the reliable stream. That stream's own list is the `slow` message's record, so a new slow field goes
+//!   there too;
 //! - `envelope`: left out, since the message carries it beside the record;
 //! - `key = "id"`: a list whose entries are matched by that field, so a delta carries only those that changed;
 //! - `grid = QUANTUM`, on a listed record's field: rounded to a multiple of that quantum.

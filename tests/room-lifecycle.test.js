@@ -295,6 +295,19 @@ test('A room that closes or retires before its start discards the recording it o
   }
 });
 
+test('A match that cannot be disposed cleanly still has its recording finished', async () => {
+  const { room, replays } = makeRoomHarness();
+  await room.onCreate({ id: 'broken', ownerKey: 'k', map: generatedMap(), content: defaultContent() }).ready;
+  room.onJoin('host', { role: 'contestant', ownerKey: 'k' });
+  room.onMessage('host', { type: 'start' });
+  room.tick(TICK_MS, 0);
+  const { match } = room, dispose = match.dispose;
+  match.dispose = () => { dispose(); throw new Error('broken'); };
+  assert.throws(() => room.close(), /broken/);
+  await room.finalization;
+  assert.equal(replays.finished.length, 1);
+});
+
 test('Match start resets scheduler debt and matchmade start does not bill its wake as tick debt', async t => {
   let clock = 1000;
   t.mock.method(performance, 'now', () => clock);
