@@ -1,4 +1,4 @@
-import { coverTables, type CoverMap } from './view.ts';
+import { coverTables, FOG_CONCEALED, FOG_LIT, type CoverMap } from './view.ts';
 import { count } from './profiler.ts';
 import { initCore, type CoreExports } from './core.ts';
 import { gateTables, sightKey, sightTables, VISION, type SightCaster, type SightKey, type VisibilityPoint } from './sight.ts';
@@ -36,12 +36,21 @@ export interface FogCast {
   gates: CollisionMap['gates'];
   radius: World;
 }
+/** A roof or a building no roof declares, as `coverTables` lists it. */
+export type RoofMember = ReturnType<typeof coverTables>['members'][number];
+/**
+ * Whether a roof hides nothing from this view (15 "Covers"). `eyeRoof` is the roof the eye is under. Asked at most
+ * once per query for each roof a point is under. The renderer answers with the rule its drawing fades by.
+ */
+export type RoofReveal = (roof: RoofMember, eyeRoof: RoofMember | null) => boolean;
+/** With no drawing to ask: only the roof the eye is under is revealed. */
+const underSameRoof: RoofReveal = (roof, eyeRoof) => roof === eyeRoof;
 export interface FogResult {
-  roof: ReturnType<typeof coverTables>['members'][number] | null;
+  roof: RoofMember | null;
   flags: Uint8Array;
   polygon: VisibilityPoint[];
 }
-export { FOG_CONCEALED, FOG_LIT } from './view.ts';
+export { FOG_CONCEALED, FOG_LIT };
 
 export interface DiscoveryTables { constants: Float64Array; inside: Uint8Array; landmarks: Float64Array; roofs: Float64Array; buildings: Float64Array; crowns: Float64Array }
 
@@ -68,9 +77,9 @@ export interface CoreSight extends SightCaster {
   /** The map's discovery upload (built the first time the map is met), for the new tick's match setup (`shared/simulation/tick-match.ts`), which the core copies. */
   discoveryHandle<M extends DiscoveryMap>(map: M, tables: (map: M) => DiscoveryTables): Handle;
   /** Cast and classify all candidates together. The eye roof selects the camera case. */
-  fogFrame(map: CoverMap & CollisionMap, eye: Vec2, points: readonly Vec2[], outdoor: FogCast, indoor: FogCast): FogResult;
+  fogFrame(map: CoverMap & CollisionMap, eye: Vec2, points: readonly Vec2[], outdoor: FogCast, indoor: FogCast, revealed?: RoofReveal): FogResult;
   /** Classify a batch against roof geometry and an optional precomputed polygon. */
-  fogPoints(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon?: readonly VisibilityPoint[]): FogResult;
+  fogPoints(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon?: readonly VisibilityPoint[], revealed?: RoofReveal): FogResult;
   /** `canOccupy` (`shared/movement.ts`) in the core, with the gates as they stand now. */
   canOccupy(map: CollisionMap, x: World, y: World, radius?: World, ignoreGates?: boolean, projectile?: boolean): boolean;
   /** `lineClear` (`shared/sight.ts`) in the core. */
@@ -218,10 +227,10 @@ export function coreSight(core: CoreExports): CoreSight {
     return handle;
   }
 
-  const fogMaps = new WeakMap<CoverMap, { handle: Handle; members: ReturnType<typeof coverTables>['members'] }>();
+  const fogMaps = new WeakMap<CoverMap, { handle: Handle; members: RoofMember[] }>();
   let fogInput = 0, fogCapacity = 0;
 
-  function queryFog(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon: readonly VisibilityPoint[],
+  function queryFog(map: CoverMap, eye: Vec2, points: readonly Vec2[], polygon: readonly VisibilityPoint[], revealed: RoofReveal,
     index = 0, outdoorGates = 0, indoorGates = 0, outdoorRadius = 0, indoorRadius = 0): FogResult {
     let query = fogMaps.get(map);
     if (!query) {
@@ -261,8 +270,21 @@ export function coreSight(core: CoreExports): CoreSight {
       count('work.visibilityRays', header[2]!);
     }
     const answers = new Float64Array(core.memory.buffer, out + 24, points.length + pointCount * 4);
-    const flags = Uint8Array.from(answers.subarray(0, points.length));
-    return { roof: query.members[header[0]!] ?? null, flags, polygon: readPolygon(answers.subarray(points.length)) };
+    const result = { roof: query.members[header[0]!] ?? null, flags: new Uint8Array(points.length), polygon: readPolygon(answers.subarray(points.length)) };
+    // Each word is the point's flags, then one more than the key of the roof over it (`fog_query_run`). Copied out
+    // before `revealed` runs, which may call the core and move its memory.
+    const words = Uint32Array.from(answers.subarray(0, points.length)), hides = new Map<number, boolean>();
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i]!, key = (word >>> 2) - 1;
+      let hidden = false;
+      if (key >= 0) {
+        const known = hides.get(key);
+        hidden = known ?? !revealed(query.members[key]!, result.roof);
+        if (known === undefined) hides.set(key, hidden);
+      }
+      result.flags[i] = (word & (FOG_CONCEALED | FOG_LIT)) | (hidden ? FOG_CONCEALED : 0);
+    }
+    return result;
   }
 
   function readPolygon(points: Float64Array): VisibilityPoint[] {
@@ -299,14 +321,14 @@ export function coreSight(core: CoreExports): CoreSight {
     discoveryHandle(map, tables) {
       return discoveryMapFor(map, tables);
     },
-    fogFrame(map, eye, points, outdoor, indoor) {
+    fogFrame(map, eye, points, outdoor, indoor, revealed = underSameRoof) {
       const index = indexFor(map);
       const out = openGates({ ...map, gates: outdoor.gates });
       const inside = outdoor.gates === indoor.gates ? out : openGates({ ...map, gates: indoor.gates });
-      return queryFog(map, eye, points, [], index, out, inside, outdoor.radius, indoor.radius);
+      return queryFog(map, eye, points, [], revealed, index, out, inside, outdoor.radius, indoor.radius);
     },
-    fogPoints(map, eye, points, polygon = []) {
-      return queryFog(map, eye, points, polygon);
+    fogPoints(map, eye, points, polygon = [], revealed = underSameRoof) {
+      return queryFog(map, eye, points, polygon, revealed);
     },
     canOccupy(map, x, y, radius = 12, ignoreGates = false, projectile = false) {
       count('calls.canOccupy');

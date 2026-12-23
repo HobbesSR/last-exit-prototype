@@ -18,7 +18,9 @@ const { resolveParams, polygonSkinWith } = await import('../public/art-params.js
 const { fitPoint, recordPoint, PointImages } = await import('../public/point-drawer.js');
 const { readRunSkin, recordRun, missingRunPieces } = await import('../public/run-drawer.js');
 const { claimRunColliders, runLegs, obstacleRun } = await import('../shared/run-geometry.ts');
-const { fadeCovers } = await import('../public/covers.js');
+const { coverFrame, fadeCovers, roofReveal } = await import('../public/covers.js');
+const { FOG_CONCEALED, initCoreSight } = await import('../shared/sight-core.ts');
+const { buildingOpenings, ROOF_REVEAL_RANGE } = await import('../shared/view.ts');
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
@@ -1002,6 +1004,43 @@ test('the tracked base casts one shadow and its raised boom fades over the aisle
     assert.ok(boom.reveals({ eye: { x: 200 + dx * 120, y: 200 + dy * 120 } }));
     assert.ok(!boom.reveals({ eye: { x: 200 - dx * 120, y: 200 - dy * 120 } }));
   }
+});
+
+test('what is under a roof shows exactly while the drawing opens that roof, before the eye crosses the threshold', async () => {
+  const core = await initCoreSight();
+  const { map } = arena({ cols: 12, rows: 12, buildings: [{ id: 'room', x: 192, y: 192, w: 144, h: 144 }, { id: 'other', x: 384, y: 192, w: 96, h: 96 }],
+    gates: [{ id: 'door', buildingId: 'room', x: 192, y: 240, w: 8, h: 48, open: true }] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { covers, roofCovers, roofMembers } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const items = [{ x: 264, y: 264 }, { x: 432, y: 240 }], view = { fogged: true, nearView: () => true };
+  const look = eye => {
+    const frameFor = roof => coverFrame(map, eye, roof, buildingOpenings(map), roofMembers);
+    const { roof, flags } = core.fogPoints(map, eye, items, [], roofReveal(roofCovers, frameFor));
+    fadeCovers(covers, frameFor(roof), 1000, view);
+    return { inside: roof?.id ?? null, shown: [...flags].map(flag => !(flag & FOG_CONCEALED)), open: ['room', 'other'].map(id => roofCovers.get(id).group.alpha === 0) };
+  };
+  assert.deepEqual(look({ x: 192 - ROOF_REVEAL_RANGE - 1, y: 264 }), { inside: null, shown: [false, false], open: [false, false] });
+  assert.deepEqual(look({ x: 192 - ROOF_REVEAL_RANGE, y: 264 }), { inside: null, shown: [true, false], open: [true, false] }, 'at the door, still outside');
+  assert.deepEqual(look({ x: 300, y: 300 }), { inside: 'room', shown: [true, false], open: [true, false] }, 'indoors');
+});
+
+test('declared roofs sharing a group show what is under them together, and one reveal follows a moving eye roof', async () => {
+  const core = await initCoreSight();
+  const roof = (id, groupId, x) => ({ id, groupId, origin: { x, y: 192 }, bounds: { x, y: 192, w: 96, h: 96 }, cellSize: 48,
+    cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }], thresholds: id === 'hall' ? [{ x: -1, y: 0 }] : [] });
+  const { map } = arena({ cols: 12, rows: 12, roofs: [roof('hall', 'house', 192), roof('back', 'house', 288), roof('shed', 'shed', 480)] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { roofCovers, roofMembers } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const items = [{ x: 240, y: 264 }, { x: 336, y: 264 }, { x: 528, y: 264 }];
+  let eye;
+  const reveal = roofReveal(roofCovers, eyeRoof => coverFrame(map, eye, eyeRoof, buildingOpenings(map), roofMembers));
+  const shown = at => { eye = at; return [...core.fogPoints(map, at, items, [], reveal).flags].map(flag => !(flag & FOG_CONCEALED)); };
+  assert.deepEqual(shown({ x: 60, y: 216 }), [false, false, false], 'away from every opening');
+  assert.deepEqual(shown({ x: 336, y: 240 }), [true, true, false], 'under one room, the other room of its group shows too');
+  assert.deepEqual(shown({ x: 528, y: 240 }), [false, false, true], 'the same reveal, under another roof');
+  const atDoor = { x: 130, y: 216 };
+  const fresh = roofReveal(roofCovers, eyeRoof => coverFrame(map, atDoor, eyeRoof, buildingOpenings(map), roofMembers));
+  assert.deepEqual([...core.fogPoints(map, atDoor, items, [], fresh).flags].map(flag => !(flag & FOG_CONCEALED)), [true, true, false], 'outside at the threshold, the whole group shows');
 });
 
 test('known weapons enlarge and carry tier across the body until marker zoom', async () => {

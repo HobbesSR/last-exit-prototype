@@ -118,7 +118,7 @@ const HEADER = 11;
  *   viewport a client may have is discovered, regardless of walls and roofs. Landmarks are discovered
  *   from their beacon radius. This is what the minimap draws.
  * - **Dynamic state** needs line of sight. A sample `lineOfSight` (bots, #230) casts one visibility
- *   polygon and marks the cells whose centres are lit and not roof-concealed as `memory.seen`, which a
+ *   polygon and marks the cells whose centres are lit and not under a concealing crown as `memory.seen`, which a
  *   bot searches against, and updates `memory.items`: items in sight are remembered, and a remembered
  *   item whose spot is seen empty is forgotten. Doors in sight are remembered as they stand
  *   (`memory.gates`), and every cell the view window covers is `memory.surveyed`, the layout navigation

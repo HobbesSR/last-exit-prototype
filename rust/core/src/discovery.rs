@@ -37,10 +37,11 @@ struct Roof {
     cells: BTreeSet<(i64, i64)>,
 }
 
-/// The cover index (`coverTables` in `shared/view.ts`): what hides the space beneath it from eyes
-/// that are not revealing it (15 "Covers"). Roofs, then the buildings no roof declares, each listed
-/// per bucket in map order. Roof and building ids are interned to integers by the adapter, so equal
-/// ids stay equal. Only a roof selects the indoor camera case (`roof_at`).
+/// The cover index (`coverTables` in `shared/view.ts`, 15 "Covers"). Tree crowns hide what lies
+/// beneath them from every reader (`conceals`). Roofs, then the buildings no roof declares, hide
+/// nothing here: `roof_at` says which one is over a point, and the client decides whether its
+/// drawing hides it. Each is listed per bucket in map order. Roof and building ids are interned to
+/// integers by the adapter, so equal ids stay equal. Only a roof selects the indoor camera case.
 pub struct Covers {
     roofs: Vec<Roof>,
     buildings: Vec<(u32, [f64; 4])>,
@@ -66,22 +67,10 @@ fn bucket_over(buckets: &mut BTreeMap<(i64, i64), Vec<u32>>, b: [f64; 4], item: 
 }
 
 impl Covers {
-    /// Whether a cover hides `target` from an eye at `eye`: a roof or fallback building conceals its
-    /// contents from eyes outside the same roof, and a tree crown from eyes not under or near it.
+    /// Whether a cover hides `target` from an eye at `eye` for every reader: the target is under a
+    /// tree crown the eye is not under or near. Each of several overlapping crowns conceals on its
+    /// own. A roof hides only what a client draws (`roof_at`).
     pub fn conceals(&self, eye: [f64; 2], target: [f64; 2]) -> bool {
-        self.conceals_from(eye, self.roof_at(eye[0], eye[1]), target)
-    }
-
-    /// `conceals` for an eye whose roof (`roof_at`) the caller already has.
-    pub fn conceals_from(&self, eye: [f64; 2], eye_roof: Option<u32>, target: [f64; 2]) -> bool {
-        self.roof_at(target[0], target[1])
-            .is_some_and(|roof| eye_roof != Some(roof))
-            || self.crown_conceals(eye, target)
-    }
-
-    /// Whether the target is under a tree crown the eye is not under or near. A crown never selects
-    /// the indoor camera case, and each of several overlapping crowns conceals on its own.
-    fn crown_conceals(&self, eye: [f64; 2], target: [f64; 2]) -> bool {
         if !target[0].is_finite() || !target[1].is_finite() {
             return false;
         }
@@ -387,15 +376,13 @@ impl DiscoveryMap {
         if let (true, Some((index, gate_set))) = (sighted, sight.as_mut()) {
             let radius_sq = radius * radius;
             let covers = &self.covers;
-            let mut eye_roof: Option<Option<u32>> = None;
             let mut built = false;
             let mut sees = |x: f64, y: f64| -> bool {
                 let (dx, dy) = (x - ex, y - ey);
                 if dx * dx + dy * dy > radius_sq {
                     return false;
                 }
-                let eye = *eye_roof.get_or_insert_with(|| covers.roof_at(ex, ey));
-                if covers.conceals_from([ex, ey], eye, [x, y]) {
+                if covers.conceals([ex, ey], [x, y]) {
                     return false;
                 }
                 if !built {
@@ -493,7 +480,7 @@ mod tests {
     }
 
     #[test]
-    fn a_roof_conceals_what_is_under_it_from_outside_only() {
+    fn a_roof_is_found_over_a_point_and_conceals_nothing_in_the_core() {
         let roofs = Covers::new(
             &[
                 7.0, 100.0, 100.0, 100.0, 100.0, 100.0, 100.0, 50.0, 1.0, 0.0, 0.0,
@@ -510,6 +497,7 @@ mod tests {
         assert_eq!(roofs.roof_at(100.0, 120.0), None, "the bounds are open");
         assert_eq!(roofs.roof_at(420.0, 420.0), Some(3));
         assert_eq!(roofs.roof_at(f64::NAN, 420.0), None);
+        assert!(!roofs.conceals([300.0, 300.0], [120.0, 120.0]));
     }
 
     #[test]

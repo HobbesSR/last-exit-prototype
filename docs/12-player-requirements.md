@@ -44,7 +44,8 @@ the roster and selectable content. The two-gladiator `content-1` is retired.
 ## Information and counterplay
 
 Solid walls and closed doors block ordinary sight and projectile travel. Windows
-pass sight and shots, while roofs hide interiors from outside. Sensors reveal
+pass sight and shots, while roofs hide interiors on screen until the player
+is inside or near an opening ([15](15-information-rules.md#covers)). Sensors reveal
 nearby running contestants; sneaking bypasses detection. A Specter scan counters
 concealment. Sensor marks appear on the schematic minimap even when direct sight
 is blocked. Camera viewing stations are deferred.

@@ -319,6 +319,11 @@ fn a_case_pushed_into_an_open_gate_keeps_it_from_closing() {
 }
 
 fn bot_scenario(buildings: &[f64]) -> Scenario {
+    bot_scenario_under(buildings, &[])
+}
+
+/// A bot beside the given fallback buildings (`id, x, y, w, h`) and tree crowns (`x, y, radius, reveal`).
+fn bot_scenario_under(buildings: &[f64], crowns: &[f64]) -> Scenario {
     let mut scenario = Scenario::default();
     let map = crate::discovery::DiscoveryMap::new(
         &[4.0, 4.0, 192.0, 1200.0, 800.0, 4000.0],
@@ -326,9 +331,9 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
         &[],
         &[],
         buildings,
-        &[],
+        crowns,
     );
-    let roofs = map.covers();
+    let covers = map.covers();
     let grid = [0; 5];
     scenario
         .bounds([0.0, 0.0], [768.0, 768.0])
@@ -343,7 +348,7 @@ fn bot_scenario(buildings: &[f64]) -> Scenario {
                 ..bots::Settings::default()
             },
             0.0,
-            Some(roofs),
+            Some(covers),
         ));
     let mut bot = actor(Presence::Active);
     bot.bot = true;
@@ -412,7 +417,8 @@ fn a_bot_discovers_and_opens_a_static_trunk_without_a_case_body() {
 #[test]
 fn a_bot_walks_into_reach_of_a_seen_case_and_leaves_a_concealed_case_closed() {
     let hidden = ContainerId(1);
-    let mut scenario = bot_scenario(&[1.0, 115.0, 95.0, 40.0, 30.0]);
+    // A crown over the hidden case, whose reach stops short of the bot and of the seen case.
+    let mut scenario = bot_scenario_under(&[], &[135.0, 105.0, 12.0, 16.0]);
     for (id, x, y) in [(CASE, 190.0, 65.0), (hidden, 135.0, 105.0)] {
         add_container(&mut scenario, id, x, WEAPONS, "weapon");
         scenario
@@ -439,6 +445,28 @@ fn a_bot_walks_into_reach_of_a_seen_case_and_leaves_a_concealed_case_closed() {
         }
     }
     assert_eq!(events, vec![(A, CASE)]);
+}
+
+#[test]
+fn a_bot_outside_a_roof_sees_and_opens_a_case_under_it() {
+    let mut scenario = bot_scenario(&[1.0, 175.0, 50.0, 40.0, 30.0]);
+    add_container(&mut scenario, CASE, 190.0, WEAPONS, "weapon");
+    scenario
+        .body_specs
+        .get_mut(&BodyId::Container(CASE))
+        .unwrap()
+        .params
+        .pose[1] = 65.0;
+    let mut game = scenario.start(50, 200);
+    assert!(
+        game.memory[&A].containers.contains_key(&CASE),
+        "seen from outside at the first sample"
+    );
+    let rules = Combat::default();
+    let events = (0..100)
+        .map(|_| opened(&game.step_with_bots(&rules, Some(&rules)).unwrap()))
+        .find(|events| !events.is_empty());
+    assert_eq!(events, Some(vec![(A, CASE)]));
 }
 
 #[test]

@@ -69,8 +69,8 @@ agents' debate on #1312 agreed it (turns 2 and 3, comments 18374, 18378 and 1838
      both clearances. The per-region meshes (`mesh-level.ts`) are tools' and tests' and are not shipped.
    - The portal graph may be absent: a map without regions has none. A decoder accepts its absence, and a hunter that
      plans by portals then plans over the tiles toward its original target, as `legGoal` does today (review 1058).
-   - Roof concealment and fallback building footprints are rule data, since they bound what a bot may know. They are
-     not presentation.
+   - Tree crowns are rule data, since they bound what a bot may know. Roofs and fallback building footprints share
+     their index but hide things only on a client ([15](15-information-rules.md#covers)).
    - So is the building relation: which building a gate and a ground item belong to. Contestant bots skip a building's
      power cells while they remember a locked door there (`rust/core/src/tick/bots/objectives.rs`). Setup uses dense slots ordered by building ID, shared by gate rows, ground items
      and remembered items. An absent relation stays absent. A drop creates a ground item without a building slot.
@@ -282,12 +282,13 @@ owns the setup contract.
 `lit_point` in `discovery.rs` own roof lookup and polygon illumination. The browser's
 `fog_query_run` selects the camera case using the current eye roof, casts one
 polygon against that case's remembered gates, and returns the eye roof, flat polygon,
-and concealment and illumination flags for the frame's candidate points in one call.
+and each candidate point's crown concealment, illumination and roof in one call. The
+client then hides points under a roof it draws closed ([15](15-information-rules.md#covers)).
 The two camera cases let indoor zoom, gate memory, roof fading and fog all use the current
 eye. Only observations from the chosen camera are committed to gate memory. The
 scene draws the returned polygon and shares the flags with the world layers and minimap.
 Viewport and actor reveal/cloak policy stay with the view. The retained
-`visiblePoint` scenario helper uses the same core roof query without casting a polygon.
+`visiblePoint` scenario helper uses the same query for crowns, without casting a polygon.
 The old TypeScript roof lookup, lit-point rule and roof parity check were removed.
 
 **Two copies on purpose (retained TypeScript callers).** These remaining callers still use a TypeScript rule alongside the core. Any rule change must update both implementations until the named issue resolves ownership:

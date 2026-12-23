@@ -404,7 +404,9 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   }
   const polygons = new Map();
   const joined = [];
-  const covers = [];
+  // `roofCovers` are the roofs' own among `covers`, by roof or building id, for the fog query (`roofReveal`).
+  const covers = [], roofCovers = new Map();
+  const addRoofCover = (id, cover) => { covers.push(cover); roofCovers.set(id, cover); };
   for (const o of map.obstacles) {
     if (runDrawn.has(o)) continue;
     // Tuck the pin beneath both the post and the leaf.
@@ -562,7 +564,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
     roofs.set(roof.id, group);
-    covers.push(roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
+    addRoofCover(roof.id, roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
     const skin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
     for (const c of roof.cells) {
@@ -587,7 +589,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), ROOF_OVERHANG, ink);
     roofs.set(building.id, group);
-    covers.push(roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
+    addRoofCover(building.id, roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = roofExposure(building, borders);
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(ROOF_OVERHANG, resolved.roofPitch), roofColorRole(resolved), exposed);
@@ -624,7 +626,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, buildingsById, covers };
+  return { roofs, roofMembers, buildingsById, covers, roofCovers };
 }
 
 /**

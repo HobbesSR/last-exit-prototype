@@ -212,8 +212,8 @@ state accompany it. Delayed spectators project the complete delayed frame throug
 this same boundary, never today's world. The renderer also applies current sight
 and actor concealment before drawing endpoints/tethers in a fogged view.
 Props may draw when their geometry intersects current sight and camera coverage,
-even if their center lies in shadow. Roof concealment remains center-based,
-matching the existing prop/loot roof policy. A visible edge alone does not make
+even if their center lies in shadow. Roof and crown concealment remains center-based,
+matching the existing prop/loot policy. A visible edge alone does not make
 a hidden center tether anchor visible: that tether is omitted. `view.ts` owns
 this shape visibility rule alongside point/actor visibility, including camera
 margin and roof policy. It clips the star-shaped sight fan to camera coverage

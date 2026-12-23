@@ -294,9 +294,11 @@ pub unsafe extern "C" fn fog_query_free(query: *mut FogQuery) {
     drop(unsafe { Box::from_raw(query) });
 }
 
-/// Returns eye roof, cast point count, ray tests, then flags per point,
-/// followed by any newly cast polygon's flat `x, y, angle, length` rows. Bit 0 marks concealment and
-/// bit 1 marks geometric illumination. The result stays valid until the next query or free.
+/// Returns eye roof, cast point count, ray tests, then a word per point,
+/// followed by any newly cast polygon's flat `x, y, angle, length` rows. In a point's word bit 0
+/// marks concealment by a crown, bit 1 geometric illumination, and the bits above hold one more than
+/// the roof over the point, or 0 with none: whether that roof hides it is the caller's to decide.
+/// The result stays valid until the next query or free.
 /// If `index` is null, the supplied polygon is used instead of casting one.
 ///
 /// # Safety
@@ -350,12 +352,14 @@ pub unsafe extern "C" fn fog_query_run(
         f64::from(tests),
     ]);
     for point in points.as_chunks::<2>().0 {
-        let concealed = query
-            .covers
-            .conceals_from([eye_x, eye_y], eye_roof, [point[0], point[1]]);
+        let concealed = query.covers.conceals([eye_x, eye_y], [point[0], point[1]]);
         let lit = discovery::lit_point(polygon, eye_x, eye_y, point[0], point[1]);
-        let flags = u32::from(concealed) | (u32::from(lit) << 1);
-        query.output.push(f64::from(flags));
+        let roof = query
+            .covers
+            .roof_at(point[0], point[1])
+            .map_or(0, |id| id + 1);
+        let word = u32::from(concealed) | (u32::from(lit) << 1) | (roof << 2);
+        query.output.push(f64::from(word));
     }
     query.output.extend_from_slice(cast_polygon);
     query.output.as_ptr()
