@@ -138,7 +138,18 @@ const TRAIL_GAP: f64 = 240.0;
 struct SeenDecal {
     at: Point,
     landed: Tick,
+    /// The last tick it is worth following: half its life.
     fresh_until: Tick,
+}
+
+impl SeenDecal {
+    fn of(drop: &Blood) -> Self {
+        Self {
+            at: drop.at,
+            landed: drop.landed,
+            fresh_until: drop.landed + drop.until.saturating_sub(drop.landed) / 2,
+        }
+    }
 }
 
 struct Search {
@@ -221,7 +232,7 @@ impl Search {
 #[derive(Default)]
 pub(super) struct Investigation {
     /// Fresh decals that hold no more news, until they are no longer fresh.
-    settled: BTreeMap<BloodId, Tick>,
+    settled: BTreeMap<BloodId, SeenDecal>,
     /// Fresh decals seen since the last lead ended that are not settled. The freshest is the lead.
     open: BTreeMap<BloodId, SeenDecal>,
     target: Option<Target>,
@@ -235,7 +246,7 @@ impl Investigation {
     pub(super) fn give_up(&mut self) {
         if let Some(target) = self.target.take() {
             if let Some(decal) = self.open.get(&target.blood) {
-                self.settled.insert(target.blood, decal.fresh_until);
+                self.settled.insert(target.blood, *decal);
             }
             self.open.clear();
             self.failed = true;
@@ -252,7 +263,7 @@ impl Investigation {
         interrupted: bool,
     ) -> (Option<Point>, Option<Point>) {
         let tick = ctx.view.tick;
-        self.settled.retain(|_, fresh_until| tick <= *fresh_until);
+        self.settled.retain(|_, decal| tick <= decal.fresh_until);
         // A lead taken up while fresh is seen through, so it does not turn away from one that ages on the way.
         let lead = self.target.as_ref().map(|target| target.blood);
         self.open
@@ -280,7 +291,8 @@ impl Investigation {
                 target.closest = d;
                 target.progressed = tick;
             }
-            if tick - target.progressed > STALL {
+            let gone = !ctx.view.state.blood.contains_key(&target.blood);
+            if gone || tick - target.progressed > STALL {
                 self.give_up();
             }
         }
@@ -291,12 +303,11 @@ impl Investigation {
         }
         self.aim(ctx, id, pos);
         if self.arrived(ctx, pos) {
-            let (at, landed) = self
-                .target
-                .take()
-                .and_then(|target| self.open.get(&target.blood))
-                .map(|decal| (decal.at, decal.landed))
-                .expect("an arrival has an open lead");
+            let blood = self.target.take().expect("an arrival has a lead").blood;
+            // Settled whether or not it is in sight from here: this is as near as the gladiator gets.
+            let decal = self.open.remove(&blood).expect("a lead is open");
+            self.settled.insert(blood, decal);
+            let SeenDecal { at, landed, .. } = decal;
             self.search = Some(Search {
                 centre: at,
                 heading: self.heading(pos, at, landed),
@@ -310,7 +321,7 @@ impl Investigation {
             self.open.retain(|&blood, decal| {
                 let keep = decal.landed >= landed;
                 if !keep {
-                    settled.insert(blood, decal.fresh_until);
+                    settled.insert(blood, *decal);
                 }
                 keep
             });
@@ -332,7 +343,8 @@ impl Investigation {
         (None, waypoint)
     }
 
-    /// Blood it saw a body shed tells it nothing: it knows whose it is and where they were. A drop's bleeder that
+    /// Blood it saw a body shed tells it nothing: it knows whose it is and where they were. That includes a revealed
+    /// contestant's, wherever they are. A drop's bleeder that
     /// stands there unseen (cloaked) leaves the drop a lead, and a body its elimination removed was seen if its spot was.
     fn witness(&mut self, ctx: &Context<'_>, id: ActorId, pos: Point) {
         // IDs follow the order drops were thrown in, so this tick's are last.
@@ -357,7 +369,7 @@ impl Investigation {
                 None => ctx.visible_point(pos, drop.from),
             };
             if seen {
-                self.settled.insert(blood, fresh_until(drop));
+                self.settled.insert(blood, SeenDecal::of(drop));
             }
         }
     }
@@ -365,7 +377,7 @@ impl Investigation {
     /// Whether the lead is investigated: near enough in sight, or as near as it can stand.
     fn arrived(&self, ctx: &Context<'_>, pos: Point) -> bool {
         self.target.as_ref().is_some_and(|target| {
-            distance(pos, target.at) <= ARRIVE
+            distance(pos, target.at) <= ARRIVE && ctx.visible_point(pos, target.at)
                 || self
                     .open
                     .get(&target.blood)
@@ -404,7 +416,7 @@ impl Investigation {
         self.open.retain(|&blood, decal| {
             let done = investigated(ctx, pos, decal.at);
             if done {
-                settled.insert(blood, decal.fresh_until);
+                settled.insert(blood, *decal);
             }
             !done
         });
@@ -413,8 +425,9 @@ impl Investigation {
     /// The way to search from a decal: on from the next older blood of its trail, or else the way there.
     fn heading(&self, pos: Point, at: Point, landed: Tick) -> f64 {
         let from = self
-            .open
+            .settled
             .iter()
+            .chain(&self.open)
             .filter(|(_, decal)| {
                 decal.landed < landed && (ARRIVE..=TRAIL_GAP).contains(&distance(decal.at, at))
             })
@@ -426,29 +439,17 @@ impl Investigation {
     fn discover(&mut self, ctx: &Context<'_>, pos: Point) {
         let tick = ctx.view.tick;
         for (&blood, drop) in &ctx.view.state.blood {
-            let fresh_until = fresh_until(drop);
-            if drop.landed <= tick
-                && tick <= fresh_until
+            let decal = SeenDecal::of(drop);
+            if decal.landed <= tick
+                && tick <= decal.fresh_until
                 && !self.settled.contains_key(&blood)
                 && !self.open.contains_key(&blood)
-                && ctx.visible_point(pos, drop.at)
+                && ctx.visible_point(pos, decal.at)
             {
-                self.open.insert(
-                    blood,
-                    SeenDecal {
-                        at: drop.at,
-                        landed: drop.landed,
-                        fresh_until,
-                    },
-                );
+                self.open.insert(blood, decal);
             }
         }
     }
-}
-
-/// The last tick a decal is worth following: half its life.
-fn fresh_until(drop: &Blood) -> Tick {
-    drop.landed + drop.until.saturating_sub(drop.landed) / 2
 }
 
 fn investigated(ctx: &Context<'_>, pos: Point, at: Point) -> bool {
@@ -705,6 +706,67 @@ mod tests {
         assert_eq!(lead(investigation), Some(BloodId(0)));
         let investigation = replan(&mut game, 702, [880.0, 300.0]);
         assert!(investigation.target.is_none() && investigation.search.is_some());
+    }
+
+    /// A gladiator at `pos` whose lead, a decal behind the wall from there, has its standing point at `stand`.
+    fn near_a_wall(pos: Point, stand: Point) -> Match {
+        let g = hunter(0);
+        let (_, mut game) = plan(
+            &Combat::default(),
+            &[(g, false, false)],
+            false,
+            700,
+            |scenario| {
+                place(scenario, g, AT, record(true));
+                wall(scenario, [900.0, 0.0, 900.0, 250.0]);
+                scenario.state.blood =
+                    BTreeMap::from([(BloodId(0), decal([1000.0, 300.0], 650, 1000))]);
+            },
+            |game| game.bots.settings.blood_search = true,
+        );
+        let bot = game.bots.actors.get_mut(&g).unwrap();
+        bot.investigation.target.as_mut().unwrap().at = stand;
+        replan(&mut game, 701, pos);
+        game
+    }
+
+    #[test]
+    fn standing_as_near_as_it_can_without_sight_of_the_decal_settles_it() {
+        let spot = [880.0, 190.0];
+        let mut game = near_a_wall(spot, spot);
+        for tick in 701..=703 {
+            let investigation = replan(&mut game, tick, spot);
+            assert!(investigation.target.is_none(), "{tick}");
+            assert!(investigation.settled.contains_key(&BloodId(0)), "{tick}");
+        }
+    }
+
+    #[test]
+    fn passing_a_standing_point_behind_a_wall_is_no_arrival() {
+        let game = near_a_wall([880.0, 190.0], [915.0, 190.0]);
+        let investigation = &game.bots.actors[&hunter(0)].investigation;
+        assert_eq!(lead(investigation), Some(BloodId(0)));
+        assert!(investigation.search.is_none());
+    }
+
+    #[test]
+    fn a_lead_whose_decal_is_gone_is_dropped_without_a_search() {
+        let mut game = start_search(&[decal([1100.0, 200.0], 650, 1000)], None);
+        assert!(lead(&game.bots.actors[&hunter(0)].investigation).is_some());
+        game.state.blood.clear();
+        // Near enough to have called it investigated.
+        let investigation = replan(&mut game, 701, [1000.0, 200.0]);
+        assert!(investigation.target.is_none() && investigation.search.is_none());
+    }
+
+    #[test]
+    fn a_trail_followed_decal_by_decal_still_points_the_way() {
+        let mut game = start_search(&[decal([860.0, 100.0], 600, 1000)], None);
+        // The first decal is settled before the next is in sight.
+        let next = decal([860.0, 200.0], 701, 1000);
+        game.state.blood.insert(BloodId(1), next);
+        let waypoint = search_waypoint(replan(&mut game, 710, AT)).unwrap();
+        assert!(distance(waypoint, [860.0, 320.0]) < 1e-6, "{waypoint:?}");
     }
 
     /// Whether blood a contestant sheds beside a gladiator is a lead once the contestant is long gone.
