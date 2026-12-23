@@ -24,8 +24,7 @@ const PROJECTION_VERSION = 2;
 async function trace(seed) {
   const map = copyTraceArena(fixture.arenas[seed]);
   map.traps = map.items.filter((_, i) => i % 3 === 0).map((item, i) => {
-    const kind = KINDS[i % 4], trap = { id: `trap-${i}`, kind, x: item.x, y: item.y, heading: 0, offset: 0, cooldown: 0 };
-    if (kind === 'spider') Object.assign(trap, { homeX: item.x, homeY: item.y });
+    const kind = KINDS[i % 4], trap = { id: `trap-${i}`, kind, x: item.x, y: item.y, homeX: item.x, homeY: item.y, heading: 0, offset: 0, cooldown: 0 };
     if (kind !== 'mine' && i % 3) trap.heading = (i * 0.7) % 6;
     if (kind === 'flame') trap.offset = i * 7;
     return trap;

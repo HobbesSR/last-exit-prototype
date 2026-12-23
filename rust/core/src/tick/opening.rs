@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use super::*;
 
-/// The shield a contestant can hold.
+/// The shield an actor can hold.
 const MAX_SHIELD: f64 = 75.0;
 /// Quality 1 is the effective quality when an item omits it.
 const COMMON: u8 = 1;
@@ -320,6 +320,17 @@ impl HeldItem {
         let id = self
             .instance_id
             .ok_or("an opening slot holds an unidentified item")?;
+        // One lying on the ground may leave its count out; a slot states what it holds.
+        let counted = match self.item.kind {
+            ItemKind::Med => true,
+            ItemKind::Tool => {
+                (self.item.tool).is_some_and(|kind| catalogue.throwable(kind).is_some())
+            }
+            _ => false,
+        };
+        if counted && self.item.count.is_none() {
+            return Err("an opening slot holds a stack without its count");
+        }
         Ok(CarriedItem {
             id,
             lineage: self.item.lineage_id.unwrap_or(id),
@@ -470,7 +481,11 @@ impl Opening {
         if named.len() != count {
             return Err("two opening players share a label");
         }
+        let listed = self.buildings.len();
         let buildings: BTreeMap<_, _> = self.buildings.into_iter().zip(0..).collect();
+        if buildings.len() != listed {
+            return Err("two buildings share a label");
+        }
         let building = |label: Option<String>| match label {
             None => Ok(None),
             Some(label) => (buildings.get(&label).copied().map(Some))

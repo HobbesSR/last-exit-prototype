@@ -157,10 +157,10 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       if (item.cooldown != null && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
         throw new RangeError(`Item ${id} has invalid tool cooldown`);
       }
-      if (item.cooldown !== undefined && item.throwable) {
+      if (item.cooldown != null && item.throwable) {
         throw new RangeError(`Item ${id} cannot set both tool cooldown and throwable tuning`);
       }
-      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown === undefined) {
+      if ((id === 'dash' || id === 'grappling-hook') && item.cooldown == null) {
         throw new RangeError(`Item ${id} requires a tool cooldown`);
       }
       if (item.throwable) {

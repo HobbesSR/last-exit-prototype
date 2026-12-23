@@ -8,7 +8,8 @@ import { TRUNK_LOOT_RADIUS, TRUNK_MARKER_OFFSET, TRUNK_SPILL_OFFSET } from '../s
 import { createGame, disposePhysics, step } from '../shared/simulation.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { EFFECT_LIFE, PROJECTOR_CAPACITY_RATIO } from '../shared/simulation/rules.ts';
-import { SLOT_COUNT, bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
+import { SLOT_COUNT } from '../shared/equipment.ts';
+import { bodyKey, emptyInput } from '../shared/simulation/tick-codec.ts';
 import { createTickMatch } from '../shared/simulation/tick-match.ts';
 import { arena } from './helpers/arena.js';
 

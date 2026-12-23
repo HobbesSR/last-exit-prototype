@@ -1457,6 +1457,17 @@ fn an_opening_item_takes_what_it_leaves_out_from_its_definition() {
         .ammo;
     let cases = [
         (
+            // No such tier is defined, so it takes the first tier's rounds.
+            Item {
+                quality: Some(3),
+                ..thing(ItemKind::Weapon)
+            },
+            EquipmentKind::Firearm {
+                kind: WeaponKind::Pistol,
+                rounds: pistol,
+            },
+        ),
+        (
             thing(ItemKind::Weapon),
             EquipmentKind::Firearm {
                 kind: WeaponKind::Pistol,
@@ -1493,12 +1504,13 @@ fn an_opening_item_takes_what_it_leaves_out_from_its_definition() {
         ),
     ];
     for (item, kind) in cases {
+        let quality = item.quality.unwrap_or(1);
         let state = opened(Opening {
             items: vec![lying(4, item)],
             ..Opening::default()
         });
         let ground = state.unwrap().items[&ItemId(4)];
-        assert_eq!(ground.loot, Loot::Equipment(Equipment { kind, quality: 1 }));
+        assert_eq!(ground.loot, Loot::Equipment(Equipment { kind, quality }));
         assert_eq!(
             (ground.lineage, ground.unplaced_at),
             (None, Some([5.0, 6.0]))
@@ -1700,6 +1712,17 @@ fn an_opening_the_match_cannot_hold_is_refused() {
         (
             holding(None, ItemKind::Med),
             "an opening slot holds an unidentified item",
+        ),
+        (
+            holding(Some(ItemId(1)), ItemKind::Med),
+            "an opening slot holds a stack without its count",
+        ),
+        (
+            Opening {
+                buildings: vec!["barn".into(), "barn".into()],
+                ..Opening::default()
+            },
+            "two buildings share a label",
         ),
         (
             holding(Some(ItemId(1)), ItemKind::Bandage),

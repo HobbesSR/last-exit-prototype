@@ -23,8 +23,8 @@ import type { BodyRef, BodySpec as CoreBody, BotLabel, CompletedTick, Cue, Effec
 import type { CoreExports } from '../core.ts';
 import type { ChargerId, ContainerId, Game, GateId, PlayerId, PlayerIdx, StationId, TrapId } from '../types.ts';
 
-// The loader half of the live adapter (docs/27.3 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
-// tick's record shapes (`rust/core/src/tick/state.rs`) and the setup a `tick::Match` starts from. It produces plain
+// The loader half of the live adapter (docs/27.3 "Live adapter (3d.1)"): a freshly created `Game` mapped into the
+// setup a `tick::Match` starts from, whose opening keeps the game's own records (`rust/core/src/tick/opening.rs`). It produces plain
 // typed objects, which the generated layouts put into words. It is a
 // match-start loader: a game that has run, or holds anything the new state cannot, is refused.
 
@@ -82,7 +82,7 @@ function refuse(why: string): never { throw new RangeError(`tick-match: ${why}`)
  * No physics world exists before the start: the core admits every opening body itself (`place_opening` for the active actors,
  * phase 1's placement for the ground items, #1428).
  * Throws a `RangeError` for a game the setup cannot hold: one not at its start, or holding a projectile, charge, transit
- * or reload in progress.
+ * or reload in progress. The core refuses an opening it cannot hold when a `TickMatch` is made from the setup, as an `Error`.
  */
 export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { setup: Setup; ids: MatchIds } {
   if (s.version !== PHYSICS_VERSION) refuse('the game was not built by createGame');
