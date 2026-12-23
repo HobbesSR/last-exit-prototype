@@ -284,7 +284,7 @@ const ArenaScene = makeArenaScene({
   presentation: () => displayPresentation(),
   self: () => !replayController.active() && prediction.predicted() ? prediction.predicted() : me() || null,
   localPhysics: () => !directed() && !!state?.physicsProfile,
-  predictionCut: () => prediction.stats()?.cuts,
+  takeCorrection: () => prediction.takeCorrection(),
   replay: () => replayController.active(), directed, aim: () => inputController.aim(),
   // Geometry is match display data, shown only after a dev welcome has authorized this view, and
   // only over a frame that carries physics bodies.

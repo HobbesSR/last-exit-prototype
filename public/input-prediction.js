@@ -37,6 +37,8 @@ export function createInputPrediction({ getMap, getPlayerId, getState, directed,
     pendingCount: () => pending.length,
     /** The physics motor's counters, or null while no physics path is running. */
     stats: () => physics?.stats() ?? null,
+    /** What the eye should hide or cut to of the corrections since it last asked, or null while nothing predicts. */
+    takeCorrection: () => physics?.takeCorrection() ?? null,
     /**
      * The sequence number and tick stamp for an input sent now, or null while no frame has shown
      * where the server's ticks are. `roundTripMs` is the server's measurement, as its ping reports it.

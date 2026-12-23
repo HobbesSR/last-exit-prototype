@@ -59,7 +59,7 @@ impl Grid {
     }
 
     /// Indices of every box whose cells cover `[left, right] x [top, bottom]`, ascending and once each.
-    fn candidates(&self, left: f64, top: f64, right: f64, bottom: f64) -> Vec<u32> {
+    pub(crate) fn candidates(&self, left: f64, top: f64, right: f64, bottom: f64) -> Vec<u32> {
         let Some((c0, c1, r0, r1)) = cell_range(left, top, right, bottom) else {
             return (0..self.count as u32).collect();
         };

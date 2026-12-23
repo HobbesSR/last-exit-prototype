@@ -88,12 +88,12 @@ test('legacy replay bodies, item owners and tether endpoints normalize to numeri
 });
 
 test('prediction resolves actor slot zero and keeps numeric body references across correction', async () => {
-  const prediction = await createPhysicsPrediction(map, 'c0', { clock: () => 0 });
+  const prediction = await createPhysicsPrediction(map, 'c0');
   try {
     prediction.correct({ tick: 1, physicsProfile: 'P2', players: [{ playerIdx: 0, id: 'c0', role: 'contestant', status: 'active', x: 20, y: 50 }],
       bodies: [actor(3, 0, 20)], gates: [{ gateIdx: 0, open: true }], tethers: [],
       predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4 } });
-    assert.equal(prediction.stats().reason, null);
+    assert.equal(prediction.stats().hold, null);
     assert.ok(prediction.input({ seq: 0, tick: 2, x: 1, y: 0 }).x > 20);
   } finally { prediction.dispose(); }
 });
@@ -159,7 +159,7 @@ test('decoded frames, wire and replay shaped, survive the client pipeline frozen
   const normalizer = createFrameNormalizer(deepFreeze(structuredClone(map)), roster);
   let now = 0;
   const buffer = createSnapshotBuffer({ hz: 20, delayTicks: 1, clock: () => now });
-  const prediction = await createPhysicsPrediction(map, 'c0', { clock: () => 0 });
+  const prediction = await createPhysicsPrediction(map, 'c0');
   try {
     for (const frame of frames) {
       // The client hands the normalized frame on (public/room-connection.js), so that is what is frozen and passed.

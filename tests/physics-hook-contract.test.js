@@ -81,20 +81,20 @@ test('the recording retains flight/pull/cancel states through compressed recordi
   } finally { disposePhysics(s); }
 });
 
-test('prediction cuts on a real hook pull and resumes from authority after release', async () => {
+test('a real hook pull holds prediction at authority, which resumes after release', async () => {
   const { content, map } = fixture();
   const s = await createGame(446, map, content);
-  const prediction = await createPhysicsPrediction(map, 'c0', { clock: () => 0 });
+  const prediction = await createPhysicsPrediction(map, 'c0');
   try {
     s.players.forEach(p => { p.bot = false; });
     prediction.correct(playerView(s, 'c0'));
     setInput(s, 'g0', { seq: 1, skill: true, aim: 0 });
     for (let i = 0; i < 3; i++) { step(s); prediction.correct(playerView(s, 'c0')); }
-    assert.equal(prediction.stats().reason, 'tethered');
+    assert.equal(prediction.stats().hold, 'tethered');
     assert.equal(prediction.stats().replayed, 0);
     setInput(s, 'g0', { seq: 4, skill: true }); step(s);
     prediction.correct(playerView(s, 'c0'));
-    assert.equal(prediction.stats().reason, null);
+    assert.equal(prediction.stats().hold, null);
     assert.ok(Number.isFinite(prediction.value().x));
   } finally { prediction.dispose(); disposePhysics(s); }
 });

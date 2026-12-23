@@ -267,16 +267,16 @@ export function makeArenaScene(api) {
       const focus = api.directed() ? follow : self;
       const focusBody = api.directed() ? followBody : selfBody;
       const eyeBodyKey = focus ? { focusId: focus.id, bodyId: focusBody?.id, generation: focusBody?.generation,
-        predictionCut: api.localPhysics?.() ? api.predictionCut?.() : undefined,
         profile: focusBody ? state.physicsProfile : undefined,
         placementTick: focusBody?.discontinuity === 'placed' ? state.tick : null } : null;
       const previousEyeBodyKey = this.eyeBodyKey;
       const bodyCut = eyeBodyKey && previousEyeBodyKey && (focusBody || previousEyeBodyKey.bodyId != null) &&
         (eyeBodyKey.focusId !== previousEyeBodyKey.focusId || eyeBodyKey.bodyId !== previousEyeBodyKey.bodyId ||
-          eyeBodyKey.generation !== previousEyeBodyKey.generation || eyeBodyKey.profile !== previousEyeBodyKey.profile || eyeBodyKey.predictionCut !== previousEyeBodyKey.predictionCut ||
+          eyeBodyKey.generation !== previousEyeBodyKey.generation || eyeBodyKey.profile !== previousEyeBodyKey.profile ||
           eyeBodyKey.placementTick != null && eyeBodyKey.placementTick !== previousEyeBodyKey.placementTick);
       this.eyeBodyKey = eyeBodyKey;
-      this.eye = easeEye(this.eye, focus, { cut: bodyCut, local: api.localPhysics?.(), delta, rawDelta,
+      const local = api.localPhysics?.(), correction = local ? api.takeCorrection?.() : null;
+      this.eye = easeEye(this.eye, focus, { cut: bodyCut, local, correction, delta, rawDelta,
         clear: (from, to) => sweptClear(map, from, to, selfBody ? bodyRadius(selfBody.shape) : 12) });
       return this.eye;
     }

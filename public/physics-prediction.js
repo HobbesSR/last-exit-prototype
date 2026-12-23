@@ -1,147 +1,76 @@
 import { bodyRelations, mergeGateGeometry } from '../shared/relational-frame.ts';
 import { initCore } from '../shared/core.ts';
-import { createPredictionIsland } from '../shared/physics/prediction-core.ts';
+import { TOOL_SLOT } from '../shared/equipment.ts';
+import { setupBody } from '../shared/physics/body-spec.ts';
+import { createPredictor } from '../shared/physics/predictor-core.ts';
 import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-geometry.ts';
-import { createMotorQuery, motorTuning } from '../shared/motor-core.ts';
-import { HZ } from '../shared/simulation/rules.ts';
-import { REPEAT_TICKS } from '../shared/wire-schema.generated.ts';
-import { bodyRadius } from '../shared/physics/presentation-geometry.ts';
+import { motorSurfaces, motorTuning } from '../shared/motor-core.ts';
 
-import { PREDICTION_LIMITS } from './physics-prediction-limits.js';
-export { PREDICTION_LIMITS } from './physics-prediction-limits.js';
+const still = { vx: 0, vy: 0 };
 
-/** Approximate local motor only. No simulation, inventory, damage or joint owner is imported. */
-export async function createPhysicsPrediction(map, playerId, { clock = () => performance.now(), observeStep } = {}) {
-  const [core, motorQuery] = await Promise.all([initCore(), createMotorQuery(map.motorSurfaces)]);
-  const geometry = buildPhysicsGeometry(map);
-  // `floor` is the newest stamp a cut took from `inputs`: ticks up to it no longer count as pending.
-  let island, authority, own, motor, tuning, value, tick, receivedAt = -Infinity, floor = -1, newestSeq = -1;
-  // `dropped` keeps what a cut took out of `inputs`: the server still spends those on their ticks, so a
-  // replay steps them there, though they no longer count as pending.
-  let inputs = [], frames = [], identity, held = null, retired = null, dropped = [];
-  const poses = new Map();
-  let lastReason = 'initial', replayed = 0, rebuilds = 0, cuts = 0, error = 0;
-  const close = () => { island?.dispose(); island = null; };
-  // Entire maximum-speed replay horizon, including speculative contact distance.
-  const near = body => {
-    const reach = bodyRadius(own.shape) + motor.maxSpeed * PREDICTION_LIMITS.replay / HZ + 48;
-    const radius = bodyRadius(body.shape);
-    return Math.abs(body.x - own.x) <= reach + radius && Math.abs(body.y - own.y) <= reach + radius;
-  };
-  // Island names come from owners, never from wire body IDs: those are keyed per match (#1164),
-  // and the island orders bodies by name, so naming by ID would make insertion order and contact order,
-  // and possibly results, differ from match to match. Unowned (legacy) bodies keep their own ID.
-  const bodyName = b => b.owner?.kind === 'actor' ? `actor:${b.owner.playerIdx}` : b.owner?.kind === 'prop' ? `prop:${b.owner.propId}`
-    : b.owner?.kind === 'container' ? `container:${b.owner.containerId}` : String(b.id);
-  const proxiesFor = frame => frame.bodies.filter(b => b.id !== own.id && b.owner?.kind !== 'item' && b.itemId === undefined && near(b));
-  // Inputs are reconciled by their stamps (#1096): the frame for tick T has spent, or discarded,
-  // everything stamped T or earlier, and will spend each later stamp on its own tick.
-  const corrected = () => frames.at(-1)?.tick ?? -1;
-  const pending = () => inputs.filter(i => i.tick > Math.max(floor, corrected()));
-  // Ticks a replay steps: every tick up to the newest stamp, including those no input was sent for.
-  const span = () => { const last = pending().at(-1); return last ? last.tick - corrected() : 0; };
-  const cut = reason => {
-    close(); lastReason = reason; cuts++;
-    floor = Math.max(floor, ...inputs.map(i => i.tick));
-    dropped = [...dropped, ...inputs].slice(-PREDICTION_LIMITS.inputs);
-    inputs = []; value = authority && { ...authority, ...(own ? { x: own.x, y: own.y } : {}) }; tick = frames.at(-1)?.tick;
-  };
-  // A tick with no pending input for it spends what the server will spend there: an input a cut
-  // dropped, else a repeat of the last input's movement.
-  function fill(context) {
-    const known = dropped.find(i => i.tick === tick + 1);
-    // The server stops repeating once the last input it spent is REPEAT_TICKS old.
-    const holding = held && tick + 1 - held.tick <= REPEAT_TICKS;
-    if (known) { step(known, context); held = known; } else step(holding ? { x: held.x, y: held.y, sneak: held.sneak } : {}, context);
-  }
-  /** Steps up to and including the input's own tick; returns how many ticks that took. */
-  function advance(input, context) {
-    let steps = 1;
-    while (tick + 1 < input.tick) { fill(context); steps++; }
-    step(input, context); held = input;
-    return steps;
-  }
-  function step(input, context) {
-    // Timers precede motors on authority too. Ability activation waits for authority.
-    value.boost = Math.max(0, (value.boost ?? 0) - 1);
-    value.stun = Math.max(0, (value.stun ?? 0) - 1);
-    const intent = motorQuery.eval(tuning,
-      { role: value.role, x: value.x, y: value.y, input, boost: value.boost, stun: value.stun }, Boolean(motor.surfaces));
-    const { pose, contacts } = island.step(intent);
-    Object.assign(value, pose); tick++;
-    poses.set(tick, { x: value.x, y: value.y });
-    while (poses.size > PREDICTION_LIMITS.frames) poses.delete(poses.keys().next().value);
-    // Notify after publishing the completed pose/tick. Ordinary prediction does no debug contact query.
-    if (observeStep) observeStep({ tick, seq: input.seq, context, contacts });
-  }
-  function rebuild(frame) {
-    close();
-    // Include each footprint intersecting the entire replay horizon; large walls
-    // and void rectangles must be considered even when their centres are distant.
-    const statics = [...geometry, ...mergeGateGeometry(map, frame.gates).filter(g => !g.open).map(physicsGate)].filter(near);
-    const proxies = proxiesFor(frame);
-    if (statics.length > PREDICTION_LIMITS.statics || proxies.length > PREDICTION_LIMITS.proxies) return cut('capacity');
-    rebuilds++;
-    try {
-      const bodies = [...statics, ...proxies.map(b => ({ id: `proxy:${bodyName(b)}`, kind: 'static', shape: b.shape, x: b.x, y: b.y, angle: b.angle, friction: 0 })),
-        { id: bodyName(own), kind: 'actor', shape: own.shape, x: own.x, y: own.y, angle: own.angle, vx: own.vx, vy: own.vy,
-          friction: 0, restitution: 0, mass: 1, maxSpeed: motor.maxSpeed }];
-      bodies.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      island = createPredictionIsland(core, bodies, Boolean(observeStep));
-      value = { ...authority, x: own.x, y: own.y }; tick = frame.tick;
-      held = retired;
-      for (const input of pending()) replayed += advance(input, 'replay');
-    } catch (e) { close(); throw e; }
+/**
+ * The local player's movement, predicted by the core (29.2). This turns the frames and inputs the client has into the core's
+ * records, and gathers what each frame corrected for the eye (25). No inventory, damage or joint owner is imported.
+ */
+export async function createPhysicsPrediction(map, playerId) {
+  const core = await initCore();
+  const wall = spec => setupBody({ ...spec, mapGeometry: true });
+  const predictor = createPredictor(core, { walls: buildPhysicsGeometry(map).map(wall),
+    gates: (map.gates ?? []).map(gate => setupBody(physicsGate(gate))), surfaces: motorSurfaces(map.motorSurfaces) });
+  let authority, value, last = null, frames = 0, corrections = 0, error = null, replayed = 0;
+  let conceal = { x: 0, y: 0 }, placed = false;
+
+  /** Solid bodies the player sees: a prop, a container or another player, but never loot. */
+  const others = (frame, own) => frame.bodies.filter(b => b !== own && b.owner?.kind !== 'item' && b.itemId === undefined)
+    .map(b => setupBody({ id: String(b.id), kind: 'static', shape: b.shape, x: b.x, y: b.y, angle: b.angle, friction: 0 }));
+  function show(predicted) {
+    if (!predicted) return value;
+    last = predicted; replayed = predicted.replayed;
+    if (predicted.correction) {
+      const { by: [x, y], cause } = predicted.correction;
+      corrections++;
+      if (cause === 'placed') { placed = true; conceal = { x: 0, y: 0 }; }
+      else if (cause !== 'world') conceal = { x: conceal.x + x, y: conceal.y + y };
+    }
+    return value = { ...authority, x: predicted.at[0], y: predicted.at[1] };
   }
   function correct(frame) {
-    if (frames.length && frame.tick <= frames.at(-1).tick) return value;
-    frame = structuredClone(frame);
-    const previousTick = frames.at(-1)?.tick, previousPose = poses.get(frame.tick);
-    authority = frame.players.find(p => p.id === playerId);
-    own = bodyRelations(frame.bodies).byActor(authority?.playerIdx ?? playerId);
-    motor = frame.predictionMotor;
-    tuning = motor && motorTuning(motor);
-    receivedAt = clock(); replayed = 0;
-    // Retain detached, tick-indexed projected history only. Never read render frames.
-    frames.push(frame); frames = frames.slice(-PREDICTION_LIMITS.frames);
-    // A passed stamp can have been discarded. Only the acknowledged input supplies held movement;
-    // tick still retires every past stamp, including those the server never spent.
-    retired = [...dropped, ...inputs, ...(retired ? [retired] : [])]
-      .find(i => i.seq === authority?.lastSeq && i.tick <= frame.tick) ?? null;
-    inputs = inputs.filter(i => i.tick > frame.tick);
-    dropped = dropped.filter(i => i.tick > frame.tick);
-    const nextIdentity = own && JSON.stringify([frame.physicsProfile, own.id, own.generation, own.shape, motor]);
-    let reason;
-    if (!authority || authority.status !== 'active' || !own || !motor || !Number.isFinite(own.vx) || !Number.isFinite(own.vy)) reason = 'unsupported';
-    else if (frame.predictionTethered || frame.tethers?.some(t => t.a === own.id || t.b === own.id)) reason = 'tethered';
-    else if (identity !== undefined && nextIdentity !== identity) reason = 'profile-or-generation';
-    else if (own.discontinuity) reason = 'placement';
-    else if (previousTick !== undefined && frame.tick !== previousTick + 1) reason = 'frame-gap';
-    else if (span() > PREDICTION_LIMITS.replay) reason = 'replay-cap';
-    identity = nextIdentity;
-    error = previousPose && authority ? Math.hypot(previousPose.x - authority.x, previousPose.y - authority.y) : null;
-    if (reason) cut(reason);
-    else { lastReason = null; rebuild(frame); }
-    return value;
+    if (last && frame.tick <= frames) return value;
+    const player = frame.players.find(p => p.id === playerId), motor = frame.predictionMotor;
+    const own = player && bodyRelations(frame.bodies).byActor(player.playerIdx ?? playerId);
+    if (!player) return value;
+    authority = player; frames = frame.tick;
+    const body = motor && player.status === 'active' && Number.isFinite(own?.vx) && Number.isFinite(own?.vy) ? own : null;
+    const dashes = player.inventory?.[TOOL_SLOT]?.tool === 'dash';
+    const predicted = predictor.correct({
+      tick: frame.tick, spent: player.lastSeq >= 0 ? player.lastSeq : null, kind: player.role, at: [body?.x ?? player.x, body?.y ?? player.y],
+      body: body && { id: body.id, generation: body.generation, placed: Boolean(body.discontinuity),
+        spec: setupBody({ ...still, id: 'own', kind: 'actor', shape: body.shape, x: body.x, y: body.y, angle: body.angle, vx: body.vx, vy: body.vy,
+          friction: 0, restitution: 0, mass: 1, maxSpeed: motor.maxSpeed }) },
+      tethered: Boolean(frame.predictionTethered || frame.tethers?.some(t => t.a === own?.id || t.b === own?.id)),
+      tuning: motorTuning(motor ?? { acceleration: 0, braking: 0 }), boost: player.boost ?? 0, stun: player.stun ?? 0,
+      dash: player.dash ?? null, dashReadyAt: dashes ? frame.tick + (player.cooldown ?? 0) : null,
+      closedGates: mergeGateGeometry(map, frame.gates).flatMap((gate, i) => gate.open ? [] : [i]),
+      others: body ? others(frame, own) : [] });
+    error = predicted.error;
+    return show(predicted);
   }
-  function input(input) {
-    if (!Number.isSafeInteger(input.seq) || input.seq <= newestSeq || !Number.isSafeInteger(input.tick) || input.tick <= corrected()) return value;
-    newestSeq = input.seq;
-    // A stamp at or before one already predicted is the client's clock stepping back. The server lets it
-    // supersede what it buffered for those ticks, so prediction drops them too and replays from authority.
-    const back = input.tick <= Math.max(floor, inputs.at(-1)?.tick ?? -1);
-    if (back) {
-      inputs = inputs.filter(i => i.tick < input.tick); dropped = dropped.filter(i => i.tick < input.tick);
-      floor = Math.min(floor, input.tick - 1);
-    }
-    inputs.push({ seq: input.seq, tick: input.tick, x: input.x, y: input.y, sneak: input.sneak });
-    if (inputs.length > PREDICTION_LIMITS.inputs) { cut('input-cap'); return value; }
-    if (clock() - receivedAt > PREDICTION_LIMITS.staleMs) { cut('stale-authority'); return value; }
-    if (span() > PREDICTION_LIMITS.replay) { cut('replay-cap'); return value; }
-    if (island && back) rebuild(frames.at(-1));
-    else if (island) advance(inputs.at(-1), 'input');
-    return value;
-  }
-  return { correct, input, dispose: () => { close(); motorQuery.dispose(); }, value: () => value,
-    stats: () => ({ reason: lastReason, replayed, rebuilds, cuts, error, tick, inputs: inputs.length, frames: frames.length }) };
+  return {
+    correct,
+    input: ({ seq, tick, x, y, aim = 0, sneak = false, skill = false, drop = false }) =>
+      // Dropping the tool on the press that would use it uses nothing, so a press with a drop is the server's to judge.
+      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, sneak: Boolean(sneak), skill: Boolean(skill && !drop) })),
+    value: () => value,
+    /**
+     * What to hide of the corrections since the last call: how far they moved the player by being wrong, and whether the
+     * server put them somewhere instead. One it knew better than the client (a shove, a blast) is left to be seen.
+     */
+    takeCorrection() {
+      const taken = { x: conceal.x, y: conceal.y, placed };
+      conceal = { x: 0, y: 0 }; placed = false;
+      return taken;
+    },
+    stats: () => ({ hold: last?.hold ?? null, tick: last?.tick ?? null, replayed, corrections, error }),
+    dispose: predictor.dispose,
+  };
 }

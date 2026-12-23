@@ -775,6 +775,52 @@ export interface LabSpring {
   maxForce: number;
 }
 
+export interface PredictionMap {
+  walls: readonly BodySpec[];
+  gates: readonly BodySpec[];
+  surfaces: readonly MotorSurface[];
+}
+
+export interface PredictionFrame {
+  tick: number;
+  spent: number | null;
+  kind: ActorKind;
+  at: readonly [number, number];
+  body: PredictionBody | null;
+  tethered: boolean;
+  tuning: MotorTuning;
+  boost: number;
+  stun: number;
+  dash: PredictionDash | null;
+  dashReadyAt: number | null;
+  closedGates: readonly number[];
+  others: readonly BodySpec[];
+}
+
+export const ActorKindNames = Object.freeze(['contestant', 'gladiator'] as const);
+export type ActorKind = typeof ActorKindNames[number];
+
+export interface PredictionBody {
+  id: number;
+  generation: number;
+  placed: boolean;
+  spec: BodySpec;
+}
+
+export interface PredictionDash {
+  until: number;
+  aim: number;
+}
+
+export interface PredictionInput {
+  seq: number;
+  tick: number;
+  movement: readonly [number, number];
+  aim: number;
+  sneak: boolean;
+  skill: boolean;
+}
+
 export interface LootDraw {
   seed: number;
   weights: readonly [number, number, number, number, number, number];
@@ -782,6 +828,26 @@ export interface LootDraw {
   key: string;
   catalogue: readonly CatalogueEntry[];
 }
+
+export interface Predicted {
+  tick: number;
+  at: readonly [number, number];
+  hold: PredictionHold | null;
+  correction: Correction | null;
+  replayed: number;
+  error: number | null;
+}
+
+export const PredictionHoldNames = Object.freeze(['absent', 'tethered'] as const);
+export type PredictionHold = typeof PredictionHoldNames[number];
+
+export interface Correction {
+  by: readonly [number, number];
+  cause: CorrectionCause;
+}
+
+export const CorrectionCauseNames = Object.freeze(['placed', 'input', 'world', 'handover'] as const);
+export type CorrectionCause = typeof CorrectionCauseNames[number];
 
 export interface LiveStep {
   completed: CompletedTick;
@@ -2352,6 +2418,82 @@ export function putLabSpring(w: WordWriter, value: LabSpring): void {
   w.finite(value.maxForce);
 }
 
+export function putPredictionMap(w: WordWriter, value: PredictionMap): void {
+  w.u32(value.walls.length);
+  for (const item0 of value.walls) {
+    putBodySpec(w, item0);
+  }
+  w.u32(value.gates.length);
+  for (const item0 of value.gates) {
+    putBodySpec(w, item0);
+  }
+  w.u32(value.surfaces.length);
+  for (const item0 of value.surfaces) {
+    putMotorSurface(w, item0);
+  }
+}
+
+export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void {
+  w.u32(value.tick);
+  if (value.spent === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.integer(value.spent);
+  }
+  w.name(ActorKindNames, value.kind);
+  w.finite(value.at[0]);
+  w.finite(value.at[1]);
+  if (value.body === null) w.flag(false);
+  else {
+    w.flag(true);
+    putPredictionBody(w, value.body);
+  }
+  w.flag(value.tethered);
+  putMotorTuning(w, value.tuning);
+  w.u32(value.boost);
+  w.u32(value.stun);
+  if (value.dash === null) w.flag(false);
+  else {
+    w.flag(true);
+    putPredictionDash(w, value.dash);
+  }
+  if (value.dashReadyAt === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.dashReadyAt);
+  }
+  w.u32(value.closedGates.length);
+  for (const item0 of value.closedGates) {
+    w.u32(item0);
+  }
+  w.u32(value.others.length);
+  for (const item0 of value.others) {
+    putBodySpec(w, item0);
+  }
+}
+
+export function putPredictionBody(w: WordWriter, value: PredictionBody): void {
+  w.u32(value.id);
+  w.u32(value.generation);
+  w.flag(value.placed);
+  putBodySpec(w, value.spec);
+}
+
+export function putPredictionDash(w: WordWriter, value: PredictionDash): void {
+  w.u32(value.until);
+  w.finite(value.aim);
+}
+
+export function putPredictionInput(w: WordWriter, value: PredictionInput): void {
+  w.integer(value.seq);
+  w.u32(value.tick);
+  w.finite(value.movement[0]);
+  w.finite(value.movement[1]);
+  w.finite(value.aim);
+  w.flag(value.sneak);
+  w.flag(value.skill);
+}
+
 export function putLootDraw(w: WordWriter, value: LootDraw): void {
   w.u32(value.seed);
   w.finite(value.weights[0]);
@@ -2513,6 +2655,24 @@ export function getCarried(r: WordReader): Carried {
     case 2: return { kind: 2, actor: r.integer(), gate: r.u32(), open: r.flag(), locked: r.flag() };
     default: return r.unknownTag();
   }
+}
+
+export function getPredicted(r: WordReader): Predicted {
+  return {
+    tick: r.u32(),
+    at: [r.finite(), r.finite()],
+    hold: r.flag() ? r.name(PredictionHoldNames) : null,
+    correction: r.flag() ? getCorrection(r) : null,
+    replayed: r.u32(),
+    error: r.flag() ? r.finite() : null,
+  };
+}
+
+export function getCorrection(r: WordReader): Correction {
+  return {
+    by: [r.finite(), r.finite()],
+    cause: r.name(CorrectionCauseNames),
+  };
 }
 
 export function getLiveStep(r: WordReader): LiveStep {

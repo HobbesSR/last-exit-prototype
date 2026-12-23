@@ -39,7 +39,7 @@ For your first playable room, give two people one crate and one destination. Can
 ### Architecture boundaries
 
 - **Simulation.** Node sets up the roster, content and map. The Rust tick owns live bot commands, movement and interaction outcomes. TypeScript adapts the results. Kit and effect kinds use numeric IDs in simulation and readable names at the content and display boundaries. [Shared simulation](docs/22.1-shared-simulation.md#shared-simulation) · [Types](docs/23-types.md)
-- **Prediction and drawing.** The browser uses the core’s solver for local movement and its sight queries for visibility. Phaser draws the scene, including roof fades. Ground pickups and inventory icons share the same art bindings. [Prediction](shared/physics/prediction-core.ts) · [Drawing](docs/29.4-drawing.md) · [SVG bindings](docs/29.4.1-svg-asset-strategy.md#svg-art)
+- **Prediction and drawing.** The browser uses the core’s solver for local movement and its sight queries for visibility. Phaser draws the scene, including roof fades. Ground pickups and inventory icons share the same art bindings. [Prediction](rust/core/src/tick/prediction.rs) · [Drawing](docs/29.4-drawing.md) · [SVG bindings](docs/29.4.1-svg-asset-strategy.md#svg-art)
 - **Transport.** The Rust edge handles WebTransport and WebSocket sessions. On the local link to Node, an equivalent repeat `ACCEPT` is harmless. Conflicting valid parameters trigger a reconnect. A malformed or incompatible record stops the edge. [Link protocol](docs/24.5-transport.md#the-link)
 - **Recording.** Each room owns a [recorder](server/room-recording.js) that tracks replay status and finalizes the archive. Start there for writer failures or shutdown behavior. [Room lifecycle](docs/22.3-server.md#recording-shutdown-and-empty-rooms)
 
@@ -96,7 +96,7 @@ The tree shows the top-level directories and key files for following a match. [S
 │   ├── simulation/               # Match setup, item catalogue and tick adapters
 │   │   └── waiting.ts            # Movement-only match session for the waiting yard
 │   ├── physics/                  # Body specifications and prediction adapter
-│   │   └── prediction-core.ts    # Browser prediction bridge to the core
+│   │   └── predictor-core.ts     # Browser prediction bridge to the core
 │   ├── navigation/               # Free-space navigation and route helpers
 │   ├── map/                      # Shared geometry and map assembly helpers
 │   ├── protocol.ts               # Wire types and validation
@@ -115,7 +115,7 @@ The tree shows the top-level directories and key files for following a match. [S
 │   ├── input-controller.js       # Keyboard, mouse and touch input
 │   ├── hud-controller.js         # Objectives, inventory and player status
 │   ├── arena-socket.js           # Transport offers, WebTransport, and WebSocket fallback
-│   ├── physics-prediction.js     # Local movement prediction and reconciliation
+│   ├── physics-prediction.js     # Local player's frames and inputs, to the core's predictor
 │   ├── arena-scene.js            # Camera, visibility, and drawing layers
 │   ├── replay-controller.js      # Replay playback and scrubbing
 │   ├── dev/                      # Developer Portal navigation and Physics Lab

@@ -184,7 +184,7 @@ const BROAD_PHASE_MARGIN: f64 = 1.0;
 
 /// How far a body's shape reaches from its position: a circle's radius, a box's half diagonal or a hull's farthest
 /// vertex.
-fn extent(spec: &BodySpec) -> f64 {
+pub(super) fn extent(spec: &BodySpec) -> f64 {
     if spec.shape == physics::SHAPE_CIRCLE || spec.shape == physics::SHAPE_BOX {
         return spec.radius();
     }
@@ -1072,12 +1072,22 @@ impl PredictionIsland {
         })
     }
 
-    pub(crate) fn step(&mut self, motor: Motor, observe: bool) -> &[f64] {
-        let solved = self.bodies.step(
+    fn solve(&mut self, motor: Motor) -> Solved {
+        self.bodies.step(
             &BTreeMap::from([(self.actor, motor)]),
             &BTreeMap::new(),
             &BTreeMap::new(),
-        );
+        )
+    }
+
+    /// Steps one tick and returns where the actor ended.
+    pub(super) fn advance(&mut self, motor: Motor) -> Point {
+        self.solve(motor);
+        self.bodies.pose(self.actor).expect("island actor").at
+    }
+
+    pub(crate) fn step(&mut self, motor: Motor, observe: bool) -> &[f64] {
+        let solved = self.solve(motor);
         let pose = self.bodies.pose(self.actor).expect("island actor");
         self.output.clear();
         self.output.extend([

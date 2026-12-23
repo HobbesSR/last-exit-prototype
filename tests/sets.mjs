@@ -40,7 +40,7 @@ export const SETS = {
   },
   client: {
     about: 'what the browser draws and how it presents and buffers frames',
-    fast: ['actor-art', 'art-state', 'art-tools', 'appearance', 'appearance-names', 'event-light', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params', 'dev-nav', 'interface-tokens'],
+    fast: ['actor-art', 'art-state', 'art-tools', 'appearance', 'appearance-names', 'event-light', 'eye', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params', 'dev-nav', 'interface-tokens'],
     browser: ['art-witness', 'art-lab', 'overhead', 'dev-view', 'containers', 'blood'],
     sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts',
       'shared/run-geometry.ts', 'shared/building-styles.ts', 'shared/runtime-tuning.ts'],

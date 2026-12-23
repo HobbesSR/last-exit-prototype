@@ -35,12 +35,12 @@ const SCENARIOS = {
   push: { props: true, move: shuttle },
   // Walking into someone who stands still.
   body: { other: { x: 700, y: 500 }, move: shuttle },
-  // Someone walking into the player, who stands still half the time.
-  shoved: { other: { x: 700, y: 500 }, otherMove: () => ({ x: -1, y: 0 }), move: tick => ({ x: 0, y: Math.floor(tick / 30) % 2 ? 0 : (Math.floor(tick / 60) % 2 ? 1 : -1) * 0.3 }) },
+  // Someone chasing and pushing the player, who mostly stands still.
+  shoved: { other: { x: 700, y: 500 }, otherMove: (them, me) => { const d = Math.hypot(me.x - them.x, me.y - them.y); return { x: (me.x - them.x) / d, y: (me.y - them.y) / d }; }, move: tick => ({ x: 0, y: tick % 40 < 10 ? (tick % 80 < 40 ? 1 : -1) : 0 }) },
   // The Dash tool, twice.
   dash: { arrange: tool('dash'), move: tick => ({ x: 0, y: Math.floor(tick / 40) % 2 ? -1 : 1 }), skill: tick => tick % 125 === 30, aim: tick => tick < 125 ? 0 : Math.PI },
   // Pulled along by a grappling hook.
-  grapple: { obstacles: [{ id: 'w', kind: 'ruin-wall', x: 900, y: 300, w: 40, h: 400 }], arrange: tool('grappling-hook'), move: tick => ({ x: 0, y: tick < 120 ? 0 : 0.5 }), skill: tick => tick === 20, aim: () => 0 },
+  grapple: { obstacles: [{ id: 'w', kind: 'ruin-wall', x: 780, y: 300, w: 40, h: 400 }], arrange: tool('grappling-hook'), move: tick => ({ x: tick < 130 ? 0 : -1, y: 0 }), skill: tick => tick % 115 === 30, aim: () => 0 },
 };
 
 function random(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32; }
@@ -69,15 +69,15 @@ async function play(scenario, profile, seed) {
   const flight = () => profile.rtt / 2 - Math.log(1 - roll()) * profile.jitter;
   const queue = []; let order = 0;
   const at = (time, run) => queue.push({ time, order: order++, run });
-  const predictor = await createPhysicsPrediction(game.map, 'c0', { clock: () => now });
+  const predictor = await createPhysicsPrediction(game.map, 'c0');
   const truth = [], shown = [], eyes = [], corrected = [], cpu = [];
-  let shift = null, newest = -1, seq = 0, sent = [], eye = null, cuts = 0, previous = null, spent = 0;
+  let shift = null, newest = -1, seq = 0, sent = [], eye = null, previous = null;
   const pose = () => { const { x, y } = stateOf(game).players[0]; return { x, y }; };
   const timed = run => { const begin = performance.now(); run(); cpu.push(performance.now() - begin); };
   truth[game.tick] = pose();
 
   const serve = () => {
-    if (scenario.otherMove) setInput(game, 'c1', { seq: game.tick, ...scenario.otherMove(game.tick) });
+    if (scenario.otherMove) setInput(game, 'c1', { seq: game.tick, ...scenario.otherMove(stateOf(game).players[1], stateOf(game).players[0]) });
     step(game); truth[game.tick] = pose();
     if (!lost()) {
       const frame = frames.normalize(playerView(game, 'c0'));
@@ -85,7 +85,7 @@ async function play(scenario, profile, seed) {
         if (frame.tick <= newest) return;
         newest = frame.tick;
         clock.observe(frame.tick, now, frame.players.find(p => p.id === 'c0').inputMargin);
-        timed(() => predictor.correct(frame)); spent++;
+        timed(() => predictor.correct(frame));
       });
     }
     if (game.tick < TICKS) at(now + TICK, serve);
@@ -108,10 +108,8 @@ async function play(scenario, profile, seed) {
   const draw = () => {
     const value = predictor.value();
     if (value) {
-      const stats = predictor.stats();
-      eye = easeEye(eye, value, { cut: previous !== null && stats.cuts !== cuts, local: true, delta: FRAME, rawDelta: FRAME,
-        clear: (a, b) => sweptClear(game.map, a, b, 11.2875), correction: stats.correction });
-      cuts = stats.cuts;
+      eye = easeEye(eye, value, { cut: false, local: true, delta: FRAME, rawDelta: FRAME,
+        clear: (a, b) => sweptClear(game.map, a, b, 11.2875), correction: predictor.takeCorrection() });
       if (previous && shift !== null) eyes.push({ tick: (now - shift) / TICK, x: eye.x, y: eye.y, dx: eye.x - previous.x, dy: eye.y - previous.y });
       previous = { x: eye.x, y: eye.y };
     }

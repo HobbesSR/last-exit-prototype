@@ -168,6 +168,8 @@ pub struct Own {
     pub revealed: Option<u32>,
     pub boost: Option<u32>,
     pub stun: Option<u32>,
+    /// The Dash carrying the player on the next tick, for prediction.
+    pub dash: Option<Dash>,
     #[wire(raw)]
     pub heading: Option<f64>,
     pub last_seq: Option<i32>,
@@ -189,6 +191,14 @@ pub struct Own {
     pub player_idx: Option<u32>,
     /// Gunfire the viewer heard (15), only while a cue lasts.
     pub heard: Option<Vec<Heard>>,
+}
+
+/// `until` is the first tick without it.
+#[derive(Clone, Json, Wire)]
+pub struct Dash {
+    pub until: u32,
+    #[wire(raw)]
+    pub aim: f64,
 }
 
 #[derive(Clone, Json, Wire)]

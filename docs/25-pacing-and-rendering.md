@@ -24,16 +24,22 @@ and velocities remain authoritative values. Props use their embedded shape
 descriptors and tethers join authorized, currently visible endpoints. Replay
 draws the selected stored frame directly, including held sparse gaps, with no
 solver or velocity extrapolation. P4 (#441) takes the local live character from
-bounded motor prediction ([29.2](29.2-physics-state-networking.md)), rather than
+the core's motor prediction ([29.2](29.2-physics-state-networking.md)), rather than
 overwriting it with the delayed body's pose. Replay and directed views continue
-using recorded/projected bodies. Physical correction is immediate; the one
-camera/sprite/fog/cover eye eases with the existing 31 ms time constant, cutting
-on lifecycle/prediction resets, errors over 150 units, frame intervals over
-`PREDICTION_LIMITS.eyeSnapMs` (200 ms) or a blocked swept path through known geometry.
-The engine-free `public/physics-prediction-limits.js` owns this threshold and
-`staleMs` (500 ms), the prediction authority timeout in [29.2](29.2-physics-state-networking.md).
-This prevents smoothing a correction through a known wall. Remote shortest-angle
-interpolation is unchanged.
+using recorded/projected bodies.
+
+**The local eye** (`public/eye.js`, #2178) is the one position camera, own sprite, fog and cover read. The
+predicted pose is always the newest truth; only what is drawn is eased.
+- **Motion** is followed with a 31 ms time constant.
+- **A mistaken prediction** (cause `input` or `handover`) moves nothing when it is corrected. The eye keeps the
+  difference and lets it go over 100 ms. While the player walks, one of up to about 18 units (180 units/s for 100 ms) never
+  draws a step back.
+- **Something that happened to the player** (cause `world`: a shove, a blast) is followed as motion, so it reads as an impact.
+- **A cut** goes straight to the player: a placement, a lifecycle change, over 150 units of movement or hidden
+  error, or a frame over `PREDICTION_LIMITS.eyeSnapMs` (200 ms, `public/physics-prediction-limits.js`).
+- **A wall** known to lie between the eye and the player ends the hiding first. If it still lies between, the eye cuts.
+
+A missed or late frame is not a cut.
 
 Presentation smoothing is separate from simulation rate and belongs entirely to the client. Camera, own sprite, fog and cover all read one eased eye position rather than easing independently, because a fog polygon sampled at the raw predicted position while the camera eased toward it led the world by the easing lag and stepped at the input tick. Anything that only moves on an authoritative frame — projectiles, effect rings — is advanced by the elapsed fraction of a tick, since drawing it at the last received position makes 20 Hz motion visibly step at frame rate. The visibility polygon culls each segment to the angular wedge its endpoints subtend and sweeps those wedges in ray order, which is an exact optimisation, not an approximation, and is tested as such.
 

@@ -56,6 +56,10 @@ export const WIRE_RECORDS = {
     { name: 'started', type: 'uint' },
     { name: 'until', type: 'uint' },
   ] },
+  Dash: { fields: [
+    { name: 'until', type: 'uint' },
+    { name: 'aim', type: 'f64' },
+  ] },
   Effect: { fields: [
     { name: 'id', type: 'uint' },
     { name: 'x', type: 'exact' },
@@ -244,6 +248,7 @@ export const WIRE_RECORDS = {
     { name: 'revealed', type: 'uint', optional: true },
     { name: 'boost', type: 'uint', optional: true },
     { name: 'stun', type: 'uint', optional: true },
+    { name: 'dash', type: 'Dash', optional: true },
     { name: 'heading', type: 'f64', optional: true },
     { name: 'lastSeq', type: 'sint', optional: true },
     { name: 'inputStalled', type: 'uint', optional: true },

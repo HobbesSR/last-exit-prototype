@@ -80,7 +80,7 @@ try {
     }
     return { measured, browser: navigator.userAgent, rendererType: window.game.renderer.type,
       viewport: { width: scene.cameras.main.width, height: scene.cameras.main.height, zoom: scene.cameras.main.zoom },
-      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/prediction-core\.ts/i.test(entry.name)) };
+      predictionLoaded: performance.getEntriesByType('resource').some(entry => /physics-prediction\.js|physics\/predictor-core\.ts/i.test(entry.name)) };
   }, { warmup: WARMUP, samples: SAMPLES });
   assert.deepEqual(errors, [], 'browser page errors');
   assert.equal(result.predictionLoaded, false, 'playback must not load the prediction solver');
