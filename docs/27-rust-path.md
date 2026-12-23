@@ -90,7 +90,7 @@ agents' debate on #1312 agreed it (turns 2 and 3, comments 18374, 18378 and 1838
      lengths and absence are defined, and references are checked at load.
    - Gates are slots in the match's order (`MatchIds.gateIndex`), keeping each gate set's order. Today's tiles name
      gates by ID string.
-   - The format has its own version in its header, independent of `ADAPTER_VERSION` (the ABI), `LIVE_MAP_VERSION` and
+   - The format has its own version in its header, independent of the module's boundary hash (the ABI), `LIVE_MAP_VERSION` and
      the Map Lab's save domains.
    - The `node:v8` envelope stays as Node's worker handoff, and still carries presentation.
    - Node-built tiles keep their triangle numbering, which search ties depend on.

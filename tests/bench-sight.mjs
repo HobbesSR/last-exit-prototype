@@ -8,7 +8,7 @@
 // machine load is shared: judge by each round's ratio (31). Process CPU is reported beside wall time.
 // - `core`: shared/sight-core.ts, returning the same point objects.
 // - `flat`: the same call, leaving the points in WASM memory: the crossing without building objects.
-// - `empty`: a call to `adapter_version`, the floor for one crossing.
+// - `empty`: a call to `match_setup_error_at`, the floor for one crossing.
 import { readFileSync } from 'node:fs';
 import { loadCore } from '../shared/core.ts';
 import { coreSight } from '../shared/sight-core.ts';
@@ -49,7 +49,7 @@ try {
   const variants = {
     core: origin => { sink += core.visibilityPolygon(map, origin, radius).length; },
     flat: origin => { sink += core.visibilityPolygonFlat(map, origin, radius).length; },
-    empty: () => { sink += exports.adapter_version(); },
+    empty: () => { sink += exports.match_setup_error_at(); },
   };
   const names = Object.keys(variants);
   // Warm every path before timing.

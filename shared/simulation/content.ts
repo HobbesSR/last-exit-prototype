@@ -1,7 +1,10 @@
 import type { MapSize, MatchContent, Role, Tick } from '../types.ts';
 import { CONTENT_FILES, CONTENT_SETS } from '../config/content.ts';
 import { actorSizes, type ActorSizes, type RoleGeometry } from '../config/body.ts';
-import { reachLimit, type ReachName, type ReachRules, type RespawnRules } from '../config/reach.ts';
+import { reachLimit } from '../config/reach.ts';
+
+/** The reaches a content states, without their basis. */
+type ReachName = Exclude<keyof MatchContent['reaches'], 'basis'>;
 
 // Compile-time key checks on the content files (review 1742 on #1985): a file whose top-level keys are not
 // `MatchContent` keys, whose role geometry names a size `RoleGeometry` does not have, or whose reaches or respawn name
@@ -15,8 +18,8 @@ type GeometryKeys<G> = { [R in keyof G]: Exclude<keyof G[R], keyof RoleGeometry>
 type UnknownGeometryKeys = { [Id in keyof Files]: Files[Id] extends { actorPhysics: { geometry: infer G } } ? GeometryKeys<G> : never }[keyof Files];
 // A file's `reaches` and `respawn` blocks name only rules those types have (review 1752).
 type UnknownRuleKeys = { [Id in keyof Files]:
-  | (Files[Id] extends { reaches: infer R } ? Exclude<keyof R, keyof ReachRules> : never)
-  | (Files[Id] extends { respawn: infer R } ? Exclude<keyof R, keyof RespawnRules> : never) }[keyof Files];
+  | (Files[Id] extends { reaches: infer R } ? Exclude<keyof R, keyof MatchContent['reaches']> : never)
+  | (Files[Id] extends { respawn: infer R } ? Exclude<keyof R, keyof MatchContent['respawn']> : never) }[keyof Files];
 type NoKeys<K> = [K] extends [never] ? true : K;
 /** `true` while every content file's keys are known; otherwise the unknown keys, which `true` cannot satisfy. */
 export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryKeys>, NoKeys<UnknownRuleKeys>] = [true, true, true];

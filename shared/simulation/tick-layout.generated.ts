@@ -1824,7 +1824,7 @@ export function putMatchRules(w: WordWriter, value: MatchRules): void {
   putRespawn(w, value.respawn);
   putHookTuning(w, value.hook);
   putItemInstances(w, value.itemInstances);
-  if (value.reloading === undefined) w.flag(false);
+  if (value.reloading == null) w.flag(false);
   else {
     w.flag(true);
     putReloading(w, value.reloading);
@@ -1835,52 +1835,52 @@ export function putMatchRules(w: WordWriter, value: MatchRules): void {
   w.u32(value.gladiatorRespawnTicks);
   w.u32(value.hazardGraceTicks);
   w.u32(value.hazardCloseLeadTicks ?? 0);
-  if (value.deathBlood === undefined) w.flag(false);
+  if (value.deathBlood == null) w.flag(false);
   else {
     w.flag(true);
     putDeathBloodRules(w, value.deathBlood);
   }
-  if (value.explosiveBarrel === undefined) w.flag(false);
+  if (value.explosiveBarrel == null) w.flag(false);
   else {
     w.flag(true);
     putExplosiveBarrelRules(w, value.explosiveBarrel);
   }
-  if (value.bleed === undefined) w.flag(false);
+  if (value.bleed == null) w.flag(false);
   else {
     w.flag(true);
     putBleedContent(w, value.bleed);
   }
-  if (value.burn === undefined) w.flag(false);
+  if (value.burn == null) w.flag(false);
   else {
     w.flag(true);
     putBurnShares(w, value.burn);
   }
-  if (value.hearing === undefined) w.flag(false);
+  if (value.hearing == null) w.flag(false);
   else {
     w.flag(true);
     putHeardGunfire(w, value.hearing);
   }
-  if (value.transitTime === undefined) w.flag(false);
+  if (value.transitTime == null) w.flag(false);
   else {
     w.flag(true);
     putTransitTime(w, value.transitTime);
   }
-  if (value.hearingResponse === undefined) w.flag(false);
+  if (value.hearingResponse == null) w.flag(false);
   else {
     w.flag(true);
     w.name(HearingResponseNames, value.hearingResponse);
   }
-  if (value.hunting === undefined) w.flag(false);
+  if (value.hunting == null) w.flag(false);
   else {
     w.flag(true);
     w.name(HuntingNames, value.hunting);
   }
-  if (value.hunterPlanning === undefined) w.flag(false);
+  if (value.hunterPlanning == null) w.flag(false);
   else {
     w.flag(true);
     w.name(HunterPlanningNames, value.hunterPlanning);
   }
-  if (value.transit === undefined) w.flag(false);
+  if (value.transit == null) w.flag(false);
   else {
     w.flag(true);
     w.name(TransitChoiceNames, value.transit);
@@ -1954,22 +1954,22 @@ export function putReserves(w: WordWriter, value: Reserves): void {
 }
 
 export function putKits(w: WordWriter, value: Kits): void {
-  if (value.warden === undefined) w.flag(false);
+  if (value.warden == null) w.flag(false);
   else {
     w.flag(true);
     putKitRules(w, value.warden);
   }
-  if (value.specter === undefined) w.flag(false);
+  if (value.specter == null) w.flag(false);
   else {
     w.flag(true);
     putKitRules(w, value.specter);
   }
-  if (value.striker === undefined) w.flag(false);
+  if (value.striker == null) w.flag(false);
   else {
     w.flag(true);
     putKitRules(w, value.striker);
   }
-  if (value.hook === undefined) w.flag(false);
+  if (value.hook == null) w.flag(false);
   else {
     w.flag(true);
     putKitRules(w, value.hook);
@@ -2110,12 +2110,12 @@ export function putItemTuning(w: WordWriter, value: ItemTuning): void {
       break;
     case 'tool':
       w.u32(3);
-      if (value.cooldown === undefined) w.flag(false);
+      if (value.cooldown == null) w.flag(false);
       else {
         w.flag(true);
         w.u32(value.cooldown);
       }
-      if (value.throwable === undefined) w.flag(false);
+      if (value.throwable == null) w.flag(false);
       else {
         w.flag(true);
         putThrowableTuning(w, value.throwable);
@@ -2138,7 +2138,7 @@ export function putWeaponDefinition(w: WordWriter, value: WeaponDefinition): voi
   putWeaponTuning(w, value.spec);
   w.finite(value.hearingRange);
   w.name(AmmoFamilyNames, value.ammoFamily);
-  if (value.magazine === undefined) w.flag(false);
+  if (value.magazine == null) w.flag(false);
   else {
     w.flag(true);
     putMagazineTuning(w, value.magazine);

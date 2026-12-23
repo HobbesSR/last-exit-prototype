@@ -7,7 +7,7 @@
 //! Attributes, all under `#[layout(...)]`:
 //! - on a type, `check = path`: a `fn(&Self) -> Option<&'static str>` run after decoding, whose message refuses the value;
 //! - on a field, `skip`: not carried. Decoding fills it with `Default::default()`;
-//! - on a field, `optional`: its TypeScript key may be left out. An `Option` is then `None`, and a number or bool is zero;
+//! - on a field, `optional`: its TypeScript key may be left out or null. An `Option` is then `None`, and a number or bool is zero;
 //! - on a field, `flatten`: its type's own fields stand in its place in TypeScript, as a content file has them;
 //! - on a field, `name = "text"`: its TypeScript name, by default its own in camel case, or its variant's when unnamed;
 //! - on an enum, `ids = "FactId"`: TypeScript carries a variant's number in place of its name, from the generated constant
@@ -130,6 +130,14 @@ fn carried(fields: &Fields) -> Result<Carried<'_>> {
             name: named,
             ..
         } = options(&field.attrs, &["skip", "optional", "flatten", "name"])?;
+        if skip && (optional || flatten || named.is_some())
+            || flatten && (optional || named.is_some())
+        {
+            return Err(Error::new_spanned(
+                field,
+                "`skip` and `flatten` stand alone",
+            ));
+        }
         if skip {
             out.read
                 .push(quote!(#name: ::core::default::Default::default()));
@@ -223,6 +231,9 @@ fn expand(input: &DeriveInput) -> Result<Tokens> {
                         let ty = &fields.unnamed[0].ty;
                         let Options { name, flatten, .. } =
                             options(&fields.unnamed[0].attrs, &["name", "flatten"])?;
+                        if flatten && name.is_some() {
+                            return Err(Error::new_spanned(fields, "`flatten` stands alone"));
+                        }
                         let field = name
                             .or_else(|| value_name.clone())
                             .unwrap_or_else(|| variant_name(&ident.to_string(), None));

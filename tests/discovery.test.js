@@ -448,7 +448,7 @@ test('a sample whose input grows the core memory still packs it', () => {
   let heap = 64;
   const alloc = bytes => { const at = heap; heap += (bytes + 7) & ~7; return at; };
   const stub = {
-    memory, adapter_version: () => 5, core_alloc: alloc, core_free() {},
+    memory, core_alloc: alloc, core_free() {},
     discovery_map_new: () => 8, discovery_map_free() {},
     discovery_input: (_map, len) => { memory.grow(1); return alloc(len * 8); },
     // Every list empty: no polygon, no cells.

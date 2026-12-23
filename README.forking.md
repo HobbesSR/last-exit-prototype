@@ -89,7 +89,7 @@ The tree shows the top-level directories and key files for following a match. [S
 │   │   └── src/tick/             # Match setup, tick stages, and projections
 │   └── edge/                     # WebTransport and WebSocket sessions
 ├── shared/                       # TypeScript adapters, helpers, and shared contracts
-│   ├── core.ts                   # WASM loader and adapter version check
+│   ├── core.ts                   # WASM loader and boundary check
 │   ├── sight-core.ts             # Core sight and fog query adapter
 │   ├── waiting-yard.ts           # Fixed map for the pre-match yard
 │   ├── config/content/           # Versioned match content sets

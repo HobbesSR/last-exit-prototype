@@ -57,7 +57,17 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
     return fieldless(type.named) && types[type.named].ids || type.named;
   };
   // A flattened field has no name: its type's own members stand in its place.
+  const memberNames = fields => fields.flatMap(([name, type]) => {
+    if (name) return name;
+    const { record, choice } = types[type.named] ?? {};
+    if (!record && (!choice || fieldless(type.named))) throw new Error(`only a record or an enum with fields can be flattened, not ${JSON.stringify(type)}`);
+    return record ? memberNames(record) : [...new Set(['kind', ...choice.flatMap(([, , own]) => memberNames(own))])];
+  });
   const named = fields => fields.filter(([name]) => name), flattened = fields => fields.filter(([name]) => !name).map(([, type]) => type.named);
+  for (const [name, { record, choice }] of Object.entries(types)) for (const fields of record ? [record] : choice.map(([, , fields]) => fields)) {
+    const own = [...(choice ? ['kind'] : []), ...memberNames(fields)], twice = own.find((member, i) => own.indexOf(member) !== i);
+    if (twice) throw new Error(`${name} has two members named ${twice}`);
+  }
   const members = fields => named(fields).map(([name, type]) => type.optional
     ? `${name}?: ${typeOf(type.optional.option ?? type.optional)} | undefined` : `${name}: ${typeOf(type)}`);
   // An interface may extend a record, but not a union, nor a record that flattens one.
@@ -81,7 +91,8 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
     const line = text => `${indent}${text}\n`;
     if (typeof type === 'string') return line(`w.${puts[type]}(${value});`);
     if (type.optional && !type.optional.option) return line(`w.${puts[type.optional]}(${value} ?? ${type.optional === 'flag' ? 'false' : 0});`);
-    if (type.optional) return line(`if (${value} === undefined) w.flag(false);`) + line('else {') + line('  w.flag(true);')
+    // JavaScript content may say `null` for a section it lacks, which reads as left out.
+    if (type.optional) return line(`if (${value} == null) w.flag(false);`) + line('else {') + line('  w.flag(true);')
       + put(type.optional.option, value, `${indent}  `, depth) + line('}');
     if (type.option) return line(`if (${value} === null) w.flag(false);`) + line('else {') + line('  w.flag(true);')
       + put(type.option, value, `${indent}  `, depth) + line('}');
