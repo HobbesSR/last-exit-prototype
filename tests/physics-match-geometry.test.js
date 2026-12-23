@@ -32,7 +32,7 @@ async function start(map, contestants, extra) {
   for (const p of s.players) p.bot = false;
   const props = extra(s);
   const { setup, ids } = matchSetup(s, props);
-  setup.wall = false; setup.state.exits = [];
+  setup.wall = false; setup.opening.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
   const session = { s, match, room: new RoomMatch(s, match, { extraProps: props.map(p => p.shape) }) };
   const pose = id => match.snapshot().poses.find(e => e.id.kind === EntityId.prop && e.id.id === ids.propNumber.get(id)).value;

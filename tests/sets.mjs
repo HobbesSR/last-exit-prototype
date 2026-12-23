@@ -57,7 +57,7 @@ export const SETS = {
     sources: ['rust/room/**', 'shared/wire-schema.generated.ts', 'shared/simulation*', 'shared/simulation/**', 'shared/client-input.ts', 'shared/movement.ts', 'shared/obstacle-types.ts', 'shared/sight.ts', 'shared/gate-index.ts', 'shared/obstacle-cache.ts', 'shared/buckets.ts', 'shared/view.ts', 'shared/discovery.ts', 'shared/equipment.ts',
       'shared/config/**', 'shared/item-instances.ts', 'shared/enum-tables.ts', 'shared/loot-tiers.ts', 'shared/gate-query.ts', 'shared/presentation.ts',
       'shared/frame-layers.ts', 'shared/relational-frame.ts', 'shared/input-clock.ts', 'shared/navigation/**', 'shared/map.ts', 'shared/map/**', 'shared/playable-area.ts', 'shared/types.ts', 'shared/waiting-yard.ts',
-      'shared/events.ts', 'shared/item-allocation-core.ts',
+      'shared/events.ts',
       // The engine too: the physics characterization baselines are this set's (#920).
       'shared/physics/**', 'tests/characterization-physics-scenarios.js'],
   },

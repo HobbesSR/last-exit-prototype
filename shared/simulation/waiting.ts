@@ -1,4 +1,4 @@
-import { EntityId, ObservationId, PresenceId } from '../enum-tables.ts';
+import { EntityId, ObservationId } from '../enum-tables.ts';
 import type { SanitizedInput } from '../client-input.ts';
 import { createGame } from './game.ts';
 import { makePlayer, playerName } from './state.ts';
@@ -92,10 +92,9 @@ async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ 
   setup.timeLimit = YARD_TIME_LIMIT;
   setup.endless = true;
   setup.wall = false;
-  setup.state.exits = [];
-  setup.state.items = [];
   setup.roster = [];
-  for (const entry of setup.state.actors) entry.value = { ...entry.value, presence: PresenceId.pending, respawnAt: null, bot: false };
+  setup.opening = { ...setup.opening, exits: [], items: [], nextItem: undefined,
+    players: setup.opening.players.map(p => ({ ...p, status: 'respawning', respawnAt: undefined, bot: false })) };
   // Nobody is a bot, so the match needs no navigation.
   const match = new TickMatch(game, setup, ids, 0);
   return { game, match };

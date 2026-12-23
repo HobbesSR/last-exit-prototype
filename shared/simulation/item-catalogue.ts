@@ -82,13 +82,13 @@ const authoredItems: Readonly<Record<string, ItemDefinition>> = SHIPPED_ITEMS;
 /** Authored throwable tuning for a stackable tool, or undefined for non-throwables. */
 export function throwableTuning(id: string): ThrowableTuning | undefined {
   const def = authoredItems[id];
-  return def?.kind === 'tool' ? def.throwable : undefined;
+  return def?.kind === 'tool' ? def.throwable ?? undefined : undefined;
 }
 
 /** Authored cooldown in ticks for an active tool, or undefined when the tool has no cooldown. */
 export function toolCooldown(id: string): Tick | undefined {
   const def = authoredItems[id];
-  return def?.kind === 'tool' ? def.throwable?.cooldown ?? def.cooldown : undefined;
+  return def?.kind === 'tool' ? def.throwable?.cooldown ?? def.cooldown ?? undefined : undefined;
 }
 
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
@@ -154,7 +154,7 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
       return resolveWeapon(content, item);
     }
     if (item.kind === 'tool') {
-      if (item.cooldown !== undefined && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
+      if (item.cooldown != null && (!Number.isInteger(item.cooldown) || item.cooldown < 0)) {
         throw new RangeError(`Item ${id} has invalid tool cooldown`);
       }
       if (item.cooldown !== undefined && item.throwable) {

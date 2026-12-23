@@ -213,8 +213,6 @@ export interface MatchContent extends MatchRules {
   durationTicks: Tick;
   /** Optional per-map-size match duration overrides (#1626); falls back to `durationTicks`. */
   durationTicksBySize?: Partial<Record<MapSize, Tick>> | undefined;
-  /** Escape slots at each exit (17.8 LR11). */
-  exitSlots: number;
   /** The body of an explosive barrel's prop, beside its rules (#1739). */
   explosiveBarrel?: (ExplosiveBarrelRules & { mass: number; friction: number; linearDamping: number; angularDamping: number }) | undefined;
   discovery?: boolean | undefined;
@@ -942,16 +940,7 @@ export type GameEventPayload =
   | { kind: 'match_finished' };
 export type GameEvent = { id: Serial; tick: Tick } & GameEventPayload;
 
-/** Synchronous item operations bound explicitly when preparing a stepping game. */
-export interface ItemAllocator {
-  allocate(s: Game): ItemId;
-  ensure(s: Game, item: InventoryItem): void;
-  nextId(s: Game): ItemId;
-}
-
 export interface Game {
-  /** Private core binding supplied before item normalization. */
-  itemAllocator?: ItemAllocator | undefined;
   /** Private match identity registry, including labels of consumed items. */
   itemIdentities?: import('./item-instances.ts').ItemRegistry | undefined;
   /** Legacy phase for reserving instance labels (24.4). */

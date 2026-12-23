@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, createGameRecord, disposePhysics } from '../shared/simulation.ts';
 import { allocateItemId, ensureItemIdentity, initializeItemInstances, itemIdForLabel, itemLabel, registerItemLabel } from '../shared/item-instances.ts';
-import { allocateInCore, ensureInCore, initItemAllocation, nextItemIdInCore } from '../shared/item-allocation-core.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { generatedMap } from './helpers/room-harness.js';
 import { arena } from './helpers/arena.js';
@@ -55,65 +54,24 @@ test('reload identities validate before normalization mutates records and join t
   }
 });
 
-test('item allocation belongs to each game across core initialization and independent records', async () => {
+test('item allocation belongs to each game, prepared or a bare record', async () => {
   const content = { ...defaultContent(), roster: { contestants: ['A'], gladiators: [] }, discovery: false };
   const map = () => arena({ cols: 4, rows: 3, spawns: [{ x: 100, y: 100 }],
     items: [{ id: 'authored', kind: 'cell', charge: 1, x: 300, y: 200 }] }).map;
-  const before = createGameRecord(17, map(), content);
-  const assertUnbound = s => {
-    assert.equal(s.itemAllocator, undefined);
-    const serial = s.itemSerial, scatter = s.scatterSerial, item = { kind: 'cell', charge: 0 };
-    assert.equal(allocateInCore(s), undefined);
-    assert.equal(ensureInCore(s, item), undefined);
-    assert.equal(nextItemIdInCore(s), undefined);
-    assert.equal(s.itemSerial, serial);
-    assert.equal(s.scatterSerial, scatter);
-    assert.equal(item.instanceId, undefined);
-    const id = allocateItemId(s);
-    assert.equal(id, serial);
-    assert.equal(itemLabel(s, id), `instance-${scatter}`);
-  };
-  assertUnbound(before);
-  const game = await createGame(17, map(), content);
+  const bare = createGameRecord(17, map(), content), game = await createGame(17, map(), content);
   try {
-    const allocator = await initItemAllocation();
-    assert.equal(game.itemAllocator, allocator);
-    assert.equal(await initItemAllocation(), allocator, 'initialization returns the cached binding');
-    assert.ok(Object.isFrozen(allocator));
-    assertUnbound(before);
-    assertUnbound(createGameRecord(17, map(), content));
-
-    // Count calls while delegating to the real Rust binding: explicit records must
-    // bind before normalization, and every operation must bypass setup allocation.
-    const calls = { allocate: 0, ensure: 0, nextId: 0 };
-    const tracked = Object.fromEntries(Object.keys(calls).map(key => [key, (...args) => {
-      calls[key]++;
-      return allocator[key](...args);
-    }]));
-    const bound = createGameRecord(17, map(), content, undefined, tracked);
-    assert.ok(calls.nextId > 0, 'authored item normalization uses the supplied binding');
-    assert.equal(bound.itemAllocator, tracked);
-    const serial = game.itemSerial, scatter = game.scatterSerial;
-    const reserved = `instance-${scatter}`;
-    assert.equal(registerItemLabel(bound, reserved), serial);
-    const id = allocateItemId(bound);
+    const serial = game.itemSerial, scatter = game.scatterSerial, reserved = `instance-${scatter}`;
+    assert.deepEqual([bare.itemSerial, bare.scatterSerial], [serial, scatter]);
+    assert.equal(registerItemLabel(bare, reserved), serial);
+    const id = allocateItemId(bare), item = { kind: 'cell', charge: 0 };
     assert.equal(id, serial + 1);
-    assert.equal(itemLabel(bound, id), `instance-${scatter + 1}`);
-    const item = { kind: 'cell', charge: 0 };
-    ensureItemIdentity(bound, item);
-    assert.equal(item.instanceId, id + 1);
-    assert.equal(item.lineageId, item.instanceId);
-    assert.equal(bound.scatterSerial, scatter + 3);
-    assert.equal(calls.allocate, 1);
-    assert.equal(calls.ensure, 1);
-
-    assert.equal(game.itemSerial, serial);
-    assert.equal(game.scatterSerial, scatter);
-    assert.equal(itemIdForLabel(game, reserved), undefined);
+    assert.equal(itemLabel(bare, id), `instance-${scatter + 1}`, 'a reserved label is skipped');
+    ensureItemIdentity(bare, item);
+    assert.deepEqual([item.instanceId, item.lineageId], [id + 1, id + 1]);
+    assert.equal(bare.scatterSerial, scatter + 3);
+    assert.deepEqual([game.itemSerial, game.scatterSerial], [serial, scatter]);
     assert.equal(allocateItemId(game), serial);
     assert.equal(itemLabel(game, serial), reserved);
-    assert.equal(itemIdForLabel(bound, 'authored'), itemIdForLabel(game, 'authored'));
-  } finally {
-    disposePhysics(game);
-  }
+    assert.equal(itemIdForLabel(bare, 'authored'), itemIdForLabel(game, 'authored'));
+  } finally { disposePhysics(game); }
 });

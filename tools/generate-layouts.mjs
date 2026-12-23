@@ -69,7 +69,7 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
     if (twice) throw new Error(`${name} has two members named ${twice}`);
   }
   const members = fields => named(fields).map(([name, type]) => type.optional
-    ? `${name}?: ${typeOf(type.optional.option ?? type.optional)} | undefined` : `${name}: ${typeOf(type)}`);
+    ? `${name}?: ${typeOf(type.optional.option ?? type.optional)} | null | undefined` : `${name}: ${typeOf(type)}`);
   // An interface may extend a record, but not a union, nor a record that flattens one.
   const plain = name => types[name].record && flattened(types[name].record).every(plain);
   const declare = name => {

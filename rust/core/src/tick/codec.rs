@@ -22,10 +22,13 @@ use crate::sight::{GateSet, SightIndex};
 
 /// Everything a match start takes besides the map's handles.
 #[derive(Layout)]
-#[layout(check = Setup::refused)]
 pub struct Setup {
     pub seed: u64,
     pub time_limit: Tick,
+    /// What `state` is built from, and empty once it has been.
+    pub opening: Opening,
+    /// Built from `opening` once the content and catalogue it needs are read.
+    #[layout(skip)]
     pub state: State,
     pub bodies: BTreeMap<BodyId, BodySpec>,
     pub hazard_areas: Vec<[f64; 4]>,
@@ -176,9 +179,28 @@ pub fn boundary() -> Boundary {
 }
 
 impl Setup {
-    /// Decodes a whole buffer. Any malformed or leftover word is an error.
+    /// Decodes a whole buffer and opens it. Any malformed or leftover word is an error, and so is an opening the match cannot
+    /// hold, at word zero.
     pub fn decode(words: &[f64]) -> Result<Self> {
-        decode(words)
+        let mut setup: Self = decode(words)?;
+        let refusal = match setup.open() {
+            Ok(()) => setup.refused(),
+            Err(why) => Some(why),
+        };
+        match refusal {
+            Some(what) => Err(CodecError {
+                at: 0,
+                what,
+                opening_actor: None,
+            }),
+            None => Ok(setup),
+        }
+    }
+
+    fn open(&mut self) -> std::result::Result<(), &'static str> {
+        let opening = std::mem::take(&mut self.opening);
+        self.state = opening.state(self.content.exit_slots, &self.catalogue)?;
+        Ok(())
     }
 
     #[cfg(test)]
@@ -189,7 +211,7 @@ impl Setup {
     }
 
     /// What a setup's parts may not say together.
-    fn refused(&self) -> Option<&'static str> {
+    pub(super) fn refused(&self) -> Option<&'static str> {
         let refusals: [fn(&Self) -> Option<&'static str>; 5] = [
             Self::containers_refused,
             Self::opening_refused,

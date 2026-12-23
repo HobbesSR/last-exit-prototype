@@ -4,13 +4,10 @@
 //! The WASM module uses plain exports, not wasm-bindgen: the adapter passes flat typed buffers in
 //! WASM memory (docs/27, rule 1), so there is no generated JavaScript glue to keep in step.
 
-mod action_types;
 pub mod collision;
 pub mod discovery;
-mod drop_planner;
 mod floor_drag;
 mod grid;
-mod item_allocation;
 pub mod layout;
 mod math;
 mod navigation;

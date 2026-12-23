@@ -57,7 +57,7 @@ test('a generated writer and reader carry every kind of type, and refuse what th
 test('an optional member may be left out, and a flattened type\'s members stand in its place', async () => {
   const { stripTypeScriptTypes } = await import('node:module');
   const source = generateLayouts(EVERY), generated = await import(`data:text/javascript,${encodeURIComponent(stripTypeScriptTypes(source))}`);
-  assert.match(source, /export type Loose = \{[^}]*at\?: Spot \| undefined;\n\} & Spot & Shape;/);
+  assert.match(source, /export type Loose = \{[^}]*at\?: Spot \| null \| undefined;\n\} & Spot & Shape;/);
   const write = value => { const w = new WordWriter(); generated.putLoose(w, value); return w.words; };
   const read = words => { const r = new WordReader(words); return r.whole(generated.getLoose(r)); };
   const full = { x: 1, y: 2, kind: 'ring', radius: 3, fill: null, count: 4, sure: true, at: { x: 5, y: 6 } };

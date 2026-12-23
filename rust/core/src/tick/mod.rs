@@ -20,6 +20,7 @@ mod items;
 mod loot;
 mod motor;
 mod movement;
+mod opening;
 mod order;
 mod output;
 mod placement;
@@ -74,6 +75,7 @@ pub use inventory::{
 pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules, ItemSwitches};
 pub use motor::{MotorQuery, MotorSurface, MotorTuning};
 pub use movement::{Movement, MovementIntent};
+pub use opening::Opening;
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;

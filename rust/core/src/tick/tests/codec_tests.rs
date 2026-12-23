@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use super::bots::Hunting;
 use super::codec::*;
 use super::content::*;
+use super::opening::*;
 use super::*;
 use crate::layout::{Layout, decode};
 
@@ -966,10 +967,7 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
         endless: false,
         ..sample_setup()
     };
-    assert_eq!(
-        Setup::decode(&setup.encode()).unwrap().state,
-        snapshot.state
-    );
+    assert_eq!(reopened(&setup).unwrap().state, snapshot.state);
 }
 
 #[test]
@@ -1131,6 +1129,7 @@ fn sample_content() -> MatchRules {
                 damage: 15.0,
             },
         },
+        exit_slots: 2,
         channel_ticks: 33,
         gladiator_respawn_ticks: 401,
         hazard_grace_ticks: 5,
@@ -1186,6 +1185,55 @@ fn sample_content() -> MatchRules {
         hunter_planning: Some(HunterPlanning::Portals),
         transit: Some(TransitChoice::Selectable),
         blood_search: true,
+    }
+}
+
+/// A player with nothing arranged but its place.
+fn place(actor: ActorId, label: &str) -> Place {
+    Place {
+        actor,
+        id: label.into(),
+        kit: "hook".into(),
+        bot: false,
+        at: Spot { x: 0.0, y: 0.0 },
+        hp: 90.0,
+        max_hp: 100.0,
+        shield: 0.0,
+        keys: 0,
+        kills: 0,
+        level: 1,
+        status: PlayerStatus::Active,
+        heading: 0.0,
+        input: HeldInput::default(),
+        view_lag_ticks: 0,
+        cooldown: 0,
+        attack_cd: 0,
+        rail_cd: 0,
+        boost: 0,
+        cloak: 0,
+        revealed: 0,
+        stun: 0,
+        inventory: None,
+        selected_slot: 0,
+        reserves: None,
+        reloads_completed: 0,
+        respawn_at: None,
+        aggressor: None,
+        aggression_until: None,
+    }
+}
+
+/// `setup` as its words read back, holding the state a test gave it in place of its opening's.
+fn reopened(setup: &Setup) -> Result<Setup> {
+    let mut back: Setup = decode(&setup.encode())?;
+    back.state = decode(&encoded(&setup.state))?;
+    match back.refused() {
+        Some(what) => Err(CodecError {
+            at: 0,
+            what,
+            opening_actor: None,
+        }),
+        None => Ok(back),
     }
 }
 
@@ -1272,6 +1320,12 @@ fn sample_setup() -> Setup {
     Setup {
         seed: 0x0000_0001_8000_0002,
         time_limit: 25,
+        opening: Opening {
+            players: [(A, "c0"), (C, "c2")]
+                .map(|(id, label)| place(id, label))
+                .into(),
+            ..Opening::default()
+        },
         state,
         bodies: BTreeMap::from([
             (BodyId::Actor(A), body(0.0)),
@@ -1296,11 +1350,16 @@ fn sample_setup() -> Setup {
 fn setup_round_trips_and_keeps_motor_surface_order() {
     let setup = sample_setup();
     let words = setup.encode();
-    let back = Setup::decode(&words).expect("a setup decodes");
+    let back: Setup = decode(&words).expect("a setup decodes");
     // The content has no equality, so the re-encoding must be bit identical.
     assert_eq!(bits(&back.encode()), bits(&words));
     assert_eq!(back.seed, 0x0000_0001_8000_0002);
-    assert_eq!(back.state, setup.state);
+    assert!(
+        back.state.actors.is_empty(),
+        "only opening it gives it a state"
+    );
+    let actors = Setup::decode(&words).unwrap().state.actors;
+    assert_eq!(actors.into_keys().collect::<Vec<_>>(), [C, A]);
     assert_eq!(back.bodies.len(), 4);
     let items = &back.catalogue;
     assert_eq!(
@@ -1329,6 +1388,365 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         items.get("bandage").unwrap().tuning,
         ItemTuning::Cure
     ));
+}
+
+fn thing(kind: ItemKind) -> Item {
+    Item {
+        kind,
+        lineage_id: None,
+        quality: None,
+        weapon_type: None,
+        ammo: None,
+        charge: None,
+        capacity: None,
+        count: None,
+        family: None,
+        tool: None,
+    }
+}
+
+fn lying(id: u32, item: Item) -> MapItem {
+    MapItem {
+        id: ItemId(id),
+        item,
+        at: Spot { x: 5.0, y: 6.0 },
+        building_id: None,
+        dropped_by: None,
+        pickup_after: 0,
+    }
+}
+
+fn opened(opening: Opening) -> std::result::Result<State, &'static str> {
+    let mut setup = sample_setup();
+    let tool = |throwable| ItemDefinition {
+        tier: 1,
+        labels: Vec::new(),
+        tuning: ItemTuning::Tool {
+            cooldown: None,
+            throwable,
+        },
+    };
+    let star = ThrowableTuning {
+        stack_capacity: 5,
+        spawn_count: 3,
+        cooldown: 6,
+        speed: 48.0,
+        life: 18,
+        blast_radius: 0.0,
+        damage: 35.0,
+        impulse: 0.0,
+        actor_impulse_limit: 0.0,
+        stun_ticks: 0,
+        silent: true,
+    };
+    (setup.catalogue).insert("throwing-star".into(), tool(Some(star)));
+    setup.catalogue.insert("stun-pulse".into(), tool(None));
+    opening.state(2, &setup.catalogue)
+}
+
+#[test]
+fn an_opening_item_takes_what_it_leaves_out_from_its_definition() {
+    let tool = |kind| Item {
+        tool: Some(kind),
+        ..thing(ItemKind::Tool)
+    };
+    let pistol = sample_setup()
+        .catalogue
+        .weapon_at_tier(WeaponKind::Pistol, 1)
+        .shot
+        .ammo;
+    let cases = [
+        (
+            thing(ItemKind::Weapon),
+            EquipmentKind::Firearm {
+                kind: WeaponKind::Pistol,
+                rounds: pistol,
+            },
+        ),
+        (
+            thing(ItemKind::Cell),
+            EquipmentKind::Cell {
+                charge: 0,
+                capacity: 0,
+            },
+        ),
+        (
+            thing(ItemKind::Med),
+            EquipmentKind::Stack {
+                kind: Utility::Medkit,
+                count: 1,
+            },
+        ),
+        (
+            tool(ToolKind::ThrowingStar),
+            EquipmentKind::Tool {
+                kind: ToolKind::ThrowingStar,
+                count: 1,
+            },
+        ),
+        (
+            tool(ToolKind::StunPulse),
+            EquipmentKind::Tool {
+                kind: ToolKind::StunPulse,
+                count: 0,
+            },
+        ),
+    ];
+    for (item, kind) in cases {
+        let state = opened(Opening {
+            items: vec![lying(4, item)],
+            ..Opening::default()
+        });
+        let ground = state.unwrap().items[&ItemId(4)];
+        assert_eq!(ground.loot, Loot::Equipment(Equipment { kind, quality: 1 }));
+        assert_eq!(
+            (ground.lineage, ground.unplaced_at),
+            (None, Some([5.0, 6.0]))
+        );
+    }
+}
+
+#[test]
+fn an_opening_resolves_its_labels_and_countdowns() {
+    let trap = |kind, target: Option<&str>| MapTrap {
+        kind,
+        at: Spot { x: 1.0, y: 2.0 },
+        home_x: 3.0,
+        home_y: 4.0,
+        heading: 0.5,
+        offset: 6,
+        cooldown: 7,
+        spent: true,
+        aiming: false,
+        firing: true,
+        warning: false,
+        target_id: target.map(Into::into),
+    };
+    let held = HeldItem {
+        item: Item {
+            lineage_id: Some(ItemId(3)),
+            count: Some(2),
+            ..thing(ItemKind::Med)
+        },
+        instance_id: Some(ItemId(8)),
+    };
+    let state = opened(Opening {
+        players: vec![
+            Place {
+                cloak: 1,
+                boost: 3,
+                attack_cd: 4,
+                rail_cd: 2,
+                aggressor: Some("hunter".into()),
+                aggression_until: Some(9),
+                inventory: Some(vec![None, Some(held)]),
+                reserves: Some(HeldReserves {
+                    pistol: 1,
+                    automatic: 2,
+                    shotgun: 3,
+                }),
+                ..place(A, "runner")
+            },
+            Place {
+                cooldown: 11,
+                status: PlayerStatus::Respawning,
+                respawn_at: Some(12),
+                ..place(B, "hunter")
+            },
+        ],
+        items: vec![MapItem {
+            building_id: Some("barn".into()),
+            dropped_by: Some("runner".into()),
+            ..lying(2, thing(ItemKind::Access))
+        }],
+        next_item: Some(ItemId(9)),
+        traps: vec![
+            trap(MapTrapKind::Spider, Some("runner")),
+            trap(MapTrapKind::Flame, None),
+        ],
+        chargers: vec![Spot { x: 1.0, y: 1.0 }],
+        stations: vec![Spot { x: 2.0, y: 2.0 }],
+        exits: vec![Spot { x: 3.0, y: 3.0 }],
+        buildings: vec!["annex".into(), "barn".into()],
+        ..Opening::default()
+    })
+    .unwrap();
+    let (runner, hunter) = (&state.actors[&A], &state.actors[&B]);
+    assert_eq!((runner.kit, hunter.kit), (None, Some(Kit::Hook)));
+    let until = |expires_at| Window {
+        active_from: 0,
+        expires_at,
+    };
+    assert_eq!(
+        runner.statuses,
+        BTreeMap::from([(Status::Boost, until(3)), (Status::Cloak, until(1))])
+    );
+    assert_eq!(
+        (runner.deadlines, hunter.deadlines.skill_ready_at),
+        (
+            Deadlines {
+                skill_ready_at: 0,
+                weapon_ready_at: 4,
+                transit_ready_at: 2
+            },
+            11
+        )
+    );
+    assert_eq!(
+        runner.aggression,
+        Some(Aggression {
+            source: B,
+            expires_at: 9
+        })
+    );
+    assert_eq!(runner.inventory.reserves, [1, 2, 3]);
+    let carried = runner.inventory.slots[1].unwrap();
+    assert_eq!((carried.id, carried.lineage), (ItemId(8), ItemId(3)));
+    assert_eq!(
+        (hunter.presence, hunter.respawn_at),
+        (Presence::Pending, Some(12))
+    );
+    let key = state.items[&ItemId(2)];
+    assert_eq!((key.building, key.dropped_by), (Some(1), Some(A)));
+    let (spider, flame) = (state.traps[&TrapId(0)], state.traps[&TrapId(1)]);
+    assert_eq!((spider.position, spider.ready_at), ([1.0, 2.0], 7));
+    assert_eq!(
+        spider.kind,
+        TrapKind::Spider {
+            home: [3.0, 4.0],
+            target: Some(A)
+        }
+    );
+    assert_eq!(
+        flame.kind,
+        TrapKind::Flame {
+            offset: 6,
+            warning: false,
+            firing: true
+        }
+    );
+    assert_eq!(state.stations[&StationId(1)].kind, StationKind::Transit);
+    assert_eq!(state.exits[0].slots, 2);
+}
+
+#[test]
+fn an_opening_gate_that_is_no_door_is_locked_unless_it_says_otherwise() {
+    let gate = |kind: &str, locked| MapGate {
+        at: Spot { x: 0.0, y: 0.0 },
+        kind: kind.into(),
+        open: false,
+        locked,
+        building_id: None,
+    };
+    let state = opened(Opening {
+        gates: vec![
+            gate("door", None),
+            gate("grille", None),
+            gate("grille", Some(false)),
+            gate("door", Some(true)),
+        ],
+        ..Opening::default()
+    });
+    let gates = state.unwrap().gates.into_values();
+    assert_eq!(
+        gates
+            .map(|gate| (gate.door, gate.locked))
+            .collect::<Vec<_>>(),
+        [(true, false), (false, true), (false, false), (true, true)]
+    );
+}
+
+#[test]
+fn an_opening_the_match_cannot_hold_is_refused() {
+    let players = |places: Vec<Place>| Opening {
+        players: places,
+        ..Opening::default()
+    };
+    let ground = |items: Vec<MapItem>| Opening {
+        items,
+        ..Opening::default()
+    };
+    let holding = |instance_id, kind| {
+        let item = thing(kind);
+        players(vec![Place {
+            inventory: Some(vec![Some(HeldItem { item, instance_id })]),
+            ..place(A, "a")
+        }])
+    };
+    let key = |id| lying(id, thing(ItemKind::Access));
+    for (opening, why) in [
+        (
+            players(vec![place(A, "a"), place(B, "a")]),
+            "two opening players share a label",
+        ),
+        (
+            players(vec![place(A, "a"), place(A, "b")]),
+            "two opening players share a seat",
+        ),
+        (
+            players(vec![Place {
+                status: PlayerStatus::Transit,
+                ..place(A, "a")
+            }]),
+            "an opening player is in transit",
+        ),
+        (
+            players(vec![Place {
+                kit: "none".into(),
+                ..place(B, "b")
+            }]),
+            "unknown opening kit",
+        ),
+        (
+            holding(None, ItemKind::Med),
+            "an opening slot holds an unidentified item",
+        ),
+        (
+            holding(Some(ItemId(1)), ItemKind::Bandage),
+            "an opening slot holds an item that cannot be carried",
+        ),
+        (
+            ground(vec![key(1), key(1)]),
+            "two opening items share an ID",
+        ),
+        (
+            ground(vec![lying(1, thing(ItemKind::Ammo))]),
+            "opening ammo lacks its family or count",
+        ),
+        (
+            ground(vec![lying(
+                1,
+                Item {
+                    weapon_type: Some(WeaponKind::Smg),
+                    ..thing(ItemKind::Weapon)
+                },
+            )]),
+            "opening equipment has no matching item definition",
+        ),
+        (
+            ground(vec![MapItem {
+                building_id: Some("barn".into()),
+                ..key(1)
+            }]),
+            "the opening names a building it does not list",
+        ),
+        (
+            ground(vec![MapItem {
+                dropped_by: Some("nobody".into()),
+                ..key(1)
+            }]),
+            "an unknown player dropped an opening item",
+        ),
+        (
+            Opening {
+                next_item: Some(ItemId(3)),
+                ..ground(vec![key(1)])
+            },
+            "the next item ID is not one past the largest held",
+        ),
+    ] {
+        assert_eq!(opened(opening).err(), Some(why));
+    }
 }
 
 #[test]
@@ -1487,7 +1905,7 @@ fn setup_rejects_a_reach_respawn_rule_or_world_size_that_is_not_positive() {
         .nth(index)
         .unwrap();
         *field = 0.0;
-        let Err(error) = Setup::decode(&setup.encode()) else {
+        let Err(error) = reopened(&setup) else {
             panic!("accepted a zero tuning value: index {index}");
         };
         assert_eq!(
@@ -1518,7 +1936,7 @@ fn setup_rejects_a_role_size_that_is_not_positive() {
             &mut setup.world.sizes.contestant
         };
         *[&mut role.hurt, &mut role.hit, &mut role.clearance][field] = 0.0;
-        let Err(error) = Setup::decode(&setup.encode()) else {
+        let Err(error) = reopened(&setup) else {
             panic!("accepted a zero size: gladiator {gladiator}, field {field}");
         };
         assert_eq!(error.what, "role sizes must be positive");
@@ -1552,7 +1970,7 @@ fn setup_rejects_invalid_blood_flight() {
         },
     ] {
         setup.content.bleed.as_mut().unwrap().flight = blood;
-        let Err(error) = Setup::decode(&setup.encode()) else {
+        let Err(error) = reopened(&setup) else {
             panic!("accepted invalid blood flight: {blood:?}");
         };
         assert_eq!(error.what, "invalid blood flight");
@@ -1599,7 +2017,7 @@ fn setup_rejects_invalid_death_blood() {
         },
     ] {
         setup.content.death_blood = Some(death);
-        let Err(error) = Setup::decode(&setup.encode()) else {
+        let Err(error) = reopened(&setup) else {
             panic!("accepted invalid death blood: {death:?}");
         };
         assert_eq!(error.what, "invalid death blood");
@@ -1636,7 +2054,7 @@ fn setup_round_trips_a_weapon_tier_variant() {
     };
     assert!(catalogue.insert("rifle-tier-4".into(), variant));
     let words = setup.encode();
-    let back = Setup::decode(&words).expect("tier variant decodes");
+    let back: Setup = decode(&words).expect("tier variant decodes");
     assert_eq!(bits(&back.encode()), bits(&words));
     let weapon = back.catalogue.weapon_at_tier(WeaponKind::Rifle, 4);
     assert_eq!(weapon.kind, WeaponKind::Rifle);
@@ -1718,8 +2136,9 @@ fn malformed_setup_is_an_error_and_never_a_panic() {
         }
     }
     let mut tag = words.clone();
-    // The first actor's presence word: after the seed, the time limit, the count and its actor word.
-    tag[4] = 9.0;
+    // The first player's status: after the seed, the time limit, the count, and its actor, label, kit, bot, position,
+    // health, shield, keys, kills and level.
+    tag[21] = 9.0;
     assert_eq!(
         Setup::decode(&tag).err().map(|e| e.what),
         Some("unknown tag")
@@ -1805,7 +2224,7 @@ fn a_container_or_body_the_match_cannot_hold_is_refused() {
         let mut setup = sample_setup();
         setup.state.containers = rich_state().containers;
         change(&mut setup);
-        Setup::decode(&setup.encode()).err().map(|e| e.what)
+        reopened(&setup).err().map(|e| e.what)
     };
     fn case(setup: &mut Setup) -> &mut Container {
         setup.state.containers.get_mut(&ContainerId(0)).unwrap()
@@ -1900,7 +2319,7 @@ fn arranged_knowledge_round_trips_and_seeds_memory_before_the_opening_discovery(
             gates: BTreeMap::from([(GateId(0), door)]),
         },
     )]);
-    let back = Setup::decode(&setup.encode()).expect("arranged knowledge decodes");
+    let back = reopened(&setup).expect("arranged knowledge decodes");
     assert_eq!(back.known, setup.known);
     let (scenario, ..) = back.into_scenario(Handles::default());
     let game = scenario.start(1, 25);
@@ -1930,7 +2349,7 @@ fn arranged_knowledge_names_contestants_and_gates_of_the_map() {
             gates: gates.iter().map(|&gate| (gate, shut)).collect(),
         };
         setup.known.insert(who, known);
-        Setup::decode(&setup.encode()).is_err()
+        reopened(&setup).is_err()
     };
     assert!(refused(B, &[]), "a gladiator knows nothing arranged");
     assert!(refused(C, &[GateId(7)]), "a gate the map lacks");
@@ -1975,14 +2394,9 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
         .count();
     // The setup's own body capacity is the ceiling, and the solver's hard guard caps it (#1469).
     let room = DropTuning::ceiling(base.world.body_capacity) - active;
-    assert!(
-        Setup::decode(&with_cases(room).encode()).is_ok(),
-        "at the ceiling"
-    );
+    assert!(reopened(&with_cases(room)).is_ok(), "at the ceiling");
     assert_eq!(
-        Setup::decode(&with_cases(room + 1).encode())
-            .err()
-            .map(|e| e.what),
+        reopened(&with_cases(room + 1)).err().map(|e| e.what),
         Some("the opening holds more moving bodies than the dynamic-body ceiling")
     );
     // A capacity beyond the hard guard is held to the guard.
@@ -1992,11 +2406,8 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
         setup
     };
     let room = super::super::solve::MAX_DYNAMIC - active;
-    assert!(Setup::decode(&wide(room).encode()).is_ok(), "at the guard");
-    assert!(
-        Setup::decode(&wide(room + 1).encode()).is_err(),
-        "past the guard"
-    );
+    assert!(reopened(&wide(room)).is_ok(), "at the guard");
+    assert!(reopened(&wide(room + 1)).is_err(), "past the guard");
 }
 
 #[test]
@@ -2029,7 +2440,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         .catalogue
         .insert("explosive-grenade".into(), grenade_def(4));
     assert_eq!(
-        Setup::decode(&bad_spawn.encode()).err().map(|e| e.what),
+        reopened(&bad_spawn).err().map(|e| e.what),
         Some("invalid throwable tuning")
     );
 
@@ -2048,7 +2459,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
             })),
         ),
     );
-    assert!(Setup::decode(&ground_oversized.encode()).is_ok());
+    assert!(reopened(&ground_oversized).is_ok());
 
     let mut dash_cooldown_setup = sample_setup();
     dash_cooldown_setup.catalogue.insert(
@@ -2062,7 +2473,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
             },
         },
     );
-    let decoded = Setup::decode(&dash_cooldown_setup.encode()).unwrap();
+    let decoded = reopened(&dash_cooldown_setup).unwrap();
     assert_eq!(decoded.catalogue.tool_cooldown(ToolKind::Dash), Some(75));
 
     for missing in ["dash", "grappling-hook"] {
@@ -2079,7 +2490,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
             },
         );
         assert_eq!(
-            Setup::decode(&bad_tool.encode()).err().map(|e| e.what),
+            reopened(&bad_tool).err().map(|e| e.what),
             Some("tool cooldown is required"),
             "{missing} without cooldown is refused"
         );
@@ -2098,7 +2509,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         },
     );
     assert_eq!(
-        Setup::decode(&mixed_tool.encode()).err().map(|e| e.what),
+        reopened(&mixed_tool).err().map(|e| e.what),
         Some("tool cannot set both cooldown and throwable tuning")
     );
 
@@ -2122,9 +2533,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         },
     );
     assert_eq!(
-        Setup::decode(&carried_oversized.encode())
-            .err()
-            .map(|e| e.what),
+        reopened(&carried_oversized).err().map(|e| e.what),
         Some("opening equipment has no matching item definition")
     );
 }

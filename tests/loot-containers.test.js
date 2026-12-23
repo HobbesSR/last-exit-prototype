@@ -86,9 +86,8 @@ test('a contestant opens a container through the match: the frames record it and
   const { ids, setup } = matchSetup(s);
   assert.deepEqual(ids.containerIds, ['case-1', 'case-2']);
   assert.equal(ids.containerIndex.get('case-2'), 1);
-  assert.deepEqual(setup.state.containers.map(c => [c.id, c.value.kind.kind, c.value.opened, c.value.roll.key]),
-    [[0, 'gun-case', false, 'case-1'], [1, 'starred-case', false, 'case-2']]);
-  assert.deepEqual(setup.state.containers[0].value.roll.weights, siteWeights(s.map, s.map.containers[0]));
+  assert.deepEqual(setup.opening.containers.map(c => [c.kind, c.id]), [['gun-case', 'case-1'], ['starred-case', 'case-2']]);
+  assert.deepEqual(setup.opening.containers[0].weights, siteWeights(s.map, s.map.containers[0]));
   assert.equal(setup.bodies.filter(b => b.id.kind === EntityId.container).length, 2);
 
   const [a] = s.players;

@@ -149,6 +149,8 @@ pub struct MatchRules {
     pub traps: Traps,
     /// How long a charge, an escape or a health kit must hold before it completes (17.8 LR12).
     pub channel_ticks: Tick,
+    /// Escape slots at each exit (17.8 LR11).
+    pub exit_slots: u32,
     pub gladiator_respawn_ticks: Tick,
     pub hazard_grace_ticks: Tick,
     /// How long before the match's end the hazard wall closes (#1613), at most half the time after grace.
