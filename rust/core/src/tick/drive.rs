@@ -1,8 +1,9 @@
 //! What moves an actor for one tick. The match's intake and the client's prediction ([`super::prediction`]) both ask
 //! here, so a mechanic that moves the player has one rule (29.5 "Client prediction" has the recipe).
 
+use super::inventory::TOOL_SLOT;
 use super::motor::{MotorInput, motor};
-use super::{Dash, Motor, MotorSurface, MotorTuning, Tick, Window};
+use super::{Dash, DropSlot, Motor, MotorSurface, MotorTuning, Tick, Window};
 use crate::math::{cos, sin};
 
 pub const DASH_DURATION: Tick = 4;
@@ -26,6 +27,16 @@ impl Dash {
     pub(super) fn carries(self, tick: Tick, stunned: bool) -> bool {
         !stunned && self.window.contains(tick)
     }
+}
+
+/// Whether a drop takes the held tool, with this slot selected.
+pub(super) fn drops_tool(drop: Option<DropSlot>, selected: u8) -> bool {
+    let slot = match drop {
+        Some(DropSlot::Slot(slot)) => slot,
+        Some(DropSlot::Selected) => selected,
+        None => return false,
+    };
+    usize::from(slot) == TOOL_SLOT
 }
 
 /// Whether a skill press reaches the held tool: not while stunned, nor while dropping it.

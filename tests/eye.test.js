@@ -39,4 +39,7 @@ test('a hidden correction is given up where it would draw the player through a w
   // The player was really at 40, on the other side; following from there is clear.
   const next = easeEye(eye, at(42), { ...options, clear: wall, correction: { x: -20, y: 0, placed: false } });
   assert.ok(next.x > 40 && next.x < 42);
+  // Put back 12 onto where the eye already is: the hidden part alone would draw it past the wall (review 1897 on #2181).
+  const beside = easeEye(settled(48), at(48), { ...options, clear: (a, b) => Math.max(a.x, b.x) < 50, correction: { x: -12, y: 0, placed: false } });
+  assert.ok(beside.x < 48, `drawn at ${beside.x}`);
 });

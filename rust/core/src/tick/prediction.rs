@@ -7,12 +7,12 @@
 
 use std::collections::VecDeque;
 
-use super::drive::{drive, uses_tool};
+use super::drive::{drive, drops_tool, uses_tool};
 use super::motor::{MotorInput, surface_order};
 use super::solve::extent;
 use super::{
-    ActorKind, BodySpec, Dash, MotorSurface, MotorTuning, Point, PredictionIsland, REPEAT_TICKS,
-    Tick,
+    ActorKind, BodySpec, Dash, DropSlot, MotorSurface, MotorTuning, Point, PredictionIsland,
+    REPEAT_TICKS, Tick,
 };
 use crate::grid::Grid;
 use crate::layout::Layout;
@@ -44,6 +44,9 @@ pub struct PredictionInput {
     pub aim: f64,
     pub sneak: bool,
     pub skill: bool,
+    /// The slot it selects.
+    pub slot: Option<u8>,
+    pub drop: Option<DropSlot>,
 }
 
 /// The server's own word on the player at `tick`: everything the movement rule reads, and the bodies around them.
@@ -65,6 +68,8 @@ pub struct PredictionFrame {
     pub dash: Option<PredictionDash>,
     /// When the held Dash tool is next ready. Absent without one.
     pub dash_ready_at: Option<Tick>,
+    /// The slot selected, which a drop that names none takes.
+    pub selected: u8,
     /// Indices into the map's gates.
     pub closed_gates: Vec<usize>,
     /// The other solid bodies the player can see, held still at the frame's poses.
@@ -136,6 +141,7 @@ struct Walker {
     stun: Tick,
     dash: Option<Dash>,
     dash_ready_at: Option<Tick>,
+    selected: u8,
     held: Option<PredictionInput>,
 }
 
@@ -308,6 +314,7 @@ impl Prediction {
                 under_way
             }),
             dash_ready_at: frame.dash_ready_at,
+            selected: frame.selected,
             held: self.spent,
         });
         self.island = frame.hold().is_none().then(|| self.surroundings(frame));
@@ -364,6 +371,8 @@ impl Prediction {
                 .filter(|held| tick.saturating_sub(held.tick) <= REPEAT_TICKS)
                 .map(|held| PredictionInput {
                     skill: false,
+                    slot: None,
+                    drop: None,
                     ..held
                 });
             let motor = walker.motor(tick, frame, &self.surfaces, own.or(repeat));
@@ -395,14 +404,19 @@ impl Walker {
         self.boost = self.boost.saturating_sub(1);
         self.stun = self.stun.saturating_sub(1);
         let stunned = self.stun > 0;
+        let dropping = input.is_some_and(|i| drops_tool(i.drop, self.selected));
         if let Some(input) = input
-            && uses_tool(input.skill, stunned, false)
+            && uses_tool(input.skill, stunned, dropping)
             && self.dash_ready_at.is_some_and(|ready| tick >= ready)
         {
             self.dash = Some(Dash::begin(tick, input.aim));
             // Its cooldown outlasts the horizon.
             self.dash_ready_at = None;
         }
+        if dropping {
+            self.dash_ready_at = None;
+        }
+        self.selected = input.and_then(|i| i.slot).unwrap_or(self.selected);
         drive(
             &frame.tuning,
             surfaces,

@@ -1,6 +1,7 @@
 use super::*;
 use crate::physics::{BodyParams, KIND_ACTOR, KIND_STATIC, SHAPE_BOX, SHAPE_CIRCLE};
 use crate::tick::drive::DASH_SPEED;
+use crate::tick::inventory::TOOL_SLOT;
 
 /// What walking right covers in a tick at 180 units a second.
 const STRIDE: f64 = 9.0;
@@ -67,6 +68,7 @@ fn frame(tick: Tick, spent: Option<u64>, x: f64) -> PredictionFrame {
         stun: 0,
         dash: None,
         dash_ready_at: None,
+        selected: 0,
         closed_gates: Vec::new(),
         others: Vec::new(),
     }
@@ -81,6 +83,8 @@ fn walk(seq: u64) -> PredictionInput {
         aim: 0.0,
         sneak: false,
         skill: false,
+        slot: None,
+        drop: None,
     }
 }
 
@@ -273,4 +277,45 @@ fn a_stamp_stepping_back_supersedes_and_a_missing_one_repeats_the_last() {
     assert_eq!(p.input(walk(4)).unwrap().at, back.at);
     let past = PredictionInput { tick: 1, ..walk(9) };
     assert_eq!(p.input(past).unwrap().at, back.at);
+}
+
+#[test]
+fn a_press_dashes_unless_its_drop_takes_the_tool() {
+    let (tool, gun) = (TOOL_SLOT as u8, 0);
+    // The slot selected in the frame, by an input sent since, and the drop pressed with the tool.
+    for (selected, chosen, drop, dashes) in [
+        (gun, None, DropSlot::Selected, true),
+        (tool, None, DropSlot::Selected, false),
+        (gun, Some(tool), DropSlot::Selected, false),
+        (tool, Some(gun), DropSlot::Selected, true),
+        (tool, None, DropSlot::Slot(gun), true),
+        (gun, None, DropSlot::Slot(tool), false),
+    ] {
+        let mut p = on(vec![], vec![]);
+        p.correct(PredictionFrame {
+            dash_ready_at: Some(1),
+            selected,
+            ..frame(1, Some(1), 0.0)
+        });
+        p.input(PredictionInput {
+            slot: chosen,
+            ..walk(2)
+        });
+        let press = PredictionInput {
+            skill: true,
+            drop: Some(drop),
+            ..walk(3)
+        };
+        let far = |at: f64| at > 2.0 * STRIDE + 1e-6;
+        let case = (selected, chosen, drop);
+        assert_eq!(far(p.input(press).unwrap().at[0]), dashes, "{case:?}");
+        // Once dropped, the tool is not there for a later press.
+        let again = PredictionInput {
+            skill: true,
+            ..walk(4)
+        };
+        let before = p.walker.unwrap().at[0];
+        let step = p.input(again).unwrap().at[0] - before;
+        assert_eq!(step > STRIDE + 1e-6, dashes, "{case:?} pressed again");
+    }
 }

@@ -85,19 +85,22 @@ test('while tethered the player is the server\'s; a finished player has no motio
   assert.equal(p.stats().hold, 'absent');
 }));
 
-test('a Dash is predicted where the match takes it, from the press and from any frame since', async () => {
+/** Plays a match holding Dash and a pistol, three inputs ahead of it, and compares every tick. `press(i)` adds to input `i`. */
+async function alongside(press) {
   const content = { ...defaultContent(), roster: { contestants: ['A'], gladiators: [] } };
   const game = await createGame(7, arena({ cols: 8, rows: 6, spawns: [{ x: 400, y: 400 }] }).map, content);
   const p = await createPhysicsPrediction(game.map, 'c0');
   try {
     game.players[0].bot = false;
+    game.players[0].inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 7, instanceId: 'g', lineageId: 'g' };
     game.players[0].inventory[4] = { kind: 'tool', tool: 'dash', instanceId: 't', lineageId: 't' };
+    game.players[0].selectedSlot = 0;
     identifyItems(game);
     step(game);
     p.correct(renderedPlayerView(game, 'c0'));
     const LEAD = 3, start = game.tick, shown = [], truth = [];
     for (let i = 1; i <= 14; i++) {
-      const input = { seq: i, tick: start + i, x: 0, y: 1, aim: 0.4, skill: i === 5 };
+      const input = { seq: i, tick: start + i, x: 0, y: 1, aim: 0.4, ...press(i) };
       setInput(game, 'c0', input);
       const { x, y } = p.input(input);
       shown.push({ x, y });
@@ -107,8 +110,20 @@ test('a Dash is predicted where the match takes it, from the press and from any 
       truth.push({ x: atX, y: atY });
       p.correct(renderedPlayerView(game, 'c0'));
     }
-    assert.ok(truth.at(-1).x > 480, 'the match dashed');
     truth.forEach((at, i) => assert.ok(Math.hypot(at.x - shown[i].x, at.y - shown[i].y) < 1e-6, `tick ${start + i + 1}: ${JSON.stringify([shown[i], at])}`));
     assert.equal(p.stats().corrections, 0);
+    const { inventory } = stateOf(game).players[0];
+    return { dashed: truth.at(-1).x > 480, gun: Boolean(inventory[0]), tool: Boolean(inventory[4]) };
   } finally { p.dispose(); disposePhysics(game); }
+}
+
+test('a Dash is predicted where the match takes it, from the press and from any frame since', async () => {
+  assert.deepEqual(await alongside(i => ({ skill: i === 5 })), { dashed: true, gun: true, tool: true });
+});
+
+test('a press with a drop dashes unless the drop takes the Dash, as in the match', async () => {
+  const both = { skill: true, drop: true }, at5 = extra => i => i === 5 ? { ...both, ...extra } : {};
+  assert.deepEqual(await alongside(at5()), { dashed: true, gun: false, tool: true }, 'the selected gun');
+  assert.deepEqual(await alongside(at5({ slot: 4 })), { dashed: false, gun: true, tool: false }, 'the Dash, by its slot');
+  assert.deepEqual(await alongside(i => i === 4 ? { slot: 4 } : at5()(i)), { dashed: false, gun: true, tool: false }, 'the Dash, selected by an input not yet spent');
 });

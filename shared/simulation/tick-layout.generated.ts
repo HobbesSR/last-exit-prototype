@@ -793,6 +793,7 @@ export interface PredictionFrame {
   stun: number;
   dash: PredictionDash | null;
   dashReadyAt: number | null;
+  selected: number;
   closedGates: readonly number[];
   others: readonly BodySpec[];
 }
@@ -819,6 +820,8 @@ export interface PredictionInput {
   aim: number;
   sneak: boolean;
   skill: boolean;
+  slot: number | null;
+  drop: DropSlot | null;
 }
 
 export interface LootDraw {
@@ -2462,6 +2465,7 @@ export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void 
     w.flag(true);
     w.u32(value.dashReadyAt);
   }
+  w.u32(value.selected);
   w.u32(value.closedGates.length);
   for (const item0 of value.closedGates) {
     w.u32(item0);
@@ -2492,6 +2496,16 @@ export function putPredictionInput(w: WordWriter, value: PredictionInput): void 
   w.finite(value.aim);
   w.flag(value.sneak);
   w.flag(value.skill);
+  if (value.slot === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.slot);
+  }
+  if (value.drop === null) w.flag(false);
+  else {
+    w.flag(true);
+    putDropSlot(w, value.drop);
+  }
 }
 
 export function putLootDraw(w: WordWriter, value: LootDraw): void {

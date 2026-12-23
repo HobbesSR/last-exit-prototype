@@ -37,7 +37,8 @@ predicted pose is always the newest truth; only what is drawn is eased.
 - **Something that happened to the player** (cause `world`: a shove, a blast) is followed as motion, so it reads as an impact.
 - **A cut** goes straight to the player: a placement, a lifecycle change, over 150 units of movement or hidden
   error, or a frame over `PREDICTION_LIMITS.eyeSnapMs` (200 ms, `public/physics-prediction-limits.js`).
-- **A wall** known to lie between the eye and the player ends the hiding first. If it still lies between, the eye cuts.
+- **A wall** known to lie across the eye's next step, or between there and the player, ends the hiding first. If it still
+  blocks the way, the eye cuts.
 
 A missed or late frame is not a cut.
 

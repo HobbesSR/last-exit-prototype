@@ -49,7 +49,7 @@ export async function createPhysicsPrediction(map, playerId) {
           friction: 0, restitution: 0, mass: 1, maxSpeed: motor.maxSpeed }) },
       tethered: Boolean(frame.predictionTethered || frame.tethers?.some(t => t.a === own?.id || t.b === own?.id)),
       tuning: motorTuning(motor ?? { acceleration: 0, braking: 0 }), boost: player.boost ?? 0, stun: player.stun ?? 0,
-      dash: player.dash ?? null, dashReadyAt: dashes ? frame.tick + (player.cooldown ?? 0) : null,
+      dash: player.dash ?? null, dashReadyAt: dashes ? frame.tick + (player.cooldown ?? 0) : null, selected: player.selectedSlot ?? 0,
       closedGates: mergeGateGeometry(map, frame.gates).flatMap((gate, i) => gate.open ? [] : [i]),
       others: body ? others(frame, own) : [] });
     error = predicted.error;
@@ -57,9 +57,10 @@ export async function createPhysicsPrediction(map, playerId) {
   }
   return {
     correct,
-    input: ({ seq, tick, x, y, aim = 0, sneak = false, skill = false, drop = false }) =>
-      // Dropping the tool on the press that would use it uses nothing, so a press with a drop is the server's to judge.
-      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, sneak: Boolean(sneak), skill: Boolean(skill && !drop) })),
+    input: ({ seq, tick, x, y, aim = 0, sneak = false, skill = false, slot, drop = false }) =>
+      // As the room reads it (`spent`, rust/room/src/intake.rs): a slot sent with a drop is the one dropped, not a selection.
+      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, sneak: Boolean(sneak), skill: Boolean(skill),
+        slot: drop ? null : slot ?? null, drop: !drop ? null : slot === undefined ? { kind: 'selected' } : { kind: 'slot', slot } })),
     value: () => value,
     /**
      * What to hide of the corrections since the last call: how far they moved the player by being wrong, and whether the

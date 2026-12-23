@@ -8,21 +8,13 @@ use crate::floor_drag::{Floor, SURFACE_STRIDE};
 use crate::grid::Grid;
 use crate::math::{cos, sin};
 
-use super::drive::{DASH_COOLDOWN, drive, uses_tool};
+use super::drive::{DASH_COOLDOWN, drive, drops_tool, uses_tool};
 use super::hook;
 use super::inventory::TOOL_SLOT;
 use super::motor::{MotorInput, surface_order};
 use super::*;
 
 const HOOK_CAPACITY_CONTEST: u64 = 0x686f_6f6b_0000_0001;
-
-fn drops_tool(input: Input, inventory: &Inventory) -> bool {
-    match input.drop {
-        Some(DropSlot::Slot(slot)) => usize::from(slot) == TOOL_SLOT,
-        Some(DropSlot::Selected) => usize::from(inventory.selected) == TOOL_SLOT,
-        None => false,
-    }
-}
 
 pub struct Movement {
     pub motor: MotorTuning,
@@ -149,10 +141,9 @@ impl Movement {
                 owner.presence == Presence::Active
                     && if record.tool().is_some() {
                         record.has_tool(owner)
-                            && !inputs
-                                .get(&record.owner)
-                                .copied()
-                                .is_some_and(|input| drops_tool(input, &owner.inventory))
+                            && !inputs.get(&record.owner).copied().is_some_and(|input| {
+                                drops_tool(input.drop, owner.inventory.selected)
+                            })
                     } else {
                         owner.kit == Some(Kit::Hook)
                     }
@@ -210,7 +201,11 @@ impl Movement {
             let stunned = status(Status::Stun);
             let mut active_dash = actor.dash.filter(|dash| dash.carries(tick, stunned));
             if id.kind == ActorKind::Contestant
-                && uses_tool(input.skill, stunned, drops_tool(input, &actor.inventory))
+                && uses_tool(
+                    input.skill,
+                    stunned,
+                    drops_tool(input.drop, actor.inventory.selected),
+                )
                 && !consumed_skill.contains(&id)
                 && let Some(item) = actor.inventory.slots[TOOL_SLOT]
             {
