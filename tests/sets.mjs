@@ -73,7 +73,7 @@ export const SETS = {
     about: 'the server: rooms, matchmaking, recording and replay, the map pool and live-map wiring',
     fast: ['server', 'server-*', 'match', 'room-*', 'recording', 'recording-failure', 'recording-format', 'replay-*', 'waiting', 'shutdown', 'http-json',
       'client-config', 'edge-link', 'edge-contract', 'latency', 'map-pool', 'map-generator', 'live-map', 'live-map-adapter', 'wire-codec', 'fast-delta', 'fast-delivery', 'loot-container-room'],
-    slow: ['live-map', 'live-map-adapter', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
+    slow: ['live-map', 'live-map-adapter', 'live-map-extra-chargers', 'live-recipe', 'map-generator', 'room-arena', 'room-hosts', 'room-sizes'],
     browser: ['browser', 'default-room', 'wire-codec', 'edge'],
     sources: ['server/**', 'rust/edge/**', 'rust/room/**', 'shared/config/**', 'public/arena-socket.js', 'shared/recording.ts',
       'shared/recording-format.ts', 'shared/keyed-list.ts', 'shared/relational-frame.ts', 'shared/wire-*.ts', 'shared/gzip.ts', 'shared/fast-state.ts', 'shared/protocol.ts', 'shared/client-input.ts', 'map/live*.ts'],

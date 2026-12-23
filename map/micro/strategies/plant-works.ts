@@ -222,8 +222,8 @@ function strips(blocks: readonly Cell[]): Box[] {
  * Machines stand on a lattice fitted to the region, with uneven sides and lanes a doorway wide. The court takes the
  * inner slot farthest from every gate. Its two doors face different sides, and a paved service road runs from each to
  * its own gate, so there is always a way in to follow and a second way out. The other lanes are closed in a seeded
- * order, by pipes that pass sight or by machinery that doesn't, whenever closing one leaves no ground shut off. That
- * stops with `LOOPS` of the loops left, so a wrong turn can end blind but a chase still has ways round.
+ * order, by pipes that pass sight or by machinery that doesn't, whenever closing one leaves no ground shut off. The
+ * last `LOOPS` of them open again, so a wrong turn can end blind but a chase still has ways round.
  *
  * Geometry commits through a live cord with the charger as a terminal, so a hunter reaches it as surely as any gate.
  */
@@ -278,7 +278,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
 
   // ── Service roads ── one from each door, to gates on different sides where it can.
   const gateSide = (gate: number): Side => {
-    const p = brief.portals[gate]!, low = p.axis === 'h' ? at.owned.has(key(p.x, p.y)) : at.owned.has(key(p.x, p.y));
+    const p = brief.portals[gate]!, low = at.owned.has(key(p.x, p.y));
     return p.axis === 'h' ? low ? 'N' : 'S' : low ? 'W' : 'E';
   };
   const doorAt = (side: Side) => { const length = side === 'N' || side === 'S' ? court.w : court.h;
