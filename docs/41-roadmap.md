@@ -14,6 +14,8 @@ items moved to rank 7 (#1092's closing comment).
 The loot rework (#1431) closed on 2026-12-13 with stages 1 to 8 shipped by default. Exit stages 6.2 and 6.3
 and loot novelty are deferred in [16](16-deferred.md), and its remaining region loot work moved to rank 1's
 tracker (#1431's closing comment).
+The remaining Rust migration (#1493) finished on 2026-12-23 ([27.5](27.5-remaining-migration.md)). Client prediction was left out of it and is deferred in
+[16](16-deferred.md) (#2178).
 
 ## Order
 
@@ -22,7 +24,6 @@ Between Foundation Passes, gameplay and content advance in light iterations alon
 | Rank | Effort | Outcome | Reason for position | Tracker |
 | --- | --- | --- | --- | --- |
 | 1 (Current) | Region design direction | Every region type redesigned as a thematic, intentional space, with the placeables, barrier line and region loot rules they share ([17.2.12](17.2.12-region-design-notes.md), [54](54-region-types.md), [20.8](20.8-placeables.md), [17.8](17.8-loot-rework.md#region-loot-direction-corey-2026-12-12)) | Corey, 2026-12-03, after loot stage 6.1: region design makes "the world feel less like a smattering of shapes and more like thematic intentional spaces", and with it "loot placement can also feel more intentional" ([#1431](/corey/astra_test/issues/1431#issuecomment-22513)); his 2026-12-12 notes set the direction | #1837 |
-| Alongside region design | Remaining Rust migration | Design, then move in stages, the server host, wire and recording layers and the client view and prediction layers that are still TypeScript ([27](27-rust-path.md)) | Corey, 2026-12-22: the reasons are "architectural and maintenance" ([17.4](17.4-live-service.md) #18), and it needs less of his direct attention than authoring regions | #1493 |
 | Alongside region design | Map object model | Implement kinds, poses, aggregates, anchors and capabilities in slices ([29.6](29.6-map-object-model.md)) | Region builders need geometry and interactions to follow the same pose. The rule set’s apply-time hooks are available ([27.2](27.2-tick-architecture.md#door), #2154) | #2065 |
 | Parallel hardening | Numeric tick identifiers | Extend the kit and effect pattern to actor presence, equipment, actions, events and body kinds | Explicit mappings keep tick codes stable when wire and presentation names differ ([Pass 3](/corey/astra_test/issues/2042), #2120) | #2137 |
 | 2 | Room hosting, worker density and memory | Per-room profiling and pacing on configurable multi-room workers sharing compiled WASM, with bounded per-tick allocation and frame-store churn ([22.3](22.3-server.md), [28.1](28.1-deployment-topology.md)) | A dedicated room worker costs ~145 MB RSS against ~38 MB inline (#1334, #1375), and the frame store's per-tick cost grows with map size (#1374). Shared workers need per-room samples to avoid counting the same work twice (#2122) | #2122, #1375, #1376, #1374, #1334 |
