@@ -107,7 +107,7 @@ test('geometry in the view window is discovered behind a wall; only line of sigh
   assert.equal(isDiscovered(memory, map, 1824, 288), false);
 });
 
-test('a roof hides its interior from line of sight outside, not from the view window', () => {
+test('a roof hides its interior from neither the view window nor line of sight', () => {
   const memory = createDiscovery();
   const eye = { x: 200, y: 200 };
   // Building located at (384, 192) covering cell (2, 1) [384..576, 192..384]
@@ -127,7 +127,7 @@ test('a roof hides its interior from line of sight outside, not from the view wi
   // Cell inside the building: col 2, row 1 -> center (480, 288)
   const roofCell = cellIndexAt(map, 480, 288);
   assert.ok(memory.discovered.has(roofCell), 'the building is world geometry, discovered from outside');
-  assert.equal(memory.seen.has(roofCell), false, 'its interior is not seen from outside');
+  assert.ok(memory.seen.has(roofCell), 'a roof hides things only on a client (15 "Covers")');
   // Cell outside the building near eye (288, 288) is discovered
   const outsideCell = cellIndexAt(map, 200, 200);
   assert.ok(memory.discovered.has(outsideCell), 'cell outside building must be discovered');
