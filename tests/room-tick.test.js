@@ -363,6 +363,26 @@ test('schema 30 replay reconstruction translates the opening frame to per-exit s
   await assert.rejects(reconstructReplayStart(legacy), /opening frame differs at players/);
 });
 
+test('a replay whose opening name was cut through a surrogate pair rebuilds, and any other name still has to match', async t => {
+  const { archive, playerId } = await openingArchive(t);
+  // As a match stored a sixteen-unit cut before names were kept whole, in the join and in the frame.
+  const half = 'a'.repeat(15) + '\ud83d', named = (join, stored) => {
+    const old = structuredClone(archive), [{ commands, state }] = old.frames;
+    commands.find(command => command.type === 'join' && command.id === playerId).name = join;
+    state.players.find(player => player.id === playerId).name = stored;
+    return JSON.parse(JSON.stringify(old));
+  };
+  const old = named(half, half), match = await reconstructReplayStart(old);
+  t.after(() => match.dispose());
+  const nameOf = players => players.find(player => player.id === playerId).name;
+  assert.equal(nameOf(match.frame().players), 'a'.repeat(15) + '\ufffd');
+  assert.equal(nameOf(old.frames[0].state.players), half, 'archive stays in its stored form');
+  // Another name, another half, and a whole name against a half.
+  for (const [join, stored] of [[half, 'b'.repeat(15) + '\ud83d'], [half, 'a'.repeat(15) + '\ud83e'], ['Ada', half], [half, 'Ada']]) {
+    await assert.rejects(reconstructReplayStart(named(join, stored)), /opening frame differs at players/);
+  }
+});
+
 test('an opt-in replay restores an SMG and its quality by content ID', async t => {
   const items = [{ id: 'authored-smg', kind: 'weapon', weaponType: 'smg', quality: 4, x: 300, y: 350 }];
   const { archive } = await openingArchive(t, { items, content: contentById('content-weapons-1') });

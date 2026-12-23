@@ -79,7 +79,9 @@ recorded map and seed, substitutes the authored items, rebuilds free-space layer
 archived graph sections through the core's runtime navigation validator. It applies the ordered seat
 commands before the opening `start` and restores the view lag and input lead from the tick-zero
 players. It then starts the match and compares its opening frame with the stored frame in the
-archive's JSON representation. Missing inputs, unsupported versions and opening mismatches are
+archive's JSON representation. Before #1493 a name cut to its length could end in half a surrogate pair, where a match now
+holds U+FFFD. No schema marks the change, so reconstruction translates a stored opening name when it is exactly the cut of
+the name that player joined with. Any other name difference is an opening mismatch. Missing inputs, unsupported versions and opening mismatches are
 reported by reconstruction. The caller owns the returned match and disposes it.
 
 `verifyBotCommands` (`server/replay-verify.js`) resimulates from that start and checks every committed tick's

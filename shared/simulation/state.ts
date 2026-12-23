@@ -100,9 +100,12 @@ function rosterBot(s: Game, role: Role, index: number): { id: PlayerId; name: st
 function attachSeat(player: Player, seat: number): void {
   player.seat = seat;
 }
-/** A roster place as a match first holds it, before the map has placed it. */
-/** A player's name as a match holds it. A cut may not leave half a character, which UTF-8 cannot carry. */
+/**
+ * A player's name as a match holds it. A cut may not leave half a character, which UTF-8 cannot carry. Older recordings hold
+ * the half, so `server/replay-start.js` translates it.
+ */
 export const playerName = (name: string): string => name.slice(0, MAX_PLAYER_NAME).toWellFormed();
+/** A roster place as a match first holds it, before the map has placed it. */
 export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, index: number): Player {
   return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
 }
