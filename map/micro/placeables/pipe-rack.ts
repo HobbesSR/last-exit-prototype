@@ -13,6 +13,7 @@ export interface PipeRackParams { length: number; turned: boolean }
 
 export const PIPE_RACK = Object.freeze<Placeable<PipeRackParams>>({
   id: 'pipe-rack', version: 'pipe-rack-1', summary: 'Unbroken parallel pipes that close a lane but pass sight and shots.',
+  picker: false, // line-defined or strategy-internal: hidden until #1753 retires it (20.8)
   params: [
     { name: 'length', summary: 'Cells along the rack.', kind: 'int', min: 1, max: 24 },
     { name: 'turned', summary: 'Vertical rather than horizontal.', kind: 'boolean' },

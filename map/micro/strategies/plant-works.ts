@@ -6,6 +6,7 @@ import {
 } from '../sdk.ts';
 import { EXTRA_CHARGERS_PARAMETER, type CoreElementSite } from '../../kernel/contract.ts';
 import { construct } from '../../../shared/shape-construction.ts';
+import { hypot } from '../../../shared/math.ts';
 import { circle, rect, transform, type Shape } from '../../../shared/shape.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
@@ -401,7 +402,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   for (const slot of yards) {
     if (offeredBarrels >= 4) break;
     const cell = { x: slot.x + Math.floor(draw(seed, slot.x, slot.y, CHANNEL.barrel) * slot.w), y: slot.y + Math.floor(draw(seed, slot.y, slot.x, CHANNEL.barrel) * slot.h) };
-    if (Math.hypot((cell.x + 0.5) * size - centre.x, (cell.y + 0.5) * size - centre.y) < 5 * size || kept.has(key(cell.x, cell.y))) continue;
+    if (hypot((cell.x + 0.5) * size - centre.x, (cell.y + 0.5) * size - centre.y) < 5 * size || kept.has(key(cell.x, cell.y))) continue;
     const shape = world({ ...cell, w: 1, h: 1 });
     if (barrels.canvas.fits(shape) && barrels.canvas.spaced(shape, size)
       && barrels.canvas.commit({ elements: placedElements(expectPlaced(EXPLOSIVE_BARREL.build({}, size)), `works-explosive-barrel-${offeredBarrels + 1}`, cell.x, cell.y, size) })) offeredBarrels++;
