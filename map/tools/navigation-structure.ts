@@ -211,7 +211,8 @@ export function measureNavigationStructure(map: ToolMap) {
     const pairs: { from: Vec2; to: Vec2; category: string }[] = [];
     const sites = built.regions.flatMap(r => r.coreElements.map(s => ({ ...world(s), kind: s.kind })));
     const spawns = sites.filter(s => s.kind === 'spawn' || s.kind === 'hunter-spawn');
-    const chargers = sites.filter(s => s.kind === 'charger'), exits = sites.filter(s => s.kind === 'exit');
+    // A plant's extra charger is an ordinary one in play (51.11), so routes to it are audited too.
+    const chargers = sites.filter(s => s.kind === 'charger' || s.kind === 'extra-charger'), exits = sites.filter(s => s.kind === 'exit');
     for (const from of spawns) for (const to of [...exits, ...chargers]) pairs.push({ from, to, category: to.kind === 'exit' ? 'spawn-exit' : 'spawn-charger' });
     const loot = built.regions.flatMap(r => r.loot.map(world));
     const selectedLoot = loot.filter((_, i) => i % Math.max(1, Math.ceil(loot.length / 32)) === 0);

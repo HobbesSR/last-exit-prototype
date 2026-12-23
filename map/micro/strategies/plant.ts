@@ -16,7 +16,7 @@ import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
-import { buildPlantWorks } from './plant-works.ts';
+import { asksForWorks, buildPlantWorks } from './plant-works.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
 const MIN_SIDE = 10;
@@ -81,14 +81,13 @@ type Box = { x: number; y: number; w: number; h: number };
 export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const density = fraction(brief, 'Plant', 'density', DEFAULT_DENSITY);
   const shedChance = fraction(brief, 'Plant', 'shed', DEFAULT_SHED);
+  // The works layout (#1834), experimental and off by default. Its parameters are checked even where nothing fits.
+  const works = asksForWorks(brief);
   const mask = createFillMask(brief), accessMask = createAccessMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
   // Eligibility is the original area's; the boxes themselves must fit the reduced fill (20.6).
   if (!largestRectangle(createRegionMask(brief), MIN_SIDE)) return unfilledRegion(brief);
-  // The works layout (#1834), experimental and off by default.
-  const layout = brief.parameters?.plantLayout;
-  if (layout === 'works') return buildPlantWorks(brief);
-  if (layout !== undefined) throw new Error(`plantLayout must be works when given, not ${JSON.stringify(layout)}.`);
+  if (works) return buildPlantWorks(brief);
   // Up to `ROUTED_PORTAL_LIMIT` portals, a live cord joins them (20.10); past that, keeping it is too dear,
   // and boxes keep an aisle from the boundary instead.
   const boundary = boundaryBoxFilter(brief, AISLE), routed = brief.portals.length <= ROUTED_PORTAL_LIMIT;

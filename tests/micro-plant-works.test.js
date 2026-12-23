@@ -64,10 +64,23 @@ test('a works keeps the portal promise on every mask, and ground with no court i
   assert.deepEqual([thin.elements.length, thin.coreElements.length], [0, 0]);
 });
 
+test('a works two tiles wide still fits its court and charger, as does every length a lattice could fill exactly', () => {
+  for (const [w, h] of [[12, 18], [12, 24], [18, 12], [17, 18], [22, 18]]) for (const seed of [1, 2, 3, 4]) {
+    const gates = [{ id: 'n', axis: 'h', x: 2, y: 0, length: 2 }, { id: 's', axis: 'h', x: 2, y: h, length: 2 }];
+    const result = works(seed, WORKS, [cellsOf(w, h), gates]);
+    assert.deepEqual(result.coreElements.map(site => site.kind), ['extra-charger'], `${w} x ${h} seed ${seed}`);
+  }
+});
+
 test('the works is asked for by name, and sites a charger only when asked', () => {
   assert.equal(works(1, { plantLayout: 'works' }).coreElements.length, 0);
   assert.throws(() => works(1, { plantLayout: 'maze' }), /plantLayout must be works/);
   assert.throws(() => works(1, { plantLayout: 'works', extraChargers: 2 }), /0 or 1 extraChargers/);
+  assert.throws(() => works(1, { extraChargers: 1 }), /a machinery yard none/);
+  // Bad parameters are refused where the region is too small to build, too.
+  const small = [cellsOf(6, 6), [{ id: 'w', axis: 'v', x: 0, y: 2, length: 2 }]];
+  assert.throws(() => works(1, { plantLayout: 'maze' }, small), /plantLayout must be works/);
+  assert.throws(() => works(1, { plantLayout: 'works', extraChargers: 2 }, small), /0 or 1 extraChargers/);
   const library = withPlantWorks(CHAIN_LIBRARY);
   for (const [name, cls] of Object.entries(library.cellClasses)) {
     if (cls.regionType === 'plant') assert.deepEqual([cls.params.plantLayout, cls.params.extraChargers], ['works', 1], name);

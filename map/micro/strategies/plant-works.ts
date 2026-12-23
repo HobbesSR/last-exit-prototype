@@ -58,10 +58,12 @@ const ROAD: ColourName = 'coolConcrete';
 
 /**
  * Rows or columns of machines along one axis of `length` cells: lanes `LANE` wide at both ends and between machines,
- * whose sides are uneven so the lattice does not read as one. An inner one is at least `COURT` where the length allows.
+ * whose sides are uneven so the lattice does not read as one. One is at least `COURT` where the length allows, an
+ * inner one if there is one.
  */
 function spans(seed: number, axis: number, low: number, length: number): Span[] {
-  const fit = (length - LANE) / MODULE, most = Math.floor((length - LANE) / (LEAST + LANE));
+  // The cells a court needs over the least side are set aside, so a full axis never leaves every side too short for it.
+  const fit = (length - LANE) / MODULE, most = Math.floor((length - LANE - (COURT - LEAST)) / (LEAST + LANE));
   const n = Math.max(1, Math.min(most, Math.floor(fit + 0.4 + 0.5 * draw(seed, axis, 0, CHANNEL.lines))));
   const sides = Array<number>(n).fill(LEAST);
   // Spare cells go first to one inner line, so a court fits there, then anywhere.
@@ -216,6 +218,15 @@ function strips(blocks: readonly Cell[]): Box[] {
   return result;
 }
 
+/** Whether a plant's brief asks for the works layout. It throws on parameters no plant takes, whatever the region's size. */
+export function asksForWorks(brief: RegionBrief): boolean {
+  const layout = brief.parameters?.plantLayout, chargers = brief.parameters?.[EXTRA_CHARGERS_PARAMETER];
+  if (layout !== undefined && layout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(layout)}.`);
+  if (chargers !== undefined && chargers !== 0 && !(layout === 'works' && chargers === 1))
+    throw new RangeError(`Region ${brief.id}: a works sites 0 or 1 ${EXTRA_CHARGERS_PARAMETER} and a machinery yard none, not ${JSON.stringify(chargers)}.`);
+  return layout === 'works';
+}
+
 /**
  * `plant`'s works layout (54.2, #1834; experimental, `plantLayout: 'works'`): lanes between large machines, some of
  * them closed, round a screened charging court deep inside.
@@ -231,7 +242,6 @@ function strips(blocks: readonly Cell[]): Box[] {
 export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   const size = brief.cellSize, seed = brief.seed, fill = createFillMask(brief), at = ground(brief);
   const wanted = brief.parameters?.[EXTRA_CHARGERS_PARAMETER] ?? 0;
-  if (wanted !== 0 && wanted !== 1) throw new RangeError(`Region ${brief.id}: a works sites 0 or 1 ${EXTRA_CHARGERS_PARAMETER}, not ${JSON.stringify(wanted)}.`);
   const approaches = portalApproaches(brief, 'Plant');
   const world = ({ x, y, w, h }: Box) => rect(x * size, y * size, w * size, h * size);
   const stands = (box: Box) => { const shape = world(box); return fill.contains(shape) && !approaches.some(a => shapesOverlap(a, shape)); };
@@ -433,11 +443,13 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
 const laneMiddle = ({ box, across }: { box: Box; across: boolean }): Box => across
   ? { x: box.x, y: box.y + Math.floor(box.h / 2), w: box.w, h: 1 } : { x: box.x + Math.floor(box.w / 2), y: box.y, w: 1, h: box.h };
 
-/** `strip` less the cells the region doesn't own, as whole strips along its length: a road may start in its gate's margin. */
+/** `strip` less the cells the region doesn't own, as whole strips along its length: a road may start in its gate's margin, or skirt a notch. */
 function clipToOwned(strip: Box, owned: ReadonlySet<string>): Box[] {
   const alongX = strip.w >= strip.h, length = alongX ? strip.w : strip.h, slice = (j: number) => alongX ? { x: strip.x + j, y: strip.y, w: 1, h: strip.h } : { x: strip.x, y: strip.y + j, w: strip.w, h: 1 };
-  const inside = Array.from({ length }, (_, j) => j).filter(j => cellsOf(slice(j)).every(c => owned.has(key(c.x, c.y))));
-  if (!inside.length) return [];
-  const first = inside[0]!, count = inside.at(-1)! - first + 1;
-  return [alongX ? { x: strip.x + first, y: strip.y, w: count, h: strip.h } : { x: strip.x, y: strip.y + first, w: strip.w, h: count }];
+  const runs: { from: number; count: number }[] = [];
+  for (let j = 0; j < length; j++) if (cellsOf(slice(j)).every(c => owned.has(key(c.x, c.y)))) {
+    const last = runs.at(-1);
+    if (last && last.from + last.count === j) last.count++; else runs.push({ from: j, count: 1 });
+  }
+  return runs.map(({ from, count }) => alongX ? { x: strip.x + from, y: strip.y, w: count, h: strip.h } : { x: strip.x, y: strip.y + from, w: strip.w, h: count });
 }
