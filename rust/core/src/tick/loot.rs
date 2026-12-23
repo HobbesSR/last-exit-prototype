@@ -85,7 +85,9 @@ pub fn loot_of(catalogue: &ItemCatalogue, id: &str, item: &ItemDefinition) -> Op
             let rounds = weapon
                 .magazine
                 .as_ref()
-                .map_or(weapon.ammo, |magazine| weapon.ammo.min(magazine.capacity));
+                .map_or(weapon.shot.ammo, |magazine| {
+                    weapon.shot.ammo.min(magazine.capacity)
+                });
             Some(equipment(
                 EquipmentKind::Firearm { kind, rounds },
                 item.tier,
@@ -232,7 +234,7 @@ mod tests {
             _ => panic!("a pistol spawns as a firearm"),
         };
         let mut catalogue = ItemCatalogue::default();
-        let start = catalogue.weapon_at_tier(WeaponKind::Pistol, 1).ammo;
+        let start = catalogue.weapon_at_tier(WeaponKind::Pistol, 1).shot.ammo;
         assert_eq!(
             rounds(&catalogue),
             start,
@@ -269,9 +271,9 @@ mod tests {
                     life: 8,
                     cooldown: 9,
                     spread: vec![0.0],
+                    ammo: 19,
+                    max_ammo: 50,
                 },
-                capacity: 50,
-                ammo: 19,
                 hearing_range: 321.0,
                 ammo_family: AmmoFamily::Automatic,
                 magazine: Some(MagazineTuning {

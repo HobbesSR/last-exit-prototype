@@ -644,7 +644,7 @@ fn grapple_reads_cooldown_from_catalogue() {
     scenario.body(BodyId::Actor(A), body(0.0));
     let mut game = scenario.start(4217, 100);
     let mut rules = Combat::default();
-    rules.items.dedicated_tool_slot = true;
+    rules.items.switches.dedicated_tool_slot = true;
     rules.items.catalogue.insert(
         "grappling-hook".into(),
         ItemDefinition {

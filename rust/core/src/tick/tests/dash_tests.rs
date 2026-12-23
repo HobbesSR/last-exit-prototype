@@ -22,7 +22,7 @@ fn scenario() -> Scenario {
 
 fn combat() -> Combat {
     let mut combat = Combat::default();
-    combat.items.dedicated_tool_slot = true;
+    combat.items.switches.dedicated_tool_slot = true;
     combat.items.catalogue.insert(
         "dash".into(),
         ItemDefinition {

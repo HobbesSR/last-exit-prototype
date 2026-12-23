@@ -156,11 +156,13 @@ export interface Setup {
   state: State;
   bodies: readonly Row<BodyId, BodySpec>[];
   hazardAreas: readonly (readonly [number, number, number, number])[];
-  wall: Wall | null;
+  wall: boolean;
   bounds: readonly [number, number, number, number] | null;
   entryX: number;
-  bots: Settings;
-  combat: Combat;
+  roster: readonly RosterBot[];
+  content: MatchRules;
+  catalogue: readonly CatalogueEntry[];
+  world: MatchWorld;
   known: readonly Row<number, Known>[];
   endless: boolean;
 }
@@ -462,24 +464,6 @@ export interface BodyParams {
   groups: number;
 }
 
-export interface Wall {
-  mapWidth: number;
-  graceTicks: number;
-  closeTick: number;
-}
-
-export interface Settings {
-  hearing: boolean;
-  hunting: Hunting;
-  portals: boolean;
-  selectableTransit: boolean;
-  bloodSearch: boolean;
-  roster: readonly RosterBot[];
-}
-
-export const HuntingNames = Object.freeze(['none', 'sweep', 'front'] as const);
-export type Hunting = typeof HuntingNames[number];
-
 export interface RosterBot {
   actor: number;
   opportunistic: boolean;
@@ -487,27 +471,48 @@ export interface RosterBot {
   rank: number;
 }
 
-export interface Combat {
-  sizes: ActorSizes;
+export interface MatchRules extends ItemSwitches {
+  actorPhysics: ActorPhysics;
+  worldPhysics: WorldPhysics;
   reaches: Reaches;
   respawn: Respawn;
-  movement: Movement;
-  rules: CombatRules;
-  items: ItemRules;
-  interactions: InteractionRules;
-  hazards: HazardRules;
-  discoveryCellSize: number;
+  hook: HookTuning;
+  itemInstances: ItemInstances;
+  reloading?: Reloading | undefined;
+  kits: Kits;
+  traps: Traps;
+  channelTicks: number;
+  gladiatorRespawnTicks: number;
+  hazardGraceTicks: number;
+  hazardCloseLeadTicks?: number | undefined;
+  deathBlood?: DeathBloodRules | undefined;
+  explosiveBarrel?: ExplosiveBarrelRules | undefined;
+  bleed?: BleedContent | undefined;
+  burn?: BurnShares | undefined;
+  hearing?: HeardGunfire | undefined;
+  transitTime?: TransitTime | undefined;
+  hearingResponse?: HearingResponse | undefined;
+  hunting?: Hunting | undefined;
+  hunterPlanning?: HunterPlanning | undefined;
+  transit?: TransitChoice | undefined;
+  bloodSearch?: boolean | undefined;
 }
 
-export interface ActorSizes {
-  contestant: RoleSizes;
-  gladiator: RoleSizes;
+export interface ItemSwitches {
+  dedicatedToolSlot?: boolean | undefined;
+  autoReload?: boolean | undefined;
+  manualWeaponPickup?: boolean | undefined;
+  manualToolPickup?: boolean | undefined;
+  kitChannel?: boolean | undefined;
 }
 
-export interface RoleSizes {
-  hurt: number;
-  hit: number;
-  clearance: number;
+export interface ActorPhysics {
+  maxImpulse: number;
+}
+
+export interface WorldPhysics {
+  maxImpulse: number;
+  dropReserve?: number | undefined;
 }
 
 export interface Reaches {
@@ -533,34 +538,6 @@ export interface Respawn {
   clearance: number;
 }
 
-export interface Movement {
-  motor: MotorTuning;
-  surfaces: readonly MotorSurface[];
-  hook: HookTuning;
-  boostDuration: number;
-  boostCooldown: number;
-}
-
-export interface MotorTuning {
-  baseSpeed: readonly [number, number];
-  boost: readonly [number, number];
-  stun: number;
-  sneak: number;
-  acceleration: number;
-  braking: number;
-}
-
-export interface MotorSurface {
-  id: string;
-  priority: number;
-  origin: readonly [number, number];
-  size: readonly [number, number];
-  speed: number;
-  traction: number;
-  braking: number;
-  drag: number | null;
-}
-
 export interface HookTuning {
   range: number;
   speed: number;
@@ -568,180 +545,50 @@ export interface HookTuning {
   stiffness: number;
   damping: number;
   pullSpeed: number;
-  duration: number;
-  cooldown: number;
+  durationTicks: number;
+  cooldownTicks: number;
   standoff: number;
   targetDistance: number;
   breakDistance: number;
 }
 
-export interface CombatRules {
-  meleeDamage: readonly [number, number, number, number];
-  wardenCooldown: number;
-  specterCooldown: number;
-  respawnTicks: number;
-  hearing: Hearing | null;
-  bleed: BleedRules | null;
-  deathBlood: DeathBloodRules | null;
-  explosiveBarrel: ExplosiveBarrelRules | null;
-}
-
-export interface Hearing {
-  ticks: number;
-  width: number;
-  height: number;
-  cellSize: number;
-}
-
-export interface BleedRules {
-  bleeding: Bleeding;
-  weapons: readonly [number, number, number, number];
-  melee: number;
-  blood: BloodRules;
-}
-
-export interface Bleeding {
-  interval: number;
-  share: number;
-  floor: number;
-  bound: number;
-}
-
-export interface BloodRules {
-  lifetime: number;
-  flightTicks: number;
-  nearDistance: number;
-  farDistance: number;
-  arcRadians: number;
-}
-
-export interface DeathBloodRules {
-  lifetime: number;
-  count: number;
-  flightTicks: number;
-  nearDistance: number;
-  farDistance: number;
-  minFullness: number;
-  maxFullness: number;
-}
-
-export interface ExplosiveBarrelRules {
-  radius: number;
-  fuseTicks: number;
-  chainFuseTicks: number;
-  blastRadius: number;
-  damage: number;
-  impulse: number;
-  actorImpulseLimit: number;
-}
-
-export interface ItemRules {
-  catalogue: readonly CatalogueEntry[];
-  reloading: ReloadTuning | null;
-  drops: DropTuning;
-  dedicatedToolSlot: boolean;
-  autoReload: boolean;
-  manualWeaponPickup: boolean;
-  manualToolPickup: boolean;
-  kitChannel: boolean;
-}
-
-export interface CatalogueEntry {
-  id: string;
-  item: ItemDefinition;
-}
-
-export interface ItemDefinition {
-  tier: number;
-  labels: readonly string[];
-  tuning: ItemTuning;
-}
-
-export type ItemTuning =
-  | { kind: 'weapon'; weapon: WeaponDefinition }
-  | { kind: 'battery'; capacity: number }
-  | { kind: 'consumable'; consumable: ConsumableDefinition }
-  | { kind: 'tool'; cooldown: number | null; throwable: ThrowableTuning | null }
-  | { kind: 'cure' }
-  | { kind: 'ammo'; family: AmmoFamily; count: number };
-
-export interface WeaponDefinition {
-  kind: WeaponKind;
-  shot: WeaponTuning;
-  capacity: number;
-  ammo: number;
-  hearingRange: number;
-  ammoFamily: AmmoFamily;
-  magazine: MagazineTuning | null;
-}
-
-export interface WeaponTuning {
-  bloom: number;
-  damage: number;
-  speed: number;
-  life: number;
-  cooldown: number;
-  spread: readonly number[];
-}
-
-export interface MagazineTuning {
-  family: AmmoFamily;
-  capacity: number;
-  reloadTicks: number;
-}
-
-export interface ConsumableDefinition {
-  amount: number;
-  stackCapacity: number;
-  cooldown: number;
-}
-
-export interface ThrowableTuning {
-  stackCapacity: number;
-  spawnCount: number;
-  cooldown: number;
-  speed: number;
-  life: number;
-  blastRadius: number;
-  damage: number;
-  impulse: number;
-  actorImpulseLimit: number;
-  stunTicks: number;
-  silent: boolean;
-}
-
-export interface ReloadTuning {
-  reserveCapacity: readonly [number, number, number];
-}
-
-export interface DropTuning {
+export interface ItemInstances {
   groundCapacity: number;
-  optionalBodyCapacity: number;
-  bodyCapacity: number;
-  dropReserve: number;
 }
 
-export interface InteractionRules {
-  tile: number;
-  transitBase: number;
-  transitPerUnit: number;
-  channelTicks: number;
+export interface Reloading {
+  reserves: Reserves;
 }
 
-export interface HazardRules {
+export interface Reserves {
+  pistol: number;
+  automatic: number;
+  shotgun: number;
+}
+
+export interface Kits {
+  warden?: KitRules | undefined;
+  specter?: KitRules | undefined;
+  striker?: KitRules | undefined;
+  hook?: KitRules | undefined;
+}
+
+export interface KitRules {
+  damage: number;
+  cooldown: number;
+}
+
+export interface Traps {
   mine: MineTuning;
   turret: TurretTuning;
   flame: FlameTuning;
   spider: SpiderTuning;
-  burn: BurnShares;
 }
 
 export interface MineTuning {
   trigger: number;
   blast: number;
   damage: number;
-  worldImpulse: number;
-  actorImpulseLimit: number;
 }
 
 export interface TurretTuning {
@@ -772,9 +619,180 @@ export interface SpiderTuning {
   damage: number;
 }
 
+export interface DeathBloodRules {
+  lifetime: number;
+  count: number;
+  flightTicks: number;
+  nearDistance: number;
+  farDistance: number;
+  minFullness: number;
+  maxFullness: number;
+}
+
+export interface ExplosiveBarrelRules {
+  radius: number;
+  fuseTicks: number;
+  chainFuseTicks: number;
+  blastRadius: number;
+  damage: number;
+  impulse: number;
+  actorImpulseLimit: number;
+}
+
+export interface BleedContent {
+  intervalTicks: number;
+  share: number;
+  floor: number;
+  weapons: WeaponBleed;
+  melee: number;
+  bloodTicks: number;
+  flight: BloodFlight;
+}
+
+export interface WeaponBleed {
+  pistol?: number | undefined;
+  rifle?: number | undefined;
+  shotgun?: number | undefined;
+  smg?: number | undefined;
+}
+
+export interface BloodFlight {
+  flightTicks: number;
+  nearDistance: number;
+  farDistance: number;
+  arcRadians: number;
+}
+
 export interface BurnShares {
   flame: number;
   wall: number;
+}
+
+export interface HeardGunfire {
+  ticks: number;
+}
+
+export interface TransitTime {
+  base: number;
+  perUnit: number;
+}
+
+export const HearingResponseNames = Object.freeze(['temperament'] as const);
+export type HearingResponse = typeof HearingResponseNames[number];
+
+export const HuntingNames = Object.freeze(['sweep', 'front'] as const);
+export type Hunting = typeof HuntingNames[number];
+
+export const HunterPlanningNames = Object.freeze(['portals'] as const);
+export type HunterPlanning = typeof HunterPlanningNames[number];
+
+export const TransitChoiceNames = Object.freeze(['selectable'] as const);
+export type TransitChoice = typeof TransitChoiceNames[number];
+
+export type CatalogueEntry = {
+  id: string;
+} & ItemDefinition;
+
+export type ItemDefinition = {
+  tier: number;
+  labels: readonly string[];
+} & ItemTuning;
+
+export type ItemTuning =
+  | { kind: 'weapon' } & WeaponDefinition
+  | { kind: 'battery'; capacity: number }
+  | { kind: 'consumable' } & ConsumableDefinition
+  | { kind: 'tool'; cooldown?: number | undefined; throwable?: ThrowableTuning | undefined }
+  | { kind: 'cure' }
+  | { kind: 'ammo'; family: AmmoFamily; count: number };
+
+export interface WeaponDefinition {
+  weaponType: WeaponKind;
+  spec: WeaponTuning;
+  hearingRange: number;
+  ammoFamily: AmmoFamily;
+  magazine?: MagazineTuning | undefined;
+}
+
+export interface WeaponTuning {
+  bloom?: number | undefined;
+  damage: number;
+  speed: number;
+  life: number;
+  cooldown: number;
+  spread: readonly number[];
+  ammo: number;
+  maxAmmo: number;
+}
+
+export interface MagazineTuning {
+  family: AmmoFamily;
+  magazine: number;
+  reloadTicks: number;
+}
+
+export interface ConsumableDefinition {
+  amount: number;
+  stackCapacity: number;
+  cooldown: number;
+}
+
+export interface ThrowableTuning {
+  stackCapacity: number;
+  spawnCount: number;
+  cooldown: number;
+  speed: number;
+  life: number;
+  blastRadius: number;
+  damage: number;
+  impulse: number;
+  actorImpulseLimit: number;
+  stunTicks: number;
+  silent: boolean;
+}
+
+export interface MatchWorld {
+  sizes: ActorSizes;
+  motor: MotorTuning;
+  surfaces: readonly MotorSurface[];
+  boostDuration: number;
+  contestantHealth: number;
+  extent: readonly [number, number];
+  tile: number;
+  discoveryCellSize: number;
+  optionalBodyCapacity: number;
+  bodyCapacity: number;
+}
+
+export interface ActorSizes {
+  contestant: RoleSizes;
+  gladiator: RoleSizes;
+}
+
+export interface RoleSizes {
+  hurt: number;
+  hit: number;
+  clearance: number;
+}
+
+export interface MotorTuning {
+  baseSpeed: readonly [number, number];
+  boost: readonly [number, number];
+  stun: number;
+  sneak: number;
+  acceleration: number;
+  braking: number;
+}
+
+export interface MotorSurface {
+  id: string;
+  priority: number;
+  origin: readonly [number, number];
+  size: readonly [number, number];
+  speed: number;
+  traction: number;
+  braking: number;
+  drag: number | null;
 }
 
 export interface Known {
@@ -1115,11 +1133,7 @@ export function putSetup(w: WordWriter, value: Setup): void {
     w.finite(item0[2]);
     w.finite(item0[3]);
   }
-  if (value.wall === null) w.flag(false);
-  else {
-    w.flag(true);
-    putWall(w, value.wall);
-  }
+  w.flag(value.wall);
   if (value.bounds === null) w.flag(false);
   else {
     w.flag(true);
@@ -1129,8 +1143,16 @@ export function putSetup(w: WordWriter, value: Setup): void {
     w.finite(value.bounds[3]);
   }
   w.finite(value.entryX);
-  putSettings(w, value.bots);
-  putCombat(w, value.combat);
+  w.u32(value.roster.length);
+  for (const item0 of value.roster) {
+    putRosterBot(w, item0);
+  }
+  putMatchRules(w, value.content);
+  w.u32(value.catalogue.length);
+  for (const item0 of value.catalogue) {
+    putCatalogueEntry(w, item0);
+  }
+  putMatchWorld(w, value.world);
   w.u32(value.known.length);
   for (const row0 of value.known) {
     w.integer(row0.id);
@@ -1787,24 +1809,6 @@ export function putBodyParams(w: WordWriter, value: BodyParams): void {
   w.u32(value.groups);
 }
 
-export function putWall(w: WordWriter, value: Wall): void {
-  w.finite(value.mapWidth);
-  w.u32(value.graceTicks);
-  w.u32(value.closeTick);
-}
-
-export function putSettings(w: WordWriter, value: Settings): void {
-  w.flag(value.hearing);
-  w.name(HuntingNames, value.hunting);
-  w.flag(value.portals);
-  w.flag(value.selectableTransit);
-  w.flag(value.bloodSearch);
-  w.u32(value.roster.length);
-  for (const item0 of value.roster) {
-    putRosterBot(w, item0);
-  }
-}
-
 export function putRosterBot(w: WordWriter, value: RosterBot): void {
   w.integer(value.actor);
   w.flag(value.opportunistic);
@@ -1812,27 +1816,93 @@ export function putRosterBot(w: WordWriter, value: RosterBot): void {
   w.u32(value.rank);
 }
 
-export function putCombat(w: WordWriter, value: Combat): void {
-  putActorSizes(w, value.sizes);
+export function putMatchRules(w: WordWriter, value: MatchRules): void {
+  putItemSwitches(w, value);
+  putActorPhysics(w, value.actorPhysics);
+  putWorldPhysics(w, value.worldPhysics);
   putReaches(w, value.reaches);
   putRespawn(w, value.respawn);
-  putMovement(w, value.movement);
-  putCombatRules(w, value.rules);
-  putItemRules(w, value.items);
-  putInteractionRules(w, value.interactions);
-  putHazardRules(w, value.hazards);
-  w.finite(value.discoveryCellSize);
+  putHookTuning(w, value.hook);
+  putItemInstances(w, value.itemInstances);
+  if (value.reloading === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putReloading(w, value.reloading);
+  }
+  putKits(w, value.kits);
+  putTraps(w, value.traps);
+  w.u32(value.channelTicks);
+  w.u32(value.gladiatorRespawnTicks);
+  w.u32(value.hazardGraceTicks);
+  w.u32(value.hazardCloseLeadTicks ?? 0);
+  if (value.deathBlood === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putDeathBloodRules(w, value.deathBlood);
+  }
+  if (value.explosiveBarrel === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putExplosiveBarrelRules(w, value.explosiveBarrel);
+  }
+  if (value.bleed === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putBleedContent(w, value.bleed);
+  }
+  if (value.burn === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putBurnShares(w, value.burn);
+  }
+  if (value.hearing === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putHeardGunfire(w, value.hearing);
+  }
+  if (value.transitTime === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putTransitTime(w, value.transitTime);
+  }
+  if (value.hearingResponse === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HearingResponseNames, value.hearingResponse);
+  }
+  if (value.hunting === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HuntingNames, value.hunting);
+  }
+  if (value.hunterPlanning === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(HunterPlanningNames, value.hunterPlanning);
+  }
+  if (value.transit === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    w.name(TransitChoiceNames, value.transit);
+  }
+  w.flag(value.bloodSearch ?? false);
 }
 
-export function putActorSizes(w: WordWriter, value: ActorSizes): void {
-  putRoleSizes(w, value.contestant);
-  putRoleSizes(w, value.gladiator);
+export function putItemSwitches(w: WordWriter, value: ItemSwitches): void {
+  w.flag(value.dedicatedToolSlot ?? false);
+  w.flag(value.autoReload ?? false);
+  w.flag(value.manualWeaponPickup ?? false);
+  w.flag(value.manualToolPickup ?? false);
+  w.flag(value.kitChannel ?? false);
 }
 
-export function putRoleSizes(w: WordWriter, value: RoleSizes): void {
-  w.finite(value.hurt);
-  w.finite(value.hit);
-  w.finite(value.clearance);
+export function putActorPhysics(w: WordWriter, value: ActorPhysics): void {
+  w.finite(value.maxImpulse);
+}
+
+export function putWorldPhysics(w: WordWriter, value: WorldPhysics): void {
+  w.finite(value.maxImpulse);
+  w.u32(value.dropReserve ?? 0);
 }
 
 export function putReaches(w: WordWriter, value: Reaches): void {
@@ -1855,45 +1925,6 @@ export function putRespawn(w: WordWriter, value: Respawn): void {
   w.finite(value.clearance);
 }
 
-export function putMovement(w: WordWriter, value: Movement): void {
-  putMotorTuning(w, value.motor);
-  w.u32(value.surfaces.length);
-  for (const item0 of value.surfaces) {
-    putMotorSurface(w, item0);
-  }
-  putHookTuning(w, value.hook);
-  w.u32(value.boostDuration);
-  w.u32(value.boostCooldown);
-}
-
-export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
-  w.finite(value.baseSpeed[0]);
-  w.finite(value.baseSpeed[1]);
-  w.finite(value.boost[0]);
-  w.finite(value.boost[1]);
-  w.finite(value.stun);
-  w.finite(value.sneak);
-  w.finite(value.acceleration);
-  w.finite(value.braking);
-}
-
-export function putMotorSurface(w: WordWriter, value: MotorSurface): void {
-  w.text(value.id);
-  w.finite(value.priority);
-  w.finite(value.origin[0]);
-  w.finite(value.origin[1]);
-  w.finite(value.size[0]);
-  w.finite(value.size[1]);
-  w.finite(value.speed);
-  w.finite(value.traction);
-  w.finite(value.braking);
-  if (value.drag === null) w.flag(false);
-  else {
-    w.flag(true);
-    w.finite(value.drag);
-  }
-}
-
 export function putHookTuning(w: WordWriter, value: HookTuning): void {
   w.finite(value.range);
   w.finite(value.speed);
@@ -1901,252 +1932,66 @@ export function putHookTuning(w: WordWriter, value: HookTuning): void {
   w.finite(value.stiffness);
   w.finite(value.damping);
   w.finite(value.pullSpeed);
-  w.u32(value.duration);
-  w.u32(value.cooldown);
+  w.u32(value.durationTicks);
+  w.u32(value.cooldownTicks);
   w.finite(value.standoff);
   w.finite(value.targetDistance);
   w.finite(value.breakDistance);
 }
 
-export function putCombatRules(w: WordWriter, value: CombatRules): void {
-  w.finite(value.meleeDamage[0]);
-  w.finite(value.meleeDamage[1]);
-  w.finite(value.meleeDamage[2]);
-  w.finite(value.meleeDamage[3]);
-  w.u32(value.wardenCooldown);
-  w.u32(value.specterCooldown);
-  w.u32(value.respawnTicks);
-  if (value.hearing === null) w.flag(false);
-  else {
-    w.flag(true);
-    putHearing(w, value.hearing);
-  }
-  if (value.bleed === null) w.flag(false);
-  else {
-    w.flag(true);
-    putBleedRules(w, value.bleed);
-  }
-  if (value.deathBlood === null) w.flag(false);
-  else {
-    w.flag(true);
-    putDeathBloodRules(w, value.deathBlood);
-  }
-  if (value.explosiveBarrel === null) w.flag(false);
-  else {
-    w.flag(true);
-    putExplosiveBarrelRules(w, value.explosiveBarrel);
-  }
-}
-
-export function putHearing(w: WordWriter, value: Hearing): void {
-  w.u32(value.ticks);
-  w.finite(value.width);
-  w.finite(value.height);
-  w.finite(value.cellSize);
-}
-
-export function putBleedRules(w: WordWriter, value: BleedRules): void {
-  putBleeding(w, value.bleeding);
-  w.finite(value.weapons[0]);
-  w.finite(value.weapons[1]);
-  w.finite(value.weapons[2]);
-  w.finite(value.weapons[3]);
-  w.finite(value.melee);
-  putBloodRules(w, value.blood);
-}
-
-export function putBleeding(w: WordWriter, value: Bleeding): void {
-  w.u32(value.interval);
-  w.finite(value.share);
-  w.finite(value.floor);
-  w.finite(value.bound);
-}
-
-export function putBloodRules(w: WordWriter, value: BloodRules): void {
-  w.u32(value.lifetime);
-  w.u32(value.flightTicks);
-  w.finite(value.nearDistance);
-  w.finite(value.farDistance);
-  w.finite(value.arcRadians);
-}
-
-export function putDeathBloodRules(w: WordWriter, value: DeathBloodRules): void {
-  w.u32(value.lifetime);
-  w.u32(value.count);
-  w.u32(value.flightTicks);
-  w.finite(value.nearDistance);
-  w.finite(value.farDistance);
-  w.finite(value.minFullness);
-  w.finite(value.maxFullness);
-}
-
-export function putExplosiveBarrelRules(w: WordWriter, value: ExplosiveBarrelRules): void {
-  w.finite(value.radius);
-  w.u32(value.fuseTicks);
-  w.u32(value.chainFuseTicks);
-  w.finite(value.blastRadius);
-  w.finite(value.damage);
-  w.finite(value.impulse);
-  w.finite(value.actorImpulseLimit);
-}
-
-export function putItemRules(w: WordWriter, value: ItemRules): void {
-  w.u32(value.catalogue.length);
-  for (const item0 of value.catalogue) {
-    putCatalogueEntry(w, item0);
-  }
-  if (value.reloading === null) w.flag(false);
-  else {
-    w.flag(true);
-    putReloadTuning(w, value.reloading);
-  }
-  putDropTuning(w, value.drops);
-  w.flag(value.dedicatedToolSlot);
-  w.flag(value.autoReload);
-  w.flag(value.manualWeaponPickup);
-  w.flag(value.manualToolPickup);
-  w.flag(value.kitChannel);
-}
-
-export function putCatalogueEntry(w: WordWriter, value: CatalogueEntry): void {
-  w.text(value.id);
-  putItemDefinition(w, value.item);
-}
-
-export function putItemDefinition(w: WordWriter, value: ItemDefinition): void {
-  w.u32(value.tier);
-  w.u32(value.labels.length);
-  for (const item0 of value.labels) {
-    w.text(item0);
-  }
-  putItemTuning(w, value.tuning);
-}
-
-export function putItemTuning(w: WordWriter, value: ItemTuning): void {
-  switch (value.kind) {
-    case 'weapon':
-      w.u32(0);
-      putWeaponDefinition(w, value.weapon);
-      break;
-    case 'battery':
-      w.u32(1);
-      w.u32(value.capacity);
-      break;
-    case 'consumable':
-      w.u32(2);
-      putConsumableDefinition(w, value.consumable);
-      break;
-    case 'tool':
-      w.u32(3);
-      if (value.cooldown === null) w.flag(false);
-      else {
-        w.flag(true);
-        w.u32(value.cooldown);
-      }
-      if (value.throwable === null) w.flag(false);
-      else {
-        w.flag(true);
-        putThrowableTuning(w, value.throwable);
-      }
-      break;
-    case 'cure':
-      w.u32(4);
-      break;
-    case 'ammo':
-      w.u32(5);
-      w.name(AmmoFamilyNames, value.family);
-      w.u32(value.count);
-      break;
-    default: w.unknown(value);
-  }
-}
-
-export function putWeaponDefinition(w: WordWriter, value: WeaponDefinition): void {
-  w.name(WeaponKindNames, value.kind);
-  putWeaponTuning(w, value.shot);
-  w.u32(value.capacity);
-  w.u32(value.ammo);
-  w.finite(value.hearingRange);
-  w.name(AmmoFamilyNames, value.ammoFamily);
-  if (value.magazine === null) w.flag(false);
-  else {
-    w.flag(true);
-    putMagazineTuning(w, value.magazine);
-  }
-}
-
-export function putWeaponTuning(w: WordWriter, value: WeaponTuning): void {
-  w.finite(value.bloom);
-  w.finite(value.damage);
-  w.finite(value.speed);
-  w.u32(value.life);
-  w.u32(value.cooldown);
-  w.u32(value.spread.length);
-  for (const item0 of value.spread) {
-    w.finite(item0);
-  }
-}
-
-export function putMagazineTuning(w: WordWriter, value: MagazineTuning): void {
-  w.name(AmmoFamilyNames, value.family);
-  w.u32(value.capacity);
-  w.u32(value.reloadTicks);
-}
-
-export function putConsumableDefinition(w: WordWriter, value: ConsumableDefinition): void {
-  w.finite(value.amount);
-  w.u32(value.stackCapacity);
-  w.u32(value.cooldown);
-}
-
-export function putThrowableTuning(w: WordWriter, value: ThrowableTuning): void {
-  w.u32(value.stackCapacity);
-  w.u32(value.spawnCount);
-  w.u32(value.cooldown);
-  w.finite(value.speed);
-  w.u32(value.life);
-  w.finite(value.blastRadius);
-  w.finite(value.damage);
-  w.finite(value.impulse);
-  w.finite(value.actorImpulseLimit);
-  w.u32(value.stunTicks);
-  w.flag(value.silent);
-}
-
-export function putReloadTuning(w: WordWriter, value: ReloadTuning): void {
-  w.u32(value.reserveCapacity[0]);
-  w.u32(value.reserveCapacity[1]);
-  w.u32(value.reserveCapacity[2]);
-}
-
-export function putDropTuning(w: WordWriter, value: DropTuning): void {
+export function putItemInstances(w: WordWriter, value: ItemInstances): void {
   w.u32(value.groundCapacity);
-  w.u32(value.optionalBodyCapacity);
-  w.u32(value.bodyCapacity);
-  w.u32(value.dropReserve);
 }
 
-export function putInteractionRules(w: WordWriter, value: InteractionRules): void {
-  w.finite(value.tile);
-  w.finite(value.transitBase);
-  w.finite(value.transitPerUnit);
-  w.u32(value.channelTicks);
+export function putReloading(w: WordWriter, value: Reloading): void {
+  putReserves(w, value.reserves);
 }
 
-export function putHazardRules(w: WordWriter, value: HazardRules): void {
+export function putReserves(w: WordWriter, value: Reserves): void {
+  w.u32(value.pistol);
+  w.u32(value.automatic);
+  w.u32(value.shotgun);
+}
+
+export function putKits(w: WordWriter, value: Kits): void {
+  if (value.warden === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.warden);
+  }
+  if (value.specter === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.specter);
+  }
+  if (value.striker === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.striker);
+  }
+  if (value.hook === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.hook);
+  }
+}
+
+export function putKitRules(w: WordWriter, value: KitRules): void {
+  w.finite(value.damage);
+  w.u32(value.cooldown);
+}
+
+export function putTraps(w: WordWriter, value: Traps): void {
   putMineTuning(w, value.mine);
   putTurretTuning(w, value.turret);
   putFlameTuning(w, value.flame);
   putSpiderTuning(w, value.spider);
-  putBurnShares(w, value.burn);
 }
 
 export function putMineTuning(w: WordWriter, value: MineTuning): void {
   w.finite(value.trigger);
   w.finite(value.blast);
   w.finite(value.damage);
-  w.finite(value.worldImpulse);
-  w.finite(value.actorImpulseLimit);
 }
 
 export function putTurretTuning(w: WordWriter, value: TurretTuning): void {
@@ -2177,9 +2022,223 @@ export function putSpiderTuning(w: WordWriter, value: SpiderTuning): void {
   w.finite(value.damage);
 }
 
+export function putDeathBloodRules(w: WordWriter, value: DeathBloodRules): void {
+  w.u32(value.lifetime);
+  w.u32(value.count);
+  w.u32(value.flightTicks);
+  w.finite(value.nearDistance);
+  w.finite(value.farDistance);
+  w.finite(value.minFullness);
+  w.finite(value.maxFullness);
+}
+
+export function putExplosiveBarrelRules(w: WordWriter, value: ExplosiveBarrelRules): void {
+  w.finite(value.radius);
+  w.u32(value.fuseTicks);
+  w.u32(value.chainFuseTicks);
+  w.finite(value.blastRadius);
+  w.finite(value.damage);
+  w.finite(value.impulse);
+  w.finite(value.actorImpulseLimit);
+}
+
+export function putBleedContent(w: WordWriter, value: BleedContent): void {
+  w.u32(value.intervalTicks);
+  w.finite(value.share);
+  w.finite(value.floor);
+  putWeaponBleed(w, value.weapons);
+  w.finite(value.melee);
+  w.u32(value.bloodTicks);
+  putBloodFlight(w, value.flight);
+}
+
+export function putWeaponBleed(w: WordWriter, value: WeaponBleed): void {
+  w.finite(value.pistol ?? 0);
+  w.finite(value.rifle ?? 0);
+  w.finite(value.shotgun ?? 0);
+  w.finite(value.smg ?? 0);
+}
+
+export function putBloodFlight(w: WordWriter, value: BloodFlight): void {
+  w.u32(value.flightTicks);
+  w.finite(value.nearDistance);
+  w.finite(value.farDistance);
+  w.finite(value.arcRadians);
+}
+
 export function putBurnShares(w: WordWriter, value: BurnShares): void {
   w.finite(value.flame);
   w.finite(value.wall);
+}
+
+export function putHeardGunfire(w: WordWriter, value: HeardGunfire): void {
+  w.u32(value.ticks);
+}
+
+export function putTransitTime(w: WordWriter, value: TransitTime): void {
+  w.finite(value.base);
+  w.finite(value.perUnit);
+}
+
+export function putCatalogueEntry(w: WordWriter, value: CatalogueEntry): void {
+  w.text(value.id);
+  putItemDefinition(w, value);
+}
+
+export function putItemDefinition(w: WordWriter, value: ItemDefinition): void {
+  w.u32(value.tier);
+  w.u32(value.labels.length);
+  for (const item0 of value.labels) {
+    w.text(item0);
+  }
+  putItemTuning(w, value);
+}
+
+export function putItemTuning(w: WordWriter, value: ItemTuning): void {
+  switch (value.kind) {
+    case 'weapon':
+      w.u32(0);
+      putWeaponDefinition(w, value);
+      break;
+    case 'battery':
+      w.u32(1);
+      w.u32(value.capacity);
+      break;
+    case 'consumable':
+      w.u32(2);
+      putConsumableDefinition(w, value);
+      break;
+    case 'tool':
+      w.u32(3);
+      if (value.cooldown === undefined) w.flag(false);
+      else {
+        w.flag(true);
+        w.u32(value.cooldown);
+      }
+      if (value.throwable === undefined) w.flag(false);
+      else {
+        w.flag(true);
+        putThrowableTuning(w, value.throwable);
+      }
+      break;
+    case 'cure':
+      w.u32(4);
+      break;
+    case 'ammo':
+      w.u32(5);
+      w.name(AmmoFamilyNames, value.family);
+      w.u32(value.count);
+      break;
+    default: w.unknown(value);
+  }
+}
+
+export function putWeaponDefinition(w: WordWriter, value: WeaponDefinition): void {
+  w.name(WeaponKindNames, value.weaponType);
+  putWeaponTuning(w, value.spec);
+  w.finite(value.hearingRange);
+  w.name(AmmoFamilyNames, value.ammoFamily);
+  if (value.magazine === undefined) w.flag(false);
+  else {
+    w.flag(true);
+    putMagazineTuning(w, value.magazine);
+  }
+}
+
+export function putWeaponTuning(w: WordWriter, value: WeaponTuning): void {
+  w.finite(value.bloom ?? 0);
+  w.finite(value.damage);
+  w.finite(value.speed);
+  w.u32(value.life);
+  w.u32(value.cooldown);
+  w.u32(value.spread.length);
+  for (const item0 of value.spread) {
+    w.finite(item0);
+  }
+  w.u32(value.ammo);
+  w.u32(value.maxAmmo);
+}
+
+export function putMagazineTuning(w: WordWriter, value: MagazineTuning): void {
+  w.name(AmmoFamilyNames, value.family);
+  w.u32(value.magazine);
+  w.u32(value.reloadTicks);
+}
+
+export function putConsumableDefinition(w: WordWriter, value: ConsumableDefinition): void {
+  w.finite(value.amount);
+  w.u32(value.stackCapacity);
+  w.u32(value.cooldown);
+}
+
+export function putThrowableTuning(w: WordWriter, value: ThrowableTuning): void {
+  w.u32(value.stackCapacity);
+  w.u32(value.spawnCount);
+  w.u32(value.cooldown);
+  w.finite(value.speed);
+  w.u32(value.life);
+  w.finite(value.blastRadius);
+  w.finite(value.damage);
+  w.finite(value.impulse);
+  w.finite(value.actorImpulseLimit);
+  w.u32(value.stunTicks);
+  w.flag(value.silent);
+}
+
+export function putMatchWorld(w: WordWriter, value: MatchWorld): void {
+  putActorSizes(w, value.sizes);
+  putMotorTuning(w, value.motor);
+  w.u32(value.surfaces.length);
+  for (const item0 of value.surfaces) {
+    putMotorSurface(w, item0);
+  }
+  w.u32(value.boostDuration);
+  w.finite(value.contestantHealth);
+  w.finite(value.extent[0]);
+  w.finite(value.extent[1]);
+  w.finite(value.tile);
+  w.finite(value.discoveryCellSize);
+  w.u32(value.optionalBodyCapacity);
+  w.u32(value.bodyCapacity);
+}
+
+export function putActorSizes(w: WordWriter, value: ActorSizes): void {
+  putRoleSizes(w, value.contestant);
+  putRoleSizes(w, value.gladiator);
+}
+
+export function putRoleSizes(w: WordWriter, value: RoleSizes): void {
+  w.finite(value.hurt);
+  w.finite(value.hit);
+  w.finite(value.clearance);
+}
+
+export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
+  w.finite(value.baseSpeed[0]);
+  w.finite(value.baseSpeed[1]);
+  w.finite(value.boost[0]);
+  w.finite(value.boost[1]);
+  w.finite(value.stun);
+  w.finite(value.sneak);
+  w.finite(value.acceleration);
+  w.finite(value.braking);
+}
+
+export function putMotorSurface(w: WordWriter, value: MotorSurface): void {
+  w.text(value.id);
+  w.finite(value.priority);
+  w.finite(value.origin[0]);
+  w.finite(value.origin[1]);
+  w.finite(value.size[0]);
+  w.finite(value.size[1]);
+  w.finite(value.speed);
+  w.finite(value.traction);
+  w.finite(value.braking);
+  if (value.drag === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.finite(value.drag);
+  }
 }
 
 export function putKnown(w: WordWriter, value: Known): void {

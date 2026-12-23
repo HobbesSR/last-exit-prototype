@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn wounded_contestant_with_medkit_flees_ignited_barrel_instead_of_channelling() {
         let mut rules = barrel_rules();
-        rules.items.kit_channel = true;
+        rules.items.switches.kit_channel = true;
         let (inputs, _) = plan(
             &rules,
             &[(contestant(0), false, true)],

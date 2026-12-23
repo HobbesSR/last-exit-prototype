@@ -8,6 +8,7 @@ mod bots;
 mod catalogue;
 pub mod codec;
 mod combat;
+mod content;
 mod discovery;
 mod hazards;
 mod hearing;
@@ -45,18 +46,19 @@ pub use apply::{
     ActorArrival, Commit, Effects, Elimination, Event, EventPoint, Fact, HookRelease, Lifecycle,
     Rejection, Spawn, SpawnKey, StatusEffect, VitalEffect,
 };
-pub use blood::{BloodRules, DeathBloodRules};
+pub use blood::{BloodFlight, BloodRules, DeathBloodRules};
 pub use catalogue::{
     ConsumableDefinition, ItemCatalogue, ItemDefinition, ItemTuning, ThrowableTuning,
     WeaponDefinition, WeaponTuning,
 };
 pub use combat::{BleedRules, Combat, CombatIntent, CombatRules, ExplosiveBarrelRules};
+pub use content::{MatchRules, MatchWorld};
 pub use discovery::{
     DISCOVERY_INTERVAL, DISCOVERY_RADIUS, Discovery, DiscoverySample, DoorMemory, GateObservation,
     Memory, RememberedItem,
 };
 pub use hazards::{
-    BurnShares, FlameTuning, HazardRules, MineTuning, SpiderTuning, TurretTuning, Wall,
+    BurnShares, FlameTuning, HazardRules, MinePush, MineTuning, SpiderTuning, TurretTuning, Wall,
 };
 pub use hearing::{Cue, Hearing};
 pub use hook::HookTuning;
@@ -69,7 +71,7 @@ pub use inventory::{
     CarriedItem, Equipment, EquipmentKind, Inventory, Loot, MagazineTuning, Reload, ReloadTuning,
     SLOT_COUNT, ToolKind, Utility,
 };
-pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules};
+pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules, ItemSwitches};
 pub use motor::{MotorQuery, MotorSurface, MotorTuning};
 pub use movement::{Movement, MovementIntent};
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};

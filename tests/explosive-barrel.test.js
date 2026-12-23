@@ -88,7 +88,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
   s.players[0].inventory[0] = { instanceId: 1, id: 'pistol', kind: 'weapon', weapon: 'pistol', quality: 1, ammo: 12, count: 1 };
   s.itemSerial = 2;
   const { setup, ids } = matchSetup(s);
-  setup.wall = null;
+  setup.wall = false;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
   const session = { s, match, room: new RoomMatch(s, match) };
@@ -206,7 +206,7 @@ test('B-14: contestant bot shoots an intact barrel to blast a visible gladiator,
   s.players[0].inventory[0] = { instanceId: 1, id: 'rifle', kind: 'weapon', weapon: 'rifle', quality: 1, ammo: 12, count: 1 };
   s.itemSerial = 2;
   const { setup, ids } = matchSetup(s);
-  setup.wall = null;
+  setup.wall = false;
   setup.state.exits = [];
   const match = new TickMatch(s, setup, ids, 0);
   const session = { s, match, room: new RoomMatch(s, match) };

@@ -63,7 +63,7 @@ fn throwable_tuning(kind: ToolKind) -> ThrowableTuning {
 
 fn combat() -> Combat {
     let mut combat = Combat::default();
-    combat.items.dedicated_tool_slot = true;
+    combat.items.switches.dedicated_tool_slot = true;
     for (kind, tier) in [
         (ToolKind::ConcussionGrenade, 1),
         (ToolKind::ThrowingStar, 2),

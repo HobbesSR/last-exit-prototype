@@ -94,7 +94,7 @@ impl DamageKind {
 /// pending, never less than `floor` and never more than what is left, so a large bleed drains fast and a small one tails
 /// off at the floor. `bound` is the holder's unmodified maximum health (before burn and kill growth): it only bounds what
 /// can be pending (Corey, 2026-12-04), and what was pending over it sizes the drop a step throws (`blood.rs`).
-#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bleeding {
     pub interval: Tick,
     pub share: f64,

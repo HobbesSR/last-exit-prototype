@@ -608,7 +608,10 @@ fn a_bot_with_full_slots_swaps_a_firearm_for_a_visible_upgrade() {
 
     let rules = Combat {
         items: ItemRules {
-            dedicated_tool_slot: true,
+            switches: ItemSwitches {
+                dedicated_tool_slot: true,
+                ..ItemSwitches::default()
+            },
             ..ItemRules::default()
         },
         ..Combat::default()

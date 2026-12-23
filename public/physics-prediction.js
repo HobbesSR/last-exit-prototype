@@ -2,8 +2,7 @@ import { bodyRelations, mergeGateGeometry } from '../shared/relational-frame.ts'
 import { initCore } from '../shared/core.ts';
 import { createPredictionIsland } from '../shared/physics/prediction-core.ts';
 import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-geometry.ts';
-import { createMotorQuery } from '../shared/motor-core.ts';
-import { MOVEMENT_SPEED } from '../shared/movement.ts';
+import { createMotorQuery, motorTuning } from '../shared/motor-core.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { REPEAT_TICKS } from '../shared/wire-schema.generated.ts';
 import { bodyRadius } from '../shared/physics/presentation-geometry.ts';
@@ -62,14 +61,6 @@ export async function createPhysicsPrediction(map, playerId, { clock = () => per
     step(input, context); held = input;
     return steps;
   }
-  const motorTuning = m => ({
-    baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
-    boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost],
-    stun: MOVEMENT_SPEED.stun,
-    sneak: MOVEMENT_SPEED.sneak,
-    acceleration: m.acceleration,
-    braking: m.braking,
-  });
   function step(input, context) {
     // Timers precede motors on authority too. Ability activation waits for authority.
     value.boost = Math.max(0, (value.boost ?? 0) - 1);

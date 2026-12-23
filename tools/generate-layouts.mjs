@@ -56,20 +56,33 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
     if (type.id) return `readonly Row<${typeOf(type.id)}, ${typeOf(type.value)}>[]`;
     return fieldless(type.named) && types[type.named].ids || type.named;
   };
-  const members = fields => fields.map(([name, type]) => `${name}: ${typeOf(type)}`);
+  // A flattened field has no name: its type's own members stand in its place.
+  const named = fields => fields.filter(([name]) => name), flattened = fields => fields.filter(([name]) => !name).map(([, type]) => type.named);
+  const members = fields => named(fields).map(([name, type]) => type.optional
+    ? `${name}?: ${typeOf(type.optional.option ?? type.optional)} | undefined` : `${name}: ${typeOf(type)}`);
+  // An interface may extend a record, but not a union, nor a record that flattens one.
+  const plain = name => types[name].record && flattened(types[name].record).every(plain);
   const declare = name => {
     const { record, choice, ids } = types[name];
-    if (record) return `export interface ${name} {\n${members(record).map(m => `  ${m};\n`).join('')}}\n`;
+    if (record) {
+      const own = `{\n${members(record).map(m => `  ${m};\n`).join('')}}`, others = flattened(record);
+      if (others.every(plain)) return `export interface ${name} ${others.length ? `extends ${others.join(', ')} ` : ''}${own}\n`;
+      return `export type ${name} = ${[own, ...others].join(' & ')};\n`;
+    }
     if (fieldless(name)) return ids ? ''
       : `export const ${names(name)} = Object.freeze([${choice.map(([v]) => `'${v}'`).join(', ')}] as const);\nexport type ${name} = typeof ${names(name)}[number];\n`;
     const kind = v => ids ? `typeof ${ids}[${`'${v}'`}]` : `'${v}'`;
-    return `export type ${name} =\n${choice.map(([v, , fields]) => `  | { ${[`kind: ${kind(v)}`, ...members(fields)].join('; ')} }`).join('\n')};\n`;
+    return `export type ${name} =\n${choice.map(([v, , fields]) =>
+      `  | ${[`{ ${[`kind: ${kind(v)}`, ...members(fields)].join('; ')} }`, ...flattened(fields)].join(' & ')}`).join('\n')};\n`;
   };
 
   // --- Writers: statements that write `value`
   const put = (type, value, indent, depth = 0) => {
     const line = text => `${indent}${text}\n`;
     if (typeof type === 'string') return line(`w.${puts[type]}(${value});`);
+    if (type.optional && !type.optional.option) return line(`w.${puts[type.optional]}(${value} ?? ${type.optional === 'flag' ? 'false' : 0});`);
+    if (type.optional) return line(`if (${value} === undefined) w.flag(false);`) + line('else {') + line('  w.flag(true);')
+      + put(type.optional.option, value, `${indent}  `, depth) + line('}');
     if (type.option) return line(`if (${value} === null) w.flag(false);`) + line('else {') + line('  w.flag(true);')
       + put(type.option, value, `${indent}  `, depth) + line('}');
     if (type.array && type.length <= UNROLL) return Array.from({ length: type.length }, (_, i) => put(type.array, `${value}[${i}]`, indent, depth)).join('');
@@ -83,7 +96,7 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
   };
   const putter = name => {
     const { record, choice, ids: numbered } = types[name];
-    const fields = (list, indent) => list.map(([field, type]) => put(type, `value.${field}`, indent)).join('');
+    const fields = (list, indent) => list.map(([field, type]) => put(type, field ? `value.${field}` : 'value', indent)).join('');
     const body = record ? fields(record, '  ')
       : `  switch (value.kind) {\n${choice.map(([variant, tag, list]) =>
         `    case ${numbered ? tag : `'${variant}'`}:\n      w.u32(${tag});\n${fields(list, '      ')}      break;\n`).join('')}    default: w.unknown(value);\n  }\n`;
@@ -93,6 +106,7 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
   // --- Readers: an expression that reads the next value
   const get = type => {
     if (typeof type === 'string') return `r.${gets[type]}()`;
+    if (type.optional) return type.optional.option ? `r.flag() ? ${get(type.optional.option)} : undefined` : get(type.optional);
     if (type.option) return `r.flag() ? ${get(type.option)} : null`;
     if (type.list) return `r.list(${reader(type.list)})`;
     if (type.id) return `r.table(${reader(type.id)}, ${reader(type.value)})`;
@@ -104,7 +118,7 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
   const reader = type => type.named && !fieldless(type.named) ? `get${type.named}` : `r => ${typeof type === 'object' && type.array ? `(${get(type)} as ${typeOf(type)})` : get(type)}`;
   const getter = name => {
     const { record, choice, ids: numbered } = types[name];
-    const fields = list => list.map(([field, type]) => `${field}: ${get(type)}`);
+    const fields = list => list.map(([field, type]) => field ? `${field}: ${get(type)}` : `...${get(type)}`);
     const body = record ? `  return {\n${fields(record).map(f => `    ${f},\n`).join('')}  };\n`
       : `  switch (r.u32()) {\n${choice.map(([variant, tag, list]) =>
         `    case ${tag}: return { ${[`kind: ${numbered ? tag : `'${variant}'`}`, ...fields(list)].join(', ')} };\n`).join('')}    default: return r.unknownTag();\n  }\n`;
@@ -117,7 +131,7 @@ export function generateLayouts({ types, roots }, crate = 'rust/core') {
     const visit = type => {
       if (typeof type === 'string') return;
       if (type.id) { visit(type.id); return visit(type.value); }
-      if (!type.named) return visit(type.list ?? type.array ?? type.option);
+      if (!type.named) return visit(type.list ?? type.array ?? type.option ?? type.optional);
       if (found.has(type.named)) return;
       found.add(type.named);
       const { record, choice } = types[type.named];

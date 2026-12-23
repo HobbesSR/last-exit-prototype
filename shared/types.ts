@@ -9,7 +9,8 @@
 //     buy less than the named parameter and field types already give.
 
 import type { RoleGeometry } from './config/body.ts';
-import type { ReachRules, RespawnRules } from './config/reach.ts';
+import type { ActorPhysics as CoreActorPhysics, ExplosiveBarrelRules, HeardGunfire, KitRules, MagazineTuning, MatchRules, Reloading, WeaponTuning,
+  WorldPhysics as CoreWorldPhysics } from './simulation/tick-layout.generated.ts';
 import type { BuildingStyleName, ColourName, PieceName, RunKind, ThemeName, WearName } from './appearance-names.ts';
 
 declare const brand: unique symbol;
@@ -140,43 +141,10 @@ export type DoorPermission = boolean | 'all';
 // Equipment
 // ---------------------------------------------------------------------------
 
-export interface WeaponSpec {
-  name: string;
-  ammo: number;
-  maxAmmo: number;
-  cooldown: Tick;
-  damage: number;
-  speed: World;
-  life: Tick;
-  /** Radian offsets applied to the firing heading, one projectile each. */
-  spread: number[];
-  /** Maximum deterministic shot deviation in radians. */
-  bloom?: number;
-}
+/** A weapon's tuning, which the core declares (`WeaponTuning`), and the name a display gives it. */
+export interface WeaponSpec extends WeaponTuning { name: string }
 
-export interface KitSpec {
-  name: string;
-  color: number;
-  damage: number;
-  cooldown: Tick;
-  skill: string;
-}
-
-/**
- * What each trap kind does, as opposed to how it does it.
- *
- * Reach, damage, cadence and projectile behaviour are balance and live here. The arithmetic that
- * makes a trap work - the epsilon that decides a player counts as moving, the radius a spider body
- * occupies - stays in the core's `tick/hazards.rs`, because changing it is a change to the mechanism rather than to
- * the numbers the mechanism runs on.
- */
-export interface TrapContent {
-  mine: { trigger: World; blast: World; damage: number };
-  turret: { range: World; cooldown: Tick; speed: World; damage: number; life: Tick };
-  /** `warnAt` and `fireAt` are positions within a `cycle`, and `interval` is the damage cadence. */
-  flame: { cycle: Tick; warnAt: Tick; fireAt: Tick; interval: Tick; range: World; cone: number; damage: number };
-  spider: { leash: World; acquire: World; step: World; grapple: World; cooldown: Tick; stun: Tick; damage: number };
-}
+export interface KitSpec extends KitRules { name: string; color: number; skill: string }
 
 export interface ActorGeometry {
   contestant: RoleGeometry;
@@ -185,11 +153,10 @@ export interface ActorGeometry {
 /** The sizes a display draws for one role: the head, the physics body and the radius combat treats it as (#1982). */
 export interface PresentedRoleGeometry { headRadius: number; bodyRadius: number; hurtRadius: number }
 export interface PresentedGeometry { contestant: PresentedRoleGeometry; gladiator: PresentedRoleGeometry }
-export interface ActorPhysics {
+export interface ActorPhysics extends CoreActorPhysics {
   geometry: ActorGeometry;
   acceleration: number;
   braking: number;
-  maxImpulse: number;
   maxSpeed: number;
 }
 /** Centre-sampled floor motor modifiers. Larger priority wins, then lexical ID. */
@@ -202,49 +169,28 @@ export interface MotorSurface extends Box {
   /** P5 floor drag multiplier; uncovered floor uses 1. */
   drag?: number | undefined;
 }
-export interface WorldPhysics {
+export interface WorldPhysics extends CoreWorldPhysics {
   loot: { radius: number; mass: number; linearDamping: number; angularDamping: number; dropSpeed: number };
   prop: { hx: number; hy: number; mass: number; friction: number; linearDamping: number; angularDamping: number };
-  maxImpulse: number;
-  /**
-   * Dynamic-body slots that ordinary map items leave free, so a player's drop can still be admitted. Without it a map
-   * with more items than the world has slots fills the world at tick 0 and every voluntary drop is refused (#523). Omitted is 0.
-   */
-  dropReserve?: number | undefined;
 }
 /**
- * The tunable content one match runs on, fixed at its creation and frozen thereafter.
+ * The tunable content one match runs on, fixed at its creation and frozen thereafter. The values are the files in
+ * `config/content/`, which `simulation/content.ts` loads.
  *
- * The values live in `simulation/content.ts`; the shape lives here with the specs it is made of,
- * because this file is the vocabulary every layer reads and must not import back out of one.
+ * `MatchRules` is the part the core reads, declared and described in `rust/core/src/tick/content.rs`: a new setting goes
+ * there, and its value in a content file. Declared here is only what TypeScript reads: whole keys, and beside a rule's own
+ * keys those a display or a body template takes from the same section.
  */
-export interface MatchContent {
-  /** Use four ordinary inventory slots plus an empty dedicated tool slot. */
-  dedicatedToolSlot?: boolean;
+export interface MatchContent extends MatchRules {
   /** Names the content set in a recording header. Changes when any value below changes. */
   id: string;
   actorPhysics: ActorPhysics;
-  /**
-   * How far an actor reaches to interact or strike, and from what (14, 52, #1982). `basis: 'centre'` compares the
-   * distance between centres with each reach, as every shipped set does; `'edge'` measures the gap between edges.
-   * Trap ranges (`traps`) obey the same basis.
-   */
-  reaches: ReachRules;
-  /** Where a gladiator may respawn (14 "Gladiators"). */
-  respawn: RespawnRules;
   worldPhysics: WorldPhysics;
-  hook: { range: number; speed: number; maxForce: number; stiffness: number; damping: number;
-    pullSpeed: number; durationTicks: number; cooldownTicks: number; standoff: number; targetDistance: number; breakDistance: number };
-  /** L0 item ownership; optional drops stop at this logical ground-entry limit. */
-  itemInstances: { groundCapacity: number };
   /**
    * Explicit L2 selection (14.1 "Reloading"); a weapon's `ammo` is then its
    * loaded magazine, at most `magazine`; reloads move rounds from the player's family reserve.
    */
-  reloading?: {
-    weapons: WeaponTable<{ family: AmmoFamily; magazine: number; reloadTicks: Tick }>;
-    reserves: Record<AmmoFamily, number>;
-  } | undefined;
+  reloading?: (Reloading & { weapons: WeaponTable<MagazineTuning> }) | undefined;
   /**
    * Who a match is made of. Its lengths are the role capacities, so spawning, lobby display and
    * matchmaking all count the same list instead of each repeating the numbers.
@@ -264,107 +210,18 @@ export interface MatchContent {
   itemLabels?: Readonly<Record<string, readonly string[]>>;
   weapons: WeaponTable<WeaponSpec>;
   kits: Record<Kit, KitSpec>;
-  traps: TrapContent;
   durationTicks: Tick;
   /** Optional per-map-size match duration overrides (#1626); falls back to `durationTicks`. */
   durationTicksBySize?: Partial<Record<MapSize, Tick>> | undefined;
-  /** How long a charge or an escape channel must hold before it completes; movement or a stun loses its progress (17.8 LR12). */
-  channelTicks: Tick;
   /** Escape slots at each exit (17.8 LR11). */
   exitSlots: number;
-  /** A health kit channels for `channelTicks` and heals and ends bleeding on completion instead of healing at once (#1558). Absent or false: instant. */
-  kitChannel?: boolean | undefined;
-  /** Firing while the selected firearm's magazine is empty starts a reload when compatible reserve ammo is held (#1615). Absent or false: fire does nothing. */
-  autoReload?: boolean | undefined;
-  /** Firearms need E or Hand; walking over one never takes it (#1607). Absent or false: walking over takes it. */
-  manualWeaponPickup?: boolean | undefined;
-  /** Tools need E or Hand, which takes one into the empty tool slot or swaps out the held tool (#1741). Absent or false: walking over takes it. */
-  manualToolPickup?: boolean | undefined;
-  /**
-   * An eliminated actor throws a radial burst of `count` blood splatters around its body (#1621), each flying
-   * `flightTicks` to land between `nearDistance` and `farDistance` away with a fullness from `minFullness` to
-   * `maxFullness`, and lasting `lifetime` ticks once landed. Absent: none.
-   */
-  deathBlood?: { lifetime: Tick; count: number; flightTicks: Tick; nearDistance: number; farDistance: number;
-    minFullness: number; maxFullness: number } | undefined;
-  /** Gladiators remember and investigate seen blood, then search locally (#1633). */
-  bloodSearch?: boolean | undefined;
-  /**
-   * Explosive barrel tuning (#1739). Dynamic pushable barrel props ignite on shots, melee/hunter
-   * attacks, or other explosions, then detonate with wall-blocked linear-falloff damage & impulse
-   * and chain-ignite nearby barrels. Absent: explosive barrel mechanics are off.
-   */
-  explosiveBarrel?: {
-    radius: World;
-    mass: number;
-    friction: number;
-    linearDamping: number;
-    angularDamping: number;
-    fuseTicks: Tick;
-    chainFuseTicks: Tick;
-    blastRadius: World;
-    damage: number;
-    impulse: number;
-    actorImpulseLimit: number;
-  } | undefined;
-  /**
-   * Bleed (17.8 LR9, LR10, #1558): a hit adds its bleed to a pending pool, which a contestant's unmodified maximum health
-   * caps. Every `intervalTicks` the pool drains `share` of what is pending into health, never less than `floor` and never
-   * more than is left (17.8 "Bleed drain", #1570). `weapons` is each weapon kind's bleed per projectile (every tier), `melee` the gladiators'. Each drained
-   * step throws blood, whose decal lasts `bloodTicks` once landed (#1558 step 4). The drop flies `flight.flightTicks` to
-   * land between `flight.nearDistance` and `flight.farDistance` away, within a total arc of `flight.arcRadians` centred opposite
-   * the bleeder's aim.
-   * Absent: no bleed.
-   */
-  bleed?: { intervalTicks: Tick; share: number; floor: number; weapons: Partial<Record<WeaponType, number>>; melee: number; bloodTicks: Tick;
-    flight: { flightTicks: Tick; nearDistance: number; farDistance: number; arcRadians: number } } | undefined;
-  /**
-   * Burn (17.8 LR10, #1558 step 5): the share, 0 to 1, of the flame trap's and the hazard wall's damage dealt as burn.
-   * Burn that reaches a contestant's health also lowers its maximum for the match. Absent: nothing burns.
-   */
-  burn?: { flame: number; wall: number } | undefined;
-  gladiatorRespawnTicks: Tick;
-  hazardGraceTicks: Tick;
-  /** Target lead before match expiry (#1613), capped at half the time after grace. Absent: closes at the limit. */
-  hazardCloseLeadTicks?: Tick | undefined;
+  /** The body of an explosive barrel's prop, beside its rules (#1739). */
+  explosiveBarrel?: (ExplosiveBarrelRules & { mass: number; friction: number; linearDamping: number; angularDamping: number }) | undefined;
   discovery?: boolean | undefined;
   /** P8 local avoidance and actor/solid-prop drop placement (required since #976). */
   dynamicNavigation: boolean;
-  /**
-   * How a gladiator bot plans a trip that leaves its region: `portals` routes it over the portal
-   * graph and searches tiles only for the stretch to the crossing after next (#682, 22.6); unset,
-   * it searches tiles all the way to its goal.
-   */
-  hunterPlanning?: 'portals' | undefined;
-  /**
-   * Heard gunfire (#684, 14 "Heard gunfire"): a contestant's shot is heard by every other active player
-   * within its weapon's `ranges` entry, as the centre of the discovery cell the shooter stood in, for
-   * `ticks`. A weapon without an entry is silent; unset, nothing is heard.
-   */
-  hearing?: { ticks: Tick; ranges: Partial<Record<WeaponType, World>> } | undefined;
-  /**
-   * How bots act on what they hear (#685, 14 "Heard gunfire"); requires `hearing`. `temperament`: a gladiator
-   * that sees no contestant goes to where it last heard a shot; an opportunistic contestant with nothing
-   * it needs in mind goes there too, and the others explore away from fresh cues. Unset, bots ignore cues.
-   */
-  hearingResponse?: 'temperament' | undefined;
-  /**
-   * Transit routes (#692, 12 "Transit route selection"). `selectable`: a gladiator ready to transit may name
-   * any other station ahead of the wall with the `transit` input. Unset, only interact transits, to the next
-   * station ahead.
-   */
-  transit?: 'selectable' | undefined;
-  /**
-   * How long any transit takes, in ticks: `base + perUnit` × the distance travelled, rounded. Zero is instant;
-   * above zero the gladiator is out of the world (`status: 'transit'`) until it lands. Unset, instant.
-   */
-  transitTime?: { base: Tick; perUnit: number } | undefined;
-  /**
-   * How gladiator bots hunt (#683, 14 "Gladiator bots"); requires `transit: 'selectable'`. `sweep`: with no contestant
-   * seen and nothing heard, a gladiator sweeps regions ahead of the wall rather than waiting at a station, and it
-   * transits toward a lead or a sweep when walking to a station and transiting is quicker. Unset, neither.
-   */
-  hunting?: 'sweep' | 'front' | undefined;
+  /** Each weapon's hearing range, which its catalogue entry takes. A weapon without one is silent. */
+  hearing?: (HeardGunfire & { ranges: Partial<Record<WeaponType, World>> }) | undefined;
 }
 
 /**

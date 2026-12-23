@@ -22,18 +22,16 @@ pub(super) mod tools;
 mod trails;
 mod upgrades;
 
-#[derive(Clone, Copy, Default, Eq, Layout, PartialEq)]
+#[derive(Clone, Copy, Eq, Layout, PartialEq)]
 pub enum Hunting {
-    #[default]
-    None,
     Sweep,
     Front,
 }
 
-#[derive(Default, Layout)]
+#[derive(Default)]
 pub struct Settings {
     pub hearing: bool,
-    pub hunting: Hunting,
+    pub hunting: Option<Hunting>,
     pub portals: bool,
     pub selectable_transit: bool,
     pub blood_search: bool,
@@ -767,7 +765,7 @@ fn intent(
     } else {
         blood
     };
-    let hunt = !contestant && ctx.settings.hunting != Hunting::None;
+    let hunt = !contestant && ctx.settings.hunting.is_some();
     let mut sweep = None;
     if hunt {
         bot.sweeping.targeted =
@@ -2255,7 +2253,7 @@ mod tests {
         let bot = contestant(0);
         let kit = |kit_channel: bool, health: f64, pending: f64, threat: bool| {
             let mut rules = Combat::default();
-            rules.items.kit_channel = kit_channel;
+            rules.items.switches.kit_channel = kit_channel;
             let mut seats = vec![(bot, false, true)];
             if threat {
                 seats.push((hunter(0), false, false));
@@ -2297,7 +2295,7 @@ mod tests {
         // A kit that could not take is not selected: burn has cut the maximum below the line, at full health.
         let burnt = |kit_channel: bool| {
             let mut rules = Combat::default();
-            rules.items.kit_channel = kit_channel;
+            rules.items.switches.kit_channel = kit_channel;
             plan(
                 &rules,
                 &[(bot, false, true)],
@@ -2325,7 +2323,7 @@ mod tests {
     fn manual_weapon_pickup_nominates_usable_normal_firearms() {
         let bot = contestant(0);
         let mut rules = Combat::default();
-        rules.items.manual_weapon_pickup = true;
+        rules.items.switches.manual_weapon_pickup = true;
         rules.items.reloading = Some(ReloadTuning {
             reserve_capacity: [72, 120, 30],
         });
@@ -2383,8 +2381,8 @@ mod tests {
     fn manual_tool_pickup_nominates_a_wanted_tool() {
         let bot = contestant(0);
         let mut rules = Combat::default();
-        rules.items.dedicated_tool_slot = true;
-        rules.items.manual_tool_pickup = true;
+        rules.items.switches.dedicated_tool_slot = true;
+        rules.items.switches.manual_tool_pickup = true;
         let input = |held: Option<ToolKind>| {
             plan(
                 &rules,

@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use super::bots::Hunting;
 use super::codec::*;
+use super::content::*;
 use super::*;
 use crate::layout::{Layout, decode};
 
@@ -956,13 +958,13 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
         state: snapshot.state.clone(),
         bodies: BTreeMap::new(),
         hazard_areas: Vec::new(),
-        wall: None,
+        wall: false,
         entry_x: 0.0,
-        bots: Default::default(),
+        roster: Vec::new(),
         known: BTreeMap::new(),
         bounds: None,
-        combat: Combat::default(),
         endless: false,
+        ..sample_setup()
     };
     assert_eq!(
         Setup::decode(&setup.encode()).unwrap().state,
@@ -1035,36 +1037,104 @@ fn surface(key: u32, priority: f64, drag: Option<f64>) -> MotorSurface {
 }
 
 const WALL: Wall = Wall {
-    map_width: 960.0,
+    map_width: 1000.0,
     grace_ticks: 5,
-    close_tick: 20,
+    close_tick: 21,
 };
 
-fn sample_setup() -> Setup {
-    let rules = CombatRules {
-        hearing: Some(Hearing {
-            ticks: 40,
-            width: 960.0,
-            height: 480.0,
-            cell_size: 160.0,
-        }),
-        bleed: Some(BleedRules {
-            bleeding: Bleeding {
-                interval: 7,
-                share: 0.2,
-                floor: 1.5,
-                bound: 120.0,
+/// Content with every rule stated, and no two related values equal.
+fn sample_content() -> MatchRules {
+    let kit = |damage, cooldown| Some(KitRules { damage, cooldown });
+    MatchRules {
+        items: ItemSwitches {
+            dedicated_tool_slot: true,
+            auto_reload: true,
+            manual_weapon_pickup: true,
+            manual_tool_pickup: true,
+            kit_channel: true,
+        },
+        actor_physics: ActorPhysics { max_impulse: 610.0 },
+        world_physics: WorldPhysics {
+            max_impulse: 310.0,
+            drop_reserve: 2,
+        },
+        // Edge, and every reach and respawn rule off its shipped value, in field order.
+        reaches: Reaches {
+            basis: Basis::Edge,
+            gate: 81.5,
+            extraction: 62.25,
+            charge: 73.0,
+            pickup: 41.5,
+            transit: 67.75,
+            container: 58.0,
+            melee: 88.5,
+            warden: 126.0,
+            specter: 441.5,
+            stun_pulse: 33.25,
+            sizes: ActorSizes::default(),
+        },
+        respawn: Respawn {
+            hazard_margin: 411.5,
+            contestant_distance: 987.25,
+            clearance: 27.5,
+        },
+        hook: HookTuning {
+            duration: 61,
+            cooldown: 141,
+            ..HookTuning::default()
+        },
+        item_instances: ItemInstances {
+            ground_capacity: 99,
+        },
+        reloading: Some(Reloading {
+            reserves: Reserves {
+                pistol: 60,
+                automatic: 100,
+                shotgun: 40,
             },
-            weapons: [6.0, 3.0, 2.0, 2.5],
-            melee: 10.0,
-            blood: BloodRules {
-                lifetime: 90,
-                flight_ticks: 9,
-                near_distance: 14.5,
-                far_distance: 60.0,
-                arc_radians: 1.0,
-            },
         }),
+        kits: Kits {
+            warden: kit(21.0, 101),
+            specter: kit(22.0, 102),
+            striker: kit(23.0, 103),
+            hook: kit(24.0, 104),
+        },
+        traps: Traps {
+            mine: MineTuning {
+                trigger: 66.0,
+                blast: 121.0,
+                damage: 46.0,
+            },
+            turret: TurretTuning {
+                range: 651.0,
+                cooldown: 36,
+                speed: 25.0,
+                damage: 13.0,
+                life: 31,
+            },
+            flame: FlameTuning {
+                cycle: 161,
+                warn_at: 81,
+                fire_at: 121,
+                interval: 6,
+                range: 241.0,
+                cone: 0.6,
+                damage: 5.0,
+            },
+            spider: SpiderTuning {
+                leash: 401.0,
+                acquire: 301.0,
+                step: 6.0,
+                grapple: 31.0,
+                cooldown: 91,
+                stun: 21,
+                damage: 15.0,
+            },
+        },
+        channel_ticks: 33,
+        gladiator_respawn_ticks: 401,
+        hazard_grace_ticks: 5,
+        hazard_close_lead_ticks: 4,
         death_blood: Some(DeathBloodRules {
             lifetime: 90,
             count: 8,
@@ -1083,8 +1153,43 @@ fn sample_setup() -> Setup {
             impulse: 400.0,
             actor_impulse_limit: 600.0,
         }),
-        ..CombatRules::default()
-    };
+        bleed: Some(BleedContent {
+            interval_ticks: 7,
+            share: 0.2,
+            floor: 1.5,
+            weapons: WeaponBleed {
+                pistol: 6.0,
+                rifle: 3.0,
+                shotgun: 2.0,
+                smg: 2.5,
+            },
+            melee: 10.0,
+            blood_ticks: 95,
+            flight: BloodFlight {
+                flight_ticks: 9,
+                near_distance: 14.5,
+                far_distance: 60.0,
+                arc_radians: 1.0,
+            },
+        }),
+        burn: Some(BurnShares {
+            flame: 0.75,
+            wall: 0.25,
+        }),
+        hearing: Some(HeardGunfire { ticks: 40 }),
+        transit_time: Some(TransitTime {
+            base: 1.5,
+            per_unit: 0.25,
+        }),
+        hearing_response: Some(HearingResponse::Temperament),
+        hunting: Some(Hunting::Front),
+        hunter_planning: Some(HunterPlanning::Portals),
+        transit: Some(TransitChoice::Selectable),
+        blood_search: true,
+    }
+}
+
+fn sample_setup() -> Setup {
     let mut catalogue = ItemCatalogue::default();
     for (kind, capacity, hearing_range, family, rounds, reload_ticks) in [
         (WeaponKind::Pistol, 140, 100.0, AmmoFamily::Shotgun, 9, 18),
@@ -1092,7 +1197,7 @@ fn sample_setup() -> Setup {
         (WeaponKind::Shotgun, 100, 300.0, AmmoFamily::Pistol, 8, 31),
     ] {
         let weapon = catalogue.weapon_mut(kind);
-        weapon.capacity = capacity;
+        weapon.shot.max_ammo = capacity;
         weapon.hearing_range = hearing_range;
         weapon.magazine = Some(MagazineTuning {
             family,
@@ -1118,80 +1223,40 @@ fn sample_setup() -> Setup {
         stack_capacity: 4,
         cooldown: 17,
     });
-    let mut movement = Movement::default().with_surfaces(vec![
-        surface(2, 1.0, None),
-        surface(1, 1.0, Some(0.5)),
-        surface(0, 5.0, Some(2.0)),
-    ]);
-    movement.boost_duration = 61;
-    // Neither role at the shipped sizes, so the words cannot match a default by accident.
-    let sizes = ActorSizes {
-        contestant: RoleSizes {
-            hurt: 11.5,
-            hit: 14.25,
-            clearance: 13.75,
-        },
-        gladiator: RoleSizes {
-            hurt: 22.5,
-            hit: 27.0,
-            clearance: 24.5,
-        },
-    };
-    let combat = Combat {
-        sizes,
-        // Edge, and every reach and respawn rule off its shipped value, in field order.
-        reaches: Reaches {
-            basis: Basis::Edge,
-            gate: 81.5,
-            extraction: 62.25,
-            charge: 73.0,
-            pickup: 41.5,
-            transit: 67.75,
-            container: 58.0,
-            melee: 88.5,
-            warden: 126.0,
-            specter: 441.5,
-            stun_pulse: 33.25,
-            sizes,
-        },
-        respawn: Respawn {
-            hazard_margin: 411.5,
-            contestant_distance: 987.25,
-            clearance: 27.5,
-        },
-        movement,
-        rules,
-        items: ItemRules {
-            catalogue,
-            dedicated_tool_slot: true,
-            auto_reload: true,
-            manual_weapon_pickup: true,
-            manual_tool_pickup: true,
-            reloading: Some(ReloadTuning {
-                reserve_capacity: [60, 100, 40],
-            }),
-            drops: DropTuning {
-                ground_capacity: 99,
-                optional_body_capacity: 7,
-                body_capacity: 9,
-                drop_reserve: 2,
+    let world = MatchWorld {
+        // Neither role at the shipped sizes, so the words cannot match a default by accident.
+        sizes: ActorSizes {
+            contestant: RoleSizes {
+                hurt: 11.5,
+                hit: 14.25,
+                clearance: 13.75,
             },
-            kit_channel: true,
-        },
-        interactions: InteractionRules {
-            tile: 44.0,
-            transit_base: 1.5,
-            transit_per_unit: 0.25,
-            channel_ticks: 33,
-        },
-        hazards: HazardRules {
-            burn: BurnShares {
-                flame: 0.75,
-                wall: 0.25,
+            gladiator: RoleSizes {
+                hurt: 22.5,
+                hit: 27.0,
+                clearance: 24.5,
             },
-            ..HazardRules::default()
         },
+        motor: MotorTuning {
+            base_speed: [181.0, 161.0],
+            boost: [1.4, 1.6],
+            stun: 0.3,
+            sneak: 0.5,
+            acceleration: 3500.0,
+            braking: 3400.0,
+        },
+        surfaces: vec![
+            surface(2, 1.0, None),
+            surface(1, 1.0, Some(0.5)),
+            surface(0, 5.0, Some(2.0)),
+        ],
+        boost_duration: 61,
+        contestant_health: 120.0,
+        extent: [1000.0, 500.0],
+        tile: 44.0,
         discovery_cell_size: 196.0,
+        optional_body_capacity: 7,
+        body_capacity: 9,
     };
     let mut state = State::default();
     for id in [A, C] {
@@ -1215,38 +1280,29 @@ fn sample_setup() -> Setup {
             (BodyId::Item(ItemId(9)), loot),
         ]),
         hazard_areas: vec![[1.0, 2.0, 3.0, 4.0]],
-        wall: Some(WALL),
+        wall: true,
         entry_x: 123.5,
-        bots: Default::default(),
+        roster: Vec::new(),
         known: BTreeMap::new(),
         bounds: Some([0.0, 0.0, 1000.0, 500.0]),
-        combat,
+        content: sample_content(),
+        catalogue,
+        world,
         endless: true,
     }
 }
 
 #[test]
 fn setup_round_trips_and_keeps_motor_surface_order() {
-    let mut setup = sample_setup();
-    setup.bots.blood_search = true;
+    let setup = sample_setup();
     let words = setup.encode();
     let back = Setup::decode(&words).expect("a setup decodes");
-    // Combat has no equality, so the re-encoding must be bit identical.
+    // The content has no equality, so the re-encoding must be bit identical.
     assert_eq!(bits(&back.encode()), bits(&words));
-    assert!(back.bots.blood_search);
     assert_eq!(back.seed, 0x0000_0001_8000_0002);
     assert_eq!(back.state, setup.state);
     assert_eq!(back.bodies.len(), 4);
-    // Priority 5 first, then the equal-priority pair by key.
-    let ids: Vec<_> = back
-        .combat
-        .movement
-        .surfaces()
-        .iter()
-        .map(|s| s.id.as_str())
-        .collect();
-    assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
-    let items = &back.combat.items.catalogue;
+    let items = &back.catalogue;
     assert_eq!(
         items.weapon_at_tier(WeaponKind::Shotgun, 1).shot.spread,
         [-0.1, 0.0, 0.1]
@@ -1273,11 +1329,51 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         items.get("bandage").unwrap().tuning,
         ItemTuning::Cure
     ));
-    assert!(back.combat.items.auto_reload);
-    assert!(back.combat.items.manual_weapon_pickup);
-    assert!(back.combat.items.manual_tool_pickup);
-    assert!(back.combat.items.kit_channel);
-    let bleed = back.combat.rules.bleed.expect("bleed rules round trip");
+}
+
+#[test]
+fn a_match_derives_its_tuning_from_its_content() {
+    let content = sample_content();
+    let sizes = sample_setup().world.sizes;
+    let (scenario, combat, ..) = sample_setup().into_scenario(Handles::default());
+    assert_eq!(scenario.hazard_wall, Some(WALL));
+    let reaches = Reaches {
+        sizes,
+        ..content.reaches
+    };
+    assert_eq!(scenario.reaches, reaches);
+    let Combat {
+        movement,
+        rules,
+        items,
+        interactions,
+        hazards,
+        ..
+    } = &combat;
+    assert_eq!((combat.reaches, combat.sizes), (reaches, sizes));
+    assert_eq!(combat.respawn, content.respawn);
+    assert_eq!(combat.discovery_cell_size, 196.0);
+    // Priority 5 first, then the equal-priority pair by key.
+    let ids: Vec<_> = (movement.surfaces().iter())
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(ids, ["0000000000", "0000000001", "0000000002"]);
+    assert_eq!(movement.motor.base_speed, [181.0, 161.0]);
+    assert_eq!(
+        (movement.boost_duration, movement.boost_cooldown),
+        (61, 103)
+    );
+    assert_eq!((movement.hook.duration, movement.hook.cooldown), (61, 141));
+    assert_eq!(rules.melee_damage, [21.0, 22.0, 23.0, 24.0]);
+    assert_eq!((rules.warden_cooldown, rules.specter_cooldown), (101, 102));
+    assert_eq!(rules.respawn_ticks, 401);
+    let hearing = rules.hearing.as_ref().unwrap();
+    assert_eq!(
+        (hearing.ticks, hearing.width, hearing.height),
+        (40, 1000.0, 500.0)
+    );
+    assert_eq!(hearing.cell_size, 196.0);
+    let bleed = rules.bleed.unwrap();
     assert_eq!(
         bleed.bleeding,
         Bleeding {
@@ -1288,43 +1384,88 @@ fn setup_round_trips_and_keeps_motor_surface_order() {
         }
     );
     assert_eq!(bleed.weapons, [6.0, 3.0, 2.0, 2.5]);
-    assert_eq!(bleed.melee, 10.0);
-    assert_eq!(bleed.blood, setup.combat.rules.bleed.unwrap().blood);
+    assert_eq!((bleed.melee, bleed.blood.lifetime), (10.0, 95));
+    assert_eq!(bleed.blood.flight, content.bleed.unwrap().flight);
+    assert_eq!(rules.death_blood, content.death_blood);
+    assert_eq!(rules.explosive_barrel, content.explosive_barrel);
+    assert_eq!(items.switches, content.items);
+    let reserves = items.reloading.as_ref().unwrap().reserve_capacity;
+    assert_eq!(reserves, [60, 100, 40]);
+    let drops = &items.drops;
+    assert_eq!((drops.ground_capacity, drops.drop_reserve), (99, 2));
+    assert_eq!((drops.optional_body_capacity, drops.body_capacity), (7, 9));
+    assert_eq!((interactions.tile, interactions.channel_ticks), (44.0, 33));
     assert_eq!(
-        back.combat.hazards.burn,
-        BurnShares {
-            flame: 0.75,
-            wall: 0.25
-        }
+        (interactions.transit_base, interactions.transit_per_unit),
+        (1.5, 0.25)
     );
-    assert_eq!(back.wall, Some(WALL));
-    assert_eq!(back.combat.sizes, setup.combat.sizes);
-    assert_eq!(back.combat.reaches, setup.combat.reaches);
-    assert_eq!(back.combat.respawn, setup.combat.respawn);
+    assert_eq!((hazards.mine.trigger, hazards.turret.range), (66.0, 651.0));
+    assert_eq!((hazards.flame.range, hazards.spider.leash), (241.0, 401.0));
     assert_eq!(
-        back.combat.interactions.tile,
-        setup.combat.interactions.tile
+        (hazards.mine_push.world, hazards.mine_push.actor),
+        (310.0, 610.0)
     );
-    assert_eq!(
-        back.combat.discovery_cell_size,
-        setup.combat.discovery_cell_size
-    );
-    assert_eq!(back.combat.reaches.sizes, back.combat.sizes);
+    assert_eq!(Some(hazards.burn), content.burn);
+
+    let bots = content.bots(Vec::new());
+    assert!(bots.hearing && bots.portals && bots.selectable_transit && bots.blood_search);
+    assert!(bots.hunting == Some(Hunting::Front));
 }
 
 #[test]
-fn the_scenario_takes_its_reaches_from_the_setup() {
-    let setup = sample_setup();
-    let (scenario, ..) = setup.into_scenario(Handles::default());
-    assert_eq!(scenario.reaches, sample_setup().combat.reaches);
+fn a_rule_the_content_leaves_out_is_off() {
+    let mut setup = sample_setup();
+    let content = &mut setup.content;
+    content.items = ItemSwitches::default();
+    content.kits.specter = None;
+    content.world_physics.drop_reserve = 0;
+    content.hazard_close_lead_ticks = 0;
+    content.blood_search = false;
+    (content.reloading, content.death_blood) = (None, None);
+    (content.explosive_barrel, content.bleed) = (None, None);
+    (content.burn, content.hearing) = (None, None);
+    (content.transit_time, content.transit) = (None, None);
+    (content.hearing_response, content.hunting) = (None, None);
+    content.hunter_planning = None;
+    let bots = content.bots(Vec::new());
+    assert!(!(bots.hearing || bots.portals || bots.selectable_transit || bots.blood_search));
+    assert!(bots.hunting.is_none());
+    let (scenario, combat, ..) = setup.into_scenario(Handles::default());
+    assert_eq!(scenario.hazard_wall.unwrap().close_tick, 25);
+    let Combat {
+        rules,
+        items,
+        interactions,
+        hazards,
+        ..
+    } = &combat;
+    assert!(rules.bleed.is_none() && rules.hearing.is_none() && rules.death_blood.is_none());
+    assert!(rules.explosive_barrel.is_none() && items.reloading.is_none());
+    assert_eq!(hazards.burn, BurnShares::default());
+    assert_eq!(rules.melee_damage, [21.0, 0.0, 23.0, 24.0]);
+    assert_eq!(rules.specter_cooldown, 0);
+    assert_eq!(
+        (interactions.transit_base, interactions.transit_per_unit),
+        (0.0, 0.0)
+    );
+}
+
+#[test]
+fn the_wall_closes_its_lead_before_the_end_but_no_later_than_halfway_after_grace() {
+    let mut content = sample_content();
+    (content.hazard_grace_ticks, content.hazard_close_lead_ticks) = (1200, 600);
+    let close = |limit| content.wall(1000.0, limit).close_tick;
+    assert_eq!(close(7200), 6600);
+    // Five seconds are left after grace, then none.
+    assert_eq!((close(1300), close(800)), (1250, 800));
 }
 
 #[test]
 fn setup_rejects_a_reach_respawn_rule_or_world_size_that_is_not_positive() {
     for index in 0..15 {
         let mut setup = sample_setup();
-        let reaches = &mut setup.combat.reaches;
-        let respawn = &mut setup.combat.respawn;
+        let reaches = &mut setup.content.reaches;
+        let respawn = &mut setup.content.respawn;
         let field = [
             &mut reaches.gate,
             &mut reaches.extraction,
@@ -1339,8 +1480,8 @@ fn setup_rejects_a_reach_respawn_rule_or_world_size_that_is_not_positive() {
             &mut respawn.hazard_margin,
             &mut respawn.contestant_distance,
             &mut respawn.clearance,
-            &mut setup.combat.interactions.tile,
-            &mut setup.combat.discovery_cell_size,
+            &mut setup.world.tile,
+            &mut setup.world.discovery_cell_size,
         ]
         .into_iter()
         .nth(index)
@@ -1372,9 +1513,9 @@ fn setup_rejects_a_role_size_that_is_not_positive() {
     ] {
         let mut setup = sample_setup();
         let role = if gladiator {
-            &mut setup.combat.sizes.gladiator
+            &mut setup.world.sizes.gladiator
         } else {
-            &mut setup.combat.sizes.contestant
+            &mut setup.world.sizes.contestant
         };
         *[&mut role.hurt, &mut role.hit, &mut role.clearance][field] = 0.0;
         let Err(error) = Setup::decode(&setup.encode()) else {
@@ -1387,30 +1528,30 @@ fn setup_rejects_a_role_size_that_is_not_positive() {
 #[test]
 fn setup_rejects_invalid_blood_flight() {
     let mut setup = sample_setup();
-    let nominal = setup.combat.rules.bleed.unwrap().blood;
+    let nominal = setup.content.bleed.unwrap().flight;
     for blood in [
-        BloodRules {
+        BloodFlight {
             flight_ticks: 0,
             ..nominal
         },
-        BloodRules {
+        BloodFlight {
             near_distance: -1.0,
             ..nominal
         },
-        BloodRules {
+        BloodFlight {
             far_distance: nominal.near_distance - 1.0,
             ..nominal
         },
-        BloodRules {
+        BloodFlight {
             arc_radians: 0.0,
             ..nominal
         },
-        BloodRules {
+        BloodFlight {
             arc_radians: std::f64::consts::TAU + 1.0,
             ..nominal
         },
     ] {
-        setup.combat.rules.bleed.as_mut().unwrap().blood = blood;
+        setup.content.bleed.as_mut().unwrap().flight = blood;
         let Err(error) = Setup::decode(&setup.encode()) else {
             panic!("accepted invalid blood flight: {blood:?}");
         };
@@ -1421,7 +1562,7 @@ fn setup_rejects_invalid_blood_flight() {
 #[test]
 fn setup_rejects_invalid_death_blood() {
     let mut setup = sample_setup();
-    let nominal = setup.combat.rules.death_blood.unwrap();
+    let nominal = setup.content.death_blood.unwrap();
     for death in [
         DeathBloodRules {
             count: 0,
@@ -1457,7 +1598,7 @@ fn setup_rejects_invalid_death_blood() {
             ..nominal
         },
     ] {
-        setup.combat.rules.death_blood = Some(death);
+        setup.content.death_blood = Some(death);
         let Err(error) = Setup::decode(&setup.encode()) else {
             panic!("accepted invalid death blood: {death:?}");
         };
@@ -1468,7 +1609,7 @@ fn setup_rejects_invalid_death_blood() {
 #[test]
 fn setup_round_trips_a_weapon_tier_variant() {
     let mut setup = sample_setup();
-    let catalogue = &mut setup.combat.items.catalogue;
+    let catalogue = &mut setup.catalogue;
     let variant = ItemDefinition {
         tier: 4,
         labels: vec!["weapon".into()],
@@ -1481,9 +1622,9 @@ fn setup_round_trips_a_weapon_tier_variant() {
                 life: 10,
                 cooldown: 11,
                 spread: vec![0.2],
+                ammo: 20,
+                max_ammo: 80,
             },
-            capacity: 80,
-            ammo: 20,
             hearing_range: 420.0,
             ammo_family: AmmoFamily::Automatic,
             magazine: Some(MagazineTuning {
@@ -1497,11 +1638,7 @@ fn setup_round_trips_a_weapon_tier_variant() {
     let words = setup.encode();
     let back = Setup::decode(&words).expect("tier variant decodes");
     assert_eq!(bits(&back.encode()), bits(&words));
-    let weapon = back
-        .combat
-        .items
-        .catalogue
-        .weapon_at_tier(WeaponKind::Rifle, 4);
+    let weapon = back.catalogue.weapon_at_tier(WeaponKind::Rifle, 4);
     assert_eq!(weapon.kind, WeaponKind::Rifle);
     assert_eq!(weapon.shot.damage, 31.0);
     assert_eq!(weapon.magazine.as_ref().unwrap().reload_ticks, 12);
@@ -1837,7 +1974,7 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
         .filter(|(id, _)| matches!(id, BodyId::Actor(actor) if base.state.active(*actor)))
         .count();
     // The setup's own body capacity is the ceiling, and the solver's hard guard caps it (#1469).
-    let room = base.combat.items.drops.body_limit() - active;
+    let room = DropTuning::ceiling(base.world.body_capacity) - active;
     assert!(
         Setup::decode(&with_cases(room).encode()).is_ok(),
         "at the ceiling"
@@ -1851,7 +1988,7 @@ fn a_setup_whose_opening_exceeds_its_body_capacity_is_refused() {
     // A capacity beyond the hard guard is held to the guard.
     let wide = |count: usize| {
         let mut setup = with_cases(count);
-        setup.combat.items.drops.body_capacity = 4 * super::super::solve::MAX_DYNAMIC;
+        setup.world.body_capacity = 4 * super::super::solve::MAX_DYNAMIC;
         setup
     };
     let room = super::super::solve::MAX_DYNAMIC - active;
@@ -1889,8 +2026,6 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     // Catalogue decode refuses spawn_count > stack_capacity.
     let mut bad_spawn = sample_setup();
     bad_spawn
-        .combat
-        .items
         .catalogue
         .insert("explosive-grenade".into(), grenade_def(4));
     assert_eq!(
@@ -1901,8 +2036,6 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     // Opening validation permits oversized ground stacks (> stack_capacity).
     let mut ground_oversized = sample_setup();
     ground_oversized
-        .combat
-        .items
         .catalogue
         .insert("explosive-grenade".into(), grenade_def(2));
     ground_oversized.state.items.insert(
@@ -1918,7 +2051,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     assert!(Setup::decode(&ground_oversized.encode()).is_ok());
 
     let mut dash_cooldown_setup = sample_setup();
-    dash_cooldown_setup.combat.items.catalogue.insert(
+    dash_cooldown_setup.catalogue.insert(
         "dash".into(),
         ItemDefinition {
             tier: 2,
@@ -1930,14 +2063,11 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
         },
     );
     let decoded = Setup::decode(&dash_cooldown_setup.encode()).unwrap();
-    assert_eq!(
-        decoded.combat.items.catalogue.tool_cooldown(ToolKind::Dash),
-        Some(75)
-    );
+    assert_eq!(decoded.catalogue.tool_cooldown(ToolKind::Dash), Some(75));
 
     for missing in ["dash", "grappling-hook"] {
         let mut bad_tool = sample_setup();
-        bad_tool.combat.items.catalogue.insert(
+        bad_tool.catalogue.insert(
             missing.into(),
             ItemDefinition {
                 tier: 2,
@@ -1956,7 +2086,7 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     }
 
     let mut mixed_tool = sample_setup();
-    mixed_tool.combat.items.catalogue.insert(
+    mixed_tool.catalogue.insert(
         "explosive-grenade".into(),
         ItemDefinition {
             tier: 4,
@@ -1975,11 +2105,9 @@ fn throwable_setup_enforces_carried_and_spawn_caps_while_permitting_ground_stack
     // Opening validation still refuses carried Q-slot stacks exceeding stack_capacity.
     let mut carried_oversized = sample_setup();
     carried_oversized
-        .combat
-        .items
         .catalogue
         .insert("explosive-grenade".into(), grenade_def(2));
-    carried_oversized.combat.items.dedicated_tool_slot = true;
+    carried_oversized.content.items.dedicated_tool_slot = true;
     carried_oversized
         .state
         .actors

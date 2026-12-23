@@ -1,4 +1,3 @@
-use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::solve::{BODY_CAPACITY, MAX_DYNAMIC};
@@ -525,7 +524,6 @@ fn distance(a: Point, b: Point) -> f64 {
 }
 
 /// Limits for logical ground items, optional loot bodies and all dynamic bodies.
-#[derive(Layout)]
 pub struct DropTuning {
     pub ground_capacity: usize,
     pub optional_body_capacity: usize,
@@ -564,7 +562,12 @@ pub(super) struct DropSpot {
 
 impl DropTuning {
     pub(super) fn body_limit(&self) -> usize {
-        self.body_capacity.min(MAX_DYNAMIC)
+        Self::ceiling(self.body_capacity)
+    }
+
+    /// The most dynamic bodies a match with this capacity holds: the solver's own guard caps it.
+    pub(super) fn ceiling(body_capacity: usize) -> usize {
+        body_capacity.min(MAX_DYNAMIC)
     }
 
     /// The dynamic body count at which pending items stop being admitted: the body limit less

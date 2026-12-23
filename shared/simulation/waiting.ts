@@ -91,10 +91,10 @@ async function startYard(map: WaitingMap, capacity: WaitingCapacity): Promise<{ 
   const { setup, ids } = matchSetup(game);
   setup.timeLimit = YARD_TIME_LIMIT;
   setup.endless = true;
-  setup.wall = null;
+  setup.wall = false;
   setup.state.exits = [];
   setup.state.items = [];
-  setup.bots.roster = [];
+  setup.roster = [];
   for (const entry of setup.state.actors) entry.value = { ...entry.value, presence: PresenceId.pending, respawnAt: null, bot: false };
   // Nobody is a bot, so the match needs no navigation.
   const match = new TickMatch(game, setup, ids, 0);

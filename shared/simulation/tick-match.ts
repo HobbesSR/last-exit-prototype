@@ -1,14 +1,15 @@
-import { itemCatalogue, throwableTuning, weaponVariant, type ItemDefinition } from './item-catalogue.ts';
+import { itemCatalogue, throwableTuning, weaponVariant } from './item-catalogue.ts';
 import { EntityId, EquipmentId, kitId, PresenceId, TOOL_KINDS, type EffectId, type KitId } from '../enum-tables.ts';
 import { DISCOVERY_CELL_SIZE, discoveryTables } from '../discovery.ts';
-import { MOVEMENT_SPEED, TILE } from '../movement.ts';
+import { TILE } from '../movement.ts';
+import { motorTuning } from '../motor-core.ts';
 import { mapExits } from '../map/world.ts';
 import { setupBody } from '../physics/body-spec.ts';
 import type { BodySpec, QueryGroup } from '../physics/types.ts';
 import { obstacleQueryGroup } from '../obstacle-types.ts';
 import { MAX_SHIELD } from './action-records.ts';
 import { buildPhysicsGeometry, physicsGate } from './physics-geometry.ts';
-import { CONTESTANT_HP, HZ, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
+import { CONTESTANT_HP, OVERDRIVE_TICKS, PHYSICS_VERSION } from './rules.ts';
 import { sightOf } from './sight-runtime.ts';
 import { authoredProps, templatesOf } from './body-templates.ts';
 import { checkContainerIds, containerBody } from './containers.ts';
@@ -18,10 +19,10 @@ import { contentSizes } from './content.ts';
 import { SLOT_COUNT, actorWord, bodyOrder } from './tick-codec.ts';
 import { getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
 import { WordReader, WordWriter } from './words.ts';
-import type { Actor, Barrel, BodyRef, BodySpec as CoreBody, BotLabel, CatalogueEntry, Combat, CompletedTick, Container, ContainerKind, Cue, Effect, Equipment, Gate, GroundItem,
-  Inbound, ItemTuning, Known, Loot, Memory, MotorSurface, Point, Row, Setup, Snapshot, State, Station, Status, Tick, Trap, TrapKind, Window } from './tick-codec.ts';
+import type { Actor, Barrel, BodyRef, BodySpec as CoreBody, BotLabel, CompletedTick, Container, ContainerKind, Cue, Effect, Equipment, Gate, GroundItem,
+  Inbound, Known, Loot, Memory, MotorSurface, Point, Row, Setup, Snapshot, State, Station, Status, Tick, Trap, TrapKind, Window } from './tick-codec.ts';
 import type { CoreExports } from '../core.ts';
-import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Kit, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
+import type { ChargerId, ContainerId, Game, GateId, InventoryItem, Player, PlayerId, PlayerIdx, PlayerStatus, StationId, TrapId, WeaponType } from '../types.ts';
 
 // The loader half of the live adapter (docs/27.3 "Live adapter (3d.1)"): a freshly created `Game` mapped into the new
 // tick's record shapes (`rust/core/src/tick/state.rs`) and the setup a `tick::Match` starts from. It produces plain
@@ -138,96 +139,6 @@ function lootOf(s: Game, item: Game['items'][number]): Loot {
       return { kind: 'equipment', equipment: { quality, kind: { kind: EquipmentId.stack, utility: 'medkit', count: item.count ?? 1 } } };
     case 'bandage': return { kind: 'bandage' };
   }
-}
-
-/** An authored definition as the core declares it (`rust/core/src/tick/catalogue.rs`). */
-function itemTuning(item: ItemDefinition): ItemTuning {
-  switch (item.kind) {
-    case 'weapon': {
-      const { spec, magazine } = item;
-      return { kind: 'weapon', weapon: { kind: item.weaponType,
-        shot: { bloom: spec.bloom ?? 0, damage: spec.damage, speed: spec.speed, life: spec.life, cooldown: spec.cooldown, spread: spec.spread },
-        capacity: spec.maxAmmo, ammo: spec.ammo, hearingRange: item.hearingRange, ammoFamily: item.ammoFamily,
-        magazine: magazine ? { family: magazine.family, capacity: magazine.magazine, reloadTicks: magazine.reloadTicks } : null } };
-    }
-    case 'battery': return { kind: 'battery', capacity: item.capacity };
-    case 'consumable': return { kind: 'consumable', consumable: { amount: item.amount, stackCapacity: item.stackCapacity, cooldown: item.cooldown } };
-    case 'tool': return { kind: 'tool', cooldown: item.cooldown ?? null, throwable: item.throwable ?? null };
-    case 'cure': return { kind: 'cure' };
-    case 'ammo': return { kind: 'ammo', family: item.family, count: item.count };
-  }
-}
-/** A catalogue as the core takes it, in authored order. */
-export function coreCatalogue(items: readonly ItemDefinition[]): CatalogueEntry[] {
-  return items.map(item => ({ id: item.id, item: { tier: item.tier, labels: item.labels, tuning: itemTuning(item) } }));
-}
-
-function tuningOf(s: Game, surfaces: readonly MotorSurface[]): Combat {
-  const c = s.content, a = c.actorPhysics, h = c.hook, t = c.traps, sizes = contentSizes(c);
-  // The fixed table includes codes for kits this content may not offer.
-  const kit = (k: Kit) => c.kits[k] ?? { damage: 0, cooldown: 0 };
-  return {
-    movement: {
-      // The core motor (`tick/motor.rs`) takes speed per second, while MOVEMENT_SPEED uses speed per tick.
-      motor: { baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
-        boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost], stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak,
-        acceleration: a.acceleration, braking: a.braking },
-      surfaces,
-      hook: { range: h.range, speed: h.speed, maxForce: h.maxForce, stiffness: h.stiffness, damping: h.damping, pullSpeed: h.pullSpeed,
-        duration: h.durationTicks, cooldown: h.cooldownTicks, standoff: h.standoff, targetDistance: h.targetDistance, breakDistance: h.breakDistance },
-      boostDuration: OVERDRIVE_TICKS,
-      // Striker's Overdrive cools down by the kit's cooldown (`kit_cooldown[striker]`).
-      boostCooldown: kit('striker').cooldown,
-    },
-    rules: {
-      meleeDamage: [kit('warden').damage, kit('specter').damage, kit('striker').damage, kit('hook').damage],
-      wardenCooldown: kit('warden').cooldown,
-      specterCooldown: kit('specter').cooldown,
-      respawnTicks: c.gladiatorRespawnTicks,
-      bleed: c.bleed ? {
-        bleeding: { interval: c.bleed.intervalTicks, share: c.bleed.share, floor: c.bleed.floor, bound: CONTESTANT_HP },
-        weapons: [c.bleed.weapons.pistol ?? 0, c.bleed.weapons.rifle ?? 0, c.bleed.weapons.shotgun ?? 0, c.bleed.weapons.smg ?? 0],
-        melee: c.bleed.melee,
-        blood: { lifetime: c.bleed.bloodTicks, ...c.bleed.flight },
-      } : null,
-      deathBlood: c.deathBlood ?? null,
-      explosiveBarrel: c.explosiveBarrel ? {
-        radius: c.explosiveBarrel.radius,
-        fuseTicks: c.explosiveBarrel.fuseTicks,
-        chainFuseTicks: c.explosiveBarrel.chainFuseTicks,
-        blastRadius: c.explosiveBarrel.blastRadius,
-        damage: c.explosiveBarrel.damage,
-        impulse: c.explosiveBarrel.impulse,
-        actorImpulseLimit: c.explosiveBarrel.actorImpulseLimit,
-      } : null,
-      hearing: c.hearing ? { ticks: c.hearing.ticks, width: s.map.width, height: s.map.height, cellSize: DISCOVERY_CELL_SIZE } : null,
-    },
-    items: {
-      catalogue: coreCatalogue(itemCatalogue(c)),
-      kitChannel: c.kitChannel ?? false,
-      dedicatedToolSlot: c.dedicatedToolSlot ?? false,
-      autoReload: c.autoReload ?? false,
-      manualWeaponPickup: c.manualWeaponPickup ?? false,
-      manualToolPickup: c.manualToolPickup ?? false,
-      reloading: c.reloading ? { reserveCapacity: [c.reloading.reserves.pistol, c.reloading.reserves.automatic, c.reloading.reserves.shotgun] } : null,
-      drops: { groundCapacity: c.itemInstances.groundCapacity, optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY,
-        dropReserve: c.worldPhysics.dropReserve ?? 0 } },
-    interactions: { tile: TILE, transitBase: c.transitTime?.base ?? 0, transitPerUnit: c.transitTime?.perUnit ?? 0, channelTicks: c.channelTicks },
-    hazards: {
-      mine: { trigger: t.mine.trigger, blast: t.mine.blast, damage: t.mine.damage, worldImpulse: c.worldPhysics.maxImpulse, actorImpulseLimit: a.maxImpulse },
-      turret: { ...t.turret },
-      flame: { ...t.flame },
-      spider: { ...t.spider },
-      burn: { flame: c.burn?.flame ?? 0, wall: c.burn?.wall ?? 0 },
-    },
-    sizes: {
-      contestant: { hurt: sizes.contestant.hurt, hit: sizes.contestant.hit, clearance: sizes.contestant.clearance },
-      gladiator: { hurt: sizes.gladiator.hurt, hit: sizes.gladiator.hit, clearance: sizes.gladiator.clearance },
-    },
-    reaches: { ...c.reaches },
-    respawn: { ...c.respawn },
-    discoveryCellSize: DISCOVERY_CELL_SIZE,
-  };
 }
 
 /**
@@ -391,25 +302,21 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const surfaces: MotorSurface[] = (s.map.motorSurfaces ?? []).map(f => ({ id: f.id, priority: f.priority, origin: [f.x, f.y], size: [f.w, f.h],
     speed: f.speed ?? 1, traction: f.traction ?? 1, braking: f.braking ?? 1, drag: f.drag ?? null }));
 
-  const graceTicks = s.content.hazardGraceTicks;
-  const ticksAfterGrace = Math.max(0, s.timeLimit - graceTicks);
-  const closeLeadTicks = Math.min(s.content.hazardCloseLeadTicks ?? 0, Math.floor(ticksAfterGrace / 2));
   return {
     setup: { seed: s.seed, timeLimit: s.timeLimit, state, bodies: bodies.sort((a, b) => bodyOrder(a.id, b.id)),
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
-      wall: {
-        mapWidth: s.map.width, graceTicks, closeTick: s.timeLimit - closeLeadTicks,
-      },
+      wall: true,
       // Actors and spots lie inside the map's box (the old collision test's first condition).
       bounds: [0, 0, s.map.width, s.map.height],
       entryX: s.map.entry?.x ?? 0,
-      bots: { hearing: s.content.hearingResponse === 'temperament',
-        hunting: s.content.hunting === 'front' || s.content.hunting === 'sweep' ? s.content.hunting : 'none',
-        portals: s.content.hunterPlanning === 'portals', selectableTransit: s.content.transit === 'selectable',
-        bloodSearch: s.content.bloodSearch ?? false,
-        roster: s.players.map(p => ({ actor: actorOfPlayer.get(p.id)!,
-          ...botLabel(playerOfActor.values(), p.id), inventory: p.inventory !== undefined })) },
-      combat: tuningOf(s, surfaces), known: knownOf(s, actorOfPlayer, gateIndex), endless: false },
+      roster: s.players.map(p => ({ actor: actorOfPlayer.get(p.id)!,
+        ...botLabel(playerOfActor.values(), p.id), inventory: p.inventory !== undefined })),
+      // The core derives the tick's tuning from these (`rust/core/src/tick/content.rs`).
+      content: s.content, catalogue: itemCatalogue(s.content),
+      world: { sizes: contentSizes(s.content), motor: motorTuning(s.content.actorPhysics), surfaces, boostDuration: OVERDRIVE_TICKS,
+        contestantHealth: CONTESTANT_HP, extent: [s.map.width, s.map.height], tile: TILE, discoveryCellSize: DISCOVERY_CELL_SIZE,
+        optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY },
+      known: knownOf(s, actorOfPlayer, gateIndex), endless: false },
     ids: { actorAtSlot, slotOfActor, actorOfPlayer, playerOfActor, bindPlayer, buildingIds, gateIndex, gateIds, trapIndex, trapIds, chargerIndex, transitIndex, stations: stationList,
       propNumber, propLabels: props.map(p => p.label), containerIndex, containerIds, geometryNumber, geometryIds: geometry.map(g => g.id) },
   };
