@@ -180,7 +180,13 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       map.stations.push({ id: context.nextId('rail-') as StationId, x: site.x, y: site.y, nodeId: site.nodeId });
     }
   }
+  // Only the dedicated chargers are here yet, so an extra one can't stand in for a missing one.
   if (!map.chargers.length) throw new Error('Live map needs a charger.');
+  // A region's extra chargers come after the dedicated ones and the rails, so those keep their ids and order (#1834).
+  for (const site of sites) if (site.kind === 'extra-charger') {
+    if (!canOccupy(map, site.x, site.y, LIVE_FACILITY_CLEARANCE.charger)) throw new Error('Live extra charger is obstructed.');
+    map.chargers.push({ id: context.nextId('charger-') as ChargerId, x: site.x, y: site.y, nodeId: site.nodeId });
+  }
 
   if (map.stations.length !== TRANSIT_STATION_COUNT) throw new Error(`Live map needs ${TRANSIT_STATION_COUNT} authored transit sites.`);
   map.stations.sort((a, b) => a.x - b.x || a.y - b.y);

@@ -11,7 +11,7 @@ import { perimeterHints } from './hints.ts';
 import { validatePortalReach } from './portals.ts';
 import { bounds } from '../../shared/shape.ts';
 import { convexPieces } from '../../shared/shape-construction.ts';
-import { CONTAINER_FOOTPRINTS, CORE_ELEMENT_KINDS, containerFootprint, type SiteKind } from '../kernel/contract.ts';
+import { CONTAINER_FOOTPRINTS, SITE_KINDS, containerFootprint, type SiteKind } from '../kernel/contract.ts';
 import type { Placeable } from './placeables/placeable.ts';
 import type { BuildingAllocation, BuildingDesign } from './building/design.ts';
 import type { BuildingRealization } from './building/realize.ts';
@@ -24,7 +24,7 @@ export type { AuthoredAppearanceChoice, AuthoredRun, AuthoredRunGap } from './au
 
 export const AUTHORED_REFERENCE_VERSION = 'authored-region-2' as const;
 
-export const AUTHORED_SITE_KINDS: readonly SiteKind[] = Object.freeze([...CORE_ELEMENT_KINDS, 'starter-tool']);
+export const AUTHORED_SITE_KINDS: readonly SiteKind[] = SITE_KINDS;
 
 export const AUTHORED_OBSTACLE_KINDS: readonly ObstacleKind[] = Object.freeze([
   'ruin-wall',

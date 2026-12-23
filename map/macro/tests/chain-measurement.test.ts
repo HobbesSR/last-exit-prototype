@@ -145,6 +145,30 @@ test("a builder that sites other than its brief asks broke its promise, and the 
   assert.match(moved.defects[0]!.message, /region charging@6,6 sited a charger at 46,52, outside its own cells/);
 });
 
+test("an extra charger is one its brief asks for, whatever its instance, and never a dedicated one", () => {
+  // The pod is the dedicated instance; the huts' region may ask for an extra charger of its own (#1834).
+  const layout = hand({ "1,1": "pod", "2,1": "pod" }, [instance("pod-a", "charger", [1, 1])]);
+  const site = (kind: "charger" | "extra-charger") => ({ kind, x: 13.5 * CELL_SIZE, y: 6.5 * CELL_SIZE });
+  const second = (asked: number | undefined, ...sites: ReturnType<typeof site>[]) => (brief: RegionBrief): RegionResult => {
+    const built = stubBuild(brief), here = brief.cells.some((cell) => cell.x === 13 && cell.y === 6);
+    if (!here) return built;
+    return { ...built, brief: { ...built.brief, ...(asked === undefined ? {} : { parameters: { extraChargers: asked } }) },
+      coreElements: [...built.coreElements, ...sites] };
+  };
+  const clean = measure(layout, HAND).defects;
+  assert.deepEqual(measure(layout, HAND, second(1, site("extra-charger"))).defects, clean, "the one asked for is no stray");
+  assert.match(measure(layout, HAND, second(1)).defects[0]!.message, /sited 0 extra-charger where its brief asked for 1/);
+  assert.match(measure(layout, HAND, second(undefined, site("extra-charger"))).defects[0]!.message, /sited 1 extra-charger where its brief asked for 0/);
+  // A dedicated charger is still a stray there, asked for an extra one or not.
+  assert.ok(kinds(measure(layout, HAND, second(1, site("charger"), site("extra-charger")))).includes("stray-site"));
+  // And an extra one doesn't fill in for the instance's own.
+  const swapped = (brief: RegionBrief): RegionResult => {
+    const built = stubBuild(brief);
+    return { ...built, brief: { ...built.brief, parameters: { extraChargers: 1 } }, coreElements: built.coreElements.map((s) => ({ ...s, kind: "extra-charger" as const })) };
+  };
+  assert.ok(kinds(measure(layout, HAND, swapped)).includes("missing-core-element"));
+});
+
 test("the proof is checked against what was built: unconnected, unbuilt and unproven regions are reported", () => {
   // An arrival column (the spawn region) joined to the open ground beside it; then a field
   // and a pod beyond, with no passable side between any of them.
