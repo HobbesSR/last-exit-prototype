@@ -1,7 +1,7 @@
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, draw, elementShapes,
   expectPlaced, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
-  reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, unfilledRegion, type BuiltRegion, type Cell, type LootCandidate,
+  reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, type BuiltRegion, type Cell, type LootCandidate,
   type LootPlacementRequest, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { EXTRA_CHARGERS_PARAMETER, type CoreElementSite } from '../../kernel/contract.ts';
@@ -13,6 +13,7 @@ import type { ElementAppearance, ObstacleAppearance } from '../../../shared/type
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { EXPLOSIVE_BARREL } from '../placeables/explosive-barrel.ts';
 import { PIPE_RACK } from '../placeables/pipe-rack.ts';
+import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
 import { WALL_RUN } from '../placeables/wall-run.ts';
 import { WORKS_MACHINE, type WorksMachineForm } from '../placeables/works-machine.ts';
 
@@ -258,7 +259,8 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   const court = slots.filter(slot => slot.w >= COURT && slot.h >= COURT && ringed(slot))
     .map(slot => ({ slot, away: away(slot), tie: draw(seed, slot.x, slot.y, CHANNEL.court) }))
     .sort((a, b) => b.away - a.away || a.tie - b.tie)[0]?.slot;
-  if (!court) return unfilledRegion(brief);
+  // Ground with no court is no works. It sites no charger, which the report then names.
+  if (!court) return unusedLot(brief, 'works');
 
   // ── Machines ── one to a slot, some left as yards, taken on the plan first.
   // No two yards touch, corners included, or they would run together into the open field the works replaces.
@@ -307,7 +309,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
     if (two) { served = [{ side: first, ...one }, { side: second, ...two }]; break; }
     if (!served.length) served = [{ side: first, ...one }];
   }
-  if (!served.length) return unfilledRegion(brief);
+  if (!served.length) return unusedLot(brief, 'works');
   const kept = new Set(served.flatMap(r => r.blocks).flatMap(b => cellsOf({ ...b, w: 2, h: 2 })).map(c => key(c.x, c.y)));
 
   // ── What stands ──
@@ -419,6 +421,9 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   }
   const explosiveBarrels = barrels.flush().filter(Boolean).length;
 
+  // ── Stock ── in the yards, where the gap round each group keeps it off the lanes (experimental, `spareGround`).
+  const stocked: Record<string, number> = asksForLaydown(brief) ? { laydown: stockSpareGround(brief, canvas, 'works') } : {};
+
   // ── Loot ── very little and basic (17.8). A starred case, sometimes, and only well inside a dead end.
   const elements = [...canvas.elements];
   const coreElements: CoreElementSite[] = wanted ? [{ kind: 'extra-charger', ...centre }] : [];
@@ -435,7 +440,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements, {
     machines: new Set(machines.values()).size, pipes: offered.filter((o, i) => closed[i] && !o.bridge).length, bridges: offered.filter((o, i) => closed[i] && o.bridge).length,
     roads: served.length, fences: fence.elements.length, blind: blind.size, deepest: Math.max(0, ...blind.values()),
-    ...(explosiveBarrels ? { explosiveBarrels } : {}),
+    ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked,
   }));
 }
 

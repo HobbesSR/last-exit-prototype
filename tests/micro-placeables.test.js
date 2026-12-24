@@ -49,6 +49,7 @@ const PINNED = {
   'landmark-site': ['landmark-site-3', '1131ae04a020aab7'],
   'explosive-barrel': ['explosive-barrel-1', '907f9d69d632ed40'],
   'works-machine': ['works-machine-1', 'a74049914cd49c4a'],
+  'yard-stock': ['yard-stock-1', '56c2c231b287332c'],
   'pipe-rack': ['pipe-rack-1', '16b6f8501350d7d5'],
 };
 

@@ -13,6 +13,7 @@ import { buildPlant } from './strategies/plant.ts';
 import { buildCheckpoint } from './strategies/checkpoint.ts';
 import { buildJunkyard } from './strategies/junkyard.ts';
 import { buildRefuse } from './strategies/refuse.ts';
+import { buildLaydown } from './strategies/laydown.ts';
 import { buildPark } from './strategies/park.ts';
 import { buildCompound } from './strategies/compound.ts';
 import { buildBlock } from './strategies/block.ts';
@@ -54,6 +55,7 @@ export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
   park: buildPark,
   junkyard: buildJunkyard,
   refuse: buildRefuse,
+  laydown: brief => buildLaydown(brief),
   shipyard: buildShipyard,
   landmark: buildLandmark,
 });

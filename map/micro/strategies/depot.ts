@@ -7,6 +7,7 @@ import {
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
 import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
+import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
@@ -69,9 +70,9 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
     throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
-  const mask = createFillMask(brief), size = brief.cellSize;
+  const laydown = asksForLaydown(brief), mask = createFillMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
-  if (!largestRectangle(mask, MIN_SIDE)) return unfilledRegion(brief);
+  if (!largestRectangle(mask, MIN_SIDE)) return unusedLot(brief, 'freight');
   // Lines run along u. `alongX` maps (u, v) to (x, y), or else to (y, x).
   const alongX = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;
   const cells = [...mask.cells].map(c => alongX ? { u: c.x, v: c.y } : { u: c.y, v: c.x });
@@ -216,6 +217,9 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     explosiveBarrels = barrels.flush().filter(Boolean).length;
   }
 
+  // Stock takes the open ground that is left, clear of every aisle and door (experimental, `spareGround`).
+  const stocked: Record<string, number> = laydown ? { laydown: stockSpareGround(brief, coordinator, 'freight') } : {};
+
   const elements = [...canvas.elements];
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
   const loot = placeExplicitLoot(brief, elements, [
@@ -229,6 +233,6 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
       ...(shippingContainers ? { shippingContainers } : {}),
-      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
+      ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked }),
   );
 }

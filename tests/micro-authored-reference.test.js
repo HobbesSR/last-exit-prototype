@@ -476,6 +476,12 @@ test('rotatePlaceableParams rotates built obstacle geometry 90 degrees clockwise
   expectRotatedGeometry(PLACEABLES['checkpoint-barrier'], { w: 0.5, h: 3 });
   expectRotatedGeometry(PLACEABLES['plant-machine'], { w: 2, h: 3, chamfered: true });
   expectRotatedGeometry(PLACEABLES['works-machine'], { w: 2, h: 3, form: 'press' });
+  for (const form of ['pallets', 'pipes', 'forklift']) {
+    let stock = { form, variant: 0, direction: 'E' };
+    for (let i = 0; i < 4; i++) stock = expectRotatedGeometry(PLACEABLES['yard-stock'], stock).next;
+    assert.equal(stock.direction, 'E', `four ${form} rotations return to the start`);
+  }
+  assert.equal(rotatePlaceableParams(PLACEABLES['yard-stock'], { form: 'reel', variant: 0, direction: 'E' }), null);
   // Round parts are compared by their bounds: the outline that turns them is a polygon.
   for (const form of ['tower', 'tank']) expectRotatedGeometry(PLACEABLES['works-machine'], { w: 2, h: 3, form }, 1);
   expectRotatedGeometry(PLACEABLES['park-hedge-block'], { w: 5, h: 1 });
