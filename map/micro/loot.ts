@@ -87,7 +87,7 @@ export function areaLootCount(cells: number, cellsPerSite: number, min = 0, max 
   return Math.min(max, Math.max(min, Math.floor(cells / cellsPerSite)));
 }
 
-function safeSiteId(raw: string): string {
+export function safeSiteId(raw: string): string {
   return raw.replace(/[^\x20\x21\x23-\x5b\x5d-\x7e]/g, '_');
 }
 

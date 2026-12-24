@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
 import { demandShapes, placeableErrors, placedElements } from '../map/micro/placeables/placeable.ts';
+import { CAR_BODY, CAR_CHASSIS } from '../map/micro/placeables/derelict-car.ts';
+import { hunterClearance } from '../map/micro/portals.ts';
+import { SCALE } from '../shared/config/scale.ts';
 import { HOUSE } from '../map/micro/placeables/house.ts';
 import { WAREHOUSE } from '../map/micro/placeables/warehouse.ts';
 import { createAddressedArea } from '../map/micro/addressed.ts';
@@ -25,7 +28,7 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  * and `REGION_TYPES_VERSION`, then update both here (20.8).
  */
 const PINNED = {
-  'derelict-car': ['derelict-car-1', 'a60178570fcd6b97'],
+  'derelict-car': ['derelict-car-1', '33efb60027f47dc3'],
   'scrap-crane': ['scrap-crane-1', '1cc95ca18e36ea83'],
   salvage: ['salvage-1', '95a3245d88e07af0'],
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
@@ -355,6 +358,19 @@ test('derelict car rotates its body and reserves the rear approach', () => {
     params = car.rotate(params);
   }
   assert.equal(params.direction, 'E');
+});
+
+test('every vehicle form leaves a hunter room beside another in the next space, and an emptied one holds nothing', () => {
+  const car = PLACEABLES['derelict-car'];
+  for (const [form, { long, wide }] of Object.entries(CAR_CHASSIS)) {
+    assert.ok(CAR_BODY.wide - wide >= 2 * hunterClearance(1) && CAR_BODY.long >= long, form);
+    // Two contestants, as drawn (11.2), fit side by side.
+    assert.ok(wide * SCALE.worldUnitsPerCell >= 2 * 43, form);
+    const part = car.build({ direction: 'S', form, emptied: true }, SIZE).elements[0].template.parts[0];
+    assert.equal(part.interaction, undefined, 'an open boot is not searched');
+    assert.ok(part.appearance.carEmptied && part.appearance.carForm === form);
+  }
+  assert.ok(placeableErrors(car, { direction: 'E', form: 'van', emptied: true, table: 'general' }).length > 0);
 });
 
 test('the stamped trunk follows the chassis and spills inside its reserved approach', () => {

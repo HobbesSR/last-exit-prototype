@@ -4,6 +4,7 @@ import {
   type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
 } from '../sdk.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions, classStyles } from '../building/appearance.ts';
+import { asksForCarPark, buildCarPark } from './car-park.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { rect, bounds } from '../../../shared/shape.ts';
 import { HALL_PILLAR, HALL_PILLAR_INSET as INSET } from '../placeables/hall-pillar.ts';
@@ -76,6 +77,8 @@ const CHANNEL = { axis: 1, loot: 2, infill: 20, infillLength: 21, infillOffset: 
  * core elements; any the brief lists are left for the report.
  */
 export function buildHall(brief: RegionBrief): BuiltRegion {
+  // The car park (#1831), experimental and off by default.
+  if (asksForCarPark(brief)) return buildCarPark(brief);
   const spacing = brief.parameters?.spacing ?? DEFAULT_SPACING;
   if (typeof spacing !== 'number' || !Number.isInteger(spacing) || spacing < MIN_SPACING)
     throw new RangeError(`Hall spacing must be a whole number of cells, at least ${MIN_SPACING}.`);

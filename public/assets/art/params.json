@@ -520,6 +520,51 @@
         }
       }
     },
+    "car-hatchback": {
+      "svg": "/assets/art/car-hatchback.svg",
+      "params": {
+        "point": {
+          "footprint.width": 197,
+          "footprint.height": 96
+        }
+      }
+    },
+    "car-sedan": {
+      "svg": "/assets/art/car-sedan.svg",
+      "params": {
+        "point": {
+          "footprint.width": 226,
+          "footprint.height": 101
+        }
+      }
+    },
+    "car-pickup": {
+      "svg": "/assets/art/car-pickup.svg",
+      "params": {
+        "point": {
+          "footprint.width": 235,
+          "footprint.height": 103
+        }
+      }
+    },
+    "car-van": {
+      "svg": "/assets/art/car-van.svg",
+      "params": {
+        "point": {
+          "footprint.width": 235,
+          "footprint.height": 106
+        }
+      }
+    },
+    "car-emptied": {
+      "svg": "/assets/art/car-emptied.svg",
+      "params": {
+        "point": {
+          "footprint.width": 226,
+          "footprint.height": 101
+        }
+      }
+    },
     "crane-tracks": {
       "svg": "/assets/art/crane-tracks.svg",
       "params": {
@@ -1241,6 +1286,51 @@
       "params": {
         "footprint.width": 120,
         "footprint.height": 58
+      }
+    },
+    "car.hatchback": {
+      "asset": "car-hatchback",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 197,
+        "footprint.height": 96
+      }
+    },
+    "car.sedan": {
+      "asset": "car-sedan",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 226,
+        "footprint.height": 101
+      }
+    },
+    "car.pickup": {
+      "asset": "car-pickup",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 235,
+        "footprint.height": 103
+      }
+    },
+    "car.van": {
+      "asset": "car-van",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 235,
+        "footprint.height": 106
+      }
+    },
+    "car.emptied": {
+      "asset": "car-emptied",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 226,
+        "footprint.height": 101
       }
     },
     "crane.tracks": {

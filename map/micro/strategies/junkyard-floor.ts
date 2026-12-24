@@ -6,7 +6,7 @@ import {
   placedElements, hunterClearance, portalStands, type ProspectiveParcels, draw, rng,
   type RegionBrief, portalApproaches,
 } from '../sdk.ts';
-import { DERELICT_CAR } from '../placeables/derelict-car.ts';
+import { CAR_FORMS, CAR_PAINTS, DERELICT_CAR } from '../placeables/derelict-car.ts';
 import { salvageAt } from '../placeables/salvage.ts';
 
 /** Portals are the designed gates. Leave a second way through a long
@@ -49,6 +49,8 @@ export function siteCars(brief: RegionBrief, yard: ProspectiveParcels, arms: Cel
   const size = brief.cellSize, radius = hunterClearance(size);
   const stands = portalStands(brief).flatMap(g => g.points);
   if (!stands.length) return;
+  const vehicles = brief.parameters?.vehicles;
+  if (vehicles !== undefined && vehicles !== 'small' && vehicles !== 'full') throw new Error(`vehicles must be small or full, not ${JSON.stringify(vehicles)}.`);
   const random = rng(brief.seed, brief.id + ':cars');
   const sites = random.shuffle(yard.fill.cells.filter(c => arms.some(a =>
     c.x >= a.x && c.x < a.x + a.w - 1 && c.y >= a.y && c.y < a.y + a.h - 1)));
@@ -56,7 +58,8 @@ export function siteCars(brief: RegionBrief, yard: ProspectiveParcels, arms: Cel
   let kept = 0, attempts = 0;
   for (const { x, y } of sites.slice(0, 60)) {
     const direction = random.shuffle(['E', 'S', 'W', 'N'] as const)[0]!;
-    const car = expectPlaced(DERELICT_CAR.build({ direction, table: 'common' }, size));
+    const car = expectPlaced(DERELICT_CAR.build({ direction, table: 'common',
+      ...(vehicles === 'full' ? { form: random.shuffle(CAR_FORMS)[0]!, paint: random.int(0, CAR_PAINTS.length - 1) } : {}) }, size));
     const [body, rear] = demandShapes(car.demand, x, y, size);
     if (!yard.fits(body!) || !yard.spaced(body!) || !yard.fill.contains(rear!) || !yard.spaced(rear!)) continue;
     const patch = car.demand.clear[0]!;

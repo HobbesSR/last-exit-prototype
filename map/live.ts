@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withDepotCompound, withLaydown, withPlantWorks, withRegionParams, withoutOffParams } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withCarPark, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRegionParams, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
@@ -18,6 +18,7 @@ import { regionResultContent } from './kernel/contract.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
+import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
@@ -72,6 +73,10 @@ export interface LiveRegionParams {
   spareGround?: 'laydown' | undefined;
   /** `compound` lays each depot out as a fenced compound round one warehouse (#1833, 54.2, experimental). */
   depotLayout?: 'compound' | undefined;
+  /** Lay each hall out as a car park (experimental, #1831, 54.1). */
+  hallLayout?: 'car-park' | undefined;
+  /** Full-size vehicles in each junkyard (experimental, #1831). */
+  vehicles?: 'full' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
@@ -85,22 +90,32 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
   });
 }
 
+/** The bundled library with a server's region parameters applied, or undefined when none is given. */
+export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
+  const { plantLayout, spareGround, depotLayout, hallLayout, vehicles, ...shared } = regionParams;
+  if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
+  if (spareGround !== undefined && spareGround !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(spareGround)}.`);
+  if (depotLayout !== undefined && depotLayout !== 'compound') throw new Error(`depotLayout must be compound when given, not ${JSON.stringify(depotLayout)}.`);
+  if (hallLayout !== undefined && hallLayout !== 'car-park') throw new Error(`hallLayout must be car-park when given, not ${JSON.stringify(hallLayout)}.`);
+  if (vehicles !== undefined && vehicles !== 'full') throw new Error(`vehicles must be full when given, not ${JSON.stringify(vehicles)}.`);
+  const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
+  let library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
+  if (plantLayout) library = withPlantWorks(library ?? bundledLibrary(params));
+  if (spareGround) library = withLaydown(library ?? bundledLibrary(params));
+  if (depotLayout) library = withDepotCompound(library ?? bundledLibrary(params));
+  if (hallLayout) library = withCarPark(library ?? bundledLibrary(params));
+  if (vehicles) library = withFullVehicles(library ?? bundledLibrary(params));
+  return library;
+}
+
 export function generateLiveMap(
   seed: number,
   content: MatchContent = defaultContent(),
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   regionParams: LiveRegionParams = {},
 ): GameMap {
-  const params = liveChainParams(content, size);
-  const { plantLayout, spareGround, depotLayout, ...shared } = regionParams;
-  if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
-  if (spareGround !== undefined && spareGround !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(spareGround)}.`);
-  if (depotLayout !== undefined && depotLayout !== 'compound') throw new Error(`depotLayout must be compound when given, not ${JSON.stringify(depotLayout)}.`);
-  const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
-  let library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
-  if (plantLayout) library = withPlantWorks(library ?? bundledLibrary(params));
-  if (spareGround) library = withLaydown(library ?? bundledLibrary(params));
-  if (depotLayout) library = withDepotCompound(library ?? bundledLibrary(params));
+  const params = liveChainParams(content, size), { plantLayout, spareGround, depotLayout, hallLayout, vehicles, ...given } = regionParams;
+  const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
   if (given.buildingStyles) map.generator += '-styles';
@@ -108,6 +123,8 @@ export function generateLiveMap(
   if (plantLayout) map.generator += '-plant-works';
   if (spareGround) map.generator += '-laydown';
   if (depotLayout) map.generator += '-depot-compound';
+  if (hallLayout) map.generator += '-car-park';
+  if (vehicles) map.generator += '-full-vehicles';
   return map;
 }
 

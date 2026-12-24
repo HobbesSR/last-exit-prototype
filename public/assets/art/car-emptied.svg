@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226 101" width="226" height="101">
+  <rect id="footprint" x="0" y="0" width="226" height="101" fill="none"/>
+  <path data-role="car.tyre" fill="#27313b" d="M1 13 L37 13 L37 88 L1 88 Z"/>
+  <path data-role="material.dark" fill="#3a5a63" d="M6 19 L33 19 L33 82 L6 82 Z"/>
+  <path data-role="car.tyre" fill="#27313b" d="M12 60 L24 57 L28 71 L15 73 Z M14 30 L27 27 L25 33 L16 36 Z"/>
+  <path data-role="material.light" fill="#8db4b7" d="M37 11 L43 11 L43 90 L37 90 Z"/>
+  <path data-role="car.bumper" fill="#d4c7ab" d="M1 22 L3.5 22 L3.5 79 L1 79 Z"/>
+</svg>

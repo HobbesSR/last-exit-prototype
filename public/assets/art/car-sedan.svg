@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226 101" width="226" height="101">
+  <rect id="footprint" x="0" y="0" width="226" height="101" fill="none"/>
+  <path data-role="car.tyre" fill="#27313b" d="M0 16 L4 7 L14 4 L148 4 L151 0 L160 0 L159 4 L204 4 L218 9 L225 21 L225 80 L218 92 L204 97 L159 97 L160 101 L151 101 L148 97 L14 97 L4 94 L0 85 Z"/>
+  <path data-role="material" fill="#4f8c92" d="M3.5 17 L7 10 L15 7.5 L203 7.5 L216 12 L221.5 22 L221.5 79 L216 89 L203 93.5 L15 93.5 L7 91 L3.5 84 Z"/>
+  <path data-role="material.light" fill="#8db4b7" d="M164 27 L203 30 L203 71 L164 74 Z"/>
+  <path data-role="material.dark" fill="#3a5a63" d="M204.5 18 L206.5 18 L206.5 83 L204.5 83 Z M39 15 L41 15 L41 86 L39 86 Z"/>
+  <path data-role="material.dark" fill="#3a5a63" d="M176 9 L196 9 L189 17 L181 14 Z"/>
+  <path data-role="car.tyre" fill="#27313b" d="M47 17 L68 9.5 L132 9.5 L157 18 L157 83 L132 91.5 L68 91.5 L47 84 Z"/>
+  <path data-role="car.glass" fill="#458d8c" d="M50 20 L67 17 L67 84 L50 81 Z M131 16 L154 20.5 L154 80.5 L131 85 Z"/>
+  <path data-role="car.glass" fill="#458d8c" d="M72 12 L96.5 12 L96.5 16 L72 18 Z M72 83 L96.5 85 L96.5 89 L72 89 Z M101.5 12 L127 12 L129 17 L101.5 16 Z M101.5 85 L129 84 L127 89 L101.5 89 Z"/>
+  <path data-role="material" fill="#4f8c92" d="M70 19 L128 18.5 L128 82.5 L70 82 Z"/>
+  <path data-role="material.light" fill="#8db4b7" d="M77 26 L121 26 L121 75 L77 75 Z"/>
+  <path data-role="car.bumper" fill="#d4c7ab" d="M213 13.5 L218 16 L220.5 23 L220.5 29 L216 27 Z M216 74 L220.5 72 L220.5 78 L218 85 L213 87.5 Z"/>
+  <path data-role="car.enamel" fill="#bd694e" d="M4 17 L9 12 L12 12 L12 27 L4 27 Z M4 74 L12 74 L12 89 L9 89 L4 84 Z"/>
+  <path data-role="car.tyre" fill="#27313b" d="M140 30 L145 39 L153 42 L145 41 L141 51 L143 41 L136 36 L143 38 Z"/>
+  <path data-role="car.bumper" fill="#d4c7ab" d="M5 41 L9 41 L9 60 L5 60 Z"/>
+  <path data-role="car.tyre" fill="#27313b" d="M217 37 L221 37 L221 64 L217 64 Z"/>
+</svg>

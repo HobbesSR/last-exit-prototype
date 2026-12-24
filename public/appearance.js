@@ -737,17 +737,20 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
       const baseColor = swatch(mark.color, L.awningsYellow);
       const stripeColor = applyLightSample(art.wear ? mix(baseColor, U.nightAsphalt, 0.18) : baseColor, light, 0.25);
       const count = mark.count ?? 4;
-      const step = b.w / count;
+      // Bays lie side by side along `u` and run `v` deep, with a wheel stop at the head.
+      const head = mark.head ?? 'S', flat = head === 'N' || head === 'S';
+      const [u0, span, v0, deep] = flat ? [b.x, b.w, b.y, b.h] : [b.y, b.h, b.x, b.w];
+      const step = span / count, stop = head === 'S' || head === 'E' ? v0 + deep - 7 : v0 + 3;
       const ops = [];
       for (let i = 0; i <= count; i++) {
-        const sx = Math.round(b.x + i * step);
-        ops.push({ op: 'line', x1: sx, y1: b.y, x2: sx, y2: b.y + b.h, width: 3, color: stripeColor, alpha: 0.78 });
+        const u = Math.round(u0 + i * step);
+        ops.push({ op: 'line', ...(flat ? { x1: u, y1: v0, x2: u, y2: v0 + deep } : { x1: v0, y1: u, x2: v0 + deep, y2: u }), width: 3, color: stripeColor, alpha: 0.78 });
       }
       // Front wheel-stop bar across each bay
       for (let i = 0; i < count; i++) {
-        const bx = Math.round(b.x + i * step + 8);
-        const bw = Math.max(8, Math.round(step - 16));
-        ops.push({ op: 'fillRect', x: bx, y: b.y + b.h - 7, w: bw, h: 4, color: stripeColor, alpha: 0.72 });
+        const u = Math.round(u0 + i * step + 8);
+        const wide = Math.max(8, Math.round(step - 16));
+        ops.push({ op: 'fillRect', ...(flat ? { x: u, y: stop, w: wide, h: 4 } : { x: stop, y: u, w: 4, h: wide }), color: stripeColor, alpha: 0.72 });
       }
       items.push({
         layer: 'commercial',
@@ -755,6 +758,18 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
         bounds: { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 },
         ops,
       });
+    } else if (mark.kind === 'lane-arrows') {
+      const base = swatch(mark.color, L.dirtyCream), color = applyLightSample(art.wear ? mix(base, U.nightAsphalt, 0.3) : base, light, 0.25);
+      const count = mark.count ?? 1, along = mark.side === 'E' || mark.side === 'W', sign = mark.side === 'E' || mark.side === 'S' ? 1 : -1;
+      const ops = [];
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count, mx = along ? b.x + b.w * t : cx, my = along ? cy : b.y + b.h * t;
+        // Drawn pointing along `a`, `c` across it.
+        const line = (a1, c1, a2, c2) => ops.push({ op: 'line', width: 6, color, alpha: 0.6, ...(along
+          ? { x1: mx + sign * a1, y1: my + c1, x2: mx + sign * a2, y2: my + c2 } : { x1: mx + c1, y1: my + sign * a1, x2: mx + c2, y2: my + sign * a2 }) });
+        line(-30, 0, 26, 0); line(10, -15, 29, 1); line(10, 15, 29, -1);
+      }
+      items.push({ layer: 'commercial', id: mark.id || 'lane-arrows', bounds: { x: b.x - 4, y: b.y - 4, w: b.w + 8, h: b.h + 8 }, ops });
     } else if (mark.kind === 'awning') {
       const baseCoral = swatch(mark.color, L.weatheredCoral);
       const stripeAlt = swatch(mark.stripeColor, L.dirtyCream);

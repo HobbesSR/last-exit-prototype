@@ -129,6 +129,18 @@
                 <option value="compound">Fenced compound</option>
               </select></label
             >
+            <label data-tip="Hall layout (#1831, experimental). Pillars is today's pillar lattice. Car park has marked spaces, driving lanes, parked vehicles and a broken roof. Applies to any library source."
+              >Hall layout<select id="hallLayout">
+                <option value="pillars" selected>Pillars</option>
+                <option value="car-park">Car park</option>
+              </select></label
+            >
+            <label data-tip="Junkyard vehicles (#1831, experimental). Small is today's sedan. Full size draws hatchbacks, sedans, pickups and vans that two players would fit in. Applies to any library source."
+              >Junkyard vehicles<select id="vehicles">
+                <option value="small" selected>Small</option>
+                <option value="full">Full size</option>
+              </select></label
+            >
             <div class="pair">
               <button id="generate" type="button" class="ui-button is-primary">Generate</button
               ><button id="random" type="button" class="ui-button">New seed</button>

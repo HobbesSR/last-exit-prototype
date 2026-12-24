@@ -30,7 +30,7 @@ const HELP = `last-exit-map: maps from the generation chain (51), built by the g
 Commands:
   generate --seed SEED ${PARAM_FLAGS} [--cell-size N] [--library FILE] [--layout-only true] [--out FILE] [--format json|bson]
            [--png FILE] [--svg FILE] [--region ID]   (a picture of the built map, or of one region and its surroundings)
-           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]] [--shipyard-fences all|strong] [--plant-layout yard|works] [--spare-ground open|laydown] [--depot-layout yard|compound]   (the Map Lab's experiment toggles)
+           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]] [--shipyard-fences all|strong] [--plant-layout yard|works] [--spare-ground open|laydown] [--depot-layout yard|compound] [--hall-layout pillars|car-park] [--vehicles small|full]   (the Map Lab's experiment toggles)
            A link that opens the map in the Map Lab goes to stderr, or with a picture and no --out, into its facts.
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
@@ -146,11 +146,13 @@ try {
       if (imported.experiments.plantLayout !== undefined) o.plantLayout ??= imported.experiments.plantLayout;
       if (imported.experiments.spareGround !== undefined) o.spareGround ??= imported.experiments.spareGround;
       if (imported.experiments.depotLayout !== undefined) o.depotLayout ??= imported.experiments.depotLayout;
+      if (imported.experiments.hallLayout !== undefined) o.hallLayout ??= imported.experiments.hallLayout;
+      if (imported.experiments.vehicles !== undefined) o.vehicles ??= imported.experiments.vehicles;
     }
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
-    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined || o.shipyardFences !== undefined || o.plantLayout !== undefined || o.spareGround !== undefined || o.depotLayout !== undefined;
+    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined || o.shipyardFences !== undefined || o.plantLayout !== undefined || o.spareGround !== undefined || o.depotLayout !== undefined || o.hallLayout !== undefined || o.vehicles !== undefined;
     if (toggled && o.library !== undefined) throw new Error('the experiment toggles apply to the bundled library; drop --library or the toggles');
     const experiments = mapExperiments({
       ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
@@ -159,6 +161,8 @@ try {
       ...(o.plantLayout !== undefined ? { plantLayout: o.plantLayout } : {}),
       ...(o.spareGround !== undefined ? { spareGround: o.spareGround } : {}),
       ...(o.depotLayout !== undefined ? { depotLayout: o.depotLayout } : {}),
+      ...(o.hallLayout !== undefined ? { hallLayout: o.hallLayout } : {}),
+      ...(o.vehicles !== undefined ? { vehicles: o.vehicles } : {}),
     });
     // Keep the complete recipe, including body radii. chainParams resolves CLI aliases last.
     const recipeParams = chainParams({ ...imported?.params, ...params(o) });

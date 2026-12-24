@@ -112,7 +112,7 @@ test('odd shapes keep every way in reachable, and the vehicle gate faces the sid
   for (const mask of ['field', 'ell']) for (const seed of [1, 2, 3]) sound(build(mask, seed, MASKS[mask]), `${mask} ${seed}`);
   const [cells] = lot(40, 40), doors = [4, 14, 24, 34].map(x => ({ id: `s${x}`, axis: 'h', x, y: 40, length: 2 }));
   const result = build('front', 5, [cells, doors]), fence = boxOf(named(result, 'depot-fence'));
-  for (const car of named(result, 'depot-car').map(e => boxOf([e]))) assert.ok(car.y > fence.y + fence.h - 4 * SIZE, 'cars stand by the south fence');
+  for (const car of named(result, 'depot-car').map(e => boxOf([e]))) assert.ok(car.y > fence.y + fence.h - 6 * SIZE, 'cars stand by the south fence');
 });
 
 test('good loot is under a roof, with one case out in the yard', () => {

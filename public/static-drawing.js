@@ -456,10 +456,13 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     if (o.appearance?.car) {
       const angle = 'ESWN'.indexOf(o.appearance.car) * Math.PI / 2;
-      const car = ART_BINDINGS['car.body'];
+      const { carForm, carEmptied, material } = o.appearance;
+      const car = ART_BINDINGS[carForm ? `car.${carForm}` : 'car.body'] ?? ART_BINDINGS['car.sedan'];
       // fitPoint stretches first and rotates around the footprint centre.
       const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
-      recordPoint(cache, art.get(car.asset), car, o, { ink }, box, null, { angle });
+      const context = carForm ? { ink, material, overrides } : { ink };
+      recordPoint(cache, art.get(car.asset), car, o, context, box, null, { angle });
+      if (carEmptied) recordPoint(cache, art.get(ART_BINDINGS['car.emptied'].asset), ART_BINDINGS['car.emptied'], o, context, box, null, { angle });
       continue;
     }
     const polygon = polygons.get(o);

@@ -932,10 +932,10 @@ test('salvage production recording keeps detail inside the zoom-sensitive polygo
 });
 
 test('a parked car casts one prop shadow fitted to the rotated bodywork', () => {
-  for (const car of ['E', 'S', 'W', 'N']) {
-    const horizontal = car === 'E' || car === 'W';
-    const w = horizontal ? 120 : 58, h = horizontal ? 58 : 120;
-    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car } };
+  for (const [car, looks] of [['E'], ['S'], ['W'], ['N'], ['E', { carForm: 'van', material: 'awningsYellow' }], ['S', { carForm: 'pickup', material: 'oxidizedMetal', carEmptied: true }]]) {
+    const horizontal = car === 'E' || car === 'W', [long, wide] = looks ? [235, 106] : [120, 58];
+    const w = horizontal ? long : wide, h = horizontal ? wide : long;
+    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car, ...looks } };
     const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     const ink = themeColors('signature');

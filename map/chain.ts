@@ -80,6 +80,21 @@ export function withDepotCompound(library: ChainLibrary): ChainLibrary {
   return { ...library, cellClasses };
 }
 
+/** The library with each hall laid out as a partly covered car park (experimental, #1831, 54.1). */
+export function withCarPark(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(library, 'hall', { hallLayout: 'car-park' });
+}
+
+/** The library with each junkyard's vehicles at full size (experimental, #1831, 11.2.5). */
+export function withFullVehicles(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(library, 'junkyard', { vehicles: 'full' });
+}
+
+function withTypeParam(library: ChainLibrary, type: string, params: Record<string, string>): ChainLibrary {
+  return { ...library, cellClasses: Object.fromEntries(Object.entries(library.cellClasses).map(([name, cls]) => [name,
+    cls.regionType === type ? { ...cls, params: { ...params, ...cls.params } } : cls])) };
+}
+
 /**
  * Macro's layer of `generate` alone (#821): the same Layout, with no region built. Its views
  * through the briefs are those `generate` gives for the same arguments; it has no built map or
