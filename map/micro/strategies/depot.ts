@@ -7,6 +7,7 @@ import {
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
 import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
+import { asksForCompound, buildDepotCompound } from './depot-compound.ts';
 import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -70,8 +71,10 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
   if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
     throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
-  const laydown = asksForLaydown(brief), mask = createFillMask(brief), size = brief.cellSize;
+  // The fenced compound (#1833), experimental and off by default. Its parameter is checked even where nothing fits.
+  const compound = asksForCompound(brief), laydown = asksForLaydown(brief), mask = createFillMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
+  if (compound) return buildDepotCompound(brief, observe);
   if (!largestRectangle(mask, MIN_SIDE)) return unusedLot(brief, 'freight');
   // Lines run along u. `alongX` maps (u, v) to (x, y), or else to (y, x).
   const alongX = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;

@@ -97,10 +97,15 @@ const apart = (shapes: readonly Shape[]) => shapes.reduce<Shape[]>((kept, s) => 
  * run. A group too long for its place is tried shorter. The canvas proves the portal promise as it takes them.
  * Returns the groups it committed, by kind; on a staged canvas the cord may still refuse some.
  */
-function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock, density: number): Partial<Record<Group, number>> {
+function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock, density: number,
+  within: (cell: Cell) => boolean = () => true): Partial<Record<Group, number>> {
   const random = rng(brief.seed, `${brief.id}:laydown`), size = brief.cellSize;
-  const cells = [...canvas.fill.cells].sort(compareCells), placed: Partial<Record<Group, number>> = {};
+  const cells = canvas.fill.cells.filter(within).sort(compareCells), placed: Partial<Record<Group, number>> = {};
   if (!cells.length || density <= 0) return placed;
+  // A second pass over the same canvas numbers its groups after the first's highest, since the cord may have refused one
+  // between, and counts the first's `once` groups.
+  const before = canvas.elements.filter(e => e.label.startsWith('laydown-')).map(e => e.label.split('-'));
+  const earlier = Math.max(0, ...before.map(([, , number]) => Number(number))), stood = new Set(before.map(([, group]) => group));
   const near = new Set(portalMargin(brief, 1).map(cellKey)), hinted = new Set(hintedCells(brief).map(cellKey));
   const inward = (c: Cell) => [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }].filter(d => !canvas.fill.has(c.x - d.x, c.y - d.y));
   const sites = random.shuffle(cells.filter(c => !near.has(cellKey(c)))).map(cell => ({ cell, edges: inward(cell) }));
@@ -118,7 +123,7 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
     const middle = { kind: 'rect' as const, x: (cell.x + 0.4) * size, y: (cell.y + 0.4) * size, w: 0.2 * size, h: 0.2 * size };
     if (!canvas.fits(middle) || !canvas.spaced(middle, GAP * size)) continue;
     tries++;
-    const choices = GROUPS[stock].filter(g => !g.once || !placed[g.group]);
+    const choices = GROUPS[stock].filter(g => !g.once || !placed[g.group] && !stood.has(g.group));
     let roll = random.next() * choices.reduce((sum, g) => sum + g.weight, 0);
     const group = (choices.find(g => (roll -= g.weight) < 0) ?? choices[0]!).group;
     const edge = edges.length ? edges[random.int(0, edges.length - 1)]! : null;
@@ -128,7 +133,7 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
     const least = single || group === 'forklift' || group === 'spare' || group === 'pipes' ? 1 : edge ? 2 : 3;
     for (let count = Math.min(random.int(3, 5), LONGEST[group] ?? 5); count >= least; count--) {
       const at = (p: Piece) => ({ x: (cell.x + 0.5 + p.u * cos(angle) - p.v * sin(angle)) * size, y: (cell.y + 0.5 + p.u * sin(angle) + p.v * cos(angle)) * size });
-      const elements = pieces(group, count, size, random).map((p, i) => p.place(at(p), angle, `laydown-${group}-${groups + 1}-${i + 1}`));
+      const elements = pieces(group, count, size, random).map((p, i) => p.place(at(p), angle, `laydown-${group}-${earlier + groups + 1}-${i + 1}`));
       if (edge) {
         // Back the whole group onto the edge, whatever its lean.
         const boxes = elements.flatMap(e => elementShapes(e)).map(bounds);
@@ -149,10 +154,14 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
   return placed;
 }
 
-/** Stock on the ground a depot or plant leaves open, proved once against its live cord. Returns the groups that stood. */
-export function stockSpareGround(brief: RegionBrief, cord: ProspectiveParcels, stock: LaydownStock): number {
+/**
+ * Stock on the ground a depot or plant leaves open, or the part of it `within` takes, proved once against its live
+ * cord. Returns the groups that stood.
+ */
+export function stockSpareGround(brief: RegionBrief, cord: ProspectiveParcels, stock: LaydownStock,
+  { within, density = SPARE_DENSITY }: { within?: (cell: Cell) => boolean; density?: number } = {}): number {
   const stage = cord.stage();
-  layGroups(brief, stage.canvas, stock, SPARE_DENSITY);
+  layGroups(brief, stage.canvas, stock, density, within);
   return stage.flush().filter(Boolean).length;
 }
 
@@ -176,8 +185,11 @@ export function buildLaydown(brief: RegionBrief): BuiltRegion {
 /** What a depot or plant makes of a lot its own layout can't use: a laydown yard where asked for, or nothing. */
 export function unusedLot(brief: RegionBrief, stock: LaydownStock): BuiltRegion {
   // The brief's `density` is the parent's own, so it says nothing about the stock.
-  return asksForLaydown(brief) ? layWhole(brief, stock, DEFAULT_DENSITY) : unfilledRegion(brief);
+  return asksForLaydown(brief) ? layLot(brief, stock) : unfilledRegion(brief);
 }
+
+/** A whole lot of stock at the usual density. */
+export const layLot = (brief: RegionBrief, stock: LaydownStock): BuiltRegion => layWhole(brief, stock, DEFAULT_DENSITY);
 
 function layWhole(brief: RegionBrief, stock: LaydownStock, density: number): BuiltRegion {
   if (!createFillMask(brief).cells.length) return unfilledRegion(brief);

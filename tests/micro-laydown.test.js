@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHAIN_LIBRARY, withLaydown } from '../map/chain.ts';
+import { liveCord } from '../map/micro/sdk.ts';
+import { stockSpareGround } from '../map/micro/strategies/laydown.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
@@ -88,4 +90,16 @@ test('the switch reaches depots, plants and blocks, and leaves the bundled libra
     else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
   }
   assert.ok(Object.values(CHAIN_LIBRARY.cellClasses).every(cls => cls.params?.spareGround === undefined));
+});
+
+test('a second pass numbers its groups after the highest so far and lays no second forklift', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const cord = liveCord(briefOf('depot')('twice', seed, ...MASKS.field), 'Depot');
+    // Group 7 of a pass whose others were refused.
+    assert.ok(cord.commit({ elements: [{ label: 'laydown-forklift-7-1', x: 10 * SIZE, y: 10 * SIZE,
+      template: { w: SIZE, h: SIZE, parts: [{ part: 'obstacle', kind: 'crate', shape: rect(0, 0, SIZE, SIZE) }] } }] }));
+    assert.ok(stockSpareGround(briefOf('depot')('twice', seed, ...MASKS.field), cord, 'freight', { density: 0.3 }) > 3);
+    const later = cord.elements.slice(1).map(e => e.label.split('-'));
+    assert.ok(later.every(([, group, number]) => group !== 'forklift' && Number(number) > 7), `seed ${seed}`);
+  }
 });
