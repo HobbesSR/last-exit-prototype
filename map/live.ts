@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withPlantWorks, withRegionParams, withoutOffParams } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withLaydown, withPlantWorks, withRegionParams, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
@@ -68,6 +68,8 @@ export interface LiveRegionParams {
   shipyardFences?: 'strong' | undefined;
   /** `works` builds plants as labyrinthine works, each with an extra charger (#1834, experimental). */
   plantLayout?: 'works' | undefined;
+  /** `laydown` spreads yard stock over the ground depots and plants leave (54.2, experimental). */
+  spareGround?: 'laydown' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
@@ -88,16 +90,19 @@ export function generateLiveMap(
   regionParams: LiveRegionParams = {},
 ): GameMap {
   const params = liveChainParams(content, size);
-  const { plantLayout, ...shared } = regionParams;
+  const { plantLayout, spareGround, ...shared } = regionParams;
   if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
+  if (spareGround !== undefined && spareGround !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(spareGround)}.`);
   const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
   let library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
   if (plantLayout) library = withPlantWorks(library ?? bundledLibrary(params));
+  if (spareGround) library = withLaydown(library ?? bundledLibrary(params));
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
   if (given.buildingStyles) map.generator += '-styles';
   if (given.shipyardFences) map.generator += '-shipyard-fences';
   if (plantLayout) map.generator += '-plant-works';
+  if (spareGround) map.generator += '-laydown';
   return map;
 }
 

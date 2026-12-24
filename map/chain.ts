@@ -64,6 +64,16 @@ export function withPlantWorks(library: ChainLibrary): ChainLibrary {
 }
 
 /**
+ * The library with each depot and plant, and each block's depot lots, spreading laydown stock over the ground their own
+ * layouts leave (experimental, 54.2 `laydown`).
+ */
+export function withLaydown(library: ChainLibrary): ChainLibrary {
+  const cellClasses = Object.fromEntries(Object.entries(library.cellClasses).map(([name, cls]) => [name,
+    ['depot', 'plant', 'block'].includes(cls.regionType) ? { ...cls, params: { spareGround: 'laydown', ...cls.params } } : cls]));
+  return { ...library, cellClasses };
+}
+
+/**
  * Macro's layer of `generate` alone (#821): the same Layout, with no region built. Its views
  * through the briefs are those `generate` gives for the same arguments; it has no built map or
  * report. A test of macro, or of what macro hands a builder, reads it without paying for the builds.

@@ -16,6 +16,7 @@ import type { ObstacleAppearance } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
+import { asksForLaydown, buildLaydown, stockSpareGround } from './laydown.ts';
 import { asksForWorks, buildPlantWorks } from './plant-works.ts';
 
 /** The catalogue's proposed shape need (54), as `depot`'s: a contained square at least this many cells a side. */
@@ -82,11 +83,11 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const density = fraction(brief, 'Plant', 'density', DEFAULT_DENSITY);
   const shedChance = fraction(brief, 'Plant', 'shed', DEFAULT_SHED);
   // The works layout (#1834), experimental and off by default. Its parameters are checked even where nothing fits.
-  const works = asksForWorks(brief);
+  const works = asksForWorks(brief), laydown = asksForLaydown(brief);
   const mask = createFillMask(brief), accessMask = createAccessMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
   // Eligibility is the original area's; the boxes themselves must fit the reduced fill (20.6).
-  if (!largestRectangle(createRegionMask(brief), MIN_SIDE)) return unfilledRegion(brief);
+  if (!largestRectangle(createRegionMask(brief), MIN_SIDE)) return laydown ? buildLaydown(brief, 'works') : unfilledRegion(brief);
   if (works) return buildPlantWorks(brief);
   // Up to `ROUTED_PORTAL_LIMIT` portals, a live cord joins them (20.10); past that, keeping it is too dear,
   // and boxes keep an aisle from the boundary instead.
@@ -259,6 +260,9 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
     explosiveBarrels = keptBarrels ? keptBarrels.filter(Boolean).length : sitedBarrels;
   }
 
+  // Stock takes the open ground that is left (experimental, `spareGround`). Without a cord nothing would prove it safe.
+  const stocked: Record<string, number> = laydown && coordinator ? { laydown: stockSpareGround(brief, coordinator, 'works') } : {};
+
   const elements = [...canvas.elements];
   const loot = placeExplicitLoot(brief, elements, [
     // #1826 / 17.8: plant has very little, low/basic tier loot; star crates only sometimes, in choice spots.
@@ -270,6 +274,6 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   ]);
   return attestPortalConnectivity(
     builtRegion(brief, elements, loot, [], { machines: machines.size, pipes, sheds, designed, infillCrates,
-      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
+      ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked }),
   );
 }
