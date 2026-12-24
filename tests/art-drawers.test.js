@@ -1006,6 +1006,23 @@ test('the tracked base casts one shadow and its raised boom fades over the aisle
   }
 });
 
+test('a roof wider than the screen is drawn as soon as its edge comes into view (#1831)', async () => {
+  const { FrameView } = await import('../public/frame-drawing.js');
+  const roof = { id: 'park', groupId: 'park', x: 0, y: 0, origin: { x: 0, y: 0 }, cellSize: 48, bounds: { x: 0, y: 0, w: 1728, h: 1440 },
+    cells: Array.from({ length: 36 * 30 }, (_, i) => ({ x: i % 36, y: Math.floor(i / 36) })), thresholds: [] };
+  const { map } = arena({ cols: 32, rows: 8, roofs: [roof] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { covers, roofCovers } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const view = Object.assign(new FrameView(), { fogged: true, halfWidth: 600, halfHeight: 400, cy: 720 });
+  const drawn = cx => {
+    view.cx = cx;
+    fadeCovers(covers, { map, eye: { x: cx, y: 720 }, openings: new Map(), insideGroupIds: new Set(), insideIds: new Set() }, 1000, view);
+    return roofCovers.get('park').group.visible;
+  };
+  assert.ok(drawn(1728 + 600), 'its edge is at the edge of the screen');
+  assert.ok(!drawn(5000), 'far away it is not drawn');
+});
+
 test('what is under a roof shows exactly while the drawing opens that roof, before the eye crosses the threshold', async () => {
   const core = await initCoreSight();
   const { map } = arena({ cols: 12, rows: 12, buildings: [{ id: 'room', x: 192, y: 192, w: 144, h: 144 }, { id: 'other', x: 384, y: 192, w: 96, h: 96 }],
