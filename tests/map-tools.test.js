@@ -124,6 +124,9 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.throws(() => stateOf('lab', {}, { plantLayout: 'maze' }), /must be yard or works/);
   assert.equal(experimentLibrary(CHAIN_LIBRARY, { plantLayout: 'works' }).cellClasses.plant.params.plantLayout, 'works');
   assert.deepEqual(stateOf('lab', {}, { spareGround: 'open' }).experiments, {}, 'open ground is the default');
+  assert.deepEqual(stateOf('lab', {}, { depotLayout: 'yard' }).experiments, {}, 'the crate yard is the default');
+  assert.throws(() => stateOf('lab', {}, { depotLayout: 'maze' }), /must be yard or compound/);
+  assert.equal(experimentLibrary(CHAIN_LIBRARY, { depotLayout: 'compound' }).cellClasses.depot.params.depotLayout, 'compound');
   assert.throws(() => stateOf('lab', {}, { spareGround: 'lawn' }), /must be open or laydown/);
   assert.equal(experimentLibrary(CHAIN_LIBRARY, { spareGround: 'laydown' }).cellClasses.depot.params.spareGround, 'laydown');
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.

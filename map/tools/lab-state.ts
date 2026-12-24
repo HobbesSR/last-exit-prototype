@@ -8,7 +8,7 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withLaydown, withPlantWorks, withRegionParams } from '../chain.ts';
+import { withDepotCompound, withLaydown, withPlantWorks, withRegionParams } from '../chain.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -32,6 +32,8 @@ export interface MapExperiments {
   plantLayout?: 'works';
   /** Spread laydown stock over the ground depots and plants leave (54.2). */
   spareGround?: 'laydown';
+  /** Lay each depot out as a fenced compound (#1833, 54.2). */
+  depotLayout?: 'compound';
 }
 
 export interface MapLabState {
@@ -58,10 +60,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
   const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround'];
+  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround } = toggles;
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout } = toggles;
   const result: MapExperiments = {};
   if (shipyardFences !== undefined && shipyardFences !== 'all') {
     if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
@@ -74,6 +76,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (spareGround !== undefined && spareGround !== 'open') {
     if (spareGround !== 'laydown') throw new Error('experiments.spareGround must be open or laydown');
     result.spareGround = spareGround;
+  }
+  if (depotLayout !== undefined && depotLayout !== 'yard') {
+    if (depotLayout !== 'compound') throw new Error('experiments.depotLayout must be yard or compound');
+    result.depotLayout = depotLayout;
   }
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
@@ -94,8 +100,9 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
   const fenced = experiments.shipyardFences ? withRegionParams(library, { shipyardFences: experiments.shipyardFences }) : library;
   const planted = experiments.plantLayout ? withPlantWorks(fenced) : fenced;
+  const stocked = experiments.spareGround ? withLaydown(planted) : planted;
   return {
-    ...(experiments.spareGround ? withLaydown(planted) : planted),
+    ...(experiments.depotLayout ? withDepotCompound(stocked) : stocked),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }
@@ -111,8 +118,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround }) };
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

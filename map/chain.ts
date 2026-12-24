@@ -73,6 +73,13 @@ export function withLaydown(library: ChainLibrary): ChainLibrary {
   return { ...library, cellClasses };
 }
 
+/** The library with each depot, and each block's depot lots, laid out as a fenced compound (experimental, #1833, 54.2). */
+export function withDepotCompound(library: ChainLibrary): ChainLibrary {
+  const cellClasses = Object.fromEntries(Object.entries(library.cellClasses).map(([name, cls]) => [name,
+    ['depot', 'block'].includes(cls.regionType) ? { ...cls, params: { depotLayout: 'compound', ...cls.params } } : cls]));
+  return { ...library, cellClasses };
+}
+
 /**
  * Macro's layer of `generate` alone (#821): the same Layout, with no region built. Its views
  * through the briefs are those `generate` gives for the same arguments; it has no built map or
