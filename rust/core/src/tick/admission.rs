@@ -464,6 +464,7 @@ mod tests {
             deadlines: Default::default(),
             projector: None,
             dash: None,
+            fling: None,
             statuses: BTreeMap::new(),
         }
     }

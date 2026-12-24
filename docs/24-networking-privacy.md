@@ -94,7 +94,8 @@ rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are uncha
   (#1558, `WIRE_VERSION` 19) is present only while bleeding; no other player's bleed is sent. Own `burnt` (#1558
   step 5, `WIRE_VERSION` 21), the maximum health lost to burn, is present only once burned; other players' `maxHp`
   already shows the reduced maximum. Own `dash` (#2178, `WIRE_VERSION` 34), the end tick and direction of a Dash under way,
-  is present only while it lasts, for prediction; no other player's is sent. Own `bleedDrained` (#1572, `WIRE_VERSION` 23), cumulative health drained by
+  is present only while it lasts, for prediction; no other player's is sent. Own `fling` (`WIRE_VERSION` 35), the end tick and
+  starting velocity of the momentum a grappling hook left, follows the same rule. Own `bleedDrained` (#1572, `WIRE_VERSION` 23), cumulative health drained by
   bleed, and `hitDamaged` (#1572, `WIRE_VERSION` 23), cumulative health removed by hits/hazards after shield
   absorption, are present only once positive; no other player's is sent. Own `reloadsCompleted` (#1614, `WIRE_VERSION`
   30), cumulative completed reloads, is present only once positive; no other player's is sent. Inventory slots stay

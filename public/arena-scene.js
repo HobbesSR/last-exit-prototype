@@ -7,7 +7,7 @@ import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRad
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
-import { easeEye } from './eye.js';
+import { EYE_SLACK, easeEye } from './eye.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
 import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint, lightingFields } from './appearance.js';
@@ -277,7 +277,7 @@ export function makeArenaScene(api) {
       this.eyeBodyKey = eyeBodyKey;
       const local = api.localPhysics?.(), correction = local ? api.takeCorrection?.() : null;
       this.eye = easeEye(this.eye, focus, { cut: bodyCut, local, correction, delta, rawDelta,
-        clear: (from, to) => sweptClear(map, from, to, selfBody ? bodyRadius(selfBody.shape) : 12) });
+        clear: (from, to) => sweptClear(map, from, to, (selfBody ? bodyRadius(selfBody.shape) : 12) - EYE_SLACK) });
       return this.eye;
     }
     /** Cover only playable ground with the out-of-sight shade wash so void never takes fog (#1606). */

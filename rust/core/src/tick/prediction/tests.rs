@@ -67,6 +67,7 @@ fn frame(tick: Tick, spent: Option<u64>, x: f64) -> PredictionFrame {
         boost: 0,
         stun: 0,
         dash: None,
+        fling: None,
         dash_ready_at: None,
         selected: 0,
         closed_gates: Vec::new(),

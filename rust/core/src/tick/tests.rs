@@ -138,6 +138,7 @@ fn actor(presence: Presence) -> Actor {
         deadlines: Deadlines::default(),
         projector: None,
         dash: None,
+        fling: None,
         statuses: BTreeMap::new(),
     }
 }

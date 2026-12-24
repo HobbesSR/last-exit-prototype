@@ -23,7 +23,7 @@ const actorEntry = ({ id, value: a }) => {
     inventory: { slots: slots.map(slot => slot && { ...slot, equipment: equipment(slot.equipment) }), ...inventory, ...some('reloadsCompleted', reloadsCompleted) },
     channel: a.channel && { ...a.channel, target: channelTarget(a.channel.target) }, respawnAt: a.respawnAt, transit: a.transit, bot: a.bot, aggression: a.aggression,
     ...some('bleed', v.bleed), ...some('burnt', v.burnt), ...some('bleedDrained', v.bleedDrained), ...some('hitDamaged', v.hitDamaged),
-    ...some('projector', p && { item: p.item, phase: PhaseNames.indexOf(p.phase), deadline: p.readyAt, shield: p.shield }), ...some('dash', a.dash),
+    ...some('projector', p && { item: p.item, phase: PhaseNames.indexOf(p.phase), deadline: p.readyAt, shield: p.shield }), ...some('dash', a.dash), ...some('fling', a.fling),
     deadlines: a.deadlines, statuses: Object.fromEntries(a.statuses.map(row => [row.id, row.value])) } };
 };
 

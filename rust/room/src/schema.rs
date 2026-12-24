@@ -170,6 +170,8 @@ pub struct Own {
     pub stun: Option<u32>,
     /// The Dash carrying the player on the next tick, for prediction.
     pub dash: Option<Dash>,
+    /// The momentum a grappling hook left the player, for prediction.
+    pub fling: Option<Fling>,
     #[wire(raw)]
     pub heading: Option<f64>,
     pub last_seq: Option<i32>,
@@ -199,6 +201,16 @@ pub struct Dash {
     pub until: u32,
     #[wire(raw)]
     pub aim: f64,
+}
+
+/// `until` is the first tick without it; the velocity is what it began with.
+#[derive(Clone, Json, Wire)]
+pub struct Fling {
+    pub until: u32,
+    #[wire(raw)]
+    pub vx: f64,
+    #[wire(raw)]
+    pub vy: f64,
 }
 
 #[derive(Clone, Json, Wire)]

@@ -97,6 +97,10 @@ impl BeforeSolve<'_> {
     pub fn position(&self, id: BodyId) -> Option<Point> {
         self.bodies.dynamic_position(id)
     }
+
+    pub(super) fn velocity(&self, id: BodyId) -> Option<Point> {
+        self.bodies.dynamic_velocity(id)
+    }
 }
 
 #[derive(Default)]
@@ -704,6 +708,11 @@ impl Bodies {
         Some([words[0], words[1]])
     }
 
+    fn dynamic_velocity(&self, id: BodyId) -> Option<Point> {
+        let words = self.engine.pose_words(self.moving.get(&id)?.slot);
+        Some([words[3], words[4]])
+    }
+
     pub(super) fn container_pose(&self, id: super::ContainerId) -> Option<(Point, f64)> {
         let slot = self.slot(BodyId::Container(id))?;
         let pose = self.engine.pose_words(slot);
@@ -1031,6 +1040,11 @@ impl<'a> AfterSolve<'a> {
         self.moved
             .position(id)
             .or_else(|| self.bodies.dynamic_position(id))
+    }
+
+    /// The velocity the solve left it with.
+    pub(super) fn velocity(&self, id: BodyId) -> Option<Point> {
+        self.bodies.dynamic_velocity(id)
     }
 
     pub(super) fn distance_travelled(&self, id: BodyId) -> Option<f64> {

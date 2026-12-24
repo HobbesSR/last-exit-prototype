@@ -8,6 +8,8 @@ const FOLLOW_MS = 31;
 const CONCEAL_MS = 100;
 /** Farther than this is somewhere else, not motion to follow or an error to hide. */
 const CUT_DISTANCE = 150;
+/** Taken off the player's radius when asking what is `clear`: a body pressed on a wall sinks slightly into it, and its way there is still open. */
+export const EYE_SLACK = 1;
 
 const cutTo = ({ x, y }) => ({ x, y, lag: { x: 0, y: 0 } });
 

@@ -8,7 +8,8 @@ fn skill() -> Input {
     }
 }
 
-fn anchored_grapple() -> Scenario {
+/// A contestant holding a grappling hook, with a wall centred at `x`.
+fn holding_grapple(x: f64) -> Scenario {
     let mut scenario = Scenario::default();
     let mut owner = actor(Presence::Active);
     let id = ItemId(40);
@@ -25,9 +26,14 @@ fn anchored_grapple() -> Scenario {
     });
     scenario.state.actors.insert(A, owner);
     scenario.body(BodyId::Actor(A), body(0.0));
-    let mut wall = body(100.0);
+    let mut wall = body(x);
     wall.params.kind = KIND_STATIC;
     scenario.body(BodyId::Geometry(7), wall);
+    scenario
+}
+
+fn anchored_grapple() -> Scenario {
+    let mut scenario = holding_grapple(100.0);
     scenario.state.hooks.insert(
         HookId(10),
         Hook {
@@ -36,7 +42,7 @@ fn anchored_grapple() -> Scenario {
             phase: HookPhase::Anchored {
                 point: [99.0, 0.0],
                 length: 22.0,
-                item: id,
+                item: ItemId(40),
             },
         },
     );
@@ -44,7 +50,7 @@ fn anchored_grapple() -> Scenario {
 }
 
 #[test]
-fn excessive_anchored_tension_snaps_and_consumes_the_equipped_tool() {
+fn excessive_anchored_tension_lets_go_and_keeps_the_equipped_tool() {
     let mut game = anchored_grapple().start(4217, 10);
     let tick = game.step(&Combat::default()).unwrap();
     assert!(
@@ -52,15 +58,81 @@ fn excessive_anchored_tension_snaps_and_consumes_the_equipped_tool() {
             &tick,
             Fact::HookReleased {
                 owner: A,
-                reason: HookRelease::Snapped
+                reason: HookRelease::Tension
             }
         ),
         "{:?}",
         tick.changes.events
     );
     assert!(game.state().hooks.is_empty());
-    assert!(game.state().actors[&A].inventory.slots[inventory::TOOL_SLOT].is_none());
-    assert!(!game.state().items.contains_key(&ItemId(40)));
+    let held = game.state().actors[&A].inventory.slots[inventory::TOOL_SLOT];
+    assert_eq!(held.unwrap().id, ItemId(40));
+}
+
+#[test]
+fn a_cancelled_pull_keeps_its_momentum_until_it_fades_or_the_holder_walks_against_it() {
+    let after = |axes: Point| {
+        let mut scenario = anchored_grapple();
+        scenario.state.hooks.get_mut(&HookId(10)).unwrap().phase = HookPhase::Anchored {
+            point: [99.0, 0.0],
+            length: 80.0,
+            item: ItemId(40),
+        };
+        let mut game = scenario.start(4217, 30);
+        game.step(&Movement::default()).unwrap();
+        submit(&mut game, A, 2, 2, skill());
+        game.step(&Movement::default()).unwrap();
+        let fling = game.state().actors[&A].fling.expect("momentum kept");
+        assert!(fling.velocity[0] > 0.0 && fling.velocity[1] == 0.0);
+        assert_eq!(fling.window.expires_at, 2 + drive::FLING_DURATION);
+        let released = game.position(BodyId::Actor(A)).unwrap()[0];
+        let mut lasted = 0;
+        for tick in 3..=20 {
+            let walking = Input {
+                movement: axes,
+                ..Input::default()
+            };
+            submit(&mut game, A, tick, tick.into(), walking);
+            game.step(&Movement::default()).unwrap();
+            lasted += u32::from(game.state().actors[&A].fling.is_some());
+        }
+        (
+            game.position(BodyId::Actor(A)).unwrap()[0] - released,
+            lasted,
+        )
+    };
+    let (coasted, lasted) = after([0.0, 0.0]);
+    assert!(coasted > 0.0);
+    assert_eq!(lasted, drive::FLING_DURATION - 1);
+    assert!(after([0.0, 1.0]).0 > 0.0, "walking across it keeps it");
+    let (back, lasted) = after([-1.0, 0.0]);
+    assert!(back < 0.0);
+    assert_eq!(lasted, 0);
+}
+
+#[test]
+fn a_hook_that_catches_nothing_can_be_fired_again_almost_at_once() {
+    let ready_after = |wall: Option<f64>| {
+        // Past the hook's range unless a case brings it closer.
+        let scenario = holding_grapple(wall.unwrap_or(900.0));
+        let mut game = scenario.start(4217, 40);
+        submit(&mut game, A, 1, 1, skill());
+        for tick in 1..=30 {
+            game.step(&Movement::default()).unwrap();
+            if game.state().hooks.is_empty() {
+                let ready_at = game.state().actors[&A].deadlines.skill_ready_at;
+                return (ready_at, ready_at - tick);
+            }
+        }
+        panic!("the hook is still out");
+    };
+    assert_eq!(ready_after(None).1, 1 + hook::MISS_COOLDOWN, "out of range");
+    assert_eq!(
+        ready_after(Some(40.0)).1,
+        1 + hook::MISS_COOLDOWN,
+        "a wall within arm's reach"
+    );
+    assert_eq!(ready_after(Some(300.0)).0, 101, "a catch");
 }
 
 #[test]

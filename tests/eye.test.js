@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { easeEye } from '../public/eye.js';
+import { EYE_SLACK, easeEye } from '../public/eye.js';
+import { sweptClear } from '../shared/movement.ts';
+import { arena } from './helpers/arena.js';
 
 const FRAME = 1000 / 60, clear = () => true;
 const options = { local: true, delta: FRAME, rawDelta: FRAME, clear };
@@ -31,6 +33,14 @@ test('the eye cuts to a placement, a far move and a late frame, and only a local
   assert.equal(easeEye(eye, near, { ...options, clear: () => false }).x, 20);
   assert.ok(easeEye(eye, near, { ...options, local: false, clear: () => false }).x < 20);
   assert.equal(easeEye(eye, null, options), null);
+});
+
+test('the eye follows a player pressed into a wall instead of cutting to them', () => {
+  const { map } = arena({ cols: 2, rows: 2, obstacles: [{ id: 'w', kind: 'ruin-wall', x: 100, y: 0, w: 40, h: 384 }] });
+  const radius = 11.2875, pressed = at(100 - radius + 0.3, 190), eye = easeEye(null, at(40, 190), options);
+  assert.equal(sweptClear(map, eye, pressed, radius), false, 'the body is slightly inside');
+  const next = easeEye(eye, pressed, { ...options, clear: (a, b) => sweptClear(map, a, b, radius - EYE_SLACK) });
+  assert.ok(next.x > eye.x && next.x < pressed.x);
 });
 
 test('a hidden correction is given up where it would draw the player through a wall', () => {

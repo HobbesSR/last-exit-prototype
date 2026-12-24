@@ -7,11 +7,11 @@
 
 use std::collections::VecDeque;
 
-use super::drive::{drive, drops_tool, uses_tool};
+use super::drive::{Carry, FLING_DURATION, drive, drops_tool, uses_tool};
 use super::motor::{MotorInput, surface_order};
 use super::solve::extent;
 use super::{
-    ActorKind, BodySpec, Dash, DropSlot, MotorSurface, MotorTuning, Point, PredictionIsland,
+    ActorKind, BodySpec, Dash, DropSlot, Fling, MotorSurface, MotorTuning, Point, PredictionIsland,
     REPEAT_TICKS, Tick,
 };
 use crate::grid::Grid;
@@ -66,6 +66,7 @@ pub struct PredictionFrame {
     pub boost: Tick,
     pub stun: Tick,
     pub dash: Option<PredictionDash>,
+    pub fling: Option<PredictionFling>,
     /// When the held Dash tool is next ready. Absent without one.
     pub dash_ready_at: Option<Tick>,
     /// The slot selected, which a drop that names none takes.
@@ -90,6 +91,13 @@ pub struct PredictionBody {
 pub struct PredictionDash {
     pub until: Tick,
     pub aim: f64,
+}
+
+/// The momentum a grappling hook left: its first tick without it, and the velocity it began with.
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+pub struct PredictionFling {
+    pub until: Tick,
+    pub velocity: Point,
 }
 
 /// Why the shown pose is the server's rather than a prediction.
@@ -140,6 +148,7 @@ struct Walker {
     boost: Tick,
     stun: Tick,
     dash: Option<Dash>,
+    fling: Option<Fling>,
     dash_ready_at: Option<Tick>,
     selected: u8,
     held: Option<PredictionInput>,
@@ -313,6 +322,9 @@ impl Prediction {
                 under_way.window.expires_at = dash.until;
                 under_way
             }),
+            fling: (frame.fling).map(|fling| {
+                Fling::begin(fling.until.saturating_sub(FLING_DURATION), fling.velocity)
+            }),
             dash_ready_at: frame.dash_ready_at,
             selected: frame.selected,
             held: self.spent,
@@ -417,18 +429,22 @@ impl Walker {
             self.dash_ready_at = None;
         }
         self.selected = input.and_then(|i| i.slot).unwrap_or(self.selected);
+        let axes = input.map_or([0.0, 0.0], |i| i.movement);
+        self.fling = (self.fling).filter(|fling| fling.carries(tick, stunned, axes));
+        let dash = self.dash.filter(|dash| dash.carries(tick, stunned));
         drive(
+            tick,
             &frame.tuning,
             surfaces,
             MotorInput {
                 kind: frame.kind,
                 position: self.at,
-                axes: input.map_or([0.0, 0.0], |i| i.movement),
+                axes,
                 boosted: self.boost > 0,
                 stunned,
                 sneak: input.is_some_and(|i| i.sneak),
             },
-            self.dash.filter(|dash| dash.carries(tick, stunned)),
+            (dash.map(Carry::Dash)).or(self.fling.map(Carry::Fling)),
         )
     }
 }

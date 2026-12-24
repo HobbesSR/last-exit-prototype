@@ -792,6 +792,7 @@ export interface PredictionFrame {
   boost: number;
   stun: number;
   dash: PredictionDash | null;
+  fling: PredictionFling | null;
   dashReadyAt: number | null;
   selected: number;
   closedGates: readonly number[];
@@ -811,6 +812,11 @@ export interface PredictionBody {
 export interface PredictionDash {
   until: number;
   aim: number;
+}
+
+export interface PredictionFling {
+  until: number;
+  velocity: readonly [number, number];
 }
 
 export interface PredictionInput {
@@ -894,6 +900,7 @@ export interface Actor {
   inventory: Inventory;
   projector: Projector | null;
   dash: Dash | null;
+  fling: Fling | null;
   channel: Channel | null;
   respawnAt: number | null;
   transit: Transit | null;
@@ -976,6 +983,11 @@ export interface Dash {
 export interface Window {
   activeFrom: number;
   expiresAt: number;
+}
+
+export interface Fling {
+  window: Window;
+  velocity: readonly [number, number];
 }
 
 export interface Channel {
@@ -1165,7 +1177,7 @@ export type Rejection =
   | { kind: typeof RejectionId['gateContested']; gate: number }
   | { kind: typeof RejectionId['transit']; station: number };
 
-export const HookReleaseNames = Object.freeze(['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated', 'snapped'] as const);
+export const HookReleaseNames = Object.freeze(['cancelled', 'expired', 'obstructed', 'friendlyContact', 'range', 'standoff', 'separation', 'endpointGone', 'relocated', 'tension'] as const);
 export type HookRelease = typeof HookReleaseNames[number];
 
 export interface Contact {
@@ -2460,6 +2472,11 @@ export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void 
     w.flag(true);
     putPredictionDash(w, value.dash);
   }
+  if (value.fling === null) w.flag(false);
+  else {
+    w.flag(true);
+    putPredictionFling(w, value.fling);
+  }
   if (value.dashReadyAt === null) w.flag(false);
   else {
     w.flag(true);
@@ -2486,6 +2503,12 @@ export function putPredictionBody(w: WordWriter, value: PredictionBody): void {
 export function putPredictionDash(w: WordWriter, value: PredictionDash): void {
   w.u32(value.until);
   w.finite(value.aim);
+}
+
+export function putPredictionFling(w: WordWriter, value: PredictionFling): void {
+  w.u32(value.until);
+  w.finite(value.velocity[0]);
+  w.finite(value.velocity[1]);
 }
 
 export function putPredictionInput(w: WordWriter, value: PredictionInput): void {
@@ -2738,6 +2761,7 @@ export function getActor(r: WordReader): Actor {
     inventory: getInventory(r),
     projector: r.flag() ? getProjector(r) : null,
     dash: r.flag() ? getDash(r) : null,
+    fling: r.flag() ? getFling(r) : null,
     channel: r.flag() ? getChannel(r) : null,
     respawnAt: r.flag() ? r.u32() : null,
     transit: r.flag() ? getTransit(r) : null,
@@ -2838,6 +2862,13 @@ export function getWindow(r: WordReader): Window {
   return {
     activeFrom: r.u32(),
     expiresAt: r.u32(),
+  };
+}
+
+export function getFling(r: WordReader): Fling {
+  return {
+    window: getWindow(r),
+    velocity: [r.finite(), r.finite()],
   };
 }
 

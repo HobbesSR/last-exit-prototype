@@ -404,6 +404,7 @@ impl Place {
             inventory,
             projector: None,
             dash: None,
+            fling: None,
             channel: None,
             respawn_at: self.respawn_at,
             transit: None,
