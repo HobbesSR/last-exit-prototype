@@ -1,10 +1,11 @@
 import { hypot } from '../../../shared/math.ts';
-import { circle, rect, type Shape } from '../../../shared/shape.ts';
-import type { Box, CommercialMarkAppearance, SurfaceAppearance } from '../../../shared/types.ts';
+import { bounds, circle, rect, type Shape } from '../../../shared/shape.ts';
+import type { Box, CommercialMarkAppearance, SurfaceAppearance, Vec2 } from '../../../shared/types.ts';
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity, builtRegion, connectedBays, createRegionMask, demandShapes, expectPlaced, largestRectangle, liveCord, perimeterWalls,
-  placedElements, placeExplicitLoot, portalApproaches, rng, type BuiltRegion, type RegionBrief, type RegionElement, type LootSite, type Side,
+  attestPortalConnectivity, builtRegion, connectedBays, createRegionMask, createSketch, demandShapes, elementShapes, expectPlaced, hunterClearance, largestRectangle, liveCord,
+  perimeterRuns, placedElements, placeExplicitLoot, portalApproaches, reachPerimeter, rng, shapesOverlap, sketchBandShapes,
+  type BuiltRegion, type RegionBrief, type RegionElement, type LootSite, type Side, type SketchBand,
 } from '../sdk.ts';
 import { classStyles, pickStyle } from '../building/styles.ts';
 import { CAR_BODY, CAR_FORMS, CAR_PAINTS, DERELICT_CAR } from '../placeables/derelict-car.ts';
@@ -13,17 +14,22 @@ import { safeSiteId } from '../loot.ts';
 import { buildCover } from './cover.ts';
 import { HALL_PILLAR_APPEARANCE } from './hall.ts';
 
-/** A parking space's width in cells (17.2.12), its depth, and the least driving lane. */
-const SPACE = 3, DEEP = 6, LANE = 6;
-/** Clear cells at each end of a row that stands between two lanes, so the lanes join round it. */
-const TURN = 4;
+/**
+ * The lot is planned in squares this many cells across: a drive one square wide, and rows of spaces one square deep. It is
+ * the chain's tile, so a hall's doors always open onto whole squares.
+ */
+const SQUARE = 6;
+/** A parking space's width in cells (17.2.12). A square holds two. */
+const SPACE = 3;
 /** Cells from a space's head to a parked car's nose: room for a hunter to walk between it and a wall. */
-const NOSE = DEEP - CAR_BODY.long;
+const NOSE = SQUARE - CAR_BODY.long;
 /** Cells from a space's head to the middle of a case left in it: a hunter still walks round it. */
 const CASE_DEPTH = 1.75;
-/** The least ground a car park takes: a row and its lane across, and three spaces along. */
-const LEAST = { across: DEEP + LANE, along: 3 * SPACE };
-const HEAD: Record<'low' | 'high', { flat: Side; upright: Side }> = { low: { flat: 'N', upright: 'W' }, high: { flat: 'S', upright: 'E' } };
+/** The width kept clear along the middle of the drive, in cells. */
+const DRIVE_CLEAR = 4.5;
+/** The most steps a search for the drive takes, shared between its starts. A 6 by 5 hall needs a few thousand. */
+const DRIVE_STEPS = 12000;
+const SIDES: Record<Side, Cell> = { N: { x: 0, y: -1 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 }, E: { x: 1, y: 0 } };
 const OPPOSITE: Record<Side, Side> = { N: 'S', S: 'N', E: 'W', W: 'E' };
 
 /** Whether a hall's brief asks for the car park (#1831). */
@@ -33,170 +39,164 @@ export function asksForCarPark(brief: RegionBrief): boolean {
   return value === 'car-park';
 }
 
-/** One rectangle of the lot in its own frame: `u` runs along the rows and `v` across them, in cells. */
-interface Block { box: Box; flat: boolean; along: number; across: number }
-const blockOf = (box: Box, flat: boolean): Block => ({ box, flat, along: flat ? box.w : box.h, across: flat ? box.h : box.w });
-const onMap = ({ box, flat }: Block, u: number, v: number, w: number, d: number): Box => flat
-  ? { x: box.x + u, y: box.y + v, w, h: d } : { x: box.x + v, y: box.y + u, w: d, h: w };
+const step = (c: Cell, side: Side): Cell => ({ x: c.x + SIDES[side].x, y: c.y + SIDES[side].y });
+const around = (c: Cell) => (Object.keys(SIDES) as Side[]).map(side => step(c, side));
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** A line of spaces: against an edge with one row, or free-standing with two rows head to head. */
-interface Line { v: number; heads: ('low' | 'high')[] }
-/** Rows and lanes from edge to edge. Every row opens on a lane, and what is over widens the lanes. */
-function linesAcross(across: number, flip: boolean): { lines: Line[]; lanes: { v: number; d: number }[] } {
-  const units = Math.floor(across / DEEP), lines: Line[] = [], lanes: { v: number; d: number }[] = [];
-  // A lane at each edge with double rows between, or an edge row where the count of units leaves one.
-  const first = units % 3 !== 1, last = units % 3 === 0, count = Math.floor((units + 1) / 3) + (units % 3 === 1 ? 1 : 0);
-  const spare = across - DEEP * units;
-  let v = 0;
-  if (first) { lines.push({ v, heads: ['low'] }); v += DEEP; }
-  for (let i = 0; i < count; i++) {
-    const d = LANE + Math.floor(spare / count) + (i < spare % count ? 1 : 0);
-    lanes.push({ v, d }); v += d;
-    if (i < count - 1) { lines.push({ v, heads: ['high', 'low'] }); v += 2 * DEEP; }
+/** How often a drive doubles back: it goes one way, crosses over and returns. This is what makes it a snake, not a staircase. */
+function reversals(path: readonly Cell[]): number {
+  const last = { x: 0, y: 0 };
+  let count = 0;
+  for (let i = 1; i < path.length; i++) {
+    const dx = path[i]!.x - path[i - 1]!.x, dy = path[i]!.y - path[i - 1]!.y;
+    if (dx) { if (last.x === -dx) count++; last.x = dx; } else { if (last.y === -dy) count++; last.y = dy; }
   }
-  if (last) lines.push({ v, heads: ['high'] });
-  if (!flip) return { lines, lanes };
-  const other = { low: 'high', high: 'low' } as const;
-  return { lines: lines.map(l => ({ v: across - l.v - l.heads.length * DEEP, heads: [...l.heads].reverse().map(h => other[h]) })),
-    lanes: lanes.map(l => ({ v: across - l.v - l.d, d: l.d })) };
+  return count;
 }
 
-const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
-const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const inFrame = ({ box, flat }: Block, b: Box) => flat ? { u: b.x - box.x, v: b.y - box.y, w: b.w, d: b.h } : { u: b.y - box.y, v: b.x - box.x, w: b.h, d: b.w };
+/**
+ * The drive: a path of squares from one way in to another that never runs beside itself, so spaces fit between its legs.
+ * Of those a bounded search finds, the one that leaves most squares to park in and fewest out of reach, meets
+ * most ways in, and doubles back most.
+ */
+function driveThrough(squares: readonly Cell[], doors: readonly Cell[], shuffle: <T>(items: readonly T[]) => T[]): Cell[] {
+  const has = new Set(squares.map(cellKey)), ends = new Set(doors.map(cellKey));
+  const near = new Map(squares.map(c => [cellKey(c), shuffle(around(c).filter(n => has.has(cellKey(n))))]));
+  const starts = [...new Map(doors.map(c => [cellKey(c), c])).values()];
+  let best: { path: Cell[]; score: number } | undefined;
+  for (const start of starts) {
+    let left = Math.floor(DRIVE_STEPS / starts.length);
+    const path = [start], on = new Set([cellKey(start)]);
+    const visit = (): void => {
+      if (--left < 0) return;
+      const at = path.at(-1)!;
+      // With one way in, the drive may end anywhere.
+      if (path.length > 1 && (starts.length < 2 || ends.has(cellKey(at)))) {
+        const served = new Set(path.flatMap(c => near.get(cellKey(c))!.map(cellKey)).filter(k => !on.has(k)));
+        const score = served.size - 2 * (squares.length - path.length - served.size) + 9 * reversals(path) + 4 * starts.filter(d => on.has(cellKey(d))).length;
+        if (!best || score > best.score) best = { path: [...path], score };
+      }
+      for (const next of near.get(cellKey(at))!) {
+        const key = cellKey(next);
+        if (on.has(key) || near.get(key)!.some(n => on.has(cellKey(n)) && cellKey(n) !== cellKey(at))) continue;
+        path.push(next); on.add(key);
+        visit();
+        path.pop(); on.delete(key);
+      }
+    };
+    visit();
+  }
+  return best?.path ?? [];
+}
 
-/** One parking space: its box, the way its head points, and where along the run it falls. */
-interface Space { box: Box; head: Side; double: boolean; panel: number }
+/** One parking space: its box, the way its head points, and whether another lane lies beyond its head. */
+interface Space { box: Box; head: Side; through: boolean }
+/** A straight run of spaces, all backing onto the same leg of the drive. */
+interface Row { box: Box; head: Side; through: boolean; spaces: Space[] }
 
 /**
- * A hall as a partly covered car park (#1831, 54.1): rows of marked spaces either side of driving lanes, a pillar every
- * two or three spaces, and derelict vehicles, some with a trunk to search. Experimental, off by default, behind
- * `hallLayout: 'car-park'`.
+ * A hall as a covered car park (#1831, 54.1): one drive winds from a way in to another, marked spaces line both sides
+ * of it, slim pillars stand at the corners of spaces, and derelict vehicles fill about half of them, some with a trunk
+ * to search. Experimental, off by default, behind `hallLayout: 'car-park'`.
  *
- * The lot is split into rectangles, and each is laid out by itself: rows against its long edges, double rows between.
- * A way in is cut straight through a row to the nearest lane. The roof survives over some of the runs between pillars.
- * Each of those is its own declared roof, so a player opens the one they walk under and no more, and the lanes stay open to
- * the sky. Ground with no room for a row and its lane is `cover`.
+ * It is all indoors. Walls stand along every edge but the ways in, and one roof covers the whole region, so stepping up to
+ * any door opens all of it at once. Ground with no room for the drive and three spaces is `cover`.
  */
 export function buildCarPark(brief: RegionBrief): BuiltRegion {
   const size = brief.cellSize, random = rng(brief.seed, `${brief.id}:car-park`);
   const owned = createRegionMask({ cells: brief.cells, cellSize: size });
-  const fits = (box: Box) => Math.min(box.w, box.h) >= LEAST.along && Math.max(box.w, box.h) >= LEAST.across;
-  const primary = largestRectangle(owned, LEAST.along, LEAST.across);
+  const primary = largestRectangle(owned, SQUARE, SQUARE);
   if (!primary) return buildCover(brief);
   const world = (b: Box) => rect(b.x * size, b.y * size, b.w * size, b.h * size);
-
-  // ── Rows and lanes ── each rectangle turned whichever way holds more spaces.
-  const blocks = connectedBays(owned, primary, 6).map(box => {
-    const lay = (flat: boolean) => {
-      const block = blockOf(box, flat);
-      if (!fits(box) || block.across < LEAST.across || block.along < LEAST.along) return { block, lines: [], lanes: [{ v: 0, d: block.across }], room: 0 };
-      const { lines, lanes } = linesAcross(block.across, random.next() < 0.5);
-      return { block, lines, lanes, room: lines.reduce((sum, l) => sum + (l.heads.length === 2 ? 2 * (block.along - 2 * TURN) : block.along), 0) };
-    };
-    const [a, b] = random.shuffle([true, false]).map(lay) as [ReturnType<typeof lay>, ReturnType<typeof lay>];
-    return b.room > a.room ? b : a;
-  });
   const cellsIn = (b: Box): Cell[] => Array.from({ length: b.w * b.h }, (_, i) => ({ x: b.x + i % b.w, y: b.y + Math.floor(i / b.w) }));
+  const boxOf = (c: Cell): Box => ({ x: c.x * SQUARE + primary.x % SQUARE, y: c.y * SQUARE + primary.y % SQUARE, w: SQUARE, h: SQUARE });
+  const squareAt = (c: Cell): Cell => ({ x: Math.floor((c.x - primary.x % SQUARE) / SQUARE), y: Math.floor((c.y - primary.y % SQUARE) / SQUARE) });
 
-  // ── Ways in ── from each portal, and from each lane's end into a neighbour, across the row in front of it to a lane.
-  const drive = new Set<string>(), ways: Box[] = [];
-  const cut = (from: Box, side: Side) => {
-    const dx = side === 'E' ? 1 : side === 'W' ? -1 : 0, dy = side === 'S' ? 1 : side === 'N' ? -1 : 0;
-    const met = blocks.find(({ block }) => overlaps(from, block.box));
-    if (!met) return;
-    const { block, lines } = met, across = block.flat === (dy !== 0), { u, v, w, d } = inFrame(block, from);
-    for (const line of lines) {
-      const deep = DEEP * line.heads.length, near = line.v < v + d && line.v + deep > v;
-      if (!near) continue;
-      // Met side on, the row opens by the way's width. Met end on, it gives up the space at that end.
-      const way = across ? onMap(block, Math.max(0, u), line.v, Math.min(block.along, u + w) - Math.max(0, u), deep)
-        : onMap(block, dx + dy > 0 ? 0 : block.along - SPACE, line.v, SPACE, deep);
-      for (const c of cellsIn(way)) drive.add(cellKey(c));
-      ways.push(way);
-    }
+  // ── The drive ── over the region's whole squares, between the ways in.
+  const squares = [...new Map(brief.cells.map(c => [cellKey(squareAt(c)), squareAt(c)])).values()].filter(c => cellsIn(boxOf(c)).every(o => owned.has(o.x, o.y)));
+  const known = new Set(squares.map(cellKey));
+  const doors = brief.portals.map(p => {
+    const mid = Math.floor((p.length - 1) / 2), at = p.axis === 'h' ? { x: p.x + mid, y: p.y } : { x: p.x, y: p.y + mid };
+    const inward: Side = p.axis === 'h' ? (owned.has(at.x, at.y) ? 'S' : 'N') : owned.has(at.x, at.y) ? 'E' : 'W';
+    const cell = inward === 'N' || inward === 'W' ? step(at, inward) : at;
+    return { portal: p, inward, square: squareAt(cell) };
+  });
+  const drive = driveThrough(squares, doors.map(d => d.square).filter(c => known.has(cellKey(c))), items => random.shuffle([...items]));
+  if (drive.length < 2) return buildCover(brief);
+  const driven = new Set(drive.map(cellKey));
+  const middle = (c: Cell): Vec2 => { const b = boxOf(c); return { x: (b.x + SQUARE / 2) * size, y: (b.y + SQUARE / 2) * size }; };
+  const band: SketchBand = { kind: 'band', purpose: 'keep-clear', width: DRIVE_CLEAR * size, points: drive.map(middle) };
+  const lane = createSketch([band]).primitives.flatMap(p => p.kind === 'band' ? sketchBandShapes(p) : []);
+
+  // ── Ways in ── a door off the drive crosses the row in front of it, taking the spaces it needs.
+  const ways: Box[] = doors.filter(d => !driven.has(cellKey(d.square))).map(({ portal: p, inward, square }) => {
+    const b = boxOf(square);
+    if (!driven.has(cellKey(step(square, inward)))) return b;
+    return p.axis === 'h' ? { x: p.x, y: b.y, w: p.length, h: SQUARE } : { x: b.x, y: p.y, w: SQUARE, h: p.length };
+  });
+
+  // ── Rows ── the longest straight runs of squares along one side of the drive, taken first.
+  const rows: Row[] = [], open = new Set(squares.map(cellKey).filter(k => !driven.has(k)));
+  const runAt = (from: Cell, head: Side): Cell[] => {
+    const along: Side = head === 'N' || head === 'S' ? 'E' : 'S', run: Cell[] = [];
+    const parks = (c: Cell) => open.has(cellKey(c)) && driven.has(cellKey(step(c, OPPOSITE[head])));
+    if (parks(step(from, OPPOSITE[along]))) return [];
+    for (let c = from; parks(c); c = step(c, along)) run.push(c);
+    return run;
   };
-  for (const p of brief.portals) {
-    const low = owned.has(p.x, p.y);
-    if (p.axis === 'h') cut({ x: p.x, y: low ? p.y : p.y - 1, w: p.length, h: 1 }, low ? 'S' : 'N');
-    else cut({ x: low ? p.x : p.x - 1, y: p.y, w: 1, h: p.length }, low ? 'E' : 'W');
+  for (;;) {
+    const runs = squares.flatMap(c => (Object.keys(SIDES) as Side[]).map(head => ({ head, run: runAt(c, head) })));
+    const { head, run } = runs.reduce((a, b) => b.run.length > a.run.length ? b : a, { head: 'N' as Side, run: [] as Cell[] });
+    if (!run.length) break;
+    for (const c of run) open.delete(cellKey(c));
+    const flat = head === 'N' || head === 'S', first = boxOf(run[0]!), long = run.length * SQUARE;
+    const box: Box = flat ? { ...first, w: long } : { ...first, h: long }, through = run.every(c => driven.has(cellKey(step(c, head))));
+    const spaces = Array.from({ length: long / SPACE }, (_, i): Space => ({ head, through,
+      box: flat ? { x: box.x + i * SPACE, y: box.y, w: SPACE, h: SQUARE } : { x: box.x, y: box.y + i * SPACE, w: SQUARE, h: SPACE } }))
+      .filter(s => !ways.some(w => overlaps(w, s.box)));
+    rows.push({ box, head, through, spaces });
   }
-  for (const { block, lanes: ls } of blocks) for (const l of ls) for (const end of [0, 1]) {
-    cut(onMap(block, end ? block.along : -1, l.v, 1, l.d), HEAD[end ? 'high' : 'low'][block.flat ? 'upright' : 'flat']);
-  }
+  const spaces = rows.flatMap(r => r.spaces);
+  if (spaces.length < 3) return buildCover(brief);
 
-  // ── Spaces ── runs of two or three between pillars, on whatever a way in leaves of each row.
-  const spaces: Space[] = [], pillars: { x: number; y: number }[] = [], panels: { box: Box; roof: Box; held: boolean }[] = [];
-  // Marks keep their box in cells until the lot they are painted on is known.
-  const marks: CommercialMarkAppearance[] = [];
-  const most = random.next() < 0.5 ? 2 : 3;
-  for (const { block, lines } of blocks) for (const line of lines) {
-    const double = line.heads.length === 2, deep = DEEP * line.heads.length, clear = (u: number) =>
-      cellsIn(onMap(block, u, line.v, 1, deep)).every(c => owned.has(c.x, c.y) && !drive.has(cellKey(c)));
-    const last = block.along - (double ? TURN : 0);
-    for (let u = double ? TURN : 0; u < last;) {
-      if (!clear(u)) { u++; continue; }
-      let end = u; while (end < last && clear(end)) end++;
-      // Whole slots of a space's width. A double row ends in pillars; a row against an edge starts with a space.
-      const slots = Math.floor((end - u) / SPACE), start = u + Math.floor((end - u - slots * SPACE) / 2);
-      const phase = double ? 0 : most;
-      let run: number[] = [];
-      const flush = () => {
-        if (!run.length) return;
-        const panel = panels.length, at = start + run[0]! * SPACE, wide = run.length * SPACE;
-        // A roof over the run rests a cell onto the pillar at either end, and stops a cell short of each lane.
-        const before = run[0]! > 0 ? 1 : 0, after = run.at(-1)! < slots - 1 ? 1 : 0, low = line.heads[0] === 'high' ? 1 : 0, high = line.heads.at(-1) === 'low' ? 1 : 0;
-        panels.push({ box: onMap(block, at, line.v, wide, deep), roof: onMap(block, at - before, line.v + low, before + wide + after, deep - low - high), held: before + after > 0 });
-        line.heads.forEach((head, i) => {
-          const side = HEAD[head][block.flat ? 'flat' : 'upright'], v = line.v + i * DEEP;
-          const box = onMap(block, at, v, wide, DEEP);
-          marks.push({ id: `${brief.id}:spaces-${marks.length + 1}`, kind: 'parking-stripes', bounds: box, count: run.length, color: 'dirtyCream', head: side });
-          for (const s of run) spaces.push({ box: onMap(block, start + s * SPACE, v, SPACE, DEEP), head: side, double, panel });
-        });
-        run = [];
-      };
-      for (let s = 0; s < slots; s++) {
-        // A run too short for spaces and a pillar keeps the spaces.
-        if (slots > 1 && (s + (double ? most + 1 : 0)) % (most + 1) === phase) {
-          flush();
-          // In the middle of a double row, or at the lane end of a row against an edge, where it breaks the lane's sightlines.
-          const v = double ? line.v + DEEP - 1 : line.heads[0] === 'low' ? line.v + DEEP - 2 : line.v;
-          const b = onMap(block, start + s * SPACE, v, SPACE, 2);
-          pillars.push(block.flat ? { x: b.x + 0.5, y: b.y } : { x: b.x, y: b.y + 0.5 });
-        } else run.push(s);
-      }
-      flush();
-      u = end;
+  // ── Walls and pillars ──
+  const cord = liveCord(brief, 'Hall'), kept = [...portalApproaches(brief, 'Hall'), ...ways.map(world), ...lane];
+  reachPerimeter(cord, brief, { runs: perimeterRuns(brief, 'unguaranteed'), label: 'hall-wall', kind: 'building', avoid: kept, appearance: HALL_PILLAR_APPEARANCE });
+  const stage = cord.stage(), canvas = stage.canvas;
+  // A slim pillar shares its corner with the spaces either side, so each piece claims only the ground it stands on.
+  const put = (elements: RegionElement[], access: Shape[] = []) => canvas.commit({ elements, access, areas: elements.flatMap(e => elementShapes(e)) });
+  // On the line between two spaces, every two or three of them. Where a lane runs past their heads the pillar stands at the
+  // head, clear of both noses. In a row against a wall it stands at the lane, and only one of its two spaces takes a car.
+  const every = random.int(2, 3), shared: [Space, Space][] = [];
+  let pillars = 0;
+  for (const row of rows) {
+    const flat = row.head === 'N' || row.head === 'S', from = random.int(1, every);
+    for (let i = from; i < row.spaces.length; i += every) {
+      const a = row.spaces[i - 1]!, b = row.spaces[i]!;
+      if (flat ? b.box.x - a.box.x !== SPACE : b.box.y - a.box.y !== SPACE) continue;
+      const depth = row.through ? 0 : SQUARE - 0.25, low = row.head === 'N' || row.head === 'W';
+      const v = low ? depth : SQUARE - depth, x = flat ? b.box.x : row.box.x + v, y = flat ? row.box.y + v : b.box.y;
+      const placed = expectPlaced(HALL_PILLAR.build({ appearance: HALL_PILLAR_APPEARANCE, slim: true }, size));
+      if (!put(placedElements(placed, `hall-pillar-${pillars + 1}`, x - 0.5, y - 0.5, size))) continue;
+      pillars++;
+      if (!row.through) shared.push([a, b]);
     }
   }
-  if (spaces.length < 3) return buildCover(brief);
-  // One way down each lane beside its rows, and the other way down the next.
-  let way = random.int(0, 1);
-  for (const { block, lines, lanes: own } of blocks) for (const l of lines.length ? own : []) {
-    marks.push({ id: `${brief.id}:lane-${marks.length + 1}`, kind: 'lane-arrows', side: HEAD[way++ % 2 ? 'low' : 'high'][block.flat ? 'upright' : 'flat'],
-      bounds: onMap(block, TURN / 2, l.v + l.d / 2 - 1, block.along - TURN, 2), count: Math.max(1, Math.round(block.along / 10)), color: 'dirtyCream' });
-  }
 
-  const cord = liveCord(brief, 'Hall'), stage = cord.stage(), canvas = stage.canvas;
-  const put = (elements: RegionElement[], access: Shape[] = []) => canvas.commit({ elements, access });
-  for (const [i, p] of pillars.entries()) {
-    const placed = expectPlaced(HALL_PILLAR.build({ appearance: HALL_PILLAR_APPEARANCE }, size));
-    if (canvas.fits(world({ x: p.x + 0.25, y: p.y + 0.25, w: 1.5, h: 1.5 }))) put(placedElements(placed, `hall-pillar-${i + 1}`, p.x, p.y, size));
-  }
-  // Every way in stays open, whatever the hints ask for.
-  const open = [...portalApproaches(brief, 'Hall'), ...ways.map(world)];
-  for (const wall of perimeterWalls(brief, { label: 'hint-wall', kind: 'building', avoid: open, appearance: HALL_PILLAR_APPEARANCE }).elements) put([wall]);
-
-  // ── Vehicles ── rather more than half the spaces, nose in, with some of the double rows' reversed.
-  const order = random.shuffle(spaces.map((_, i) => i)), parked = new Map<number, string>(), searched: string[] = [];
+  // ── Vehicles ── about half the spaces, nose in, with some that have a lane at their head backed in instead.
+  // A hunter's width stays clear between each and any wall or other vehicle. A pillar at its corner is the one exception.
+  const pass = 2 * hunterClearance(size), standingRound = cord.elements.flatMap(e => elementShapes(e));
+  const parked = new Map<Space, string>(), searched: string[] = [];
   const cars = Math.round(spaces.length * 0.55), trunks = Math.max(2, Math.min(5, Math.round(brief.cells.length / 270)));
-  for (const i of order) {
+  for (const space of random.shuffle([...spaces])) {
     if (parked.size === cars) break;
-    const { box, head, double } = spaces[i]!, upright = head === 'N' || head === 'S';
-    // A space along the edge of the lot stays empty: a wall may stand there, and a hunter must fit past every car.
-    const beside = upright ? { ...box, x: box.x - 1, w: SPACE + 2 } : { ...box, y: box.y - 1, h: SPACE + 2 };
+    const { box, head, through } = space, upright = head === 'N' || head === 'S';
+    // A space along the edge of the lot stays empty: a wall stands there, and a hunter must fit past every car.
+    // So does one whose tail would come close to a wall's corner.
+    const beside = upright ? { x: box.x - 1, y: box.y - Number(head === 'S'), w: SPACE + 2, h: SQUARE + 1 } : { x: box.x - Number(head === 'E'), y: box.y - 1, w: SQUARE + 1, h: SPACE + 2 };
     if (!cellsIn(beside).every(c => owned.has(c.x, c.y))) continue;
-    const reversed = double && random.next() < 0.25, direction = reversed ? OPPOSITE[head] : head;
+    if (shared.some(([a, b]) => a === space && parked.has(b) || b === space && parked.has(a))) continue;
+    const reversed = through && random.next() < 0.25, direction = reversed ? OPPOSITE[head] : head;
     const search = searched.length < trunks;
     const form = CAR_FORMS[[0, 1, 1, 1, 0, 2, 3][random.int(0, 6)]!]!, burnt = !search && random.next() < 0.25;
     const car = expectPlaced(DERELICT_CAR.build({ direction, form, paint: burnt ? CAR_PAINTS.length - 1 : random.int(0, CAR_PAINTS.length - 2),
@@ -204,44 +204,62 @@ export function buildCarPark(brief: RegionBrief): BuiltRegion {
     const x = box.x + (head === 'W' ? NOSE : 0), y = box.y + (head === 'N' ? NOSE : 0);
     const [body, ...clear] = demandShapes(car.demand, x, y, size);
     if (upright ? car.demand.body.w !== SPACE : car.demand.body.h !== SPACE) throw new Error('A car must fill its parking space.');
-    const label = `hall-car-${parked.size + 1}`, elements = placedElements(car, label, x, y, size);
+    const elements = placedElements(car, `hall-car-${parked.size + 1}`, x, y, size);
+    const { x: cx, y: cy, w: cw, h: ch } = bounds(elementShapes(elements[0]!)[0]!), room = rect(cx - pass, cy - pass, cw + 2 * pass, ch + 2 * pass);
+    if (standingRound.some(s => shapesOverlap(s, room))) continue;
     if (!canvas.fits(body!) || !put(elements, search ? clear : [])) continue;
-    parked.set(i, elements[0]!.label);
+    standingRound.push(...elementShapes(elements[0]!));
+    parked.set(space, elements[0]!.label);
     if (search) searched.push(elements[0]!.label);
   }
 
   stage.flush();
   const standing = new Set(cord.elements.map(e => e.label)), count = (prefix: string) => [...standing].filter(l => l.startsWith(prefix)).length;
-  const free = spaces.filter((_, i) => !parked.has(i) || !standing.has(parked.get(i)!));
+  const free = spaces.filter(s => !standing.has(parked.get(s) ?? ''));
 
-  // ── The roof ── what is left stands over some of the runs, a cell back from each lane so tails and markings show.
-  const covered: number[] = [], wanted = Math.max(1, Math.round(panels.length * 0.5));
-  for (const i of random.shuffle(panels.map((_, n) => n))) {
-    if (covered.length === wanted) break;
-    if (!panels[i]!.held) continue;
-    // Seldom two in a line, so no stretch of roof runs the length of a row.
-    if (covered.some(n => Math.abs(n - i) === 1) && random.next() < 0.5) continue;
-    covered.push(i);
+  // ── Paving, markings and the roof ── none of it stands on anything, so the cord has nothing to prove about it.
+  const left = Math.min(...brief.cells.map(c => c.x)), top = Math.min(...brief.cells.map(c => c.y));
+  const w = Math.max(...brief.cells.map(c => c.x)) + 1 - left, h = Math.max(...brief.cells.map(c => c.y)) + 1 - top;
+  const at = (b: Box) => ({ x: (b.x - left) * size, y: (b.y - top) * size, w: b.w * size, h: b.h * size });
+  const surfaces: SurfaceAppearance[] = [
+    ...connectedBays(owned, primary, 1).map((b, i) => ({ id: `${brief.id}:lot-${i + 1}`, bounds: at(b), material: 'nightAsphalt' as const, weathered: true, segmentSpan: 288 })),
+    ...rows.map((r, i) => ({ id: `${brief.id}:row-${i + 1}`, bounds: at(r.box), material: 'slatePaving' as const, weathered: true, segmentSpan: 288 }))];
+  const commercial: CommercialMarkAppearance[] = [];
+  for (const { head, spaces: own } of rows) for (let i = 0; i < own.length;) {
+    // One mark for each unbroken stretch, so a way in leaves a gap in the lines.
+    let j = i + 1;
+    while (j < own.length && own[j]!.box.x - own[j - 1]!.box.x + own[j]!.box.y - own[j - 1]!.box.y === SPACE) j++;
+    const a = own[i]!.box, b = own[j - 1]!.box;
+    commercial.push({ id: `${brief.id}:spaces-${commercial.length + 1}`, kind: 'parking-stripes', count: j - i, color: 'dirtyCream', head,
+      bounds: at({ x: a.x, y: a.y, w: b.x + b.w - a.x, h: b.y + b.h - a.y }) });
+    i = j;
   }
-  // Paving, markings and roofs stand on nothing, so the cord has nothing to prove about them.
-  const elements = [...cord.elements], roofed = new Set(covered), style = pickStyle(classStyles(brief, 'hall'), brief.seed, 'car-park');
-  for (const [i, { block, lines }] of blocks.entries()) {
-    const { box } = block, at = (b: Box) => ({ x: (b.x - box.x) * size, y: (b.y - box.y) * size, w: b.w * size, h: b.h * size });
-    const surfaces: SurfaceAppearance[] = [{ id: `${brief.id}:lot-${i + 1}`, bounds: at(box), material: 'nightAsphalt', weathered: true, segmentSpan: 288 },
-      ...lines.length ? panels.filter(p => inside(p.box, box)).map((p, n) => ({ id: `${brief.id}:row-${i + 1}-${n + 1}`, bounds: at(p.box), material: 'slatePaving' as const, weathered: true, segmentSpan: 288 })) : []];
-    const commercial = marks.filter(m => inside(m.bounds, box)).map(m => ({ ...m, bounds: at(m.bounds) }));
-    elements.push({ label: `hall-lot-${i + 1}`, x: box.x * size, y: box.y * size, template: { w: box.w * size, h: box.h * size, parts: [], appearance: { surfaces, commercial } } });
+  for (let i = 0; i < drive.length - 1;) {
+    const side = (Object.keys(SIDES) as Side[]).find(s => cellKey(step(drive[i]!, s)) === cellKey(drive[i + 1]!))!;
+    let j = i + 1;
+    while (j < drive.length - 1 && cellKey(step(drive[j]!, side)) === cellKey(drive[j + 1]!)) j++;
+    const a = boxOf(drive[i]!), b = boxOf(drive[j]!), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    commercial.push({ id: `${brief.id}:lane-${commercial.length + 1}`, kind: 'lane-arrows', side, count: Math.max(1, Math.round((j - i) / 2)), color: 'dirtyCream',
+      bounds: at({ x: x + 2, y: y + 2, w: Math.abs(a.x - b.x) + 2, h: Math.abs(a.y - b.y) + 2 }) });
+    i = j;
   }
-  for (const i of covered) {
-    const { roof } = panels[i]!, cells = cellsIn({ x: 0, y: 0, w: roof.w, h: roof.h });
-    elements.push({ label: `hall-roof-${i + 1}`, x: roof.x * size, y: roof.y * size, template: { w: roof.w * size, h: roof.h * size, parts: [],
-      roofs: [{ id: 'cover', cells, cellSize: size, overhang: 0, appearance: { style, wear: 'weathered' },
-        thresholds: cells.filter(c => c.x === 0 || c.y === 0 || c.x === roof.w - 1 || c.y === roof.h - 1) }] } });
-  }
+  // The roof opens from wherever a body can step in: its doors, and any gap the walls had to leave for a neighbour.
+  const walls = cord.elements.filter(e => e.label.startsWith('hall-wall')).flatMap(e => elementShapes(e));
+  const thresholds = brief.cells.filter(c => (Object.keys(SIDES) as Side[]).some(side => {
+    const { x: dx, y: dy } = SIDES[side];
+    const edge = world({ x: c.x + 0.25 + 0.5 * dx, y: c.y + 0.25 + 0.5 * dy, w: 0.5, h: 0.5 });
+    return !owned.has(c.x + dx, c.y + dy) && !walls.some(wall => shapesOverlap(wall, edge));
+  }));
+  const inFrame = (c: Cell) => ({ x: c.x - left, y: c.y - top });
+  const lot = { x: left * size, y: top * size }, box = { w: w * size, h: h * size };
+  const elements: RegionElement[] = [...cord.elements,
+    { label: 'hall-lot', ...lot, template: { ...box, parts: [], appearance: { surfaces, commercial } } },
+    { label: 'hall-roof', ...lot, template: { ...box, parts: [], roofs: [{ id: 'cover', cells: brief.cells.map(inFrame), cellSize: size, overhang: 0,
+      thresholds: thresholds.map(inFrame), appearance: { style: pickStyle(classStyles(brief, 'hall'), brief.seed, 'car-park'), wear: 'weathered' } }] } }];
 
-  // ── Loot ── a starred case or two at the head of an empty space, under the roof first; the trunks hold the rest.
+  // ── Loot ── a starred case or two at the head of an empty space; the trunks hold the rest.
   const cases: LootSite[] = [];
-  for (const space of random.shuffle(free).sort((a, b) => Number(roofed.has(b.panel)) - Number(roofed.has(a.panel)))) {
+  for (const space of random.shuffle(free)) {
     if (cases.length === (brief.cells.length >= 900 ? 2 : 1)) break;
     const { box, head } = space, deep = CASE_DEPTH;
     const site = { x: (head === 'W' ? box.x + deep : head === 'E' ? box.x + box.w - deep : box.x + box.w / 2) * size,
@@ -257,5 +275,5 @@ export function buildCarPark(brief: RegionBrief): BuiltRegion {
   ], { liveAccess: true, avoid: cases.map(c => circle(c.x, c.y, size)) })];
   return attestPortalConnectivity(builtRegion(brief, elements, loot, [], {
     spaces: spaces.length, vehicles: count('hall-car-'), trunks: searched.filter(l => standing.has(l)).length,
-    pillars: count('hall-pillar-'), roofs: covered.length, hintWalls: count('hint-wall-') }));
+    pillars: count('hall-pillar-'), drive: drive.length, turns: reversals(drive), walls: count('hall-wall-') }));
 }
