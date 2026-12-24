@@ -74,6 +74,40 @@ test('a smaller site gives up its small buildings, then its fence, and then is a
   assert.ok(!counts[3].warehouses && counts[3].laid > 0, JSON.stringify(counts[3]));
 });
 
+test('a narrow site stands its warehouse to one side and its small buildings on the other', () => {
+  const shifted = { low: 0, high: 0 };
+  for (const w of [24, 25, 26]) for (const seed of [1, 2, 3, 4]) {
+    // Ways in at the south only, so the flanks are west and east.
+    const [cells] = lot(w, 40), result = build('narrow', seed, [cells, [4, 14].map(x => ({ id: `s${x}`, axis: 'h', x, y: 40, length: 3 }))]);
+    const fence = boxOf(named(result, 'depot-fence')), hall = boxOf(named(result, 'depot-warehouse'));
+    const low = hall.x - fence.x, high = fence.x + fence.w - hall.x - hall.w, open = low > high ? 'low' : 'high';
+    shifted[open]++;
+    const flank = named(result, 'depot-shed').map(e => boxOf([e])).filter(s => s.y < hall.y + hall.h && s.y + s.h > hall.y);
+    assert.ok(flank.length > 0, `${w} wide, seed ${seed}: small buildings stand beside the warehouse`);
+    assert.ok(flank.every(s => open === 'low' ? s.x + s.w < hall.x : s.x > hall.x + hall.w), 'on the open side');
+    sound(result, `${w} wide, seed ${seed}`);
+  }
+  assert.ok(shifted.low && shifted.high, JSON.stringify(shifted));
+});
+
+test('ground a parent keeps clear moves the fence in, and never drops it', () => {
+  const [cells, portals] = lot(40, 36), kept = c => c.y === 1 && c.x >= 6 && c.x < 14;
+  const brief = { ...briefOf('depot')('kept', 2, cells.filter(c => !kept(c)), portals, COMPOUND), clearCells: cells.filter(kept) };
+  const result = buildRegion(brief);
+  assert.ok(result.manifest.fences > 0, JSON.stringify(result.manifest));
+  sound(result, 'kept');
+});
+
+test('every mark on a small building lies on it', () => {
+  const sheds = named(build('marks', 1, lot(46, 40)), 'depot-shed').filter(e => e.template.appearance?.building?.roofSign);
+  assert.ok(sheds.length > 0);
+  for (const { template: { w, h, appearance: { building: { roofSign, neglect = {} } } } } of sheds) {
+    // A sign is placed by its corner, and a stain by its middle.
+    assert.ok(roofSign.dx + roofSign.w <= w && roofSign.dy + roofSign.h <= h);
+    for (const m of Object.values(neglect)) assert.ok(m.dx + m.w / 2 <= w && m.dy + m.h / 2 <= h, JSON.stringify(m));
+  }
+});
+
 test('odd shapes keep every way in reachable, and the vehicle gate faces the side most ways in lie on', () => {
   for (const mask of ['field', 'ell']) for (const seed of [1, 2, 3]) sound(build(mask, seed, MASKS[mask]), `${mask} ${seed}`);
   const [cells] = lot(40, 40), doors = [4, 14, 24, 34].map(x => ({ id: `s${x}`, axis: 'h', x, y: 40, length: 2 }));

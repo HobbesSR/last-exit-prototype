@@ -8,7 +8,7 @@ import {
   type ProspectiveParcels, type RegionBrief, type RegionElement, type RegionRandom, type Side,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
-import { DEPOT_WAREHOUSE_MARKS } from '../building/wear-geometry.ts';
+import { DEPOT_WAREHOUSE_MARKS, PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
 import { DERELICT_CAR } from '../placeables/derelict-car.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
@@ -48,12 +48,15 @@ const facing = (frame: Frame, side: 'front' | 'back' | 'low' | 'high'): Side => 
     : side === 'low' ? flat ? 'W' : 'N' : flat ? 'E' : 'S';
 };
 
-/** The largest site with a hunter's way all round it. */
+/** The largest site with a hunter's way all round it, whose first ring of cells also takes the fence. */
 function siteOf(brief: RegionBrief): Box | undefined {
   const fill = createFillMask(brief), access = createAccessMask(brief);
   const ringed = (x: number, y: number) => {
     if (!fill.has(x, y)) return false;
-    for (let dy = -WAY; dy <= WAY; dy++) for (let dx = -WAY; dx <= WAY; dx++) if (!access.has(x + dx, y + dy)) return false;
+    for (let dy = -WAY; dy <= WAY; dy++) for (let dx = -WAY; dx <= WAY; dx++) {
+      const fence = Math.max(Math.abs(dx), Math.abs(dy)) <= 1;
+      if (!(fence ? fill : access).has(x + dx, y + dy)) return false;
+    }
     return true;
   };
   const known = new Set(fill.cells.filter(c => ringed(c.x, c.y)).map(cellKey));
@@ -166,13 +169,15 @@ export function buildDepotCompound(brief: RegionBrief, observe?: BuildingObserve
         slots.push(slot(p, wide)); p += wide + WAY + random.int(0, 2);
       }
     };
-    const rear = deep - yard - long >= SHED + LOOP, beside = left >= SHED + LOOP;
+    const rear = deep - yard - long >= SHED + LOOP;
+    // Each flank by its own room, since a narrow site has it on one side only.
+    const room = { low: left, high: across - left - wide };
     if (rear) line(across, 0, (p, w) => ({ u: p, v: deep - SHED, w, d: SHED, door: facing(frame, 'front') }));
-    if (beside) for (const s of ['low', 'high'] as const) line(deep - (rear ? SHED + WAY : 0), yard, (p, w) => ({ u: s === 'low' ? 0 : across - SHED, v: p, w: SHED, d: w, door: facing(frame, s === 'low' ? 'high' : 'low') }));
+    for (const s of ['low', 'high'] as const) if (room[s] >= SHED + LOOP) line(deep - (rear ? SHED + WAY : 0), yard, (p, w) => ({ u: s === 'low' ? 0 : across - SHED, v: p, w: SHED, d: w, door: facing(frame, s === 'low' ? 'high' : 'low') }));
     for (const slot of random.shuffle(slots)) {
       if (sheds && random.next() < 0.2) continue;
       const box = onMap(frame, slot.u, slot.v, slot.w, slot.d), houseSeed = random.int(0, 2 ** 31 - 1);
-      const params = { w: box.w, h: box.h, door: slot.door, seed: houseSeed, appearance: classAppearance(brief, 'shed', DEPOT_WAREHOUSE_MARKS, houseSeed) };
+      const params = { w: box.w, h: box.h, door: slot.door, seed: houseSeed, appearance: classAppearance(brief, 'shed', PLANT_SHED_MARKS, houseSeed) };
       let house = HOUSE.build({ ...params, spaces: box.w * box.h >= 24 ? 2 : 1 }, size);
       if ('refused' in house) house = HOUSE.build({ ...params, spaces: 1 }, size);
       if ('refused' in house || !stand(`depot-shed-${sheds + 1}`, house, box, WAY)) continue;

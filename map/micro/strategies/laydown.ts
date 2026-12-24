@@ -102,8 +102,10 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
   const random = rng(brief.seed, `${brief.id}:laydown`), size = brief.cellSize;
   const cells = canvas.fill.cells.filter(within).sort(compareCells), placed: Partial<Record<Group, number>> = {};
   if (!cells.length || density <= 0) return placed;
-  // A second pass over the same canvas numbers its groups after the first's.
-  const earlier = new Set(canvas.elements.filter(e => e.label.startsWith('laydown-')).map(e => e.label.split('-')[2])).size;
+  // A second pass over the same canvas numbers its groups after the first's highest, since the cord may have refused one
+  // between, and counts the first's `once` groups.
+  const before = canvas.elements.filter(e => e.label.startsWith('laydown-')).map(e => e.label.split('-'));
+  const earlier = Math.max(0, ...before.map(([, , number]) => Number(number))), stood = new Set(before.map(([, group]) => group));
   const near = new Set(portalMargin(brief, 1).map(cellKey)), hinted = new Set(hintedCells(brief).map(cellKey));
   const inward = (c: Cell) => [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }].filter(d => !canvas.fill.has(c.x - d.x, c.y - d.y));
   const sites = random.shuffle(cells.filter(c => !near.has(cellKey(c)))).map(cell => ({ cell, edges: inward(cell) }));
@@ -121,7 +123,7 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
     const middle = { kind: 'rect' as const, x: (cell.x + 0.4) * size, y: (cell.y + 0.4) * size, w: 0.2 * size, h: 0.2 * size };
     if (!canvas.fits(middle) || !canvas.spaced(middle, GAP * size)) continue;
     tries++;
-    const choices = GROUPS[stock].filter(g => !g.once || !placed[g.group]);
+    const choices = GROUPS[stock].filter(g => !g.once || !placed[g.group] && !stood.has(g.group));
     let roll = random.next() * choices.reduce((sum, g) => sum + g.weight, 0);
     const group = (choices.find(g => (roll -= g.weight) < 0) ?? choices[0]!).group;
     const edge = edges.length ? edges[random.int(0, edges.length - 1)]! : null;
