@@ -5,8 +5,8 @@ use super::inventory::{ToolKind, Utility};
 use super::solve::{Bodies, BodySpec, Contact};
 use super::state::{
     ActorId, ActorKind, Aggression, Barrel, BodyId, ChannelTarget, ContainerId, Deadlines, Entity,
-    GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId, State,
-    Status, Tick, Trap, TrapId, WeaponKind, Window,
+    Fling, GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId,
+    State, Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
 use super::vitals::{Context, Damage, DamageKind, Settlement};
 use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
@@ -169,7 +169,8 @@ pub enum HookRelease {
     Separation,
     EndpointGone,
     Relocated,
-    Snapped,
+    /// The rope of a grappling hook took more than its hold allows.
+    Tension,
 }
 
 /// Retain the exact solved pose in the event while keeping a total order for publication.
@@ -423,7 +424,10 @@ pub struct Effects<C, P> {
     pub claims: Vec<(ActorId, C)>,
     pub placements: Vec<P>,
     pub new_hooks: BTreeMap<ActorId, Hook>,
-    pub snapped_tools: BTreeMap<ActorId, ItemId>,
+    /// What a grappling hook that let go in the solve leaves its owner with.
+    pub flings: BTreeMap<ActorId, Fling>,
+    /// Sooner cooldowns, for grappling hooks that caught nothing.
+    pub skill_ready_at: BTreeMap<ActorId, Tick>,
     pub new_projectiles: BTreeMap<SpawnKey, Projectile>,
     pub lifecycle: Vec<Lifecycle>,
     pub facts: Vec<Fact>,
@@ -438,7 +442,8 @@ impl<C, P> Default for Effects<C, P> {
             claims: Vec::new(),
             placements: Vec::new(),
             new_hooks: BTreeMap::new(),
-            snapped_tools: BTreeMap::new(),
+            flings: BTreeMap::new(),
+            skill_ready_at: BTreeMap::new(),
             new_projectiles: BTreeMap::new(),
             lifecycle: Vec::new(),
             facts: Vec::new(),
@@ -951,6 +956,7 @@ pub(super) fn sync(
                 record.statuses.remove(&Status::Boost);
                 record.statuses.remove(&Status::Stun);
                 record.dash = None;
+                record.fling = None;
                 facts.push(Fact::Respawned { actor: id });
             }
             ActorArrival::Transit(destination) => {

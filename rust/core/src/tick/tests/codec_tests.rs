@@ -536,6 +536,7 @@ fn every_fact() -> Vec<Fact> {
         HookRelease::Separation,
         HookRelease::EndpointGone,
         HookRelease::Relocated,
+        HookRelease::Tension,
     ] {
         facts.push(Fact::HookReleased { owner: B, reason });
     }

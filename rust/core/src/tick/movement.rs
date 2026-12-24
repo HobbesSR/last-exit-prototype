@@ -8,8 +8,8 @@ use crate::floor_drag::{Floor, SURFACE_STRIDE};
 use crate::grid::Grid;
 use crate::math::{cos, sin};
 
-use super::drive::{DASH_COOLDOWN, drive, drops_tool, uses_tool};
-use super::hook;
+use super::drive::{Carry, DASH_COOLDOWN, drive, drops_tool, uses_tool};
+use super::hook::{self, Parting};
 use super::inventory::TOOL_SLOT;
 use super::motor::{MotorInput, surface_order};
 use super::*;
@@ -136,6 +136,8 @@ impl Movement {
         let mut intents = Vec::new();
         let mut consumed_skill = BTreeSet::new();
         let mut active_hooks = 0;
+        let mut roped = BTreeSet::new();
+        let mut flings = BTreeMap::new();
         for (&id, &record) in &state.hooks {
             let owns_hook = state.actors.get(&record.owner).is_some_and(|owner| {
                 owner.presence == Presence::Active
@@ -162,12 +164,29 @@ impl Movement {
                 Ok(update) => {
                     active_hooks += 1;
                     if let Some((next, tether)) = update {
+                        if next.tool().is_some() {
+                            roped.insert(record.owner);
+                        }
                         writes.hooks.insert(id, Some(next));
                         writes.tethers.insert(id, tether);
                     }
                 }
                 Err(reason) => {
                     writes.hooks.insert(id, None);
+                    match hook::parting(record, reason) {
+                        Some(Parting::Fling) => {
+                            let body = BodyId::Actor(record.owner);
+                            if let Some(velocity) = view.bodies.velocity(body) {
+                                flings.insert(record.owner, Fling::begin(tick, velocity));
+                            }
+                        }
+                        Some(Parting::Rearm) => {
+                            writes
+                                .skill_ready_at
+                                .insert(record.owner, tick.saturating_add(hook::MISS_COOLDOWN));
+                        }
+                        None => {}
+                    }
                     intents.push(MovementIntent::Release {
                         owner: record.owner,
                         reason,
@@ -303,9 +322,19 @@ impl Movement {
                     _ => {}
                 }
             }
+            let fling = (flings.get(&id).copied().or(actor.fling))
+                .filter(|fling| fling.carries(tick, stunned, input.movement))
+                .filter(|_| !roped.contains(&id));
+            if fling != actor.fling {
+                writes.flings.insert(id, fling);
+            }
+            let carry = (active_dash.map(Carry::Dash))
+                .or(roped.contains(&id).then_some(Carry::Rope))
+                .or(fling.map(Carry::Fling));
             writes.motors.insert(
                 body,
                 drive(
+                    tick,
                     &self.motor,
                     self.surface_index
                         .at(position[0], position[1])
@@ -319,7 +348,7 @@ impl Movement {
                         stunned,
                         sneak,
                     },
-                    active_dash,
+                    carry,
                 ),
             );
         }
@@ -391,9 +420,8 @@ impl Movement {
                 HookPhase::Pulling { .. } if view.solved.tether_broke(id) => {
                     Err(HookRelease::Separation)
                 }
-                HookPhase::Anchored { item, .. } if view.solved.tether_broke(id) => {
-                    effects.snapped_tools.insert(record.owner, item);
-                    Err(HookRelease::Snapped)
+                HookPhase::Anchored { .. } if view.solved.tether_broke(id) => {
+                    Err(HookRelease::Tension)
                 }
                 _ => continue,
             };
@@ -406,6 +434,7 @@ impl Movement {
                 }
                 Err(reason) => {
                     effects.lifecycle.push(Lifecycle::RemoveHook(id));
+                    part(view, record, reason, effects);
                     effects.facts.push(Fact::HookReleased {
                         owner: record.owner,
                         reason,
@@ -429,14 +458,43 @@ impl Movement {
                             effects.new_hooks.insert(launch.owner, next);
                             attached(&mut effects.facts, next);
                         }
-                        Err(reason) => effects.facts.push(Fact::HookReleased {
-                            owner: launch.owner,
-                            reason,
-                        }),
+                        Err(reason) => {
+                            part(view, launch, reason, effects);
+                            effects.facts.push(Fact::HookReleased {
+                                owner: launch.owner,
+                                reason,
+                            });
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/// A hook let go in the solve or missed. Momentum starts on the next tick, since this one is solved; a miss's cooldown
+/// counts from this one, as a cancelled flight's does.
+fn part<C, P>(
+    view: &ResolveView<'_>,
+    hook: Hook,
+    reason: HookRelease,
+    effects: &mut Effects<C, P>,
+) {
+    let tick = view.start.tick;
+    match hook::parting(hook, reason) {
+        Some(Parting::Fling) => {
+            if let Some(velocity) = view.solved.velocity(BodyId::Actor(hook.owner)) {
+                effects
+                    .flings
+                    .insert(hook.owner, Fling::begin(tick.saturating_add(1), velocity));
+            }
+        }
+        Some(Parting::Rearm) => {
+            effects
+                .skill_ready_at
+                .insert(hook.owner, tick.saturating_add(hook::MISS_COOLDOWN));
+        }
+        None => {}
     }
 }
 

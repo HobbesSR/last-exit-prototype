@@ -127,6 +127,13 @@ pub struct Dash {
     pub aim: f64,
 }
 
+/// The momentum a contestant keeps after a grappling hook lets go. It fades over the window.
+#[derive(Clone, Copy, Debug, Layout, PartialEq)]
+pub struct Fling {
+    pub window: Window,
+    pub velocity: Point,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, Layout, PartialEq)]
 pub struct Deadlines {
     pub skill_ready_at: Tick,
@@ -147,6 +154,7 @@ pub struct Actor {
     pub inventory: Inventory,
     pub projector: Option<super::projector::Projector>,
     pub dash: Option<Dash>,
+    pub fling: Option<Fling>,
     pub channel: Option<Channel>,
     pub respawn_at: Option<Tick>,
     pub transit: Option<Transit>,

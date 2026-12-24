@@ -49,7 +49,7 @@ export async function createPhysicsPrediction(map, playerId) {
           friction: 0, restitution: 0, mass: 1, maxSpeed: motor.maxSpeed }) },
       tethered: Boolean(frame.predictionTethered || frame.tethers?.some(t => t.a === own?.id || t.b === own?.id)),
       tuning: motorTuning(motor ?? { acceleration: 0, braking: 0 }), boost: player.boost ?? 0, stun: player.stun ?? 0,
-      dash: player.dash ?? null, dashReadyAt: dashes ? frame.tick + (player.cooldown ?? 0) : null, selected: player.selectedSlot ?? 0,
+      dash: player.dash ?? null, fling: player.fling ? { until: player.fling.until, velocity: [player.fling.vx, player.fling.vy] } : null, dashReadyAt: dashes ? frame.tick + (player.cooldown ?? 0) : null, selected: player.selectedSlot ?? 0,
       closedGates: mergeGateGeometry(map, frame.gates).flatMap((gate, i) => gate.open ? [] : [i]),
       others: body ? others(frame, own) : [] });
     error = predicted.error;

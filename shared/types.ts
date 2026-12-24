@@ -799,6 +799,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   stun: Tick;
   /** The Dash carrying the player on the next tick (#2178), for prediction: only in their own view, only while it lasts. */
   dash?: { until: Tick; aim: number } | undefined;
+  /** The momentum a grappling hook left the viewer, for prediction. */
+  fling?: { until: Tick; vx: number; vy: number } | undefined;
   heading: number;
   input: PlayerInput;
   /** The newest sequence a tick has *consumed*. What the client reconciles against. */

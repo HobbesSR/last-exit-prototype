@@ -160,6 +160,11 @@ export const WIRE_RECORDS = {
     { name: 'firing', type: 'bool', optional: true },
     { name: 'warning', type: 'bool', optional: true },
   ] },
+  Fling: { fields: [
+    { name: 'until', type: 'uint' },
+    { name: 'vx', type: 'f64' },
+    { name: 'vy', type: 'f64' },
+  ] },
   Gate: { fields: [
     { name: 'gateIdx', type: 'uint' },
     { name: 'open', type: 'bool' },
@@ -249,6 +254,7 @@ export const WIRE_RECORDS = {
     { name: 'boost', type: 'uint', optional: true },
     { name: 'stun', type: 'uint', optional: true },
     { name: 'dash', type: 'Dash', optional: true },
+    { name: 'fling', type: 'Fling', optional: true },
     { name: 'heading', type: 'f64', optional: true },
     { name: 'lastSeq', type: 'sint', optional: true },
     { name: 'inputStalled', type: 'uint', optional: true },

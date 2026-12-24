@@ -162,6 +162,7 @@ pub struct Intake {
     pub sneak: BTreeMap<ActorId, bool>,
     pub boosts: BTreeMap<ActorId, Window>,
     pub dashes: BTreeMap<ActorId, Option<Dash>>,
+    pub flings: BTreeMap<ActorId, Option<Fling>>,
     pub skill_ready_at: BTreeMap<ActorId, Tick>,
     pub weapon_ready_at: BTreeMap<ActorId, Tick>,
     pub inventories: BTreeMap<ActorId, Inventory>,
@@ -776,6 +777,11 @@ impl Match {
                 actor.dash = dash;
             }
         }
+        for (id, fling) in writes.flings {
+            if let Some(actor) = self.state.actors.get_mut(&id) {
+                actor.fling = fling;
+            }
+        }
         for (id, ready_at) in writes.skill_ready_at {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.deadlines.skill_ready_at = ready_at;
@@ -1170,17 +1176,13 @@ impl Match {
             start,
             roster,
         } = intaken;
-        // A snapped tool is gone before eliminations or pickups can transfer it.
-        for (owner, item) in std::mem::take(&mut effects.snapped_tools) {
-            let inventory = &mut self
-                .state
-                .actors
-                .get_mut(&owner)
-                .expect("grapple owner")
-                .inventory;
-            if inventory.slots[inventory::TOOL_SLOT].is_some_and(|held| held.id == item) {
-                inventory.remove(inventory::TOOL_SLOT);
-            }
+        for (owner, fling) in std::mem::take(&mut effects.flings) {
+            let actor = self.state.actors.get_mut(&owner).expect("grapple owner");
+            actor.fling = Some(fling);
+        }
+        for (owner, ready_at) in std::mem::take(&mut effects.skill_ready_at) {
+            let actor = self.state.actors.get_mut(&owner).expect("grapple owner");
+            actor.deadlines.skill_ready_at = ready_at;
         }
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let rules = mechanics.before_merge(&mut self.state, tick);

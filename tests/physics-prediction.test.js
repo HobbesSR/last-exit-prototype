@@ -121,6 +121,37 @@ test('a Dash is predicted where the match takes it, from the press and from any 
   assert.deepEqual(await alongside(i => ({ skill: i === 5 })), { dashed: true, gun: true, tool: true });
 });
 
+test('the momentum a grappling hook leaves is predicted where the match takes it', async () => {
+  const content = { ...defaultContent(), roster: { contestants: ['A'], gladiators: [] } };
+  const wall = { id: 'w', kind: 'ruin-wall', x: 800, y: 300, w: 40, h: 200 };
+  const game = await createGame(7, arena({ cols: 8, rows: 6, spawns: [{ x: 400, y: 400 }], obstacles: [wall] }).map, content);
+  const p = await createPhysicsPrediction(game.map, 'c0');
+  try {
+    game.players[0].bot = false;
+    game.players[0].inventory[4] = { kind: 'tool', tool: 'grappling-hook', instanceId: 't', lineageId: 't' };
+    identifyItems(game);
+    step(game);
+    p.correct(renderedPlayerView(game, 'c0'));
+    // Fired, then let go mid-pull, three inputs ahead of the match; the walk turns across the momentum on the way.
+    const LEAD = 3, start = game.tick, shown = new Map();
+    let compared = 0, flung = 0;
+    for (let i = 1; i <= 34; i++) {
+      const input = { seq: i, tick: start + i, x: 0, y: i > 24 ? 1 : 0, aim: 0, skill: i === 2 || i === 16 };
+      setInput(game, 'c0', input);
+      const at = p.input(input);
+      if (!p.stats().hold) shown.set(input.tick, { x: at.x, y: at.y, flying: flung > 0 });
+      if (i <= LEAD) continue;
+      step(game);
+      const view = renderedPlayerView(game, 'c0'), { x, y } = stateOf(game).players[0], guess = shown.get(game.tick);
+      if (guess?.flying) { compared++; assert.ok(Math.hypot(x - guess.x, y - guess.y) < 1e-6, `tick ${game.tick}: ${JSON.stringify([guess, { x, y }])}`); }
+      if (view.players.find(q => q.id === 'c0').fling) flung++;
+      p.correct(view);
+    }
+    assert.equal(flung, 11, 'the momentum lasts');
+    assert.ok(compared >= 10, `${compared} predicted ticks`);
+  } finally { p.dispose(); disposePhysics(game); }
+});
+
 test('a press with a drop dashes unless the drop takes the Dash, as in the match', async () => {
   const both = { skill: true, drop: true }, at5 = extra => i => i === 5 ? { ...both, ...extra } : {};
   assert.deepEqual(await alongside(at5()), { dashed: true, gun: false, tool: true }, 'the selected gun');

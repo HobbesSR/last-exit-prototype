@@ -1549,6 +1549,7 @@ mod tests {
                     deadlines: Deadlines::default(),
                     projector: None,
                     dash: None,
+                    fling: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1710,6 +1711,7 @@ mod tests {
                     deadlines: Deadlines::default(),
                     projector: None,
                     dash: None,
+                    fling: None,
                     statuses: BTreeMap::new(),
                 },
             );
@@ -1870,6 +1872,7 @@ mod tests {
                 deadlines: Deadlines::default(),
                 projector: None,
                 dash: None,
+                fling: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -1893,6 +1896,7 @@ mod tests {
                 deadlines: Deadlines::default(),
                 projector: None,
                 dash: None,
+                fling: None,
                 statuses: BTreeMap::new(),
                 kills: 0,
             },
@@ -2011,6 +2015,7 @@ mod tests {
                 deadlines: Deadlines::default(),
                 projector: None,
                 dash: None,
+                fling: None,
                 statuses: BTreeMap::new(),
             };
             let body = |x: f64| BodySpec {
@@ -2151,6 +2156,7 @@ mod tests {
             deadlines: Deadlines::default(),
             projector: None,
             dash: None,
+            fling: None,
             statuses: BTreeMap::new(),
         }
     }

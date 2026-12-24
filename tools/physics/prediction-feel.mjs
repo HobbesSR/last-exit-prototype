@@ -14,7 +14,7 @@ import { createFrameNormalizer } from '../../shared/relational-frame.ts';
 import { createInputClock } from '../../shared/input-clock.ts';
 import { sweptClear } from '../../shared/movement.ts';
 import { createPhysicsPrediction } from '../../public/physics-prediction.js';
-import { easeEye } from '../../public/eye.js';
+import { EYE_SLACK, easeEye } from '../../public/eye.js';
 import { arena } from '../../tests/helpers/arena.js';
 import { identifyItems } from '../../tests/helpers/item-identity.js';
 import { chooseProfiles } from '../../tests/helpers/network-profiles.js';
@@ -109,7 +109,7 @@ async function play(scenario, profile, seed) {
     const value = predictor.value();
     if (value) {
       eye = easeEye(eye, value, { cut: false, local: true, delta: FRAME, rawDelta: FRAME,
-        clear: (a, b) => sweptClear(game.map, a, b, 11.2875), correction: predictor.takeCorrection() });
+        clear: (a, b) => sweptClear(game.map, a, b, 11.2875 - EYE_SLACK), correction: predictor.takeCorrection() });
       if (previous && shift !== null) eyes.push({ tick: (now - shift) / TICK, x: eye.x, y: eye.y, dx: eye.x - previous.x, dy: eye.y - previous.y });
       previous = { x: eye.x, y: eye.y };
     }

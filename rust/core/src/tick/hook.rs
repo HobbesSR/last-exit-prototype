@@ -7,7 +7,7 @@ use crate::physics::{DT, SUBSTEPS};
 use super::solve::TetherEnd;
 use super::sweep::first_actor_contact;
 use super::{
-    ActorSizes, BodyId, Hook, HookPhase, HookRelease, IntakeView, Point, ResolveView, Tether,
+    ActorSizes, BodyId, Hook, HookPhase, HookRelease, IntakeView, Point, ResolveView, Tether, Tick,
     actor_word,
 };
 
@@ -16,20 +16,24 @@ const CONTACT_CONTEST: u64 = 0x686f_6f6b_0000_0000;
 
 // Independent stand-ins for the first contestant tool playtest.
 pub(super) const GRAPPLE: HookTuning = HookTuning {
-    range: 360.0,
-    speed: 1_200.0,
-    max_force: 8_000.0,
+    range: 480.0,
+    speed: 1_800.0,
+    max_force: 14_000.0,
     stiffness: 180.0,
     damping: 20.0,
-    pull_speed: 270.0,
+    pull_speed: 540.0,
     duration: 50,
     // Standalone/test fallback for `Movement::prepare`; matches read GrapplingHook's cooldown from `ItemCatalogue`.
     cooldown: 100,
-    standoff: 28.0,
+    standoff: 60.0,
     target_distance: 22.0,
-    break_distance: 410.0,
+    break_distance: 540.0,
 };
-const GRAPPLE_BREAK_FORCE: f64 = 12_000.0;
+/// The tension at which the hook lets go. A free pull strains to about 5,500, and a bump on the way passes; only being
+/// held in place reaches this.
+const GRAPPLE_RELEASE_TENSION: f64 = 12_000.0;
+/// The wait after a hook that caught nothing.
+pub(super) const MISS_COOLDOWN: Tick = 4;
 const ANCHOR_TOLERANCE: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, Layout)]
@@ -64,6 +68,26 @@ impl Default for HookTuning {
             target_distance: 35.0,
             break_distance: 550.0,
         }
+    }
+}
+
+/// What a contestant's hook leaves its owner with when it goes.
+pub(super) enum Parting {
+    /// The rope had them, so they keep their momentum.
+    Fling,
+    /// It caught nothing, so the next shot comes sooner.
+    Rearm,
+}
+
+/// Nothing for a gladiator's hook, nor when the holder, the tool or the place is no longer theirs.
+pub(super) fn parting(hook: Hook, reason: HookRelease) -> Option<Parting> {
+    if matches!(reason, HookRelease::EndpointGone | HookRelease::Relocated) {
+        return None;
+    }
+    match hook.phase {
+        HookPhase::Anchored { .. } => Some(Parting::Fling),
+        HookPhase::GrappleFlying { .. } => Some(Parting::Rearm),
+        _ => None,
     }
 }
 
@@ -115,7 +139,7 @@ pub(super) fn prepare(
                 a,
                 b: TetherEnd::Anchor {
                     point,
-                    break_force: GRAPPLE_BREAK_FORCE,
+                    break_force: GRAPPLE_RELEASE_TENSION,
                 },
                 length,
                 stiffness: tuning.stiffness,
@@ -189,6 +213,9 @@ pub(super) fn sweep(
             let length = separation(from, point);
             if length > tuning.range {
                 return Err(HookRelease::Range);
+            }
+            if length <= tuning.standoff {
+                return Err(HookRelease::Standoff);
             }
             hook.phase = HookPhase::Anchored {
                 point,

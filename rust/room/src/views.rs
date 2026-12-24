@@ -16,8 +16,8 @@ use crate::frames::{Frame, Frames, Outward};
 use crate::ids::WireIds;
 use crate::records as frame;
 use crate::schema::{
-    AmmoFamily, Body, Dash, Event, EventKind, Gate, Heard, Item, MatchState, Observed, Own, Owner,
-    PlayerStatus, Projectile, Reload, State, Trap,
+    AmmoFamily, Body, Dash, Event, EventKind, Fling, Gate, Heard, Item, MatchState, Observed, Own,
+    Owner, PlayerStatus, Projectile, Reload, State, Trap,
 };
 use crate::wire::{Layer, PerKind, Wire};
 
@@ -102,10 +102,11 @@ pub fn observed(p: &frame::Player) -> Observed {
     }
 }
 
-/// The viewer's own record, with the dash under way, the cells it has discovered and the gunfire it hears.
+/// The viewer's own record, with the dash or fling under way, the cells it has discovered and the gunfire it hears.
 fn own(
     p: &frame::Player,
     dash: Option<Dash>,
+    fling: Option<Fling>,
     discovered: Option<&[u32]>,
     heard: Vec<Heard>,
 ) -> Own {
@@ -127,6 +128,7 @@ fn own(
         boost: Some(p.boost),
         stun: Some(p.stun),
         dash,
+        fling,
         heading: Some(p.heading),
         last_seq: Some(p.last_seq),
         input_stalled: p.input_stalled,
@@ -330,6 +332,13 @@ impl Frames {
                 until: dash.window.expires_at,
                 aim: dash.aim,
             });
+        let fling = (game.game().state().actors[&actor].fling)
+            .filter(|fling| fling.window.contains(frame.tick + 1))
+            .map(|fling| Fling {
+                until: fling.window.expires_at,
+                vx: fling.velocity[0],
+                vy: fling.velocity[1],
+            });
         let me = &frame.players[slot as usize];
         let body = self.drawn(BodyId::Actor(actor)).map(|b| b.record.id);
         let pulls = |end: u32| Some(end) == body;
@@ -368,7 +377,13 @@ impl Frames {
                     || frame.tethers.iter().any(|t| pulls(t.a) || pulls(t.b)),
             ),
             hook_active: Some(mine().next().is_some() || frame.tethers.iter().any(|t| pulls(t.a))),
-            own: Some(own(me, dash, presented.learned(actor), heard.collect())),
+            own: Some(own(
+                me,
+                dash,
+                fling,
+                presented.learned(actor),
+                heard.collect(),
+            )),
             players: (frame.players.iter())
                 .filter(|p| p.player_idx != slot && players.contains(&p.player_idx))
                 .map(observed)
