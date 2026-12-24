@@ -8,6 +8,8 @@ import type { Placeable } from './placeable.ts';
  * forklift's body block sight and shots. A bundle of pipes and a forklift's forks only stop a body.
  */
 
+/** Clockwise. */
+const DIRECTIONS = ['E', 'S', 'W', 'N'] as const;
 const FORMS = ['pallets', 'pipes', 'reel', 'forklift'] as const;
 export type YardStockForm = typeof FORMS[number];
 /** Each form's footprint in whole cells, facing E. */
@@ -18,7 +20,8 @@ export interface YardStockParams {
   form: YardStockForm;
   /** Which paint, and which way a pallet stack's top layer has slipped. */
   variant: number;
-  turned: boolean;
+  /** The way a forklift's forks point; the other forms turn with it. */
+  direction: typeof DIRECTIONS[number];
 }
 
 const TIMBER: readonly ColourName[] = ['dirtyCream', 'warmMasonry', 'dustyStucco'];
@@ -32,20 +35,23 @@ export const YARD_STOCK = Object.freeze<Placeable<YardStockParams>>({
   params: [
     { name: 'form', summary: 'What is standing there.', kind: 'enum', values: FORMS },
     { name: 'variant', summary: 'Paint and small differences.', kind: 'int', min: 0, max: 2 },
-    { name: 'turned', summary: 'Turn the piece a quarter turn.', kind: 'boolean' },
+    { name: 'direction', summary: 'Direction the piece faces; a reel looks the same from every side.', kind: 'enum', values: DIRECTIONS },
   ],
   examples: [
-    { form: 'pallets', variant: 0, turned: false },
-    { form: 'pipes', variant: 1, turned: true },
-    { form: 'reel', variant: 2, turned: false },
-    { form: 'forklift', variant: 0, turned: true },
+    { form: 'pallets', variant: 0, direction: 'E' },
+    { form: 'pipes', variant: 1, direction: 'S' },
+    { form: 'reel', variant: 2, direction: 'E' },
+    { form: 'forklift', variant: 0, direction: 'N' },
   ],
-  rotate: p => ({ ...p, turned: !p.turned }),
-  build({ form, variant, turned }, cellSize) {
-    const { w, h } = YARD_STOCK_BODY[form], body = turned ? { w: h, h: w } : { w, h };
+  rotate: p => p.form === 'reel' ? p : { ...p, direction: DIRECTIONS[(DIRECTIONS.indexOf(p.direction) + 1) % 4]! },
+  build({ form, variant, direction }, cellSize) {
+    const { w, h } = YARD_STOCK_BODY[form], body = direction === 'S' || direction === 'N' ? { w: h, h: w } : { w, h };
     // Shapes are written facing E, in cells.
-    const box = (x: number, y: number, bw: number, bh: number): Shape => turned
-      ? rect((h - y - bh) * cellSize, x * cellSize, bh * cellSize, bw * cellSize) : rect(x * cellSize, y * cellSize, bw * cellSize, bh * cellSize);
+    const box = (x: number, y: number, bw: number, bh: number): Shape => {
+      const [px, py, pw, ph] = direction === 'E' ? [x, y, bw, bh] : direction === 'S' ? [h - y - bh, x, bh, bw]
+        : direction === 'W' ? [w - x - bw, h - y - bh, bw, bh] : [y, w - x - bw, bh, bw];
+      return rect(px * cellSize, py * cellSize, pw * cellSize, ph * cellSize);
+    };
     const part = (kind: ObstacleKind, shape: Shape, material: ColourName) =>
       ({ part: 'obstacle' as const, kind, shape, appearance: { material, wear: 'weathered' as const } });
     // A reel lies flat, so it is a many-sided disc rather than a circle, whose art is domed like a tank's.

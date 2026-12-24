@@ -24,6 +24,9 @@ const SPARE_DENSITY = 0.12;
 /** Most groups one pass places, and sites it tries for each it still wants. */
 const MOST = 40, TRIES = 14;
 
+/** Pieces a group starts with at most, where a longer one would be laid out the same again. */
+const LONGEST: Partial<Record<Group, number>> = { forklift: 2, spare: 2, pipes: 4 };
+
 const STOCKS = ['freight', 'works'] as const;
 /** What is laid out: a depot's goods and its lifting gear, or a plant's pipe, cable and spare machinery. */
 export type LaydownStock = typeof STOCKS[number];
@@ -41,7 +44,7 @@ interface Piece { u: number; v: number; place(centre: Cell, angle: number, label
 function pieces(group: Group, count: number, size: number, random: RegionRandom): Piece[] {
   const stock = (form: YardStockForm, u: number, v: number, slew = 0.16): Piece => {
     const variant = random.int(0, 2), turn = (random.next() - 0.5) * slew;
-    return { u, v, place: (centre, angle, label) => posed(expectPlaced(YARD_STOCK.build({ form, variant, turned: false }, size)), label, centre, angle + turn) };
+    return { u, v, place: (centre, angle, label) => posed(expectPlaced(YARD_STOCK.build({ form, variant, direction: 'E' }, size)), label, centre, angle + turn) };
   };
   const heap = (u: number, v: number): Piece => {
     const variant = random.int(0, 2), turn = random.next() * Math.PI, scale = 0.7 + random.next() * 0.3;
@@ -123,7 +126,7 @@ function layGroups(brief: RegionBrief, canvas: SitingCanvas, stock: LaydownStock
     const angle = (edge ? atan2(edge.y, edge.x) - Math.PI / 2 : run) + (random.next() - 0.5) * (random.next() < 0.2 ? 0.9 : 0.14);
     // A forklift, a machine or a bundle of pipes is enough by itself.
     const least = single || group === 'forklift' || group === 'spare' || group === 'pipes' ? 1 : edge ? 2 : 3;
-    for (let count = random.int(3, 5); count >= least; count--) {
+    for (let count = Math.min(random.int(3, 5), LONGEST[group] ?? 5); count >= least; count--) {
       const at = (p: Piece) => ({ x: (cell.x + 0.5 + p.u * cos(angle) - p.v * sin(angle)) * size, y: (cell.y + 0.5 + p.u * sin(angle) + p.v * cos(angle)) * size });
       const elements = pieces(group, count, size, random).map((p, i) => p.place(at(p), angle, `laydown-${group}-${groups + 1}-${i + 1}`));
       if (edge) {
@@ -162,14 +165,23 @@ export function asksForLaydown(brief: RegionBrief): boolean {
 
 /**
  * The `laydown` region type (54.2): the yard a depot or a plant spreads its stock over. It suits ground too small or
- * too awkward for either, down to a few cells, and they hand it a whole lot that their own layout can't use. Little
- * is worth finding there. `stock` says whose yard it is.
+ * too awkward for either, down to a few cells. Little is worth finding there. `stock` says whose yard it is.
  */
-export function buildLaydown(brief: RegionBrief, stock = brief.parameters?.stock ?? 'freight'): BuiltRegion {
+export function buildLaydown(brief: RegionBrief): BuiltRegion {
+  const stock = brief.parameters?.stock ?? 'freight';
   if (!STOCKS.includes(stock as LaydownStock)) throw new Error(`Laydown stock must be ${STOCKS.join(' or ')}, not ${JSON.stringify(stock)}.`);
-  const density = fraction(brief, 'Laydown', 'density', DEFAULT_DENSITY);
+  return layWhole(brief, stock as LaydownStock, fraction(brief, 'Laydown', 'density', DEFAULT_DENSITY));
+}
+
+/** What a depot or plant makes of a lot its own layout can't use: a laydown yard where asked for, or nothing. */
+export function unusedLot(brief: RegionBrief, stock: LaydownStock): BuiltRegion {
+  // The brief's `density` is the parent's own, so it says nothing about the stock.
+  return asksForLaydown(brief) ? layWhole(brief, stock, DEFAULT_DENSITY) : unfilledRegion(brief);
+}
+
+function layWhole(brief: RegionBrief, stock: LaydownStock, density: number): BuiltRegion {
   if (!createFillMask(brief).cells.length) return unfilledRegion(brief);
-  const canvas = liveCord(brief, 'Laydown'), groups = layGroups(brief, canvas, stock as LaydownStock, density);
+  const canvas = liveCord(brief, 'Laydown'), groups = layGroups(brief, canvas, stock, density);
   const elements = [...canvas.elements];
   if (!elements.length) return unfilledRegion(brief);
   return attestPortalConnectivity(builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], groups));

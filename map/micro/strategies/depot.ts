@@ -7,7 +7,7 @@ import {
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
 import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
-import { asksForLaydown, buildLaydown, stockSpareGround } from './laydown.ts';
+import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import { WAREHOUSE } from '../placeables/warehouse.ts';
@@ -72,7 +72,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
   const laydown = asksForLaydown(brief), mask = createFillMask(brief), size = brief.cellSize;
   if (!mask.cells.length) return unfilledRegion(brief);
-  if (!largestRectangle(mask, MIN_SIDE)) return laydown ? buildLaydown(brief, 'freight') : unfilledRegion(brief);
+  if (!largestRectangle(mask, MIN_SIDE)) return unusedLot(brief, 'freight');
   // Lines run along u. `alongX` maps (u, v) to (x, y), or else to (y, x).
   const alongX = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;
   const cells = [...mask.cells].map(c => alongX ? { u: c.x, v: c.y } : { u: c.y, v: c.x });

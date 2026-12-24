@@ -59,8 +59,13 @@ test('a depot or plant hands over ground its own layout cannot use, only when as
     const taken = build(type, 'lot', 4, small, { ...parameters, spareGround: 'laydown' });
     assert.deepEqual(taken.elements, build('laydown', 'lot', 4, small, { stock: goods }).elements);
     sound(taken, type);
-    assert.throws(() => build(type, 'lot', 4, small, { spareGround: 'grass' }), /spareGround must be laydown/);
+    assert.deepEqual(build(type, 'lot', 4, small, { ...parameters, density: 0.9, spareGround: 'laydown' }).elements, taken.elements, `${type}'s density is its own`);
   }
+  for (const type of ['depot', 'plant', 'block'])
+    assert.throws(() => build(type, 'lot', 4, small, { spareGround: 'grass' }), /spareGround must be laydown/);
+  // A works with room for its court but no gate to run a road to.
+  const shut = build('plant', 'shut', 3, [MASKS.field[0], []], { plantLayout: 'works', spareGround: 'laydown' });
+  assert.ok(stock(shut).length > 0 && !shut.manifest.machines, 'a works with no road hands its ground over');
 });
 
 test('stock on spare ground adds to a depot or plant without moving any of it, or its aisles', () => {

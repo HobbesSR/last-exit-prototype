@@ -1,7 +1,7 @@
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, draw, elementShapes,
   expectPlaced, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
-  reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, unfilledRegion, type BuiltRegion, type Cell, type LootCandidate,
+  reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, type BuiltRegion, type Cell, type LootCandidate,
   type LootPlacementRequest, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { EXTRA_CHARGERS_PARAMETER, type CoreElementSite } from '../../kernel/contract.ts';
@@ -13,7 +13,7 @@ import type { ElementAppearance, ObstacleAppearance } from '../../../shared/type
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { EXPLOSIVE_BARREL } from '../placeables/explosive-barrel.ts';
 import { PIPE_RACK } from '../placeables/pipe-rack.ts';
-import { asksForLaydown, buildLaydown, stockSpareGround } from './laydown.ts';
+import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
 import { WALL_RUN } from '../placeables/wall-run.ts';
 import { WORKS_MACHINE, type WorksMachineForm } from '../placeables/works-machine.ts';
 
@@ -260,7 +260,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
     .map(slot => ({ slot, away: away(slot), tie: draw(seed, slot.x, slot.y, CHANNEL.court) }))
     .sort((a, b) => b.away - a.away || a.tie - b.tie)[0]?.slot;
   // Ground with no court is no works. It sites no charger, which the report then names.
-  if (!court) return asksForLaydown(brief) ? buildLaydown(brief, 'works') : unfilledRegion(brief);
+  if (!court) return unusedLot(brief, 'works');
 
   // ── Machines ── one to a slot, some left as yards, taken on the plan first.
   // No two yards touch, corners included, or they would run together into the open field the works replaces.
@@ -309,7 +309,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
     if (two) { served = [{ side: first, ...one }, { side: second, ...two }]; break; }
     if (!served.length) served = [{ side: first, ...one }];
   }
-  if (!served.length) return unfilledRegion(brief);
+  if (!served.length) return unusedLot(brief, 'works');
   const kept = new Set(served.flatMap(r => r.blocks).flatMap(b => cellsOf({ ...b, w: 2, h: 2 })).map(c => key(c.x, c.y)));
 
   // ── What stands ──

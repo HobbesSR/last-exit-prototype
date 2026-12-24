@@ -13,6 +13,7 @@ import { buildCover } from './cover.ts';
 import { buildDepot } from './depot.ts';
 import { buildLandmark } from './landmark.ts';
 import { buildHut } from './hut.ts';
+import { asksForLaydown } from './laydown.ts';
 import { buildOpen } from './open.ts';
 import { buildRuins } from './ruins.ts';
 import { createCirculationCheck } from './block-circulation.ts';
@@ -76,7 +77,7 @@ export interface BlockPlan { lots: RegionBrief[]; alleys: RegionBrief; allocatio
  * lists are left for the report. `observe` sees the lots' buildings, labelled as their elements are.
  */
 export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, options: BlockPlanningOptions = {}): BuiltRegion {
-  const plan = planBlock(brief, options);
+  const laydown = asksForLaydown(brief), plan = planBlock(brief, options);
   // The build result has no planner diagnostics channel. Do not silently turn
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
@@ -85,9 +86,8 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
   const buildingStyles = brief.parameters?.buildingStyles;
   // A depot lot also takes the block's `spareGround` (experimental, 54.2 `laydown`).
-  const spareGround = brief.parameters?.spareGround;
   const lots = plan.lots.map(lot => {
-    const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(spareGround !== undefined && lot.type === 'depot' ? { spareGround } : {}) };
+    const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}) };
     return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;
   });
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
