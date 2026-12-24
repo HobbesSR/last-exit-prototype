@@ -105,6 +105,8 @@ fn a_cancelled_pull_keeps_its_momentum_until_it_fades_or_the_holder_walks_agains
     assert!(coasted > 0.0);
     assert_eq!(lasted, drive::FLING_DURATION - 1);
     assert!(after([0.0, 1.0]).0 > 0.0, "walking across it keeps it");
+    let turning = after([-0.17, 0.98]).1;
+    assert_eq!(turning, lasted, "so does a turn a little back along it");
     let (back, lasted) = after([-1.0, 0.0]);
     assert!(back < 0.0);
     assert_eq!(lasted, 0);
@@ -112,11 +114,14 @@ fn a_cancelled_pull_keeps_its_momentum_until_it_fades_or_the_holder_walks_agains
 
 #[test]
 fn a_hook_that_catches_nothing_can_be_fired_again_almost_at_once() {
-    let ready_after = |wall: Option<f64>| {
+    let ready_after = |wall: Option<f64>, cancel: bool| {
         // Past the hook's range unless a case brings it closer.
         let scenario = holding_grapple(wall.unwrap_or(900.0));
         let mut game = scenario.start(4217, 40);
         submit(&mut game, A, 1, 1, skill());
+        if cancel {
+            submit(&mut game, A, 2, 2, skill());
+        }
         for tick in 1..=30 {
             game.step(&Movement::default()).unwrap();
             if game.state().hooks.is_empty() {
@@ -126,13 +131,22 @@ fn a_hook_that_catches_nothing_can_be_fired_again_almost_at_once() {
         }
         panic!("the hook is still out");
     };
-    assert_eq!(ready_after(None).1, 1 + hook::MISS_COOLDOWN, "out of range");
     assert_eq!(
-        ready_after(Some(40.0)).1,
-        1 + hook::MISS_COOLDOWN,
+        ready_after(None, false).1,
+        hook::MISS_COOLDOWN,
+        "out of range"
+    );
+    assert_eq!(
+        ready_after(None, true),
+        (2 + hook::MISS_COOLDOWN, hook::MISS_COOLDOWN),
+        "cancelled in flight"
+    );
+    assert_eq!(
+        ready_after(Some(40.0), false).1,
+        hook::MISS_COOLDOWN,
         "a wall within arm's reach"
     );
-    assert_eq!(ready_after(Some(300.0)).0, 101, "a catch");
+    assert_eq!(ready_after(Some(300.0), false).0, 101, "a catch");
 }
 
 #[test]

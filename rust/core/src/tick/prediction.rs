@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use super::drive::{Carry, FLING_DURATION, drive, drops_tool, uses_tool};
+use super::drive::{Carry, drive, drops_tool, uses_tool};
 use super::motor::{MotorInput, surface_order};
 use super::solve::extent;
 use super::{
@@ -322,8 +322,10 @@ impl Prediction {
                 under_way.window.expires_at = dash.until;
                 under_way
             }),
-            fling: (frame.fling).map(|fling| {
-                Fling::begin(fling.until.saturating_sub(FLING_DURATION), fling.velocity)
+            fling: frame.fling.map(|fling| {
+                let mut under_way = Fling::begin(frame.tick, fling.velocity);
+                under_way.window.expires_at = fling.until;
+                under_way
             }),
             dash_ready_at: frame.dash_ready_at,
             selected: frame.selected,

@@ -472,26 +472,27 @@ impl Movement {
     }
 }
 
-/// A hook let go in the solve or missed: what its owner has from the next tick.
+/// A hook let go in the solve or missed. Momentum starts on the next tick, since this one is solved; a miss's cooldown
+/// counts from this one, as a cancelled flight's does.
 fn part<C, P>(
     view: &ResolveView<'_>,
     hook: Hook,
     reason: HookRelease,
     effects: &mut Effects<C, P>,
 ) {
-    let next = view.start.tick.saturating_add(1);
+    let tick = view.start.tick;
     match hook::parting(hook, reason) {
         Some(Parting::Fling) => {
             if let Some(velocity) = view.solved.velocity(BodyId::Actor(hook.owner)) {
                 effects
                     .flings
-                    .insert(hook.owner, Fling::begin(next, velocity));
+                    .insert(hook.owner, Fling::begin(tick.saturating_add(1), velocity));
             }
         }
         Some(Parting::Rearm) => {
             effects
                 .skill_ready_at
-                .insert(hook.owner, next.saturating_add(hook::MISS_COOLDOWN));
+                .insert(hook.owner, tick.saturating_add(hook::MISS_COOLDOWN));
         }
         None => {}
     }

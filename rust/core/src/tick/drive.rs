@@ -15,6 +15,9 @@ pub const FLING_DURATION: Tick = 12;
 /// How much of the walking motor's grip is left on a contestant their own rope is pulling: enough to steer the swing,
 /// too little to fight the rope.
 const ROPED_GRIP: f64 = 0.25;
+/// The cosine past which a walk goes against a fling: over 120 degrees from it. Eight-way keys are up to 22.5 degrees off
+/// the way meant, so a turn across a fling can point a little back along it.
+const AGAINST: f64 = -0.5;
 
 impl Dash {
     pub(super) fn begin(tick: Tick, aim: f64) -> Self {
@@ -48,14 +51,14 @@ impl Fling {
     pub(super) fn carries(self, tick: Tick, stunned: bool, axes: Point) -> bool {
         !stunned
             && self.window.contains(tick)
-            && axes[0] * self.velocity[0] + axes[1] * self.velocity[1] >= 0.0
+            && axes[0] * self.velocity[0] + axes[1] * self.velocity[1]
+                >= AGAINST * hypot(axes[0], axes[1]) * hypot(self.velocity[0], self.velocity[1])
     }
 
     /// The walk with what is left of the momentum added. Walking along it goes no faster than either alone.
     fn over(self, tick: Tick, walk: Point) -> Point {
-        let window = self.window;
-        let left = f64::from(window.expires_at.saturating_sub(tick))
-            / f64::from(window.expires_at - window.active_from);
+        let left =
+            f64::from(self.window.expires_at.saturating_sub(tick)) / f64::from(FLING_DURATION);
         let carried = self.velocity.map(|v| v * left);
         let sum = [walk[0] + carried[0], walk[1] + carried[1]];
         let limit = hypot(walk[0], walk[1]).max(hypot(carried[0], carried[1]));
