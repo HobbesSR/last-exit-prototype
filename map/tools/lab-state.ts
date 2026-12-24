@@ -128,7 +128,7 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
 
 /** The brief parameters `experiments` give a region of `type`, read off a one-class library so a lone region gets what a map's does. */
 export function experimentParameters(type: string, experiments: MapExperiments): Record<string, unknown> {
-  const library = { cellClasses: { region: { regionType: type } } } as unknown as ChainLibrary;
+  const library = { cellClasses: { region: { regionType: type } }, tiles: [], tileSets: [], setPieces: [] } as unknown as ChainLibrary;
   return { ...experimentLibrary(library, experiments).cellClasses.region!.params };
 }
 
