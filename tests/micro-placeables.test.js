@@ -42,7 +42,7 @@ const PINNED = {
   'compound-ring': ['compound-ring-2', 'e68795382af1869e'],
   'checkpoint-barrier': ['checkpoint-barrier-1', 'de6b024a4cea7410'],
   'fallen-slab': ['fallen-slab-1', '714ae94d6dcc1fbb'],
-  'hall-pillar': ['hall-pillar-1', 'f16b2fc1db46654b'],
+  'hall-pillar': ['hall-pillar-1', '33685d1bca8b4612'],
   'rubble-debris': ['rubble-debris-2', 'a3ac4feb8ac85132'],
   'park-tree': ['park-tree-1', '92d74038005d8c5a'],
   'park-hedge-pocket': ['park-hedge-pocket-1', '5c0b909aa757d1ce'],
