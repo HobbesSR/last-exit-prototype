@@ -40,6 +40,11 @@ export interface MapExperiments {
   vehicles?: 'full';
 }
 
+/** Every region switch `npm run dev:preview` passes (22.3): the open batch's layouts, as Corey plays them. */
+export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = {
+  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', vehicles: 'full',
+};
+
 export interface MapLabState {
   tool: 'map';
   version: typeof MAP_LAB_STATE_VERSION;
@@ -119,6 +124,12 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
     ...(experiments.vehicles ? withFullVehicles(parked) : parked),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
+}
+
+/** The brief parameters `experiments` give a region of `type`, read off a one-class library so a lone region gets what a map's does. */
+export function experimentParameters(type: string, experiments: MapExperiments): Record<string, unknown> {
+  const library = { cellClasses: { region: { regionType: type } } } as unknown as ChainLibrary;
+  return { ...experimentLibrary(library, experiments).cellClasses.region!.params };
 }
 
 /** The browser and both text faces apply experiment switches to the same source draft. */

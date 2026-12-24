@@ -5,6 +5,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { assertDevNavFits, collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
+import { PREVIEW_EXPERIMENTS, experimentParameters } from '../map/tools/lab-state.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
 
@@ -250,6 +251,33 @@ try {
   await page.getByLabel('Region shape', { exact: true }).selectOption('l');
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'open');
   assert.equal((await debug()).imported, null);
+  await page.getByLabel('Region shape', { exact: true }).selectOption('rect');
+  // Preview layouts: off on a plain server, and rebuilt as soon as it is ticked.
+  const plainHall = JSON.parse(JSON.stringify(buildRegion(regionExample({ type: 'hall' }))));
+  const carPark = JSON.parse(JSON.stringify(buildRegion({ ...regionExample({ type: 'hall' }), parameters: experimentParameters('hall', PREVIEW_EXPERIMENTS) })));
+  const previewLayouts = page.getByLabel('Preview layouts', { exact: true });
+  await page.getByLabel('Height (cells)', { exact: true }).fill('18');
+  await page.getByLabel('Loot tier', { exact: true }).fill('2');
+  await page.getByLabel('Seed', { exact: true }).fill('4217');
+  await selectBuilder('hall');
+  assert.equal(await previewLayouts.isChecked(), false);
+  assert.deepEqual((await debug()).result.elements, plainHall.elements);
+  await previewLayouts.check();
+  assert.deepEqual((await debug()).result.elements, carPark.elements, 'ticking the box lays the hall out as a car park');
+  await page.screenshot({ path: 'test-results/region-explorer-preview.png' });
+  // A server playing the preview layouts opens both labs with them on.
+  const preview = await serveDevWithBrowser({ regionParams: PREVIEW_EXPERIMENTS });
+  try {
+    const explorer = await preview.browser.newPage();
+    await explorer.goto(`${preview.base}/dev/micro`);
+    await explorer.waitForFunction(() => window.microLabDebug?.().result);
+    assert.equal(await explorer.getByLabel('Preview layouts', { exact: true }).isChecked(), true);
+    assert.equal((await explorer.evaluate(() => window.microLabDebug())).result.brief.parameters.depotLayout, 'compound');
+    const mapLab = await preview.browser.newPage();
+    await mapLab.goto(`${preview.base}/dev/map`);
+    await mapLab.waitForFunction(() => window.mapLab?.snapshot().seed);
+    for (const [name, value] of Object.entries(PREVIEW_EXPERIMENTS)) assert.equal(await mapLab.locator(`#${name}`).inputValue(), value, name);
+  } finally { await preview.close(); }
   await page.setViewportSize({ width: 390, height: 844 });
   await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
   await page.getByLabel('Seed', { exact: true }).focus();

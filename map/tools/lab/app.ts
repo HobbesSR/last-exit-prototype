@@ -33,6 +33,7 @@ import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
 import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, stateExperiments } from "../lab-state.ts";
 import type { MapExperiments, MapLabState } from "../lab-state.ts";
+import { serverExperiments } from "./server-experiments.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -1177,6 +1178,8 @@ async function applyView(raw: { tool: string }) {
 }
 
 fillParams(DEFAULT_CHAIN_PARAMS);
+// Before any link is opened, since a link states its own.
+fillExperiments(await serverExperiments());
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
   tools: ["map", "library"],
