@@ -13,6 +13,7 @@ import { COMPOUND_RING } from '../placeables/compound-ring.ts';
 import { COVER_EXECUTION, previewedCoverExecution } from './cover.ts';
 import { buildCompoundCourt } from './compound-court.ts';
 import { buildCompoundExterior } from './compound-exterior.ts';
+import { buildCompoundComplex, complexAsked } from './compound-complex.ts';
 import { COMPOUND_RESIDENTIAL_MARKS } from '../building/wear-geometry.ts';
 
 /** The catalogue's proposed shape need (54): the compound at least this many cells a side, so its court is at least 4. */
@@ -203,6 +204,8 @@ function siteCompound(brief: RegionBrief, mask: ReturnType<typeof createRegionMa
 export function buildCompound(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const node = buildCompoundGeneration(brief, observe ? { observe } : {});
   const result = flattenDelegationResult(node);
+  // Only a complex counts its buildings. Where none fits, the ring stands in for it.
+  if (node.retained.manifest.buildings !== undefined) return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest, ...node.retained.manifest } });
   // These counters describe the retained ring, rather than cover geometry.
   return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest,
     ...(node.retained.manifest.rooms === undefined ? {} : { rooms: node.retained.manifest.rooms }),
@@ -228,6 +231,11 @@ export const COMPOUND_EXECUTION_REGISTRY: ExecutionRegistry = Object.freeze({
 });
 
 function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, observe?: BuildingObserver, observeYard?: CompoundExecutionOptions['observeYard']): BuiltRegion {
+  if (complexAsked(brief)) { // #1835, off by default
+    const roll = rng(brief.seed, 'compound-tier').next(), styles = classStyles(brief, 'compound');
+    const built = buildCompoundComplex(brief, (w, h, seed) => createCompoundAppearance({ seed, roll, w, h, styles }), observe);
+    if (built) return context.attest(built);
+  }
   const size = brief.cellSize;
   const { space, site } = locateCompound(brief);
   if (!space) { observeYard?.(yardDiagnostics(brief.id, 'no-space')); return context.empty('compound has no usable ring box'); }

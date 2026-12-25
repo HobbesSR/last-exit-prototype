@@ -233,6 +233,16 @@ export class WarmProductionRenderer {
       });
       await readyPromise;
       await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      // The scene paints its tiles within a budget each frame, so a wide view takes many frames to fill.
+      interface Tile { empty: boolean; resolution: number; group: string | null }
+      const { tileCache } = win.__workshopScene as { tileCache: { tiles: Map<string, Tile>; overheadTiles: Map<string, Tile>; groups: Map<string, { visible: boolean }> } };
+      const unpainted = (tile: Tile) => !tile.empty && tile.resolution === 0 && (tile.group === null || tileCache.groups.get(tile.group)?.visible);
+      const deadline = performance.now() + 30_000;
+      while ([...tileCache.tiles.values(), ...tileCache.overheadTiles.values()].some(unpainted)) {
+        if (performance.now() > deadline) throw new Error('the scene did not finish painting in 30 seconds');
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      }
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     }, {
       map: gameMap as unknown as Record<string, unknown>,
       viewport,

@@ -160,6 +160,7 @@ function chosenExperiments(): MapExperiments {
     spareGround: select("spareGround").value,
     depotLayout: select("depotLayout").value,
     hallLayout: select("hallLayout").value,
+    compoundLayout: select("compoundLayout").value,
     vehicles: select("vehicles").value,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
   });
@@ -173,6 +174,7 @@ function fillExperiments(experiments: MapExperiments): void {
   select("spareGround").value = experiments.spareGround ?? "open";
   select("depotLayout").value = experiments.depotLayout ?? "yard";
   select("hallLayout").value = experiments.hallLayout ?? "pillars";
+  select("compoundLayout").value = experiments.compoundLayout ?? "ring";
   select("vehicles").value = experiments.vehicles ?? "small";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
   // The menu's values are written as authored ("0.30"), so match by number.

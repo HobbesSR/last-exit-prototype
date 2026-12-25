@@ -129,6 +129,9 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.equal(experimentLibrary(CHAIN_LIBRARY, { depotLayout: 'compound' }).cellClasses.depot.params.depotLayout, 'compound');
   assert.deepEqual(stateOf('lab', {}, { hallLayout: 'pillars', vehicles: 'small' }).experiments, {}, 'the pillars and the small car are the default');
   assert.throws(() => stateOf('lab', {}, { hallLayout: 'maze' }), /must be pillars or car-park/);
+  assert.deepEqual(stateOf('lab', {}, { compoundLayout: 'ring' }).experiments, {}, 'the ring is the default');
+  assert.throws(() => stateOf('lab', {}, { compoundLayout: 'maze' }), /must be ring or complex/);
+  assert.equal(experimentLibrary(CHAIN_LIBRARY, { compoundLayout: 'complex' }).cellClasses.compound.params.compoundLayout, 'complex');
   assert.throws(() => stateOf('lab', {}, { vehicles: 'huge' }), /must be small or full/);
   const parked = experimentLibrary(CHAIN_LIBRARY, { hallLayout: 'car-park', vehicles: 'full' }).cellClasses;
   assert.equal(parked.hall.params.hallLayout, 'car-park');
