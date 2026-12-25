@@ -9,7 +9,7 @@ import {
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
 import { DEPOT_WAREHOUSE_MARKS, PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
-import { DERELICT_CAR } from '../placeables/derelict-car.ts';
+import { CAR_BODY, CAR_FORMS, CAR_PAINTS, DERELICT_CAR } from '../placeables/derelict-car.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
 import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS } from '../placeables/shipping-container.ts';
@@ -200,11 +200,12 @@ export function buildDepotCompound(brief: RegionBrief, observe?: BuildingObserve
       if (stand(`depot-load-${loads + 1}`, load, open ? { ...box, x: box.x - (box.w > box.h ? 0 : 1), y: box.y - (box.w > box.h ? 1 : 0) } : box, 0)) loads++;
     }
     const most = clamp(Math.round(across / 9), 1, 4);
-    const bays = Array.from({ length: Math.floor((across - 1) / 3) }, (_, i) => 1 + 3 * i);
+    const bays = Array.from({ length: Math.floor((across - 1) / (CAR_BODY.wide + 1)) }, (_, i) => 1 + (CAR_BODY.wide + 1) * i);
     for (const u of random.shuffle(bays)) {
       if (vehicles === most) break;
-      const car = expectPlaced(DERELICT_CAR.build({ direction: front, table: 'general' }, size));
-      if (stand(`depot-car-${vehicles + 1}`, car, onMap(frame, u, 0, 2, 3), 1)) vehicles++;
+      const car = expectPlaced(DERELICT_CAR.build({ direction: front, table: 'general',
+        form: random.shuffle(CAR_FORMS)[0]!, paint: random.int(0, CAR_PAINTS.length - 2) }, size));
+      if (stand(`depot-car-${vehicles + 1}`, car, onMap(frame, u, 0, CAR_BODY.wide, CAR_BODY.long), 1)) vehicles++;
     }
   }
 

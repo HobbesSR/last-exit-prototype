@@ -1,4 +1,4 @@
-import { shapeOf } from '../shape.ts';
+import { bounds, shapeOf } from '../shape.ts';
 import type { Box, Obstacle, Vec2 } from '../types.ts';
 
 // Rear geometry in world units (20.8). The builder reserves more room than
@@ -34,7 +34,9 @@ export function trunkFace({ w, h }: Pick<Box, 'w' | 'h'>, side: Side) {
 }
 
 export function trunkMarker(body: Obstacle, side: Side) {
-  if (shapeOf(body).kind !== 'rect' || !Number.isFinite(body.x) || !Number.isFinite(body.y)) {
+  // The rear face is the outline's own box's, so an outline must fill the body's box.
+  const box = bounds(shapeOf(body)), fills = (['x', 'y', 'w', 'h'] as const).every(k => Math.abs(box[k] - body[k]) < 1e-6);
+  if (!fills) {
     throw new RangeError(`Invalid trunk chassis ${body.id}`);
   }
   const face = trunkFace(body, side);

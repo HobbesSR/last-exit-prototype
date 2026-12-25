@@ -10,7 +10,7 @@ import { SHADOW_FLOOR } from './tile-cache.js';
 import { boomCover, crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
 import { ART_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
-import { recordPoint, pointSize } from './point-drawer.js';
+import { fitPoint, recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { minimumSpan } from './silhouette-pen.js';
 import { polygonExposure } from './polygon-exposure.js';
@@ -392,6 +392,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   }
   const roofMembers = roofGroups(map);
   // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
+  // Each full-size car's open boot, by obstacle id: drawn once a match opens it (`drawOpenedTrunks`).
+  const openBoots = new Map();
   const runs = [], shadows = new Map(), runDrawn = new Set(), colliderRuns = new Map();
   for (const outline of map.appearance?.outlines ?? []) if (!outline.closed) {
     const binding = runBinding(outline.runKind, outline.theme);
@@ -456,10 +458,17 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     if (o.appearance?.car) {
       const angle = 'ESWN'.indexOf(o.appearance.car) * Math.PI / 2;
-      const car = ART_BINDINGS['car.body'];
+      const { carForm, carEmptied, material } = o.appearance;
+      const car = ART_BINDINGS[carForm ? `car.${carForm}` : 'car.body'] ?? ART_BINDINGS['car.sedan'];
       // fitPoint stretches first and rotates around the footprint centre.
       const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
-      recordPoint(cache, art.get(car.asset), car, o, { ink }, box, null, { angle });
+      const context = carForm ? { ink, material, overrides } : { ink };
+      recordPoint(cache, art.get(car.asset), car, o, context, box, null, { angle });
+      const boot = carForm && ART_BINDINGS[`car.open.${carForm}`];
+      if (boot && carEmptied) recordPoint(cache, art.get(boot.asset), boot, o, context, box, null, { angle });
+      else if (boot && o.interaction?.kind === 'trunk') {
+        openBoots.set(String(o.id), { ...fitPoint(art.get(boot.asset).art, box, { angle }), color: role => resolveArtRole(role, context) });
+      }
       continue;
     }
     const polygon = polygons.get(o);
@@ -564,7 +573,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
     roofs.set(roof.id, group);
-    addRoofCover(roof.id, roofCover(group, { x: roof.bounds.x + roof.bounds.w / 2, y: roof.bounds.y + roof.bounds.h / 2 },
+    addRoofCover(roof.id, roofCover(group, roof.bounds,
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
     const skin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
     for (const c of roof.cells) {
@@ -589,7 +598,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), ROOF_OVERHANG, ink);
     roofs.set(building.id, group);
-    addRoofCover(building.id, roofCover(group, { x: building.x + building.w / 2, y: building.y + building.h / 2 },
+    addRoofCover(building.id, roofCover(group, building,
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
     const exposed = roofExposure(building, borders);
     recordRoofPolygon(cache, key, boxOutline(building), roofSkin(ROOF_OVERHANG, resolved.roofPitch), roofColorRole(resolved), exposed);
@@ -626,7 +635,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, buildingsById, covers, roofCovers };
+  return { roofs, roofMembers, buildingsById, covers, roofCovers, openBoots };
 }
 
 /**

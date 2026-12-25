@@ -80,6 +80,61 @@ export function withDepotCompound(library: ChainLibrary): ChainLibrary {
   return { ...library, cellClasses };
 }
 
+/** The library with each hall laid out as a covered car park with its own doors (experimental, #1831, 54.1). */
+export function withCarPark(library: ChainLibrary): ChainLibrary {
+  return withHallDoors(withTypeParam(library, 'hall', { hallLayout: 'car-park' }));
+}
+
+/**
+ * Each hall set piece's ways in for the car park, as tile column, row and side: one on each side of the map, on a leg
+ * the winding drive can take. The pillared halls open on eight to ten, most of which no lane could meet.
+ */
+const HALL_DOORS: Readonly<Record<string, readonly string[]>> = {
+  'pillar-hall': ['0,0,W', '3,0,N', '5,4,E', '2,4,S'],
+  'pillar-hall-winged': ['5,0,E', '2,0,N', '0,4,W', '1,4,S'],
+};
+/** The passable half of an open tile side, which every bundled tile shares (52.2). */
+const DOOR_CELLS = [3, 4, 5];
+
+/** The library with its hall set pieces opening only at `HALL_DOORS`; every other outer side hints a wall. */
+function withHallDoors(library: ChainLibrary): ChainLibrary {
+  const tiles = [...library.tiles], tileSets = [...library.tileSets];
+  const setPieces = library.setPieces.map(piece => {
+    const doors = HALL_DOORS[piece.id];
+    if (!doors) return piece;
+    const hallAt = new Map(piece.tiles.flatMap(slot => {
+      const members = library.tileSets.find(set => set.id === slot.tileSetId)?.members ?? [];
+      const design = members.length === 1 ? library.tiles.find(tile => tile.id === members[0]) : undefined;
+      return design && library.cellClasses[design.defaultCellClass]?.regionType === 'hall' ? [[`${slot.dx},${slot.dy}`, design] as const] : [];
+    }));
+    return { ...piece, tiles: piece.tiles.map(slot => {
+      const design = hallAt.get(`${slot.dx},${slot.dy}`);
+      if (!design) return slot;
+      const segments = { ...design.segments };
+      for (const [side, dx, dy, key] of [['N', 0, -1, 'h:0,'], ['S', 0, 1, 'h:6,'], ['W', -1, 0, 'v:0,'], ['E', 1, 0, 'v:6,']] as const) {
+        if (hallAt.has(`${slot.dx + dx},${slot.dy + dy}`)) continue;
+        const door = doors.includes(`${slot.dx},${slot.dy},${side}`);
+        for (let i = 0; i < 6; i++) segments[`${key}${i}`] = { passability: door && DOOR_CELLS.includes(i) ? 'passable' : 'not-passable-hint' };
+      }
+      const id = `${piece.id}-park-${slot.dx}-${slot.dy}`;
+      tiles.push({ ...design, id, segments, fillable: false });
+      tileSets.push({ id: `${id}-tiles`, members: [id] });
+      return { ...slot, tileSetId: `${id}-tiles` };
+    }) };
+  });
+  return { ...library, tiles, tileSets, setPieces };
+}
+
+/** The library with each junkyard's vehicles at full size (experimental, #1831, 11.2.5). */
+export function withFullVehicles(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(library, 'junkyard', { vehicles: 'full' });
+}
+
+function withTypeParam(library: ChainLibrary, type: string, params: Record<string, string>): ChainLibrary {
+  return { ...library, cellClasses: Object.fromEntries(Object.entries(library.cellClasses).map(([name, cls]) => [name,
+    cls.regionType === type ? { ...cls, params: { ...params, ...cls.params } } : cls])) };
+}
+
 /**
  * Macro's layer of `generate` alone (#821): the same Layout, with no region built. Its views
  * through the briefs are those `generate` gives for the same arguments; it has no built map or

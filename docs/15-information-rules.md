@@ -28,7 +28,7 @@ case reach (#1978). A usable charger or extraction takes priority. A full
 cell at a charger or an exhausted exit leaves the trunk available. Cases,
 trunks, gates and manual pickups compete by distance. A visible solid prop
 or closed gate blocking the spill suppresses the trunk hint. The client marks an
-opened hatch only while its rear is visible. Bots learn the rear marker by
+opened hatch only while its rear is visible, with the car's open boot at full size. Bots learn the rear marker by
 sight and approach from the usable side. They skip spills blocked by surveyed
 terrain, remembered closed gates or visible props. See [27.2](27.2-tick-architecture.md).
 

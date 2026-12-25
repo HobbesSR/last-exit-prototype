@@ -626,6 +626,78 @@
       ]
     },
     {
+      "asset": "car-hatchback",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-hatchback--resave--inkscape.svg",
+        "car-hatchback--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-sedan",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-sedan--resave--inkscape.svg",
+        "car-sedan--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-pickup",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-pickup--resave--inkscape.svg",
+        "car-pickup--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-van",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-van--resave--inkscape.svg",
+        "car-van--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-open-hatchback",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-open-hatchback--resave--inkscape.svg",
+        "car-open-hatchback--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-open-sedan",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-open-sedan--resave--inkscape.svg",
+        "car-open-sedan--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-open-pickup",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-open-pickup--resave--inkscape.svg",
+        "car-open-pickup--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "car-open-van",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "car-open-van--resave--inkscape.svg",
+        "car-open-van--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "crane-tracks",
       "edit": "resave",
       "actions": [],

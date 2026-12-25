@@ -425,9 +425,15 @@ export interface BuildingAppearance {
   neglect?: BuildingNeglectAppearance | undefined;
 }
 
+export type CarForm = 'hatchback' | 'sedan' | 'pickup' | 'van';
+
 export interface ObstacleAppearance {
   /** Nose direction. The static interaction lives on the opposite side. */
   car?: 'E' | 'S' | 'W' | 'N' | undefined;
+  /** Which vehicle a `car` is, painted in `material`. Absent is the first small sedan in its fixed paint. */
+  carForm?: CarForm | undefined;
+  /** Its boot stands open and empty, so a player can tell it from one worth searching. */
+  carEmptied?: boolean | undefined;
   /** Direction of the raised scrap crane boom from its solid tracked base. */
   crane?: 'E' | 'S' | 'W' | 'N' | undefined;
   /** Opt-in static art for authored salvage geometry. */
@@ -452,6 +458,17 @@ export type CommercialMarkAppearance =
       id?: string | undefined;
       kind: 'parking-stripes';
       bounds: Box;
+      color?: ColourName | undefined;
+      count?: number | undefined;
+      /** The side the bays' wheel stops are on; S when absent. Stripes run toward it. */
+      head?: 'N' | 'E' | 'S' | 'W' | undefined;
+    }
+  | {
+      id?: string | undefined;
+      /** Painted arrows down the middle of a driving lane, `count` of them, all pointing to `side`. */
+      kind: 'lane-arrows';
+      bounds: Box;
+      side: 'N' | 'E' | 'S' | 'W';
       color?: ColourName | undefined;
       count?: number | undefined;
     }

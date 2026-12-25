@@ -15,9 +15,9 @@ export function coverFrame(map, eye, inside, openings, roofMembers) {
   };
 }
 
-/** A roof's cover: revealed inside its group or at one of its openings, and fully faded then. */
-export function roofCover(group, centre, members, inside) {
-  return { group, ...centre, revealedAlpha: 0,
+/** The cover of a roof over `box`: revealed inside its group or at one of its openings, and fully faded then. */
+export function roofCover(group, box, members, inside) {
+  return { group, x: box.x + box.w / 2, y: box.y + box.h / 2, reach: Math.max(box.w, box.h) / 2, revealedAlpha: 0,
     reveals: frame => roofRevealed(inside(frame), openingDistance(frame.map, members, frame.eye, frame.openings)) };
 }
 
@@ -54,12 +54,13 @@ export function boomCover(group, box) {
  * is unfogged or its `reveals` holds for the frame, and fades between its covered opacity and its
  * `revealedAlpha` at the roof rate. The fade itself hides nothing:
  * `reveals` decides for a roof (`roofReveal`), and the core for a crown. Every cover
- * on the map steps, near the view or not, so this grows with map size.
+ * on the map steps, near the view or not, so this grows with map size. A cover is drawn while any of it may be
+ * near the view: `reach` is how far it extends from its centre, which a roof wider than the screen needs.
  */
 export function fadeCovers(covers, frame, fadeMs, view) {
   for (const cover of covers) {
     const revealed = !view.fogged || !!frame.eye && cover.reveals(frame);
     cover.group.alpha = stepCoverAlpha(cover.group.alpha, revealed, fadeMs, cover.revealedAlpha, cover.coveredAlpha);
-    cover.group.visible = cover.group.alpha > 0 && view.nearView(cover.x, cover.y);
+    cover.group.visible = cover.group.alpha > 0 && view.nearView(cover.x, cover.y, 400 + (cover.reach ?? 0));
   }
 }

@@ -7,11 +7,11 @@ import { readFileSync } from 'node:fs';
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
-const { staticUsePoints, nearbyTrunk, interactionHints, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
+const { drawOpenedTrunks, staticUsePoints, nearbyTrunk, interactionHints, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
 const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
-const { compileSvg } = await import('../public/svg-art.js');
+const { boundsOf, compileSvg, part, shapesOf } = await import('../public/svg-art.js');
 const { readPolygonSkin, offsetPolygon, drawPolygon } = await import('../public/polygon-drawer.js');
 const { polygonExposure } = await import('../public/polygon-exposure.js');
 const { resolveParams, polygonSkinWith } = await import('../public/art-params.js');
@@ -932,10 +932,10 @@ test('salvage production recording keeps detail inside the zoom-sensitive polygo
 });
 
 test('a parked car casts one prop shadow fitted to the rotated bodywork', () => {
-  for (const car of ['E', 'S', 'W', 'N']) {
-    const horizontal = car === 'E' || car === 'W';
-    const w = horizontal ? 120 : 58, h = horizontal ? 58 : 120;
-    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car } };
+  for (const [car, looks] of [['E'], ['S'], ['W'], ['N'], ['E', { carForm: 'van', material: 'awningsYellow' }], ['S', { carForm: 'pickup', material: 'oxidizedMetal', carEmptied: true }]]) {
+    const horizontal = car === 'E' || car === 'W', [long, wide] = looks ? [234, 98] : [120, 58], mirror = looks ? 4.2 : 0;
+    const w = horizontal ? long : wide, h = horizontal ? wide : long;
+    const obstacle = { id: 'sedan', kind: 'container', x: 160, y: 160, w, h, appearance: { car, ...looks } };
     const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     const ink = themeColors('signature');
@@ -945,8 +945,46 @@ test('a parked car casts one prop shadow fitted to the rotated bodywork', () => 
     const calls = cache.shadows[0];
     const points = calls.filter((_, i) => calls[i - 1] === 'fillPoints').flatMap(([polygon]) => polygon);
     assert.ok(points.length > 4);
-    assert.ok(points.every(p => p.x >= 159.99 && p.x <= 160.01 + w && p.y >= 159.99 && p.y <= 160.01 + h));
+    const [mx, my] = horizontal ? [0, mirror] : [mirror, 0];
+    assert.ok(points.every(p => p.x >= 159.99 - mx && p.x <= 160.01 + w + mx && p.y >= 159.99 - my && p.y <= 160.01 + h + my));
   }
+});
+
+test('each vehicle form is as solid as its drawn bodywork: only the mirrors stand out of it', async () => {
+  const { CAR_FORMS, carOutline } = await import('../map/micro/placeables/derelict-car.ts');
+  for (const form of CAR_FORMS) {
+    const art = asset(`car-${form}`), box = boundsOf(part(art, 'footprint'));
+    const body = shapesOf(art.root, new Set(['footprint']))[0].shape.subpaths[0].points;
+    const solid = carOutline(form, 'E').map(p => ({ x: p.x * 48 + box.x + box.w / 2, y: p.y * 48 + box.y + box.h / 2 }));
+    for (const p of solid) assert.ok(body.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.01), `${form}: the art has no corner at ${p.x},${p.y}`);
+    // Every other corner of the art is a mirror's: on the flank, or outside it.
+    const mirrors = body.filter(q => !solid.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 0.01));
+    assert.ok(mirrors.length === 8 && mirrors.every(q => q.y <= box.y || q.y >= box.y + box.h), form);
+    assert.deepEqual(boundsOf(part(asset(`car-open-${form}`), 'footprint')), box, `${form}: the open boot fits the same body`);
+  }
+});
+
+test('a full-size car shows the same open boot once searched as one that starts emptied', () => {
+  const car = extra => ({ id: 'car', kind: 'container', x: 100, y: 100, w: 234, h: 98, appearance: { car: 'E', carForm: 'van', material: 'awningsYellow', ...extra } });
+  const drawn = (o, opened, nearView = () => true) => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [o] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    const { openBoots } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const { g, calls } = recorder();
+    drawOpenedTrunks(g, [{ id: 'car', index: 0, x: 99, y: 149, normal: { x: -1, y: 0 } }], opened, { lit: () => true, nearView }, openBoots);
+    return { calls: calls.map(([method, args]) => JSON.stringify([method, args])), recorded: cache.drawings.map(list => list.flatMap((m, i) => i % 2 ? [] : [JSON.stringify([m, list[i + 1]])])) };
+  };
+  // What a client is told of a trunk: its kind and side, never its table.
+  const searched = car(), emptied = drawn(car({ carEmptied: true }), []).recorded;
+  searched.interaction = { kind: 'trunk', side: 'W' };
+  assert.deepEqual(drawn(searched, []).calls, [], 'shut until opened');
+  const { calls } = drawn(searched, [0]);
+  assert.ok(calls.length > 6 && emptied.some(list => JSON.stringify(list) === JSON.stringify(calls)));
+  // The view's left edge at `left`: the pickup's rear, at x 100, is off it while its open bed still shows.
+  const pickup = { ...searched, appearance: { ...searched.appearance, carForm: 'pickup' } };
+  const from = left => drawn(pickup, [0], (x, y, reach) => x + reach > left).calls.length;
+  assert.ok(from(170) > 6, 'an open bed still on screen stays drawn');
+  assert.equal(from(400), 0, 'and is skipped once all of it is off');
 });
 
 test('a static trunk offers its visible rear face to a nearby contestant', () => {
@@ -1004,6 +1042,23 @@ test('the tracked base casts one shadow and its raised boom fades over the aisle
     assert.ok(boom.reveals({ eye: { x: 200 + dx * 120, y: 200 + dy * 120 } }));
     assert.ok(!boom.reveals({ eye: { x: 200 - dx * 120, y: 200 - dy * 120 } }));
   }
+});
+
+test('a roof wider than the screen is drawn as soon as its edge comes into view (#1831)', async () => {
+  const { FrameView } = await import('../public/frame-drawing.js');
+  const roof = { id: 'park', groupId: 'park', x: 0, y: 0, origin: { x: 0, y: 0 }, cellSize: 48, bounds: { x: 0, y: 0, w: 1728, h: 1440 },
+    cells: Array.from({ length: 36 * 30 }, (_, i) => ({ x: i % 36, y: Math.floor(i / 36) })), thresholds: [] };
+  const { map } = arena({ cols: 32, rows: 8, roofs: [roof] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  const { covers, roofCovers } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const view = Object.assign(new FrameView(), { fogged: true, halfWidth: 600, halfHeight: 400, cy: 720 });
+  const drawn = cx => {
+    view.cx = cx;
+    fadeCovers(covers, { map, eye: { x: cx, y: 720 }, openings: new Map(), insideGroupIds: new Set(), insideIds: new Set() }, 1000, view);
+    return roofCovers.get('park').group.visible;
+  };
+  assert.ok(drawn(1728 + 600), 'its edge is at the edge of the screen');
+  assert.ok(!drawn(5000), 'far away it is not drawn');
 });
 
 test('what is under a roof shows exactly while the drawing opens that roof, before the eye crosses the threshold', async () => {
