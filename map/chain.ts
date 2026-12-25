@@ -80,6 +80,11 @@ export function withDepotCompound(library: ChainLibrary): ChainLibrary {
   return { ...library, cellClasses };
 }
 
+/** The library with each compound laid out as a complex of large buildings (experimental, #1835, 54.2). A block's compound lots keep the ring. */
+export function withCompoundComplex(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(library, 'compound', { compoundLayout: 'complex' });
+}
+
 /** The library with each hall laid out as a covered car park with its own doors (experimental, #1831, 54.1). */
 export function withCarPark(library: ChainLibrary): ChainLibrary {
   return withHallDoors(withTypeParam(library, 'hall', { hallLayout: 'car-park' }));
