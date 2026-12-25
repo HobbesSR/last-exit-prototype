@@ -24,9 +24,9 @@
   <rect
      id="footprint"
      x="0"
-     y="0"
-     width="226"
-     height="101"
+     y="4"
+     width="225"
+     height="93"
      fill="none" />
   <path
      data-role="car.tyre"

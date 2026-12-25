@@ -4,17 +4,17 @@
    width="235"
    height="103"
    version="1.1"
-   id="svg17"
+   id="svg16"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs17" />
+     id="defs16" />
   <rect
      id="footprint"
      x="0"
-     y="0"
-     width="235"
-     height="103"
+     y="4"
+     width="234"
+     height="95"
      fill="none" />
   <path
      data-role="car.tyre"
@@ -32,73 +32,68 @@
      d="M9 14 L94 14 L94 89 L9 89 Z"
      id="path3" />
   <path
-     data-role="material.dark"
-     fill="#3a5a63"
+     data-role="material"
+     fill="#4f8c92"
      d="M12 17 L91 17 L91 86 L12 86 Z"
      id="path4" />
   <path
-     data-role="car.tyre"
-     fill="#27313b"
-     d="M14 28 L89 28 L89 30.5 L14 30.5 Z M14 40 L89 40 L89 42.5 L14 42.5 Z M14 50.2 L89 50.2 L89 52.7 L14 52.7 Z M14 60.5 L89 60.5 L89 63 L14 63 Z M14 72.5 L89 72.5 L89 75 L14 75 Z"
+     data-role="material.light"
+     fill="#8db4b7"
+     d="M16 22 L31 22 L31 81 L16 81 Z M36 22 L49 22 L49 81 L36 81 Z M54 22 L67 22 L67 81 L54 81 Z M72 22 L87 22 L87 81 L72 81 Z"
      id="path5" />
-  <path
-     data-role="car.tyre"
-     fill="#27313b"
-     d="M34 17 L62 17 L60 25 L36 25 Z M36 78 L60 78 L62 86 L34 86 Z"
-     id="path6" />
   <path
      data-role="material.light"
      fill="#8db4b7"
      d="M177 27 L215 30 L215 73 L177 76 Z"
-     id="path7" />
+     id="path6" />
   <path
      data-role="material.dark"
      fill="#3a5a63"
      d="M216.5 18 L218.5 18 L218.5 85 L216.5 85 Z"
-     id="path8" />
+     id="path7" />
   <path
      data-role="car.tyre"
      fill="#27313b"
      d="M98 17 L110 9.5 L146 9.5 L169 18 L169 85 L146 93.5 L110 93.5 L98 86 Z"
-     id="path9" />
+     id="path8" />
   <path
      data-role="car.glass"
      fill="#458d8c"
      d="M101 20 L109 17 L109 86 L101 83 Z M145 16 L166 20.5 L166 82.5 L145 87 Z"
-     id="path10" />
+     id="path9" />
   <path
      data-role="car.glass"
      fill="#458d8c"
      d="M114 12 L124.5 12 L124.5 16 L114 18 Z M114 85 L124.5 87 L124.5 91 L114 91 Z M129.5 12 L141 12 L143 17 L129.5 16 Z M129.5 87 L143 86 L141 91 L129.5 91 Z"
-     id="path11" />
+     id="path10" />
   <path
      data-role="material"
      fill="#4f8c92"
      d="M112 19 L142 18.5 L142 84.5 L112 84 Z"
-     id="path12" />
+     id="path11" />
   <path
      data-role="material.light"
      fill="#8db4b7"
      d="M119 26 L135 26 L135 77 L119 77 Z"
-     id="path13" />
+     id="path12" />
   <path
      data-role="car.bumper"
      fill="#d4c7ab"
      d="M222 13.5 L227 16 L229.5 23 L229.5 29 L225 27 Z M225 76 L229.5 74 L229.5 80 L227 87 L222 89.5 Z"
-     id="path14" />
+     id="path13" />
   <path
      data-role="car.enamel"
      fill="#bd694e"
      d="M4 17 L9 12 L12 12 L12 27 L4 27 Z M4 76 L12 76 L12 91 L9 91 L4 86 Z"
-     id="path15" />
+     id="path14" />
   <path
      data-role="car.bumper"
      fill="#d4c7ab"
      d="M5 36 L8.5 36 L8.5 67 L5 67 Z"
-     id="path16" />
+     id="path15" />
   <path
      data-role="car.tyre"
      fill="#27313b"
      d="M226 36 L230 36 L230 67 L226 67 Z"
-     id="path17" />
+     id="path16" />
 </svg>

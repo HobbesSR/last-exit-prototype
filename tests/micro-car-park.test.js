@@ -5,7 +5,7 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { capsule, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
-import { bounds, circle, rect } from '../shared/shape.ts';
+import { bounds, circle, fieldsOf, rect, transform } from '../shared/shape.ts';
 import { briefOf, MASKS } from './helpers/region-masks.js';
 import { DEFAULT_CELL_SIZE as SIZE } from '../map/engines.ts';
 import { cellsOf } from './helpers/cells.js';
@@ -95,8 +95,7 @@ test('loot is sparse: a searchable trunk or two, and a starred case in an empty 
 
 test('in a match, opening a trunk drops its loot on clear ground behind the car', async t => {
   const result = build(1, FULL), solid = solids(result);
-  const obstacles = result.elements.flatMap(e => e.template.parts.filter(p => p.part === 'obstacle').map((p, i) => ({ ...p.shape, id: `${e.label}:${i}`, kind: p.kind,
-    x: e.x + p.shape.x, y: e.y + p.shape.y, ...(p.interaction ? { interaction: p.interaction } : {}) })));
+  const obstacles = result.elements.flatMap(e => e.template.parts.filter(p => p.part === 'obstacle').map((p, i) => ({ ...fieldsOf(transform(p.shape, e.x, e.y)), id: `${e.label}:${i}`, kind: p.kind, ...(p.interaction ? { interaction: p.interaction } : {}) })));
   const containers = trunkContainers(obstacles);
   assert.equal(containers.length, result.manifest.trunks);
   const width = 36 * SIZE, height = 30 * SIZE, behind = c => ({ x: c.x + 40 * c.normal.x, y: c.y + 40 * c.normal.y });

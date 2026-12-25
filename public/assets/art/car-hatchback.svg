@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 197 96" width="197" height="96">
-  <rect id="footprint" x="0" y="0" width="197" height="96" fill="none"/>
+  <rect id="footprint" x="0" y="4" width="196" height="88" fill="none"/>
   <path data-role="car.tyre" fill="#27313b" d="M0 16 L4 7 L14 4 L124 4 L127 0 L136 0 L135 4 L175 4 L189 9 L196 21 L196 75 L189 87 L175 92 L135 92 L136 96 L127 96 L124 92 L14 92 L4 89 L0 80 Z"/>
   <path data-role="material" fill="#4f8c92" d="M3.5 17 L7 10 L15 7.5 L174 7.5 L187 12 L192.5 22 L192.5 74 L187 84 L174 88.5 L15 88.5 L7 86 L3.5 79 Z"/>
   <path data-role="material.light" fill="#8db4b7" d="M141 28 L174 31 L174 65 L141 68 Z"/>

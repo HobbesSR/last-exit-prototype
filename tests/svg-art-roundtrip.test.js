@@ -131,7 +131,7 @@ const EXPECT = {
   'mark-impact-crater/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.2, 0.25)),
   ...Object.fromEntries([
     'mark-patch-repair', 'mark-pavement-crack', 'mark-vegetation-patch', 'mark-drain-stain',
-    'derelict-car', 'car-hatchback', 'car-sedan', 'car-pickup', 'car-van', 'car-emptied', 'crane-tracks', 'crane-boom',
+    'derelict-car', 'car-hatchback', 'car-sedan', 'car-pickup', 'car-van', 'car-open-hatchback', 'car-open-sedan', 'car-open-pickup', 'car-open-van', 'crane-tracks', 'crane-boom',
     'mark-floor-stain', 'mark-faded-panel', 'mark-scorch-group',
     'decal-window', 'decal-door-hut', 'freight-hinge', 'decal-door-freight', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
   ].map(id => [

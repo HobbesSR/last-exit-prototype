@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 235 103" width="235" height="103">
-  <rect id="footprint" x="0" y="0" width="235" height="103" fill="none"/>
+  <rect id="footprint" x="0" y="4" width="234" height="95" fill="none"/>
   <path data-role="car.tyre" fill="#27313b" d="M0 16 L4 7 L14 4 L160 4 L163 0 L172 0 L171 4 L213 4 L227 9 L234 21 L234 82 L227 94 L213 99 L171 99 L172 103 L163 103 L160 99 L14 99 L4 96 L0 87 Z"/>
   <path data-role="material" fill="#4f8c92" d="M3.5 17 L7 10 L15 7.5 L212 7.5 L225 12 L230.5 22 L230.5 81 L225 91 L212 95.5 L15 95.5 L7 93 L3.5 86 Z"/>
   <path data-role="car.tyre" fill="#27313b" d="M9 14 L94 14 L94 89 L9 89 Z"/>
-  <path data-role="material.dark" fill="#3a5a63" d="M12 17 L91 17 L91 86 L12 86 Z"/>
-  <path data-role="car.tyre" fill="#27313b" d="M14 28 L89 28 L89 30.5 L14 30.5 Z M14 40 L89 40 L89 42.5 L14 42.5 Z M14 50.2 L89 50.2 L89 52.7 L14 52.7 Z M14 60.5 L89 60.5 L89 63 L14 63 Z M14 72.5 L89 72.5 L89 75 L14 75 Z"/>
-  <path data-role="car.tyre" fill="#27313b" d="M34 17 L62 17 L60 25 L36 25 Z M36 78 L60 78 L62 86 L34 86 Z"/>
+  <path data-role="material" fill="#4f8c92" d="M12 17 L91 17 L91 86 L12 86 Z"/>
+  <path data-role="material.light" fill="#8db4b7" d="M16 22 L31 22 L31 81 L16 81 Z M36 22 L49 22 L49 81 L36 81 Z M54 22 L67 22 L67 81 L54 81 Z M72 22 L87 22 L87 81 L72 81 Z"/>
   <path data-role="material.light" fill="#8db4b7" d="M177 27 L215 30 L215 73 L177 76 Z"/>
   <path data-role="material.dark" fill="#3a5a63" d="M216.5 18 L218.5 18 L218.5 85 L216.5 85 Z"/>
   <path data-role="car.tyre" fill="#27313b" d="M98 17 L110 9.5 L146 9.5 L169 18 L169 85 L146 93.5 L110 93.5 L98 86 Z"/>

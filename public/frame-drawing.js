@@ -17,6 +17,7 @@ import { itemTier } from './weapon-tiers.js';
 import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
 import { ART_BINDINGS, GROUND_WEAPON, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
+import { drawShapes } from './svg-art.js';
 import { drawFlameField, flameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
 import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB } from './effect-recipes.js';
@@ -203,11 +204,16 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
   return candidates[0] ?? {};
 }
 
-/** Mark an opened hatch at its visible rear face. */
-export function drawOpenedTrunks(g, points, opened, view) {
+/**
+ * Draw each opened boot whose rear is visible: a full-size car's own open-boot art (`openBoots`, from `recordStatic`), the
+ * same as a car that starts emptied, and a mark at the hatch of the small sedan. Drawn on the ground side of the shade, as the car is.
+ */
+export function drawOpenedTrunks(g, points, opened, view, openBoots = new Map()) {
   for (const point of points) {
     if (!opened.includes(point.index) || !view.lit(point.x, point.y)
       || !view.nearView(point.x, point.y, 20)) continue;
+    const boot = openBoots.get(String(point.id));
+    if (boot) { drawShapes(g, boot.items, { color: boot.color }); continue; }
     const { x, y, normal } = point;
     const tx = -normal.y * OPEN_HATCH.halfWidth, ty = normal.x * OPEN_HATCH.halfWidth;
     for (const { offset, width, colour } of OPEN_HATCH.strokes) {
