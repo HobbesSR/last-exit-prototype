@@ -12,7 +12,8 @@ import {
 } from '../sdk.ts';
 import { hunterClearance } from '../portals.ts';
 import { deriveContiguousRoofs } from '../building/realize.ts';
-import { furnishRooms, lootFloor, type Room } from './compound-dressing.ts';
+import { salvageAt } from '../placeables/salvage.ts';
+import { lootFloor, type Room } from './compound-dressing.ts';
 import { bays, cellsOf, shared, type CellBox, type Random } from './compound-plan.ts';
 
 /*
@@ -35,8 +36,10 @@ const SQUEEZE = 0.625;
 const WALL = 0.25;
 const SIDES: readonly (readonly [Side, number, number])[] = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]];
 
+const OPPOSITE = { N: 'S', E: 'W', S: 'N', W: 'E' } as const;
 const LEAF: ObstacleAppearance = { material: 'fadedMint', wear: 'weathered' };
-const BROKEN: ObstacleAppearance = { material: 'dustyStucco', wear: 'damaged' };
+/** Damaged masonry. Its fallen stone is drawn to match. */
+const STANDING: ObstacleAppearance = { material: 'dirtyCream', wear: 'weathered' };
 
 /** Whether the brief asks for demolished buildings. They are off by default. */
 export function demolishedAsked(brief: RegionBrief): boolean {
@@ -100,11 +103,23 @@ class Ground {
     return best;
   }
   private settle(): void { const { size, seen, id } = this.largest(); for (let k = 0; k < seen.length; k++) if (seen[k] !== id) this.open[k] = 0; this.total = size; }
+  /** Whether the points round newly closed ground still meet nearby, which settles most pieces without a search of the whole region. */
+  private joined(closed: ReadonlySet<number>): boolean {
+    const { w, h, open } = this, near = (k: number) => [k % w ? k - 1 : -1, (k + 1) % w ? k + 1 : -1, k - w, k + w].filter(n => n >= 0 && n < w * h);
+    let x0 = w, y0 = h, x1 = 0, y1 = 0;
+    for (const k of closed) { x0 = Math.min(x0, k % w); x1 = Math.max(x1, k % w); y0 = Math.min(y0, Math.floor(k / w)); y1 = Math.max(y1, Math.floor(k / w)); }
+    const rim = new Set([...closed].flatMap(near).filter(n => open[n])), [start] = rim;
+    if (start === undefined) return true;
+    const seen = new Set([start]);
+    for (const k of seen) for (const n of near(k)) if (open[n] && n % w >= x0 - 2 * FINE && n % w <= x1 + 2 * FINE && n >= (y0 - 2 * FINE) * w && n < (y1 + 2 * FINE + 1) * w) seen.add(n);
+    return [...rim].every(k => seen.has(k));
+  }
   /** Stand a piece, or refuse it where it would cut off more than a corner. */
   take(shapes: readonly Shape[]): boolean {
     const closed = shapes.flatMap(s => this.under(s));
     const own = new Set(closed);
     for (const k of own) this.open[k] = 0;
+    if (this.joined(own)) { this.total -= own.size; return true; }
     if (this.largest().size < this.total - own.size - 2) { for (const k of own) this.open[k] = 1; return false; }
     this.settle();
     return true;
@@ -188,6 +203,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
       return seen;
     };
     const signed = [...all].sort((a, b) => b.w * b.h - a.w * a.h).find(r => cellsOf(r).every(c => !lost.has(cellKey(c))))?.id;
+    const removed: CellBox[] = [];
     const walls: { element: RegionElement; index: number; room: string; far: string; x: number; y: number; long: number; flat: boolean }[] = [];
     for (const piece of split.pieces) {
       const room = all.find(r => r.id === piece.space)!, parts: ElementPart[] = [], ox = piece.origin.x, oy = piece.origin.y;
@@ -198,7 +214,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
           const flat = part.w > part.h, long = Math.max(part.w, part.h), depth = into((ox + part.x) / size, (oy + part.y) / size), roll = random.next();
           const x = part.x - part.w / 2, y = part.y - part.h / 2, thick = Math.min(part.w, part.h);
           const id = realization.openings.find(o => o.kind === 'door' && Math.abs((o.run.axis === 'h' ? o.run.x + o.center : o.run.x) * size - ox - part.x) <= size * 0.3 && Math.abs((o.run.axis === 'h' ? o.run.y : o.run.y + o.center) * size - oy - part.y) <= size * 0.3)?.connectionId;
-          if (depth < 1) { counts.emptyDoorways++; continue; }
+          if (depth < 1) { counts.emptyDoorways++; removed.push({ x: ox + x, y: oy + y, w: part.w, h: part.h }); continue; }
           const works = state === 'standing' ? 0.65 : state === 'partial' ? 0.3 : 0;
           if (id && loops.has(id) && state !== 'standing' && roll < 0.5) { // half shut for good: a squeeze
             const leaf = long - SQUEEZE * size;
@@ -218,13 +234,13 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
         if (part.part !== 'obstacle' || part.shape.kind !== 'rect') { add(part); continue; }
         const s = part.shape, flat = s.w > s.h, from = flat ? s.x : s.y, to = from + Math.max(s.w, s.h);
         const depthAt = (t: number) => flat ? into((ox + t) / size, (oy + s.y) / size) : into((ox + s.x) / size, (oy + t) / size);
-        if (part.kind === 'window') { if (depthAt(from) > 0.95 && depthAt(to) > 0.95) add(part); continue; }
+        if (part.kind === 'window') { if (depthAt(from) > 0.95 && depthAt(to) > 0.95) add(part); else removed.push({ x: ox + s.x, y: oy + s.y, w: s.w, h: s.h }); continue; }
         // The wall goes in whole cells, so every gap a collapse leaves is wide enough for a hunter.
         let start = from;
         const run = (end: number) => {
           if (end - start < size * 0.2) return;
-          const shape = flat ? rect(start, s.y, end - start, s.h) : rect(s.x, start, s.w, end - start), torn = start > from || end < to;
-          add({ ...part, shape, ...(state === 'standing' ? {} : { kind: 'ruin-wall' as const, appearance: torn ? BROKEN : { material: paint.wallMaterial ?? 'dirtyCream', wear: 'weathered' } }) });
+          const shape = flat ? rect(start, s.y, end - start, s.h) : rect(s.x, start, s.w, end - start);
+          add({ ...part, shape, ...(state === 'standing' ? {} : { kind: 'ruin-wall' as const, appearance: STANDING }) });
           const mid = (start + end) / 2, [mx, my] = flat ? [(ox + mid) / size, (oy + s.y + s.h / 2) / size] : [(ox + s.x + s.w / 2) / size, (oy + mid) / size];
           const beside = [-0.6, 0.6].map(d => all.find(r => { const [px, py] = flat ? [mx, my + d] : [mx + d, my]; return px > r.x && py > r.y && px < r.x + r.w && py < r.y + r.h; })?.id ?? OUTSIDE);
           walls.push({ element, index: parts.length - 1, room: beside[0]!, far: beside[1]!, x: mx, y: my, long: (end - start) / size, flat });
@@ -235,11 +251,16 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
         let at = from;
         for (const end of ends) {
           const d = depthAt((at + end) / 2), gone = state !== 'standing' && (d < 0.55 ? random.next() < 0.93 : d < 1 && random.next() < 0.6);
-          if (gone) { run(at); start = end; spill.push({ site, x: flat ? (ox + (at + end) / 2) / size : (ox + s.x + s.w / 2) / size, y: flat ? (oy + s.y + s.h / 2) / size : (oy + (at + end) / 2) / size, flat }); }
+          if (gone) { run(at); start = end; removed.push(flat ? { x: ox + at, y: oy + s.y, w: end - at, h: s.h } : { x: ox + s.x, y: oy + at, w: s.w, h: end - at }); spill.push({ site, x: flat ? (ox + (at + end) / 2) / size : (ox + s.x + s.w / 2) / size, y: flat ? (oy + s.y + s.h / 2) / size : (oy + (at + end) / 2) / size, flat }); }
           at = end;
         }
         run(to);
       }
+      const signedLook = look(piece.template.w, piece.template.h, seed), { roofSign: _sign, ...unsigned } = signedLook, plainLook = room.id === signed ? signedLook : unsigned;
+      const tornRoof = (own: readonly Cell[], { x, y }: Room, surface: BuildingAppearance) => {
+        const torn = cellsOf(box).filter(c => lost.has(cellKey(c)) && own.some(q => Math.abs(q.x + x - c.x) + Math.abs(q.y + y - c.y) === 1)).map(c => ({ x: c.x - x, y: c.y - y }));
+        return { ...surface, ...(torn.length ? { torn } : {}) };
+      };
       // The roof loses the cells the collapse took, and its broken edge opens it as a doorway does.
       const cells = cellsOf(room), roofed = cells.filter(c => !lost.has(cellKey(c)));
       if (roofed.length < cells.length) {
@@ -251,14 +272,24 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
             const t = Math.floor(center - length / 2) + k, [x, y] = run.axis === 'h' ? [run.x + t, run.y === room.y ? run.y - 1 : run.y] : [run.x === room.x ? run.x - 1 : run.x, run.y + t];
             return { x: x - room.x, y: y - room.y };
           }));
-          return { ...r, id: `${room.id}-${i + 1}`, groupScope: 'region' as const, thresholds: [...(r.thresholds ?? []), ...panes, ...edge] };
+          return { ...r, id: `${room.id}-${i + 1}`, groupScope: 'region' as const, thresholds: [...(r.thresholds ?? []), ...panes, ...edge], appearance: tornRoof(r.cells, room, plainLook) };
         });
         element.template.appearance = { ...element.template.appearance, surfaces: [{ bounds: { x: 0, y: 0, w: room.w * size, h: room.h * size }, material: 'coolConcrete', weathered: true, curb: false, alpha: 0.55 }] };
       }
+      else element.template.roofs = element.template.roofs?.map(r => ({ ...r, appearance: tornRoof(r.cells, room, plainLook) }));
       if (piece.template.decals) element.template.decals = piece.template.decals.filter(d => into((ox + d.x + d.w / 2) / size, (oy + d.y + d.h / 2) / size) > 1);
-      const { roofSign: _sign, ...plain } = look(piece.template.w, piece.template.h, seed);
-      element.template.appearance = { ...element.template.appearance, building: room.id === signed ? look(piece.template.w, piece.template.h, seed) : plain };
+      element.template.appearance = { ...element.template.appearance, building: plainLook };
       elements.push(element);
+    }
+
+    // A wall ends raggedly where the piece beside it came down.
+    for (const { element, index, flat } of walls) {
+      const wall = element.template.parts[index]!;
+      if (wall.part !== 'obstacle' || wall.shape.kind !== 'rect') continue;
+      const { x, y, w, h } = wall.shape, [cx, cy] = [element.x + x + w / 2, element.y + y + h / 2];
+      const down = (px: number, py: number) => removed.some(b => px > b.x && py > b.y && px < b.x + b.w && py < b.y + b.h);
+      const torn = (flat ? [['W', cx - w / 2 - 2, cy], ['E', cx + w / 2 + 2, cy]] as const : [['N', cx, cy - h / 2 - 2], ['S', cx, cy + h / 2 + 2]] as const).filter(([, px, py]) => down(px, py)).map(([side]) => side);
+      if (torn.length) element.template.parts[index] = { ...wall, appearance: { ...wall.appearance, torn } };
     }
 
     // A squeeze is a crack in a sound wall, where it saves the most openings.
@@ -271,9 +302,9 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
       found.push(c);
       const { w } = c, wall = w.element.template.parts[w.index]!;
       if (wall.part !== 'obstacle' || wall.shape.kind !== 'rect') continue;
-      const s = wall.shape, gap = SQUEEZE * size, long = Math.max(s.w, s.h), a = Math.round((long - gap) / 2), torn = { ...wall, kind: 'ruin-wall' as const, appearance: BROKEN };
-      w.element.template.parts[w.index] = { ...torn, shape: w.flat ? rect(s.x, s.y, a, s.h) : rect(s.x, s.y, s.w, a) };
-      w.element.template.parts.push({ ...torn, shape: w.flat ? rect(s.x + a + gap, s.y, long - a - gap, s.h) : rect(s.x, s.y + a + gap, s.w, long - a - gap) });
+      const s = wall.shape, gap = SQUEEZE * size, long = Math.max(s.w, s.h), a = Math.round((long - gap) / 2), half = (broken: 'N' | 'E' | 'S' | 'W', shape: Shape) => ({ ...wall, shape, appearance: { ...wall.appearance, torn: [...(wall.appearance?.torn ?? []).filter(t => t === OPPOSITE[broken]), broken] } });
+      w.element.template.parts[w.index] = half(w.flat ? 'E' : 'S', w.flat ? rect(s.x, s.y, a, s.h) : rect(s.x, s.y, s.w, a));
+      w.element.template.parts.push(half(w.flat ? 'W' : 'N', w.flat ? rect(s.x + a + gap, s.y, long - a - gap, s.h) : rect(s.x, s.y + a + gap, s.w, long - a - gap)));
       kept.push({ x: w.x - (w.flat ? 0.6 : 1.3), y: w.y - (w.flat ? 1.3 : 0.6), w: w.flat ? 1.2 : 2.6, h: w.flat ? 2.6 : 1.2 });
       counts.squeezes++;
     }
@@ -289,12 +320,17 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   const piles: RegionElement[] = [], pileBoxes: CellBox[] = [], owned = createRegionMask(brief);
   kept.push(...brief.portals.map(p => p.axis === 'h' ? { x: p.x - 0.5, y: p.y - 2, w: p.length + 1, h: 4 } : { x: p.x - 2, y: p.y - 0.5, w: 4, h: p.length + 1 }));
   const drop = (x: number, y: number, w: number, h: number, gap: number): boolean => {
-    const b = { x: x - w / 2, y: y - h / 2, w, h };
+    // Rubble spills only a little way into the street, which a hunter has to walk.
+    const near = sites.find(({ box: o }) => x > o.x - 2 && y > o.y - 2 && x < o.x + o.w + 2 && y < o.y + o.h + 2)!.box, spill = 0.5;
+    const within = (at: number, span: number, from: number, long: number) => Math.max(from - spill, Math.min(at, from + long + spill - span));
+    const b = { x: within(x - w / 2, w, near.x, near.w), y: within(y - h / 2, h, near.y, near.h), w, h };
     if (cellsOf({ x: Math.floor(b.x), y: Math.floor(b.y), w: Math.ceil(b.x + w) - Math.floor(b.x), h: Math.ceil(b.y + h) - Math.floor(b.y) }).some((c: Cell) => !owned.has(c.x, c.y))) return false;
     if (kept.some(k => b.x < k.x + k.w && k.x < b.x + b.w && b.y < k.y + k.h && k.y < b.y + b.h)) return false;
     if (pileBoxes.some(k => b.x < k.x + k.w + gap && k.x < b.x + b.w + gap && b.y < k.y + k.h + gap && k.y < b.y + b.h + gap)) return false;
     const at = { x: Math.round(b.x * size), y: Math.round(b.y * size), w: Math.round(w * size), h: Math.round(h * size) };
-    const pile = lowPile(`ruins-pile-${piles.length + 1}`, at, pileHull(random, at.w, at.h)), shapes = elementShapes(pile);
+    const pile = lowPile(`ruins-pile-${piles.length + 1}`, at, pileHull(random, at.w, at.h)), [stone] = pile.template.parts;
+    if (stone?.part === 'obstacle') stone.appearance = { masonry: true };
+    const shapes = elementShapes(pile);
     if (!floor.take(shapes)) return false;
     piles.push(pile); pileBoxes.push(b);
     return true;
@@ -337,20 +373,38 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     return !!site;
   };
   const spots = ['alcove', 'cover', 'structure-centre', 'hallway-end'] as const, order = random.shuffle([...every]), area = brief.cells.length;
+  // Few containers, and mostly loose common supplies in their place (Corey, 2026-12-25).
+  const held: LootPlacementRequest[] = [{ id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots }, { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots }];
+  const holding = Math.floor((areaLootCount(area, 360, 1, 3) + 1) / 2), finds = areaLootCount(area, 360, 1, 3) + 1;
   const wanted: LootPlacementRequest[] = [
     ...(random.next() < 0.3 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots }] : []),
-    ...Array.from({ length: areaLootCount(area, 360, 1, 3) }, () => ({ id: 'case', table: 'starter' as const, labels: ['weapon'], container: 'gun-case' as const, spots })),
-    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots },
+    ...held.slice(0, holding),
     ...Array.from({ length: areaLootCount(area, 240, 1, 4) }, () => ({ id: 'supply', table: 'starter' as const, labels: ['consumable', 'battery'], spots })),
+    ...Array.from({ length: finds - Math.min(holding, held.length) }, () => ({ id: 'common', table: 'common' as const, labels: ['common'], spots })),
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots },
   ];
   for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
 
-  // What is left of the furniture, in rooms the roof still covers or once did.
+  // Junk heaped against the walls that still stand: the junkyard's low heaps, one to three together (Corey, 2026-12-25).
   const fallen = sites.flatMap(s => cellsOf(s.box).filter(c => s.into(c.x + 0.5, c.y + 0.5) < 1.05).map(c => ({ ...c, w: 1, h: 1 })));
-  const furniture = furnishRooms(every, sites.map(s => s.box), [...kept, ...fallen, ...pileBoxes, ...field.placed.map(s => lootFloor(s, size))], random, size)
-    .filter(e => random.next() < 0.9 && floor.take(elementShapes(e))).map((e, i) => ({ ...e, label: `ruins-furniture-${i + 1}` }));
+  const taken = [...kept, ...fallen, ...pileBoxes, ...field.placed.map(s => lootFloor(s, size))], junk: RegionElement[] = [];
+  const clear = (b: CellBox, others: readonly CellBox[], gap = 0): boolean => others.every(k => b.x >= k.x + k.w + gap || k.x >= b.x + b.w + gap || b.y >= k.y + k.h + gap || k.y >= b.y + b.h + gap);
+  for (const room of every) {
+    if (random.next() < 0.45) continue;
+    for (let tries = 0, before = junk.length; tries < 5 && junk.length === before; tries++) {
+      const across = random.next() < 0.5, far = random.next() < 0.5, along = random.next(), most = random.int(1, 3), step = random.next() < 0.5 ? -1 : 1;
+      for (let i = 0, off = 0; i < most; i++) {
+        const span = 0.7 + random.next() * 0.45, [long, deep] = across ? [room.w, room.h] : [room.h, room.w];
+        const a = WALL + 0.1 + span / 2 + along * (long - 2 * WALL - 0.2 - span) + step * off, d = WALL + 0.05 + span / 2 + random.next() * 0.15;
+        off += span * 0.85;
+        if (a < WALL + span / 2 || a > long - WALL - span / 2) continue;
+        const [x, y] = across ? [room.x + a, room.y + (far ? deep - d : d)] : [room.x + (far ? deep - d : d), room.y + a];
+        const heap = salvageAt(`ruins-junk-${junk.length + 1}`, 'heap', random.int(0, 2), { x: x * size, y: y * size }, random.next() * Math.PI * 2, Math.round(span * size));
+        if (clear({ x: x - span / 2, y: y - span / 2, w: span, h: span }, taken) && floor.take(elementShapes(heap))) junk.push(heap);
+      }
+    }
+  }
 
-  return builtRegion(brief, [...canvas.elements, ...piles, ...furniture], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
-    piles: piles.length, furniture: furniture.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
+  return builtRegion(brief, [...piles, ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
+    piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
 }

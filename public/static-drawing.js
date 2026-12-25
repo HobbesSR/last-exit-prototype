@@ -18,6 +18,7 @@ import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-g
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
+import { tornOutline, recordBreakScatter, recordBreakStones, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
 
 // Skins are read from their compiled art once.
 const skins = new WeakMap();
@@ -432,7 +433,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     const binding = obstaclePolygonBinding(o);
     if (binding) {
-      const polygon = { key: o, points: outline(shapeOf(o)), binding };
+      const polygon = { key: o, points: wall(o) ? tornOutline(o) : outline(shapeOf(o)), binding };
       polygons.set(o, polygon);
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: false });
       joined.push(polygon);
@@ -444,6 +445,10 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   for (const building of map.buildings || []) {
     if (!coveredBuildingIds.has(building.id)) plainBorders.set(building, buildingRoofBorders(building, map));
   }
+  // Broken walls, and the piles that may rest against them (#1830).
+  const masonry = map.obstacles.filter(o => wall(o) && o.w && o.h && !o.points?.length);
+  const wallFill = o => obstacleAppearance(o, map.appearance, artOpts)?.fill ?? (o.kind === 'building' ? ink.wall : ink.ruin);
+  recordBreakScatter(cache, masonry, wallFill, ink);
   recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows);
   for (const run of runs) {
     const { binding, sample } = run;
@@ -522,6 +527,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
+  recordBreakStones(cache, masonry, map.obstacles.filter(o => o.appearance?.masonry), wallFill, ink);
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
@@ -589,8 +595,9 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
     const skin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
     for (const c of roof.cells) {
-      const box = cellBox(roof, c);
-      recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)));
+      const box = cellBox(roof, c), torn = tornRoofSides(roof, c);
+      recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
+      if (torn.some(Boolean)) recordTornRoofEdge(cache, key, box, torn, { fill: resolved.roofFill, edge: mix(resolved.roofRim, ink.outline, 0.5), batten: mix(resolved.roofFill, ink.outline, 0.45) }, ink.outline);
     }
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);

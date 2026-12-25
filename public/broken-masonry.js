@@ -1,0 +1,179 @@
+import { outline, shapeOf } from '/shared/shape.ts';
+import { appearanceHash } from './appearance.js';
+import { mix } from './palette.js';
+
+/*
+ * How broken masonry meets the ground, the rubble and the sky (#1830, 11.2.2 "Where a wall broke"). A wall whose appearance
+ * names `torn` ends loses its square cut there, stones in its own colour cover the break and lie past it, and more stones fill the
+ * seam where a pile rests against a wall. A roof with `torn` cells beside it gets a ragged edge. All of it is drawing: the
+ * collision boxes stay as they are, so stones on a wall stay within a few units of it, and those on the floor are flat.
+ */
+
+/** The deepest a torn end is cut back, in world units. Stones cover what is cut. */
+const BITE = 7;
+/** How far loose stones lie from a break, and how close to a wall a pile counts as resting on it. */
+const SCATTER = 22, REST = 5;
+
+/** A repeatable stream of numbers from 0 to 1 for the thing at a place, so a restyle draws the same stones. */
+function stream(x, y, channel) {
+  let n = 0;
+  const id = `${Math.round(x)},${Math.round(y)}`;
+  return () => appearanceHash(id, `${channel}:${n++}`) / 4294967296;
+}
+/** The four sides of a box as its end's middle, the way out of it, and the wall's half thickness. */
+const endOf = ({ x, y, w, h }, side) => side === 'N' ? { x: x + w / 2, y, dx: 0, dy: -1, half: w / 2 } : side === 'S' ? { x: x + w / 2, y: y + h, dx: 0, dy: 1, half: w / 2 }
+  : side === 'W' ? { x, y: y + h / 2, dx: -1, dy: 0, half: h / 2 } : { x: x + w, y: y + h / 2, dx: 1, dy: 0, half: h / 2 };
+/** The broken ends a wall names, when it is a straight box. */
+const tornSides = o => o.w && o.h && !o.points?.length && !o.r ? o.appearance?.torn ?? [] : [];
+
+/** A wall's outline with each torn end stepped back brick by brick, or its own outline when none is. */
+export function tornOutline(o) {
+  const torn = tornSides(o), box = outline(shapeOf(o));
+  if (!torn.length) return box;
+  // Clockwise from the north-west corner, each side's end lies between two corners.
+  return ['N', 'E', 'S', 'W'].flatMap((side, i) => {
+    const a = box[i], b = box[(i + 1) % 4];
+    if (!torn.includes(side)) return [a, b];
+    const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'torn'), { dx, dy } = endOf(o, side), long = dx ? o.w : o.h, bite = Math.min(BITE, long / 4);
+    const at = (t, d) => ({ x: a.x + (b.x - a.x) * t - dx * d, y: a.y + (b.y - a.y) * t - dy * d });
+    const courses = [bite * next(), bite * next(), bite * next()], split = [0.28 + next() * 0.12, 0.62 + next() * 0.12];
+    return [at(0, courses[0]), at(split[0], courses[0]), at(split[0], courses[1]), at(split[1], courses[1]), at(split[1], courses[2]), at(1, courses[2])];
+  }).filter((p, i, all) => { const q = all[(i + 1) % all.length]; return Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 0.01; });
+}
+
+/** One broken stone: an uneven block of three to five corners, longer than it is wide. */
+function stone(next, x, y, r) {
+  const sides = 3 + Math.floor(next() * 2.6), turn = next() * Math.PI * 2, lean = next() * Math.PI, c = Math.cos(lean), s = Math.sin(lean), flat = 0.55 + next() * 0.35;
+  return Array.from({ length: sides }, (_, i) => {
+    const a = turn + (i + (next() - 0.5) * 0.5) / sides * Math.PI * 2, d = r * (0.8 + next() * 0.4), u = Math.cos(a) * d, v = Math.sin(a) * d * flat;
+    return { x: x + u * c - v * s, y: y + u * s + v * c };
+  });
+}
+/** Stones in flat tones, as rubble's faces are. Only the larger ones get a contour, so small ones read as grit and not as beads. */
+function drawStones(g, stones, fill, ink) {
+  for (const { points, tone, r } of stones) {
+    g.fillStyle(tone < 0.35 ? mix(fill, 0xffffff, 0.2) : tone > 0.7 ? mix(fill, ink.outline, 0.32) : mix(fill, ink.outline, 0.08));
+    g.fillPoints(points, true);
+    if (r < 4) continue;
+    g.lineStyle(1, mix(fill, ink.outline, 0.6)); g.strokePoints(points, true);
+  }
+}
+function boundsOf(stones) {
+  const xs = stones.flatMap(s => s.points.map(p => p.x)), ys = stones.flatMap(s => s.points.map(p => p.y)), pad = 2;
+  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
+  return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
+}
+
+/** Mostly grit, with a few real chunks. */
+const chunk = (next, least, most) => least + (most - least) * next() ** 2.2;
+
+/** Flat stones and dust on the floor past each torn end. They go down with the ground marks, under everything that stands. */
+export function recordBreakScatter(cache, walls, fillOf, ink) {
+  for (const o of walls) for (const side of tornSides(o)) {
+    const { x, y, dx, dy, half } = endOf(o, side), next = stream(x, y, 'scatter'), fill = mix(fillOf(o), ink.ground, 0.3);
+    const stones = Array.from({ length: 11 }, (_, i) => {
+      const out = 1 + SCATTER * (i / 11) ** 1.3 + next() * 4, across = (next() * 2 - 1) * (half + 2 + out * 0.35), r = chunk(next, 1.2, 4.5);
+      return { points: stone(next, x + dx * out - dy * across, y + dy * out + dx * across, r), tone: next(), r: 0 };
+    });
+    const b = boundsOf(stones), g = cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h);
+    drawStones(g, stones, fill, ink);
+  }
+}
+
+const inside = (points, x, y) => {
+  let within = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i], b = points[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) within = !within;
+  }
+  return within;
+};
+
+/** The stretches of a wall's four edges a pile lies on or within `REST` of, as points `STEP` apart with the way off the wall. */
+const STEP = 5;
+function seams(o, pile) {
+  const corners = outline({ kind: 'rect', x: o.x, y: o.y, w: o.w, h: o.h }), hull = outline(shapeOf(pile)), cx = pile.x + pile.w / 2, cy = pile.y + pile.h / 2, found = [];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i], b = corners[(i + 1) % 4], long = Math.hypot(b.x - a.x, b.y - a.y), nx = (b.y - a.y) / long, ny = -(b.x - a.x) / long;
+    let run = [];
+    for (let t = 0; t <= long + 0.01; t += Math.min(STEP, Math.max(long - t, 0.02))) {
+      const x = a.x + (b.x - a.x) * t / long, y = a.y + (b.y - a.y) * t / long, away = Math.hypot(cx - x, cy - y) || 1;
+      if (inside(hull, x + nx * 0.5, y + ny * 0.5) || inside(hull, x + (cx - x) / away * REST, y + (cy - y) / away * REST)) run.push({ x, y, nx, ny });
+      else { if (run.length > 1) found.push(run); run = []; }
+    }
+    if (run.length > 1) found.push(run);
+  }
+  return found;
+}
+
+/**
+ * What hides a square cut or a clean seam, over both the wall and the pile: chunks on each torn end, and scree banked up unevenly
+ * where a pile rests against a wall, with a few chunks in it.
+ */
+export function recordBreakStones(cache, walls, piles, fillOf, ink) {
+  const record = (banks, stones, fill, thickness) => {
+    if (stones.length || banks.length) cache.recordWall(boundsOf([...stones, ...banks]), thickness, (g, _pen, merged, detailed) => {
+      if (!detailed || merged) return;
+      for (const { points, color } of banks) { g.fillStyle(color); g.fillPoints(points, true); }
+      drawStones(g, stones, fill, ink);
+    });
+  };
+  for (const o of walls) {
+    const fill = fillOf(o), thickness = Math.min(o.w, o.h);
+    for (const side of tornSides(o)) {
+      const { x, y, dx, dy, half } = endOf(o, side), next = stream(x, y, 'stones');
+      record([], [-0.7, 0.75, 0.1, -0.2, 0.5].map((across, i) => {
+        const r = i < 2 ? 3.4 + next() * 1.8 : chunk(next, 2, 4), back = i < 3 ? 1 + next() * 2.5 : 5 + next() * 4;
+        return { points: stone(next, x - dx * back - dy * across * half, y - dy * back + dx * across * half, r), tone: next(), r };
+      }), fill, thickness);
+    }
+    for (const pile of piles) {
+      if (pile.x > o.x + o.w + REST || pile.x + pile.w < o.x - REST || pile.y > o.y + o.h + REST || pile.y + pile.h < o.y - REST) continue;
+      const next = stream(o.x + pile.x, o.y + pile.y, 'seam'), banks = [], stones = [], blend = mix(fill, ink.rockMid, 0.5);
+      for (const run of seams(o, pile)) {
+        // Two banks, the lower one darker and wider. Both climb the wall and thin out at their ends.
+        for (const [color, reach, climb] of [[mix(blend, ink.outline, 0.28), 6.5, 2.5], [blend, 4, 4.5]]) {
+          const taper = i => Math.min(1, (Math.min(i, run.length - 1 - i) + 0.4) / 1.5);
+          const outer = run.map((p, i) => { const d = (0.35 + next() * 0.65) * reach * taper(i); return { x: p.x + p.nx * d, y: p.y + p.ny * d }; });
+          const inner = run.map((p, i) => { const d = next() * climb * taper(i); return { x: p.x - p.nx * d, y: p.y - p.ny * d }; });
+          banks.push({ points: [...outer, ...inner.reverse()], color });
+        }
+        for (const p of run) if (next() < 0.42) {
+          const r = chunk(next, 1.8, 6.2), out = (next() - 0.35) * 5;
+          stones.push({ points: stone(next, p.x + p.nx * out, p.y + p.ny * out, r), tone: next(), r });
+        }
+      }
+      record(banks, stones, fill, thickness);
+    }
+  }
+}
+
+/** The side of a roof cell each torn neighbour lies on, in `roofExposure`'s order. */
+export const tornRoofSides = (roof, cell) => {
+  const torn = roof.appearance?.torn;
+  return torn?.length ? [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => torn.some(c => c.x === cell.x + dx && c.y === cell.y + dy)) : [false, false, false, false];
+};
+
+/** A roof cell's ragged edge: sheeting left hanging past it at uneven lengths, with the odd broken batten. */
+export function recordTornRoofEdge(cache, key, box, sides, colors, detailInk) {
+  const corners = outline({ kind: 'rect', ...box });
+  for (let i = 0; i < 4; i++) {
+    if (!sides[i]) continue;
+    const a = corners[i], b = corners[(i + 1) % 4], { dx, dy } = endOf(box, ['N', 'E', 'S', 'W'][i]);
+    // A point on a corner hangs the same way for both cells that share it.
+    const hang = t => { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; return { x, y, d: 1 + stream(x, y, 'eave')() * 9 }; };
+    const jag = [0, 0.14, 0.3, 0.44, 0.6, 0.78, 0.9, 1].map(hang).map(({ x, y, d }) => ({ x: x + dx * d, y: y + dy * d }));
+    const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'batten'), battens = [0.25, 0.7].filter(() => next() < 0.6).map(t => {
+      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, d = 9 + next() * 5;
+      return [{ x, y }, { x: x + dx * d, y: y + dy * d }];
+    });
+    cache.recordWall({ x: box.x - 15, y: box.y - 15, w: box.w + 30, h: box.h + 30 }, Infinity, (g, width, merged, detailed) => {
+      if (detailed) for (const [p, q] of battens) {
+        g.lineStyle(4, detailInk); g.lineBetween(p.x, p.y, q.x, q.y);
+        g.lineStyle(2, colors.batten); g.lineBetween(p.x, p.y, q.x, q.y);
+      }
+      g.fillStyle(colors.fill); g.fillPoints([{ x: a.x - dx, y: a.y - dy }, ...jag, { x: b.x - dx, y: b.y - dy }], true);
+      g.lineStyle(width, colors.edge); g.strokePoints(jag, false);
+    }, key);
+  }
+}
