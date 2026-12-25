@@ -139,10 +139,10 @@ export function buildCompoundSketch(brief: RegionBrief, sketch: CompoundSketch, 
   if (!sites.length) return undefined;
   const plan = join(...sites.map(site => PLANS[sketch](site, random)));
 
-  // An outer room or two left out breaks the outline into notches. The linked plan's yards already do that.
+  // An outer room or two left out breaks the outline into notches. A court never opens onto the street. The linked plan's yards already break it.
   const outer = (b: Box) => sites.some(s => Number(b.x === s.x) + Number(b.y === s.y) + Number(b.x + b.w === s.x + s.w) + Number(b.y + b.h === s.y + s.h) >= 1);
   if (sketch !== 'linked') for (let n = 0; n < sites.length * 2; n++) {
-    const at = plan.rooms.findIndex((b, i) => i >= random.int(0, plan.rooms.length - 1) && outer(b) && b.w >= ROOM && b.h >= ROOM);
+    const at = plan.rooms.findIndex((b, i) => i >= random.int(0, plan.rooms.length - 1) && outer(b) && b.w >= ROOM && b.h >= ROOM && !plan.courts.some(c => shared(b, c) > 0));
     if (at >= 0) plan.rooms.splice(at, 1);
   }
   const spaces: Space[] = [...plan.rooms.map((b, i) => ({ ...b, id: `room-${i + 1}`, hall: false })), ...plan.halls.map((b, i) => ({ ...b, id: `hall-${i + 1}`, hall: true }))];
