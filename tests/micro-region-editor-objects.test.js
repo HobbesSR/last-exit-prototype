@@ -180,6 +180,7 @@ test('imported furniture keeps the way it faces as it turns, and stamps it', () 
   let desk = buildPlaceable('furniture', { piece: 'desk', variant: 0, direction: 'E' }, 48).elements[0];
   for (const turn of [1, 2, 3, 0]) {
     desk = JSON.parse(JSON.stringify(rotateRegionElement(desk)));
+    assert.equal(desk.template.parts[0].turn, turn || undefined, 'a full turn leaves it as built');
     const ctx = createGenerationContext(1);
     placeElement(ctx, desk.template, desk.x, desk.y, { nodeId: 'office' });
     const [body] = ctx.map.obstacles;

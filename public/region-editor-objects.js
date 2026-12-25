@@ -196,7 +196,10 @@ function rotateSide(side, turns, sides = ['N', 'E', 'S', 'W']) {
 
 function rotateObstacle(part, shape, turns) {
   const next = { ...part, shape };
-  if (part.appearance?.furniture) next.turn = ((part.turn ?? 0) + turns) % 4;
+  if (part.turn !== undefined || part.appearance?.furniture) {
+    next.turn = ((part.turn ?? 0) + turns) % 4;
+    if (!next.turn) delete next.turn; // as a built piece has it
+  }
   if (part.interaction) {
     const side = rotateSide(part.interaction.side, turns);
     if (!side) return null;

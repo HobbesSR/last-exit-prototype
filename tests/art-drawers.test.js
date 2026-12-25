@@ -983,6 +983,18 @@ test('each furniture drawing is authored at its body size, and draws on that bod
   }
 });
 
+test('furniture this client does not know is drawn as a plain obstacle, not as some other piece', () => {
+  const drawn = appearance => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'piece', kind: 'crate', x: 160, y: 160, w: 96, h: 48, appearance: { material: 'metal', ...appearance } }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return JSON.stringify([cache.drawings, cache.shadows]);
+  };
+  assert.equal(drawn({ furniture: { piece: 'piano', variant: 0 } }), drawn({}));
+  assert.equal(drawn({ furniture: { piece: 'bed', variant: 9 } }), drawn({ furniture: { piece: 'bed', variant: 0 } }));
+  assert.notEqual(drawn({ furniture: { piece: 'bed', variant: 0 } }), drawn({}));
+});
+
 test('a full-size car shows the same open boot once searched as one that starts emptied', () => {
   const car = extra => ({ id: 'car', kind: 'container', x: 100, y: 100, w: 234, h: 98, appearance: { car: 'E', carForm: 'van', material: 'awningsYellow', ...extra } });
   const drawn = (o, opened, nearView = () => true) => {

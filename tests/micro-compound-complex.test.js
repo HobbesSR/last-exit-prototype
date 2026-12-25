@@ -7,6 +7,7 @@ import { buildCompound } from '../map/micro/strategies/compound.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
+import { frontSide } from '../map/micro/placeables/furniture.ts';
 import { bounds, circle } from '../shared/shape.ts';
 import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
@@ -154,9 +155,9 @@ test('furniture faces the room: beds and lockers from their wall, and every desk
     const parts = result.elements.flatMap(e => e.template.parts.filter(p => p.part === 'obstacle').map(p => ({ ...p, box: { ...p.shape, x: e.x + p.shape.x, y: e.y + p.shape.y } })));
     const walls = parts.filter(p => p.kind === 'building').map(p => p.box);
     for (const { box: b, turn = 0, appearance } of parts.filter(p => p.appearance?.furniture)) {
-      const { piece } = appearance.furniture, side = piece === 'bed' ? turn : (turn + 1) % 4; // the foot, else the front
+      const { piece } = appearance.furniture, side = 'ESWN'.indexOf(frontSide(piece, turn));
       seen.add(piece);
-      // Half a cell of floor past that side: E, S, W or N.
+      // Half a cell of floor past its front.
       const reach = SIZE / 2, front = [{ x: b.x + b.w, y: b.y, w: reach, h: b.h }, { x: b.x, y: b.y + b.h, w: b.w, h: reach },
         { x: b.x - reach, y: b.y, w: reach, h: b.h }, { x: b.x, y: b.y - reach, w: b.w, h: reach }][side];
       assert.ok(!walls.some(o => o.x < front.x + front.w && front.x < o.x + o.w && o.y < front.y + front.h && front.y < o.y + o.h), `${name}: a ${piece} at ${b.x},${b.y} faces a wall`);

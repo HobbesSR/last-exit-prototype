@@ -70,11 +70,10 @@ function piecesIn(floor: CellBox, name: Furniture, standing: readonly CellBox[],
   return added;
 }
 
-/** Which way a piece faces: a bed's head and lockers' backs to their wall, and a desk's chair south or west, unless that is a wall. */
-function facing(piece: FurniturePiece, b: CellBox, floor: CellBox): Side {
-  const lies = b.w > b.h, east = floor.x + floor.w - b.x - b.w < 0.02, south = floor.y + floor.h - b.y - b.h < 0.02, west = b.x - floor.x < 0.02;
-  if (piece === 'bed') return lies ? east ? 'W' : 'E' : south ? 'N' : 'S';
-  return lies ? south ? 'W' : 'E' : west ? 'N' : 'S';
+/** The side a piece's front is on: south or west, unless that is its wall. So a bed's head and lockers' backs are to their wall. */
+function frontOf(piece: FurniturePiece, b: CellBox, floor: CellBox): Side {
+  const south = floor.y + floor.h - b.y - b.h < 0.02, west = b.x - floor.x < 0.02, atEnd = FURNITURE_PIECES[piece].front === 0;
+  return b.w > b.h === atEnd ? west ? 'E' : 'W' : south ? 'N' : 'S';
 }
 
 /**
@@ -99,7 +98,7 @@ export function furnishRooms(rooms: readonly Room[], structures: readonly CellBo
         placed.push(b);
         // The drawing follows from the place, so it takes no random number from the layout.
         const variant = (Math.round(b.x * 2) * 7 + Math.round(b.y * 2) * 5) % FURNITURE_VARIANTS;
-        out.push(furnitureAt(`compound-${name}-${out.length + 1}`, piece, variant, facing(piece, b, floor), Math.round(b.x * size), Math.round(b.y * size), size));
+        out.push(furnitureAt(`compound-${name}-${out.length + 1}`, piece, variant, frontOf(piece, b, floor), Math.round(b.x * size), Math.round(b.y * size), size));
       }
       if (added.length && ++kinds === (room.hall || room.w * room.h < ROOMY ? 1 : 2)) break;
     }

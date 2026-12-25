@@ -45,6 +45,11 @@ function obstaclePolygonBinding(o) {
   if (wall(o)) return wallBinding(o);
   return o.points?.length || o.appearance?.crane ? ART_BINDINGS['polygon.plain'] : null;
 }
+/** The drawing of a piece of furniture. One this client doesn't know is drawn as a plain obstacle, and an unknown variant as the first. */
+function furnitureBinding(o) {
+  const furniture = o.appearance?.furniture, drawings = furniture && FURNITURE_BINDINGS[furniture.piece];
+  return drawings ? ART_BINDINGS[drawings[furniture.variant] ?? drawings[0]] : null;
+}
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
 
@@ -420,8 +425,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
       continue;
     }
-    if (o.appearance?.car || o.appearance?.furniture) {
-      // The fitted point art casts its own shadow, including the inset wheel wells.
+    if (o.appearance?.car || furnitureBinding(o)) {
+      // The fitted point art casts its own shadow: a car's inset wheel wells, a desk's chair.
       shadows.set(o, { tier: null });
       continue;
     }
@@ -471,11 +476,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       }
       continue;
     }
-    if (o.appearance?.furniture) {
-      const { material, furniture: { piece, variant } } = o.appearance, turn = o.turn ?? 0;
-      const binding = ART_BINDINGS[FURNITURE_BINDINGS[piece]?.[variant] ?? 'bed.made'];
+    const furniture = furnitureBinding(o);
+    if (furniture) {
+      const { material } = o.appearance, turn = o.turn ?? 0;
       const box = turn % 2 ? { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w } : o;
-      recordPoint(cache, art.get(binding.asset), binding, o, { ink, material, overrides }, box, null, { angle: turn * Math.PI / 2 });
+      recordPoint(cache, art.get(furniture.asset), furniture, o, { ink, material, overrides }, box, null, { angle: turn * Math.PI / 2 });
       continue;
     }
     const polygon = polygons.get(o);

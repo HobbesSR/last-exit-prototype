@@ -91,6 +91,11 @@ test('authoredReferenceErrors rejects malformed documents and invalid item paylo
   assert.equal(isAuthoredReference({ version: 'region-2' }), false);
   assert.ok(authoredReferenceErrors({ ...valid, version: 'region-2' }).some(e => e.includes(AUTHORED_REFERENCE_VERSION)));
   assert.ok(authoredReferenceErrors({ ...valid, brief: { ...brief, cells: [] } }).length > 0);
+  for (const [turn, ok] of [[undefined, true], [0, true], [3, true], [4, false], [1.5, false], ['1', false]]) {
+    const element = { ...buildPlaceable('furniture', { piece: 'desk', variant: 0, direction: 'E' }, brief.cellSize).elements[0], label: 'desk' };
+    const [part] = element.template.parts, turned = { ...element, template: { ...element.template, parts: [{ ...part, turn }] } };
+    assert.deepEqual(authoredReferenceErrors(withFill(valid, { elements: [{ id: 'desk', element: turned }] })), ok ? [] : ['Fill Fill 1: Element[0] obstacle turn must be 0, 1, 2 or 3.'], String(turn));
+  }
   assert.deepEqual(authoredReferenceErrors(withFill(valid, { portalPromiseBroken: ['Portal a is unreachable from portal b.'] })), []);
   for (const bad of [[], 'broken', [1]]) {
     assert.ok(authoredReferenceErrors(withFill(valid, { portalPromiseBroken: bad })).some(e => e.includes('portalPromiseBroken')), JSON.stringify(bad));

@@ -459,6 +459,7 @@ function fillErrors(entry: unknown, owned: ReadonlySet<string> | null): string[]
               || !validShape(shape) || !AUTHORED_OBSTACLE_KINDS.includes(part.kind)) {
               errors.push(`${label} has an invalid obstacle.`);
             }
+            if (part.turn !== undefined && ![0, 1, 2, 3].includes(part.turn)) errors.push(`${label} obstacle turn must be 0, 1, 2 or 3.`);
           } else if (part.part === 'gate' || part.part === 'reserve') {
             if (!isFinitePoint(part) || !Number.isFinite(part.w) || !Number.isFinite(part.h)) errors.push(`${label} has an invalid ${part.part}.`);
           } else if (part.part === 'spot') {
