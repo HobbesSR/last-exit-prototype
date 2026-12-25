@@ -87,7 +87,7 @@ deleted. On 2026-12-15, `docs/reports/` held 131 MiB of a 172 MiB pack:
   the issue it serves for a visual call. That comment links the README at the capture commit.
   The README itself holds no attachment links, because the comment that carries
   them only exists after the commit is pushed; a reader finds the attachments
-  through the issue's linked PR. Forgejo accepts common image, archive and data
+  through the issue or its linked PR. Forgejo accepts common image, archive and data
   types; zip an HTML page or anything else it refuses.
 - **Commit text only.** The README and small text results, such as a summary,
   a count table or a measurement that [42](42-performance-history.md) cites, go
