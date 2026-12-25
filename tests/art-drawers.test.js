@@ -1179,11 +1179,28 @@ test('broken masonry is drawn ragged and joined to its rubble, the same way each
   }
 });
 
+test('zoomed out, a torn wall keeps its face as long as the wall beside it does', () => {
+  const spans = torn => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...torn } }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return cache.drawings.filter(d => d.wall).map(d => d.wall.thickness);
+  };
+  assert.deepEqual([...new Set(spans({ torn: ['E', 'W'] }))], spans({}));
+});
+
 test('a torn end stays inside its wall, and only a straight wall has one', async () => {
-  const { tornOutline } = await import('../public/broken-masonry.js');
+  const { tornOutline, tornEdges } = await import('../public/broken-masonry.js');
   const wall = { kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { torn: ['W', 'E'] } };
   const points = tornOutline(wall);
   assert.ok(points.length > 4 && points.every(p => p.x >= 160 && p.x <= 256 && p.y >= 200 && p.y <= 212));
+  assert.ok(!points.some(p => p.x === 160 && p.y === 200), 'the broken corners are gone');
   assert.ok(Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)) >= 96 - 14, 'an end loses at most the bite');
-  assert.equal(tornOutline({ ...wall, appearance: {} }).length, 4);
+  const box = tornOutline({ ...wall, appearance: {} });
+  assert.equal(box.length, 4);
+  // A pier meets the middle of its south side: the join stays open, in the same place, and both breaks are outlined.
+  const south = points.findIndex((p, i) => p.y === 212 && points[(i + 1) % points.length].y === 212 && Math.abs(p.x - points[(i + 1) % points.length].x) > 48);
+  const edges = tornEdges(box, points, [true, true, [[0, 0.25], [0.5, 1]], true]), from = points[south].x, to = points[(south + 1) % points.length].x;
+  assert.deepEqual(edges[south].map(span => span.map(t => Math.round(from + (to - from) * t))), [[Math.round(from), 232], [208, Math.round(to)]]);
+  assert.ok(edges.every((e, i) => i === south || e === true));
 });

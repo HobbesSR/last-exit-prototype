@@ -31,14 +31,29 @@ export function tornOutline(o) {
   const torn = tornSides(o), box = outline(shapeOf(o));
   if (!torn.length) return box;
   // Clockwise from the north-west corner, each side's end lies between two corners.
-  return ['N', 'E', 'S', 'W'].flatMap((side, i) => {
+  const sides = ['N', 'E', 'S', 'W'];
+  return sides.flatMap((side, i) => {
     const a = box[i], b = box[(i + 1) % 4];
-    if (!torn.includes(side)) return [a, b];
+    // A sound side gives its first corner, unless the side before it broke that corner off.
+    if (!torn.includes(side)) return torn.includes(sides[(i + 3) % 4]) ? [] : [a];
     const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'torn'), { dx, dy } = endOf(o, side), long = dx ? o.w : o.h, bite = Math.min(BITE, long / 4);
     const at = (t, d) => ({ x: a.x + (b.x - a.x) * t - dx * d, y: a.y + (b.y - a.y) * t - dy * d });
     const courses = [bite * next(), bite * next(), bite * next()], split = [0.28 + next() * 0.12, 0.62 + next() * 0.12];
     return [at(0, courses[0]), at(split[0], courses[0]), at(split[0], courses[1]), at(split[1], courses[1]), at(split[1], courses[2]), at(1, courses[2])];
   }).filter((p, i, all) => { const q = all[(i + 1) % all.length]; return Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 0.01; });
+}
+
+/** A box's exposed edges (`polygonExposure`) carried to its torn outline: what the break itself shows is always exposed. */
+export function tornEdges(box, points, exposed) {
+  if (!exposed) return null;
+  return points.map((p, i) => {
+    const q = points[(i + 1) % points.length];
+    const side = box.findIndex((a, k) => { const b = box[(k + 1) % 4], off = r => Math.abs((b.x - a.x) * (r.y - a.y) - (b.y - a.y) * (r.x - a.x)); return off(p) < 1e-6 && off(q) < 1e-6; });
+    if (side < 0 || exposed[side] === true || exposed[side] === false) return side < 0 || exposed[side];
+    const a = box[side], b = box[(side + 1) % 4], long = Math.hypot(b.x - a.x, b.y - a.y), at = r => Math.hypot(r.x - a.x, r.y - a.y) / long;
+    const [from, to] = [at(p), at(q)], spans = exposed[side].map(([s, e]) => [Math.max(0, (s - from) / (to - from)), Math.min(1, (e - from) / (to - from))]).filter(([s, e]) => e - s > 1e-6);
+    return spans.length > 0 && spans;
+  });
 }
 
 /** One broken stone: an uneven block of three to five corners, longer than it is wide. */

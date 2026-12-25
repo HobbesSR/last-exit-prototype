@@ -18,7 +18,7 @@ import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-g
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
-import { tornOutline, recordBreakScatter, recordBreakStones, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
+import { tornOutline, tornEdges, recordBreakScatter, recordBreakStones, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
 
 // Skins are read from their compiled art once.
 const skins = new WeakMap();
@@ -169,8 +169,7 @@ function wallMaterialBreaks(g, points, color) {
 
 // Walls retain the same exposed spans at every scale. The face and the
 // centered outline are chosen together when a tile is built (11.2).
-function recordWall(cache, points, skin, color, exposed, accent, faces = null) {
-  const thickness = minimumSpan(points);
+function recordWall(cache, points, skin, color, exposed, accent, faces = null, thickness = minimumSpan(points)) {
   const outline = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
   const details = skin.bands.filter(b => b !== outline);
   const bounds = polygonBounds(points, skin, { accent });
@@ -433,7 +432,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     const binding = obstaclePolygonBinding(o);
     if (binding) {
-      const polygon = { key: o, points: wall(o) ? tornOutline(o) : outline(shapeOf(o)), binding };
+      const polygon = { key: o, points: outline(shapeOf(o)), binding };
       polygons.set(o, polygon);
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: false });
       joined.push(polygon);
@@ -515,6 +514,10 @@ export function recordStatic(cache, map, style, priorGroups, label) {
           ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
           : rubbleFaces(polygon.points, ink);
         recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
+      } else if (wall(o) && o.appearance?.torn?.length) {
+        // Joins are found on the plain box, and the notched end keeps the wall's own thickness for the zoom pen.
+        const points = tornOutline(o);
+        recordWall(cache, points, skin, color, tornEdges(polygon.points, points, obstacleEdges.get(o)), null, null, minimumSpan(polygon.points));
       } else if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
       else recordPolygon(objects, polygon.points, skin, color, obstacleEdges.get(o), { accent });
       continue;

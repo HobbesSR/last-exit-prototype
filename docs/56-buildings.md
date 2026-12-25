@@ -255,4 +255,4 @@ requires the two to stay distinct at `playerZoom` and `LOD_LOW_ZOOM`
 (`tests/art-witness.browser.mjs`, `landmark-gameplay-silhouettes.png` and
 `landmark-distant-lod.png`). No new destruction vocabulary is introduced:
 breaches and collapsed roof footprints that change sight remain #594's deferred
-work.
+work here. `ruins` has both behind a switch ([54.1](54.1-ground-and-friction.md#ruins), #1830).
