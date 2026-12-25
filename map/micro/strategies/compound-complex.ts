@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { cellKey, type Cell } from '../../kernel/cell.ts';
@@ -136,7 +137,7 @@ function openOutside(spaces: Spaces, wanted: number, street: (c: Cell) => boolea
     let next: Face | undefined, best = -Infinity;
     for (const f of outward) {
       if (ways.includes(f) || unmet && met.has(spaces.part(f.s))) continue;
-      const score = (ways.length ? Math.min(...ways.map(w => Math.hypot(w.x - f.x, w.y - f.y))) : random.next() * 10) + (f.s.hall ? 12 : 0);
+      const score = (ways.length ? Math.min(...ways.map(w => hypot(w.x - f.x, w.y - f.y))) : random.next() * 10) + (f.s.hall ? 12 : 0);
       if (score > best) { best = score; next = f; }
     }
     if (!next) break;

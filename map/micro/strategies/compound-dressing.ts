@@ -1,3 +1,4 @@
+import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { ObstacleAppearance, ObstacleKind } from '../../../shared/types.ts';
 import {
@@ -167,7 +168,7 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
 
   const deep = (r: Room) => depth.get(r.id) ?? 0, proper = rooms.filter(r => !r.hall);
   const spotsIn = (room: Room, { container, spots }: LootPlacementRequest) => spots!.flatMap(kind => field.spots(kind, container)).filter(within(room));
-  const holdsBoth = (room: Room) => { const guns = spotsIn(room, gun); return spotsIn(room, star).slice(0, 1).some(a => guns.some(b => Math.hypot(a.x - b.x, a.y - b.y) >= SPACING * size)); };
+  const holdsBoth = (room: Room) => { const guns = spotsIn(room, gun); return spotsIn(room, star).slice(0, 1).some(a => guns.some(b => hypot(a.x - b.x, a.y - b.y) >= SPACING * size)); };
   const large = proper.filter(r => r.w * r.h >= CACHE_ROOM).sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h);
   const cache = [...large.filter(holdsBoth), ...large].find(room => put(room, star));
   let guns = areaLootCount(area, 450, 2, 6);
@@ -182,7 +183,7 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
     for (const r of proper) {
       if (order.includes(r)) continue;
       const [x, y] = middle(r);
-      gap.set(r, Math.min(gap.get(r)!, Math.hypot(x - lx, y - ly)));
+      gap.set(r, Math.min(gap.get(r)!, hypot(x - lx, y - ly)));
       if (!next || gap.get(r)! > gap.get(next)!) next = r;
     }
     order.push(next!);
