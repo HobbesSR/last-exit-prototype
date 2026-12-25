@@ -16,7 +16,7 @@ import type { Box, Cell, Building, RoofAppearance, BuildingId, Decal, ElementApp
  * treats the stage order.
  */
 export type ElementPart =
-  | { part: 'obstacle'; shape: Shape; kind: ObstacleKind; interaction?: Obstacle['interaction']; appearance?: ObstacleAppearance | undefined }
+  | { part: 'obstacle'; shape: Shape; kind: ObstacleKind; interaction?: Obstacle['interaction']; turn?: Obstacle['turn']; appearance?: ObstacleAppearance | undefined }
   | { part: 'gate'; x: World; y: World; w: World; h: World }
   /** A candidate loot position, offered to the objectives stage rather than filled here. */
   | { part: 'spot'; x: World; y: World }
@@ -164,6 +164,7 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
       shape(transform(part.shape, x, y), part.kind, {
         ...owner,
         ...(part.interaction ? { interaction: part.interaction } : {}),
+        ...(part.turn ? { turn: part.turn } : {}),
         ...(part.appearance ? { appearance: part.appearance } : {}),
       });
     }

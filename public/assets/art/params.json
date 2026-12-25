@@ -592,6 +592,60 @@
         }
       }
     },
+    "bunk-made": {
+      "svg": "/assets/art/bunk-made.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "bunk-slept": {
+      "svg": "/assets/art/bunk-slept.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "bunk-stripped": {
+      "svg": "/assets/art/bunk-stripped.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "desk-computer": {
+      "svg": "/assets/art/desk-computer.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
+    "desk-paperwork": {
+      "svg": "/assets/art/desk-paperwork.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
+    "desk-ransacked": {
+      "svg": "/assets/art/desk-ransacked.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
     "crane-tracks": {
       "svg": "/assets/art/crane-tracks.svg",
       "params": {
@@ -1385,6 +1439,60 @@
       "params": {
         "footprint.width": 234,
         "footprint.height": 98
+      }
+    },
+    "bunk.made": {
+      "asset": "bunk-made",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "bunk.slept": {
+      "asset": "bunk-slept",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "bunk.stripped": {
+      "asset": "bunk-stripped",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "desk.computer": {
+      "asset": "desk-computer",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
+      }
+    },
+    "desk.paperwork": {
+      "asset": "desk-paperwork",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
+      }
+    },
+    "desk.ransacked": {
+      "asset": "desk-ransacked",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
       }
     },
     "crane.tracks": {

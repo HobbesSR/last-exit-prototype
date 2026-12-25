@@ -1,6 +1,6 @@
 import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
-import type { ObstacleAppearance, ObstacleKind } from '../../../shared/types.ts';
+import type { FurniturePiece, ObstacleAppearance, ObstacleKind } from '../../../shared/types.ts';
 import {
   areaLootCount, createFillMask, createLootField, createRegionMask, expectPlaced, placedElements,
   type LootCandidate, type LootPlacementRequest, type LootSite, type RegionBrief, type RegionElement,
@@ -10,6 +10,8 @@ import { COVER_PIECE } from '../placeables/cover-piece.ts';
 import { EXPLOSIVE_BARREL } from '../placeables/explosive-barrel.ts';
 import { salvageAt } from '../placeables/salvage.ts';
 import { YARD_STOCK } from '../placeables/yard-stock.ts';
+import { FURNITURE_BODY, FURNITURE_VARIANTS, furnitureAt } from '../placeables/furniture.ts';
+import type { Side } from '../port-terms.ts';
 import { cellsOf, type CellBox, type Random } from './compound-plan.ts';
 
 /*
@@ -28,16 +30,17 @@ const AISLE = 1.05;
 const WALL = 0.25;
 
 /**
- * What can furnish a room, as plain blocks of each piece's size (`long` by `deep`, in cells). `per` is the floor each takes.
- * Bunks stand end on to a wall and lockers along one. The rest stand in rows. Real pieces are a follow-up (#1835).
+ * What can furnish a room, by each piece's size (`long` by `deep`, in cells). `per` is the floor each takes. One with a `piece`
+ * is drawn; the others are still plain blocks.
+ * Bunks stand end on to a wall and lockers along one. The rest stand in rows.
  */
 const FURNITURE = {
-  bunks: { kind: 'crate', long: 2, deep: 1, against: 'end', per: 7, material: 'dustyStucco' },
+  bunks: { kind: 'crate', piece: 'bunk', ...FURNITURE_BODY.bunk, against: 'end', per: 7, material: 'dustyStucco' },
   lockers: { kind: 'container', long: 2.5, deep: 0.6, against: 'side', per: 9, material: 'coolConcrete' },
-  desks: { kind: 'crate', long: 1.8, deep: 0.9, against: 'none', per: 12, material: 'warmMasonry' },
+  desks: { kind: 'crate', piece: 'desk', ...FURNITURE_BODY.desk, against: 'none', per: 12, material: 'warmMasonry' },
   tables: { kind: 'crate', long: 2.8, deep: 1.1, against: 'none', per: 13, material: 'warmMasonry' },
   shelves: { kind: 'container', long: 3, deep: 0.7, against: 'none', per: 9, material: 'oxidizedMetal' },
-} as const satisfies Record<string, { kind: ObstacleKind; long: number; deep: number; against: 'end' | 'side' | 'none'; per: number; material: ObstacleAppearance['material'] }>;
+} as const satisfies Record<string, { kind: ObstacleKind; piece?: FurniturePiece; long: number; deep: number; against: 'end' | 'side' | 'none'; per: number; material: ObstacleAppearance['material'] }>;
 type Furniture = keyof typeof FURNITURE;
 /** A structure's job picks its rooms' furniture. The first is for its large rooms. */
 const JOBS: readonly (readonly [Furniture, ...Furniture[]])[] = [['tables', 'bunks', 'bunks', 'lockers'], ['desks', 'desks', 'shelves', 'lockers'], ['shelves', 'shelves', 'lockers', 'desks']];
@@ -72,6 +75,13 @@ function piecesIn(floor: CellBox, name: Furniture, standing: readonly CellBox[],
   return added;
 }
 
+/** Which way a piece faces. A bunk's head is at its wall. A desk's chair is on its south or west side, or the far one where that is a wall. */
+function facing(piece: FurniturePiece, b: CellBox, floor: CellBox): Side {
+  const lies = b.w > b.h, east = floor.x + floor.w - b.x - b.w < 0.02, south = floor.y + floor.h - b.y - b.h < 0.02, west = b.x - floor.x < 0.02;
+  if (piece === 'bunk') return lies ? east ? 'W' : 'E' : south ? 'N' : 'S';
+  return lies ? south ? 'W' : 'E' : west ? 'N' : 'S';
+}
+
 /**
  * Furnish the rooms and the wide hallways. A piece stands flat against a wall or an aisle from it, an aisle from every other
  * piece, and clear of `kept`, the ground at each opening and under each find, so a room's floor stays in one part.
@@ -90,9 +100,14 @@ export function furnishRooms(rooms: readonly Room[], structures: readonly CellBo
       const most = Math.max(1, Math.round(room.w * room.h / FURNITURE[name].per)) - placed.length;
       const added = most > 0 ? piecesIn(floor, name, placed, kept, most, random) : [];
       for (const b of added) {
-        const { kind, material } = FURNITURE[name], x = Math.round(b.x * size), y = Math.round(b.y * size), w = Math.round(b.w * size), h = Math.round(b.h * size);
+        const spec = FURNITURE[name], { kind, material } = spec, x = Math.round(b.x * size), y = Math.round(b.y * size), w = Math.round(b.w * size), h = Math.round(b.h * size);
         placed.push(b);
-        out.push({ label: `compound-${name}-${out.length + 1}`, x, y, template: { w, h, parts: [{ part: 'obstacle', kind, shape: rect(0, 0, w, h), appearance: { material } }] } });
+        const label = `compound-${name}-${out.length + 1}`;
+        if ('piece' in spec) {
+          out.push(furnitureAt(label, spec.piece, (Math.round(b.x * 2) * 7 + Math.round(b.y * 2) * 5) % FURNITURE_VARIANTS, facing(spec.piece, b, floor), x, y, size));
+          continue;
+        }
+        out.push({ label, x, y, template: { w, h, parts: [{ part: 'obstacle', kind, shape: rect(0, 0, w, h), appearance: { material } }] } });
       }
       if (added.length && ++kinds === (room.hall || room.w * room.h < ROOMY ? 1 : 2)) break;
     }

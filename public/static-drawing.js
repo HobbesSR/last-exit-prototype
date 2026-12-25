@@ -9,7 +9,7 @@ import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolv
 import { SHADOW_FLOOR } from './tile-cache.js';
 import { boomCover, crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
-import { ART_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
+import { ART_BINDINGS, FURNITURE_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { fitPoint, recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { minimumSpan } from './silhouette-pen.js';
@@ -420,7 +420,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
       continue;
     }
-    if (o.appearance?.car) {
+    if (o.appearance?.car || o.appearance?.furniture) {
       // The fitted point art casts its own shadow, including the inset wheel wells.
       shadows.set(o, { tier: null });
       continue;
@@ -469,6 +469,13 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       else if (boot && o.interaction?.kind === 'trunk') {
         openBoots.set(String(o.id), { ...fitPoint(art.get(boot.asset).art, box, { angle }), color: role => resolveArtRole(role, context) });
       }
+      continue;
+    }
+    if (o.appearance?.furniture) {
+      const { material, furniture: { piece, variant } } = o.appearance, turn = o.turn ?? 0;
+      const binding = ART_BINDINGS[FURNITURE_BINDINGS[piece]?.[variant] ?? 'bunk.made'];
+      const box = turn % 2 ? { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w } : o;
+      recordPoint(cache, art.get(binding.asset), binding, o, { ink, material, overrides }, box, null, { angle: turn * Math.PI / 2 });
       continue;
     }
     const polygon = polygons.get(o);

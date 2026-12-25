@@ -25,6 +25,7 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
   'plant-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
   'yard-stock': { family: 'Industrial', tags: ['depot', 'plant', 'laydown', 'pallet', 'pipe', 'reel', 'forklift'] },
+  furniture: { family: 'Cover', tags: ['compound', 'indoor', 'bunk', 'bed', 'desk', 'office'] },
   'works-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
   'explosive-barrel': { family: 'Hazard', tags: ['hazard', 'explosive', 'barrel', 'prop'] },
 });

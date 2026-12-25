@@ -84,6 +84,12 @@ export const ART_ASSETS = Object.freeze({
   'car-open-sedan': { svg: '/assets/art/car-open-sedan.svg', roles: ['car.tyre', 'material', 'material.light', 'material.dark', 'car.bumper'], lod: { outer: 'car.tyre', inner: 'material.dark' } },
   'car-open-pickup': { svg: '/assets/art/car-open-pickup.svg', roles: ['car.tyre', 'material', 'material.light', 'material.dark', 'car.bumper'], lod: { outer: 'car.tyre', inner: 'material.dark' } },
   'car-open-van': { svg: '/assets/art/car-open-van.svg', roles: ['car.tyre', 'material', 'material.dark', 'car.bumper'], lod: { outer: 'car.tyre', inner: 'material.dark' } },
+  'bunk-made': { svg: '/assets/art/bunk-made.svg', roles: ['furniture.ink', 'furniture.steel', 'furniture.linen.shade', 'furniture.linen', 'material', 'material.light', 'material.dark', 'furniture.steel.light'], lod: { outer: 'furniture.ink', inner: 'material' } },
+  'bunk-slept': { svg: '/assets/art/bunk-slept.svg', roles: ['furniture.ink', 'furniture.steel', 'furniture.linen.shade', 'furniture.linen', 'material', 'material.light', 'material.dark', 'furniture.steel.light'], lod: { outer: 'furniture.ink', inner: 'material' } },
+  'bunk-stripped': { svg: '/assets/art/bunk-stripped.svg', roles: ['furniture.ink', 'furniture.steel', 'furniture.linen.shade', 'furniture.linen', 'material', 'furniture.steel.light'], lod: { outer: 'furniture.ink', inner: 'material' } },
+  'desk-computer': { svg: '/assets/art/desk-computer.svg', roles: ['furniture.ink', 'furniture.seat', 'material.dark', 'material', 'furniture.linen.shade', 'furniture.screen', 'furniture.linen'], lod: { outer: 'furniture.ink', inner: 'material' } },
+  'desk-paperwork': { svg: '/assets/art/desk-paperwork.svg', roles: ['furniture.ink', 'furniture.seat', 'material.dark', 'material', 'furniture.linen', 'furniture.linen.shade'], lod: { outer: 'furniture.ink', inner: 'material' } },
+  'desk-ransacked': { svg: '/assets/art/desk-ransacked.svg', roles: ['furniture.ink', 'furniture.seat', 'material.dark', 'material', 'furniture.linen', 'furniture.linen.shade'], lod: { outer: 'furniture.ink', inner: 'material' } },
   'crane-tracks': { svg: '/assets/art/crane-tracks.svg', roles: ['crane.steel', 'crane.paint', 'crane.light', 'crane.glass'], lod: { outer: 'crane.steel', inner: 'crane.paint' } },
   'crane-boom': { svg: '/assets/art/crane-boom.svg', roles: ['crane.steel', 'crane.paint', 'crane.light'], lod: { outer: 'crane.steel', inner: 'crane.paint' } },
   'tree-canopy': { svg: '/assets/art/tree-canopy.svg', roles: ['canopy.shade', 'canopy.mid', 'canopy.light'], lod: { outer: 'canopy.shade', inner: 'canopy.mid' } },
@@ -112,6 +118,11 @@ export const ART_ASSETS = Object.freeze({
  * `params` sets numbers the drawer takes from the binding, and overrides ones it extracts from the SVG (the hybrid,
  * `public/art-params.js`): a run's `spacing`, the most between posts, and its nominal `thickness`.
  */
+/** Each furniture piece's drawings, by variant. */
+export const FURNITURE_BINDINGS = Object.freeze({
+  bunk: ['bunk.made', 'bunk.slept', 'bunk.stripped'],
+  desk: ['desk.computer', 'desk.paperwork', 'desk.ransacked'],
+});
 export const ART_BINDINGS = Object.freeze({
   charger: { asset: 'charger-pad', drawer: 'point', plane: 'ground', fit: 'footprint', shadow: null },
   'container.closed': { asset: 'case-closed', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
@@ -183,6 +194,12 @@ export const ART_BINDINGS = Object.freeze({
   'car.open.sedan': { asset: 'car-open-sedan', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
   'car.open.pickup': { asset: 'car-open-pickup', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
   'car.open.van': { asset: 'car-open-van', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
+  'bunk.made': { asset: 'bunk-made', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
+  'bunk.slept': { asset: 'bunk-slept', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
+  'bunk.stripped': { asset: 'bunk-stripped', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
+  'desk.computer': { asset: 'desk-computer', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
+  'desk.paperwork': { asset: 'desk-paperwork', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
+  'desk.ransacked': { asset: 'desk-ransacked', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },
   'crane.tracks': { asset: 'crane-tracks', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
   'crane.boom': { asset: 'crane-boom', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'canopy': { asset: 'tree-canopy', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
