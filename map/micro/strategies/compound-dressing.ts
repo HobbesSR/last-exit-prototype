@@ -44,7 +44,7 @@ const JOBS: readonly (readonly [Furniture, ...Furniture[]])[] = [['tables', 'bun
 const LARGE = 40;
 /** A room this large may take two kinds. */
 const ROOMY = 24;
-/** The share of rooms, and of wide hallways, left bare. */
+/** The share of small rooms, and of wide hallways, left bare. */
 const BARE = { room: 0.12, hall: 0.4 };
 
 /** Up to `most` pieces of a kind on a room's floor, given what stands there already. */
@@ -80,7 +80,7 @@ export function furnishRooms(rooms: readonly Room[], structures: readonly CellBo
   for (const room of rooms) {
     const job = jobs[structures.findIndex(b => room.x >= b.x && room.y >= b.y && room.x < b.x + b.w && room.y < b.y + b.h)];
     // A covered hallway between two structures belongs to neither, and a narrow hallway has no room to spare.
-    if (!job || room.hall && Math.min(room.w, room.h) < 4 || random.next() < (room.hall ? BARE.hall : BARE.room)) continue;
+    if (!job || room.hall && Math.min(room.w, room.h) < 4 || random.next() < (room.hall ? BARE.hall : room.w * room.h < ROOMY ? BARE.room : 0)) continue;
     const first = room.hall ? 'lockers' : room.w * room.h >= LARGE && random.next() < 0.6 ? job[0] : job[random.int(1, job.length - 1)]!;
     const floor = { x: room.x + WALL, y: room.y + WALL, w: room.w - 2 * WALL, h: room.h - 2 * WALL }, placed: CellBox[] = [];
     // What doesn't fit gives way to the next kind, and a room with floor to spare may take a second kind.

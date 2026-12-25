@@ -8,7 +8,7 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withCarPark, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRegionParams } from '../chain.ts';
+import { withCarPark, withCompoundComplex, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRegionParams } from '../chain.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -36,13 +36,15 @@ export interface MapExperiments {
   depotLayout?: 'compound';
   /** Lay each hall out as a car park (#1831, 54.1). */
   hallLayout?: 'car-park';
+  /** Build each compound as large joined buildings (#1835, 54.2). */
+  compoundLayout?: 'complex';
   /** Full-size vehicles in each junkyard (#1831). */
   vehicles?: 'full';
 }
 
 /** Every region switch `npm run dev:preview` passes (22.3): the open batch's layouts, as Corey plays them. */
 export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = {
-  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', vehicles: 'full',
+  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', vehicles: 'full',
 };
 
 export interface MapLabState {
@@ -69,10 +71,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
   const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'vehicles'];
+  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'vehicles'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, vehicles } = toggles;
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, vehicles } = toggles;
   const result: MapExperiments = {};
   if (shipyardFences !== undefined && shipyardFences !== 'all') {
     if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
@@ -93,6 +95,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (hallLayout !== undefined && hallLayout !== 'pillars') {
     if (hallLayout !== 'car-park') throw new Error('experiments.hallLayout must be pillars or car-park');
     result.hallLayout = hallLayout;
+  }
+  if (compoundLayout !== undefined && compoundLayout !== 'ring') {
+    if (compoundLayout !== 'complex') throw new Error('experiments.compoundLayout must be ring or complex');
+    result.compoundLayout = compoundLayout;
   }
   if (vehicles !== undefined && vehicles !== 'small') {
     if (vehicles !== 'full') throw new Error('experiments.vehicles must be small or full');
@@ -120,8 +126,9 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
   const stocked = experiments.spareGround ? withLaydown(planted) : planted;
   const compounded = experiments.depotLayout ? withDepotCompound(stocked) : stocked;
   const parked = experiments.hallLayout ? withCarPark(compounded) : compounded;
+  const joined = experiments.compoundLayout ? withCompoundComplex(parked) : parked;
   return {
-    ...(experiments.vehicles ? withFullVehicles(parked) : parked),
+    ...(experiments.vehicles ? withFullVehicles(joined) : joined),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }
@@ -143,8 +150,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, vehicles }) };
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, vehicles }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */
