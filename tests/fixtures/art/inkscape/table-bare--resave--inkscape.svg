@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 134 53"
+   width="134"
+   height="53"
+   version="1.1"
+   id="svg5"
+   sodipodi:docname="table-bare.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs5" />
+  <sodipodi:namedview
+     id="namedview5"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <rect
+     id="footprint"
+     x="0"
+     y="0"
+     width="134"
+     height="53"
+     fill="none" />
+  <path
+     data-role="furniture.ink"
+     fill="#29333d"
+     d="M2 0 L132 0 L134 2 L134 51 L132 53 L2 53 L0 51 L0 2 Z"
+     id="path1" />
+  <path
+     data-role="material.dark"
+     fill="#59483f"
+     d="M3 3 L131 3 L131 50 L3 50 Z"
+     id="path2" />
+  <path
+     data-role="material"
+     fill="#93625a"
+     d="M5 5 L129 5 L129 18 L5 18 Z M5 19.5 L129 19.5 L129 33.5 L5 33.5 Z M5 35 L129 35 L129 48 L5 48 Z"
+     id="path3" />
+  <path
+     data-role="material.light"
+     fill="#b99a94"
+     d="M18 9 L52 8 L52 10 L18 11 Z M74 41 L112 40 L112 42 L74 43 Z"
+     id="path4" />
+  <path
+     data-role="material.dark"
+     fill="#59483f"
+     d="M88 22 L97 21 L99 28 L91 30 Z"
+     id="path5" />
+</svg>

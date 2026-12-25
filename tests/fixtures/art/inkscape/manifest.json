@@ -698,6 +698,141 @@
       ]
     },
     {
+      "asset": "bed-made",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "bed-made--resave--inkscape.svg",
+        "bed-made--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "bed-slept",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "bed-slept--resave--inkscape.svg",
+        "bed-slept--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "bed-stripped",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "bed-stripped--resave--inkscape.svg",
+        "bed-stripped--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "lockers-shut",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "lockers-shut--resave--inkscape.svg",
+        "lockers-shut--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "lockers-open",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "lockers-open--resave--inkscape.svg",
+        "lockers-open--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "lockers-dented",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "lockers-dented--resave--inkscape.svg",
+        "lockers-dented--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "desk-computer",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "desk-computer--resave--inkscape.svg",
+        "desk-computer--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "desk-paperwork",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "desk-paperwork--resave--inkscape.svg",
+        "desk-paperwork--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "desk-ransacked",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "desk-ransacked--resave--inkscape.svg",
+        "desk-ransacked--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "table-bare",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "table-bare--resave--inkscape.svg",
+        "table-bare--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "table-meal",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "table-meal--resave--inkscape.svg",
+        "table-meal--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "table-cards",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "table-cards--resave--inkscape.svg",
+        "table-cards--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "shelves-boxes",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "shelves-boxes--resave--inkscape.svg",
+        "shelves-boxes--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "shelves-tins",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "shelves-tins--resave--inkscape.svg",
+        "shelves-tins--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "shelves-sparse",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "shelves-sparse--resave--inkscape.svg",
+        "shelves-sparse--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "crane-tracks",
       "edit": "resave",
       "actions": [],

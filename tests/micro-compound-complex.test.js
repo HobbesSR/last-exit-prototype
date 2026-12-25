@@ -7,6 +7,7 @@ import { buildCompound } from '../map/micro/strategies/compound.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
+import { frontSide } from '../map/micro/placeables/furniture.ts';
 import { bounds, circle } from '../shared/shape.ts';
 import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
@@ -142,10 +143,27 @@ test('loot is indoors: one small cache, and the rest spread a find or two to a r
 test('few rooms hold neither furniture nor loot', () => {
   for (const { name, result, spaces } of cases) {
     const used = new Set([...result.loot.map(site => spaceAt(spaces, site.x, site.y)),
-      ...result.elements.filter(e => /^compound-(bunks|lockers|desks|tables|shelves)-/.test(e.label)).map(e => spaceAt(spaces, e.x + e.template.w / 2, e.y + e.template.h / 2))]);
+      ...result.elements.filter(e => /^compound-(beds|lockers|desks|tables|shelves)-/.test(e.label)).map(e => spaceAt(spaces, e.x + e.template.w / 2, e.y + e.template.h / 2))]);
     const rooms = spaces.filter(s => s.id.startsWith('room-')), bare = rooms.filter(s => !used.has(s.id));
     assert.ok(bare.length <= rooms.length / 4, `${name}: ${bare.length} of ${rooms.length}`);
   }
+});
+
+test('furniture faces the room: beds and lockers from their wall, and every desk with room for its chair', () => {
+  const seen = new Set();
+  for (const { name, result } of cases) {
+    const parts = result.elements.flatMap(e => e.template.parts.filter(p => p.part === 'obstacle').map(p => ({ ...p, box: { ...p.shape, x: e.x + p.shape.x, y: e.y + p.shape.y } })));
+    const walls = parts.filter(p => p.kind === 'building').map(p => p.box);
+    for (const { box: b, turn = 0, appearance } of parts.filter(p => p.appearance?.furniture)) {
+      const { piece } = appearance.furniture, side = 'ESWN'.indexOf(frontSide(piece, turn));
+      seen.add(piece);
+      // Half a cell of floor past its front.
+      const reach = SIZE / 2, front = [{ x: b.x + b.w, y: b.y, w: reach, h: b.h }, { x: b.x, y: b.y + b.h, w: b.w, h: reach },
+        { x: b.x - reach, y: b.y, w: reach, h: b.h }, { x: b.x, y: b.y - reach, w: b.w, h: reach }][side];
+      assert.ok(!walls.some(o => o.x < front.x + front.w && front.x < o.x + o.w && o.y < front.y + front.h && front.y < o.y + o.h), `${name}: a ${piece} at ${b.x},${b.y} faces a wall`);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['bed', 'desk', 'lockers', 'shelves', 'table']);
 });
 
 test('ground too narrow for a structure keeps the ring', () => {

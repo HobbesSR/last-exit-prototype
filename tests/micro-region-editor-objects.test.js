@@ -176,6 +176,18 @@ test('imported salvage turns both the polygon and its markings from the authored
   }
 });
 
+test('imported furniture keeps the way it faces as it turns, and stamps it', () => {
+  let desk = buildPlaceable('furniture', { piece: 'desk', variant: 0, direction: 'E' }, 48).elements[0];
+  for (const turn of [1, 2, 3, 0]) {
+    desk = JSON.parse(JSON.stringify(rotateRegionElement(desk)));
+    assert.equal(desk.template.parts[0].turn, turn || undefined, 'a full turn leaves it as built');
+    const ctx = createGenerationContext(1);
+    placeElement(ctx, desk.template, desk.x, desk.y, { nodeId: 'office' });
+    const [body] = ctx.map.obstacles;
+    assert.deepEqual([body.turn ?? 0, body.w, body.h], [turn, ...turn % 2 ? [43, 86] : [86, 43]]);
+  }
+});
+
 test('a hinge and focal rim turn together on the same imported obstacle', () => {
   const appearance = { freightHinge: 'NW', focalRim: { side: 'N', color: 'sodiumAmber' } };
   const part = { part: 'obstacle', kind: 'container', shape: { kind: 'rect', x: 0, y: 0, w: 10, h: 20 }, appearance };

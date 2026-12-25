@@ -126,7 +126,7 @@ export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** See 29 for the sight, reach and collision rules of see-through obstacles. */
-export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble' | 'tree' | 'hedge' | 'chain-link';
+export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble' | 'tree' | 'hedge' | 'chain-link' | 'bed' | 'desk' | 'table';
 export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion';
 export type SlotIndex = number;
 
@@ -316,6 +316,8 @@ export interface Obstacle extends Box {
    * box or a circle.
    */
   points?: Vec2[] | undefined;
+  /** Quarter turns clockwise from facing east, for a box whose art has a front; absent is 0. The box is already turned. */
+  turn?: 0 | 1 | 2 | 3 | undefined;
   buildingId?: BuildingId | undefined;
   color?: number | undefined;
   appearance?: ObstacleAppearance | undefined;
@@ -427,7 +429,12 @@ export interface BuildingAppearance {
 
 export type CarForm = 'hatchback' | 'sedan' | 'pickup' | 'van';
 
+/** A piece of indoor furniture (`map/micro/placeables/furniture.ts`). */
+export type FurniturePiece = 'bed' | 'lockers' | 'desk' | 'table' | 'shelves';
+
 export interface ObstacleAppearance {
+  /** The furniture drawn over this body, and which of the piece's drawings it takes. The body's `turn` says which way it faces. */
+  furniture?: { piece: FurniturePiece; variant: number } | undefined;
   /** Nose direction. The static interaction lives on the opposite side. */
   car?: 'E' | 'S' | 'W' | 'N' | undefined;
   /** Which vehicle a `car` is, painted in `material`. Absent is the first small sedan in its fixed paint. */

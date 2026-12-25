@@ -117,7 +117,7 @@ export const PIECE_COLOURS = [FEATURES.piece.color, "#6f9de0", "#d884a8", "#d7a6
 export const CHILD_COLOURS = [FEATURES.owned.color, "#6d6a93", "#8a7553", "#486f5d", "#805969", "#5d7892"];
 /** Every obstacle kind's part, so a new kind can't be drawn as nothing. */
 export const OBSTACLE_PART: Record<ObstacleKind, Part> = {
-  building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes",
+  building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes", bed: "cover", desk: "cover", table: "cover",
 };
 
 /** The map's backdrop, also the outline drawn round marks. */

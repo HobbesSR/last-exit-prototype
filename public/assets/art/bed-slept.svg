@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 48" width="96" height="48">
+  <rect id="footprint" x="0" y="0" width="96" height="48" fill="none"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M2 0 L94 0 L96 2 L96 46 L94 48 L2 48 L0 46 L0 2 Z"/>
+  <path data-role="furniture.steel.light" fill="#a3a6ac" d="M3 3 L7 3 L7 45 L3 45 Z"/>
+  <path data-role="furniture.steel" fill="#7c8088" d="M90 3 L93 3 L93 45 L90 45 Z"/>
+  <path data-role="furniture.linen" fill="#cfc5af" d="M9 5 L87 4 L88 24 L87 44 L9 43 Z"/>
+  <path data-role="furniture.linen" fill="#cfc5af" d="M10 13 L22 8 L29 30 L17 35 Z"/>
+  <path data-role="furniture.linen.shade" fill="#a19d92" d="M22 8 L25 9 L32 31 L29 30 Z M34 9 L44 6 L40 20 L36 20 Z M33 34 L38 26 L40 40 Z"/>
+  <path data-role="material" fill="#5579a8" d="M58 3 L88 3 L88 45 L40 45 L46 31 L54 23 Z"/>
+  <path data-role="material.light" fill="#90a8c6" d="M64 9 L83 9 L83 22 L60 26 Z"/>
+  <path data-role="material.dark" fill="#3c526d" d="M58 3 L62 3 L58 25 L49 33 L44 45 L40 45 L46 31 L54 23 Z"/>
+</svg>

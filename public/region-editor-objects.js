@@ -25,6 +25,7 @@ export const PLACEABLE_CATALOG_META = Object.freeze({
   'park-tree': { family: 'Park', tags: ['park', 'cover', 'soft-cover'] },
   'plant-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
   'yard-stock': { family: 'Industrial', tags: ['depot', 'plant', 'laydown', 'pallet', 'pipe', 'reel', 'forklift'] },
+  furniture: { family: 'Cover', tags: ['compound', 'indoor', 'bed', 'lockers', 'desk', 'table', 'shelves'] },
   'works-machine': { family: 'Industrial', tags: ['plant', 'machine'] },
   'explosive-barrel': { family: 'Hazard', tags: ['hazard', 'explosive', 'barrel', 'prop'] },
 });
@@ -195,6 +196,10 @@ function rotateSide(side, turns, sides = ['N', 'E', 'S', 'W']) {
 
 function rotateObstacle(part, shape, turns) {
   const next = { ...part, shape };
+  if (part.turn !== undefined || part.appearance?.furniture) {
+    next.turn = ((part.turn ?? 0) + turns) % 4;
+    if (!next.turn) delete next.turn; // as a built piece has it
+  }
   if (part.interaction) {
     const side = rotateSide(part.interaction.side, turns);
     if (!side) return null;

@@ -592,6 +592,141 @@
         }
       }
     },
+    "bed-made": {
+      "svg": "/assets/art/bed-made.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "bed-slept": {
+      "svg": "/assets/art/bed-slept.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "bed-stripped": {
+      "svg": "/assets/art/bed-stripped.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 48
+        }
+      }
+    },
+    "lockers-shut": {
+      "svg": "/assets/art/lockers-shut.svg",
+      "params": {
+        "point": {
+          "footprint.width": 120,
+          "footprint.height": 29
+        }
+      }
+    },
+    "lockers-open": {
+      "svg": "/assets/art/lockers-open.svg",
+      "params": {
+        "point": {
+          "footprint.width": 120,
+          "footprint.height": 29
+        }
+      }
+    },
+    "lockers-dented": {
+      "svg": "/assets/art/lockers-dented.svg",
+      "params": {
+        "point": {
+          "footprint.width": 120,
+          "footprint.height": 29
+        }
+      }
+    },
+    "desk-computer": {
+      "svg": "/assets/art/desk-computer.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
+    "desk-paperwork": {
+      "svg": "/assets/art/desk-paperwork.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
+    "desk-ransacked": {
+      "svg": "/assets/art/desk-ransacked.svg",
+      "params": {
+        "point": {
+          "footprint.width": 86,
+          "footprint.height": 43
+        }
+      }
+    },
+    "table-bare": {
+      "svg": "/assets/art/table-bare.svg",
+      "params": {
+        "point": {
+          "footprint.width": 134,
+          "footprint.height": 53
+        }
+      }
+    },
+    "table-meal": {
+      "svg": "/assets/art/table-meal.svg",
+      "params": {
+        "point": {
+          "footprint.width": 134,
+          "footprint.height": 53
+        }
+      }
+    },
+    "table-cards": {
+      "svg": "/assets/art/table-cards.svg",
+      "params": {
+        "point": {
+          "footprint.width": 134,
+          "footprint.height": 53
+        }
+      }
+    },
+    "shelves-boxes": {
+      "svg": "/assets/art/shelves-boxes.svg",
+      "params": {
+        "point": {
+          "footprint.width": 144,
+          "footprint.height": 34
+        }
+      }
+    },
+    "shelves-tins": {
+      "svg": "/assets/art/shelves-tins.svg",
+      "params": {
+        "point": {
+          "footprint.width": 144,
+          "footprint.height": 34
+        }
+      }
+    },
+    "shelves-sparse": {
+      "svg": "/assets/art/shelves-sparse.svg",
+      "params": {
+        "point": {
+          "footprint.width": 144,
+          "footprint.height": 34
+        }
+      }
+    },
     "crane-tracks": {
       "svg": "/assets/art/crane-tracks.svg",
       "params": {
@@ -1385,6 +1520,141 @@
       "params": {
         "footprint.width": 234,
         "footprint.height": 98
+      }
+    },
+    "bed.made": {
+      "asset": "bed-made",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "bed.slept": {
+      "asset": "bed-slept",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "bed.stripped": {
+      "asset": "bed-stripped",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 48
+      }
+    },
+    "lockers.shut": {
+      "asset": "lockers-shut",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 120,
+        "footprint.height": 29
+      }
+    },
+    "lockers.open": {
+      "asset": "lockers-open",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 120,
+        "footprint.height": 29
+      }
+    },
+    "lockers.dented": {
+      "asset": "lockers-dented",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 120,
+        "footprint.height": 29
+      }
+    },
+    "desk.computer": {
+      "asset": "desk-computer",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
+      }
+    },
+    "desk.paperwork": {
+      "asset": "desk-paperwork",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
+      }
+    },
+    "desk.ransacked": {
+      "asset": "desk-ransacked",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 86,
+        "footprint.height": 43
+      }
+    },
+    "table.bare": {
+      "asset": "table-bare",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 134,
+        "footprint.height": 53
+      }
+    },
+    "table.meal": {
+      "asset": "table-meal",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 134,
+        "footprint.height": 53
+      }
+    },
+    "table.cards": {
+      "asset": "table-cards",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 134,
+        "footprint.height": 53
+      }
+    },
+    "shelves.boxes": {
+      "asset": "shelves-boxes",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 144,
+        "footprint.height": 34
+      }
+    },
+    "shelves.tins": {
+      "asset": "shelves-tins",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 144,
+        "footprint.height": 34
+      }
+    },
+    "shelves.sparse": {
+      "asset": "shelves-sparse",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 144,
+        "footprint.height": 34
       }
     },
     "crane.tracks": {
