@@ -32,7 +32,8 @@ collision requires it and rejects missing areas.
 ## Client modules
 
 - `public/client.js` owns application startup, networking, authoritative state, prediction/reconciliation and lobby flow; `public/replay-controller.js` owns recorded-match playback.
-- `public/snapshot-buffer.js` owns the receive buffer and the delayed, interpolated frame drawn from it, and knows nothing of sockets, Phaser or the scene: frames go in and one interpolated frame comes out, which is the seam a state-sync framework would replace. `client.js` decides which frame the renderer sees — the buffered one live, the replay's own playhead when a recording is open — so the scene draws what it is given rather than deciding what is current.
+- `public/snapshot-buffer.js` owns the receive buffer and the delayed, interpolated frame drawn from it, and knows nothing of sockets, Phaser or the scene: frames go in and one interpolated frame comes out, which is the seam a state-sync framework would replace. `client.js` decides which frame the renderer sees — the buffered one live, the frame at the replay's own playhead when a recording is open — so the scene draws what it is given rather than deciding what is current.
+- `public/frame-interpolation.js` owns the frame drawn between two authoritative ones, for the receive buffer and the replay timeline alike ([25](25-pacing-and-rendering.md)).
 - `public/arena-scene.js` is the Phaser scene: camera and eye, sight and the visibility mask, actors, and the order the frame's layers draw in.
 - `public/static-drawing.js` draws the map into `public/tile-cache.js`, which bakes recorded drawings into tiles and knows nothing of maps; `public/frame-drawing.js` draws the per-frame layers ([29.4](29.4-drawing.md#drawing)).
 - `public/ui.js` owns the client's shared presentation vocabulary — DOM lookup, tick formatting and kit naming read from the authoritative kit table rather than a transcribed copy.

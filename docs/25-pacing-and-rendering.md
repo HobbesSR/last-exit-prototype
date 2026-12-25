@@ -22,8 +22,9 @@ actor motion. Each body's lifecycle, generation and placement boundaries hold
 then cut; profile, endpoint-list and tick-gap changes still hold the body group. Sleep
 and velocities remain authoritative values. Props use their embedded shape
 descriptors and tethers join authorized, currently visible endpoints. Replay
-draws the selected stored frame directly, including held sparse gaps, with no
-solver or velocity extrapolation. P4 (#441) takes the local live character from
+interpolates the same way between consecutive recorded ticks and holds the last
+recorded frame through sparse gaps, with no solver or velocity extrapolation
+([below](#replay-playback-timing)). P4 (#441) takes the local live character from
 the core's motor prediction ([29.2](29.2-physics-state-networking.md)), rather than
 overwriting it with the delayed body's pose. Replay and directed views continue
 using recorded/projected bodies.
@@ -62,9 +63,18 @@ authoritative tick, not on one, so the playhead retains its fraction at every
 playback speed and only frame lookup floors to a tick. Rounding the stored playhead
 loses elapsed time, and rejecting a fractional query freezes displayed playback.
 Presentation alpha is zero wherever the shown frame is not the playhead's own tick —
-leading gaps, omitted intervals and incomplete tails — because interpolating there
+leading gaps, omitted intervals and incomplete tails — and on a tick whose next one
+was omitted, so shots hold with the players, because interpolating there
 would invent motion the recording never contained. See
 [26](26-recording-contract.md).
+
+Between two consecutive recorded ticks a replay interpolates motion exactly as the
+live view does, through the same `public/frame-interpolation.js`: position, facing and
+physics bodies, with the same cuts at a placement or a body's end. It differs in two
+ways, because a recording already holds the next tick. There is no presentation
+delay, and discrete state (health, status, who is present) comes from the earlier
+tick, so nothing shows before the tick on the replay's clock. The HUD reads the
+recorded state itself.
 
 The playhead advances against the **wall clock**, anchored at the last jump, not by
 accumulating the per-frame delta. Phaser smooths and clamps the delta it reports, so

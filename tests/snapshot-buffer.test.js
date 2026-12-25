@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSnapshotBuffer, lerpAngle } from '../public/snapshot-buffer.js';
+import { lerpAngle } from '../public/frame-interpolation.js';
+import { createSnapshotBuffer } from '../public/snapshot-buffer.js';
 import { INTERPOLATION_DELAY_TICKS } from '../shared/simulation/rules.ts';
 
 const HZ = 20, TICK_MS = 1000 / HZ;

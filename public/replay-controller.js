@@ -33,6 +33,8 @@ export function createReplayController({
   downloadReplay, icon, icons, director,
 }) {
   let replay = null, replayTimeline = null, playback = 0, playing = true;
+  // The frame the scene draws at the playhead, kept so a paused replay draws one unchanging frame.
+  let drawn = null;
   // The open recording's display metadata (22.7): embedded, retained or unknown (null).
   let described = null;
   // Where playback was when the clock was last anchored, and when that was. Every jump re-anchors.
@@ -86,7 +88,7 @@ export function createReplayController({
   function applyTick(tick) {
     const sample = replayTimeline?.at(tick);
     if (!sample) return;
-    playback = sample.tick;
+    playback = sample.tick; drawn = replayTimeline.drawn(sample);
     if (getState() !== sample.state) { setState(sample.state); getMap().gates = sample.state.gates; updateHUD(); }
     $('replay-seek').value = String(Math.floor(playback)); $('replay-time').textContent = time(playback, replay.hz);
     const status = $('replay-status'); status.hidden = !sample.missing && replayTimeline.complete;
@@ -109,7 +111,7 @@ export function createReplayController({
       const timeline = createReplayTimeline(data);
       if (!timeline.frames.length) throw new Error('Replay contains no playable frames.');
       // Installed with the recording, after its load is known to be current, before anything is drawn.
-      clearInput(); replay = data; replayTimeline = timeline; playback = 0; playing = true;
+      clearInput(); replay = data; replayTimeline = timeline; drawn = null; playback = 0; playing = true;
       described = resolveRecordingPresentation(data).presentation;
       changeMap(data.map);
       $('outcome').hidden = true; $('archive-dialog').close(); $('live-hud').hidden = true;
@@ -130,7 +132,7 @@ export function createReplayController({
     if (playback >= replayTimeline.endTick) setPlaying(false);
   }
   function close() {
-    cancel(); replay = null; replayTimeline = null; described = null; director.reset(); $('replay-marks').replaceChildren();
+    cancel(); replay = null; replayTimeline = null; drawn = null; described = null; director.reset(); $('replay-marks').replaceChildren();
     $('replay-controls').hidden = true; document.body.classList.remove('replaying');
     const liveMap = getLiveMap(), liveState = getLiveState();
     if (liveMap && liveState) { changeMap(liveMap); acceptState(liveState); }
@@ -138,7 +140,7 @@ export function createReplayController({
     connection(liveConnectionLabel()); getScene()?.updateCamera();
   }
   function reset() {
-    cancel(); replay = null; replayTimeline = null; described = null; $('replay-marks').replaceChildren();
+    cancel(); replay = null; replayTimeline = null; drawn = null; described = null; $('replay-marks').replaceChildren();
     document.body.classList.remove('replaying'); $('replay-controls').hidden = true;
   }
   // The track narrows with the viewport and when the status label appears, which changes which pips collide.
@@ -155,7 +157,8 @@ export function createReplayController({
     active: () => !!replay,
     /** The open recording's descriptor (null when its content is unknown) and its recorded tick rate. */
     presentation: () => described, hz: () => tickRate(replay?.hz),
-    frameAlpha: () => replayTimeline?.at(playback)?.alpha ?? 0,
+    /** What the scene draws, moving between recorded ticks; the shown state stays the recorded one. */
+    frame: () => drawn,
     positionAt: id => replayTimeline?.positionAt(id, playback) ?? null,
     watch, renderFrame, togglePlay: () => setPlaying(!playing), reset, cancel,
   };

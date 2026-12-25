@@ -21,6 +21,38 @@ test('replay seeks return the exact retained physics lists and hold sparse gaps'
   assert.equal(timeline.at(7).missing, true);
 });
 
+test('a replay draws motion between consecutive ticks, and everything else as recorded at the earlier', () => {
+  const actor = (x, extra) => body('b', x, 0, { kind: 'actor', actorId: 'a', ...extra });
+  const player = (hp, heading) => ({ id: 'a', x: 0, y: 20, heading, hp, status: hp ? 'active' : 'eliminated' });
+  const newcomer = { id: 'late', x: 500, y: 20, heading: 0, hp: 100, status: 'active' };
+  const trap = (x, armed) => ({ id: 't', x, y: 20, heading: 0, armed });
+  const frames = [
+    state(0, [actor(0), body('p', 0)], [], { players: [player(80, 3.1)], traps: [trap(0, false)], hazardX: 0 }),
+    state(1, [actor(10), body('p', 40)], [], { players: [player(0, -3.1), newcomer], traps: [trap(20, true)], hazardX: 40 }),
+    state(2, [actor(900, { discontinuity: 'placed' }), body('p', 80)], [], { players: [player(0, -3.1), newcomer] }),
+    state(5, [actor(990), body('p', 200)], [], { players: [player(0, -3.1), newcomer] }),
+  ];
+  const timeline = createReplayTimeline({ frames: frames.map(state => ({ state })), recording: { complete: false, endTick: 5 } });
+  const drawn = tick => timeline.drawn(timeline.at(tick));
+  const xs = tick => drawn(tick).bodies.map(entry => entry.x);
+
+  for (const [tick, x] of [[0.25, 2.5], [0.5, 5], [0.75, 7.5]]) {
+    const frame = drawn(tick), [subject] = frame.players;
+    assert.deepEqual([frame.tick, frame.alpha], [0, tick]);
+    assert.deepEqual([frame.bodies[0].x, subject.x], [x, x], 'the actor and its body move together');
+    assert.ok(Math.abs(subject.heading) > 3, 'heading takes the short arc through pi');
+    assert.deepEqual([subject.hp, subject.status], [80, 'active'], 'an elimination is not shown before its tick');
+    assert.equal(frame.players.length, 1, 'nor is a player who has not arrived');
+    assert.deepEqual([frame.traps[0].x, frame.traps[0].armed, frame.hazardX], [x * 2, false, x * 4], 'a trap and the hazard move, unarmed until its tick');
+  }
+  assert.deepEqual(xs(1.5), [10, 60], 'a placed body cuts while another keeps moving');
+  for (const tick of [2.5, 3.5, 4.9]) {
+    assert.deepEqual(xs(tick), [900, 80], 'an omitted interval is held');
+    assert.equal(drawn(tick).alpha ?? 0, 0, 'and nothing advances from alpha, even within the tick before it');
+  }
+  for (const tick of [0, 1, 2, 5]) assert.strictEqual(drawn(tick), timeline.at(tick).state, 'a whole tick is the recorded state');
+});
+
 test('body interpolation uses adjacent compatible ticks and shortest arc; art follows body', () => {
   let now = 0;
   const buffer = createSnapshotBuffer({ hz: 20, delayTicks: 0, clock: () => now });
