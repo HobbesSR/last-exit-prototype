@@ -137,11 +137,11 @@ export function liveSeed(seed: string): number | null {
 /**
  * Why a chain map's recipe isn't a room's; empty when it is. A room's seed is a number, so
  * the seed text must be that number as the chain spells it, and the map must state the live
- * params, the bundled library, the game's cell size and the strategies the server runs. This
+ * params, the bundled library with the server's `regionParams`, the game's cell size and the strategies the server runs. This
  * reads only what the map states, so it settles a map just generated from that recipe; a
  * loaded one needs {@link liveMismatch}.
  */
-export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSize' | 'build'>, content: MatchContent = defaultContent()): string[] {
+export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSize' | 'build'>, content: MatchContent = defaultContent(), regionParams: LiveRegionParams = {}): string[] {
   const reasons: string[] = [], { seed, params } = map.layout;
   if (liveSeed(seed) === null) reasons.push(`the seed ${JSON.stringify(seed)} isn't a room seed: a whole number from 1 to ${MAX_ARENA_SEED}, without leading zeros`);
   const size = liveZoneSize(params);
@@ -153,7 +153,8 @@ export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'c
     const stated = paramValue(params, key), used = paramValue(live, key);
     if (stated !== used) reasons.push(`${key} is ${stated ?? 'absent'}; a room uses ${used ?? 'none'}`);
   }
-  if (firstDifference(map.library, bundledLibrary(live))) reasons.push(`the library isn't the bundled one`);
+  const served = liveLibrary(live, regionParams);
+  if (firstDifference(map.library, served ?? bundledLibrary(live))) reasons.push(served ? `the library isn't the bundled one with this server's experiments` : `the library isn't the bundled one`);
   if (map.cellSize !== DEFAULT_CELL_SIZE) reasons.push(`the cell size is ${map.cellSize}; a room uses ${DEFAULT_CELL_SIZE}`);
   if (map.build !== GAME_ENGINES.version) reasons.push(`the regions were built by ${map.build}; a room builds with ${GAME_ENGINES.version}`);
   return reasons;
@@ -167,10 +168,11 @@ export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'c
  * generates under this recipe may pass it as `fresh` instead (#822).
  */
 export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSize' | 'build' | 'results'>, content: MatchContent = defaultContent(),
-  fresh?: Pick<ChainMap, 'layout' | 'results'>): string[] {
-  const reasons = liveRecipeMismatch(map, content);
+  fresh?: Pick<ChainMap, 'layout' | 'results'>, regionParams: LiveRegionParams = {}): string[] {
+  const reasons = liveRecipeMismatch(map, content, regionParams);
   if (reasons.length) return reasons;
-  fresh ??= generate(map.layout.seed, liveChainParams(content, liveZoneSize(map.layout.params)), undefined, DEFAULT_CELL_SIZE);
+  const params = liveChainParams(content, liveZoneSize(map.layout.params));
+  fresh ??= generate(map.layout.seed, params, liveLibrary(params, regionParams), DEFAULT_CELL_SIZE);
   // An optional param stated at its off value is the recipe that leaves it out (#1678): compare the
   // layouts with such params dropped. Compare the generated content of each result.
   const plain = (layout: ChainMap['layout']) => ({ ...layout, params: withoutOffParams(layout.params) });

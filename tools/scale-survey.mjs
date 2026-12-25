@@ -5,13 +5,14 @@
 //     [--at 150_0,84_102] only the regions whose captures end so
 //     [--eye 0.5,0.5]     what a contestant standing there sees: fog, closed roofs and all (a fraction of the region's box)
 // Pictures go to test-results/scale-survey. They are reports, so attach them to an issue and never commit them (33).
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { portalStands } from '../map/micro/portals.ts';
 import { generate } from '../map/chain.ts';
 import { liveChainParams, liveLibrary, liveMapFromBuilt } from '../map/live.ts';
+import { PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { builtMapFrame } from '../map/micro/adapter.ts';
 import { authoredProps } from '../shared/simulation/body-templates.ts';
@@ -92,11 +93,8 @@ if (flags.lineup) {
   close();
 }
 
-// The switches `npm run dev:preview` passes, so this shows what Corey plays.
-const preview = Object.fromEntries([...JSON.parse(await readFile('package.json', 'utf8')).scripts['dev:preview'].matchAll(/--([\w-]+)=(\S+)/g)]
-  .map(([, flag, value]) => [flag.replace(/-(.)/g, (_, c) => c.toUpperCase()), value]));
 if (flags.regions) for (const seed of positionals.map(Number)) {
-  const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, flags.preview ? preview : {}));
+  const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, flags.preview ? PREVIEW_EXPERIMENTS : {}));
   const built = composeRegions(results), { origin } = builtMapFrame(built), map = liveMapFromBuilt(seed, built);
   const count = {};
   const bodies = [...(map.containers ?? []).filter(c => c.kind !== 'trunk').map(c => ({ ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false } })),

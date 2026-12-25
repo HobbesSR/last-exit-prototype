@@ -84,6 +84,8 @@ let drill: Drill | null = null;
 let drawnTraces: Record<string, object> = {};
 /** Why a room with the map's seed wouldn't play the map, from the worker (53 "Play in the game"). */
 let live: string[] = [];
+/** The experiments this server's rooms play, read before the first map is asked for. */
+let roomExperiments: MapExperiments = {};
 /** The game, where the micro tools are: the lab runs on the game's server, so it is at the root (20.5). */
 const gameUrl = "";
 /**
@@ -258,7 +260,7 @@ $("solveRandom").onclick = () => {
 function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
-  fillExperiments({});
+  fillExperiments(roomExperiments);
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -288,7 +290,7 @@ function setStatus(text: string, bad = false): void {
 function generateMap(opened: Partial<MapLabState> = {}): void {
   let request: LabRequest, state: Shared;
   try {
-    request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
+    request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary(), room: roomExperiments };
     const { region: _region, ...kept } = opened;
     const recipe = recipeState();
     state = { state: { ...kept, ...recipe, experiments: stateExperiments(kept.experiments, recipe.experiments) } };
@@ -862,7 +864,7 @@ input("load").onchange = async () => {
   busy = true;
   setStatus(`Reading ${file.name}…`);
   // A saved map carries its own library and cell size, which a link doesn't; the map itself is what to share.
-  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) },
+  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()), room: roomExperiments },
     (reply) => received(reply, { why: "a loaded map carries its own library, which a link doesn't; share the saved map instead" }));
 };
 
@@ -1179,7 +1181,8 @@ async function applyView(raw: { tool: string }) {
 
 fillParams(DEFAULT_CHAIN_PARAMS);
 // Before any link is opened, since a link states its own.
-fillExperiments(await serverExperiments());
+roomExperiments = await serverExperiments();
+fillExperiments(roomExperiments);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
   tools: ["map", "library"],

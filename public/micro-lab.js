@@ -584,7 +584,8 @@ function applyView(state) {
     for (const id of ['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier']) {
       if (typeof state.example[id] === 'string') $(id).value = state.example[id];
     }
-    for (const id of ['north-port', 'preview-layouts']) if (typeof state.example[id] === 'boolean') $(id).checked = state.example[id];
+    // A state saved before a box existed was built with it off, whatever this server ticks.
+    for (const id of ['north-port', 'preview-layouts']) $(id).checked = state.example[id] === true;
   }
   viewerBodyProfile = bodyProfile === 'cell' || bodyProfile === 'live' ? bodyProfile : null;
   $('role').value = role;

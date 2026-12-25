@@ -2,6 +2,9 @@ import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Region Builder Explorer acceptance: node tests/region-explorer.browser.mjs
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
+import { createArenaServer } from '../server/index.js';
+import { listen } from './helpers/listen.js';
+import { stateFragment } from '../map/tools/tool-state.ts';
 import { assertDevNavFits, collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -266,17 +269,44 @@ try {
   assert.deepEqual((await debug()).result.elements, carPark.elements, 'ticking the box lays the hall out as a car park');
   await page.screenshot({ path: 'test-results/region-explorer-preview.png' });
   // A server playing the preview layouts opens both labs with them on.
-  const preview = await serveDevWithBrowser({ regionParams: PREVIEW_EXPERIMENTS });
+  // It opens no room, so it needs neither an edge nor a second Chrome.
+  const preview = await createArenaServer({ strictProtocol: true, profileSummary: false, devTools: 'all', regionParams: PREVIEW_EXPERIMENTS });
   try {
-    const explorer = await preview.browser.newPage();
-    await explorer.goto(`${preview.base}/dev/micro`);
+    const previewBase = await listen(preview);
+    const explorer = await browser.newPage();
+    collectBrowserErrors(explorer, errors);
+    await explorer.goto(`${previewBase}/dev/micro`);
     await explorer.waitForFunction(() => window.microLabDebug?.().result);
     assert.equal(await explorer.getByLabel('Preview layouts', { exact: true }).isChecked(), true);
     assert.equal((await explorer.evaluate(() => window.microLabDebug())).result.brief.parameters.depotLayout, 'compound');
-    const mapLab = await preview.browser.newPage();
-    await mapLab.goto(`${preview.base}/dev/map`);
+    // A link keeps the settings it was saved with, and one from before the box existed was built without it.
+    const saved = await explorer.evaluate(() => window.devLab.getState());
+    for (const ticked of [false, undefined, true]) {
+      const { 'preview-layouts': _, ...example } = saved.example;
+      const link = await browser.newPage();
+      collectBrowserErrors(link, errors);
+      await link.goto(`${previewBase}/dev/micro${await stateFragment({ ...saved, example: ticked === undefined ? example : { ...example, 'preview-layouts': ticked } })}`);
+      await link.waitForFunction(() => window.microLabDebug?.().result);
+      await link.evaluate(() => window.devLab.ready);
+      assert.equal(await link.getByLabel('Preview layouts', { exact: true }).isChecked(), ticked === true, `saved as ${ticked}`);
+      await link.getByLabel('Seed', { exact: true }).fill('77');
+      await link.getByRole('button', { name: 'Generate region', exact: true }).click();
+      assert.equal((await link.evaluate(() => window.microLabDebug())).result.brief.parameters?.depotLayout, ticked ? 'compound' : undefined, `rebuilt from ${ticked}`);
+      await link.close();
+    }
+    const mapLab = await browser.newPage();
+    collectBrowserErrors(mapLab, errors);
+    await mapLab.goto(`${previewBase}/dev/map`);
     await mapLab.waitForFunction(() => window.mapLab?.snapshot().seed);
     for (const [name, value] of Object.entries(PREVIEW_EXPERIMENTS)) assert.equal(await mapLab.locator(`#${name}`).inputValue(), value, name);
+    // This server's rooms play the switches, so a room's recipe keeps them and its map can be played.
+    await mapLab.waitForFunction(() => !window.mapLab.snapshot().busy, null, { timeout: 60000 });
+    await mapLab.locator('#seed').fill('6');
+    await mapLab.evaluate(() => document.getElementById('roomRecipe').click());
+    await mapLab.waitForFunction(() => { const lab = window.mapLab.snapshot(); return lab.seed === '6' && !lab.busy && lab.play.href; }, null, { timeout: 60000 });
+    for (const [name, value] of Object.entries(PREVIEW_EXPERIMENTS)) assert.equal(await mapLab.locator(`#${name}`).inputValue(), value, `a room's ${name}`);
+    await mapLab.close();
+    await explorer.close();
   } finally { await preview.close(); }
   await page.setViewportSize({ width: 390, height: 844 });
   await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
