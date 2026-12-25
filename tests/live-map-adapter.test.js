@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
-import { generateMacro } from '../map/chain.ts';
+import { bundledLibrary, generateMacro } from '../map/chain.ts';
+import { PREVIEW_EXPERIMENTS, experimentLibrary } from '../map/tools/lab-state.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -19,6 +20,15 @@ test('a room can be generated at each authored size, and only those', () => {
   assert.throws(() => generateLiveMap(1, defaultContent(), { zoneWidth: 24, zoneHeight: 6 }), /no bundled library/);
   const playground = { ...liveChain(), layout: { ...liveChain().layout, params: { ...liveChainParams(), mode: 'playground', zoneWidth: 20, zoneHeight: 9 } } };
   assert.match(liveRecipeMismatch(playground).join(), /20 x 9 zones isn't a size a room can use/);
+});
+
+test("a room's library carries its server's experiments, so a map is a room's only with the same ones", () => {
+  const plain = { ...liveChain(), library: bundledLibrary(liveChainParams()) };
+  const preview = { ...plain, library: experimentLibrary(plain.library, PREVIEW_EXPERIMENTS) };
+  assert.deepEqual(liveRecipeMismatch(plain), []);
+  assert.deepEqual(liveRecipeMismatch(preview, undefined, PREVIEW_EXPERIMENTS), []);
+  assert.deepEqual(liveRecipeMismatch(preview), ["the library isn't the bundled one"]);
+  assert.deepEqual(liveRecipeMismatch(plain, undefined, PREVIEW_EXPERIMENTS), ["the library isn't the bundled one with this server's experiments"]);
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

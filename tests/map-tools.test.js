@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { PREVIEW_EXPERIMENTS, experimentLibrary, experimentParameters, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -262,6 +262,7 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
     assert.equal(response.status, 200, served);
     assert.match(response.headers.get('content-type'), /javascript/, served);
   }
+  assert.deepEqual(await (await fetch(`${base}/dev/experiments.json`)).json(), {}, 'a plain server plays no experiments');
   // Types are erased, and the bare `sat` and `pathfinding` resolve to their wrapped modules, for
   // workers too. Each wrapped package works as an ES module.
   const shape = await (await fetch(`${base}/shared/shape-queries.ts`)).text();
@@ -283,6 +284,17 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
   for (const refused of ['/map/tools/server.mts', '/map/tools/cli.mts', '/map/tools/sweep.mts', '/map/macro/package.json', '/map/macro/node_modules/typescript/package.json',
     '/package.json', '/.env.local', '/map/tools/lab/%2e%2e/server.mts', '/%2e%2e/%2e%2e/package.json', '/map/tools/lab/..%5c..%5cserver.mts'])
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
+});
+
+test('the labs know every switch dev:preview passes, and give a lone region what a map does', () => {
+  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
+  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+    .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
+  const { cellClasses } = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
+  for (const [name, { regionType, params }] of Object.entries(cellClasses))
+    assert.deepEqual({ ...experimentParameters(regionType, PREVIEW_EXPERIMENTS), ...CHAIN_LIBRARY.cellClasses[name].params }, params, name);
+  assert.deepEqual(experimentParameters('hall', {}), {});
 });
 
 test('custom saves reload without external libraries and CLI resolves module files', async () => {

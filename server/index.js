@@ -103,6 +103,8 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/index.html')));
     app.get('/dev/art', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/art.html')));
     app.get('/dev/physics', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/physics-lab.html')));
+    // What the labs open with, so they build what this server's rooms do (22.3). Building styles have no lab control.
+    app.get('/dev/experiments.json', (req, res) => { const { buildingStyles: _, ...experiments } = regionParams ?? {}; res.json(experiments); });
     app.get('/dev/map', (req, res) => res.sendFile(path.join(ROOT, 'map/tools/lab/index.html')));
     app.get('/dev/micro', (req, res) => res.sendFile(path.join(ROOT, 'public/micro-lab.html')));
     app.get('/dev/micro/editor', (req, res) => res.sendFile(path.join(ROOT, 'public/region-editor.html')));
