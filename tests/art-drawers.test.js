@@ -966,12 +966,12 @@ test('each vehicle form is as solid as its drawn bodywork: only the mirrors stan
 
 test('a full-size car shows the same open boot once searched as one that starts emptied', () => {
   const car = extra => ({ id: 'car', kind: 'container', x: 100, y: 100, w: 234, h: 98, appearance: { car: 'E', carForm: 'van', material: 'awningsYellow', ...extra } });
-  const drawn = (o, opened) => {
+  const drawn = (o, opened, nearView = () => true) => {
     const { map } = arena({ cols: 12, rows: 12, obstacles: [o] });
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     const { openBoots } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
     const { g, calls } = recorder();
-    drawOpenedTrunks(g, [{ id: 'car', index: 0, x: 99, y: 149, normal: { x: -1, y: 0 } }], opened, { lit: () => true, nearView: () => true }, openBoots);
+    drawOpenedTrunks(g, [{ id: 'car', index: 0, x: 99, y: 149, normal: { x: -1, y: 0 } }], opened, { lit: () => true, nearView }, openBoots);
     return { calls: calls.map(([method, args]) => JSON.stringify([method, args])), recorded: cache.drawings.map(list => list.flatMap((m, i) => i % 2 ? [] : [JSON.stringify([m, list[i + 1]])])) };
   };
   // What a client is told of a trunk: its kind and side, never its table.
@@ -980,6 +980,11 @@ test('a full-size car shows the same open boot once searched as one that starts 
   assert.deepEqual(drawn(searched, []).calls, [], 'shut until opened');
   const { calls } = drawn(searched, [0]);
   assert.ok(calls.length > 6 && emptied.some(list => JSON.stringify(list) === JSON.stringify(calls)));
+  // The view's left edge at `left`: the pickup's rear, at x 100, is off it while its open bed still shows.
+  const pickup = { ...searched, appearance: { ...searched.appearance, carForm: 'pickup' } };
+  const from = left => drawn(pickup, [0], (x, y, reach) => x + reach > left).calls.length;
+  assert.ok(from(170) > 6, 'an open bed still on screen stays drawn');
+  assert.equal(from(400), 0, 'and is skipped once all of it is off');
 });
 
 test('a static trunk offers its visible rear face to a nearby contestant', () => {

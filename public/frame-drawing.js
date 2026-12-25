@@ -210,9 +210,13 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
  */
 export function drawOpenedTrunks(g, points, opened, view, openBoots = new Map()) {
   for (const point of points) {
-    if (!opened.includes(point.index) || !view.lit(point.x, point.y)
-      || !view.nearView(point.x, point.y, 20)) continue;
+    if (!opened.includes(point.index) || !view.lit(point.x, point.y)) continue;
     const boot = openBoots.get(String(point.id));
+    // The art reaches well past the rear face, so any of it near the view draws it.
+    const seen = boot
+      ? view.nearView(boot.bounds.x + boot.bounds.w / 2, boot.bounds.y + boot.bounds.h / 2, Math.max(boot.bounds.w, boot.bounds.h) / 2)
+      : view.nearView(point.x, point.y, 20);
+    if (!seen) continue;
     if (boot) { drawShapes(g, boot.items, { color: boot.color }); continue; }
     const { x, y, normal } = point;
     const tx = -normal.y * OPEN_HATCH.halfWidth, ty = normal.x * OPEN_HATCH.halfWidth;

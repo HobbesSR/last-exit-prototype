@@ -467,7 +467,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       const boot = carForm && ART_BINDINGS[`car.open.${carForm}`];
       if (boot && carEmptied) recordPoint(cache, art.get(boot.asset), boot, o, context, box, null, { angle });
       else if (boot && o.interaction?.kind === 'trunk') {
-        openBoots.set(String(o.id), { items: fitPoint(art.get(boot.asset).art, box, { angle }).items, color: role => resolveArtRole(role, context) });
+        openBoots.set(String(o.id), { ...fitPoint(art.get(boot.asset).art, box, { angle }), color: role => resolveArtRole(role, context) });
       }
       continue;
     }
