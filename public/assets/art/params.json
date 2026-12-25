@@ -524,8 +524,8 @@
       "svg": "/assets/art/car-hatchback.svg",
       "params": {
         "point": {
-          "footprint.width": 197,
-          "footprint.height": 96
+          "footprint.width": 196,
+          "footprint.height": 88
         }
       }
     },
@@ -533,8 +533,8 @@
       "svg": "/assets/art/car-sedan.svg",
       "params": {
         "point": {
-          "footprint.width": 226,
-          "footprint.height": 101
+          "footprint.width": 225,
+          "footprint.height": 93
         }
       }
     },
@@ -542,8 +542,8 @@
       "svg": "/assets/art/car-pickup.svg",
       "params": {
         "point": {
-          "footprint.width": 235,
-          "footprint.height": 103
+          "footprint.width": 234,
+          "footprint.height": 95
         }
       }
     },
@@ -551,17 +551,44 @@
       "svg": "/assets/art/car-van.svg",
       "params": {
         "point": {
-          "footprint.width": 235,
-          "footprint.height": 106
+          "footprint.width": 234,
+          "footprint.height": 98
         }
       }
     },
-    "car-emptied": {
-      "svg": "/assets/art/car-emptied.svg",
+    "car-open-hatchback": {
+      "svg": "/assets/art/car-open-hatchback.svg",
       "params": {
         "point": {
-          "footprint.width": 226,
-          "footprint.height": 101
+          "footprint.width": 196,
+          "footprint.height": 88
+        }
+      }
+    },
+    "car-open-sedan": {
+      "svg": "/assets/art/car-open-sedan.svg",
+      "params": {
+        "point": {
+          "footprint.width": 225,
+          "footprint.height": 93
+        }
+      }
+    },
+    "car-open-pickup": {
+      "svg": "/assets/art/car-open-pickup.svg",
+      "params": {
+        "point": {
+          "footprint.width": 234,
+          "footprint.height": 95
+        }
+      }
+    },
+    "car-open-van": {
+      "svg": "/assets/art/car-open-van.svg",
+      "params": {
+        "point": {
+          "footprint.width": 234,
+          "footprint.height": 98
         }
       }
     },
@@ -1293,8 +1320,8 @@
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 197,
-        "footprint.height": 96
+        "footprint.width": 196,
+        "footprint.height": 88
       }
     },
     "car.sedan": {
@@ -1302,8 +1329,8 @@
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 226,
-        "footprint.height": 101
+        "footprint.width": 225,
+        "footprint.height": 93
       }
     },
     "car.pickup": {
@@ -1311,8 +1338,8 @@
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 235,
-        "footprint.height": 103
+        "footprint.width": 234,
+        "footprint.height": 95
       }
     },
     "car.van": {
@@ -1320,17 +1347,44 @@
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 235,
-        "footprint.height": 106
+        "footprint.width": 234,
+        "footprint.height": 98
       }
     },
-    "car.emptied": {
-      "asset": "car-emptied",
+    "car.open.hatchback": {
+      "asset": "car-open-hatchback",
       "drawer": "point",
       "overrides": {},
       "params": {
-        "footprint.width": 226,
-        "footprint.height": 101
+        "footprint.width": 196,
+        "footprint.height": 88
+      }
+    },
+    "car.open.sedan": {
+      "asset": "car-open-sedan",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 225,
+        "footprint.height": 93
+      }
+    },
+    "car.open.pickup": {
+      "asset": "car-open-pickup",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 234,
+        "footprint.height": 95
+      }
+    },
+    "car.open.van": {
+      "asset": "car-open-van",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 234,
+        "footprint.height": 98
       }
     },
     "crane.tracks": {
