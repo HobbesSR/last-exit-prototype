@@ -196,3 +196,12 @@ test('a hinge and focal rim turn together on the same imported obstacle', () => 
   assert.deepEqual(rotated.template.parts[0].appearance, { freightHinge: 'SW', focalRim: { side: 'W', color: 'sodiumAmber' } });
   assert.equal(appearance.focalRim.side, 'N');
 });
+
+test('broken wall ends and torn roof cells turn with their building', () => {
+  const wall = { part: 'obstacle', kind: 'ruin-wall', shape: { kind: 'rect', x: 0, y: 0, w: 96, h: 12 }, appearance: { torn: ['E'] } };
+  const element = { x: 0, y: 0, template: { w: 96, h: 48, parts: [wall], roofs: [{ id: 'r', cellSize: 48, origin: { x: 0, y: 0 }, bounds: { x: 0, y: 0, w: 48, h: 48 }, cells: [{ x: 0, y: 0 }], appearance: { torn: [{ x: 1, y: 0 }] } }] } };
+  const { parts: [turned], roofs: [roof] } = rotateRegionElement(element).template;
+  assert.deepEqual(turned.appearance.torn, ['S']);
+  assert.deepEqual([roof.cells, roof.appearance.torn], [[{ x: 0, y: 0 }], [{ x: 0, y: 1 }]]);
+  assert.deepEqual(wall.appearance.torn, ['E']);
+});

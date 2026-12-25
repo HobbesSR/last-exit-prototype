@@ -1156,3 +1156,34 @@ test('known weapons enlarge and carry tier across the body until marker zoom', a
     }
   }
 });
+
+test('broken masonry is drawn ragged and joined to its rubble, the same way each time', () => {
+  const hull = [[8, 0], [40, 0], [48, 8], [48, 40], [40, 48], [8, 48], [0, 40], [0, 8]].map(([x, y]) => ({ x: x - 24, y: y - 24 }));
+  const drawn = (torn, masonry, roofTorn) => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [
+      { id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...(torn ? { torn } : {}) } },
+      { id: 'pile', kind: 'low-rubble', x: 180, y: 206, w: 48, h: 48, points: hull, appearance: { masonry } },
+    ] });
+    map.roofs = [{ id: 'roof', groupId: 'roof', bounds: { x: 336, y: 336, w: 96, h: 48 }, origin: { x: 336, y: 336 }, cellSize: 48, cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }], thresholds: [],
+      appearance: roofTorn ? { torn: [{ x: 2, y: 0 }] } : {} }];
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const walls = [...cache.drawings, ...cache.overheadDrawings].filter(d => d.wall).map(({ wall }) => { const { g, calls } = recorder(); wall.draw(g, 1, false, true); return calls; });
+    return JSON.stringify([cache.drawings, walls]);
+  };
+  const plain = drawn(undefined, false, false);
+  for (const [name, args] of Object.entries({ torn: [['E'], false, false], seam: [undefined, true, false], roof: [undefined, false, true] })) {
+    const text = drawn(...args);
+    assert.ok(text !== plain, `${name} changes the drawing`);
+    assert.ok(text === drawn(...args), `${name}: a restyle draws the same stones`);
+  }
+});
+
+test('a torn end stays inside its wall, and only a straight wall has one', async () => {
+  const { tornOutline } = await import('../public/broken-masonry.js');
+  const wall = { kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { torn: ['W', 'E'] } };
+  const points = tornOutline(wall);
+  assert.ok(points.length > 4 && points.every(p => p.x >= 160 && p.x <= 256 && p.y >= 200 && p.y <= 212));
+  assert.ok(Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)) >= 96 - 14, 'an end loses at most the bite');
+  assert.equal(tornOutline({ ...wall, appearance: {} }).length, 4);
+});

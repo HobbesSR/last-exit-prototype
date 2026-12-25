@@ -18,7 +18,7 @@ import { bays, cellsOf, shared, type CellBox, type Random } from './compound-pla
 
 /*
  * Ruins as demolished buildings (#1830, 54.1, 20.3.3 "Demolished buildings"). Whole buildings are planned first: rooms, doorways,
- * windows and roofs. Then each takes a state, and a collapse eats into it from one side. SKETCH, for Corey to look at.
+ * windows and roofs. Then each takes a state, and a collapse eats into it from one side.
  */
 
 /** How much of a building is left. `standing` keeps its roof, `partial` lost some of it, and a `shell` lost it all. */
