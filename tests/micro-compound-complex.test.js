@@ -75,7 +75,7 @@ test('buildings are large and joined inside, with few ways in', () => {
     assert.ok(m.largestRoom >= 30, `${name}: ${JSON.stringify(m)}`);
     assert.ok(m.parts <= 2 && m.outside >= brief.cells.length / 200, `${name}: ${JSON.stringify(m)}`);
   }
-  const counts = new Set(cases.map(c => c.result.manifest.structures));
+  const counts = new Set(cases.map(c => c.result.manifest.buildings));
   assert.ok(counts.size > 1, 'some sites hold one structure and some several');
 });
 
@@ -109,9 +109,11 @@ test('ground too narrow for a structure keeps the ring', () => {
   const { brief: _a, ...asked } = build(1, small), { brief: _b, ...ring } = build(1, small, {});
   assert.deepEqual(asked, ring);
   assert.ok(asked.manifest.rooms > 0);
+  assert.equal(asked.manifest.buildings, undefined, 'it counts as a ring');
 });
 
 test('the complex is off by default, checked by name, and given to compounds alone', () => {
+  assert.equal(build(1, SITES.barracks, {}).manifest.buildings, undefined, 'a plain compound is a ring');
   assert.deepEqual(build(1, SITES.barracks, { compoundLayout: 'ring' }).elements, build(1, SITES.barracks, {}).elements);
   assert.throws(() => build(1, SITES.barracks, { compoundLayout: 'maze' }), /compoundLayout must be ring or complex/);
   for (const [name, cls] of Object.entries(withCompoundComplex(CHAIN_LIBRARY).cellClasses)) {

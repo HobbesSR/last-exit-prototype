@@ -201,7 +201,7 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const areas = [...building, ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('Compound complex left its fill.');
 
-  return builtRegion(brief, elements, loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length, structures: sites.length, parts: spaces.parts(),
+  return builtRegion(brief, elements, loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length, buildings: sites.length, parts: spaces.parts(),
     compoundGates: ways, sealed: all.filter(s => !depth.has(s.id)).length, missedOpenings: realization.misses.length, largestRoom: Math.max(...rooms.map(s => s.w * s.h)),
     furniture: furniture.length, outside: outside.length });
 }

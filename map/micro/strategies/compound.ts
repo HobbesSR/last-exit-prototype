@@ -204,8 +204,8 @@ function siteCompound(brief: RegionBrief, mask: ReturnType<typeof createRegionMa
 export function buildCompound(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const node = buildCompoundGeneration(brief, observe ? { observe } : {});
   const result = flattenDelegationResult(node);
-  // Only a complex counts its structures. Where none fits, the ring stands in for it.
-  if (node.retained.manifest.structures !== undefined) return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest, ...node.retained.manifest } });
+  // Only a complex counts its buildings. Where none fits, the ring stands in for it.
+  if (node.retained.manifest.buildings !== undefined) return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest, ...node.retained.manifest } });
   // These counters describe the retained ring, rather than cover geometry.
   return attestPortalConnectivity({ ...result, brief, manifest: { ...result.manifest,
     ...(node.retained.manifest.rooms === undefined ? {} : { rooms: node.retained.manifest.rooms }),
