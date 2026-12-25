@@ -2,7 +2,7 @@ import { compareCells } from '../../kernel/cell.ts';
 import {
   attestPortalConnectivity, lowPile, pileHull, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
   draw, rng, createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
-  mergeAssemblies, type CanvasAssembly, type BuiltRegion, type RegionBrief, type RegionElement,
+  mergeAssemblies, type CanvasAssembly, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement,
   type RegionMask, builtRegion, areaLootCount, createLootField,
 } from '../sdk.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
@@ -12,6 +12,9 @@ import { disjoint } from '../../../shared/shape-construction.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, ObstacleAppearance, Vec2 } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
+import { classStyles } from '../building/appearance.ts';
+import { createStorefrontAppearance } from './hut.ts';
+import { buildDemolishedRuins, demolishedAsked } from './ruins-demolished.ts';
 
 /**
  * Authored minimal appearance descriptors for ruined masonry rooms (`ruins`) (11.1 §5.5, 54).
@@ -155,7 +158,12 @@ function supportedPane(pane: Shape, walls: readonly Shape[]): boolean {
  *
  * Place explicit loot against final geometry. Ruins site no core elements.
  */
-export function buildRuins(brief: RegionBrief): BuiltRegion {
+export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
+  if (demolishedAsked(brief)) { // #1830, off by default
+    const styles = classStyles(brief, 'storefront');
+    const built = buildDemolishedRuins(brief, (w, h, seed) => createStorefrontAppearance({ seed, w, h, styles }), observe);
+    if (built) return attestPortalConnectivity(built);
+  }
   const density = fraction(brief, 'Ruins', 'density', DEFAULT_DENSITY);
   const decay = fraction(brief, 'Ruins', 'decay', DEFAULT_DECAY);
   const mask = createFillMask(brief), size = brief.cellSize;
