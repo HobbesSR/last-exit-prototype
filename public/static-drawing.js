@@ -473,7 +473,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     if (o.appearance?.furniture) {
       const { material, furniture: { piece, variant } } = o.appearance, turn = o.turn ?? 0;
-      const binding = ART_BINDINGS[FURNITURE_BINDINGS[piece]?.[variant] ?? 'bunk.made'];
+      const binding = ART_BINDINGS[FURNITURE_BINDINGS[piece]?.[variant] ?? 'bed.made'];
       const box = turn % 2 ? { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w } : o;
       recordPoint(cache, art.get(binding.asset), binding, o, { ink, material, overrides }, box, null, { angle: turn * Math.PI / 2 });
       continue;

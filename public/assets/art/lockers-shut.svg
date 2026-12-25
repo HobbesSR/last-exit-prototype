@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 29" width="120" height="29">
+  <rect id="footprint" x="0" y="0" width="120" height="29" fill="none"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M2 0 L118 0 L120 2 L120 27 L118 29 L2 29 L0 27 L0 2 Z"/>
+  <path data-role="material" fill="#7c8088" d="M3 3 L117 3 L117 26 L3 26 Z"/>
+  <path data-role="material.light" fill="#a3a6ac" d="M3 3 L117 3 L117 7 L3 7 Z"/>
+  <path data-role="material.dark" fill="#4d555e" d="M25 3 L27 3 L27 26 L25 26 Z M47.5 3 L49.5 3 L49.5 26 L47.5 26 Z M70.5 3 L72.5 3 L72.5 26 L70.5 26 Z M93 3 L95 3 L95 26 L93 26 Z"/>
+  <path data-role="material.dark" fill="#4d555e" d="M3 20 L117 20 L117 21.5 L3 21.5 Z"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M19 22 L23 22 L23 25 L19 25 Z"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M42 22 L46 22 L46 25 L42 25 Z"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M64 22 L68 22 L68 25 L64 25 Z"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M87 22 L91 22 L91 25 L87 25 Z"/>
+  <path data-role="furniture.ink" fill="#29333d" d="M110 22 L114 22 L114 25 L110 25 Z"/>
+</svg>

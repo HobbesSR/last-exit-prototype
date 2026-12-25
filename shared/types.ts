@@ -126,7 +126,7 @@ export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** See 29 for the sight, reach and collision rules of see-through obstacles. */
-export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble' | 'tree' | 'hedge' | 'chain-link';
+export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble' | 'tree' | 'hedge' | 'chain-link' | 'bed' | 'desk' | 'table';
 export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion';
 export type SlotIndex = number;
 
@@ -430,7 +430,7 @@ export interface BuildingAppearance {
 export type CarForm = 'hatchback' | 'sedan' | 'pickup' | 'van';
 
 /** A piece of indoor furniture (`map/micro/placeables/furniture.ts`). */
-export type FurniturePiece = 'bunk' | 'desk';
+export type FurniturePiece = 'bed' | 'lockers' | 'desk' | 'table' | 'shelves';
 
 export interface ObstacleAppearance {
   /** The furniture drawn over this body, and which of the piece's drawings it takes. The body's `turn` says which way it faces. */

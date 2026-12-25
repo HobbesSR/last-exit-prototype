@@ -22,7 +22,7 @@ const { coverFrame, fadeCovers, roofReveal } = await import('../public/covers.js
 const { FOG_CONCEALED, initCoreSight } = await import('../shared/sight-core.ts');
 const { buildingOpenings, ROOF_REVEAL_RANGE } = await import('../shared/view.ts');
 const { TileCache } = await import('../public/tile-cache.js');
-const { ART_ASSETS, ART_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
+const { ART_ASSETS, ART_BINDINGS, FURNITURE_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
 const { themeColors, mix } = await import('../public/palette.js');
 const { arena } = await import('./helpers/arena.js');
@@ -961,6 +961,25 @@ test('each vehicle form is as solid as its drawn bodywork: only the mirrors stan
     const mirrors = body.filter(q => !solid.some(p => Math.hypot(p.x - q.x, p.y - q.y) < 0.01));
     assert.ok(mirrors.length === 8 && mirrors.every(q => q.y <= box.y || q.y >= box.y + box.h), form);
     assert.deepEqual(boundsOf(part(asset(`car-open-${form}`), 'footprint')), box, `${form}: the open boot fits the same body`);
+  }
+});
+
+test('each furniture drawing is authored at its body size, and draws on that body whichever way it faces', async () => {
+  const { FURNITURE_PIECES, FURNITURE_VARIANTS } = await import('../map/micro/placeables/furniture.ts');
+  assert.deepEqual(Object.keys(FURNITURE_BINDINGS).sort(), Object.keys(FURNITURE_PIECES).sort());
+  for (const [piece, { kind, long, deep }] of Object.entries(FURNITURE_PIECES)) {
+    const w = Math.round(long * 48), h = Math.round(deep * 48);
+    assert.equal(FURNITURE_BINDINGS[piece].length, FURNITURE_VARIANTS);
+    for (const [variant, binding] of FURNITURE_BINDINGS[piece].entries()) {
+      const box = boundsOf(part(asset(ART_BINDINGS[binding].asset), 'footprint'));
+      assert.deepEqual([box.w, box.h], [w, h], binding);
+      const turn = variant + 1, size = turn % 2 ? { w: h, h: w } : { w, h };
+      const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: piece, kind, x: 160, y: 160, ...size, turn, appearance: { material: 'metal', furniture: { piece, variant } } }] });
+      const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+      recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+      const calls = cache.shadows[0], points = calls.filter((_, i) => calls[i - 1] === 'fillPoints').flatMap(([polygon]) => polygon);
+      assert.ok(points.length > 4 && points.every(p => p.x >= 160 - 12 && p.x <= 160 + size.w + 12 && p.y >= 160 - 12 && p.y <= 160 + size.h + 12), `${binding} turned ${turn}`);
+    }
   }
 });
 

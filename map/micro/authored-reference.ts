@@ -37,6 +37,9 @@ export const AUTHORED_OBSTACLE_KINDS: readonly ObstacleKind[] = Object.freeze([
   'tree',
   'hedge',
   'chain-link',
+  'bed',
+  'desk',
+  'table',
 ]);
 
 /** One placed placeable instance inside an authored region reference. */
