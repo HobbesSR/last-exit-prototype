@@ -86,8 +86,8 @@ from fresh `forgejo/main`.
    including which gates ran and which were skipped. A PR that adds, grows or
    turns on a test, or makes existing tests slower, also states the cost to the
    test workflow (31, [A test's cost is part of the change](31-verification.md#test-cost)).
-   A change to how something looks lists its open visual calls and adds them to
-   the aggregate queue when the PR opens, with its captures attached there
+   A change to how something looks lists its open visual calls in the PR body and
+   on the issue it serves when the PR opens, with its captures attached there
    rather than committed ([34.2](34.2-reviewing.md#visual-calls),
    [33](33-maintenance.md#figures-and-reports)). Keep its appearance in data
    ([29.4](29.4-drawing.md#direction-for-the-art-passes)).
