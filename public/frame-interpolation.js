@@ -13,33 +13,35 @@ export function lerpAngle(a, b, t) {
   return a + delta * t;
 }
 
-function interpolatePlayer(a, b, t) {
+/** One player or trap: position and facing are interpolated, and `discrete` names the frame all else is read from. */
+function interpolateRow(a, b, t, discrete) {
   if (!b || b === a) return a;
-  // Discrete state — health, status, cloak — reads from the later frame so gameplay feedback is
-  // not held back by the presentation delay. Only position and facing are interpolated.
-  return { ...b, x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), heading: lerpAngle(a.heading ?? 0, b.heading ?? 0, t) };
+  return { ...(discrete === 'later' ? b : a), x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), heading: lerpAngle(a.heading ?? 0, b.heading ?? 0, t) };
 }
 
 /**
  * The frame at `tick`, from `a` at or before it and `b` at or after it (the same frame when held).
+ *
+ * `discrete` is the frame that state which cannot be interpolated — health, status, cloak — is read
+ * from. The live view takes the later one, so gameplay feedback is not held back by its presentation
+ * delay, and shows a player only that frame carries. A replay has no such delay: it takes the
+ * earlier one, the tick on its clock, so nothing is shown before the recording says it happened.
  */
-export function interpolateFrames(a, b, tick) {
+export function interpolateFrames(a, b, tick, { discrete = 'later' } = {}) {
   const t = b.tick === a.tick ? 0 : (tick - a.tick) / (b.tick - a.tick);
   // Held at either end of the buffer, nothing has elapsed since `a`, so anything the consumer
   // advances from alpha holds with it instead of running on past the last state actually received.
   const alpha = a === b ? 0 : tick - a.tick;
   const later = new Map((b.players || []).map(p => [p.id, p]));
-  const players = (a.players || []).map(p => interpolatePlayer(p, later.get(p.id), t));
-  // A player the earlier frame did not carry — newly in range, or newly revealed — is shown at the
-  // later frame's position rather than withheld for a further two ticks.
-  const shown = new Set(players.map(p => p.id));
-  for (const p of b.players || []) if (!shown.has(p.id)) players.push(p);
+  const players = (a.players || []).map(p => interpolateRow(p, later.get(p.id), t, discrete));
+  // In the live view a player the earlier frame did not carry — newly in range, or newly revealed — is
+  // shown at the later frame's position rather than withheld for a further two ticks.
+  if (discrete === 'later') {
+    const shown = new Set(players.map(p => p.id));
+    for (const p of b.players || []) if (!shown.has(p.id)) players.push(p);
+  }
   const laterTraps = new Map((b.traps || []).map(trap => [trap.id, trap]));
-  const traps = (a.traps || []).map(trap => {
-    const next = laterTraps.get(trap.id);
-    if (!next) return trap;
-    return { ...next, x: lerp(trap.x, next.x, t), y: lerp(trap.y, next.y, t), heading: lerpAngle(trap.heading ?? 0, next.heading ?? 0, t) };
-  });
+  const traps = (a.traps || []).map(trap => interpolateRow(trap, laterTraps.get(trap.id), t, discrete));
   // A physics projection is a complete authorized list. Its IDs and geometry are never inferred
   // from the simulation or a later frame. Skipped ticks and profile/lifecycle boundaries cut per
   // body, while an unrelated body appearing or disappearing need not interrupt existing motion.

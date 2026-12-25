@@ -1,3 +1,4 @@
+import { interpolateFrames } from './frame-interpolation.js';
 import { createFrameNormalizer } from '../shared/relational-frame.ts';
 
 const validTick = value => Number.isSafeInteger(value) && value >= 0;
@@ -74,6 +75,7 @@ export function createReplayTimeline(recording) {
   const declaredEnd = recording?.recording?.endTick;
   const endTick = validTick(declaredEnd) && declaredEnd >= (lastTick ?? 0) ? declaredEnd : lastTick;
 
+  /** The recorded state on the playhead's clock. `next` is the state one tick later, when it was retained. */
   function at(tick) {
     if (!retained.length || !Number.isFinite(tick) || tick < 0) return null;
     // Render time is continuous; only authoritative frame lookup uses whole ticks.
@@ -85,10 +87,20 @@ export function createReplayTimeline(recording) {
       if (retained[middle].tick <= lookupTick) low = middle + 1;
       else high = middle;
     }
-    const entry = retained[Math.max(0, low - 1)];
+    const index = Math.max(0, low - 1), entry = retained[index], after = retained[index + 1];
     const missing = lookupTick !== entry.tick;
     return { state: entry.frame.state, frame: entry.frame, tick: playhead, frameTick: entry.tick, missing,
+      next: !missing && after?.tick === entry.tick + 1 ? after.frame.state : null,
       alpha: missing ? 0 : playhead - lookupTick };
+  }
+
+  /**
+   * What to draw for a sample from `at`: motion between two consecutive recorded ticks, and everything
+   * else as recorded at the earlier. An omitted tick has no `next`, so the state before it is held.
+   */
+  function drawn(sample) {
+    return sample.next && sample.alpha > 0
+      ? interpolateFrames(sample.state, sample.next, sample.tick, { discrete: 'earlier' }) : sample.state;
   }
 
   // A missing subject holds the last position that existed at or before the playhead. The first
@@ -110,5 +122,5 @@ export function createReplayTimeline(recording) {
     marks: parseMarks(recording?.diagnostics),
     droppedMarks: Number.isSafeInteger(recording?.diagnostics?.dropped) && recording.diagnostics.dropped > 0 ? recording.diagnostics.dropped : 0,
     droppedFrames: Number.isSafeInteger(recording?.recording?.droppedFrames) && recording.recording.droppedFrames > 0 ? recording.recording.droppedFrames : 0,
-    at, positionAt };
+    at, drawn, positionAt };
 }

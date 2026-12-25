@@ -288,9 +288,18 @@ try {
     return state;
   };
   const originX = fixtureState(0).projectiles[0].x;
+  // In the dense fixture the first player keeps pace with the shot, so both are drawn at one place in every frame.
+  const pacedId = fixtureState(0).players[0].id;
+  const pacedState = tick => {
+    const state = fixtureState(tick), [player] = state.players, { x } = state.projectiles[0];
+    const body = state.bodies.find(b => b.owner?.kind === 'actor' && b.owner.playerIdx === player.playerIdx);
+    if (body) body.x = x;
+    if (player.x !== undefined) player.x = x;
+    return state;
+  };
   const denseReplay = {
     ...savedRecording,
-    frames: Array.from({ length: 61 }, (_, tick) => ({ state: fixtureState(tick), commands: [] })),
+    frames: Array.from({ length: 61 }, (_, tick) => ({ state: pacedState(tick), commands: [] })),
     recording: { complete: true, droppedFrames: 0, endTick: 60 }
   };
   const sparseReplay = {
@@ -312,17 +321,17 @@ try {
   // the continuous playhead interpolates within ticks and cleanly crosses into the next.
   const samplePlayback = (options = {}) => {
     const config = typeof options === 'number' ? { maxFrames: options, advance: false } : { maxFrames: 30, advance: false, ...options };
-    return page.evaluate(async ({ advance, maxFrames }) => {
+    return page.evaluate(async ({ advance, maxFrames, pacedId }) => {
       const samples = [];
       for (let i = 0; i < maxFrames; i++) {
         await new Promise(resolve => requestAnimationFrame(resolve));
         const debug = window.arenaDebug(), status = document.getElementById('replay-status');
         samples.push({ tick: debug.tick, seek: Number(document.getElementById('replay-seek').value),
-          x: debug.shots?.[0]?.x, status: status.hidden ? null : status.textContent });
+          x: debug.shots?.[0]?.x, actorX: debug.actors?.find(actor => actor.id === pacedId)?.x, status: status.hidden ? null : status.textContent });
         if (advance && samples.length >= 2 && debug.tick > samples[0].tick) break;
       }
       return samples;
-    }, config);
+    }, { ...config, pacedId });
   };
   const pausePlayback = () => page.evaluate(() => {
     const button = document.getElementById('replay-play');
@@ -344,6 +353,7 @@ try {
     assert.equal(sample.status, null, `a complete recording shows no gap notice: ${report(denseSamples)}`);
     assert.ok(sample.x >= originX + sample.tick * 10 && sample.x < originX + sample.tick * 10 + 10,
       `dense frame alpha stays inside its own tick: ${report(denseSamples)}`);
+    assert.ok(Math.abs(sample.actorX - sample.x) < 0.01, `a player moves between ticks as the shot does: ${report(denseSamples)}`);
   }
   assert.ok(denseSamples.at(-1).tick > denseSamples[0].tick, `dense playback advances ticks: ${report(denseSamples)}`);
   assert.ok(denseSamples.some(sample => sample.x > originX + sample.tick * 10),

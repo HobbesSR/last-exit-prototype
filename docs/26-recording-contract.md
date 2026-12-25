@@ -503,6 +503,9 @@ The render playhead retains fractional ticks at every playback speed. Only frame
 lookup rounds down to an authoritative tick; rounding the stored playhead loses
 elapsed time, and rejecting fractional queries freezes displayed playback.
 Presentation alpha is zero on missing ticks, including leading gaps and tails.
+Motion is interpolated only between two consecutive retained ticks
+([25](25-pacing-and-rendering.md#replay-playback-timing)); a frame whose next tick was
+omitted holds its recorded positions.
 The test-design consequence of that fractional playhead is in
 [25](25-pacing-and-rendering.md).
 

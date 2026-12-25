@@ -219,10 +219,10 @@ function acceptState(next) {
   updateHUD();
 }
 function refreshDevRoster() { if (devView.active()) devView.refreshRoster(state, displayPresentation()); }
-// What the renderer draws: the buffered, interpolated view when live, and the frame a replay's own
-// playhead selects when a recording is open. `state` stays the newest authoritative frame, which is
-// what the HUD, prediction and every gameplay read use.
-function presentationFrame() { return replayController.active() ? state : presentation || state; }
+// What the renderer draws: the buffered, interpolated view when live, and the interpolated frame at a
+// replay's own playhead when a recording is open. `state` stays the authoritative frame, the newest or
+// the one at that playhead, which is what the HUD, prediction and every gameplay read use.
+function presentationFrame() { return (replayController.active() ? replayController.frame() : presentation) || state; }
 function currentView() {
   if (replayController.active()) return 'replay';
   if (devView.active()) return 'dev';

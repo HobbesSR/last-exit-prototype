@@ -66,6 +66,14 @@ leading gaps, omitted intervals and incomplete tails — because interpolating t
 would invent motion the recording never contained. See
 [26](26-recording-contract.md).
 
+Between two consecutive recorded ticks a replay interpolates motion exactly as the
+live view does, through the same `public/frame-interpolation.js`: position, facing and
+physics bodies, with the same cuts at a placement or a body's end. It differs in two
+ways, because a recording already holds the next tick. There is no presentation
+delay, and discrete state (health, status, who is present) comes from the earlier
+tick, so nothing shows before the tick on the replay's clock. The HUD reads the
+recorded state itself.
+
 The playhead advances against the **wall clock**, anchored at the last jump, not by
 accumulating the per-frame delta. Phaser smooths and clamps the delta it reports, so
 accumulating it runs a replay slow in exact proportion to how long the client's
