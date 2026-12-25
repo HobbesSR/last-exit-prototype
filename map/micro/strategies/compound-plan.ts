@@ -18,6 +18,9 @@ const STREET = 2;
 export const ROOM = 4;
 const STRUCTURE = 12;
 
+/** A cut that leaves at least `least` cells on both sides of a `gap`, as near `at` as it can. The caller checks that one exists. */
+const cutAt = (at: number, long: number, least: number, gap = 0): number => Math.max(least, Math.min(long - gap - least, at));
+
 export const cellsOf = (b: CellBox): Cell[] => Array.from({ length: b.w * b.h }, (_, i) => ({ x: b.x + i % b.w, y: b.y + Math.floor(i / b.w) }));
 /** The same box with its axes swapped, so each arrangement is written once, for a long east to west box. */
 export const turn = (b: CellBox): CellBox => ({ x: b.y, y: b.x, w: b.h, h: b.w });
@@ -58,7 +61,7 @@ const turned = (p: Plan): Plan => ({ rooms: p.rooms.map(turn), halls: p.halls.ma
 /** A long hallway with a bend, rooms either side, and cross hallways where the box is deep. */
 function corridors(box: CellBox, random: Random, scale: Scale): Plan {
   if (box.h > box.w) return turned(corridors(turn(box), random, scale));
-  const { x, y, w, h } = box, bend = x + random.int(Math.floor(w * 0.4), Math.floor(w * 0.6)) - 1;
+  const { x, y, w, h } = box, bend = x + cutAt(random.int(Math.floor(w * 0.4), Math.floor(w * 0.6)) - 1, w, ROOM, scale.hall);
   const low = y + Math.max(ROOM, Math.floor(h * 0.28)), high = y + h - scale.hall - Math.max(ROOM, Math.floor(h * 0.28));
   const [a, b] = random.next() < 0.5 ? [low, high] : [high, low], top = Math.min(a, b), bottom = Math.max(a, b) + scale.hall;
   const plan: Plan = { rooms: [], halls: [{ x, y: a, w: bend - x, h: scale.hall }, { x: bend, y: top, w: scale.hall, h: bottom - top }, { x: bend + scale.hall, y: b, w: x + w - bend - scale.hall, h: scale.hall }], courts: [] };
@@ -74,17 +77,17 @@ function corridors(box: CellBox, random: Random, scale: Scale): Plan {
   return plan;
 }
 
-/** Where a passage meets a court, leaving room for a whole room or nothing on each side of it. */
+/** Where a passage meets a court, leaving room for a whole room or nothing on each side of it. One end of the court always does. */
 function passageAt(random: Random, hall: number, from: number, length: number, low: number, span: number): number {
-  const fits = Array.from({ length: length - hall + 1 }, (_, i) => from + i).filter(at => at - low >= ROOM && low + span - at - hall >= ROOM);
-  return fits.length ? fits[random.int(0, fits.length - 1)]! : from;
+  const fits = Array.from({ length: length - hall + 1 }, (_, i) => from + i).filter(at => [at - low, low + span - at - hall].every(side => side === 0 || side >= ROOM));
+  return fits[random.int(0, fits.length - 1)]!;
 }
 
 /** Rooms round a small closed court, with two passages from the street to it. A long box gets two courts and a shared middle wing. */
 function courts(box: CellBox, random: Random, scale: Scale): Plan {
   if (box.h > box.w) return turned(courts(turn(box), random, scale));
-  if (box.w >= box.h * 1.6) {
-    const cut = random.int(Math.floor(box.w * 0.45), Math.ceil(box.w * 0.55));
+  if (box.w >= box.h * 1.6 && box.w >= 2 * STRUCTURE) {
+    const cut = cutAt(random.int(Math.floor(box.w * 0.45), Math.ceil(box.w * 0.55)), box.w, STRUCTURE);
     return join(courts({ ...box, w: cut }, random, scale), courts({ ...box, x: box.x + cut, w: box.w - cut }, random, scale));
   }
   const { x, y, w, h } = box, dx = Math.max(ROOM, Math.round(w * 0.31)), dy = Math.max(ROOM, Math.round(h * 0.31)), plan: Plan = { rooms: [], halls: [], courts: [{ x: x + dx, y: y + dy, w: w - 2 * dx, h: h - 2 * dy }] };
@@ -107,19 +110,21 @@ function courts(box: CellBox, random: Random, scale: Scale): Plan {
   return plan;
 }
 
-/** One to `most` structures on a site, with yards between them. */
+/** One to `most` structures on a site, with yards between them. Ground too small to split holds one. */
 export function structures(site: CellBox, random: Random, most: number): CellBox[] {
   if (site.h > site.w) return structures(turn(site), random, most).map(turn);
   const { x, y, w, h } = site, wide = w >= h * 1.6, count = Math.min(most, random.int(1, 3));
   if (count === 1) return [site];
-  const gap = random.int(3, 5), cut = random.int(Math.floor((w - gap) * 0.4), Math.ceil((w - gap) * 0.6));
+  const gap = random.int(3, 5);
+  if (w < 2 * STRUCTURE + gap) return [site];
+  const cut = cutAt(random.int(Math.floor((w - gap) * 0.4), Math.ceil((w - gap) * 0.6)), w, STRUCTURE, gap);
   const left = { x, y, w: cut, h }, right = { x: x + cut + gap, y, w: w - cut - gap, h };
   const shrink = (b: CellBox): CellBox => { // a structure needn't reach the street on every side
     const less = Math.max(0, Math.min(random.int(0, 5), b.h - 13));
     return random.next() < 0.5 ? { ...b, h: b.h - less } : { ...b, y: b.y + less, h: b.h - less };
   };
-  if (count === 2 || wide) return [shrink(left), shrink(right)];
-  const [whole, halved] = random.next() < 0.5 ? [left, right] : [right, left], at = random.int(Math.floor((h - gap) * 0.45), Math.ceil((h - gap) * 0.55));
+  if (count === 2 || wide || h < 2 * STRUCTURE + gap) return [shrink(left), shrink(right)];
+  const [whole, halved] = random.next() < 0.5 ? [left, right] : [right, left], at = cutAt(random.int(Math.floor((h - gap) * 0.45), Math.ceil((h - gap) * 0.55)), h, STRUCTURE, gap);
   return [shrink(whole), { ...halved, h: at }, { ...halved, y: y + at + gap, h: h - at - gap }];
 }
 
@@ -129,11 +134,11 @@ export function planStructure(box: CellBox, random: Random): Plan {
   const one = (b: CellBox, type: number): Plan => {
     const own = scale();
     if (Math.min(b.w, b.h) < 15) own.hall = Math.min(own.hall, 4);
-    return type && Math.min(b.w, b.h) >= 12 ? courts(b, random, own) : corridors(b, random, own);
+    return type ? courts(b, random, own) : corridors(b, random, own);
   };
   const main = Number(random.next() < 0.55), flat = box.w >= box.h, long = Math.max(box.w, box.h);
   if (long < 26 || random.next() < 0.35) return one(box, main);
-  const cut = random.int(Math.floor(long * 0.42), Math.ceil(long * 0.58)); // a wing of each
+  const cut = cutAt(random.int(Math.floor(long * 0.42), Math.ceil(long * 0.58)), long, STRUCTURE); // a wing of each
   return flat ? join(one({ ...box, w: cut }, main), one({ ...box, x: box.x + cut, w: box.w - cut }, 1 - main))
     : join(one({ ...box, h: cut }, main), one({ ...box, y: box.y + cut, h: box.h - cut }, 1 - main));
 }

@@ -148,7 +148,7 @@ export function lootFloor(site: LootSite, size: number): CellBox {
   return { x: (site.x - hx) / size - margin, y: (site.y - hy) / size - margin, w: 2 * (hx / size + margin), h: 2 * (hy / size + margin) };
 }
 
-/** The smallest room, in cells, that holds the cache. */
+/** The smallest room, in cells, that holds the cache where a complex has one. */
 const CACHE_ROOM = 20;
 /** The least distance between two sites, in cells. */
 const SPACING = 1.8;
@@ -169,8 +169,10 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   const deep = (r: Room) => depth.get(r.id) ?? 0, proper = rooms.filter(r => !r.hall);
   const spotsIn = (room: Room, { container, spots }: LootPlacementRequest) => spots!.flatMap(kind => field.spots(kind, container)).filter(within(room));
   const holdsBoth = (room: Room) => { const guns = spotsIn(room, gun); return spotsIn(room, star).slice(0, 1).some(a => guns.some(b => hypot(a.x - b.x, a.y - b.y) >= SPACING * size)); };
-  const large = proper.filter(r => r.w * r.h >= CACHE_ROOM).sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h);
-  const cache = [...large.filter(holdsBoth), ...large].find(room => put(room, star));
+  const byDepth = [...proper].sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h), large = byDepth.filter(r => r.w * r.h >= CACHE_ROOM);
+  // A small complex may have no large room, so any room will do then.
+  const both = (room: Room) => holdsBoth(room) && put(room, star), one = (room: Room) => put(room, star);
+  const cache = large.find(both) ?? large.find(one) ?? byDepth.find(both) ?? byDepth.find(one);
   let guns = areaLootCount(area, 450, 2, 6);
   if (cache) { guns -= Number(put(cache, gun)); put(cache, ammo); } else field.place({ ...ammo, accepts: p => p.underRoof });
 
@@ -193,7 +195,7 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) {
     if (!wanted.length) break;
     if (put(room, wanted[0]!)) wanted.shift();
-    else if (wanted[0] === gun && put(room, supply)) wanted.splice(wanted.lastIndexOf(supply), 1); // too full for a case
+    else if (wanted[0] === gun && wanted.at(-1) === supply && put(room, supply)) wanted.pop(); // too full for a case
   }
   return [...field.placed];
 }

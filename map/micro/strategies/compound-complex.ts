@@ -70,11 +70,18 @@ class Spaces {
   }
 }
 
-/** Leave out an outer room or so per structure, which breaks its outline. One beside a court stays, or the court would open to the street. */
+/**
+ * Leave out an outer room or so per structure, which breaks its outline. One beside a court stays, or the court would open to
+ * the street. So does one that is a neighbour's only way on, since a space nothing joins is left out too.
+ */
 function notch(plan: Plan, sites: readonly CellBox[], random: Random): void {
   const outer = (b: CellBox) => sites.some(s => b.x === s.x || b.y === s.y || b.x + b.w === s.x + s.w || b.y + b.h === s.y + s.h);
+  const needed = (b: CellBox) => {
+    const others = [...plan.rooms, ...plan.halls].filter(o => o !== b);
+    return others.some(o => shared(o, b) >= JOIN && !others.some(q => q !== o && shared(o, q) >= JOIN));
+  };
   for (let n = 0; n < sites.length; n++) {
-    const may = plan.rooms.filter(b => b.w >= ROOM && b.h >= ROOM && b.w * b.h <= NOTCH && outer(b) && !plan.courts.some(c => shared(b, c) > 0));
+    const may = plan.rooms.filter(b => b.w >= ROOM && b.h >= ROOM && b.w * b.h <= NOTCH && outer(b) && !plan.courts.some(c => shared(b, c) > 0) && !needed(b));
     if (may.length) plan.rooms.splice(plan.rooms.indexOf(may[random.int(0, may.length - 1)]!), 1);
   }
 }
@@ -97,7 +104,7 @@ function linkBetween(spaces: Spaces, clear: (c: Cell) => boolean, random: Random
 }
 
 /** Join the spaces: hallways first, then rooms, then covered hallways between structures, then a few extra ways round. */
-function joinSpaces(spaces: Spaces, clear: (c: Cell) => boolean, random: Random): void {
+function joinSpaces(spaces: Spaces, courts: readonly CellBox[], clear: (c: Cell) => boolean, random: Random): void {
   const pairs = spaces.all.flatMap((a, i) => spaces.all.slice(i + 1).filter(b => shared(a, b) >= JOIN)
     .map(b => ({ a, b, order: random.next() + (a.hall && b.hall ? 0 : a.hall || b.hall ? 1 : 1.6) }))).sort((p, q) => p.order - q.order);
   const spare = pairs.filter(({ a, b }) => {
@@ -105,10 +112,10 @@ function joinSpaces(spaces: Spaces, clear: (c: Cell) => boolean, random: Random)
     spaces.connect(a, b, random);
     return false;
   });
-  // A room or two that nothing joined is left out.
+  // A room or two that nothing joined is left out, unless a court would open to the street without it.
   for (const part of new Set(spaces.all.map(s => spaces.part(s)))) {
     const own = spaces.all.filter(s => spaces.part(s) === part);
-    if (own.length <= 2 && own.length < spaces.all.length) for (const s of own) spaces.drop(s);
+    if (own.length <= 2 && own.length < spaces.all.length && !own.some(s => courts.some(c => shared(s, c) > 0))) for (const s of own) spaces.drop(s);
   }
   // Some complexes keep one structure to itself, across a yard.
   const most = random.next() < CHANCE.apart ? 2 : 1;
@@ -124,11 +131,28 @@ function joinSpaces(spaces: Spaces, clear: (c: Cell) => boolean, random: Random)
     && (a.hall && b.hall || random.next() < (a.hall || b.hall ? CHANCE.loopHall : CHANCE.loopRoom))) spaces.connect(a, b, random);
 }
 
-/** Openings to the outside: `wanted` ways in from the street, spread out and at hallway ends first, then court doors and windows. */
-function openOutside(spaces: Spaces, wanted: number, street: (c: Cell) => boolean, court: (c: Cell) => boolean, random: Random): number {
+/** Yards that buildings and covered hallways close off from the region's edge, so they need doors as courts do. */
+function closedYards(brief: RegionBrief, street: (c: Cell) => boolean): Cell[][] {
+  const left = new Map(brief.cells.filter(street).map(c => [cellKey(c), c])), owned = new Set(brief.cells.map(cellKey)), yards: Cell[][] = [];
+  for (const [key, start] of left) {
+    left.delete(key);
+    const yard = [start];
+    let edge = false;
+    for (const { x, y } of yard) for (const [, dx, dy] of SIDES) {
+      const next = cellKey({ x: x + dx, y: y + dy }), cell = left.get(next);
+      if (!owned.has(next)) edge = true;
+      if (cell) { left.delete(next); yard.push(cell); }
+    }
+    if (!edge) yards.push(yard);
+  }
+  return yards;
+}
+
+/** Openings to the outside: `wanted` ways in from the street, spread out and at hallway ends first, then court doors, at least one to each of `yards`, and windows. */
+function openOutside(spaces: Spaces, wanted: number, street: (c: Cell) => boolean, court: (c: Cell) => boolean, yards: readonly Cell[][], random: Random): number {
   const faces = spaces.all.flatMap(s => SIDES.map(([side, dx, dy]) => {
     const edge = dx ? cellsOf({ x: dx > 0 ? s.x + s.w : s.x - 1, y: s.y, w: 1, h: s.h }) : cellsOf({ x: s.x, y: dy > 0 ? s.y + s.h : s.y - 1, w: s.w, h: 1 });
-    return { s, side, x: s.x + s.w * (1 + dx) / 2, y: s.y + s.h * (1 + dy) / 2, street: edge.every(street), court: edge.length >= JOIN && edge.every(court) };
+    return { s, side, edge, x: s.x + s.w * (1 + dx) / 2, y: s.y + s.h * (1 + dy) / 2, street: edge.length >= JOIN && edge.every(street), court: edge.length >= JOIN && edge.every(court) };
   }));
   type Face = typeof faces[number];
   const ways: Face[] = [], outward = faces.filter(f => f.street && !f.s.id.startsWith('link'));
@@ -144,8 +168,14 @@ function openOutside(spaces: Spaces, wanted: number, street: (c: Cell) => boolea
     ways.push(next);
     spaces.connections.push({ id: `way-${ways.length}`, a: next.s.id, b: OUTSIDE, kind: 'door', side: next.side });
   }
+  const kept = new Set<Face>();
+  for (const yard of yards) {
+    const cells = new Set(yard.map(cellKey)), onto = faces.filter(f => f.edge.length >= 2 && f.edge.every(c => cells.has(cellKey(c))));
+    const widest = onto.sort((a, b) => Number(b.s.hall) - Number(a.s.hall) || b.edge.length - a.edge.length)[0];
+    if (widest) kept.add(widest);
+  }
   for (const f of faces) {
-    if (f.court && (f.s.hall || random.next() < CHANCE.courtDoor)) spaces.connections.push({ id: `court-${f.s.id}-${f.side}`, a: f.s.id, b: OUTSIDE, kind: 'door', side: f.side });
+    if (kept.has(f) || f.court && (f.s.hall || random.next() < CHANCE.courtDoor)) spaces.connections.push({ id: `court-${f.s.id}-${f.side}`, a: f.s.id, b: OUTSIDE, kind: 'door', side: f.side });
     else if (f.street && !f.s.hall && !ways.includes(f) && random.next() < CHANCE.window) spaces.connections.push({ id: `window-${f.s.id}-${f.side}`, a: f.s.id, b: OUTSIDE, kind: 'window', side: f.side });
   }
   return ways.length;
@@ -170,8 +200,10 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   notch(plan, sites, random);
   const spaces = new Spaces(plan), courtyard = new Set(plan.courts.flatMap(c => cellsOf(c).map(cellKey)));
   const court = (c: Cell) => courtyard.has(cellKey(c)), street = (c: Cell) => !spaces.taken.has(cellKey(c)) && !court(c);
-  joinSpaces(spaces, c => fill.has(c.x, c.y) && street(c), random);
-  const ways = openOutside(spaces, ground.length > 1 ? 4 : 3, street, court, random);
+  joinSpaces(spaces, plan.courts, c => fill.has(c.x, c.y) && street(c), random);
+  const yards = closedYards(brief, street);
+  for (const c of yards.flat()) courtyard.add(cellKey(c));
+  const ways = openOutside(spaces, ground.length > 1 ? 4 : 3, street, court, yards, random);
 
   const { all, connections, widths } = spaces;
   const design = { spaces: all.map(s => ({ id: s.id, area: { min: s.w * s.h, max: s.w * s.h }, outside: 'any' as const, tags: [s.hall ? 'hall' : 'room'] })), connections };
@@ -202,7 +234,7 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const areas = [...building, ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('Compound complex left its fill.');
 
-  return builtRegion(brief, elements, loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length, buildings: sites.length, parts: spaces.parts(),
+  return builtRegion(brief, elements, loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
     compoundGates: ways, sealed: all.filter(s => !depth.has(s.id)).length, missedOpenings: realization.misses.length, largestRoom: Math.max(...rooms.map(s => s.w * s.h)),
     furniture: furniture.length, outside: outside.length });
 }
