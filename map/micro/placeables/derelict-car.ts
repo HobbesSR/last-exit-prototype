@@ -1,7 +1,7 @@
 import type { CarForm } from '../../../shared/types.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import { TRUNK_CLEARANCE_RADIUS, TRUNK_LOOT, TRUNK_SPILL_OFFSET, trunkFace } from '../../../shared/map/trunk.ts';
-import { rect } from '../../../shared/shape.ts';
+import { polygon, rect } from '../../../shared/shape.ts';
 import { OPPOSITE, type Side } from '../port-terms.ts';
 import type { Placeable } from './placeable.ts';
 
@@ -12,11 +12,26 @@ import type { Placeable } from './placeable.ts';
 const DIRECTIONS: readonly Side[] = ['E', 'S', 'W', 'N'];
 export const CAR_FORMS = ['hatchback', 'sedan', 'pickup', 'van'] as const satisfies readonly CarForm[];
 /**
- * Each form's chassis in cells, on the one ruler of 11.2 ("One ruler for every sheet"): two drawn contestants abreast fit
- * inside. All stand in a body of 3 x 5, a parking space wide, so a hunter fits between any two side by side.
+ * Each form's bodywork in cells, without its mirrors, on the one ruler of 11.2 ("One ruler for every sheet"): two drawn
+ * contestants abreast fit inside. All stand in a body of 3 x 5, a parking space wide, so a hunter fits between any two side by side.
  */
 export const CAR_CHASSIS: Readonly<Record<CarForm, { long: number; wide: number }>> = Object.freeze({
-  hatchback: { long: 4.1, wide: 2 }, sedan: { long: 4.7, wide: 2.1 }, pickup: { long: 4.9, wide: 2.15 }, van: { long: 4.9, wide: 2.2 } });
+  hatchback: { long: 196 / 48, wide: 88 / 48 }, sedan: { long: 225 / 48, wide: 93 / 48 },
+  pickup: { long: 234 / 48, wide: 95 / 48 }, van: { long: 234 / 48, wide: 98 / 48 } });
+/** Where the bodywork's outline turns at the tail and at the nose: cells in from that end, and in from the side. */
+const TAIL = [[0, 12], [4, 3], [14, 0]] as const, NOSE = [[21, 0], [7, 5], [0, 17]] as const;
+/**
+ * A form's solid outline about its centre, in cells, nose to `direction`. It follows the drawn bodywork, so sight and bodies
+ * stop where the car does. The art is the same shape (`public/assets/art/car-*.svg`), which a test holds.
+ */
+export function carOutline(form: CarForm, direction: Side): { x: number; y: number }[] {
+  const { long, wide } = CAR_CHASSIS[form], x = long / 2, y = wide / 2;
+  const top = [...TAIL.map(([l, w]) => ({ x: l / 48 - x, y: w / 48 - y })), ...NOSE.map(([l, w]) => ({ x: x - l / 48, y: w / 48 - y }))];
+  const east = [...top, ...top.map(p => ({ x: p.x, y: -p.y })).reverse()];
+  const turn = { E: p => p, S: p => ({ x: -p.y, y: p.x }), W: p => ({ x: -p.x, y: -p.y }), N: p => ({ x: p.y, y: -p.x }) } satisfies
+    Record<Side, (p: { x: number; y: number }) => { x: number; y: number }>;
+  return east.map(turn[direction]);
+}
 export const CAR_BODY = Object.freeze({ long: 5, wide: 3 });
 /** Faded paints, then a burnt-out shell. */
 export const CAR_PAINTS: readonly ColourName[] = Object.freeze(['weatheredCoral', 'storefrontTeal', 'dirtyCream', 'oldAdvertBlue', 'fadedMint', 'awningsYellow', 'oxidizedMetal'] as const);
@@ -67,7 +82,8 @@ export const DERELICT_CAR = Object.freeze<Placeable<DerelictCarParams>>({
     const carHeight = chassis.h * size;
     const template = { w, h, parts: [{
       part: 'obstacle' as const, kind: 'container' as const,
-      shape: rect((w - carWidth) / 2, (h - carHeight) / 2, carWidth, carHeight),
+      shape: form ? polygon(w / 2, h / 2, carOutline(form, direction).map(p => ({ x: p.x * size, y: p.y * size })))
+        : rect((w - carWidth) / 2, (h - carHeight) / 2, carWidth, carHeight),
       appearance: { material: form ? CAR_PAINTS[paint]! : 'metal' as const, car: direction,
         ...(form ? { carForm: form } : {}), ...(emptied ? { carEmptied: true } : {}) },
       // An emptied boot is only drawn: it offers nothing to search.

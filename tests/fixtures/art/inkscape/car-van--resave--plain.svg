@@ -12,9 +12,9 @@
   <rect
      id="footprint"
      x="0"
-     y="0"
-     width="235"
-     height="106"
+     y="4"
+     width="234"
+     height="98"
      fill="none" />
   <path
      data-role="car.tyre"

@@ -10,7 +10,7 @@ import { SHADOW_FLOOR } from './tile-cache.js';
 import { boomCover, crownCover, roofCover } from './covers.js';
 import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowPad } from './ground-shadow.js';
 import { ART_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
-import { recordPoint, pointSize } from './point-drawer.js';
+import { fitPoint, recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { minimumSpan } from './silhouette-pen.js';
 import { polygonExposure } from './polygon-exposure.js';
@@ -392,6 +392,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   }
   const roofMembers = roofGroups(map);
   // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
+  // Each full-size car's open boot, by obstacle id: drawn once a match opens it (`drawOpenedTrunks`).
+  const openBoots = new Map();
   const runs = [], shadows = new Map(), runDrawn = new Set(), colliderRuns = new Map();
   for (const outline of map.appearance?.outlines ?? []) if (!outline.closed) {
     const binding = runBinding(outline.runKind, outline.theme);
@@ -462,7 +464,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       const box = o.w >= o.h ? o : { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w };
       const context = carForm ? { ink, material, overrides } : { ink };
       recordPoint(cache, art.get(car.asset), car, o, context, box, null, { angle });
-      if (carEmptied) recordPoint(cache, art.get(ART_BINDINGS['car.emptied'].asset), ART_BINDINGS['car.emptied'], o, context, box, null, { angle });
+      const boot = carForm && ART_BINDINGS[`car.open.${carForm}`];
+      if (boot && carEmptied) recordPoint(cache, art.get(boot.asset), boot, o, context, box, null, { angle });
+      else if (boot && o.interaction?.kind === 'trunk') {
+        openBoots.set(String(o.id), { items: fitPoint(art.get(boot.asset).art, box, { angle }).items, color: role => resolveArtRole(role, context) });
+      }
       continue;
     }
     const polygon = polygons.get(o);
@@ -629,7 +635,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   if (map.exit) {
     label(map.entry?.x || 340, (map.entry?.y || map.height / 2) - 70, 'CONTESTANT ENTRY', '#b4d6cf', 12);
   }
-  return { roofs, roofMembers, buildingsById, covers, roofCovers };
+  return { roofs, roofMembers, buildingsById, covers, roofCovers, openBoots };
 }
 
 /**

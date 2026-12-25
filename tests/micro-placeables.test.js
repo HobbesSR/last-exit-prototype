@@ -28,7 +28,7 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  * and `REGION_TYPES_VERSION`, then update both here (20.8).
  */
 const PINNED = {
-  'derelict-car': ['derelict-car-1', '33efb60027f47dc3'],
+  'derelict-car': ['derelict-car-1', '8ab572ccc5e486a3'],
   'scrap-crane': ['scrap-crane-1', '1cc95ca18e36ea83'],
   salvage: ['salvage-1', '95a3245d88e07af0'],
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],

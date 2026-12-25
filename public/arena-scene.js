@@ -174,6 +174,7 @@ export function makeArenaScene(api) {
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.buildingsById = recorded.buildingsById; this.covers = recorded.covers; this.roofCovers = recorded.roofCovers;
+      this.openBoots = recorded.openBoots;
     }
     makeActor(p, tier) {
       const size = p.role === 'gladiator' ? 65 : 43;
@@ -581,7 +582,7 @@ export function makeArenaScene(api) {
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, tiers: groundShadowTiers(this.paletteId) };
       start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow); stop('render.props');
-      drawOpenedTrunks(g, this.usePoints, state.openedTrunks ?? [], view);
+      drawOpenedTrunks(fixed, this.usePoints, state.openedTrunks ?? [], view, this.openBoots);
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
