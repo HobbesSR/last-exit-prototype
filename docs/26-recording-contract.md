@@ -505,7 +505,7 @@ elapsed time, and rejecting fractional queries freezes displayed playback.
 Presentation alpha is zero on missing ticks, including leading gaps and tails.
 Motion is interpolated only between two consecutive retained ticks
 ([25](25-pacing-and-rendering.md#replay-playback-timing)); a frame whose next tick was
-omitted holds its recorded positions.
+omitted holds its recorded positions, shots included.
 The test-design consequence of that fractional playhead is in
 [25](25-pacing-and-rendering.md).
 

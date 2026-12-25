@@ -393,8 +393,8 @@ try {
   // Seeking updates the controller before Phaser's next render; wait for that rendered pose.
   await page.waitForFunction(x => window.arenaDebug().shots[0]?.x === x, originX);
   assert.equal(await page.evaluate(() => window.arenaDebug().shots[0].x), originX, 'gaps do not advance held projectiles');
-  // The same must hold while playing, not merely at an integer seek position: a
-  // retained tick interpolates within itself, a gap holds its recorded position.
+  // The same must hold while playing, not merely at an integer seek position. No retained tick
+  // here has its next one, so each holds its recorded position from its start, as the gap does.
   await page.getByRole('button', { name: 'Play replay', exact: true }).click();
   const gapSamples = await samplePlayback(6);
   await pausePlayback();
@@ -402,7 +402,7 @@ try {
     const held = originX + sample.tick * 10;
     if (sample.seek === sample.tick) {
       assert.equal(sample.status, 'PARTIAL RECORDING · 20 frames omitted', `retained sparse frames label the recording: ${report(gapSamples)}`);
-      assert.ok(sample.x >= held && sample.x < held + 10, `retained sparse frames interpolate within their tick: ${report(gapSamples)}`);
+      assert.equal(sample.x, held, `a frame before a gap does not advance a projectile: ${report(gapSamples)}`);
     } else {
       assert.equal(sample.status, `MISSING DATA · showing tick ${sample.tick}`, `gaps name the retained tick on screen: ${report(gapSamples)}`);
       assert.equal(sample.x, held, `gaps never extrapolate a projectile: ${report(gapSamples)}`);

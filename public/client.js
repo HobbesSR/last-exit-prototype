@@ -294,7 +294,8 @@ const ArenaScene = makeArenaScene({
   director, follow: () => directed() ? director.subject() : null,
   // How far into the current authoritative tick the renderer is, so motion that only updates on a
   // server frame can be advanced smoothly between them.
-  frameAlpha: () => replayController.active() ? replayController.frameAlpha() : (presentationFrame()?.alpha ?? 0),
+  // A replay held on a recorded state has none, so shots hold with the players.
+  frameAlpha: () => presentationFrame()?.alpha ?? 0,
   onReady: value => scene = value, onFire: value => inputController.setPointerFire(value),
   onFrame: () => {
     if (!replayController.active()) {

@@ -159,7 +159,6 @@ export function createReplayController({
     presentation: () => described, hz: () => tickRate(replay?.hz),
     /** What the scene draws, moving between recorded ticks; the shown state stays the recorded one. */
     frame: () => drawn,
-    frameAlpha: () => replayTimeline?.at(playback)?.alpha ?? 0,
     positionAt: id => replayTimeline?.positionAt(id, playback) ?? null,
     watch, renderFrame, togglePlay: () => setPlaying(!playing), reset, cancel,
   };
