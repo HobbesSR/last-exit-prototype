@@ -81,13 +81,14 @@ from fresh `forgejo/main`.
    [content-change rule](31.3-content-batches-and-recaptures.md#content-changes-one-bump-per-batch):
    it lands switched off, or joins the open batch, rather than bumping the
    content version on its own.
-5. Open the PR with `create_pull_request`, linking the issue ("Fixes #N").
+5. Open the PR with `create_pull_request`, linking the issue ("Fixes #N", or
+   "Refs #N" when an open visual call needs it to [stay open](34.2-reviewing.md#visual-calls)).
    Re-running it returns the existing PR. Say in the body what testing you did,
    including which gates ran and which were skipped. A PR that adds, grows or
    turns on a test, or makes existing tests slower, also states the cost to the
    test workflow (31, [A test's cost is part of the change](31-verification.md#test-cost)).
-   A change to how something looks lists its open visual calls and adds them to
-   the aggregate queue when the PR opens, with its captures attached there
+   A change to how something looks lists its open visual calls in the PR body and
+   on the issue it serves when the PR opens, with its captures attached there
    rather than committed ([34.2](34.2-reviewing.md#visual-calls),
    [33](33-maintenance.md#figures-and-reports)). Keep its appearance in data
    ([29.4](29.4-drawing.md#direction-for-the-art-passes)).
