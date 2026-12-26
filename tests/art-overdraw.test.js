@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 // Overdraw contracts (#1830; 29.4.1 "SVG art"): what an SVG part promises, and what the drawer does with it.
 const root = new URL('..', import.meta.url).href;
@@ -33,6 +34,13 @@ test('a fill is one plain closed patch, and paints any polygon', () => {
   assert.throws(() => fill('<polygon data-role="masonry" data-stroke-role="masonry.contour" points="0,0 8,0 8,8" fill="#999" stroke="#333"/>'), /#bed-1 breaks its "fill" contract.*no stroke/);
   const points = [{ x: 0, y: 0 }, { x: 40, y: 10 }, { x: 5, y: 30 }], [item] = placeFill(fill(patch).get('bed', 'fill')[0], points);
   assert.deepEqual([item.shape.subpaths, item.shape.fill.role], [[{ points, closed: true }], 'masonry']);
+});
+
+test('nothing that lies in a rubble pile has a line of its own', () => {
+  const skin = readOverdrawSkin(compileSvg(readFileSync(new URL('../public/assets/art/rubble-skins.svg', import.meta.url), 'utf8'), 'rubble-skins.svg'));
+  for (const name of ['slab', 'brick', 'earth', 'waste']) for (const size of ['big', 'small']) for (const { items } of skin.get(`${name}-${size}`, 'piece')) {
+    assert.ok(items.length <= 3 && items.every(({ shape }) => shape.fill && !shape.stroke), `${name}-${size} is one to three flat faces (11.2.1, Low piles)`);
+  }
 });
 
 test('a heap keeps every piece inside its polygon, holds more on a larger one, and is the same each time', () => {
