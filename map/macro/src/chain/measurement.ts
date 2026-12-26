@@ -11,6 +11,7 @@
  */
 import { CORE_ELEMENT_KINDS, EXTRA_CHARGERS_PARAMETER, SITE_KINDS, STARTER_TOOLS_PARAMETER } from "../../../kernel/contract.ts";
 import type { CoreElementKind, CoreElementSite, RegionResult, SiteKind } from "../../../kernel/contract.ts";
+import { openCells } from "../../../kernel/sealed.ts";
 import { CHAIN_TILE_SIZE, resolveCount } from "./library.ts";
 import { unprovenComponents } from "./proof.ts";
 import type { Defect, InstanceCoreElementCount, MacroStages, SetPieceInstance } from "./types.ts";
@@ -39,7 +40,7 @@ export const measurement: MacroStages["measurement"] = (built, reachability, lay
   // ── Each builder against its own brief ──
   const sited: { site: CoreElementSite & { kind: CoreElementKind }; region: RegionResult }[] = [];
   for (const region of regions) {
-    const { brief } = region, own = new Set(brief.cells.map(({ x, y }) => cellKey(x, y)));
+    const { brief } = region, own = new Set(openCells(region).map(({ x, y }) => cellKey(x, y)));
     const asked = brief.coreElements ?? {}, found = new Map<SiteKind, number>();
     for (const site of region.coreElements) {
       if (PARAMETER_SITES[site.kind] === undefined) sited.push({ site: site as CoreElementSite & { kind: CoreElementKind }, region });

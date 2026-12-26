@@ -1,4 +1,6 @@
 import { diagnosePortals, onlyRouteMisses } from '../../micro/diagnose.ts';
+import { openCells } from '../../kernel/sealed.ts';
+import { sealErrors, sealedShapes } from '../../micro/sealed.ts';
 import { measureFill } from '../../micro/fill.ts';
 import { createAccessMask, elementShapes, findRegionRoute, shapesOverlap } from '../../micro/geometry.ts';
 import { validateFillConstraints } from '../../micro/margins.ts';
@@ -125,11 +127,11 @@ export function diagnoseWorkshopRegion(
   attestation: WorkshopDiagnostics['attestation'] = null,
 ): WorkshopDiagnostics {
   const start = performance.now();
-  const blockers = built.elements.flatMap((e) => elementShapes(e));
+  const blockers = [...built.elements.flatMap((e) => elementShapes(e)), ...sealedShapes(built)];
   const placed = built.elements.flatMap((e) => elementShapes(e, true));
 
-  const fillErrors = validateFillConstraints(brief, placed);
-  const fill = measureFill(brief, built.elements);
+  const fillErrors = [...validateFillConstraints(brief, placed), ...sealErrors(built)];
+  const fill = measureFill({ ...brief, cells: [...openCells(built)] }, built.elements);
   const freeShare = fill.cells > 0 ? Number((fill.freeCells / fill.cells).toFixed(4)) : 0;
 
   const sampledRes = validatePortalReach({ ...brief, blockers }, { search: 'grid' });

@@ -12,6 +12,7 @@
  * are the game's own `region-2` data, which macro can't read, stored as given less their
  * briefs. A brief is a view of the Layout, so it is derived again on read.
  */
+import { sealProblems } from "../../../kernel/sealed.ts";
 import { decodeBson, encodeBson, looksLikeBson } from "../bson.ts";
 import type { BsonValue } from "../bson.ts";
 import { Strings, canonicalJson, libraryFingerprint, packInts, unpackInts, widen } from "../coding.ts";
@@ -38,7 +39,7 @@ interface WireLayout {
 /** A region result less its brief, which is a view. One per brief, in the briefs' order. */
 type WireResult = Omit<RegionResult, "version" | "brief">;
 /** What a saved result holds, and nothing else: its version is the build's, and its brief is derived. */
-const RESULT_FIELDS = ["elements", "coreElements", "loot", "manifest", "relinquished"] as const satisfies readonly (keyof WireResult)[];
+const RESULT_FIELDS = ["elements", "coreElements", "loot", "manifest", "sealed", "relinquished"] as const satisfies readonly (keyof WireResult)[];
 interface WireBuild {
   /** The `MapEngines` version that built the results, or that must rebuild them. */
   version: string;
@@ -179,12 +180,12 @@ export function encodeChainMap(map: ChainMap, options: SaveOptions = {}): WireCh
   if (options.results !== false) {
     const briefs = mapViews(map).briefs;
     if (map.results.length !== briefs.length) throw new Error(`the map holds ${map.results.length} results, but its layout gives ${briefs.length} briefs`);
-    build.results = map.results.map(({ version, brief, elements, coreElements, loot, manifest, relinquished }, i) => {
+    build.results = map.results.map(({ version, brief, elements, coreElements, loot, manifest, sealed, relinquished }, i) => {
       if (version !== "region-2") throw new Error(`region ${brief.id}'s result is ${version}, not region-2`);
       // Compared by content, not key order: a strategy may build an equal brief in its own order.
       if (canonicalJson(brief) !== canonicalJson(briefs[i]))
         throw new Error(`region ${brief.id}'s result doesn't hold the brief its layout gives (${briefs[i]!.id})`);
-      return { elements, coreElements, loot, manifest, ...(relinquished !== undefined ? { relinquished } : {}) };
+      return { elements, coreElements, loot, manifest, ...(sealed !== undefined ? { sealed } : {}), ...(relinquished !== undefined ? { relinquished } : {}) };
     });
   }
   return { format: "last-exit-map", wire: CHAIN_WIRE_VERSION, library: structuredClone(library), strings: strings.table, layout, build };
@@ -248,7 +249,7 @@ export function decodeChainMap<Element = unknown>(input: unknown, expectedLibrar
       // A saved result holds no version or brief of its own, so nothing can override the derived ones.
       const stray = Object.keys(saved).filter((key) => !(RESULT_FIELDS as readonly string[]).includes(key));
       if (stray.length) throw new Error(`region ${briefs[i]!.id}'s saved result holds ${stray.join(", ")}, which a save never holds`);
-      const { elements, coreElements, loot, manifest, relinquished } = saved;
+      const { elements, coreElements, loot, manifest, sealed, relinquished } = saved;
       const brief = briefs[i]!;
       if (relinquished !== undefined) {
         const owned = new Set(brief.cells.map(({ x, y }) => `${x},${y}`));
@@ -259,7 +260,9 @@ export function decodeChainMap<Element = unknown>(input: unknown, expectedLibrar
             !Number.isInteger(cell?.x) || !Number.isInteger(cell?.y) || !owned.has(`${cell.x},${cell.y}`))))
           throw new Error(`region ${brief.id}'s saved result has invalid relinquished cells`);
       }
-      return { version: "region-2", brief, elements, coreElements, loot, manifest,
+      const [seal] = sealed === undefined ? [] : sealProblems({ brief, sealed, loot, coreElements });
+      if (seal) throw new Error(`region ${brief.id}'s saved result: ${seal}`);
+      return { version: "region-2", brief, elements, coreElements, loot, manifest, ...(sealed !== undefined ? { sealed } : {}),
         ...(relinquished !== undefined ? { relinquished } : {}) } as RegionResult<Element>;
     });
   } else {

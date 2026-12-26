@@ -1,5 +1,6 @@
 import { discoverCordWitness, SCATTER_CORD_BUDGET } from './cord-witness.ts';
 import { elementShapes } from './geometry.ts';
+import { sealedShapes } from './sealed.ts';
 import { validateFillConstraints } from './margins.ts';
 import { validatePortalReach, type PortalReachResult } from './portals.ts';
 import type { Shape } from '../../shared/shape.ts';
@@ -17,9 +18,9 @@ export interface BrokenPromise { region: string; errors: string[] }
  * segment swept, the proof cord adopters (hut, compound, park) keep while they place. A
  * grid-only check named routes between trees as broken that a hunter can walk (#750).
  */
-export function diagnoseRegion({ brief, elements }: Pick<BuiltRegion, 'brief' | 'elements'>): string[] {
+export function diagnoseRegion({ brief, elements, sealed }: Pick<BuiltRegion, 'brief' | 'elements' | 'sealed'>): string[] {
   // Doors don't block a hunter, but they are geometry, so they must stay in the fill.
-  const blockers = elements.flatMap(element => elementShapes(element));
+  const blockers = [...elements.flatMap(element => elementShapes(element)), ...sealedShapes({ brief, ...(sealed ? { sealed } : {}) })];
   const placed = elements.flatMap(element => elementShapes(element, true));
   const fill = validateFillConstraints(brief, placed);
   const { reach, cordWitnessRecovered } = diagnosePortals(brief, blockers);

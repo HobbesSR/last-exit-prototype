@@ -1,4 +1,5 @@
 import type { BuiltMap, BuiltRegion, PortalPair, RegionElement } from './types.ts';
+import { sealErrors } from './sealed.ts';
 import { LIMITS } from './limits.ts';
 
 const byId = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
@@ -9,7 +10,8 @@ const byId = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
  * its sides, so the two builders made the same promise about it. Anything else is
  * refused, not repaired. It takes the results in any order and returns the same map.
  *
- * It reads briefs and ownership only. Whether a builder kept its promise, or kept its
+ * It reads briefs and ownership, and refuses a seal that breaks 20.1's rules, so a map built here and one read
+ * from a save are held to them alike. Whether a builder kept its promise, or kept its
  * colliders inside its own cells, is its own business (51 principle 9).
  */
 export function composeRegions(results: readonly BuiltRegion[]): BuiltMap<RegionElement> {
@@ -24,6 +26,8 @@ export function composeRegions(results: readonly BuiltRegion[]): BuiltMap<Region
     previous = id;
     if (region.brief.cellSize !== cellSize) throw new Error(`Region ${id} has cell size ${region.brief.cellSize}, not the map's ${cellSize}.`);
     if (new Set(region.brief.portals.map(p => p.id)).size !== region.brief.portals.length) throw new Error(`Region ${id} names a portal twice.`);
+    const [seal] = sealErrors(region);
+    if (seal) throw new Error(`Region ${id}: ${seal}`);
     for (const cell of region.brief.cells) {
       const key = `${cell.x},${cell.y}`, owner = owners.get(key);
       if (owner) throw new Error(`Regions ${owner.brief.id} and ${id} both own cell ${key}.`);

@@ -79,6 +79,7 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   let tinted = false;
   for (const result of results) tinted = add(colour(result.brief.id), rowRuns(result.brief.cells).map(([x, y, w]) => rect(x, y, w, 1))) || tinted;
   key(tinted, "region (tinted by id)", hex(colour((focus ?? results[0]!).brief.id)));
+  key(add(rgb(FEATURES.sealed.color), results.flatMap((result) => rowRuns(result.sealed ?? []).map(([x, y, w]) => rect(x, y, w, 1)))), FEATURES.sealed.label, FEATURES.sealed.color);
   // Parts in the World tab's order. Roofs are off there by default, as here, so interiors show.
   const parts = Object.fromEntries(PARTS.map((part) => [part, [] as Array<Array<{ x: number; y: number }>>])) as Record<Part, Array<Array<{ x: number; y: number }>>>;
   for (const result of results) for (const element of result.elements) {

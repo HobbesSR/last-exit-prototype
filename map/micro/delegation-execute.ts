@@ -1,4 +1,5 @@
-import { cellKey, compareCells } from '../kernel/cell.ts';
+import { cellKey, compareCells, type Cell } from '../kernel/cell.ts';
+import { sealedCells } from '../kernel/sealed.ts';
 import type { RegionBrief } from '../kernel/contract.ts';
 import { canonicalDelegationBrief, canonicalPreparedDelegationBrief, DELEGATION_ALGORITHM_VERSION,
   prepareCanonicalDelegation, prepareCanonicalInitialPartition } from './delegation.ts';
@@ -261,7 +262,7 @@ export function flattenDelegationPartition(partition: DelegationPartitionExecuti
 
 function flattenExecution(input: RegionBrief, roots: readonly { node: DelegationExecutionNode; prefix: string }[]): BuiltRegion {
   const elements: BuiltRegion['elements'] = [], coreElements: BuiltRegion['coreElements'] = [], loot: BuiltRegion['loot'] = [];
-  const relinquished: NonNullable<BuiltRegion['relinquished']> = [];
+  const relinquished: NonNullable<BuiltRegion['relinquished']> = [], sealed: Cell[] = [];
   const additive = ['structures', 'obstacles', 'gates', 'attempted', 'rejected'];
   const counts: Record<string, number> = Object.fromEntries(additive.map(k => [k, 0]));
   function gather(at: DelegationExecutionNode, prefix: string): void {
@@ -276,6 +277,7 @@ function flattenExecution(input: RegionBrief, roots: readonly { node: Delegation
         recordTransfer(from, at.input, at.actualBuilder);
       return;
     }
+    if (at.retained.sealed) sealed.push(...at.retained.sealed);
     if (at.retained.relinquished) relinquished.push(...structuredClone(at.retained.relinquished));
     for (const child of at.children ?? []) {
       // A builder that runs and then falls back records its subsequent transfer to empty.
@@ -290,6 +292,7 @@ function flattenExecution(input: RegionBrief, roots: readonly { node: Delegation
   for (const { node, prefix } of roots) gather(node, prefix);
   return { version: 'region-2', brief: structuredClone(input), elements, coreElements, loot,
     ...(relinquished.length ? { relinquished } : {}),
+    ...(sealed.length ? { sealed: sealedCells(sealed) } : {}),
     manifest: { cells: input.cells.length, structures: counts.structures!, obstacles: counts.obstacles!,
       gates: counts.gates!, loot: loot.length, coreElements: coreElements.length,
       ...(counts.attempted ? { attempted: counts.attempted } : {}),

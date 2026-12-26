@@ -33,6 +33,7 @@ export const FEATURES = {
   blocked: feature("wall hint", "#e2807f"),
   unset: feature("any", "#78909d"),
   relinquished: feature("relinquished cell", "#b58cff"),
+  sealed: feature("sealed cell: the map's outside", "#0b0e11"),
   hatch: feature("relinquished hatch", "#d7b8ff"),
   failure,
   "no-route": feature("no route", failure.color),

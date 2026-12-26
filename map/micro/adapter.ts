@@ -1,3 +1,4 @@
+import { openCells } from '../kernel/sealed.ts';
 import { playableAreaFromCells } from '../../shared/playable-area.ts';
 import { placeElement } from '../../shared/map/element.ts';
 import { createGenerationContext } from '../../shared/map/context.ts';
@@ -63,13 +64,13 @@ export function builtMapCollision(map: BuiltMap<RegionElement>): CollisionMap {
 }
 
 /**
- * Where bodies may be: the regions' cells in the world `origin` places them.
+ * Where bodies may be: the regions' cells, less any they seal, in the world `origin` places them.
  * The shared encoder keeps concave outlines and holes; a map without an area is rejected.
  */
 export function builtPlayableArea(map: BuiltMap<RegionElement>, origin: Vec2): PlayableArea {
   const size = map.cellSize;
   function* cells() {
-    for (const region of map.regions) for (const cell of region.brief.cells)
+    for (const region of map.regions) for (const cell of openCells(region))
       yield { x: cell.x + origin.x / size, y: cell.y + origin.y / size };
   }
   return playableAreaFromCells(cells(), size);
