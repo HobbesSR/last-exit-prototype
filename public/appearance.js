@@ -1087,7 +1087,6 @@ const FIXED_ROLES = Object.freeze({
   'masonry': c => masonryOf(c),
   'masonry.light': c => mix(masonryOf(c), 0xffffff, 0.2),
   'masonry.shade': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.14),
-  'masonry.dark': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.32),
   'masonry.contour': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.6),
   'masonry.scree': c => screeOf(c),
   'masonry.scree.dark': c => mix(screeOf(c), c.ink?.outline ?? U.structuralVoid, 0.28),

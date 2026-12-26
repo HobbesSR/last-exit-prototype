@@ -36,8 +36,10 @@ test('a fill is one plain closed patch, and paints any polygon', () => {
   assert.deepEqual([item.shape.subpaths, item.shape.fill.role], [[{ points, closed: true }], 'masonry']);
 });
 
-test('nothing that lies in a rubble pile has a line of its own', () => {
-  const skin = readOverdrawSkin(compileSvg(readFileSync(new URL('../public/assets/art/rubble-skins.svg', import.meta.url), 'utf8'), 'rubble-skins.svg'));
+test('nothing that lies in a rubble pile or at a broken wall has a line of its own', () => {
+  const read = name => readOverdrawSkin(compileSvg(readFileSync(new URL(`../public/assets/art/${name}`, import.meta.url), 'utf8'), name)), skin = read('rubble-skins.svg'), wall = read('masonry-break.svg');
+  const stones = [...wall.get('cap', 'cap').flatMap(cap => cap.pieces), ...wall.get('chunk', 'piece'), ...wall.get('grit', 'piece')];
+  assert.ok(stones.every(({ items }) => items.length === 1 && !items[0].shape.stroke), 'a stone at a broken wall is one flat face (11.2.2)');
   for (const name of ['slab', 'brick', 'earth', 'waste']) for (const size of ['big', 'small']) for (const { items } of skin.get(`${name}-${size}`, 'piece')) {
     assert.ok(items.length <= 3 && items.every(({ shape }) => shape.fill && !shape.stroke), `${name}-${size} is one to three flat faces (11.2.1, Low piles)`);
   }
