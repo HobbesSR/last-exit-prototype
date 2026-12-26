@@ -64,6 +64,42 @@ function furnitureBinding(o) {
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
 
+/**
+ * The edges of void that ground closes in: a sealed middle or a hole in the map, never the outside all round it. Boxes that
+ * touch along a side are one void.
+ */
+function pocketEdges(map) {
+  const boxes = voidBoxes(map), outer = new Set(boxes.filter(b => b.x <= 0 || b.y <= 0 || b.x + b.w >= map.width || b.y + b.h >= map.height));
+  const touches = (a, b) => (a.x + a.w === b.x || b.x + b.w === a.x) && a.y < b.y + b.h && b.y < a.y + a.h
+    || (a.y + a.h === b.y || b.y + b.h === a.y) && a.x < b.x + b.w && b.x < a.x + a.w;
+  for (const a of outer) for (const b of boxes) if (!outer.has(b) && touches(a, b)) outer.add(b);
+  const pockets = boxes.filter(b => !outer.has(b)), within = (x, y) => pockets.some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  return pockets.length ? { within, edges: voidEdges(map).filter(e => within((e.x1 + e.x2) / 2 + e.nx, (e.y1 + e.y2) / 2 + e.ny)) } : null;
+}
+
+/**
+ * A pocket of void beside a roof is a tower above it, so its edge is drawn again over the roof: the shadow on the roof and the
+ * coping over the eave (#1835). It fades with the roof, and the same edge on the ground takes over.
+ */
+function recordPocketEdges(cache, key, roof, pockets, skin, color) {
+  const bands = skin.bands.filter(b => b.kind === 'band'), coping = bands.filter(b => b.d0 >= 0), shadow = bands.filter(b => b.d0 < 0), reach = Math.max(...coping.map(b => b.d1));
+  const record = (...box) => cache.record(...box, key);
+  for (const c of roof.cells) {
+    const { x, y, w, h } = cellBox(roof, c);
+    for (const [nx, ny, x1, y1, x2, y2] of [[0, -1, x, y, x + w, y], [0, 1, x, y + h, x + w, y + h], [-1, 0, x, y, x, y + h], [1, 0, x + w, y, x + w, y + h]]) {
+      if (!pockets.edges.some(e => e.nx === nx && e.ny === ny && e.x1 <= x1 && e.x2 >= x2 && e.y1 <= y1 && e.y2 >= y2)) continue;
+      recordPolygonEdge(record, { x1, y1, x2, y2, nx, ny }, skin, color);
+      // The coping carries on round a corner of the roof that stands into the pocket.
+      const [tx, ty] = [Math.sign(x2 - x1), Math.sign(y2 - y1)];
+      // So does the shadow round a corner of the pocket, laid once.
+      for (const [px, py, s] of [[x1, y1, -1], [x2, y2, 1]]) {
+        const sides = [-1, 1].filter(n => pockets.within(px + s * tx + n * nx, py + s * ty + n * ny)).length, more = sides === 2 ? coping : !sides && ny ? shadow : [];
+        if (more.length) recordPolygonEdge(record, { x1: px, y1: py, x2: px + s * tx * reach, y2: py + s * ty * reach, nx, ny }, { ...skin, bands: more }, color);
+      }
+    }
+  }
+}
+
 // Paint into the host tile first so its eave occludes the inner glass, even mid-fade.
 function recordExteriorPanes(cache, key, group, decals, reach, ink) {
   if (!decals) return;
@@ -323,6 +359,26 @@ function recordRunArt(record, { art, ink, overrides }, { outline, binding, thick
   recordRun({ record, wallCache: solid ? wallCache : null, contourRole: entry.lod.outer }, outline, skin, role, thickness, params);
 }
 
+/** An awning as a run along its wall, in the paint its theme names. */
+function recordAwning(record, style, d) {
+  const x = d.x + d.w / 2, y = d.y + d.h / 2, [ends, thickness] = {
+    S: [[d.x, y, d.x + d.w, y], d.h], N: [[d.x + d.w, y, d.x, y], d.h], E: [[x, d.y + d.h, x, d.y], d.w], W: [[x, d.y, x, d.y + d.h], d.w],
+  }[d.side];
+  const outline = { points: [{ x: ends[0], y: ends[1] }, { x: ends[2], y: ends[3] }], closed: false, material: d.theme };
+  recordRunArt(record, style, { outline, binding: decalBinding(d), thickness }, null, null);
+}
+
+/** Smashed glass along a gap: whole repeats of the picture, each about its own width, at its own depth from the wall. */
+function recordBrokenWindow(cache, entry, binding, d, ink, angle) {
+  const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, art = pointSize(entry);
+  const count = Math.max(1, Math.round(length / art.w)), step = length / count, out = d.side === 'S' || d.side === 'E' ? 1 : -1;
+  const edge = d.side === 'S' ? d.y : d.side === 'N' ? d.y + d.h : d.side === 'E' ? d.x : d.x + d.w;
+  for (let i = 0; i < count; i++) {
+    const at = (along ? d.x : d.y) + step * (i + 0.5), across = edge + out * art.h / 2, [x, y] = along ? [at, across] : [across, at];
+    recordPoint(cache, entry, binding, { x, y }, { ink }, { x: x - step / 2, y: y - art.h / 2, w: step, h: art.h }, null, { angle });
+  }
+}
+
 /**
  * Record the map's static drawings into `cache` in `ink` and the art options, with `art` the compiled catalog
  * (`compileCatalog`), and its labels through
@@ -388,7 +444,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   // Save only exterior panes for the overhead pass, after roof groups exist.
   const exteriorPanes = new Map();
   for (const d of map.decals || []) {
-    if (d.marks === 'window') {
+    if (d.marks === 'awning') {
+      recordAwning(objects, style, d);
+      continue;
+    }
+    if (d.marks === 'window' && d.theme !== 'broken') {
       const surface = windowSurface(map, d);
       if (surface === 'shared') continue;
       if (surface !== 'ground') {
@@ -402,6 +462,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const cx = along ? d.x + d.w / 2 : d.side === 'E' ? d.x + depth / 2 : d.x + d.w - depth / 2;
     const cy = !along ? d.y + d.h / 2 : d.side === 'S' ? d.y + depth / 2 : d.y + d.h - depth / 2;
     const angle = d.side === 'S' ? 0 : d.side === 'N' ? Math.PI : d.side === 'E' ? -Math.PI / 2 : Math.PI / 2;
+    if (d.theme === 'broken') { recordBrokenWindow(cache, entry, binding, d, ink, angle); continue; }
     recordPoint(cache, entry, binding, { x: cx, y: cy }, { ink, theme: d.theme },
       { x: cx - length / 2, y: cy - depth / 2, w: length, h: depth }, null, { angle });
   }
@@ -606,6 +667,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     ink,
     surface: { fill: resolved.roofFill, eave: resolved.roofEave, rim: resolved.roofRim, ridge: resolved.roofRidge, vent: resolved.roofVent },
   });
+  const pockets = pocketEdges(map);
   // Each declared roof's appearance, and whether it is its building's primary roof (the one carrying marks).
   for (const { roof, resolved, primary } of resolveDeclaredRoofs(map, artOpts)) {
     const key = `roof:${roof.id}`;
@@ -623,6 +685,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
       if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, role, overdraw);
     }
+    if (pockets) recordPocketEdges(cache, key, roof, pockets, voidSkin, themeRole);
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);
       if (!wantsVent && !resolved.roofMarks.length) continue;

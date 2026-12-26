@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-10 -20 116 40"
+   width="116"
+   height="40"
+   version="1.1"
+   id="svg3"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs3" />
+  <!-- A shop awning seen from above: canvas in broad stripes, the wall along the top and its front edge along the bottom. -->
+  <rect
+     id="gauge"
+     x="-9.6000004"
+     y="-15.6"
+     width="115.2"
+     height="31.200001"
+     fill="none"
+     style="stroke-width:1.2" />
+  <g
+     id="run">
+    <rect
+       data-role="material"
+       x="0"
+       y="-13"
+       width="96"
+       height="26"
+       fill="#c9775f"
+       id="rect1" />
+  </g>
+  <rect
+     id="pattern-tile"
+     x="0"
+     y="-13"
+     width="48"
+     height="26"
+     fill="none" />
+  <g
+     id="pattern">
+    <rect
+       data-role="awning.stripe"
+       x="12"
+       y="-13"
+       width="24"
+       height="26"
+       fill="#cfc5af"
+       id="rect2" />
+  </g>
+  <g
+     id="rail-over">
+    <line
+       data-stroke-role="material.dark"
+       x1="0"
+       y1="13"
+       x2="96"
+       y2="13"
+       stroke="#5b4240"
+       stroke-width="3"
+       id="line2" />
+  </g>
+  <g
+     id="cap">
+    <line
+       data-stroke-role="material.dark"
+       x1="0"
+       y1="-13"
+       x2="0"
+       y2="14.5"
+       stroke="#5b4240"
+       stroke-width="3"
+       id="line3" />
+  </g>
+</svg>

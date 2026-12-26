@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -20 116 40" width="116" height="40">
+  <!-- A shop awning seen from above: canvas in broad stripes, the wall along the top and its front edge along the bottom. -->
+  <rect id="gauge" x="0" y="-13" width="96" height="26" fill="none"/>
+  <g id="run"><rect data-role="material" x="0" y="-13" width="96" height="26" fill="#c9775f"/></g>
+  <rect id="pattern-tile" x="0" y="-13" width="48" height="26" fill="none"/>
+  <g id="pattern"><rect data-role="awning.stripe" x="12" y="-13" width="24" height="26" fill="#cfc5af"/></g>
+  <g id="rail-over"><line data-stroke-role="material.dark" x1="0" y1="13" x2="96" y2="13" stroke="#5b4240" stroke-width="3"/></g>
+  <g id="cap"><line data-stroke-role="material.dark" x1="0" y1="-13" x2="0" y2="14.5" stroke="#5b4240" stroke-width="3"/></g>
+</svg>

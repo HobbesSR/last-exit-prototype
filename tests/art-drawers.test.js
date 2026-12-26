@@ -775,6 +775,8 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
   recordStatic(cacheOff, map, { ink: themeColors('signature'), palette: 'signature', lighting: true, wear: false, art: fullCatalog }, new Map(), () => {});
   assert.equal(cacheOn.drawings.length - cacheOff.drawings.length, 7, 'wear:false omits all 7 cosmetic wear/scar mark drawings');
   assert.equal(decalBinding({ marks: 'window', theme: 'depot' }).asset, 'decal-window');
+  assert.equal(decalBinding({ marks: 'window', theme: 'broken' }).asset, 'decal-window-broken');
+  assert.equal(decalBinding({ marks: 'awning', theme: 'fadedMint' }).asset, 'awning');
   assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
 });
 
@@ -874,6 +876,36 @@ test('window decals on an uncovered wall, a shared edge and an exposed multi-cel
   assert.deepEqual(record([decal]), [ground, overhead + 1], 'ends flush at the neighbor and spans two cells');
   assert.deepEqual(record([{ ...decal, x: 160 }]), [ground, overhead], 'partial abutment cannot project onto a neighbor');
   assert.deepEqual(record([{ ...decal, x: 320 }]), [ground + 1, overhead], 'one ground spill away from roofs');
+});
+
+test('a smashed window and an awning are drawn on the ground beside a roof, never over it', () => {
+  const counts = decals => {
+    const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'shop', x: 100, y: 100, w: 200, h: 120 }], decals });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return [cache.drawings.length, cache.overheadDrawings.length, cache.shadows.length];
+  };
+  const [ground, overhead, shadows] = counts([]);
+  for (const side of ['N', 'E', 'S', 'W']) {
+    const flat = side === 'N' || side === 'S', at = { side, x: side === 'E' ? 300 : side === 'W' ? 76 : 104, y: side === 'S' ? 220 : side === 'N' ? 76 : 104, w: flat ? 192 : 24, h: flat ? 24 : 96 };
+    assert.deepEqual(counts([{ ...at, marks: 'window', theme: 'broken' }]), [ground + (flat ? 2 : 1), overhead, shadows], `${side}: one repeat to each 96 units`);
+    const [drawn, over, cast] = counts([{ ...at, marks: 'awning', theme: 'weatheredCoral' }]);
+    assert.ok(drawn > ground, side);
+    assert.deepEqual([over, cast], [overhead, shadows], `${side}: under the actors, with no shadow`);
+  }
+});
+
+test('a pocket of void beside a roof raises its edge over the roof, and the map\'s own edge does not', () => {
+  const S = 40, drawn = (width, holes) => {
+    const cells = [0, 1].map(x => ({ x, y: 0 })), rows = Array.from({ length: 6 }, (_, y) => ({ y, runs: holes(y) }));
+    const { map } = arena({ cols: 3, rows: 3, roofs: [{ id: 'r', buildingId: 'b', origin: { x: 80, y: 80 }, bounds: { x: 80, y: 80, w: 80, h: 40 }, cellSize: S, cells }], buildings: [{ id: 'b', x: 80, y: 80, w: 80, h: 40 }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, { ...map, width, height: 240, playableArea: { cellSize: S, rows } }, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return cache.overheadDrawings.length;
+  };
+  const plain = drawn(240, () => [[0, 6]]);
+  assert.ok(drawn(240, y => y === 3 ? [[0, 2], [4, 6]] : [[0, 6]]) >= plain + 2, 'an edge over each of the two roof cells');
+  assert.equal(drawn(240, y => y >= 3 ? [[0, 2], [4, 6]] : [[0, 6]]), plain, 'void that runs out to the edge of the map stays as it was');
 });
 
 test('salvage draws distinct fitted details in both orientations', () => {

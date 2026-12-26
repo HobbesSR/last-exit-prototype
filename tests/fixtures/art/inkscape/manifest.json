@@ -947,6 +947,27 @@
       ]
     },
     {
+      "asset": "decal-window-broken",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "decal-window-broken--resave--inkscape.svg",
+        "decal-window-broken--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "awning",
+      "edit": "thicker-gauge",
+      "actions": [
+        "select-by-id:gauge",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "awning--thicker-gauge--inkscape.svg",
+        "awning--thicker-gauge--plain.svg"
+      ]
+    },
+    {
       "asset": "decal-door-hut",
       "edit": "resave",
       "actions": [],

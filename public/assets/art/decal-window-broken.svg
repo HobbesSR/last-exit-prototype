@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-52 -28 104 44" width="104" height="44">
+  <!-- A smashed shop window, one repeat wide. The gap in the wall is the strip above the footprint: a sill with teeth of glass still in it. What fell out lies on the pavement below. -->
+  <rect id="footprint" x="-48" y="-12" width="96" height="24" fill="none"/>
+  <rect id="sill" data-role="decal.sill" x="-48" y="-21" width="96" height="6" fill="#4b5a63"/>
+  <g id="teeth" data-role="decal.glass" fill="#7fa3a8">
+    <polygon points="-48,-15 -34,-15 -41,-7"/>
+    <polygon points="-20,-15 -9,-15 -17,-10"/>
+    <polygon points="14,-15 32,-15 27,-6"/>
+    <polygon points="38,-15 48,-15 46,-9"/>
+  </g>
+  <g id="shards" data-role="decal.glass.light" fill="#b9d2d2">
+    <polygon points="-41,3 -30,-2 -25,8 -35,11"/>
+    <polygon points="-16,-3 -6,-6 -9,5"/>
+    <polygon points="0,4 15,-2 19,7 7,12"/>
+    <polygon points="28,-3 39,-1 33,8"/>
+  </g>
+</svg>

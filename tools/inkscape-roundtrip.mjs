@@ -113,6 +113,8 @@ export const EDITS = [
   { asset: 'mark-faded-panel', edit: 'resave', actions: [] },
   { asset: 'mark-scorch-group', edit: 'resave', actions: [] },
   { asset: 'decal-window', edit: 'resave', actions: [] },
+  { asset: 'decal-window-broken', edit: 'resave', actions: [] },
+  { asset: 'awning', edit: 'thicker-gauge', actions: ['select-by-id:gauge', 'transform-scale:1.2'] },
   { asset: 'decal-door-hut', edit: 'resave', actions: [] },
   { asset: 'freight-hinge', edit: 'resave', actions: [] },
   { asset: 'masonry-break', edit: 'grow-chunk', actions: ['select-by-id:chunk-1', 'transform-scale:1.2'] },

@@ -857,6 +857,24 @@
         }
       }
     },
+    "decal-window-broken": {
+      "svg": "/assets/art/decal-window-broken.svg",
+      "params": {
+        "point": {
+          "footprint.width": 96,
+          "footprint.height": 24
+        }
+      }
+    },
+    "awning": {
+      "svg": "/assets/art/awning.svg",
+      "params": {
+        "run": {
+          "thickness": 26,
+          "pattern.repeat": 48
+        }
+      }
+    },
     "decal-door-hut": {
       "svg": "/assets/art/decal-door-hut.svg",
       "params": {
@@ -1991,6 +2009,24 @@
       "params": {
         "footprint.width": 44,
         "footprint.height": 24
+      }
+    },
+    "decal.window.broken": {
+      "asset": "decal-window-broken",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 96,
+        "footprint.height": 24
+      }
+    },
+    "decal.awning": {
+      "asset": "awning",
+      "drawer": "run",
+      "overrides": {},
+      "params": {
+        "thickness": 26,
+        "pattern.repeat": 48
       }
     },
     "decal.door.hut": {

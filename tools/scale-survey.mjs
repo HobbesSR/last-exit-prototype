@@ -4,6 +4,8 @@
 //   node tools/scale-survey.mjs --regions 1 3 [--types hall,depot] [--each 1] [--zoom 0.6] [--preview]
 //     [--at 150_0,84_102] only the regions whose captures end so
 //     [--skins boulder]   the skin on low rubble (#1829): boulder, mixed, slab, brick, earth or waste
+//     [--roofs]          every roof drawn, as from outside, instead of all revealed
+//     [--look 0.5,0.5]    where the camera points (a fraction of the region's box)
 //     [--eye 0.5,0.5]     what a contestant standing there sees: fog, closed roofs and all (a fraction of the region's box)
 // Pictures go to test-results/scale-survey. They are reports, so attach them to an issue and never commit them (33).
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -27,7 +29,7 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 
 const { values: flags, positionals } = parseArgs({ allowPositionals: true, options: {
   table: { type: 'boolean' }, lineup: { type: 'boolean' }, regions: { type: 'boolean' }, preview: { type: 'boolean' }, eye: { type: 'string' }, at: { type: 'string' },
-  types: { type: 'string' }, each: { type: 'string', default: '1' }, zoom: { type: 'string' }, tag: { type: 'string', default: '' }, skins: { type: 'string' } } });
+  roofs: { type: 'boolean' }, look: { type: 'string' }, types: { type: 'string' }, each: { type: 'string', default: '1' }, zoom: { type: 'string' }, tag: { type: 'string', default: '' }, skins: { type: 'string' } } });
 const CELL = SCALE.worldUnitsPerCell, METRE = SCALE.worldUnitsPerMetre, folder = 'test-results/scale-survey';
 const CONTESTANT = 2 * SCALE.cells.contestantRadius * CELL;
 const VIEW = { width: 1920, height: 1080 };
@@ -109,11 +111,11 @@ if (flags.regions) for (const seed of positionals.map(Number)) {
     const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) + 1 - x0, h = Math.max(...ys) + 1 - y0;
     const zoom = Number(flags.zoom ?? Math.min(1.12, VIEW.width / ((w + 4) * CELL), VIEW.height / ((h + 4) * CELL)));
     // Both bodies stand at each way in, as a hunter and a contestant would arrive.
-    const [fx, fy] = (flags.eye ?? '').split(',').map(Number), eye = flags.eye
+    const [lx, ly] = (flags.look ?? '0.5,0.5').split(',').map(Number), [fx, fy] = (flags.eye ?? '').split(',').map(Number), eye = flags.eye
       ? actor('self', 'contestant', (x0 + w * fx) * CELL + origin.x, (y0 + h * fy) * CELL + origin.y) : undefined;
     const stands = portalStands(brief).map(s => s.points[Math.floor(s.points.length / 2)]).filter(Boolean);
     shots.push({ name: `${seed}-${brief.id.replace(/\W+/g, '_')}${flags.tag}`, zoom, map, bodies, eye,
-      camera: eye ? { x: eye.x, y: eye.y } : { x: (x0 + w / 2) * CELL + origin.x, y: (y0 + h / 2) * CELL + origin.y },
+      camera: eye ? { x: eye.x, y: eye.y } : { x: (x0 + w * lx) * CELL + origin.x, y: (y0 + h * ly) * CELL + origin.y },
       players: eye ? [eye] : stands.map((p, i) => actor(`p${i}`, i % 2 ? 'gladiator' : 'contestant', p.x + origin.x, p.y + origin.y)), captions: [] });
   }
 }
@@ -147,6 +149,8 @@ if (shots.length) {
         }
       }, { shot, viewport: VIEW });
       await page.waitForFunction(() => window.fixture.scene?.ready);
+      // An unfogged view fades every roof, so hold them shut.
+      if (flags.roofs) await page.evaluate(() => { for (const { group } of window.fixture.scene.covers) Object.defineProperty(group, 'alpha', { get: () => 1, set() {} }); });
       // Every tile in view has its art, and every visible overhead group too, so no picture has a hole in it.
       await page.waitForFunction(() => {
         const { scene, camera } = window.fixture, view = scene.cameraView();
