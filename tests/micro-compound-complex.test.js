@@ -6,11 +6,12 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
-import { hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
+import { validatePortalReach } from '../map/micro/portals.ts';
 import { frontSide } from '../map/micro/placeables/furniture.ts';
-import { bounds, circle } from '../shared/shape.ts';
+import { circle } from '../shared/shape.ts';
 import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
+import { hunterGround } from './helpers/hunter-ground.js';
 
 // The compound as a complex of large buildings (#1835, 54.2), behind `compoundLayout: 'complex'`.
 
@@ -36,29 +37,6 @@ const cases = [...buildAll(SITES, [1, 2, 3]), ...buildAll({ barracks: SITES.barr
 const small = buildAll(Object.fromEntries([[16, 16], [20, 20], [24, 24], [34, 24]].map(([w, h]) => [`${w} x ${h}`,
   [cellsOf(w, h), [portal('h', 6, 0), portal('h', w - 9, h), portal('v', 0, h - 9), portal('v', w, 6)]]])), [1, 2, 3, 4, 5, 6]);
 const spaceAt = (spaces, x, y) => spaces.find(s => s.cells.some(c => c.x === Math.floor(x / SIZE) && c.y === Math.floor(y / SIZE)))?.id;
-
-/** Points an eighth of a cell apart where a hunter's body stands clear, and those it reaches from the first portal. */
-function hunterGround(result, solid) {
-  const Q = 8, step = SIZE / Q, r = hunterClearance(SIZE), cells = result.brief.cells;
-  const w = (Math.max(...cells.map(c => c.x)) + 1) * Q + 1, h = (Math.max(...cells.map(c => c.y)) + 1) * Q + 1, open = new Uint8Array(w * h);
-  for (const c of cells) for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) open[(c.y * Q + j) * w + c.x * Q + i] = 1;
-  for (const s of solid) {
-    const b = bounds(s);
-    for (let j = Math.max(0, Math.floor((b.y - r) / step)); j <= Math.min(h - 1, Math.ceil((b.y + b.h + r) / step)); j++)
-      for (let i = Math.max(0, Math.floor((b.x - r) / step)); i <= Math.min(w - 1, Math.ceil((b.x + b.w + r) / step)); i++)
-        if (open[j * w + i] && shapesOverlap(s, circle(i * step, j * step, r))) open[j * w + i] = 0;
-  }
-  const door = result.brief.portals.find(p => p.axis === 'h' && p.y === 0), queue = [Math.round((door.x + door.length / 2) * Q)], reached = new Uint8Array(w * h);
-  assert.ok(open[queue[0]], 'the flood starts on open ground');
-  reached[queue[0]] = 1;
-  for (let n = 0; n < queue.length; n++) for (const d of [1, -1, w, -w]) {
-    const k = queue[n] + d;
-    if (open[k] && !reached[k]) { reached[k] = 1; queue.push(k); }
-  }
-  return { at: (cell, inside) => {
-    for (let j = 1; j < Q; j++) for (let i = 1; i < Q; i++) { const k = (cell.y * Q + j) * w + cell.x * Q + i; inside(open[k], reached[k]); }
-  } };
-}
 
 /** The ground outside the buildings, in connected stretches: the street, then each court or closed yard. */
 function openGround(result, spaces) {

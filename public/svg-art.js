@@ -27,7 +27,7 @@ export const SVG_WHITELIST = Object.freeze({
   common: Object.freeze(['id', 'transform', 'style', 'class']),
   /** The `data-*` attributes drawers read (29.4.1 "SVG art"). */
   // Numbers with no picture are the binding's (`params`, the hybrid), never an SVG attribute.
-  data: Object.freeze(['data-role', 'data-stroke-role', 'data-fit']),
+  data: Object.freeze(['data-role', 'data-stroke-role', 'data-fit', 'data-contract', 'data-join']),
   /** Editor bookkeeping: skipped with everything inside it. */
   ignoredElements: Object.freeze(['metadata', 'title', 'desc', 'sodipodi:namedview', 'inkscape:page', 'inkscape:perspective']),
   /** Editor attribute namespaces, skipped. */

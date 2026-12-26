@@ -493,6 +493,22 @@
         }
       }
     },
+    "masonry-break": {
+      "svg": "/assets/art/masonry-break.svg",
+      "params": {
+        "overdraw": {
+          "cut.depth": 7
+        }
+      }
+    },
+    "roof-torn": {
+      "svg": "/assets/art/roof-torn.svg",
+      "params": {
+        "overdraw": {
+          "eave.reach": 13
+        }
+      }
+    },
     "roof-vent": {
       "svg": "/assets/art/roof-vent.svg",
       "params": {
@@ -1418,6 +1434,92 @@
         "pattern.phase": 16,
         "pattern.repeat": 24,
         "pattern.inset": 0
+      }
+    },
+    "break.end": {
+      "asset": "masonry-break",
+      "drawer": "overdraw",
+      "overrides": {
+        "cut.depth": 4,
+        "cut.share": 0.25,
+        "rubble.blend": 0.5
+      },
+      "params": {
+        "cut.depth": 4,
+        "cut.share": 0.25,
+        "rubble.blend": 0.5
+      }
+    },
+    "break.scatter": {
+      "asset": "masonry-break",
+      "drawer": "overdraw",
+      "overrides": {
+        "count": 11,
+        "out.from": 1,
+        "out.to": 23,
+        "out.lean": 1.3,
+        "stray": 4,
+        "side": 2,
+        "fan": 0.35,
+        "size.min": 1.2,
+        "size.max": 4.5,
+        "size.lean": 2.2,
+        "chunk.from": 5,
+        "ground.blend": 0.3
+      },
+      "params": {
+        "cut.depth": 7,
+        "count": 11,
+        "out.from": 1,
+        "out.to": 23,
+        "out.lean": 1.3,
+        "stray": 4,
+        "side": 2,
+        "fan": 0.35,
+        "size.min": 1.2,
+        "size.max": 4.5,
+        "size.lean": 2.2,
+        "chunk.from": 5,
+        "ground.blend": 0.3
+      }
+    },
+    "break.seam": {
+      "asset": "masonry-break",
+      "drawer": "overdraw",
+      "overrides": {
+        "rest": 5,
+        "step": 5,
+        "taper": 7.5,
+        "taper.least": 0.27,
+        "stone.share": 0.42,
+        "spread": 5,
+        "inward": 0.35,
+        "size.min": 1.8,
+        "size.max": 6.2,
+        "size.lean": 2.2,
+        "chunk.from": 4
+      },
+      "params": {
+        "cut.depth": 7,
+        "rest": 5,
+        "step": 5,
+        "taper": 7.5,
+        "taper.least": 0.27,
+        "stone.share": 0.42,
+        "spread": 5,
+        "inward": 0.35,
+        "size.min": 1.8,
+        "size.max": 6.2,
+        "size.lean": 2.2,
+        "chunk.from": 4
+      }
+    },
+    "roof.torn": {
+      "asset": "roof-torn",
+      "drawer": "overdraw",
+      "overrides": {},
+      "params": {
+        "eave.reach": 13
       }
     },
     "roof.vent": {

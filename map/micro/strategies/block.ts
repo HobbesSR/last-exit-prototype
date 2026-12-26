@@ -17,6 +17,7 @@ import { asksForCompound } from './depot-compound.ts';
 import { asksForLaydown } from './laydown.ts';
 import { buildOpen } from './open.ts';
 import { buildRuins } from './ruins.ts';
+import { demolishedAsked } from './ruins-demolished.ts';
 import { createCirculationCheck } from './block-circulation.ts';
 
 /**
@@ -88,7 +89,8 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   const buildingStyles = brief.parameters?.buildingStyles;
   // A depot lot also takes the block's `spareGround` and `depotLayout` (experimental, 54.2).
   const lots = plan.lots.map(lot => {
-    const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}) };
+    const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}),
+      ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}) };
     return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;
   });
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,

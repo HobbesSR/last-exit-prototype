@@ -344,6 +344,8 @@ export interface Building extends Box {
 export interface RoofAppearance extends BuildingAppearance {
   /** Open freight lids use the container's own paint (#2035). */
   freightPaint?: ColourName | undefined;
+  /** Cells beside this roof that lost theirs, on its own grid: the edge towards one is drawn torn (#1830). */
+  torn?: Cell[] | undefined;
 }
 
 export interface Roof {
@@ -437,6 +439,10 @@ export interface ObstacleAppearance {
   furniture?: { piece: FurniturePiece; variant: number } | undefined;
   /** Nose direction. The static interaction lives on the opposite side. */
   car?: 'E' | 'S' | 'W' | 'N' | undefined;
+  /** The ends of a straight wall that broke off. They are drawn ragged, with stones; the body keeps its box (#1830). */
+  torn?: ('N' | 'E' | 'S' | 'W')[] | undefined;
+  /** A pile of fallen wall: stones are drawn where it rests against one still standing. */
+  masonry?: boolean | undefined;
   /** Which vehicle a `car` is, painted in `material`. Absent is the first small sedan in its fixed paint. */
   carForm?: CarForm | undefined;
   /** Its boot stands open and empty, so a player can tell it from one worth searching. */

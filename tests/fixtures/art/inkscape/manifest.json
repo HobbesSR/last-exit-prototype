@@ -965,6 +965,30 @@
       ]
     },
     {
+      "asset": "masonry-break",
+      "edit": "grow-chunk",
+      "actions": [
+        "select-by-id:chunk-1",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "masonry-break--grow-chunk--inkscape.svg",
+        "masonry-break--grow-chunk--plain.svg"
+      ]
+    },
+    {
+      "asset": "roof-torn",
+      "edit": "move-eave",
+      "actions": [
+        "select-by-id:eave-1",
+        "transform-translate:0,2"
+      ],
+      "files": [
+        "roof-torn--move-eave--inkscape.svg",
+        "roof-torn--move-eave--plain.svg"
+      ]
+    },
+    {
       "asset": "decal-door-freight",
       "edit": "resave",
       "actions": [],

@@ -1156,3 +1156,87 @@ test('known weapons enlarge and carry tier across the body until marker zoom', a
     }
   }
 });
+
+test('broken masonry is drawn ragged and joined to its rubble, the same way each time', () => {
+  const hull = [[8, 0], [40, 0], [48, 8], [48, 40], [40, 48], [8, 48], [0, 40], [0, 8]].map(([x, y]) => ({ x: x - 24, y: y - 24 }));
+  const drawn = (torn, masonry, roofTorn) => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [
+      { id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...(torn ? { torn } : {}) } },
+      { id: 'pile', kind: 'low-rubble', x: 180, y: 206, w: 48, h: 48, points: hull, appearance: { masonry } },
+    ] });
+    map.roofs = [{ id: 'roof', groupId: 'roof', bounds: { x: 336, y: 336, w: 96, h: 48 }, origin: { x: 336, y: 336 }, cellSize: 48, cells: [{ x: 0, y: 0 }, { x: 1, y: 0 }], thresholds: [],
+      appearance: roofTorn ? { torn: [{ x: 2, y: 0 }] } : {} }];
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const walls = [...cache.drawings, ...cache.overheadDrawings].filter(d => d.wall).map(({ wall }) => { const { g, calls } = recorder(); wall.draw(g, 1, false, true); return calls; });
+    return JSON.stringify([cache.drawings, walls]);
+  };
+  const plain = drawn(undefined, false, false);
+  for (const [name, args] of Object.entries({ torn: [['E'], false, false], seam: [undefined, true, false], roof: [undefined, false, true] })) {
+    const text = drawn(...args);
+    assert.ok(text !== plain, `${name} changes the drawing`);
+    assert.ok(text === drawn(...args), `${name}: a restyle draws the same stones`);
+  }
+});
+
+test('the stones at a torn end are low: under every wall, with a low shadow, and the wall stays inside its solid', () => {
+  const box = { x: 160, y: 200, w: 96, h: 12 };
+  const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'joined', kind: 'ruin-wall', x: 150, y: 212, w: 12, h: 60, appearance: { material: 'dirtyCream' } }, { id: 'wall', kind: 'ruin-wall', ...box, appearance: { material: 'dirtyCream', torn: ['E'] } }] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const filled = cache.drawings.filter(d => d.wall).map(({ wall }) => { const { g, calls } = recorder(); wall.draw(g, 1, false, true); return calls.filter(([m]) => m === 'fillPoints').flatMap(([, [points]]) => points.map(p => p.x)); });
+  assert.equal(filled.length, 3);
+  const [stones, ...walls] = filled.map(xs => Math.max(...xs));
+  assert.ok(stones > box.x + box.w && stones <= box.x + box.w + 8, `the stones come first and spill out a little: ${stones}`);
+  assert.ok(walls.every(x => x <= box.x + box.w), 'no wall is drawn past its solid');
+  assert.ok(cache.shadowTier.includes('prop'), 'the stones cast a low shadow');
+});
+
+test('zoomed out, a torn wall keeps its face as long as the wall beside it does', () => {
+  const spans = torn => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...torn } }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return cache.drawings.filter(d => d.wall).map(d => d.wall.thickness);
+  };
+  assert.deepEqual([...new Set(spans({ torn: ['E', 'W'] }))], spans({}));
+});
+
+test('a torn roof has room for its ragged edge, whatever its overhang', () => {
+  for (const overhang of [0, 6]) for (const torn of [undefined, [{ x: 1, y: 0 }]]) {
+    const { map } = arena({ cols: 12, rows: 12 });
+    map.roofs = [{ id: 'roof', groupId: 'roof', bounds: { x: 336, y: 336, w: 48, h: 48 }, origin: { x: 336, y: 336 }, cellSize: 48, overhang, cells: [{ x: 0, y: 0 }], thresholds: [], appearance: { torn } }];
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const { bounds } = cache.groups.get('roof:roof'), reach = [];
+    for (const { wall } of cache.overheadDrawings.filter(d => d.wall)) {
+      const { g, calls } = recorder();
+      wall.draw(g, 16, false, true);
+      let pen = 0;
+      for (const [method, args] of calls) {
+        if (method === 'lineStyle') [pen] = args;
+        else if (method === 'lineBetween') reach.push(args[2] + pen / 2);
+        else if (method === 'strokePoints') reach.push(...args[0].map(p => p.x + pen / 2));
+      }
+    }
+    assert.ok(Math.max(...reach) <= bounds.x + bounds.w, `overhang ${overhang}, ${torn ? 'torn' : 'whole'}: ${Math.max(...reach)} in ${bounds.x + bounds.w}`);
+    if (!torn) assert.equal(bounds.w, 48 + 2 * (overhang + 8), 'a whole roof keeps its texture size');
+  }
+});
+
+test('a torn end stays inside its wall, and only a straight wall has one', async () => {
+  const { tornOutline, tornEdges } = await import('../public/broken-masonry.js'), { readOverdrawSkin } = await import('../public/overdraw-drawer.js');
+  const entry = fullCatalog.get('masonry-break'), sheet = { skin: readOverdrawSkin(entry.art), params: resolveParams(entry, ART_BINDINGS['break.end']) };
+  const wall = { kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { torn: ['W', 'E'] } };
+  const points = tornOutline(wall, sheet);
+  assert.ok(points.length > 4 && points.every(p => p.x >= 160 && p.x <= 256 && p.y >= 200 && p.y <= 212));
+  assert.ok(!points.some(p => p.x === 160 && p.y === 200), 'the broken corners are gone');
+  assert.ok(Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)) >= 96 - 14, 'an end loses at most the bite');
+  const box = tornOutline({ ...wall, appearance: {} }, sheet);
+  assert.equal(box.length, 4);
+  // A pier meets the middle of its south side: the join stays open, in the same place, and both breaks are outlined.
+  const south = points.findIndex((p, i) => p.y === 212 && points[(i + 1) % points.length].y === 212 && Math.abs(p.x - points[(i + 1) % points.length].x) > 48);
+  const edges = tornEdges(box, points, [true, true, [[0, 0.25], [0.5, 1]], true]), from = points[south].x, to = points[(south + 1) % points.length].x;
+  assert.deepEqual(edges[south].map(span => span.map(t => Math.round(from + (to - from) * t))), [[Math.round(from), 232], [208, Math.round(to)]]);
+  assert.ok(edges.every((e, i) => i === south || e === true));
+});

@@ -179,6 +179,7 @@ export function rotateRegionElement(element, quarterTurns = 1, cellSize = SCALE.
           return { ...result, x: result.x - rotatedBounds.x, y: result.y - rotatedBounds.y };
         };
         next.appearance = rotateAppearance({ building: roof.appearance }, localBox, localPoint, turns).building;
+        if (roof.appearance.torn) next.appearance.torn = roof.appearance.torn.map(gridCell);
       }
       if (roof.origin || rotatedOrigin.x || rotatedOrigin.y) next.origin = rotatedOrigin;
       return next;
@@ -215,6 +216,10 @@ function rotateObstacle(part, shape, turns) {
   if (appearance.freightHinge) {
     appearance.freightHinge = rotateSide(appearance.freightHinge, turns, ['NW', 'NE', 'SE', 'SW']);
     if (!appearance.freightHinge) return null;
+  }
+  if (appearance.torn) {
+    appearance.torn = appearance.torn.map(side => rotateSide(side, turns));
+    if (appearance.torn.some(side => !side)) return null;
   }
   if (appearance.focalRim) {
     const side = rotateSide(appearance.focalRim.side, turns);

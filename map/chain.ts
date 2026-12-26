@@ -85,6 +85,11 @@ export function withCompoundComplex(library: ChainLibrary): ChainLibrary {
   return withTypeParam(library, 'compound', { compoundLayout: 'complex' });
 }
 
+/** The library with each ruins region, and each block's ruin lots, built as demolished buildings (experimental, #1830, 54.1). */
+export function withDemolishedRuins(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(withTypeParam(library, 'ruins', { ruinsLayout: 'demolished' }), 'block', { ruinsLayout: 'demolished' });
+}
+
 /** The library with each hall laid out as a covered car park with its own doors (experimental, #1831, 54.1). */
 export function withCarPark(library: ChainLibrary): ChainLibrary {
   return withHallDoors(withTypeParam(library, 'hall', { hallLayout: 'car-park' }));

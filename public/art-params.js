@@ -1,5 +1,6 @@
 import { part, boundsOf } from './svg-art.js';
 import { readRunSkin } from './run-drawer.js';
+import { profileDepth, readOverdrawSkin, stripReach } from './overdraw-drawer.js';
 import { readPolygonSkin } from './polygon-drawer.js';
 import { ART_ASSETS, ART_BINDINGS } from './art-catalog.js';
 
@@ -49,6 +50,16 @@ export const DRAWER_PARAMS = Object.freeze({
     own: Object.freeze(['spacing']),
     fixed: () => ({}),
   },
+  overdraw: {
+    // How deep a broken end is cut and how far a torn eave hangs. The rest is where, how many and how large, which no picture holds.
+    extract: art => {
+      const skin = readOverdrawSkin(art), depth = profileDepth(skin, 'cut'), reach = stripReach(skin, 'eave');
+      return { ...(depth && { 'cut.depth': depth }), ...(reach && { 'eave.reach': reach }) };
+    },
+    own: Object.freeze(['cut.share', 'rubble.blend', 'count', 'out.from', 'out.to', 'out.lean', 'stray', 'side', 'fan', 'size.min', 'size.max', 'size.lean', 'chunk.from', 'ground.blend',
+      'rest', 'step', 'taper', 'taper.least', 'stone.share', 'spread', 'inward']),
+    fixed: () => ({}),
+  },
 });
 
 const extracted = new WeakMap();
@@ -81,13 +92,14 @@ export function paramValueProblems(params) {
     if (name === 'spacing.every' && (!Number.isSafeInteger(value) || value < 1)) {
       out.push(`params.spacing.every must be a positive integer, got ${value}`);
     }
-    const size = /(^|\.)(width|height|thickness|spacing|repeat)$/.test(name);
+    const size = /(^|\.)(width|height|thickness|spacing|repeat|step)$|^(cut\.depth|eave\.reach|size\.min)$/.test(name);
     if (size && !(value > 0)) out.push(`params.${name} must be positive, not ${value}`);
   }
   for (const name of Object.keys(params)) if (name.endsWith('.from')) {
     const band = name.slice(0, -'.from'.length), to = params[`${band}.to`];
     if (Number.isFinite(params[name]) && Number.isFinite(to) && !(params[name] < to)) out.push(`params.${band}.from must lie before params.${band}.to`);
   }
+  if (params['size.min'] > params['size.max']) out.push('params.size.min must not be more than params.size.max');
   return out;
 }
 

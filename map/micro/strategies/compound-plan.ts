@@ -29,7 +29,7 @@ export const shared = (a: CellBox, b: CellBox): number => a.x + a.w === b.x || b
   : a.y + a.h === b.y || b.y + b.h === a.y ? Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) : 0;
 
 /** The boxes a building may fill, largest first: fill cells `STREET` from the region's edge, and that far from each other. */
-export function bays(brief: RegionBrief): CellBox[] {
+export function bays(brief: RegionBrief, least = STRUCTURE): CellBox[] {
   const owned = createRegionMask(brief), fill = createFillMask(brief), left = new Set<string>();
   for (const { x, y } of fill.cells) {
     let clear = true;
@@ -37,7 +37,7 @@ export function bays(brief: RegionBrief): CellBox[] {
     if (clear) left.add(`${x},${y}`);
   }
   const mask: RegionMask = { ...owned, has: (x, y) => left.has(`${x},${y}`) }, found: CellBox[] = [];
-  for (let box = largestRectangle(mask, STRUCTURE); box && found.length < 4; box = largestRectangle(mask, STRUCTURE)) {
+  for (let box = largestRectangle(mask, least); box && found.length < 4; box = largestRectangle(mask, least)) {
     const { x, y, w, h } = box;
     found.push({ x, y, w, h });
     for (const c of cellsOf({ x: x - STREET, y: y - STREET, w: w + 2 * STREET, h: h + 2 * STREET })) left.delete(cellKey(c));
