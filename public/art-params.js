@@ -57,6 +57,7 @@ export const DRAWER_PARAMS = Object.freeze({
       return { ...(depth && { 'cut.depth': depth }), ...(reach && { 'eave.reach': reach }) };
     },
     own: Object.freeze(['cut.share', 'rubble.blend', 'count', 'out.from', 'out.to', 'out.lean', 'stray', 'side', 'fan', 'size.min', 'size.max', 'size.lean', 'chunk.from', 'ground.blend',
+      'crest.share', 'big.per', 'big.min', 'big.max', 'big.lean', 'big.apart', 'small.per', 'small.min', 'small.max', 'small.lean', 'small.apart',
       'rest', 'step', 'taper', 'taper.least', 'stone.share', 'spread', 'inward']),
     fixed: () => ({}),
   },
@@ -92,14 +93,14 @@ export function paramValueProblems(params) {
     if (name === 'spacing.every' && (!Number.isSafeInteger(value) || value < 1)) {
       out.push(`params.spacing.every must be a positive integer, got ${value}`);
     }
-    const size = /(^|\.)(width|height|thickness|spacing|repeat|step)$|^(cut\.depth|eave\.reach|size\.min)$/.test(name);
+    const size = /(^|\.)(width|height|thickness|spacing|repeat|step)$|^(cut\.depth|eave\.reach|size\.min|(big|small)\.(per|min))$/.test(name);
     if (size && !(value > 0)) out.push(`params.${name} must be positive, not ${value}`);
   }
   for (const name of Object.keys(params)) if (name.endsWith('.from')) {
     const band = name.slice(0, -'.from'.length), to = params[`${band}.to`];
     if (Number.isFinite(params[name]) && Number.isFinite(to) && !(params[name] < to)) out.push(`params.${band}.from must lie before params.${band}.to`);
   }
-  if (params['size.min'] > params['size.max']) out.push('params.size.min must not be more than params.size.max');
+  for (const size of ['size', 'big', 'small']) if (params[`${size}.min`] > params[`${size}.max`]) out.push(`params.${size}.min must not be more than params.${size}.max`);
   return out;
 }
 

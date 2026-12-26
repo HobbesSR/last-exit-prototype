@@ -1,6 +1,6 @@
 import { compareCells } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity, lowPile, pileHull, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
+  attestPortalConnectivity, lowPile, pileHull, skinPiles, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
   draw, rng, createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
   mergeAssemblies, type CanvasAssembly, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement,
   type RegionMask, builtRegion, areaLootCount, createLootField,
@@ -307,6 +307,6 @@ export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): Buil
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'], accepts: inRoom },
   ]);
   return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
+    builtRegion(brief, skinPiles(brief, elements, 'fallen'), loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
   );
 }

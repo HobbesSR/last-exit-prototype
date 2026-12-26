@@ -15,6 +15,16 @@ export const PLANES = Object.freeze(['ground', 'ground-object', 'overhead']);
 export const DRAWERS = Object.freeze(['point', 'polygon', 'run', 'overdraw']);
 
 /**
+ * How low rubble's skins are mixed (#1829). `patch` is about how far apart, in world units, the ground changes from one skin to another, so the
+ * piles of one bank or one fallen building mostly match, and piles within `join` of each other always do. A pile that asks for a mix takes one of
+ * its skins by position. `fallen` is a ruin's, and leaves out earth, which no building sheds.
+ */
+export const RUBBLE_MIXES = Object.freeze({
+  mixed: Object.freeze({ patch: 420, join: 36, skins: Object.freeze(['slab', 'brick', 'earth', 'waste']) }),
+  fallen: Object.freeze({ patch: 760, join: 36, skins: Object.freeze(['slab', 'brick', 'waste']) }),
+});
+
+/**
  * Assets. `svg` is the served path; `roles` lists the roles it paints. `lod` is the E6 record: the distant
  * marker's outer and inner colours as roles (`hollow: true` draws an outline-only marker for passable openings),
  * and an optional authored low-detail SVG (`svg`). The origin is the SVG's `#footprint` centre for a point asset.
@@ -73,7 +83,8 @@ export const ART_ASSETS = Object.freeze({
   'pickup-access': { svg: '/assets/art/pickup-access.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'pickup-unknown': { svg: '/assets/art/pickup-unknown.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'roof': { svg: '/assets/art/roof.svg', roles: ['roof.fill', 'roof.eave', 'roof.rim', 'roof.ridge'], lod: { outer: 'roof.rim', inner: 'roof.fill' } },
-  'masonry-break': { svg: '/assets/art/masonry-break.svg', roles: ['masonry', 'masonry.light', 'masonry.shade', 'masonry.dark', 'masonry.contour', 'masonry.scree', 'masonry.scree.dark'], lod: { outer: 'masonry.contour', inner: 'masonry' } },
+  'masonry-break': { svg: '/assets/art/masonry-break.svg', roles: ['masonry', 'masonry.light', 'masonry.shade', 'masonry.contour', 'masonry.scree', 'masonry.scree.dark'], lod: { outer: 'masonry.contour', inner: 'masonry' } },
+  'rubble-skins': { svg: '/assets/art/rubble-skins.svg', roles: ['rubble.concrete', 'rubble.concrete.light', 'rubble.concrete.shade', 'rubble.concrete.dark', 'rubble.brick', 'rubble.brick.light', 'rubble.brick.shade', 'rubble.earth', 'rubble.earth.light', 'rubble.earth.shade', 'rubble.wood', 'rubble.wood.shade', 'rubble.steel', 'rubble.steel.light', 'rubble.rust', 'rubble.contour'], lod: { outer: 'rubble.contour', inner: 'rubble.concrete' } },
   'roof-torn': { svg: '/assets/art/roof-torn.svg', roles: ['roof.fill', 'roof.torn.edge', 'roof.batten', 'theme.outline'], lod: { outer: 'roof.torn.edge', inner: 'roof.fill' } },
   'roof-vent': { svg: '/assets/art/roof-vent.svg', roles: ['roof.vent', 'roof.vent.frame', 'roof.vent.slat'], lod: { outer: 'roof.vent.frame', inner: 'roof.vent' } },
   'roof-sign': { svg: '/assets/art/roof-sign.svg', roles: ['sign.backing', 'sign.face', 'sign.stripe'], lod: { outer: 'sign.backing', inner: 'sign.face' } },
@@ -198,10 +209,16 @@ export const ART_BINDINGS = Object.freeze({
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
   // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
   'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
+  // Rubble skins (#1829). `rubble.<skin>` takes the parts named `<skin>-…` in the sheet. `big` and `small` are the pieces heaped on a pile: the
+  // ground each has, their radii and how close they lie. `crest.share` is how far in towards the middle the raised part starts.
+  'rubble.slab': { asset: 'rubble-skins', drawer: 'overdraw', plane: 'ground-object', fit: 'outline', shadow: null, overlay: true, params: { 'crest.share': 0.3, 'big.per': 560, 'big.min': 8, 'big.max': 15, 'big.lean': 1, 'big.apart': 0.95, 'small.per': 520, 'small.min': 2.6, 'small.max': 4.4, 'small.lean': 1, 'small.apart': 1.1 } },
+  'rubble.brick': { asset: 'rubble-skins', drawer: 'overdraw', plane: 'ground-object', fit: 'outline', shadow: null, overlay: true, params: { 'crest.share': 0.3, 'big.per': 720, 'big.min': 11, 'big.max': 12.5, 'big.lean': 1, 'big.apart': 1, 'small.per': 620, 'small.min': 5.4, 'small.max': 6, 'small.lean': 1, 'small.apart': 1.05 } },
+  'rubble.earth': { asset: 'rubble-skins', drawer: 'overdraw', plane: 'ground-object', fit: 'outline', shadow: null, overlay: true, params: { 'crest.share': 0.36, 'big.per': 620, 'big.min': 4.5, 'big.max': 7.5, 'big.lean': 1, 'big.apart': 1.6, 'small.per': 300, 'small.min': 1.8, 'small.max': 3, 'small.lean': 1, 'small.apart': 1.6 } },
+  'rubble.waste': { asset: 'rubble-skins', drawer: 'overdraw', plane: 'ground-object', fit: 'outline', shadow: null, overlay: true, params: { 'crest.share': 0.3, 'big.per': 560, 'big.min': 10, 'big.max': 15, 'big.lean': 1, 'big.apart': 0.8, 'small.per': 560, 'small.min': 3, 'small.max': 4.8, 'small.lean': 1, 'small.apart': 1.05 } },
   // Broken masonry (#1830). Lengths are world units, and sizes are radii. The parts and their contracts are in the SVG.
   'break.end': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'end', shadow: { tier: 'prop' }, params: { 'cut.depth': 4, 'cut.share': 0.25, 'rubble.blend': 0.5 } },
-  'break.scatter': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground', fit: 'scatter', shadow: null, params: { count: 11, 'out.from': 1, 'out.to': 23, 'out.lean': 1.3, stray: 4, side: 2, fan: 0.35, 'size.min': 1.2, 'size.max': 4.5, 'size.lean': 2.2, 'chunk.from': 5, 'ground.blend': 0.3 } },
-  'break.seam': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'edge', shadow: null, overlay: true, params: { rest: 5, step: 5, taper: 7.5, 'taper.least': 0.27, 'stone.share': 0.42, spread: 5, inward: 0.35, 'size.min': 1.8, 'size.max': 6.2, 'size.lean': 2.2, 'chunk.from': 4 } },
+  'break.scatter': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground', fit: 'scatter', shadow: null, params: { count: 5, 'out.from': 1, 'out.to': 23, 'out.lean': 1.3, stray: 4, side: 2, fan: 0.35, 'size.min': 2, 'size.max': 4.5, 'size.lean': 2.2, 'chunk.from': 5, 'ground.blend': 0.3 } },
+  'break.seam': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'edge', shadow: null, overlay: true, params: { rest: 5, step: 5, taper: 7.5, 'taper.least': 0.27, 'stone.share': 0.16, spread: 5, inward: 0.35, 'size.min': 3, 'size.max': 6.2, 'size.lean': 2.2, 'chunk.from': 4 } },
   'roof.torn': { asset: 'roof-torn', drawer: 'overdraw', plane: 'overhead', fit: 'edge', shadow: null },
   'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null, params: { 'spacing.every': 3 } },
   'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },

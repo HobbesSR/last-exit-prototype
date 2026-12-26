@@ -501,6 +501,12 @@
         }
       }
     },
+    "rubble-skins": {
+      "svg": "/assets/art/rubble-skins.svg",
+      "params": {
+        "overdraw": {}
+      }
+    },
     "roof-torn": {
       "svg": "/assets/art/roof-torn.svg",
       "params": {
@@ -1436,6 +1442,126 @@
         "pattern.inset": 0
       }
     },
+    "rubble.slab": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.3,
+        "big.per": 560,
+        "big.min": 8,
+        "big.max": 15,
+        "big.lean": 1,
+        "big.apart": 0.95,
+        "small.per": 520,
+        "small.min": 2.6,
+        "small.max": 4.4,
+        "small.lean": 1,
+        "small.apart": 1.1
+      },
+      "params": {
+        "crest.share": 0.3,
+        "big.per": 560,
+        "big.min": 8,
+        "big.max": 15,
+        "big.lean": 1,
+        "big.apart": 0.95,
+        "small.per": 520,
+        "small.min": 2.6,
+        "small.max": 4.4,
+        "small.lean": 1,
+        "small.apart": 1.1
+      }
+    },
+    "rubble.brick": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.3,
+        "big.per": 720,
+        "big.min": 11,
+        "big.max": 12.5,
+        "big.lean": 1,
+        "big.apart": 1,
+        "small.per": 620,
+        "small.min": 5.4,
+        "small.max": 6,
+        "small.lean": 1,
+        "small.apart": 1.05
+      },
+      "params": {
+        "crest.share": 0.3,
+        "big.per": 720,
+        "big.min": 11,
+        "big.max": 12.5,
+        "big.lean": 1,
+        "big.apart": 1,
+        "small.per": 620,
+        "small.min": 5.4,
+        "small.max": 6,
+        "small.lean": 1,
+        "small.apart": 1.05
+      }
+    },
+    "rubble.earth": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.36,
+        "big.per": 620,
+        "big.min": 4.5,
+        "big.max": 7.5,
+        "big.lean": 1,
+        "big.apart": 1.6,
+        "small.per": 300,
+        "small.min": 1.8,
+        "small.max": 3,
+        "small.lean": 1,
+        "small.apart": 1.6
+      },
+      "params": {
+        "crest.share": 0.36,
+        "big.per": 620,
+        "big.min": 4.5,
+        "big.max": 7.5,
+        "big.lean": 1,
+        "big.apart": 1.6,
+        "small.per": 300,
+        "small.min": 1.8,
+        "small.max": 3,
+        "small.lean": 1,
+        "small.apart": 1.6
+      }
+    },
+    "rubble.waste": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.3,
+        "big.per": 560,
+        "big.min": 10,
+        "big.max": 15,
+        "big.lean": 1,
+        "big.apart": 0.8,
+        "small.per": 560,
+        "small.min": 3,
+        "small.max": 4.8,
+        "small.lean": 1,
+        "small.apart": 1.05
+      },
+      "params": {
+        "crest.share": 0.3,
+        "big.per": 560,
+        "big.min": 10,
+        "big.max": 15,
+        "big.lean": 1,
+        "big.apart": 0.8,
+        "small.per": 560,
+        "small.min": 3,
+        "small.max": 4.8,
+        "small.lean": 1,
+        "small.apart": 1.05
+      }
+    },
     "break.end": {
       "asset": "masonry-break",
       "drawer": "overdraw",
@@ -1454,14 +1580,14 @@
       "asset": "masonry-break",
       "drawer": "overdraw",
       "overrides": {
-        "count": 11,
+        "count": 5,
         "out.from": 1,
         "out.to": 23,
         "out.lean": 1.3,
         "stray": 4,
         "side": 2,
         "fan": 0.35,
-        "size.min": 1.2,
+        "size.min": 2,
         "size.max": 4.5,
         "size.lean": 2.2,
         "chunk.from": 5,
@@ -1469,14 +1595,14 @@
       },
       "params": {
         "cut.depth": 7,
-        "count": 11,
+        "count": 5,
         "out.from": 1,
         "out.to": 23,
         "out.lean": 1.3,
         "stray": 4,
         "side": 2,
         "fan": 0.35,
-        "size.min": 1.2,
+        "size.min": 2,
         "size.max": 4.5,
         "size.lean": 2.2,
         "chunk.from": 5,
@@ -1491,10 +1617,10 @@
         "step": 5,
         "taper": 7.5,
         "taper.least": 0.27,
-        "stone.share": 0.42,
+        "stone.share": 0.16,
         "spread": 5,
         "inward": 0.35,
-        "size.min": 1.8,
+        "size.min": 3,
         "size.max": 6.2,
         "size.lean": 2.2,
         "chunk.from": 4
@@ -1505,10 +1631,10 @@
         "step": 5,
         "taper": 7.5,
         "taper.least": 0.27,
-        "stone.share": 0.42,
+        "stone.share": 0.16,
         "spread": 5,
         "inward": 0.35,
-        "size.min": 1.8,
+        "size.min": 3,
         "size.max": 6.2,
         "size.lean": 2.2,
         "chunk.from": 4

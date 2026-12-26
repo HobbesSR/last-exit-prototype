@@ -977,6 +977,18 @@
       ]
     },
     {
+      "asset": "rubble-skins",
+      "edit": "grow-plank",
+      "actions": [
+        "select-by-id:waste-big-1",
+        "transform-scale:1.2"
+      ],
+      "files": [
+        "rubble-skins--grow-plank--inkscape.svg",
+        "rubble-skins--grow-plank--plain.svg"
+      ]
+    },
+    {
       "asset": "roof-torn",
       "edit": "move-eave",
       "actions": [

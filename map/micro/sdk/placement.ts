@@ -14,7 +14,7 @@ export { siteStarterTools, starterToolCount, starterToolRoom } from '../starter-
 export type { StarterToolOptions } from '../starter-tools.ts';
 export { infillPass, type InfillOrder, type InfillPassOptions } from '../infill-pass.ts';
 export { latticeSlots } from '../strategies/lattice.ts';
-export { lowPile, pileHull } from '../strategies/pile.ts';
+export { lowPile, pileHull, skinPiles } from '../strategies/pile.ts';
 export { keepSitesClear, guardNear, standingRoom } from '../site-clearance.ts';
 export type { ClearSite, NearCover, GuardOptions } from '../site-clearance.ts';
 export { unfilledRegion, sitePiecesPerCell, perimeterWallsIfAsked, withPerimeterWalls,

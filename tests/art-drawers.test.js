@@ -1192,6 +1192,41 @@ test('the stones at a torn end are low: under every wall, with a low shadow, and
   assert.ok(cache.shadowTier.includes('prop'), 'the stones cast a low shadow');
 });
 
+test('a skinned pile keeps to its solid shape, is the same each time, and is one plain shape zoomed out', async () => {
+  const { RUBBLE_MIXES } = await import('../public/art-catalog.js');
+  const hull = [[10, 0], [70, 0], [84, 8], [84, 24], [66, 40], [12, 40], [0, 30], [0, 12]].map(([x, y]) => ({ x, y }));
+  const drawn = (rubble, detailed) => {
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'pile', kind: 'low-rubble', x: 180, y: 206, w: 84, h: 40, points: hull, appearance: { rubble } }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return cache.drawings.filter(d => d.wall).flatMap(({ wall }) => { const { g, calls } = recorder(); wall.draw(g, 1, false, detailed); return calls; });
+  };
+  const plain = drawn(undefined, true), looks = new Set();
+  assert.deepEqual(drawn('marble', true), plain, 'a skin this client does not know is the plain boulder');
+  for (const skin of RUBBLE_MIXES.mixed.skins) {
+    const calls = drawn(skin, true);
+    looks.add(JSON.stringify(calls));
+    assert.deepEqual(calls, drawn(skin, true));
+    for (const [m, [points]] of calls) if (m === 'fillPoints' || m === 'strokePoints') for (const p of points)
+      assert.ok(p.x > 176 && p.x < 268 && p.y > 202 && p.y < 250, `${skin} is drawn within 4 units of its solid: ${p.x}, ${p.y}`);
+    assert.equal(drawn(skin, false).filter(([m]) => m === 'fillPoints').length, 1, `${skin} is one shape from afar`);
+  }
+  assert.equal(looks.size, 4);
+});
+
+test('piles that lie together wear one skin, whatever order they come in', async () => {
+  const { rubbleSkins } = await import('../public/rubble-skins.js'), { RUBBLE_MIXES } = await import('../public/art-catalog.js');
+  const at = (x, y, rubble = 'mixed', w = 40) => ({ x, y, w, h: 30, appearance: { rubble } });
+  // Heaps of three on a wide grid, so many straddle a change of ground.
+  const heaps = Array.from({ length: 400 }, (_, i) => { const x = (i % 20) * 200, y = Math.floor(i / 20) * 200; return [at(x, y), at(x + 38, y + 10, 'mixed', 60), at(x + 60, y + 45)]; });
+  const all = heaps.flat(), worn = rubbleSkins(all), back = rubbleSkins([...all].reverse());
+  for (const heap of heaps) assert.equal(new Set(heap.map(o => worn.get(o))).size, 1);
+  assert.ok(all.every(o => worn.get(o) === back.get(o)));
+  assert.deepEqual(new Set(worn.values()), new Set(RUBBLE_MIXES.mixed.skins));
+  const fallen = heaps.map(([o]) => at(o.x, o.y, 'fallen'));
+  assert.ok(![...rubbleSkins(fallen).values()].includes('earth'));
+});
+
 test('zoomed out, a torn wall keeps its face as long as the wall beside it does', () => {
   const spans = torn => {
     const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...torn } }] });

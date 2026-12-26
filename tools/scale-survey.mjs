@@ -3,6 +3,7 @@
 //   node tools/scale-survey.mjs --lineup [id ...]            sheets of placeable examples, each with both actors
 //   node tools/scale-survey.mjs --regions 1 3 [--types hall,depot] [--each 1] [--zoom 0.6] [--preview]
 //     [--at 150_0,84_102] only the regions whose captures end so
+//     [--skins boulder]   the skin on low rubble (#1829): boulder, mixed, slab, brick, earth or waste
 //     [--eye 0.5,0.5]     what a contestant standing there sees: fog, closed roofs and all (a fraction of the region's box)
 // Pictures go to test-results/scale-survey. They are reports, so attach them to an issue and never commit them (33).
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -26,7 +27,7 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 
 const { values: flags, positionals } = parseArgs({ allowPositionals: true, options: {
   table: { type: 'boolean' }, lineup: { type: 'boolean' }, regions: { type: 'boolean' }, preview: { type: 'boolean' }, eye: { type: 'string' }, at: { type: 'string' },
-  types: { type: 'string' }, each: { type: 'string', default: '1' }, zoom: { type: 'string' }, tag: { type: 'string', default: '' } } });
+  types: { type: 'string' }, each: { type: 'string', default: '1' }, zoom: { type: 'string' }, tag: { type: 'string', default: '' }, skins: { type: 'string' } } });
 const CELL = SCALE.worldUnitsPerCell, METRE = SCALE.worldUnitsPerMetre, folder = 'test-results/scale-survey';
 const CONTESTANT = 2 * SCALE.cells.contestantRadius * CELL;
 const VIEW = { width: 1920, height: 1080 };
@@ -94,7 +95,7 @@ if (flags.lineup) {
 }
 
 if (flags.regions) for (const seed of positionals.map(Number)) {
-  const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, flags.preview ? PREVIEW_EXPERIMENTS : {}));
+  const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, { ...(flags.preview ? PREVIEW_EXPERIMENTS : {}), ...(flags.skins ? { rubbleSkins: flags.skins === 'boulder' ? undefined : flags.skins } : {}) }));
   const built = composeRegions(results), { origin } = builtMapFrame(built), map = liveMapFromBuilt(seed, built);
   const count = {};
   const bodies = [...(map.containers ?? []).filter(c => c.kind !== 'trunk').map(c => ({ ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false } })),

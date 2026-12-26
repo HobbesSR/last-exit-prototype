@@ -1,0 +1,617 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 200 174"
+   width="200"
+   height="174"
+   version="1.1"
+   id="svg49"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs49" />
+  <!-- Skins for low piles of rubble (11.2.1, "Low piles"). Every skin has the same parts: a bed, a crest-bed and a far (colour only; far is the whole pile zoomed out), an edge and a crest (strips, up is out from the pile), and big and small pieces (any angle). Only the edge has a contour. Pieces are flat, in one or two tones. -->
+  <!-- slab: broken concrete, a bent bar here and there -->
+  <g
+     id="slab-bed-1"
+     data-contract="fill"
+     transform="translate(2 14)">
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="0,0 8,0 8,8 0,8"
+       fill="#7f7e7f"
+       id="polygon1" />
+  </g>
+  <g
+     id="slab-crest-bed-1"
+     data-contract="fill"
+     transform="translate(14 14)">
+    <polygon
+       data-role="rubble.concrete"
+       points="0,0 8,0 8,8 0,8"
+       fill="#96928f"
+       id="polygon2" />
+  </g>
+  <g
+     id="slab-far-1"
+     data-contract="fill"
+     transform="translate(26 14)">
+    <polygon
+       data-role="rubble.concrete"
+       points="0,0 8,0 8,8 0,8"
+       fill="#96928f"
+       id="polygon3" />
+  </g>
+  <g
+     id="slab-edge-1"
+     data-contract="strip"
+     transform="translate(39 18)">
+    <rect
+       id="slab-edge-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="-1,0 0,0 9,-2 20,-1.6 23,0.6 34,-1.6 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#7f7e7f"
+       id="polygon4" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 9,-2 20,-1.6 23,0.6 34,-1.6 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline4" />
+  </g>
+  <g
+     id="slab-edge-2"
+     data-contract="strip"
+     transform="translate(89 18)">
+    <rect
+       id="slab-edge-2-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="-1,0 0,0 12,0.8 16,-2 30,-1.4 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#7f7e7f"
+       id="polygon5" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 12,0.8 16,-2 30,-1.4 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline5" />
+  </g>
+  <g
+     id="slab-crest-1"
+     data-contract="strip"
+     transform="translate(139 18)">
+    <rect
+       id="slab-crest-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.concrete"
+       points="-1,-1 0,-1 12,-2.6 26,0 36,-2 44,-1 45,-1 45,5 44,5 22,6 0,5 -1,5"
+       fill="#96928f"
+       id="polygon6" />
+  </g>
+  <g
+     id="slab-big-1"
+     data-contract="piece"
+     transform="translate(17 42)">
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-10,-5 1,-7 10,-3 8,5 -6,6"
+       fill="#aba8a5"
+       id="polygon7" />
+  </g>
+  <g
+     id="slab-big-2"
+     data-contract="piece"
+     transform="translate(54 42)">
+    <polygon
+       data-role="rubble.rust"
+       points="7.8,0.3 14.5,-1.7 14.9,-0.4 8.2,1.7"
+       fill="#99664c"
+       id="polygon8" />
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-11,-4 5,-6 11,0 4,6 -8,4"
+       fill="#aba8a5"
+       id="polygon9" />
+  </g>
+  <g
+     id="slab-big-3"
+     data-contract="piece"
+     transform="translate(91 42)">
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-8,-6 6,-6 9,3 -3,7 -9,2"
+       fill="#aba8a5"
+       id="polygon10" />
+  </g>
+  <g
+     id="slab-small-1"
+     data-contract="piece"
+     transform="translate(116 36)">
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-4,-2 2,-3 4,1 -1,3"
+       fill="#aba8a5"
+       id="polygon11" />
+  </g>
+  <g
+     id="slab-small-2"
+     data-contract="piece"
+     transform="translate(132 36)">
+    <polygon
+       data-role="rubble.concrete.dark"
+       points="-3,-2 3,-2 3,2 -2,2.6"
+       fill="#666a6c"
+       id="polygon12" />
+  </g>
+  <!-- brick: a few bricks, some still in their courses -->
+  <g
+     id="brick-bed-1"
+     data-contract="fill"
+     transform="translate(2 58)">
+    <polygon
+       data-role="rubble.brick.shade"
+       points="0,0 8,0 8,8 0,8"
+       fill="#785856"
+       id="polygon13" />
+  </g>
+  <g
+     id="brick-crest-bed-1"
+     data-contract="fill"
+     transform="translate(14 58)">
+    <polygon
+       data-role="rubble.brick"
+       points="0,0 8,0 8,8 0,8"
+       fill="#a26c61"
+       id="polygon14" />
+  </g>
+  <g
+     id="brick-far-1"
+     data-contract="fill"
+     transform="translate(26 58)">
+    <polygon
+       data-role="rubble.brick"
+       points="0,0 8,0 8,8 0,8"
+       fill="#a26c61"
+       id="polygon15" />
+  </g>
+  <g
+     id="brick-edge-1"
+     data-contract="strip"
+     transform="translate(39 62)">
+    <rect
+       id="brick-edge-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.brick.shade"
+       points="-1,0 0,0 8,-1.8 18,-1.8 20,0.4 31,0.4 33,-1.8 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#785856"
+       id="polygon16" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 8,-1.8 18,-1.8 20,0.4 31,0.4 33,-1.8 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline16" />
+  </g>
+  <g
+     id="brick-edge-2"
+     data-contract="strip"
+     transform="translate(89 62)">
+    <rect
+       id="brick-edge-2-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.brick.shade"
+       points="-1,0 0,0 13,0.6 15,-2 29,-1.6 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#785856"
+       id="polygon17" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 13,0.6 15,-2 29,-1.6 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline17" />
+  </g>
+  <g
+     id="brick-crest-1"
+     data-contract="strip"
+     transform="translate(139 62)">
+    <rect
+       id="brick-crest-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.brick"
+       points="-1,-1 0,-1 10,-2.4 24,0 34,-2.2 44,-1 45,-1 45,5 44,5 22,6 0,5 -1,5"
+       fill="#a26c61"
+       id="polygon18" />
+  </g>
+  <g
+     id="brick-big-1"
+     data-contract="piece"
+     transform="translate(14 83)">
+    <polygon
+       data-role="rubble.brick.light"
+       points="-9,-5 -0.6,-5 -0.6,-0.6 -9,-0.6"
+       fill="#af8577"
+       id="polygon19" />
+    <polygon
+       data-role="rubble.brick.light"
+       points="0.4,-5 8.8,-5 8.8,-0.6 0.4,-0.6"
+       fill="#af8577"
+       id="polygon20" />
+    <polygon
+       data-role="rubble.brick.light"
+       points="-4.3,0.4 4.1,0.4 4.1,4.8 -4.3,4.8"
+       fill="#af8577"
+       id="polygon21" />
+  </g>
+  <g
+     id="brick-big-2"
+     data-contract="piece"
+     transform="translate(42 81)">
+    <polygon
+       data-role="rubble.brick.light"
+       points="-9,-2.6 -0.6,-2.6 -0.6,1.8 -9,1.8"
+       fill="#af8577"
+       id="polygon22" />
+    <polygon
+       data-role="rubble.brick.shade"
+       points="0.4,-2.6 8.8,-2.6 8.8,1.8 0.4,1.8"
+       fill="#785856"
+       id="polygon23" />
+  </g>
+  <g
+     id="brick-small-1"
+     data-contract="piece"
+     transform="translate(64 80)">
+    <polygon
+       data-role="rubble.brick.shade"
+       points="-4.2,-2.2 4.2,-2.2 4.2,2.2 -4.2,2.2"
+       fill="#785856"
+       id="polygon24" />
+  </g>
+  <g
+     id="brick-small-2"
+     data-contract="piece"
+     transform="translate(80 80)">
+    <polygon
+       data-role="rubble.brick.light"
+       points="-4.2,-2.2 4.2,-2.2 4.2,2.2 -4.2,2.2"
+       fill="#af8577"
+       id="polygon25" />
+  </g>
+  <!-- earth: loose soil with a few stones -->
+  <g
+     id="earth-bed-1"
+     data-contract="fill"
+     transform="translate(2 96)">
+    <polygon
+       data-role="rubble.earth.shade"
+       points="0,0 8,0 8,8 0,8"
+       fill="#73624f"
+       id="polygon26" />
+  </g>
+  <g
+     id="earth-crest-bed-1"
+     data-contract="fill"
+     transform="translate(14 96)">
+    <polygon
+       data-role="rubble.earth"
+       points="0,0 8,0 8,8 0,8"
+       fill="#8a7159"
+       id="polygon27" />
+  </g>
+  <g
+     id="earth-far-1"
+     data-contract="fill"
+     transform="translate(26 96)">
+    <polygon
+       data-role="rubble.earth.light"
+       points="0,0 8,0 8,8 0,8"
+       fill="#9b856e"
+       id="polygon28" />
+  </g>
+  <g
+     id="earth-edge-1"
+     data-contract="strip"
+     transform="translate(39 100)">
+    <rect
+       id="earth-edge-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.earth.shade"
+       points="-1,0 0,0 8.8,-1.4 17.6,-2 26.4,-1 35.2,0.4 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#73624f"
+       id="polygon29" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 8.8,-1.4 17.6,-2 26.4,-1 35.2,0.4 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline29" />
+  </g>
+  <g
+     id="earth-edge-2"
+     data-contract="strip"
+     transform="translate(89 100)">
+    <rect
+       id="earth-edge-2-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.earth.shade"
+       points="-1,0 0,0 8.8,0.6 17.6,-1.2 26.4,-2 35.2,-0.8 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#73624f"
+       id="polygon30" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 8.8,0.6 17.6,-1.2 26.4,-2 35.2,-0.8 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline30" />
+  </g>
+  <g
+     id="earth-crest-1"
+     data-contract="strip"
+     transform="translate(139 100)">
+    <rect
+       id="earth-crest-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.earth"
+       points="-1,0 0,0 8.8,-2.4 17.6,-1 26.4,0.4 35.2,-1.8 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#8a7159"
+       id="polygon31" />
+  </g>
+  <g
+     id="earth-big-1"
+     data-contract="piece"
+     transform="translate(9 120)">
+    <polygon
+       data-role="rubble.concrete"
+       points="-5,-2 -1,-4.4 4,-3 5,1 1,4 -4,3"
+       fill="#96928f"
+       id="polygon32" />
+  </g>
+  <g
+     id="earth-big-2"
+     data-contract="piece"
+     transform="translate(27 120)">
+    <polygon
+       data-role="rubble.earth.light"
+       points="-5,-1 -2,-4 3,-4 5,0 2,4 -3,3.4"
+       fill="#9b856e"
+       id="polygon33" />
+  </g>
+  <g
+     id="earth-small-1"
+     data-contract="piece"
+     transform="translate(42 118)">
+    <polygon
+       data-role="rubble.earth.light"
+       points="-2,-1.4 1.6,-2 2,1 -1,2"
+       fill="#9b856e"
+       id="polygon34" />
+  </g>
+  <g
+     id="earth-small-2"
+     data-contract="piece"
+     transform="translate(54 118)">
+    <polygon
+       data-role="rubble.concrete"
+       points="-2,-1 1,-2 2,1.4 -1.4,1.6"
+       fill="#96928f"
+       id="polygon35" />
+  </g>
+  <!-- waste: planks, a sheet of metal and broken masonry -->
+  <g
+     id="waste-bed-1"
+     data-contract="fill"
+     transform="translate(2 132)">
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="0,0 8,0 8,8 0,8"
+       fill="#7f7e7f"
+       id="polygon36" />
+  </g>
+  <g
+     id="waste-crest-bed-1"
+     data-contract="fill"
+     transform="translate(14 132)">
+    <polygon
+       data-role="rubble.earth"
+       points="0,0 8,0 8,8 0,8"
+       fill="#8a7159"
+       id="polygon37" />
+  </g>
+  <g
+     id="waste-far-1"
+     data-contract="fill"
+     transform="translate(26 132)">
+    <polygon
+       data-role="rubble.earth"
+       points="0,0 8,0 8,8 0,8"
+       fill="#8a7159"
+       id="polygon38" />
+  </g>
+  <g
+     id="waste-edge-1"
+     data-contract="strip"
+     transform="translate(39 136)">
+    <rect
+       id="waste-edge-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="-1,0 0,0 9,-2 21,-1.2 25,0.6 35,-1.8 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#7f7e7f"
+       id="polygon39" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 9,-2 21,-1.2 25,0.6 35,-1.8 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline39" />
+  </g>
+  <g
+     id="waste-edge-2"
+     data-contract="strip"
+     transform="translate(89 136)">
+    <rect
+       id="waste-edge-2-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.concrete.shade"
+       points="-1,0 0,0 14,0.6 18,-2 32,-1.4 44,0 45,0 45,5 44,5 22,6 0,5 -1,5"
+       fill="#7f7e7f"
+       id="polygon40" />
+    <polyline
+       data-stroke-role="rubble.contour"
+       points="-1,0 0,0 14,0.6 18,-2 32,-1.4 44,0 45,0"
+       fill="none"
+       stroke="#5c6063"
+       stroke-width="2"
+       id="polyline40" />
+  </g>
+  <g
+     id="waste-crest-1"
+     data-contract="strip"
+     transform="translate(139 136)">
+    <rect
+       id="waste-crest-1-frame"
+       x="0"
+       y="0"
+       width="44"
+       height="6"
+       fill="none" />
+    <polygon
+       data-role="rubble.earth"
+       points="-1,-1 0,-1 11,-2.6 25,0 35,-2.4 44,-1 45,-1 45,5 44,5 22,6 0,5 -1,5"
+       fill="#8a7159"
+       id="polygon41" />
+  </g>
+  <g
+     id="waste-big-1"
+     data-contract="piece"
+     transform="matrix(1.2,0,0,1.2,18,154)">
+    <polygon
+       data-role="rubble.wood"
+       points="12,-2.6 14,-1 12.4,2.6 -14,2.6 -12.6,0 -14,-2.6 "
+       fill="#ca9f6c"
+       id="polygon42" />
+  </g>
+  <g
+     id="waste-big-2"
+     data-contract="piece"
+     transform="translate(54 160)">
+    <polygon
+       data-role="rubble.wood.shade"
+       points="-11,-9 11.8,3.5 12.8,5.8 9.6,8.2 -13.5,-4.4 -11.1,-6"
+       fill="#8d765a"
+       id="polygon43" />
+    <polygon
+       data-role="rubble.wood"
+       points="-14,2.4 10.4,-6.6 12.8,-5.7 12.5,-1.8 -12.3,7.2 -11.8,4.3"
+       fill="#ca9f6c"
+       id="polygon44" />
+  </g>
+  <g
+     id="waste-big-3"
+     data-contract="piece"
+     transform="translate(87 157)">
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-11,-4 5,-6 11,0 4,6 -8,4"
+       fill="#aba8a5"
+       id="polygon45" />
+  </g>
+  <g
+     id="waste-big-4"
+     data-contract="piece"
+     transform="translate(116 158)">
+    <polygon
+       data-role="rubble.steel"
+       points="-10,-6 8,-6 10,4 6,6 -10,6"
+       fill="#6a858c"
+       id="polygon46" />
+    <polygon
+       data-role="rubble.steel.light"
+       points="-10,-2 8.8,-2 9.6,2 -10,2"
+       fill="#8a9da1"
+       id="polygon47" />
+  </g>
+  <g
+     id="waste-small-1"
+     data-contract="piece"
+     transform="translate(138 154)">
+    <polygon
+       data-role="rubble.concrete.light"
+       points="-4,-2 2,-3 4,1 -1,3"
+       fill="#aba8a5"
+       id="polygon48" />
+  </g>
+  <g
+     id="waste-small-2"
+     data-contract="piece"
+     transform="translate(154 154)">
+    <polygon
+       data-role="rubble.brick"
+       points="-4.2,-2.2 4.2,-2.2 4.2,2.2 -4.2,2.2"
+       fill="#a26c61"
+       id="polygon49" />
+  </g>
+</svg>
