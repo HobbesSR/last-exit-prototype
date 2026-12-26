@@ -40,7 +40,14 @@ const obstacleFill = (o, ink) => o.kind === 'low-rubble' ? ink.rockMid : ink.cra
 const boxOutline = box => outline({ ...box, kind: 'rect' });
 const skinFor = (art, binding) => polygonSkinFor(art.get(binding.asset), binding);
 /** An overdraw binding's sheet and numbers. */
-const overdrawFor = art => id => { const binding = ART_BINDINGS[id], entry = art.get(binding.asset); return { binding, skin: skinOf(entry, readOverdrawSkin), params: resolveParams(entry, binding) }; };
+/** An overdraw binding with its sheet and numbers, looked up once each however many walls and piles ask. */
+const overdrawFor = art => {
+  const found = new Map();
+  return id => {
+    if (!found.has(id)) { const binding = ART_BINDINGS[id], entry = art.get(binding.asset); found.set(id, { binding, skin: skinOf(entry, readOverdrawSkin), params: resolveParams(entry, binding) }); }
+    return found.get(id);
+  };
+};
 const groundSkin = (art, id) => skinFor(art, ART_BINDINGS[id]);
 const wall = o => o.kind === 'building' || o.kind === 'ruin-wall';
 const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 'wall.ruin'];
