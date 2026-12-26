@@ -11,6 +11,7 @@ import { validatePortalReach } from '../map/micro/portals.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
+import { lootShape } from './helpers/loot-shape.js';
 import { hunterGround } from './helpers/hunter-ground.js';
 import { briefOf } from './helpers/region-masks.js';
 
@@ -45,6 +46,17 @@ test('ways in join, and a hunter gets into every room without a squeeze', () => 
   }
 });
 
+test('containers and junk together never close a room to a hunter', () => {
+  for (const { name, brief, result, rooms, solid } of cases) {
+    const ground = hunterGround({ brief }, [...solid, ...result.loot.filter(l => l.kind).map(l => lootShape(l, 0))]);
+    for (const { id, cells } of rooms) {
+      let clear = 0, reached = 0;
+      for (const cell of cells) ground.at(cell, (open, at) => { clear += open; reached += at; });
+      assert.ok(reached > 0 && reached >= clear * 0.9, `${name}: ${id} has ${reached} of ${clear} clear points reached`);
+    }
+  }
+});
+
 test('a site mixes standing, half fallen and roofless buildings, with every kind of doorway', () => {
   const total = {};
   for (const { name, result: { manifest: m } } of live) {
@@ -65,16 +77,38 @@ test('a broken roof opens at its torn edge, and never covers a cell it lost', ()
   }
 });
 
+/** Every crack a contestant squeezes through: a gap of 0.625 cells between two broken ends. */
+const GAP = 0.625 * SIZE;
+const cracksOf = result => result.elements.flatMap(({ x, y, template }) => {
+  const torn = side => template.parts.filter(p => p.appearance?.torn?.includes(side)).map(p => p.shape), found = [];
+  for (const a of torn('E')) for (const b of torn('W')) if (a.y === b.y && Math.abs(b.x - a.x - a.w - GAP) < 1e-6) found.push({ x: x + a.x + a.w + GAP / 2, y: y + a.y + a.h / 2, flat: true });
+  for (const a of torn('S')) for (const b of torn('N')) if (a.x === b.x && Math.abs(b.y - a.y - a.h - GAP) < 1e-6) found.push({ x: x + a.x + a.w / 2, y: y + a.y + a.h + GAP / 2, flat: false });
+  return found;
+});
+
 test('a cracked wall leaves a gap a contestant fits through and a hunter does not', () => {
-  const gap = 0.625 * SIZE, { contestant, gladiator: hunter } = defaultContent().actorPhysics.geometry;
-  assert.ok(2 * contestant.headRadius < gap && gap < 2 * hunter.bodyRadius);
-  let cracks = 0;
-  for (const { result } of cases) for (const { template } of result.elements) {
-    const torn = side => template.parts.filter(p => p.appearance?.torn?.includes(side)).map(p => p.shape);
-    for (const a of torn('E')) for (const b of torn('W')) if (a.y === b.y && Math.abs(b.x - a.x - a.w - gap) < 1e-6) cracks++;
-    for (const a of torn('S')) for (const b of torn('N')) if (a.x === b.x && Math.abs(b.y - a.y - a.h - gap) < 1e-6) cracks++;
+  const { contestant, gladiator: hunter } = defaultContent().actorPhysics.geometry;
+  assert.ok(2 * contestant.headRadius < GAP && GAP < 2 * hunter.bodyRadius);
+  const cracks = cases.flatMap(c => cracksOf(c.result));
+  assert.ok(cracks.length > cases.length / 2, `${cracks.length} cracks`);
+});
+
+test('a roof opens to someone at a crack in its wall, from the street or an unroofed room', () => {
+  let checked = 0;
+  for (const { name, result } of cases) {
+    const at = (e, c) => `${c.x + e.x / SIZE},${c.y + e.y / SIZE}`;
+    const roofs = result.elements.flatMap(e => (e.template.roofs ?? []).map(r => ({ cells: new Set(r.cells.map(c => at(e, c))), opens: new Set((r.thresholds ?? []).map(c => at(e, c))) })));
+    for (const { x, y, flat } of cracksOf(result)) {
+      const sides = [-0.6, 0.6].map(d => `${Math.floor(x / SIZE + (flat ? 0 : d))},${Math.floor(y / SIZE + (flat ? d : 0))}`);
+      for (const [inner, outer] of [sides, [...sides].reverse()]) {
+        const roof = roofs.find(r => r.cells.has(inner));
+        if (!roof || roofs.some(r => r.cells.has(outer))) continue;
+        assert.ok(roof.opens.has(outer), `${name}: the crack at ${x},${y}`);
+        checked++;
+      }
+    }
   }
-  assert.ok(cracks > cases.length / 2, `${cracks} cracks`);
+  assert.ok(checked > 0, 'some cracks lead under a roof from outside it');
 });
 
 test('loot is in the rooms, mostly naked and low tier, and there is no furniture', () => {

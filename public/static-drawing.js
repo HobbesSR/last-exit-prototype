@@ -18,7 +18,7 @@ import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-g
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
-import { tornOutline, tornEdges, recordBreakScatter, recordBreakStones, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
+import { tornOutline, tornEdges, recordBreakScatter, recordBreakStones, tornRoofReach, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
 
 // Skins are read from their compiled art once.
 const skins = new WeakMap();
@@ -589,9 +589,9 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   for (const { roof, resolved, primary } of resolveDeclaredRoofs(map, artOpts)) {
     const key = `roof:${roof.id}`;
     const overhang = visualOverhang(roof);
-    const left = roof.bounds.x - overhang, top = roof.bounds.y - overhang;
-    const width = roof.bounds.w + overhang * 2, height = roof.bounds.h + overhang * 2;
-    const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
+    // The group's texture is cut to these bounds, so they hold the eave with its pen and any torn edge.
+    const pad = Math.max(overhang + 8, tornRoofReach(roof));
+    const group = cache.group(key, 'roof', { x: roof.bounds.x - pad, y: roof.bounds.y - pad, w: roof.bounds.w + pad * 2, h: roof.bounds.h + pad * 2 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
     roofs.set(roof.id, group);
     addRoofCover(roof.id, roofCover(group, roof.bounds,
@@ -600,7 +600,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     for (const c of roof.cells) {
       const box = cellBox(roof, c), torn = tornRoofSides(roof, c);
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
-      if (torn.some(Boolean)) recordTornRoofEdge(cache, key, box, torn, { fill: resolved.roofFill, edge: mix(resolved.roofRim, ink.outline, 0.5), batten: mix(resolved.roofFill, ink.outline, 0.45) }, ink.outline);
+      if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, { fill: resolved.roofFill, rim: resolved.roofRim }, ink);
     }
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);

@@ -1189,6 +1189,28 @@ test('zoomed out, a torn wall keeps its face as long as the wall beside it does'
   assert.deepEqual([...new Set(spans({ torn: ['E', 'W'] }))], spans({}));
 });
 
+test('a torn roof has room for its ragged edge, whatever its overhang', () => {
+  for (const overhang of [0, 6]) for (const torn of [undefined, [{ x: 1, y: 0 }]]) {
+    const { map } = arena({ cols: 12, rows: 12 });
+    map.roofs = [{ id: 'roof', groupId: 'roof', bounds: { x: 336, y: 336, w: 48, h: 48 }, origin: { x: 336, y: 336 }, cellSize: 48, overhang, cells: [{ x: 0, y: 0 }], thresholds: [], appearance: { torn } }];
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    const { bounds } = cache.groups.get('roof:roof'), reach = [];
+    for (const { wall } of cache.overheadDrawings.filter(d => d.wall)) {
+      const { g, calls } = recorder();
+      wall.draw(g, 16, false, true);
+      let pen = 0;
+      for (const [method, args] of calls) {
+        if (method === 'lineStyle') [pen] = args;
+        else if (method === 'lineBetween') reach.push(args[2] + pen / 2);
+        else if (method === 'strokePoints') reach.push(...args[0].map(p => p.x + pen / 2));
+      }
+    }
+    assert.ok(Math.max(...reach) <= bounds.x + bounds.w, `overhang ${overhang}, ${torn ? 'torn' : 'whole'}: ${Math.max(...reach)} in ${bounds.x + bounds.w}`);
+    if (!torn) assert.equal(bounds.w, 48 + 2 * (overhang + 8), 'a whole roof keeps its texture size');
+  }
+});
+
 test('a torn end stays inside its wall, and only a straight wall has one', async () => {
   const { tornOutline, tornEdges } = await import('../public/broken-masonry.js');
   const wall = { kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { torn: ['W', 'E'] } };
