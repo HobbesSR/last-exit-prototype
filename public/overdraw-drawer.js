@@ -146,6 +146,9 @@ export function readOverdrawSkin(art) {
   return { file: art.file, families, get };
 }
 
+/** The widest camera pen, at the tile cache's zoom floor. Bounds leave room for half of it. */
+export const WIDEST_PEN = 16;
+
 /** How deep a family of profiles cuts, and how far out a family of strips reaches. Zero when the sheet has none. */
 export const profileDepth = (skin, name) => Math.max(0, ...(skin.families[name]?.variants ?? []).flatMap(v => v.points.map(p => p.d)));
 export const stripReach = (skin, name) => Math.max(0, ...(skin.families[name]?.variants ?? []).flatMap(v => pointsOf(v.items).map(p => v.y - p.y)));
@@ -173,7 +176,7 @@ const clearOf = (points, { x, y }) => Math.min(...points.map((a, i) => {
 const areaOf = points => Math.abs(points.reduce((sum, p, i) => { const q = points[(i + 1) % points.length]; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
 
 /**
- * Loose pieces heaped inside a polygon, each wholly inside it. `per` is how much ground each piece has, so a larger pile holds more. Sizes run from
+ * Loose pieces heaped inside a convex polygon, each wholly inside it. Only a piece's corners are checked, so on a concave one an edge could cross out. `per` is how much ground each piece has, so a larger pile holds more. Sizes run from
  * `min` to `max`, leaning small by `lean`. Two pieces keep `apart` of their joint radii between their middles. One that finds no place in a few
  * tries is made smaller, and left out if even the least doesn't fit.
  */

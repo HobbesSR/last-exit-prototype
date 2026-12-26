@@ -40,7 +40,6 @@ function polygonSkinFor(entry, binding) {
 const obstacleFill = (o, ink) => o.kind === 'low-rubble' ? ink.rockMid : ink.crates[o.color || 0];
 const boxOutline = box => outline({ ...box, kind: 'rect' });
 const skinFor = (art, binding) => polygonSkinFor(art.get(binding.asset), binding);
-/** An overdraw binding's sheet and numbers. */
 /** An overdraw binding with its sheet and numbers, looked up once each however many walls and piles ask. */
 const overdrawFor = art => {
   const found = new Map();
@@ -524,15 +523,17 @@ export function recordStatic(cache, map, style, priorGroups, label) {
           w: reach.w + 2, h: reach.h + 2 }, priorGroups.get(key));
         covers.push(boomCover(group, reach));
       } else if (o.kind === 'low-rubble' || o.appearance?.salvage) {
-        const faces = o.appearance?.salvage
-          ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
-          : rubbleFaces(polygon.points, ink);
         const worn = skinned.get(o);
         if (worn) {
           const tone = rubbleTone(overdraw(`rubble.${worn}`), worn, ink), contour = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
           recordRubble(cache, o, polygon.points, worn, ink, overdraw, minimumSpan(polygon.points), (g, width, merged) =>
             drawPolygon(g, polygon.points, { ...skin, fill: merged ? { ...skin.fill, role: contour.role } : skin.fill, bands: [{ ...contour, width, d: 0 }] }, role => resolveArtRole(role, { ink, surface: { ...surface, fill: tone } }), obstacleEdges.get(o)));
-        } else recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
+        } else {
+          const faces = o.appearance?.salvage
+            ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
+            : rubbleFaces(polygon.points, ink);
+          recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
+        }
       } else if (wall(o) && tornSides(o).length) {
         // Joins are found on the plain box, and the notched end keeps the wall's own thickness for the zoom pen.
         const points = tornOutline(o, overdraw('break.end'));

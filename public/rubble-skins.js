@@ -1,7 +1,7 @@
 import { RUBBLE_MIXES } from './art-catalog.js';
 import { resolveArtRole } from './appearance.js';
 import { drawShapes } from './svg-art.js';
-import { followPath, pick, placeBand, placeFill, placeHeap, shrink, stream } from './overdraw-drawer.js';
+import { followPath, pick, placeBand, placeFill, placeHeap, shrink, stream, stripReach, WIDEST_PEN } from './overdraw-drawer.js';
 
 /*
  * Skins for low piles of rubble (#1829; 11.2.2, 29.4.1 "Rubble skins"). A pile's shape is the map's and never changes. This picks which skin a
@@ -64,17 +64,14 @@ export function dressPile({ skin, params }, name, points, next) {
   ];
 }
 
-/** The most a skin is drawn past the pile's solid shape, with the widest pen. */
-const REACH = 14;
-
 /** Record a pile in its skin. Zoomed out it is the plain shape in the skin's tone, with the same pen as today's. */
 export function recordRubble(cache, o, points, name, ink, overdraw, thickness, plain) {
-  const sheet = overdraw(`rubble.${name}`), color = role => resolveArtRole(role, { ink });
+  const sheet = overdraw(`rubble.${name}`), reach = stripReach(sheet.skin, `${name}-edge`) + WIDEST_PEN / 2, color = role => resolveArtRole(role, { ink });
   let items;
-  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs) - REACH, y = Math.min(...ys) - REACH;
-  cache.recordWall({ x, y, w: Math.max(...xs) + REACH - x, h: Math.max(...ys) + REACH - y }, thickness, (g, width, merged, detailed) => {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y), x = Math.min(...xs) - reach, y = Math.min(...ys) - reach;
+  cache.recordWall({ x, y, w: Math.max(...xs) + reach - x, h: Math.max(...ys) + reach - y }, thickness, (g, width, merged, detailed) => {
     if (merged || !detailed) return plain(g, width, merged, detailed);
     items ??= dressPile(sheet, name, points, stream(o.x + o.w / 2, o.y + o.h / 2, 'rubble'));
-    drawShapes(g, items, { color, strokeWidth: stroke => stroke.role === 'rubble.contour' && stroke.width >= 2 ? width : stroke.width });
+    drawShapes(g, items, { color, strokeWidth: stroke => stroke.role === 'rubble.contour' ? width : stroke.width });
   });
 }

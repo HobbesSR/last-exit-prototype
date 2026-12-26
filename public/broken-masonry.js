@@ -3,7 +3,7 @@ import { resolveArtRole } from './appearance.js';
 import { mix } from './palette.js';
 import { shadowPad } from './ground-shadow.js';
 import { drawShapes } from './svg-art.js';
-import { followPath, pick, placeCap, placedBounds, placeLoose, placeBand, profileDepth, stream, stripReach } from './overdraw-drawer.js';
+import { followPath, pick, placeCap, placedBounds, placeLoose, placeBand, profileDepth, stream, stripReach, WIDEST_PEN } from './overdraw-drawer.js';
 
 /*
  * Where broken masonry meets the ground, the rubble and the sky (#1830, 11.2.2 "Where a wall broke"). This finds the places. The
@@ -13,8 +13,6 @@ import { followPath, pick, placeCap, placedBounds, placeLoose, placeBand, profil
  */
 
 const STONES = { small: 'grit', large: 'chunk' };
-/** The widest outline a roof is drawn with, at the tile cache's zoom floor. */
-const WIDEST_PEN = 16;
 
 /** The four sides of a box as its end's middle, the way out of it, and the wall's half thickness. */
 const endOf = ({ x, y, w, h }, side) => side === 'N' ? { x: x + w / 2, y, dx: 0, dy: -1, half: w / 2 } : side === 'S' ? { x: x + w / 2, y: y + h, dx: 0, dy: 1, half: w / 2 }
@@ -119,7 +117,7 @@ function seams(o, pile, { rest, step }) {
  * What hides a clean seam, over both the wall and the pile: scree banked up where a pile rests against a wall, with a few stones in it.
  * `toneOf` gives a skinned pile's own colour (#1829), which the scree is drawn towards.
  */
-export function recordSeams(cache, walls, piles, fillOf, ink, overdraw, toneOf) {
+export function recordSeams(cache, walls, piles, fillOf, ink, overdraw, toneOf = () => undefined) {
   const record = (o, items, tone) => {
     if (!items.length) return;
     const fill = fillOf(o);
