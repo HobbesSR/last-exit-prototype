@@ -434,6 +434,11 @@ export type CarForm = 'hatchback' | 'sedan' | 'pickup' | 'van';
 /** A piece of indoor furniture (`map/micro/placeables/furniture.ts`). */
 export type FurniturePiece = 'bed' | 'lockers' | 'desk' | 'table' | 'shelves';
 
+/** Broken concrete, brick and block, earth and gravel, or mixed demolition waste. */
+export type RubbleSkin = 'slab' | 'brick' | 'earth' | 'waste';
+/** `mixed` draws on every skin, and `fallen` on the ones a building comes down to. */
+export type RubbleMix = 'mixed' | 'fallen';
+
 export interface ObstacleAppearance {
   /** The furniture drawn over this body, and which of the piece's drawings it takes. The body's `turn` says which way it faces. */
   furniture?: { piece: FurniturePiece; variant: number } | undefined;
@@ -443,6 +448,8 @@ export interface ObstacleAppearance {
   torn?: ('N' | 'E' | 'S' | 'W')[] | undefined;
   /** A pile of fallen wall: stones are drawn where it rests against one still standing. */
   masonry?: boolean | undefined;
+  /** How a low pile of rubble is skinned: one skin, or a mix picked by where the pile lies (#1829). Absent is the plain boulder. */
+  rubble?: RubbleSkin | RubbleMix | undefined;
   /** Which vehicle a `car` is, painted in `material`. Absent is the first small sedan in its fixed paint. */
   carForm?: CarForm | undefined;
   /** Its boot stands open and empty, so a player can tell it from one worth searching. */

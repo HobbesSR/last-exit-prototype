@@ -136,6 +136,14 @@ test('the yard above a cutout stays open to both ways in (seed 4222)', () => {
   assert.ok(reached > 0);
 });
 
+test('a ruin and its shells mark their piles as fallen building, and keep the seam mark', () => {
+  for (const ruinsLayout of ['demolished', 'shells']) {
+    const low = [1, 2, 3, 4].flatMap(seed => buildRegion(briefFor(seed, SITES.live, { ruinsLayout, rubbleSkins: 'mixed' })).elements.flatMap(e => e.template.parts).filter(p => p.kind === 'low-rubble' && !p.appearance?.salvage));
+    assert.ok(low.length, ruinsLayout);
+    assert.ok(low.every(p => p.appearance.rubble === 'fallen' && !!p.appearance.masonry === (ruinsLayout === 'demolished')), ruinsLayout);
+  }
+});
+
 test('demolished buildings are off by default, checked by name, and given to ruins and the ruin lots of blocks', () => {
   const plain = buildRegion(briefFor(1, SITES.live, {}));
   assert.equal(plain.manifest.buildings, undefined);

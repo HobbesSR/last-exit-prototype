@@ -7,7 +7,7 @@ import { cellKey, type Cell } from '../../kernel/cell.ts';
 import { containerFootprint, type LootContainerKind, type QuarterTurn } from '../../kernel/contract.ts';
 import {
   OUTSIDE, areaLootCount, builtRegion, commitPerimeterWalls, createLootField, createRegionMask, elementShapes, liveCord, lowPile, perimeterWalls,
-  pileHull, portalApproaches, realizeBuilding, rng, shapesOverlap, splitBuilding, validatePortalReach,
+  pileHull, portalApproaches, realizeBuilding, rng, shapesOverlap, skinPiles, splitBuilding, validatePortalReach,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type LootPlacementRequest, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
 import { hunterClearance } from '../portals.ts';
@@ -434,6 +434,6 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     }
   }
 
-  return builtRegion(brief, [...piles, ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
+  return builtRegion(brief, [...skinPiles(brief, piles, 'fallen'), ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
     piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
 }

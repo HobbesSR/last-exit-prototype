@@ -6,7 +6,7 @@ import { register } from 'node:module';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { compileSvg } = await import('../public/svg-art.js');
-const { readOverdrawSkin, followPath, placeBand, placeCap, placedBounds } = await import('../public/overdraw-drawer.js');
+const { readOverdrawSkin, followPath, placeBand, placeCap, placedBounds, placeFill, placeHeap, stream } = await import('../public/overdraw-drawer.js');
 
 const sheet = body => readOverdrawSkin(compileSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${body}</svg>`, 'sheet.svg'));
 const framed = (id, contract, inner) => `<g id="${id}" data-contract="${contract}"><rect id="${id}-frame" x="0" y="0" width="10" height="4" fill="none"/>${inner}</g>`;
@@ -25,6 +25,28 @@ test('a part that breaks its contract is refused by name', () => {
     [`<g id="stone-1" data-contract="glue">${STRIP}</g>`, /#stone-1 has an unknown data-contract "glue"/],
   ]) assert.throws(() => sheet(body), message);
   assert.throws(() => sheet(framed('scree-1', 'strip', STRIP)).get('scree', 'piece'), /needs #scree-1 with data-contract="piece"/);
+});
+
+test('a fill is one plain closed patch, and paints any polygon', () => {
+  const fill = inner => sheet(`<g id="bed-1" data-contract="fill">${inner}</g>`), patch = area('0,0 8,0 8,8 0,8');
+  assert.throws(() => fill(patch + patch), /#bed-1 breaks its "fill" contract.*one closed shape/);
+  assert.throws(() => fill('<polygon data-role="masonry" data-stroke-role="masonry.contour" points="0,0 8,0 8,8" fill="#999" stroke="#333"/>'), /#bed-1 breaks its "fill" contract.*no stroke/);
+  const points = [{ x: 0, y: 0 }, { x: 40, y: 10 }, { x: 5, y: 30 }], [item] = placeFill(fill(patch).get('bed', 'fill')[0], points);
+  assert.deepEqual([item.shape.subpaths, item.shape.fill.role], [[{ points, closed: true }], 'masonry']);
+});
+
+test('a heap keeps every piece inside its polygon, holds more on a larger one, and is the same each time', () => {
+  const pieces = sheet(['0,0 9,0 9,4 0,4', '0,0 5,0 2,4', '0,0 20,0 20,2 0,2'].map((p, i) => `<g id="stone-${i + 1}" data-contract="piece">${area(p)}</g>`).join('')).get('stone', 'piece');
+  const heap = (grow, seed) => placeHeap(pieces, [[0, 0], [30, -6], [44, 10], [20, 26]].map(([x, y]) => ({ x: x * grow, y: y * grow })), { per: 60, min: 2, max: 8, apart: 0.7 }, stream(seed, 0, 'heap'));
+  for (let seed = 0; seed < 20; seed++) for (const grow of [0.4, 1, 2]) {
+    const points = heap(grow, seed).flatMap(({ shape, map }) => shape.subpaths.flatMap(s => s.points.map(map)));
+    // Each edge of this clockwise polygon has the inside to its right.
+    const corners = [[0, 0], [30, -6], [44, 10], [20, 26]].map(([x, y]) => [x * grow, y * grow]);
+    for (const p of points) for (const [i, [ax, ay]] of corners.entries()) { const [bx, by] = corners[(i + 1) % 4]; assert.ok(((bx - ax) * (p.y - ay) - (by - ay) * (p.x - ax)) / Math.hypot(bx - ax, by - ay) > -0.1, `seed ${seed}, ${grow}x`); }
+  }
+  assert.ok(heap(2, 1).length > heap(1, 1).length);
+  const spots = seed => heap(1, seed).map(i => i.map({ x: 0, y: 0 }));
+  assert.deepEqual(spots(4), spots(4));
 });
 
 test('a part stays inside the bounds it declares, whatever their shape', () => {

@@ -1067,6 +1067,23 @@ const FIXED_ROLES = Object.freeze({
   surface: c => c.surface?.fill ?? materialOf(c),
   'surface.outline': c => c.surface?.outline ?? c.ink?.outline ?? U.structuralVoid,
   // Broken masonry in its wall's resolved colour, and scree between the wall's and the rubble's (#1830).
+  // Rubble's skins (#1829): each material worn towards the theme's own rubble, so a pile belongs to the ground it lies on.
+  'rubble.concrete': c => rubbleOf(c, U.coolConcrete, 0.5),
+  'rubble.concrete.light': c => mix(rubbleOf(c, U.coolConcrete, 0.5), 0xffffff, 0.32),
+  'rubble.concrete.shade': c => mix(rubbleOf(c, U.coolConcrete, 0.5), inkOutline(c), 0.22),
+  'rubble.concrete.dark': c => mix(rubbleOf(c, U.coolConcrete, 0.5), inkOutline(c), 0.45),
+  'rubble.brick': c => rubbleOf(c, BRICK, 0.85),
+  'rubble.brick.light': c => mix(rubbleOf(c, BRICK, 0.85), L.dirtyCream, 0.28),
+  'rubble.brick.shade': c => mix(rubbleOf(c, BRICK, 0.85), inkOutline(c), 0.24),
+  'rubble.brick.dust': c => mix(rubbleOf(c, BRICK, 0.4), inkOutline(c), 0.1),
+  'rubble.earth': c => rubbleOf(c, EARTH, 0.55),
+  'rubble.earth.light': c => mix(rubbleOf(c, EARTH, 0.55), L.dirtyCream, 0.35),
+  'rubble.earth.shade': c => mix(rubbleOf(c, EARTH, 0.55), inkOutline(c), 0.12),
+  'rubble.wood': () => mix(L.awningsYellow, L.dirtyCream, 0.45),
+  'rubble.wood.shade': c => mix(mix(L.awningsYellow, L.dirtyCream, 0.45), inkOutline(c), 0.4),
+  'rubble.steel': () => mix(L.storefrontTeal, U.coolConcrete, 0.6),
+  'rubble.rust': () => U.oxidizedMetal,
+  'rubble.contour': c => mix(c.ink?.rockMid ?? U.dustyStucco, inkOutline(c), 0.72),
   'masonry': c => masonryOf(c),
   'masonry.light': c => mix(masonryOf(c), 0xffffff, 0.2),
   'masonry.shade': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.14),
@@ -1184,7 +1201,10 @@ const FIXED_ROLES = Object.freeze({
   'decal.door.plain.tread': () => 0xacc6c0,
 });
 const masonryOf = c => c.surface?.fill ?? c.ink?.ruin ?? U.coolConcrete;
-const screeOf = c => mix(masonryOf(c), c.ink?.rockMid ?? U.slateShadow, 0.5);
+const screeOf = c => mix(masonryOf(c), c.surface?.rubble ?? c.ink?.rockMid ?? U.slateShadow, 0.5);
+const BRICK = mix(U.weatheredBrick, L.weatheredCoral, 0.5), EARTH = mix(U.oxidizedMetal, U.urbanVegetation, 0.45);
+const inkOutline = c => c.ink?.outline ?? U.structuralVoid;
+const rubbleOf = (c, material, share) => mix(c.ink?.rockMid ?? U.dustyStucco, material, share);
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal, c.overrides);
 

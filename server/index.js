@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { HZ } from '../shared/simulation/rules.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { parseClassStyles } from '../map/micro/building/styles.ts';
+import { RUBBLE_SKINS } from '../map/micro/strategies/pile.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createFileReplayStore } from './replay-store.js';
 import { createRoomService } from './room-service.js';
@@ -159,10 +160,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
-  const stylePrefix = '--building-styles=';
+  const stylePrefix = '--building-styles=', skinsPrefix = '--rubble-skins=';
   const args = process.argv.slice(2);
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix) && arg !== '--shipyard-fences=strong' && arg !== '--plant-layout=works' && arg !== '--spare-ground=laydown' && arg !== '--depot-layout=compound' && arg !== '--hall-layout=car-park' && arg !== '--compound-layout=complex' && arg !== '--ruins-layout=demolished' && arg !== '--vehicles=full');
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, --shipyard-fences=strong for the #2050 preview, --plant-layout=works for the #1834 preview, --spare-ground=laydown for the laydown yard preview, --depot-layout=compound for the #1833 preview, --compound-layout=complex for the #1835 preview, --ruins-layout=demolished for the #1830 preview, or --hall-layout=car-park and --vehicles=full for the #1831 preview.`);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && !arg.startsWith(stylePrefix) && arg !== '--shipyard-fences=strong' && arg !== '--plant-layout=works' && arg !== '--spare-ground=laydown' && arg !== '--depot-layout=compound' && arg !== '--hall-layout=car-park' && arg !== '--compound-layout=complex' && arg !== '--ruins-layout=demolished' && !(arg.startsWith(skinsPrefix) && RUBBLE_SKINS.includes(arg.slice(skinsPrefix.length))) && arg !== '--vehicles=full');
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, --shipyard-fences=strong for the #2050 preview, --plant-layout=works for the #1834 preview, --spare-ground=laydown for the laydown yard preview, --depot-layout=compound for the #1833 preview, --compound-layout=complex for the #1835 preview, --ruins-layout=demolished for the #1830 preview, --rubble-skins=mixed (or ${RUBBLE_SKINS.slice(1).join(', ')}) for the #1829 preview, or --hall-layout=car-park and --vehicles=full for the #1831 preview.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
@@ -173,8 +174,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const depotLayout = args.includes('--depot-layout=compound') ? 'compound' : undefined;
   const compoundLayout = args.includes('--compound-layout=complex') ? 'complex' : undefined;
   const ruinsLayout = args.includes('--ruins-layout=demolished') ? 'demolished' : undefined;
+  const rubbleSkins = args.find(arg => arg.startsWith(skinsPrefix))?.slice(skinsPrefix.length);
   const hallLayout = args.includes('--hall-layout=car-park') ? 'car-park' : undefined, vehicles = args.includes('--vehicles=full') ? 'full' : undefined;
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, vehicles } });
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles } });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

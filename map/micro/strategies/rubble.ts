@@ -1,7 +1,7 @@
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
   attestPortalConnectivity,
-  latticeSlots, boxesAgainstHints, ownedOf, stretchesOf, type SitingCanvas, lowPile, pileHull,
+  latticeSlots, boxesAgainstHints, ownedOf, stretchesOf, type SitingCanvas, lowPile, pileHull, skinPiles,
   unfilledRegion, fraction, portalApproaches, draw, rng, createFillMask, createRegionMask,
   commitPerimeterWalls, perimeterWalls, createProspectiveParcels, SCATTER_CORD_BUDGET,
   type BuiltRegion, type RegionBrief, type RegionRandom, builtRegion, areaLootCount,
@@ -80,7 +80,7 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
       ])
     : [];
   return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
+    builtRegion(brief, skinPiles(brief, elements, 'mixed'), loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
   );
 }
 

@@ -132,6 +132,10 @@ const EXPECT = {
     const chunk = a => readOverdrawSkin(a).get('chunk', 'piece')[0];
     assert.ok(near(chunk(art).r, chunk(src).r * 1.2, 0.15), 'the chunk grew 1.2');
   },
+  'rubble-skins/grow-plank': (art, src) => {
+    const plank = a => readOverdrawSkin(a).get('waste-big', 'piece')[0];
+    assert.ok(near(plank(art).r, plank(src).r * 1.2, 0.15), 'the plank grew 1.2');
+  },
   'roof-torn/move-eave': (art, src) => assert.ok(near(boundsOf(part(art, 'eave-1')).y, boundsOf(part(src, 'eave-1')).y + 2) && readOverdrawSkin(art).get('eave', 'strip').length === 4, 'the part moved with its frame and keeps its contract'),
   'tree-canopy/grow-mid': (art, src) => assert.ok(near(boundsOf(part(art, 'mid')).w, boundsOf(part(src, 'mid')).w * 1.1, 0.25)),
   'mark-impact-crater/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.2, 0.25)),

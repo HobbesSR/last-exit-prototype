@@ -8,7 +8,8 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withCarPark, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRegionParams } from '../chain.ts';
+import { withCarPark, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams } from '../chain.ts';
+import { RUBBLE_SKINS } from '../micro/strategies/pile.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -40,13 +41,15 @@ export interface MapExperiments {
   compoundLayout?: 'complex';
   /** Build ruins as demolished buildings (#1830, 54.1). */
   ruinsLayout?: 'demolished';
+  /** Skin low piles of rubble: `mixed`, or one skin everywhere (#1829, 54.1). */
+  rubbleSkins?: typeof RUBBLE_SKINS[number];
   /** Full-size vehicles in each junkyard (#1831). */
   vehicles?: 'full';
 }
 
 /** Every region switch `npm run dev:preview` passes (22.3): the open batch's layouts, as Corey plays them. */
 export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = {
-  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', ruinsLayout: 'demolished', vehicles: 'full',
+  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', ruinsLayout: 'demolished', rubbleSkins: 'mixed', vehicles: 'full',
 };
 
 export interface MapLabState {
@@ -73,10 +76,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
   const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'vehicles'];
+  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'rubbleSkins', 'vehicles'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, vehicles } = toggles;
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles } = toggles;
   const result: MapExperiments = {};
   if (shipyardFences !== undefined && shipyardFences !== 'all') {
     if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
@@ -106,6 +109,11 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
     if (ruinsLayout !== 'demolished') throw new Error('experiments.ruinsLayout must be shells or demolished');
     result.ruinsLayout = ruinsLayout;
   }
+  if (rubbleSkins !== undefined && rubbleSkins !== 'boulder') {
+    const skin = RUBBLE_SKINS.find(name => name === rubbleSkins);
+    if (!skin) throw new Error(`experiments.rubbleSkins must be boulder, ${RUBBLE_SKINS.join(', ')}`);
+    result.rubbleSkins = skin;
+  }
   if (vehicles !== undefined && vehicles !== 'small') {
     if (vehicles !== 'full') throw new Error('experiments.vehicles must be small or full');
     result.vehicles = vehicles;
@@ -134,8 +142,9 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
   const parked = experiments.hallLayout ? withCarPark(compounded) : compounded;
   const joined = experiments.compoundLayout ? withCompoundComplex(parked) : parked;
   const wrecked = experiments.ruinsLayout ? withDemolishedRuins(joined) : joined;
+  const skinned = experiments.rubbleSkins ? withRubbleSkins(wrecked, experiments.rubbleSkins) : wrecked;
   return {
-    ...(experiments.vehicles ? withFullVehicles(wrecked) : wrecked),
+    ...(experiments.vehicles ? withFullVehicles(skinned) : skinned),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }
@@ -157,8 +166,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, vehicles }) };
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

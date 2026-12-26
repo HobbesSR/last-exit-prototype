@@ -501,6 +501,12 @@
         }
       }
     },
+    "rubble-skins": {
+      "svg": "/assets/art/rubble-skins.svg",
+      "params": {
+        "overdraw": {}
+      }
+    },
     "roof-torn": {
       "svg": "/assets/art/roof-torn.svg",
       "params": {
@@ -1434,6 +1440,126 @@
         "pattern.phase": 16,
         "pattern.repeat": 24,
         "pattern.inset": 0
+      }
+    },
+    "rubble.slab": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.34,
+        "big.per": 230,
+        "big.min": 8.5,
+        "big.max": 16,
+        "big.lean": 0.8,
+        "big.apart": 0.6,
+        "small.per": 130,
+        "small.min": 1.6,
+        "small.max": 4.2,
+        "small.lean": 1.8,
+        "small.apart": 0.9
+      },
+      "params": {
+        "crest.share": 0.34,
+        "big.per": 230,
+        "big.min": 8.5,
+        "big.max": 16,
+        "big.lean": 0.8,
+        "big.apart": 0.6,
+        "small.per": 130,
+        "small.min": 1.6,
+        "small.max": 4.2,
+        "small.lean": 1.8,
+        "small.apart": 0.9
+      }
+    },
+    "rubble.brick": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.34,
+        "big.per": 420,
+        "big.min": 6.4,
+        "big.max": 8.6,
+        "big.lean": 1,
+        "big.apart": 0.8,
+        "small.per": 62,
+        "small.min": 3.6,
+        "small.max": 4.4,
+        "small.lean": 1,
+        "small.apart": 0.72
+      },
+      "params": {
+        "crest.share": 0.34,
+        "big.per": 420,
+        "big.min": 6.4,
+        "big.max": 8.6,
+        "big.lean": 1,
+        "big.apart": 0.8,
+        "small.per": 62,
+        "small.min": 3.6,
+        "small.max": 4.4,
+        "small.lean": 1,
+        "small.apart": 0.72
+      }
+    },
+    "rubble.earth": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.42,
+        "big.per": 420,
+        "big.min": 4,
+        "big.max": 7,
+        "big.lean": 1.8,
+        "big.apart": 1.15,
+        "small.per": 24,
+        "small.min": 0.8,
+        "small.max": 3.2,
+        "small.lean": 2.2,
+        "small.apart": 1
+      },
+      "params": {
+        "crest.share": 0.42,
+        "big.per": 420,
+        "big.min": 4,
+        "big.max": 7,
+        "big.lean": 1.8,
+        "big.apart": 1.15,
+        "small.per": 24,
+        "small.min": 0.8,
+        "small.max": 3.2,
+        "small.lean": 2.2,
+        "small.apart": 1
+      }
+    },
+    "rubble.waste": {
+      "asset": "rubble-skins",
+      "drawer": "overdraw",
+      "overrides": {
+        "crest.share": 0.34,
+        "big.per": 270,
+        "big.min": 9,
+        "big.max": 16,
+        "big.lean": 0.8,
+        "big.apart": 0.5,
+        "small.per": 95,
+        "small.min": 2,
+        "small.max": 4.4,
+        "small.lean": 1.2,
+        "small.apart": 0.85
+      },
+      "params": {
+        "crest.share": 0.34,
+        "big.per": 270,
+        "big.min": 9,
+        "big.max": 16,
+        "big.lean": 0.8,
+        "big.apart": 0.5,
+        "small.per": 95,
+        "small.min": 2,
+        "small.max": 4.4,
+        "small.lean": 1.2,
+        "small.apart": 0.85
       }
     },
     "break.end": {

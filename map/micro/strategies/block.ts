@@ -90,7 +90,8 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // A depot lot also takes the block's `spareGround` and `depotLayout` (experimental, 54.2).
   const lots = plan.lots.map(lot => {
     const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}),
-      ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}) };
+      ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}),
+      ...(brief.parameters?.rubbleSkins !== undefined && lot.type === 'ruins' ? { rubbleSkins: brief.parameters.rubbleSkins } : {}) };
     return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;
   });
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,

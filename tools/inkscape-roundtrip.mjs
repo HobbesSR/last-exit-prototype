@@ -116,6 +116,7 @@ export const EDITS = [
   { asset: 'decal-door-hut', edit: 'resave', actions: [] },
   { asset: 'freight-hinge', edit: 'resave', actions: [] },
   { asset: 'masonry-break', edit: 'grow-chunk', actions: ['select-by-id:chunk-1', 'transform-scale:1.2'] },
+  { asset: 'rubble-skins', edit: 'grow-plank', actions: ['select-by-id:waste-big-1', 'transform-scale:1.2'] },
   { asset: 'roof-torn', edit: 'move-eave', actions: ['select-by-id:eave-1', 'transform-translate:0,2'] },
   { asset: 'decal-door-freight', edit: 'resave', actions: [] },
   { asset: 'decal-door-depot', edit: 'resave', actions: [] },

@@ -25,6 +25,8 @@ export const OVERDRAW_CONTRACTS = Object.freeze({
    * cycle. A band is laid along any path or around any polygon: bent at corners, clipped or stretched to fit, and thinned towards its ends.
    */
   strip: { framed: true },
+  /** A patch of one plain colour, never drawn as it lies. Its paint fills any polygon, so it holds no picture that a shape could cut. */
+  fill: { framed: false },
 });
 /** A part whose id ends in this is dropped with other fine detail. */
 const DETAIL = '-detail';
@@ -40,6 +42,16 @@ export function stream(x, y, channel) {
     return ((h ^ h >>> 16) >>> 0) / 4294967296;
   };
 }
+/** A stream grown from one number of another: as repeatable, and cheap enough for the thousands a heap tries. (Mulberry32.) */
+const quick = from => {
+  let n = from() * 4294967296 | 0;
+  return () => {
+    n = n + 0x6d2b79f5 | 0;
+    let h = Math.imul(n ^ n >>> 15, 1 | n);
+    h = h + Math.imul(h ^ h >>> 7, 61 | h) ^ h;
+    return ((h ^ h >>> 14) >>> 0) / 4294967296;
+  };
+};
 export const pick = (next, list) => list[Math.min(list.length - 1, Math.floor(next() * list.length))];
 
 const pointsOf = items => items.flatMap(({ shape }) => shape.subpaths.flatMap(s => s.points));
@@ -72,6 +84,12 @@ function within(points, p) {
 }
 
 const readers = {
+  fill(items, _box, fail) {
+    const [{ shape }, ...more] = items;
+    if (more.length || shape.subpaths.length !== 1 || !shape.subpaths[0].closed) fail('must be one closed shape');
+    if (!shape.fill || shape.stroke) fail('must have a fill and no stroke, since only its colour is used');
+    return { items };
+  },
   profile(items, box, fail) {
     const [line, ...more] = items.flatMap(i => i.shape.subpaths);
     if (more.length || line.closed) fail('must be one open line');
@@ -84,7 +102,11 @@ const readers = {
   cap(_items, box, _fail, node, guides) {
     return { w: box.w, pieces: node.children.filter(c => !guides.includes(c)).map(child => { const p = readers.piece(shapesOf(child)); return { ...p, across: p.x - box.x - box.w / 2, out: box.y - p.y }; }) };
   },
-  piece: items => ({ items, ...middle(pointsOf(items)) }),
+  piece(items) {
+    const points = pointsOf(items), at = middle(points);
+    // Layers share most of their corners. Each is kept once, with the furthest any lies from the middle.
+    return { items, ...at, corners: [...new Map(points.map(p => [`${p.x},${p.y}`, p])).values()], out: Math.max(...points.map(p => Math.hypot(p.x - at.x, p.y - at.y))) };
+  },
   strip(items, box, fail, node) {
     const { join = 'repeat' } = node.data, [start, end] = [box.x, box.x + box.w].map(x => items.filter(i => !i.detail).map(({ shape }) => crossing(shape, x)?.map(y => y - box.y)));
     if (join !== 'repeat' && join !== 'mirror') fail(`has an unknown data-join "${join}"`);
@@ -133,6 +155,49 @@ export function placePiece(piece, x, y, angle, scale = 1) {
   const c = Math.cos(angle) * scale, s = Math.sin(angle) * scale;
   const map = p => ({ x: x + (p.x - piece.x) * c - (p.y - piece.y) * s, y: y + (p.x - piece.x) * s + (p.y - piece.y) * c });
   return piece.items.map(item => ({ ...item, map }));
+}
+
+/** A fill's paint over the whole of a polygon. */
+export const placeFill = (fill, points) => fill.items.map(item => ({ ...item, shape: { ...item.shape, subpaths: [{ points, closed: true }] } }));
+
+/** A convex polygon drawn in towards its middle by a share `by` of the way. */
+export function shrink(points, by) {
+  const x = points.reduce((sum, p) => sum + p.x, 0) / points.length, y = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+  return points.map(p => ({ x: p.x + (x - p.x) * by, y: p.y + (y - p.y) * by }));
+}
+/** How far a point is from the nearest edge of a polygon. */
+const clearOf = (points, { x, y }) => Math.min(...points.map((a, i) => {
+  const b = points[(i + 1) % points.length], long = (b.x - a.x) ** 2 + (b.y - a.y) ** 2, t = long && Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / long));
+  return Math.hypot(a.x + (b.x - a.x) * t - x, a.y + (b.y - a.y) * t - y);
+}));
+const areaOf = points => Math.abs(points.reduce((sum, p, i) => { const q = points[(i + 1) % points.length]; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
+
+/**
+ * Loose pieces heaped inside a polygon, each wholly inside it. `per` is how much ground each piece has, so a larger pile holds more. Sizes run from
+ * `min` to `max`, leaning small by `lean`. Two pieces keep `apart` of their joint radii between their middles. One that finds no place in a few
+ * tries is made smaller, and left out if even the least doesn't fit.
+ */
+export function placeHeap(pieces, polygon, { per, min, max, lean = 1, apart = 1 }, from) {
+  const next = quick(from);
+  const xs = polygon.map(p => p.x), ys = polygon.map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+  const sizes = Array.from({ length: Math.max(1, Math.round(areaOf(polygon) / per)) }, () => min + (max - min) * next() ** lean).sort((a, b) => b - a), placed = [];
+  // A family's variants are dealt round before any comes again, so a pile doesn't repeat one while others wait.
+  let hand = [];
+  for (let r of sizes) {
+    if (!hand.length) hand = [...pieces];
+    const piece = hand.splice(Math.floor(next() * hand.length), 1)[0];
+    for (let tries = 0; tries < 40; tries++, r = Math.max(min, r * 0.98)) {
+      const x = x0 + next() * w, y = y0 + next() * h, angle = next() * Math.PI * 2;
+      if (placed.some(p => Math.hypot(p.x - x, p.y - y) < (p.r + r) * apart) || !within(polygon, { x, y })) continue;
+      const items = placePiece(piece, x, y, angle, r / piece.r);
+      // Its corners only matter when it is near enough to an edge to cross one.
+      if (clearOf(polygon, { x, y }) < piece.out * r / piece.r && !piece.corners.every(p => within(polygon, items[0].map(p)))) continue;
+      placed.push({ x, y, r, items });
+      break;
+    }
+  }
+  // The largest were sited first, while there was room, and go down last, on top.
+  return placed.reverse().flatMap(p => p.items);
 }
 
 /** The authored picture at a wall's end: `end` is its middle, the way out of it and half the wall's thickness. */

@@ -107,6 +107,19 @@ test('a thin field missed by the cluster lattice gets spaced interior infill at 
   assert.ok(right.x - left.x - left.template.w >= CELL_SCALE.doorway * strip.cellSize);
 });
 
+test('rubble skins mark the low piles and change nothing else', () => {
+  const input = brief(3, true, { density: 1 }), plain = buildRegion(input), at = rubbleSkins => buildRegion({ ...input, parameters: { density: 1, rubbleSkins } });
+  assert.deepEqual(at('boulder').elements, plain.elements);
+  for (const skin of ['mixed', 'brick']) {
+    const region = at(skin), parts = region.elements.map(e => e.template.parts[0]), low = parts.filter(p => p.kind === 'low-rubble');
+    assert.ok(low.length && low.length < parts.length);
+    assert.ok(parts.every(p => (p.kind === 'low-rubble') === (p.appearance?.rubble === skin)));
+    const unmarked = region.elements.map(e => ({ ...e, template: { ...e.template, parts: e.template.parts.map(p => { if (p.kind !== 'low-rubble') return p; const { appearance: _, ...rest } = p; return rest; }) } }));
+    assert.deepEqual([unmarked, region.loot, region.manifest], [plain.elements, plain.loot, plain.manifest]);
+  }
+  assert.throws(() => at('marble'), /rubbleSkins must be boulder, mixed, slab, brick, earth, waste/);
+});
+
 test('undersized rubble falls back to open, and one portal carries no route obligation', () => {
   const small = brief(1);
   small.cells = small.cells.filter(c => c.x < 2 && c.y < 3);

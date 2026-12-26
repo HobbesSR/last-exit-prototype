@@ -19,6 +19,7 @@ import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-g
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
+import { recordRubble, rubbleSkins, rubbleTone } from './rubble-skins.js';
 import { tornOutline, tornEdges, tornSides, recordBreakScatter, recordBreakCaps, recordSeams, tornRoofReach, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
 
 // Skins are read from their compiled art once.
@@ -459,6 +460,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   const wallFill = o => obstacleAppearance(o, map.appearance, artOpts)?.fill ?? (o.kind === 'building' ? ink.wall : ink.ruin);
   const overdraw = overdrawFor(art);
   recordBreakScatter(cache, masonry, wallFill, ink, overdraw);
+  const skinned = rubbleSkins(map.obstacles);
   recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows);
   recordBreakCaps(cache, masonry, wallFill, ink, overdraw);
   for (const run of runs) {
@@ -525,7 +527,12 @@ export function recordStatic(cache, map, style, priorGroups, label) {
         const faces = o.appearance?.salvage
           ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
           : rubbleFaces(polygon.points, ink);
-        recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
+        const worn = skinned.get(o);
+        if (worn) {
+          const tone = rubbleTone(overdraw(`rubble.${worn}`), worn, ink), contour = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
+          recordRubble(cache, o, polygon.points, worn, ink, overdraw, minimumSpan(polygon.points), (g, width, merged) =>
+            drawPolygon(g, polygon.points, { ...skin, fill: merged ? { ...skin.fill, role: contour.role } : skin.fill, bands: [{ ...contour, width, d: 0 }] }, role => resolveArtRole(role, { ink, surface: { ...surface, fill: tone } }), obstacleEdges.get(o)));
+        } else recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
       } else if (wall(o) && tornSides(o).length) {
         // Joins are found on the plain box, and the notched end keeps the wall's own thickness for the zoom pen.
         const points = tornOutline(o, overdraw('break.end'));
@@ -542,7 +549,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
-  recordSeams(cache, masonry, map.obstacles.filter(o => o.appearance?.masonry), wallFill, ink, overdraw);
+  recordSeams(cache, masonry, map.obstacles.filter(o => o.appearance?.masonry || o.appearance?.rubble), wallFill, ink, overdraw,
+    pile => { const worn = skinned.get(pile); return worn ? rubbleTone(overdraw(`rubble.${worn}`), worn, ink) : undefined; });
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {

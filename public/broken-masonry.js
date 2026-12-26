@@ -53,7 +53,7 @@ export function tornEdges(box, points, exposed) {
   });
 }
 
-const draw = (g, items, fill, ink) => drawShapes(g, items, { color: role => resolveArtRole(role, { ink, surface: { fill } }) });
+const draw = (g, items, fill, ink, rubble) => drawShapes(g, items, { color: role => resolveArtRole(role, { ink, surface: { fill, rubble } }) });
 
 /** Flat stones and dust on the floor past each torn end. They go down with the ground marks, under everything that stands. */
 export function recordBreakScatter(cache, walls, fillOf, ink, overdraw) {
@@ -117,12 +117,13 @@ function seams(o, pile, { rest, step }) {
 
 /**
  * What hides a clean seam, over both the wall and the pile: scree banked up where a pile rests against a wall, with a few stones in it.
+ * `toneOf` gives a skinned pile's own colour (#1829), which the scree is drawn towards.
  */
-export function recordSeams(cache, walls, piles, fillOf, ink, overdraw) {
-  const record = (o, items) => {
+export function recordSeams(cache, walls, piles, fillOf, ink, overdraw, toneOf) {
+  const record = (o, items, tone) => {
     if (!items.length) return;
     const fill = fillOf(o);
-    cache.recordWall(placedBounds(items), Math.min(o.w, o.h), (g, _pen, merged, detailed) => { if (detailed && !merged) draw(g, items, fill, ink); });
+    cache.recordWall(placedBounds(items), Math.min(o.w, o.h), (g, _pen, merged, detailed) => { if (detailed && !merged) draw(g, items, fill, ink, tone); });
   };
   for (const o of walls) {
     for (const pile of piles) {
@@ -137,7 +138,7 @@ export function recordSeams(cache, walls, piles, fillOf, ink, overdraw) {
           stones.push(...placeLoose(skin, STONES, params, x, y, next));
         }
       }
-      record(o, [...banks, ...stones]);
+      record(o, [...banks, ...stones], toneOf(pile));
     }
   }
 }
