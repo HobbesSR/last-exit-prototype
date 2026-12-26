@@ -6,7 +6,7 @@ import {
   OUTSIDE, builtRegion, createBuilderCanvas, createFillMask, realizeBuilding, reachableRoofGroups, rng, splitBuilding,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
-import { dressOutside, furnishRooms, lootFloor, placeRoomLoot, type Room } from './compound-dressing.ts';
+import { JOBS, dressOutside, furnishRooms, lootFloor, openingGround, placeRoomLoot, type Room } from './compound-dressing.ts';
 import { ROOM, bays, cellsOf, planStructure, shared, structures, turn, type CellBox, type Plan, type Random } from './compound-plan.ts';
 
 /*
@@ -182,7 +182,7 @@ function openOutside(spaces: Spaces, wanted: number, street: (c: Cell) => boolea
 }
 
 /** Openings between the street and each space it can be reached from, taking the courts as one space. */
-function depths(connections: readonly BuildingConnection[], built: ReadonlySet<string>): Map<string, number> {
+export function depths(connections: readonly BuildingConnection[], built: ReadonlySet<string>): Map<string, number> {
   const depth = new Map([['street', 0]]), ends = connections.filter(c => built.has(c.id)).map(c => [c.a, c.b !== OUTSIDE ? c.b : c.id.startsWith('court') ? 'court' : 'street'] as const);
   for (let d = 0, last = 0; last !== depth.size; d++) {
     last = depth.size;
@@ -220,14 +220,12 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const building: RegionElement[] = split.pieces.map((piece, i) => ({ label: `compound-${piece.space}`, x: piece.origin.x, y: piece.origin.y,
     template: { ...piece.template, appearance: { ...piece.template.appearance, building: look(piece.template.w, piece.template.h, brief.seed + i) } } }));
 
-  const passable = realization.openings.filter(o => o.kind !== 'window'), kept = passable.map(({ run, center, length }): CellBox => {
-    const at = (run.axis === 'h' ? run.x : run.y) + center - length / 2 - 0.2, along = length + 0.4, deep = 1.3;
-    return run.axis === 'h' ? { x: at, y: run.y - deep, w: along, h: 2 * deep } : { x: run.x - deep, y: at, w: 2 * deep, h: along };
-  });
+  const passable = realization.openings.filter(o => o.kind !== 'window'), kept = openingGround(passable);
   // Loot takes its spots in the bare rooms, and the furniture keeps clear of them.
   const depth = depths(connections, new Set(passable.map(o => o.connectionId))), rooms = all.filter(s => !s.hall);
   const loot = placeRoomLoot(brief, building, all, depth);
-  const furniture = furnishRooms(all, sites, [...kept, ...loot.map(site => lootFloor(site, size))], random, size);
+  const jobs = sites.map(() => JOBS[random.int(0, JOBS.length - 1)]!);
+  const furniture = furnishRooms(all, room => jobs[sites.findIndex(b => room.x >= b.x && room.y >= b.y && room.x < b.x + b.w && room.y < b.y + b.h)], [...kept, ...loot.map(site => lootFloor(site, size))], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !spaces.taken.has(`${x},${y}`), kept, random);
   const elements = [...building, ...furniture, ...outside];
   // A room's area already covers its furniture.

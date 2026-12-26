@@ -1,5 +1,5 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withCarPark, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams, withoutOffParams } from './chain.ts';
+import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withCarPark, withCityBlocks, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams, withoutOffParams } from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { RUBBLE_SKINS } from './micro/strategies/pile.ts';
@@ -80,6 +80,8 @@ export interface LiveRegionParams {
   compoundLayout?: 'complex' | undefined;
   /** `demolished` builds ruins as wrecked buildings (#1830, 54.1, experimental). */
   ruinsLayout?: 'demolished' | undefined;
+  /** `city` builds each block region as square blocks with sealed middles (#1835, 54.3, experimental). */
+  blockLayout?: 'city' | undefined;
   /** The skin on low piles of rubble: `mixed`, or one everywhere (#1829, 54.1, experimental). */
   rubbleSkins?: typeof RUBBLE_SKINS[number] | undefined;
   /** Full-size vehicles in each junkyard (experimental, #1831). */
@@ -99,13 +101,14 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
 
 /** The bundled library with a server's region parameters applied, or undefined when none is given. */
 export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  const { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles, ...shared } = regionParams;
+  const { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles, ...shared } = regionParams;
   if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
   if (spareGround !== undefined && spareGround !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(spareGround)}.`);
   if (depotLayout !== undefined && depotLayout !== 'compound') throw new Error(`depotLayout must be compound when given, not ${JSON.stringify(depotLayout)}.`);
   if (hallLayout !== undefined && hallLayout !== 'car-park') throw new Error(`hallLayout must be car-park when given, not ${JSON.stringify(hallLayout)}.`);
   if (compoundLayout !== undefined && compoundLayout !== 'complex') throw new Error(`compoundLayout must be complex when given, not ${JSON.stringify(compoundLayout)}.`);
   if (ruinsLayout !== undefined && ruinsLayout !== 'demolished') throw new Error(`ruinsLayout must be demolished when given, not ${JSON.stringify(ruinsLayout)}.`);
+  if (blockLayout !== undefined && blockLayout !== 'city') throw new Error(`blockLayout must be city when given, not ${JSON.stringify(blockLayout)}.`);
   if (rubbleSkins !== undefined && !RUBBLE_SKINS.includes(rubbleSkins)) throw new Error(`rubbleSkins must be one of ${RUBBLE_SKINS.join(', ')} when given, not ${JSON.stringify(rubbleSkins)}.`);
   if (vehicles !== undefined && vehicles !== 'full') throw new Error(`vehicles must be full when given, not ${JSON.stringify(vehicles)}.`);
   const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
@@ -116,6 +119,7 @@ export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams)
   if (hallLayout) library = withCarPark(library ?? bundledLibrary(params));
   if (compoundLayout) library = withCompoundComplex(library ?? bundledLibrary(params));
   if (ruinsLayout) library = withDemolishedRuins(library ?? bundledLibrary(params));
+  if (blockLayout) library = withCityBlocks(library ?? bundledLibrary(params));
   if (rubbleSkins) library = withRubbleSkins(library ?? bundledLibrary(params), rubbleSkins);
   if (vehicles) library = withFullVehicles(library ?? bundledLibrary(params));
   return library;
@@ -127,7 +131,7 @@ export function generateLiveMap(
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   regionParams: LiveRegionParams = {},
 ): GameMap {
-  const params = liveChainParams(content, size), { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, rubbleSkins, vehicles, ...given } = regionParams;
+  const params = liveChainParams(content, size), { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles, ...given } = regionParams;
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
@@ -139,6 +143,7 @@ export function generateLiveMap(
   if (hallLayout) map.generator += '-car-park';
   if (compoundLayout) map.generator += '-compound-complex';
   if (ruinsLayout) map.generator += '-demolished-ruins';
+  if (blockLayout) map.generator += '-city-blocks';
   if (rubbleSkins) map.generator += `-${rubbleSkins}-rubble`;
   if (vehicles) map.generator += '-full-vehicles';
   return map;

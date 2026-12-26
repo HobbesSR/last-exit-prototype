@@ -42,6 +42,8 @@ export interface BuildingRealizationOptions {
   clear?: readonly string[];
   /** Opening widths by connection id, in cells; others are a doorway (`placeBuildingOpenings`). */
   widths?: Record<string, number>;
+  /** Where openings go along their walls by connection id, in cells from the west or north end; others are centred. */
+  centers?: Record<string, number>;
   /** Theme of the ground decals at outside doors and windows (56.2); `false` emits none. Defaults to `plain`. */
   decalTheme?: string | false;
   /** Optional presentation appearance descriptor (29.4, 41.2, 52). */
@@ -119,7 +121,7 @@ export function realizeBuilding(design: BuildingDesign, allocation: BuildingAllo
   if (walls.some(wall => wall.trimStart + wall.trimEnd > wall.run.length)) {
     result.issues.push('Corner trims consume a wall run.'); return result;
   }
-  Object.assign(result, placeBuildingOpenings(design, result.boundaries, { limits: walls, ...(options.widths ? { widths: options.widths } : {}) }));
+  Object.assign(result, placeBuildingOpenings(design, result.boundaries, { limits: walls, ...(options.widths ? { widths: options.widths } : {}), ...(options.centers ? { centers: options.centers } : {}) }));
   walls.sort((a, b) => (a.side === null ? 4 : order.indexOf(a.side)) - (b.side === null ? 4 : order.indexOf(b.side)));
   const parts: ElementTemplate['parts'] = [], gates: ElementTemplate['parts'] = [];
   const partOwners: { a: string; b: string }[] = [], gateOwners: { a: string; b: string }[] = [];
