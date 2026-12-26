@@ -11,6 +11,7 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 const { compileSvgArt, compileSvg, part, boundsOf, nodesOf, unroledShapes } = await import('../public/svg-art.js');
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
 const { readRunSkin } = await import('../public/run-drawer.js');
+const { readOverdrawSkin } = await import('../public/overdraw-drawer.js');
 const { fitPoint } = await import('../public/point-drawer.js');
 const { ART_ASSETS } = await import('../public/art-catalog.js');
 
@@ -127,6 +128,11 @@ const EXPECT = {
   'roof/move-eave': (art, src) => movedBand(art, src, 'eave'),
   'roof-vent/move-louvers': (art, src) => assert.ok(near(boundsOf(part(art, 'louvers')).y, boundsOf(part(src, 'louvers')).y + 1)),
   'roof-sign/move-stripe': (art, src) => assert.ok(near(boundsOf(part(art, 'stripe')).y, boundsOf(part(src, 'stripe')).y - 1)),
+  'masonry-break/grow-chunk': (art, src) => {
+    const chunk = a => readOverdrawSkin(a).get('chunk', 'piece')[0];
+    assert.ok(near(chunk(art).r, chunk(src).r * 1.2, 0.15), 'the chunk grew 1.2');
+  },
+  'roof-torn/move-eave': (art, src) => assert.ok(near(boundsOf(part(art, 'eave-1')).y, boundsOf(part(src, 'eave-1')).y + 2) && readOverdrawSkin(art).get('eave', 'strip').length === 4, 'the part moved with its frame and keeps its contract'),
   'tree-canopy/grow-mid': (art, src) => assert.ok(near(boundsOf(part(art, 'mid')).w, boundsOf(part(src, 'mid')).w * 1.1, 0.25)),
   'mark-impact-crater/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.2, 0.25)),
   ...Object.fromEntries([

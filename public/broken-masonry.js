@@ -1,48 +1,41 @@
 import { outline, shapeOf } from '/shared/shape.ts';
-import { appearanceHash } from './appearance.js';
+import { resolveArtRole } from './appearance.js';
 import { mix } from './palette.js';
-import { CAP, CUT, SCATTER, SEAM, STONE, TORN_ROOF } from './masonry-recipes.js';
+import { drawShapes } from './svg-art.js';
+import { followPath, pick, placeCap, placedBounds, placeLoose, placeBand, profileDepth, stream, stripReach } from './overdraw-drawer.js';
 
 /*
- * How broken masonry meets the ground, the rubble and the sky (#1830, 11.2.2 "Where a wall broke"). A wall whose appearance
- * names `torn` ends loses its square cut there, stones in its own colour cover the break and lie past it, and more stones fill the
- * seam where a pile rests against a wall. A roof with `torn` cells beside it gets a ragged edge. All of it is drawing: the
- * collision boxes stay as they are, so stones on a wall stay within a few units of it, and those on the floor are flat.
+ * Where broken masonry meets the ground, the rubble and the sky (#1830, 11.2.2 "Where a wall broke"). This finds the places. The
+ * pictures are `masonry-break.svg` and `roof-torn.svg`, laid on by the Overdraw drawer with the numbers of their `break.*` and
+ * `roof.torn` bindings. All of it is drawing: the collision boxes stay as they are, so stones on a wall stay within a few units of
+ * it, and those on the floor are flat. `overdraw(id)` gives a binding's `{ skin, params }`.
  */
 
-/** A colour mixed towards a named ink, as the recipes give it. */
-const tinted = (color, [name, share], ink) => mix(color, name === 'white' ? 0xffffff : ink[name], share);
-const between = (next, [least, most]) => least + (most - least) * next();
-
+const STONES = { small: 'grit', large: 'chunk' };
 /** The widest outline a roof is drawn with, at the tile cache's zoom floor. */
 const WIDEST_PEN = 16;
 
-/** A repeatable stream of numbers from 0 to 1 for the thing at a place, so a restyle draws the same stones. */
-function stream(x, y, channel) {
-  let n = 0;
-  const id = `${Math.round(x)},${Math.round(y)}`;
-  return () => appearanceHash(id, `${channel}:${n++}`) / 4294967296;
-}
 /** The four sides of a box as its end's middle, the way out of it, and the wall's half thickness. */
 const endOf = ({ x, y, w, h }, side) => side === 'N' ? { x: x + w / 2, y, dx: 0, dy: -1, half: w / 2 } : side === 'S' ? { x: x + w / 2, y: y + h, dx: 0, dy: 1, half: w / 2 }
   : side === 'W' ? { x, y: y + h / 2, dx: -1, dy: 0, half: h / 2 } : { x: x + w, y: y + h / 2, dx: 1, dy: 0, half: h / 2 };
 /** The broken ends a wall names, when it is a straight box. */
-const tornSides = o => o.w && o.h && !o.points?.length && !o.r ? o.appearance?.torn ?? [] : [];
+export const tornSides = o => o.w && o.h && !o.points?.length && !o.r ? o.appearance?.torn ?? [] : [];
 
-/** A wall's outline with each torn end stepped back brick by brick, or its own outline when none is. */
-export function tornOutline(o) {
+/** A wall's outline with each torn end cut back to one of the sheet's profiles, or its own outline when none is. */
+export function tornOutline(o, { skin, params }) {
   const torn = tornSides(o), box = outline(shapeOf(o));
   if (!torn.length) return box;
+  const depth = params['cut.depth'], authored = profileDepth(skin, 'cut');
   // Clockwise from the north-west corner, each side's end lies between two corners.
   const sides = ['N', 'E', 'S', 'W'];
   return sides.flatMap((side, i) => {
     const a = box[i], b = box[(i + 1) % 4];
     // A sound side gives its first corner, unless the side before it broke that corner off.
     if (!torn.includes(side)) return torn.includes(sides[(i + 3) % 4]) ? [] : [a];
-    const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'torn'), { dx, dy } = endOf(o, side), long = dx ? o.w : o.h, bite = Math.min(CUT.bite, long * CUT.share);
-    const at = (t, d) => ({ x: a.x + (b.x - a.x) * t - dx * d, y: a.y + (b.y - a.y) * t - dy * d });
-    const courses = [bite * next(), bite * next(), bite * next()], split = CUT.splits.map(([at, spread]) => at + next() * spread);
-    return [at(0, courses[0]), at(split[0], courses[0]), at(split[0], courses[1]), at(split[1], courses[1]), at(split[1], courses[2]), at(1, courses[2])];
+    const { dx, dy } = endOf(o, side), next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'torn');
+    const { points } = pick(next, skin.get('cut', 'profile')), scale = Math.min(depth, (dx ? o.w : o.h) * params['cut.share']) / authored;
+    const across = next() < 0.5 ? points : points.map(({ t, d }) => ({ t: 1 - t, d })).reverse();
+    return across.map(({ t, d }) => ({ x: a.x + (b.x - a.x) * t - dx * d * scale, y: a.y + (b.y - a.y) * t - dy * d * scale }));
   }).filter((p, i, all) => { const q = all[(i + 1) % all.length]; return Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > 0.01; });
 }
 
@@ -59,42 +52,19 @@ export function tornEdges(box, points, exposed) {
   });
 }
 
-/** One broken stone: an uneven block, longer than it is wide. */
-function stone(next, x, y, r) {
-  const sides = STONE.corners[0] + Math.floor(next() * STONE.corners[1]), turn = next() * Math.PI * 2, lean = next() * Math.PI, c = Math.cos(lean), s = Math.sin(lean), flat = STONE.flat[0] + next() * STONE.flat[1];
-  return Array.from({ length: sides }, (_, i) => {
-    const a = turn + (i + (next() - 0.5) * STONE.uneven) / sides * Math.PI * 2, d = r * (STONE.size[0] + next() * STONE.size[1]), u = Math.cos(a) * d, v = Math.sin(a) * d * flat;
-    return { x: x + u * c - v * s, y: y + u * s + v * c };
-  });
-}
-/** Stones in flat tones, as rubble's faces are. */
-function drawStones(g, stones, fill, ink) {
-  for (const { points, tone, r } of stones) {
-    g.fillStyle(tinted(fill, STONE.tones.find(t => tone < t.below).tint, ink));
-    g.fillPoints(points, true);
-    if (r < STONE.contour.from) continue;
-    g.lineStyle(STONE.contour.width, tinted(fill, STONE.contour.tint, ink)); g.strokePoints(points, true);
-  }
-}
-function boundsOf(stones) {
-  const xs = stones.flatMap(s => s.points.map(p => p.x)), ys = stones.flatMap(s => s.points.map(p => p.y)), pad = 2;
-  const x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
-  return { x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
-}
-
-const chunk = (next, [least, most]) => least + (most - least) * next() ** STONE.grit;
+const draw = (g, items, fill, ink) => drawShapes(g, items, { color: role => resolveArtRole(role, { ink, surface: { fill } }) });
 
 /** Flat stones and dust on the floor past each torn end. They go down with the ground marks, under everything that stands. */
-export function recordBreakScatter(cache, walls, fillOf, ink) {
+export function recordBreakScatter(cache, walls, fillOf, ink, overdraw) {
   for (const o of walls) for (const side of tornSides(o)) {
-    const { x, y, dx, dy, half } = endOf(o, side), next = stream(x, y, 'scatter'), fill = tinted(fillOf(o), SCATTER.tint, ink);
-    const stones = Array.from({ length: SCATTER.count }, (_, i) => {
-      const out = SCATTER.from + SCATTER.reach * (i / SCATTER.count) ** SCATTER.thin + next() * SCATTER.stray;
-      const across = (next() * 2 - 1) * (half + SCATTER.side + out * SCATTER.fan), r = chunk(next, SCATTER.size);
-      return { points: stone(next, x + dx * out - dy * across, y + dy * out + dx * across, r), tone: next(), r: 0 };
-    });
-    const b = boundsOf(stones), g = cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h);
-    drawStones(g, stones, fill, ink);
+    const { skin, params } = overdraw('break.scatter'), { x, y, dx, dy, half } = endOf(o, side), next = stream(x, y, 'scatter');
+    const items = Array.from({ length: params.count }, (_, i) => {
+      const out = params['out.from'] + (params['out.to'] - params['out.from']) * (i / params.count) ** params['out.lean'] + next() * params.stray;
+      const across = (next() * 2 - 1) * (half + params.side + out * params.fan);
+      return placeLoose(skin, STONES, params, x + dx * out - dy * across, y + dy * out + dx * across, next);
+    }).flat();
+    const b = placedBounds(items);
+    draw(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), items, mix(fillOf(o), ink.ground, params['ground.blend']), ink);
   }
 }
 
@@ -107,59 +77,58 @@ const inside = (points, x, y) => {
   return within;
 };
 
-/** The stretches of a wall's four edges a pile lies on or within `SEAM.rest` of, as points `SEAM.step` apart with the way off the wall. */
-function seams(o, pile) {
+/** The stretches of a wall's outline a pile lies on or within `rest` of, as paths clockwise round it. A stretch runs on round a corner. */
+function seams(o, pile, { rest, step }) {
   const corners = outline({ kind: 'rect', x: o.x, y: o.y, w: o.w, h: o.h }), hull = outline(shapeOf(pile)), cx = pile.x + pile.w / 2, cy = pile.y + pile.h / 2, found = [];
+  let run = null;
   for (let i = 0; i < 4; i++) {
-    const a = corners[i], b = corners[(i + 1) % 4], long = Math.hypot(b.x - a.x, b.y - a.y), nx = (b.y - a.y) / long, ny = -(b.x - a.x) / long;
-    let run = [];
-    for (let t = 0; t <= long + 0.01; t += Math.min(SEAM.step, Math.max(long - t, 0.02))) {
-      const x = a.x + (b.x - a.x) * t / long, y = a.y + (b.y - a.y) * t / long, away = Math.hypot(cx - x, cy - y) || 1;
-      if (inside(hull, x + nx * 0.5, y + ny * 0.5) || inside(hull, x + (cx - x) / away * SEAM.rest, y + (cy - y) / away * SEAM.rest)) run.push({ x, y, nx, ny });
-      else { if (run.length > 1) found.push(run); run = []; }
+    const a = corners[i], b = corners[(i + 1) % 4], long = Math.hypot(b.x - a.x, b.y - a.y), u = { x: (b.x - a.x) / long, y: (b.y - a.y) / long }, n = { x: u.y, y: -u.x };
+    const steps = Math.ceil(long / step), touches = Array.from({ length: steps + 1 }, (_, k) => {
+      const x = a.x + u.x * long * k / steps, y = a.y + u.y * long * k / steps, away = Math.hypot(cx - x, cy - y) || 1;
+      return inside(hull, x + n.x * 0.5, y + n.y * 0.5) || inside(hull, x + (cx - x) / away * rest, y + (cy - y) / away * rest) ? { x, y } : null;
+    });
+    // Only a run that reaches the last corner goes on along this side.
+    if (!touches[0] || !touches[1]) run = null;
+    for (let k = 0; k < steps; k++) {
+      if (!touches[k] || !touches[k + 1]) { run = null; continue; }
+      if (!run) found.push(run = { points: [touches[k]], first: i === 0 && k === 0, last: false });
+      if (k + 1 === steps || !touches[k + 2]) { run.points.push(touches[k + 1]); run.last = i === 3 && k + 1 === steps; }
     }
-    if (run.length > 1) found.push(run);
   }
-  return found;
+  const first = found.find(r => r.first), last = found.find(r => r.last);
+  if (first && first === last) return [followPath(first.points.slice(0, -1), true)];
+  if (first && last) { first.points = [...last.points, ...first.points.slice(1)]; found.splice(found.indexOf(last), 1); }
+  return found.map(r => followPath(r.points));
 }
 
 /**
- * What hides a square cut or a clean seam, over both the wall and the pile: chunks on each torn end, and scree banked up unevenly
- * where a pile rests against a wall, with a few chunks in it.
+ * What hides a square cut or a clean seam, over both the wall and the pile: stones on each torn end, and scree banked up where a
+ * pile rests against a wall, with a few stones in it.
  */
-export function recordBreakStones(cache, walls, piles, fillOf, ink) {
-  const record = (banks, stones, fill, thickness) => {
-    if (stones.length || banks.length) cache.recordWall(boundsOf([...stones, ...banks]), thickness, (g, _pen, merged, detailed) => {
-      if (!detailed || merged) return;
-      for (const { points, color } of banks) { g.fillStyle(color); g.fillPoints(points, true); }
-      drawStones(g, stones, fill, ink);
-    });
+export function recordBreakStones(cache, walls, piles, fillOf, ink, overdraw) {
+  const record = (o, items) => {
+    if (!items.length) return;
+    const fill = fillOf(o);
+    cache.recordWall(placedBounds(items), Math.min(o.w, o.h), (g, _pen, merged, detailed) => { if (detailed && !merged) draw(g, items, fill, ink); });
   };
   for (const o of walls) {
-    const fill = fillOf(o), thickness = Math.min(o.w, o.h);
     for (const side of tornSides(o)) {
-      const { x, y, dx, dy, half } = endOf(o, side), next = stream(x, y, 'stones');
-      record([], CAP.map(({ across, size, even, back: depth }) => {
-        const r = even ? between(next, size) : chunk(next, size), back = between(next, depth);
-        return { points: stone(next, x - dx * back - dy * across * half, y - dy * back + dx * across * half, r), tone: next(), r };
-      }), fill, thickness);
+      const end = endOf(o, side);
+      record(o, placeCap(overdraw('break.end').skin, 'cap', end, stream(end.x, end.y, 'stones')));
     }
     for (const pile of piles) {
-      if (pile.x > o.x + o.w + SEAM.rest || pile.x + pile.w < o.x - SEAM.rest || pile.y > o.y + o.h + SEAM.rest || pile.y + pile.h < o.y - SEAM.rest) continue;
-      const next = stream(o.x + pile.x, o.y + pile.y, 'seam'), banks = [], stones = [], blend = tinted(fill, SEAM.blend, ink);
-      for (const run of seams(o, pile)) {
-        for (const { reach, climb, tint } of SEAM.banks) {
-          const taper = i => Math.min(1, (Math.min(i, run.length - 1 - i) + 0.4) / SEAM.taper);
-          const outer = run.map((p, i) => { const d = between(next, [SEAM.least, 1]) * reach * taper(i); return { x: p.x + p.nx * d, y: p.y + p.ny * d }; });
-          const inner = run.map((p, i) => { const d = next() * climb * taper(i); return { x: p.x - p.nx * d, y: p.y - p.ny * d }; });
-          banks.push({ points: [...outer, ...inner.reverse()], color: tint ? tinted(blend, tint, ink) : blend });
-        }
-        for (const p of run) if (next() < SEAM.chunks.share) {
-          const r = chunk(next, SEAM.chunks.size), out = (next() - SEAM.chunks.inward) * SEAM.chunks.spread;
-          stones.push({ points: stone(next, p.x + p.nx * out, p.y + p.ny * out, r), tone: next(), r });
+      const { skin, params } = overdraw('break.seam'), { rest } = params;
+      if (pile.x > o.x + o.w + rest || pile.x + pile.w < o.x - rest || pile.y > o.y + o.h + rest || pile.y + pile.h < o.y - rest) continue;
+      const next = stream(o.x + pile.x, o.y + pile.y, 'seam'), banks = [], stones = [];
+      for (const path of seams(o, pile, params)) {
+        const screes = skin.get('scree', 'strip'), from = Math.floor(next() * screes.length);
+        banks.push(...placeBand([...screes.slice(from), ...screes.slice(0, from)], path, { flip: next() < 0.5, phase: next(), taper: path.closed ? 0 : params.taper, least: params['taper.least'] }));
+        for (let t = 0; t <= path.length; t += params.step) if (next() < params['stone.share']) {
+          const { x, y } = path.at(t, (next() - params.inward) * params.spread);
+          stones.push(...placeLoose(skin, STONES, params, x, y, next));
         }
       }
-      record(banks, stones, fill, thickness);
+      record(o, [...banks, ...stones]);
     }
   }
 }
@@ -171,30 +140,18 @@ export const tornRoofSides = (roof, cell) => {
 };
 
 /** The furthest a torn edge is drawn past its cell, with half its pen, which its roof's group has to leave room for. */
-export const tornRoofReach = roof => roof.appearance?.torn?.length
-  ? Math.max(TORN_ROOF.hang[1] + WIDEST_PEN / 2, TORN_ROOF.battens.reach[1] + TORN_ROOF.battens.contour / 2) : 0;
+export const tornRoofReach = (roof, overdraw) => roof.appearance?.torn?.length ? overdraw('roof.torn').params['eave.reach'] + WIDEST_PEN / 2 : 0;
 
-/** A roof cell's ragged edge: sheeting left hanging past it at uneven lengths, with the odd broken batten. */
-export function recordTornRoofEdge(cache, key, roof, box, sides, { fill, rim }, ink) {
-  const { battens: wood } = TORN_ROOF, edge = tinted(rim, TORN_ROOF.edge, ink), timber = tinted(fill, wood.tint, ink), reach = tornRoofReach(roof);
+/** A roof cell's ragged edge: one of the sheet's eaves fitted to each torn side. Its torn line takes the roof's pen. */
+export function recordTornRoofEdge(cache, key, roof, box, sides, color, overdraw) {
+  const { skin, params } = overdraw('roof.torn'), reach = tornRoofReach(roof, overdraw), height = params['eave.reach'] / stripReach(skin, 'eave');
   const corners = outline({ kind: 'rect', ...box });
   for (let i = 0; i < 4; i++) {
     if (!sides[i]) continue;
-    const a = corners[i], b = corners[(i + 1) % 4], { dx, dy } = endOf(box, ['N', 'E', 'S', 'W'][i]);
-    // A point on a corner hangs the same way for both cells that share it.
-    const hang = t => { const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; return { x, y, d: between(stream(x, y, 'eave'), TORN_ROOF.hang) }; };
-    const jag = TORN_ROOF.cuts.map(hang).map(({ x, y, d }) => ({ x: x + dx * d, y: y + dy * d }));
-    const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'batten'), battens = wood.at.filter(() => next() < wood.share).map(t => {
-      const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, d = between(next, wood.reach);
-      return [{ x, y }, { x: x + dx * d, y: y + dy * d }];
-    });
-    cache.recordWall({ x: box.x - reach, y: box.y - reach, w: box.w + 2 * reach, h: box.h + 2 * reach }, Infinity, (g, width, merged, detailed) => {
-      if (detailed) for (const [p, q] of battens) {
-        g.lineStyle(wood.contour, ink.outline); g.lineBetween(p.x, p.y, q.x, q.y);
-        g.lineStyle(wood.width, timber); g.lineBetween(p.x, p.y, q.x, q.y);
-      }
-      g.fillStyle(fill); g.fillPoints([{ x: a.x - dx, y: a.y - dy }, ...jag, { x: b.x - dx, y: b.y - dy }], true);
-      g.lineStyle(width, edge); g.strokePoints(jag, false);
-    }, key);
+    const a = corners[i], b = corners[(i + 1) % 4];
+    const next = stream((a.x + b.x) / 2, (a.y + b.y) / 2, 'eave');
+    const items = placeBand([pick(next, skin.get('eave', 'strip'))], followPath([a, b]), { fit: true, flip: next() < 0.5, height }), plain = items.filter(item => !item.detail);
+    cache.recordWall({ x: box.x - reach, y: box.y - reach, w: box.w + 2 * reach, h: box.h + 2 * reach }, Infinity, (g, width, _merged, detailed) =>
+      drawShapes(g, detailed ? items : plain, { color, strokeWidth: stroke => stroke.role === 'roof.torn.edge' ? width : stroke.width }), key);
   }
 }

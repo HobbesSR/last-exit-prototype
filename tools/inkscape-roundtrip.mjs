@@ -3,12 +3,12 @@
 // plain SVG. The exports are committed under tests/fixtures/art/inkscape/, and tests/svg-art-roundtrip.test.js
 // checks that each compiles and that the drawers read the parameters the edit implies, with no Inkscape needed.
 //
-//   node tools/inkscape-roundtrip.mjs [--inkscape <path to inkscape.com>]
+//   node tools/inkscape-roundtrip.mjs [--inkscape <path to inkscape.com>] [--only <asset>[,<asset>…]]
 //
 // Rerun it when a pilot asset or the edits change, and commit the exports with `manifest.json`, which records the
-// Inkscape version and each edit's actions.
+// Inkscape version and each edit's actions. `--only` exports just those assets and keeps the rest, for the same Inkscape version.
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -115,6 +115,8 @@ export const EDITS = [
   { asset: 'decal-window', edit: 'resave', actions: [] },
   { asset: 'decal-door-hut', edit: 'resave', actions: [] },
   { asset: 'freight-hinge', edit: 'resave', actions: [] },
+  { asset: 'masonry-break', edit: 'grow-chunk', actions: ['select-by-id:chunk-1', 'transform-scale:1.2'] },
+  { asset: 'roof-torn', edit: 'move-eave', actions: ['select-by-id:eave-1', 'transform-translate:0,2'] },
   { asset: 'decal-door-freight', edit: 'resave', actions: [] },
   { asset: 'decal-door-depot', edit: 'resave', actions: [] },
   { asset: 'decal-door-compound', edit: 'resave', actions: [] },
@@ -122,10 +124,15 @@ export const EDITS = [
 ];
 
 const version = execFileSync(inkscape, ['--version'], { encoding: 'utf8' }).trim().split('\n')[0];
-await rm(outDir, { recursive: true, force: true });
+const only = option('only', null)?.split(','), kept = only && JSON.parse(await readFile(path.join(outDir, 'manifest.json'), 'utf8'));
+if (kept && kept.inkscape !== version) throw new Error(`the exports are from ${kept.inkscape}, not ${version}: run it without --only`);
+for (const id of only ?? []) if (!EDITS.some(e => e.asset === id)) throw new Error(`no edit for ${id}`);
+if (!only) await rm(outDir, { recursive: true, force: true });
 await mkdir(outDir, { recursive: true });
 const manifest = { inkscape: version, edits: [] };
 for (const { asset, edit, actions } of EDITS) {
+  const before = only && !only.includes(asset) && kept.edits.find(e => e.asset === asset && e.edit === edit);
+  if (before) { manifest.edits.push(before); continue; }
   const source = path.resolve(`public/assets/art/${asset}.svg`);
   const out = kind => path.join(outDir, `${asset}--${edit}--${kind}.svg`);
   // `export-plain-svg` is a toggle that stays on, so the Inkscape SVG is written first.

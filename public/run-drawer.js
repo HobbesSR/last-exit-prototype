@@ -81,7 +81,7 @@ export function missingRunPieces(outline, skin) {
 }
 
 /** Clip one subpath to x in [lo, hi]: Sutherland–Hodgman for a closed shape, segment clipping for a line. */
-function clipX(points, closed, lo, hi) {
+export function clipX(points, closed, lo, hi) {
   if (closed) {
     let poly = points;
     for (const [edge, keep] of [[lo, x => x >= lo], [hi, x => x <= hi]]) {

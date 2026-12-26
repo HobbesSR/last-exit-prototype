@@ -12,7 +12,7 @@ export const ASSET_FIELDS = Object.freeze(['svg', 'roles', 'lod']);
 export const BINDING_FIELDS = Object.freeze(['asset', 'drawer', 'plane', 'fit', 'shadow', 'params', 'overlay']);
 /** The drawing planes (29.4 "Drawing planes"). Only ground objects cast a ground-sitting shadow (A4). */
 export const PLANES = Object.freeze(['ground', 'ground-object', 'overhead']);
-export const DRAWERS = Object.freeze(['point', 'polygon', 'run']);
+export const DRAWERS = Object.freeze(['point', 'polygon', 'run', 'overdraw']);
 
 /**
  * Assets. `svg` is the served path; `roles` lists the roles it paints. `lod` is the E6 record: the distant
@@ -73,6 +73,8 @@ export const ART_ASSETS = Object.freeze({
   'pickup-access': { svg: '/assets/art/pickup-access.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'pickup-unknown': { svg: '/assets/art/pickup-unknown.svg', roles: ['pickup.kind'], lod: { outer: 'pickup.kind', inner: 'pickup.badge.fill' } },
   'roof': { svg: '/assets/art/roof.svg', roles: ['roof.fill', 'roof.eave', 'roof.rim', 'roof.ridge'], lod: { outer: 'roof.rim', inner: 'roof.fill' } },
+  'masonry-break': { svg: '/assets/art/masonry-break.svg', roles: ['masonry', 'masonry.light', 'masonry.shade', 'masonry.dark', 'masonry.contour', 'masonry.scree', 'masonry.scree.dark'], lod: { outer: 'masonry.contour', inner: 'masonry' } },
+  'roof-torn': { svg: '/assets/art/roof-torn.svg', roles: ['roof.fill', 'roof.torn.edge', 'roof.batten', 'theme.outline'], lod: { outer: 'roof.torn.edge', inner: 'roof.fill' } },
   'roof-vent': { svg: '/assets/art/roof-vent.svg', roles: ['roof.vent', 'roof.vent.frame', 'roof.vent.slat'], lod: { outer: 'roof.vent.frame', inner: 'roof.vent' } },
   'roof-sign': { svg: '/assets/art/roof-sign.svg', roles: ['sign.backing', 'sign.face', 'sign.stripe'], lod: { outer: 'sign.backing', inner: 'sign.face' } },
   'derelict-car': { svg: '/assets/art/derelict-car.svg', roles: ['car.tyre', 'car.enamel', 'car.glass', 'car.bumper'], lod: { outer: 'car.tyre', inner: 'car.enamel' } },
@@ -121,7 +123,8 @@ export const ART_ASSETS = Object.freeze({
 
 /**
  * Bindings, keyed by what the game draws. `fit` is `footprint` (the art at its authored size about the anchor),
- * `body` (the art's `#footprint` fitted to the body's box), `outline` (a polygon's own) or `path` (a run's).
+ * `body` (the art's `#footprint` fitted to the body's box), `outline` (a polygon's own), `path` (a run's), or for an overdraw
+ * `end` (over a wall's end), `scatter` (loose, past it) or `edge` (along a line).
  * `shadow` is `{ tier }` naming a height tier (`prop`, `wall`, `roof`, #1721), or null when it casts nothing.
  * `overlay` marks secondary parts layered over a shadow-casting base so they cast no duplicate shadow.
  * `params` sets numbers the drawer takes from the binding, and overrides ones it extracts from the SVG (the hybrid,
@@ -195,6 +198,11 @@ export const ART_BINDINGS = Object.freeze({
   'run.trim': { asset: 'run-trim', drawer: 'run', plane: 'ground', fit: 'path', shadow: null },
   // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
   'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
+  // Broken masonry (#1830). Lengths are world units, and sizes are radii. The parts and their contracts are in the SVG.
+  'break.end': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'end', shadow: null, overlay: true, params: { 'cut.share': 0.25 } },
+  'break.scatter': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground', fit: 'scatter', shadow: null, params: { count: 11, 'out.from': 1, 'out.to': 23, 'out.lean': 1.3, stray: 4, side: 2, fan: 0.35, 'size.min': 1.2, 'size.max': 4.5, 'size.lean': 2.2, 'chunk.from': 5, 'ground.blend': 0.3 } },
+  'break.seam': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'edge', shadow: null, overlay: true, params: { rest: 5, step: 5, taper: 7.5, 'taper.least': 0.27, 'stone.share': 0.42, spread: 5, inward: 0.35, 'size.min': 1.8, 'size.max': 6.2, 'size.lean': 2.2, 'chunk.from': 4 } },
+  'roof.torn': { asset: 'roof-torn', drawer: 'overdraw', plane: 'overhead', fit: 'edge', shadow: null },
   'roof.vent': { asset: 'roof-vent', drawer: 'point', plane: 'overhead', fit: 'footprint', shadow: null, params: { 'spacing.every': 3 } },
   'roof.sign': { asset: 'roof-sign', drawer: 'point', plane: 'overhead', fit: 'body', shadow: null },
   'car.body': { asset: 'derelict-car', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: { tier: 'prop' } },

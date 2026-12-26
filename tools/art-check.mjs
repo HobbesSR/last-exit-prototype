@@ -4,7 +4,7 @@
 //
 // It lists the compiler's errors, any painted shape without a role and any role the resolver does not know (a
 // misspelling, drawn in the fallback colour), then each schema it recognises: Point
-// (#footprint), Polygon (#fill and #edge) or Run (#gauge). With --against it prints the source's reading beside it
+// (#footprint), Polygon (#fill and #edge), Run (#gauge) or Overdraw (parts with data-contract, and the one that breaks its contract). With --against it prints the source's reading beside it
 // and flags any named Run pictures the replacement no longer supplies.
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -16,6 +16,7 @@ const { artRoleKnown } = await import('../public/appearance.js');
 const { themeColors, THEMES } = await import('../public/palette.js');
 const { readPolygonSkin } = await import('../public/polygon-drawer.js');
 const { missingRunPieces, readRunSkin } = await import('../public/run-drawer.js');
+const { readOverdrawSkin } = await import('../public/overdraw-drawer.js');
 const { DRAWER_PARAMS } = await import('../public/art-params.js');
 
 const args = process.argv.slice(2);
@@ -44,6 +45,9 @@ function reading(path, requiredPieces = []) {
       patternOver: skin.patternOver && { x: round(skin.patternOver.x), width: round(skin.patternOver.w), shapes: skin.patternOver.items.length },
       post: skin.post?.length ?? 0, joint: skin.joint?.length ?? 0, cap: skin.cap?.length ?? 0,
       pieces: Object.fromEntries([...skin.pieces].map(([name, p]) => [name, { x0: round(p.x0), x1: round(p.x1), shapes: p.items.length }])) };
+  }
+  if ([...nodesOf(art.root)].some(n => n.data.contract)) {
+    try { out.overdraw = Object.fromEntries(Object.entries(readOverdrawSkin(art).families).map(([name, f]) => [name, `${f.variants.length} × ${f.contract}`])); } catch (e) { out.errors = [...errors, e.message]; }
   }
   // The numbers each drawer reads from this file, by name (the hybrid; bindings set the rest, public/art-catalog.js).
   out.params = Object.fromEntries(Object.entries(DRAWER_PARAMS).flatMap(([drawer, { extract }]) => { try { return [[drawer, extract(art)]]; } catch { return []; } }));

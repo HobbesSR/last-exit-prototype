@@ -1066,6 +1066,14 @@ const FIXED_ROLES = Object.freeze({
   // A generated obstacle's own surface, as `resolveObstacleAppearance` (or the theme, unstyled) resolved it.
   surface: c => c.surface?.fill ?? materialOf(c),
   'surface.outline': c => c.surface?.outline ?? c.ink?.outline ?? U.structuralVoid,
+  // Broken masonry in its wall's resolved colour, and scree between the wall's and the rubble's (#1830).
+  'masonry': c => masonryOf(c),
+  'masonry.light': c => mix(masonryOf(c), 0xffffff, 0.2),
+  'masonry.shade': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.14),
+  'masonry.dark': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.32),
+  'masonry.contour': c => mix(masonryOf(c), c.ink?.outline ?? U.structuralVoid, 0.6),
+  'masonry.scree': c => screeOf(c),
+  'masonry.scree.dark': c => mix(screeOf(c), c.ink?.outline ?? U.structuralVoid, 0.28),
   'surface.accent': c => c.surface?.accent ?? c.ink?.outline ?? U.structuralVoid,
   'surface.focal': c => c.surface?.focal ?? c.ink?.outline ?? U.structuralVoid,
   highlight: () => 0xffffff,
@@ -1130,6 +1138,8 @@ const FIXED_ROLES = Object.freeze({
   'roof.fill': c => c.surface?.fill ?? c.ink?.roof ?? U.slateShadow,
   'roof.eave': c => c.surface?.eave ?? c.ink?.roofEave ?? U.structuralVoid,
   'roof.rim': c => c.surface?.rim ?? c.ink?.roofRim ?? U.coolConcrete,
+  'roof.torn.edge': c => mix(c.surface?.rim ?? c.ink?.roofRim ?? U.coolConcrete, c.ink?.outline ?? U.structuralVoid, 0.5),
+  'roof.batten': c => mix(c.surface?.fill ?? c.ink?.roof ?? U.slateShadow, c.ink?.outline ?? U.structuralVoid, 0.45),
   'roof.ridge': c => c.surface?.ridge ?? c.ink?.roofRidge ?? U.slateShadow,
   'roof.vent': c => c.surface?.vent ?? c.ink?.roofVent ?? U.structuralVoid,
   'roof.vent.frame': c => mix(c.surface?.vent ?? c.ink?.roofVent ?? U.structuralVoid, c.surface?.rim ?? c.ink?.roofRim ?? U.coolConcrete, 0.35),
@@ -1173,6 +1183,8 @@ const FIXED_ROLES = Object.freeze({
   'decal.door.plain': () => 0x637d7f,
   'decal.door.plain.tread': () => 0xacc6c0,
 });
+const masonryOf = c => c.surface?.fill ?? c.ink?.ruin ?? U.coolConcrete;
+const screeOf = c => mix(masonryOf(c), c.ink?.rockMid ?? U.slateShadow, 0.5);
 const caseColours = c => CASE_COLOURS[c.variant] ?? CASE_COLOURS['gun-case'];
 const materialOf = c => resolveSwatch(c.material, c.materialFallback ?? c.ink?.fence ?? U.oxidizedMetal, c.overrides);
 

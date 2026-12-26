@@ -12,13 +12,14 @@ import { buildingShadow, obstacleShadow, obstacleShadowTier, fillShadow, shadowP
 import { ART_BINDINGS, FURNITURE_BINDINGS, TRANSIT_ART, decalBinding, runAccent, runBinding } from './art-catalog.js';
 import { fitPoint, recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
+import { readOverdrawSkin } from './overdraw-drawer.js';
 import { minimumSpan } from './silhouette-pen.js';
 import { polygonExposure } from './polygon-exposure.js';
 import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-geometry.ts';
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
 import { resolveParams, polygonSkinWith } from './art-params.js';
 import { resolveArtRole } from './appearance.js';
-import { tornOutline, tornEdges, recordBreakScatter, recordBreakStones, tornRoofReach, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
+import { tornOutline, tornEdges, tornSides, recordBreakScatter, recordBreakStones, tornRoofReach, tornRoofSides, recordTornRoofEdge } from './broken-masonry.js';
 
 // Skins are read from their compiled art once.
 const skins = new WeakMap();
@@ -38,6 +39,8 @@ function polygonSkinFor(entry, binding) {
 const obstacleFill = (o, ink) => o.kind === 'low-rubble' ? ink.rockMid : ink.crates[o.color || 0];
 const boxOutline = box => outline({ ...box, kind: 'rect' });
 const skinFor = (art, binding) => polygonSkinFor(art.get(binding.asset), binding);
+/** An overdraw binding's sheet and numbers. */
+const overdrawFor = art => id => { const binding = ART_BINDINGS[id], entry = art.get(binding.asset); return { skin: skinOf(entry, readOverdrawSkin), params: resolveParams(entry, binding) }; };
 const groundSkin = (art, id) => skinFor(art, ART_BINDINGS[id]);
 const wall = o => o.kind === 'building' || o.kind === 'ruin-wall';
 const wallBinding = o => ART_BINDINGS[o.kind === 'building' ? 'wall.building' : 'wall.ruin'];
@@ -447,7 +450,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   // Broken walls, and the piles that may rest against them (#1830).
   const masonry = map.obstacles.filter(o => wall(o) && o.w && o.h && !o.points?.length);
   const wallFill = o => obstacleAppearance(o, map.appearance, artOpts)?.fill ?? (o.kind === 'building' ? ink.wall : ink.ruin);
-  recordBreakScatter(cache, masonry, wallFill, ink);
+  const overdraw = overdrawFor(art);
+  recordBreakScatter(cache, masonry, wallFill, ink, overdraw);
   recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows);
   for (const run of runs) {
     const { binding, sample } = run;
@@ -514,9 +518,9 @@ export function recordStatic(cache, map, style, priorGroups, label) {
           ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
           : rubbleFaces(polygon.points, ink);
         recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
-      } else if (wall(o) && o.appearance?.torn?.length) {
+      } else if (wall(o) && tornSides(o).length) {
         // Joins are found on the plain box, and the notched end keeps the wall's own thickness for the zoom pen.
-        const points = tornOutline(o);
+        const points = tornOutline(o, overdraw('break.end'));
         recordWall(cache, points, skin, color, tornEdges(polygon.points, points, obstacleEdges.get(o)), null, null, minimumSpan(polygon.points));
       } else if (wall(o)) recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), accent);
       else recordPolygon(objects, polygon.points, skin, color, obstacleEdges.get(o), { accent });
@@ -530,7 +534,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     drawObstacle(objects(box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4), o, ink, map.appearance, artOpts);
   }
-  recordBreakStones(cache, masonry, map.obstacles.filter(o => o.appearance?.masonry), wallFill, ink);
+  recordBreakStones(cache, masonry, map.obstacles.filter(o => o.appearance?.masonry), wallFill, ink, overdraw);
   // Every cover's fade group, roofs and crowns alike (15 "Covers"); `fadeCovers` steps them each frame.
   const canopyBinding = ART_BINDINGS.canopy, canopyEntry = art.get(canopyBinding.asset);
   for (const [i, o] of map.obstacles.entries()) if (o.kind === 'tree' && o.r) {
@@ -590,7 +594,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const key = `roof:${roof.id}`;
     const overhang = visualOverhang(roof);
     // The group's texture is cut to these bounds, so they hold the eave with its pen and any torn edge.
-    const pad = Math.max(overhang + 8, tornRoofReach(roof));
+    const pad = Math.max(overhang + 8, tornRoofReach(roof, overdraw));
     const group = cache.group(key, 'roof', { x: roof.bounds.x - pad, y: roof.bounds.y - pad, w: roof.bounds.w + pad * 2, h: roof.bounds.h + pad * 2 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
     roofs.set(roof.id, group);
@@ -600,7 +604,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     for (const c of roof.cells) {
       const box = cellBox(roof, c), torn = tornRoofSides(roof, c);
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
-      if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, { fill: resolved.roofFill, rim: resolved.roofRim }, ink);
+      if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, role, overdraw);
     }
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);

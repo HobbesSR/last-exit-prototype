@@ -1212,13 +1212,14 @@ test('a torn roof has room for its ragged edge, whatever its overhang', () => {
 });
 
 test('a torn end stays inside its wall, and only a straight wall has one', async () => {
-  const { tornOutline, tornEdges } = await import('../public/broken-masonry.js');
+  const { tornOutline, tornEdges } = await import('../public/broken-masonry.js'), { readOverdrawSkin } = await import('../public/overdraw-drawer.js');
+  const entry = fullCatalog.get('masonry-break'), sheet = { skin: readOverdrawSkin(entry.art), params: resolveParams(entry, ART_BINDINGS['break.end']) };
   const wall = { kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { torn: ['W', 'E'] } };
-  const points = tornOutline(wall);
+  const points = tornOutline(wall, sheet);
   assert.ok(points.length > 4 && points.every(p => p.x >= 160 && p.x <= 256 && p.y >= 200 && p.y <= 212));
   assert.ok(!points.some(p => p.x === 160 && p.y === 200), 'the broken corners are gone');
   assert.ok(Math.max(...points.map(p => p.x)) - Math.min(...points.map(p => p.x)) >= 96 - 14, 'an end loses at most the bite');
-  const box = tornOutline({ ...wall, appearance: {} });
+  const box = tornOutline({ ...wall, appearance: {} }, sheet);
   assert.equal(box.length, 4);
   // A pier meets the middle of its south side: the join stays open, in the same place, and both breaks are outlined.
   const south = points.findIndex((p, i) => p.y === 212 && points[(i + 1) % points.length].y === 212 && Math.abs(p.x - points[(i + 1) % points.length].x) > 48);
