@@ -442,7 +442,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
   }
   // Save only exterior panes for the overhead pass, after roof groups exist.
-  const exteriorPanes = new Map();
+  const exteriorPanes = new Map(), awnings = (map.decals || []).filter(d => d.marks === 'awning');
   for (const d of map.decals || []) {
     if (d.marks === 'awning') {
       recordAwning(objects, style, d);
@@ -450,7 +450,8 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     }
     if (d.marks === 'window' && d.theme !== 'broken') {
       const surface = windowSurface(map, d);
-      if (surface === 'shared') continue;
+      // An awning hangs over the glass, so no pane is seen past the eave there.
+      if (surface === 'shared' || awnings.some(a => a.x < d.x + d.w && d.x < a.x + a.w && a.y < d.y + d.h && d.y < a.y + a.h)) continue;
       if (surface !== 'ground') {
         if (!exteriorPanes.has(surface.id)) exteriorPanes.set(surface.id, []);
         exteriorPanes.get(surface.id).push(d);

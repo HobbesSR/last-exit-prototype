@@ -893,6 +893,9 @@ test('a smashed window and an awning are drawn on the ground beside a roof, neve
     assert.ok(drawn > ground, side);
     assert.deepEqual([over, cast], [overhead, shadows], `${side}: under the actors, with no shadow`);
   }
+  const pane = { side: 'N', marks: 'window', theme: 'plain', x: 140, y: 76, w: 96, h: 24 };
+  assert.equal(counts([pane])[1], overhead + 1);
+  assert.equal(counts([pane, { ...pane, x: 130, w: 116, marks: 'awning', theme: 'fadedMint' }])[1], overhead, 'an awning hides the glass under it');
 });
 
 test('a pocket of void beside a roof raises its edge over the roof, and the map\'s own edge does not', () => {
