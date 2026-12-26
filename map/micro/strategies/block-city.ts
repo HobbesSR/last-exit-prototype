@@ -135,7 +135,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
     seen.add(shapeOf(block));
     return block;
   });
-  const building: RegionElement[] = [], kept: CellBox[] = [], canopies: CellBox[] = [], depth = new Map<string, number>();
+  const building: RegionElement[] = [], kept: CellBox[] = [], glass: CellBox[] = [], canopies: CellBox[] = [], depth = new Map<string, number>();
   // One corner room of the region is wrecked.
   const corners = blocks.flatMap(b => b.rooms.filter(r => r.faces.length > 1 && Math.min(r.w, r.h) >= 4)), wreck = corners[random.int(0, Math.max(0, corners.length - 1))];
   let missed = 0, ways = 0, broken = 0;
@@ -171,6 +171,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
     }
     const passable = realization.openings.filter(o => o.kind !== 'window');
     kept.push(...openingGround(passable));
+    glass.push(...openingGround(realization.openings.filter(o => o.kind === 'window' && (o.a === OUTSIDE || o.b === OUTSIDE))));
     for (const [id, d] of depths(connections, new Set(passable.map(o => o.connectionId)))) depth.set(id, d);
     missed += realization.misses.length;
     ways += passable.filter(o => o.kind === 'door' && (o.a === OUTSIDE || o.b === OUTSIDE)).length;
@@ -180,7 +181,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   const loot = placeRoomLoot(brief, building, rooms, depth);
   const furniture = furnishRooms(rooms, room => JOBS[room.use], [...kept, ...loot.map(site => lootFloor(site, size))], random, size, 'block', []);
   const cars = parkCars(boxes, [...kept, ...canopies], random, size);
-  const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });
+  const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...glass, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });
   const elements = [...building, ...furniture, ...cars.map(c => c.element), ...outside];
   // A room's area already covers its furniture.
   const areas = [...building, ...cars.map(c => c.element), ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
