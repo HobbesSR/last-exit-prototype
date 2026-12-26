@@ -1,6 +1,7 @@
 import { outline, shapeOf } from '/shared/shape.ts';
 import { resolveArtRole } from './appearance.js';
 import { mix } from './palette.js';
+import { shadowPad } from './ground-shadow.js';
 import { drawShapes } from './svg-art.js';
 import { followPath, pick, placeCap, placedBounds, placeLoose, placeBand, profileDepth, stream, stripReach } from './overdraw-drawer.js';
 
@@ -77,6 +78,19 @@ const inside = (points, x, y) => {
   return within;
 };
 
+/**
+ * The stones a torn end comes down to. They are low: in rubble's tone, with rubble's shadow, and recorded before any wall, so the wall's cut end
+ * stands over them and its high part stays inside what is solid.
+ */
+export function recordBreakCaps(cache, walls, fillOf, ink, overdraw) {
+  for (const o of walls) for (const side of tornSides(o)) {
+    const { skin, params, binding } = overdraw('break.end'), end = endOf(o, side), items = placeCap(skin, 'cap', end, stream(end.x, end.y, 'stones'));
+    const fill = mix(fillOf(o), ink.rockMid, params['rubble.blend']), b = placedBounds(items), pad = shadowPad(cache.shadowTiers?.[binding.shadow.tier]);
+    drawShapes(cache.recordShadow(b.x - pad, b.y - pad, b.x + b.w + pad, b.y + b.h + pad, binding.shadow.tier), items, { silhouette: ink.groundShadow });
+    cache.recordWall(b, Math.min(o.w, o.h), (g, _pen, merged, detailed) => { if (detailed && !merged) draw(g, items, fill, ink); });
+  }
+}
+
 /** The stretches of a wall's outline a pile lies on or within `rest` of, as paths clockwise round it. A stretch runs on round a corner. */
 function seams(o, pile, { rest, step }) {
   const corners = outline({ kind: 'rect', x: o.x, y: o.y, w: o.w, h: o.h }), hull = outline(shapeOf(pile)), cx = pile.x + pile.w / 2, cy = pile.y + pile.h / 2, found = [];
@@ -102,20 +116,15 @@ function seams(o, pile, { rest, step }) {
 }
 
 /**
- * What hides a square cut or a clean seam, over both the wall and the pile: stones on each torn end, and scree banked up where a
- * pile rests against a wall, with a few stones in it.
+ * What hides a clean seam, over both the wall and the pile: scree banked up where a pile rests against a wall, with a few stones in it.
  */
-export function recordBreakStones(cache, walls, piles, fillOf, ink, overdraw) {
+export function recordSeams(cache, walls, piles, fillOf, ink, overdraw) {
   const record = (o, items) => {
     if (!items.length) return;
     const fill = fillOf(o);
     cache.recordWall(placedBounds(items), Math.min(o.w, o.h), (g, _pen, merged, detailed) => { if (detailed && !merged) draw(g, items, fill, ink); });
   };
   for (const o of walls) {
-    for (const side of tornSides(o)) {
-      const end = endOf(o, side);
-      record(o, placeCap(overdraw('break.end').skin, 'cap', end, stream(end.x, end.y, 'stones')));
-    }
     for (const pile of piles) {
       const { skin, params } = overdraw('break.seam'), { rest } = params;
       if (pile.x > o.x + o.w + rest || pile.x + pile.w < o.x - rest || pile.y > o.y + o.h + rest || pile.y + pile.h < o.y - rest) continue;

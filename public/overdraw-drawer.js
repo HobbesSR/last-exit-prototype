@@ -15,7 +15,7 @@ import { appearanceHash } from './appearance.js';
 export const OVERDRAW_CONTRACTS = Object.freeze({
   /** One open line from one side of the frame to the other, never drawn. It is mirrored, and stretched across and in depth. */
   profile: { framed: true },
-  /** A picture over an end the frame spans. It is turned and mirrored. Each child keeps its size, and its centre moves as the end widens. */
+  /** A picture at an end the frame spans. It is turned and mirrored. Each child keeps its size, and its centre moves as the end widens. */
   cap: { framed: true },
   /** A loose thing that reads at any angle. It is turned and scaled about its centre, and its strokes keep their widths. */
   piece: { framed: false },
@@ -135,7 +135,7 @@ export function placePiece(piece, x, y, angle, scale = 1) {
   return piece.items.map(item => ({ ...item, map }));
 }
 
-/** The authored picture over a wall's end: `end` is its middle, the way out of it and half the wall's thickness. */
+/** The authored picture at a wall's end: `end` is its middle, the way out of it and half the wall's thickness. */
 export function placeCap(skin, name, end, next) {
   const { w, pieces } = pick(next, skin.get(name, 'cap')), hand = next() < 0.5 ? -1 : 1, turn = Math.atan2(end.dx, -end.dy);
   return pieces.flatMap(piece => {

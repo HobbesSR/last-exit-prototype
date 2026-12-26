@@ -1440,11 +1440,14 @@
       "asset": "masonry-break",
       "drawer": "overdraw",
       "overrides": {
-        "cut.share": 0.25
+        "cut.depth": 4,
+        "cut.share": 0.25,
+        "rubble.blend": 0.5
       },
       "params": {
-        "cut.depth": 7,
-        "cut.share": 0.25
+        "cut.depth": 4,
+        "cut.share": 0.25,
+        "rubble.blend": 0.5
       }
     },
     "break.scatter": {

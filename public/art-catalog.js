@@ -199,7 +199,7 @@ export const ART_BINDINGS = Object.freeze({
   // Roofs, canopies, wear/scar marks, and door/window decals (#1702).
   'roof': { asset: 'roof', drawer: 'polygon', plane: 'overhead', fit: 'outline', shadow: null, params: { 'pattern.repeat': 24, 'pattern.inset': 0 } },
   // Broken masonry (#1830). Lengths are world units, and sizes are radii. The parts and their contracts are in the SVG.
-  'break.end': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'end', shadow: null, overlay: true, params: { 'cut.share': 0.25 } },
+  'break.end': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'end', shadow: { tier: 'prop' }, params: { 'cut.depth': 4, 'cut.share': 0.25, 'rubble.blend': 0.5 } },
   'break.scatter': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground', fit: 'scatter', shadow: null, params: { count: 11, 'out.from': 1, 'out.to': 23, 'out.lean': 1.3, stray: 4, side: 2, fan: 0.35, 'size.min': 1.2, 'size.max': 4.5, 'size.lean': 2.2, 'chunk.from': 5, 'ground.blend': 0.3 } },
   'break.seam': { asset: 'masonry-break', drawer: 'overdraw', plane: 'ground-object', fit: 'edge', shadow: null, overlay: true, params: { rest: 5, step: 5, taper: 7.5, 'taper.least': 0.27, 'stone.share': 0.42, spread: 5, inward: 0.35, 'size.min': 1.8, 'size.max': 6.2, 'size.lean': 2.2, 'chunk.from': 4 } },
   'roof.torn': { asset: 'roof-torn', drawer: 'overdraw', plane: 'overhead', fit: 'edge', shadow: null },

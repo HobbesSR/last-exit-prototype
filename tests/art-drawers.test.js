@@ -1179,6 +1179,19 @@ test('broken masonry is drawn ragged and joined to its rubble, the same way each
   }
 });
 
+test('the stones at a torn end are low: under every wall, with a low shadow, and the wall stays inside its solid', () => {
+  const box = { x: 160, y: 200, w: 96, h: 12 };
+  const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'joined', kind: 'ruin-wall', x: 150, y: 212, w: 12, h: 60, appearance: { material: 'dirtyCream' } }, { id: 'wall', kind: 'ruin-wall', ...box, appearance: { material: 'dirtyCream', torn: ['E'] } }] });
+  const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+  recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+  const filled = cache.drawings.filter(d => d.wall).map(({ wall }) => { const { g, calls } = recorder(); wall.draw(g, 1, false, true); return calls.filter(([m]) => m === 'fillPoints').flatMap(([, [points]]) => points.map(p => p.x)); });
+  assert.equal(filled.length, 3);
+  const [stones, ...walls] = filled.map(xs => Math.max(...xs));
+  assert.ok(stones > box.x + box.w && stones <= box.x + box.w + 8, `the stones come first and spill out a little: ${stones}`);
+  assert.ok(walls.every(x => x <= box.x + box.w), 'no wall is drawn past its solid');
+  assert.ok(cache.shadowTier.includes('prop'), 'the stones cast a low shadow');
+});
+
 test('zoomed out, a torn wall keeps its face as long as the wall beside it does', () => {
   const spans = torn => {
     const { map } = arena({ cols: 12, rows: 12, obstacles: [{ id: 'wall', kind: 'ruin-wall', x: 160, y: 200, w: 96, h: 12, appearance: { material: 'dirtyCream', ...torn } }] });

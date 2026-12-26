@@ -56,7 +56,7 @@ export const DRAWER_PARAMS = Object.freeze({
       const skin = readOverdrawSkin(art), depth = profileDepth(skin, 'cut'), reach = stripReach(skin, 'eave');
       return { ...(depth && { 'cut.depth': depth }), ...(reach && { 'eave.reach': reach }) };
     },
-    own: Object.freeze(['cut.share', 'count', 'out.from', 'out.to', 'out.lean', 'stray', 'side', 'fan', 'size.min', 'size.max', 'size.lean', 'chunk.from', 'ground.blend',
+    own: Object.freeze(['cut.share', 'rubble.blend', 'count', 'out.from', 'out.to', 'out.lean', 'stray', 'side', 'fan', 'size.min', 'size.max', 'size.lean', 'chunk.from', 'ground.blend',
       'rest', 'step', 'taper', 'taper.least', 'stone.share', 'spread', 'inward']),
     fixed: () => ({}),
   },
