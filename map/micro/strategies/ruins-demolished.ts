@@ -169,6 +169,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
 
   const elements: RegionElement[] = [], kept: CellBox[] = [], spill: { site: Site; x: number; y: number; flat: boolean }[] = [];
   const search = searchLoot(brief), isolatedRoofs: Shape[] = [];
+  const spread = search || brief.parameters?.districtLayout === 'irregular';
   const counts = { doors: 0, brokenDoors: 0, emptyDoorways: 0, squeezes: 0, standing: 0, partial: 0, shell: 0 };
   for (const [n, site] of sites.entries()) {
     counts[site.state]++;
@@ -328,7 +329,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
       const own = new Set(roof.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y }))), opens = new Map((roof.thresholds ?? []).map(c => [cellKey(c), c]));
       // One surviving roof cell cannot hold both a case and the person
       // opening it. A stand across the torn edge is under a different roof.
-      if (search && roof.cells.length === 1) {
+      if (spread && roof.cells.length === 1) {
         const cell = roof.cells[0]!;
         isolatedRoofs.push(rect((room.x + cell.x) * size, (room.y + cell.y) * size, size, size));
       }
@@ -425,7 +426,8 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
       ...Array.from({ length: finds - Math.min(holding, held.length) }, () => ({ id: 'common', table: 'common' as const, labels: ['common'], spots })),
       { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots },
     ];
-    for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
+    if (spread) searchRooms(order, wanted, put);
+    else for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
   }
 
   // Junk heaped against the walls that still stand: the junkyard's low heaps, one to three together (Corey, 2026-12-25).

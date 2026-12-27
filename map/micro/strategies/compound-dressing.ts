@@ -179,7 +179,8 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   const size = brief.cellSize, area = brief.cells.length, search = searchLoot(brief);
   // An open arch has no door for the field to keep clear. A case across it
   // can leave its only usable approach on the other side of a roof boundary.
-  const avoid = search ? approaches.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size)) : [];
+  const spread = search || brief.parameters?.districtLayout === 'irregular';
+  const avoid = spread ? approaches.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size)) : [];
   const field = createLootField(brief, building, { liveAccess: true, avoid });
   const within = (room: Room) => (p: LootCandidate) => p.underRoof && p.x > room.x * size && p.x < (room.x + room.w) * size && p.y > room.y * size && p.y < (room.y + room.h) * size;
   const put = (room: Room, request: LootPlacementRequest): boolean => field.place({ minSeparation: SPACING * size, ...request, accepts: within(room) }).length > 0;
@@ -192,13 +193,16 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   const spotsIn = (room: Room, { container, spots }: LootPlacementRequest) => spots!.flatMap(kind => field.spots(kind, container)).filter(within(room));
   const holdsBoth = (room: Room) => { const guns = spotsIn(room, gun); return spotsIn(room, star).slice(0, 1).some(a => guns.some(b => hypot(a.x - b.x, a.y - b.y) >= SPACING * size)); };
   const byDepth = [...proper].sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h), large = byDepth.filter(r => r.w * r.h >= CACHE_ROOM);
-  if (search) {
+  const standardGuns = areaLootCount(area, 450, 2, 6);
+  const standard = (guns: number) => [...Array<LootPlacementRequest>(guns).fill(gun),
+    ...Array<LootPlacementRequest>(areaLootCount(area, 200, 2, 12)).fill(supply)];
+  if (spread) {
     if (!proper.length) return [];
     const floor = proper.reduce((sum, room) => sum + room.w * room.h, 0);
-    const requests = stockroomSearch(brief, floor);
-    // A tool case and loose ammunition mark the cache. Give the first weapon
-    // a different approach, then spread the remaining finds across the plan.
-    const cache = byDepth.find(room => put(room, toolCase));
+    const requests = search ? stockroomSearch(brief, floor) : standard(standardGuns);
+    // In a narrow wing a second case can block the first. Keep the star
+    // and loose ammunition together and use other rooms for the gun cases.
+    const cache = byDepth.find(room => put(room, search ? toolCase : star));
     if (cache) put(cache, ammo);
     const order = spreadRooms(proper, cache ?? byDepth[0]!);
     if (cache) order.push(order.shift()!);
@@ -208,12 +212,12 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   // A small complex may have no large room, so any room will do then.
   const both = (room: Room) => holdsBoth(room) && put(room, star), one = (room: Room) => put(room, star);
   const cache = large.find(both) ?? large.find(one) ?? byDepth.find(both) ?? byDepth.find(one);
-  let guns = areaLootCount(area, 450, 2, 6);
+  let guns = standardGuns;
   if (cache) { guns -= Number(put(cache, gun)); put(cache, ammo); } else field.place({ ...ammo, accepts: p => p.underRoof });
 
   const order = spreadRooms(proper, cache ?? proper[0]!);
   if (cache) order.push(order.shift()!); // the cache's own room comes last
-  const wanted = [...Array<LootPlacementRequest>(guns).fill(gun), ...Array<LootPlacementRequest>(areaLootCount(area, 200, 2, 12)).fill(supply)];
+  const wanted = standard(guns);
   for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) {
     if (!wanted.length) break;
     if (put(room, wanted[0]!)) wanted.shift();

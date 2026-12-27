@@ -120,22 +120,25 @@ test('loot is indoors: one small cache, and the rest spread a find or two to a r
   }
 });
 
-test('search cases leave open arches clear and spend each room only once', () => {
-  let plan;
-  const result = buildCompound(briefFor(1, SITES.ell, { ...COMPLEX, lootProfile: 'search' }), seen => { plan = seen; });
-  const doors = openingGround(plan.realization.openings.filter(o => o.kind !== 'window'))
-    .map(b => rect(b.x * SIZE, b.y * SIZE, b.w * SIZE, b.h * SIZE));
-  const rooms = new Set();
-  for (const site of result.loot.filter(l => l.kind)) {
-    const room = spaceAt(plan.allocation.spaces, site.x, site.y);
-    assert.match(room, /^room-/);
-    assert.ok(!rooms.has(room), room);
-    rooms.add(room);
-    assert.ok(!doors.some(box => shapesOverlap(box, lootShape(site, 0))), site.id);
-    assert.deepEqual(site.labels, [site.kind === 'starred-case' ? 'tool' : 'weapon']);
+test('either trial keeps arches clear and puts cases in separate rooms', () => {
+  for (const trial of [{ lootProfile: 'search' }, { districtLayout: 'irregular' }]) {
+    let plan;
+    const result = buildCompound(briefFor(1, SITES.ell, { ...COMPLEX, ...trial }), seen => { plan = seen; });
+    const doors = openingGround(plan.realization.openings.filter(o => o.kind !== 'window'))
+      .map(b => rect(b.x * SIZE, b.y * SIZE, b.w * SIZE, b.h * SIZE));
+    const rooms = new Set();
+    for (const site of result.loot.filter(l => l.kind)) {
+      const room = spaceAt(plan.allocation.spaces, site.x, site.y);
+      assert.match(room, /^room-/);
+      assert.ok(!rooms.has(room), room);
+      rooms.add(room);
+      assert.ok(!doors.some(box => shapesOverlap(box, lootShape(site, 0))), site.id);
+      if (trial.lootProfile) assert.deepEqual(site.labels, [site.kind === 'starred-case' ? 'tool' : 'weapon']);
+    }
+    assert.ok(result.loot.some(l => l.kind === 'starred-case'));
+    if (trial.lootProfile) assert.ok(result.loot.some(l => !l.kind && l.labels.includes('weapon')));
+    else assert.ok(result.loot.some(l => l.kind === 'gun-case'));
   }
-  assert.ok(result.loot.some(l => l.kind === 'starred-case'));
-  assert.ok(result.loot.some(l => !l.kind && l.labels.includes('weapon')));
 });
 
 test('few rooms hold neither furniture nor loot', () => {

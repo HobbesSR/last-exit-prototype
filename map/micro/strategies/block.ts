@@ -98,6 +98,7 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   const lots = plan.lots.map(lot => {
     const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}),
       ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}),
+      ...(brief.parameters?.districtLayout === 'irregular' && lot.type === 'ruins' ? { districtLayout: 'irregular' } : {}),
       ...(searchLoot(brief) ? { lootProfile: 'search' } : {}),
       ...(brief.parameters?.rubbleSkins !== undefined && lot.type === 'ruins' ? { rubbleSkins: brief.parameters.rubbleSkins } : {}) };
     return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;

@@ -296,7 +296,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   // Everything is kept joined to the court, not merely to some gate, or a closure could split the works in two.
   const hub: Cell[] = [{ x: court.x - LANE, y: court.y - LANE }];
   const joined = at.reached(hub);
-  const plan: Plot[] = [];
+  let plan: Plot[] = [];
   for (const slot of standing.values()) {
     if (plan.some(p => slot.col >= p.col && slot.col < p.col + p.across && slot.row >= p.row && slot.row < p.row + p.down)) continue;
     const free = (col: number, row: number) => { const s = standing.get(key(col, row)); return s && !plan.some(p => col >= p.col && col < p.col + p.across && row >= p.row && row < p.row + p.down) ? s : undefined; };
@@ -323,14 +323,29 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   const outside = (side: Side): Cell => side === 'N' ? { x: court.x + doorAt(side), y: court.y - 2 } : side === 'S' ? { x: court.x + doorAt(side), y: court.y + court.h }
     : side === 'W' ? { x: court.x - 2, y: court.y + doorAt(side) } : { x: court.x + court.w, y: court.y + doorAt(side) };
   const alongX = court.w > court.h || court.w === court.h && draw(seed, 0, 0, CHANNEL.door) < 0.5;
-  let served: { side: Side; blocks: Cell[]; gate: number }[] = [];
-  for (const [first, second] of (alongX ? [['W', 'E'], ['N', 'S'], ['W', 'S'], ['N', 'E']] : [['N', 'S'], ['W', 'E'], ['N', 'E'], ['W', 'S']]) as [Side, Side][]) {
-    const one = road(at, outside(first), () => true, new Set());
-    if (!one) continue;
-    const used = new Set(one.blocks.flatMap(b => cellsOf({ ...b, w: 2, h: 2 })).map(c => key(c.x, c.y)));
-    const two = road(at, outside(second), gate => gateSide(gate) !== gateSide(one.gate), used) ?? road(at, outside(second), gate => gate !== one.gate, used);
-    if (two) { served = [{ side: first, ...one }, { side: second, ...two }]; break; }
-    if (!served.length) served = [{ side: first, ...one }];
+  const pairs: [Side, Side][] = alongX ? [['W', 'E'], ['N', 'S'], ['W', 'S'], ['N', 'E']] : [['N', 'S'], ['W', 'E'], ['N', 'E'], ['W', 'S']];
+  type ServiceRoad = { side: Side; blocks: Cell[]; gate: number };
+  function serviceRoads(reservedGate?: number): ServiceRoad[] {
+    let single: ServiceRoad | undefined;
+    for (const [first, second] of pairs) {
+      const one = road(at, outside(first), gate => gate !== reservedGate, new Set());
+      if (!one) continue;
+      const used = new Set(one.blocks.flatMap(b => cellsOf({ ...b, w: 2, h: 2 })).map(c => key(c.x, c.y)));
+      const two = road(at, outside(second), gate => gateSide(gate) !== gateSide(one.gate), used) ?? road(at, outside(second), gate => gate !== one.gate, used);
+      if (two) return [{ side: first, ...one }, { side: second, ...two }];
+      single ??= { side: first, ...one };
+    }
+    return single ? [single] : [];
+  }
+  let served = serviceRoads();
+  // A wing can lose its second way out to a long machine or to the first
+  // road. Reopen the merged lanes and save the near gate for the second door.
+  if (served.length === 1 && brief.portals.length > 1 && brief.parameters?.districtLayout === 'irregular') {
+    for (const plot of plan) at.release(cellsOf(plot));
+    plan = Array.from(standing.values(), slot => ({ ...slot, across: 1, down: 1 }));
+    for (const plot of plan) at.take(cellsOf(plot));
+    const alternate = serviceRoads(served[0]!.gate);
+    served = alternate.length === 2 ? alternate : serviceRoads();
   }
   if (!served.length) return unusedLot(brief, 'works');
   const kept = new Set(served.flatMap(r => r.blocks).flatMap(b => cellsOf({ ...b, w: 2, h: 2 })).map(c => key(c.x, c.y)));

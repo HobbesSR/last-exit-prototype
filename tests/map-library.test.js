@@ -44,7 +44,7 @@ test('irregular plans leave a full landing and two different searches at every s
   for (const base of CHAIN_LIBRARIES) {
     const library = withIrregularDistricts(base);
     assert.deepEqual(validateGameLibrary(library).errors, [], base.name);
-    assert.equal(withIrregularDistricts(library), library, 'reopening a compiled library adds no more variants');
+    assert.deepEqual(withIrregularDistricts(library), library, 'reopening a compiled library adds no more variants');
     const starts = library.setPieceClasses.find(g => g.placementRule === 'start');
     const sets = new Map(library.tileSets.map(s => [s.id, s.members]));
     const tiles = new Map(library.tiles.map(t => [t.id, t]));

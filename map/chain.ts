@@ -54,12 +54,13 @@ export function withRegionParams(library: ChainLibrary, params: Record<string, s
   return { ...library, cellClasses };
 }
 
-/** Flag the stepped outline for builders that need to fit a court to the
- * interior or check a walk around the corner of a new verge. */
+/** Flag the stepped outline for builders that fit a court or keep
+ * approaches to loot clear on the new ground. */
 export function withIrregularDistricts(library: ChainLibrary): ChainLibrary {
   const planned = districtPlans(library);
-  if (planned === library) return library;
-  return ['rubble', 'cover', 'plant'].reduce((given, type) => withTypeParam(given, type, { districtLayout: 'irregular' }), planned);
+  // A single-region preview has no set pieces, but its builder still needs the flag.
+  return ['rubble', 'cover', 'plant', 'ruins', 'compound', 'block']
+    .reduce((given, type) => withTypeParam(given, type, { districtLayout: 'irregular' }), planned);
 }
 
 /**
