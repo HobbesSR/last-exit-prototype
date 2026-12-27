@@ -35,8 +35,10 @@ export function searchScene(actor) {
     ...['pistol', 'smg', 'shotgun', 'rifle'].map((weaponType, i) => ({ kind: 'weapon', weaponType, tier: i + 1, quality: i + 1 })),
     ...['pistol', 'automatic', 'shotgun'].map(family => ({ kind: 'ammo', family, tier: 0, count: 12 })),
     { kind: 'cell', charge: 0, capacity: 1 }, { kind: 'cell', charge: 2, capacity: 3 },
-    { kind: 'med' }, { kind: 'bandage', tier: 0 }, { kind: 'key' },
-    ...itemCatalogue(content).filter(p => p.kind === 'tool').map(p => ({ kind: 'tool', tool: p.id, tier: p.tier })),
+    { kind: 'med' }, { kind: 'bandage', tier: 0 }, { kind: 'access' },
+    ...itemCatalogue(content).filter(p => p.kind === 'tool').map(p => ({
+      kind: 'tool', tool: p.id, tier: p.tier, count: p.throwable?.spawnCount,
+    })),
   ];
   const items = samples.map((item, i) => ({ id: i + 1, ...point(28 + 78 * i, 362), ...item }));
   const players = [actor('runner', 'contestant', left + 28, top + 275),
