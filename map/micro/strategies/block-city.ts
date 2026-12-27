@@ -2,6 +2,7 @@ import { rect } from '../../../shared/shape.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
+import { BUILDING_STYLES } from '../../../shared/building-styles.ts';
 import { sealedCells } from '../../kernel/sealed.ts';
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import {
@@ -33,9 +34,14 @@ const JOBS: Readonly<Record<Use, Job>> = {
 };
 /** What the premises of the region's blocks are. Each block favours something else. */
 const CHARACTER: readonly (readonly Use[])[] = [['shop', 'shop', 'flat', 'shop', 'store'], ['shop', 'office', 'office', 'shop', 'store'], ['shop', 'flat', 'flat', 'store', 'shop'], ['store', 'shop', 'store', 'office', 'shop']];
-/** An awning hangs over a shop window, never a door. Its depth in cells and how far past the glass it reaches at each end. */
-const AWNING = { chance: 0.6, deep: 0.55, past: 0.2 };
-const AWNING_PAINTS: readonly ColourName[] = ['weatheredCoral', 'awningsYellow', 'storefrontTeal', 'fadedMint', 'oldSignRed'];
+/**
+ * An awning hangs over a shop's whole window, never a way in, since it hides what is under it. Its depth in cells, which is 30 units past the eave
+ * (11.2.3 panel 04), and how far past the glass it reaches at each end. No paint is yellow, which marks landings and warnings.
+ */
+const AWNING = { chance: 0.8, deep: 0.75, past: 0.2 };
+const AWNING_PAINTS: readonly ColourName[] = ['weatheredCoral', 'storefrontTeal', 'fadedMint', 'oldSignRed'];
+/** The most roof signs on a block. The rest of its roofs stay quiet (11.2.3 "Read the captures"). */
+const SIGNS = 2;
 /** The shortest front with room for a door beside a window, in cells. */
 const SHOPFRONT = 6;
 
@@ -98,6 +104,9 @@ function tearRoof(template: ElementTemplate, room: CityRoom, block: CellBox, ran
   const lost = new Set(down.map(cellKey)), beside = (c: Cell, d: Cell) => Math.abs(c.x - d.x) + Math.abs(c.y - d.y) === 1;
   const [whole] = deriveContiguousRoofs(roof!.cells.filter(c => !lost.has(cellKey(c))), 0, 0, size), torn = down.filter(c => whole!.cells.some(d => beside(c, d)));
   delete template.encloses;
+  // With no building of its own, each wall carries the block's wall colour.
+  const { style, neglect } = template.appearance?.building ?? {}, material = style && BUILDING_STYLES[style]?.wallMaterial;
+  template.parts = template.parts.map(p => p.part === 'obstacle' && p.kind === 'building' ? { ...p, appearance: { ...p.appearance, ...(material ? { material } : {}), ...(neglect ? { wear: 'weathered' as const } : {}) } } : p);
   template.roofs = [{ ...roof!, cells: whole!.cells, bounds: whole!.bounds, thresholds: [...roof!.thresholds ?? [], ...torn], appearance: { ...template.appearance?.building, torn } }];
   template.appearance = { ...template.appearance, surfaces: [{ bounds: { x: 0, y: 0, w: room.w * size, h: room.h * size }, material: 'coolConcrete', weathered: true, curb: false, alpha: 0.55 }] };
 }
@@ -156,17 +165,19 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
       if (room.use !== 'shop' || !glass) return [];
       const [decal] = openingDecals([{ ...o, kind: 'window' }], allocation.footprint, 0, 0, size, 'broken'), found = o.kind === 'open' ? [{ room, decal: decal! }] : [];
       const paint = awnings.get(room.premises);
-      if (!paint) return found;
+      if (!paint || o.kind === 'open' || room === wreck) return found;
       const { side } = decal!, flat = side === 'N' || side === 'S', deep = Math.round(AWNING.deep * size), past = Math.round(AWNING.past * size), { x, y, w, h } = decal!;
       const over = flat ? { x: x - past, y: side === 'N' ? y + h - deep : y, w: w + 2 * past, h: deep } : { x: side === 'W' ? x + w - deep : x, y: y - past, w: deep, h: h + 2 * past };
       canopies.push({ x: over.x / size, y: over.y / size, w: over.w / size, h: over.h / size });
       return [...found, { room, decal: { ...over, side, marks: 'awning' as const, theme: paint } }];
     });
+    // Signs stand on the largest shops' roofs, and patches and stains keep to the first of them.
+    const signed = rooms.filter(r => r.use === 'shop' && r.faces.length && r !== wreck).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, SIGNS), worn = signed[0] ?? rooms[0];
     for (const [k, piece] of split.pieces.entries()) {
-      const room = rooms.find(r => r.id === piece.space)!, { roofSign, ...plain } = look(piece.template.w, piece.template.h, brief.seed + 97 * i + k, room.faces[0]);
-      const signed = roofSign && room.use === 'shop' && room.faces.length && room !== wreck ? { ...plain, roofSign } : plain;
+      const room = rooms.find(r => r.id === piece.space)!, { roofSign, neglect, ...plain } = look(piece.template.w, piece.template.h, brief.seed + 97 * i + k, room.faces[0]);
+      const roof: BuildingAppearance = { ...plain, ...(roofSign && signed.includes(room) ? { roofSign } : {}), ...(neglect ? { neglect: room === worn ? neglect : {} } : {}) };
       const decals = [...piece.template.decals ?? [], ...extras.filter(e => e.room === room).map(({ decal }) => ({ ...decal, x: decal.x - piece.origin.x, y: decal.y - piece.origin.y }))];
-      building.push({ label: piece.space, x: piece.origin.x, y: piece.origin.y, template: { ...piece.template, ...(decals.length ? { decals } : {}), appearance: { ...piece.template.appearance, building: signed } } });
+      building.push({ label: piece.space, x: piece.origin.x, y: piece.origin.y, template: { ...piece.template, ...(decals.length ? { decals } : {}), appearance: { ...piece.template.appearance, building: roof } } });
       if (room === wreck) tearRoof(building.at(-1)!.template, room, block.box, random, size);
     }
     const passable = realization.openings.filter(o => o.kind !== 'window');

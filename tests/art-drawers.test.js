@@ -878,24 +878,28 @@ test('window decals on an uncovered wall, a shared edge and an exposed multi-cel
   assert.deepEqual(record([{ ...decal, x: 320 }]), [ground + 1, overhead], 'one ground spill away from roofs');
 });
 
-test('a smashed window and an awning are drawn on the ground beside a roof, never over it', () => {
-  const counts = decals => {
-    const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'shop', x: 100, y: 100, w: 200, h: 120 }], decals });
+test('smashed glass lies on the ground, and an awning hangs from its roof over whole glass', () => {
+  const record = decals => {
+    const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'shop', x: 100, y: 100, w: 240, h: 240 }], decals });
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
-    return [cache.drawings.length, cache.overheadDrawings.length, cache.shadows.length];
+    return cache;
   };
-  const [ground, overhead, shadows] = counts([]);
+  const counts = cache => [cache.drawings.length, cache.overheadDrawings.length], rects = cache => cache.shadows.flat().filter(call => call === 'fillRect').length;
+  const plain = record([]), [ground, overhead] = counts(plain);
   for (const side of ['N', 'E', 'S', 'W']) {
-    const flat = side === 'N' || side === 'S', at = { side, x: side === 'E' ? 300 : side === 'W' ? 76 : 104, y: side === 'S' ? 220 : side === 'N' ? 76 : 104, w: flat ? 192 : 24, h: flat ? 24 : 96 };
-    assert.deepEqual(counts([{ ...at, marks: 'window', theme: 'broken' }]), [ground + (flat ? 2 : 1), overhead, shadows], `${side}: one repeat to each 96 units`);
-    const [drawn, over, cast] = counts([{ ...at, marks: 'awning', theme: 'weatheredCoral' }]);
-    assert.ok(drawn > ground, side);
-    assert.deepEqual([over, cast], [overhead, shadows], `${side}: under the actors, with no shadow`);
+    const flat = side === 'N' || side === 'S', at = (long, deep) => ({ side, x: side === 'E' ? 340 : side === 'W' ? 100 - deep : 160, y: side === 'S' ? 340 : side === 'N' ? 100 - deep : 160, w: flat ? long : deep, h: flat ? deep : long });
+    assert.deepEqual(counts(record([{ ...at(96, 24), marks: 'window', theme: 'broken' }])), [ground + 1, overhead], side);
+    const pane = { ...at(96, 24), marks: 'window', theme: 'plain' }, awning = { ...at(96, 36), marks: 'awning', theme: 'weatheredCoral' };
+    const hung = record([pane, awning]);
+    assert.equal(counts(hung)[0], ground, `${side}: nothing on the ground`);
+    assert.ok(counts(hung)[1] > overhead, `${side}: in the roof's group`);
+    assert.equal(hung.shadows.length, plain.shadows.length, `${side}: one shadow with the building's`);
+    assert.equal(rects(hung), rects(plain) + 1, side);
+    assert.deepEqual(counts(record([awning])), [ground, overhead], `${side}: an awning needs a window under it`);
+    const { bounds } = hung.groups.get('roof:shop');
+    assert.ok(bounds.x <= awning.x && bounds.y <= awning.y && bounds.x + bounds.w >= awning.x + awning.w && bounds.y + bounds.h >= awning.y + awning.h, `${side}: the group holds it all`);
   }
-  const pane = { side: 'N', marks: 'window', theme: 'plain', x: 140, y: 76, w: 96, h: 24 };
-  assert.equal(counts([pane])[1], overhead + 1);
-  assert.equal(counts([pane, { ...pane, x: 130, w: 116, marks: 'awning', theme: 'fadedMint' }])[1], overhead, 'an awning hides the glass under it');
 });
 
 test('a pocket of void beside a roof raises its edge over the roof, and the map\'s own edge does not', () => {

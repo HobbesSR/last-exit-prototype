@@ -124,8 +124,8 @@ export const ART_ASSETS = Object.freeze({
   'mark-faded-panel': { svg: '/assets/art/mark-faded-panel.svg', roles: ['mark.panel.faded', 'mark.panel.base'], lod: { outer: 'mark.panel.faded', inner: 'mark.panel.base' } },
   'mark-scorch-group': { svg: '/assets/art/mark-scorch-group.svg', roles: ['mark.scorch.ash', 'mark.scorch.soot', 'mark.scorch.ember'], lod: { outer: 'mark.scorch.ash', inner: 'mark.scorch.soot' } },
   'decal-window': { svg: '/assets/art/decal-window.svg', roles: ['decal.window'], lod: { outer: 'decal.window', inner: 'decal.window' } },
-  'decal-window-broken': { svg: '/assets/art/decal-window-broken.svg', roles: ['decal.sill', 'decal.glass', 'decal.glass.light'], lod: { outer: 'decal.sill', inner: 'decal.glass' } },
-  'awning': { svg: '/assets/art/awning.svg', roles: ['material', 'awning.stripe', 'material.dark'], lod: { outer: 'material.dark', inner: 'material' } },
+  'decal-window-broken': { svg: '/assets/art/decal-window-broken.svg', roles: ['decal.glass', 'decal.glass.light'], lod: { outer: 'decal.glass.light', inner: 'decal.glass' } },
+  'awning': { svg: '/assets/art/awning.svg', roles: ['material', 'awning.return', 'awning.stripe', 'material.dark'], lod: { outer: 'material.dark', inner: 'material' } },
   'decal-door-hut': { svg: '/assets/art/decal-door-hut.svg', roles: ['decal.door.hut.base', 'decal.door.hut.inner'], lod: { outer: 'decal.door.hut.base', inner: 'decal.door.hut.inner' } },
   'freight-hinge': { svg: '/assets/art/freight-hinge.svg', roles: ['freight.hinge.steel', 'freight.hinge.glint'], lod: { outer: 'freight.hinge.steel', inner: 'freight.hinge.glint' } },
   'decal-door-freight': { svg: '/assets/art/decal-door-freight.svg', roles: ['decal.door.freight.yellow', 'decal.door.freight.black'], lod: { outer: 'decal.door.freight.black', inner: 'decal.door.freight.yellow' } },
@@ -262,8 +262,8 @@ export const ART_BINDINGS = Object.freeze({
   'decal.window': { asset: 'decal-window', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
   // One repeat of a smashed window, laid end to end along the gap (#1835).
   'decal.window.broken': { asset: 'decal-window-broken', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
-  // An awning lies flat over the pavement, beneath the actors, so it never hides one and casts no shadow like cover's.
-  'decal.awning': { asset: 'awning', drawer: 'run', plane: 'ground-object', fit: 'path', shadow: null },
+  // An awning hangs from its roof: it fades with it, and its shadow is part of the building's (11.2.3 panel 04).
+  'decal.awning': { asset: 'awning', drawer: 'run', plane: 'overhead', fit: 'path', shadow: null },
   'decal.door.hut': { asset: 'decal-door-hut', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },
   'freight.hinge': { asset: 'freight-hinge', drawer: 'point', plane: 'ground-object', fit: 'body', shadow: null },
   'decal.door.freight': { asset: 'decal-door-freight', drawer: 'point', plane: 'ground', fit: 'body', shadow: null },

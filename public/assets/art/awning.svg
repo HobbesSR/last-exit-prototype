@@ -1,9 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -20 116 40" width="116" height="40">
-  <!-- A shop awning seen from above: canvas in broad stripes, the wall along the top and its front edge along the bottom. -->
-  <rect id="gauge" x="0" y="-13" width="96" height="26" fill="none"/>
-  <g id="run"><rect data-role="material" x="0" y="-13" width="96" height="26" fill="#c9775f"/></g>
-  <rect id="pattern-tile" x="0" y="-13" width="48" height="26" fill="none"/>
-  <g id="pattern"><rect data-role="awning.stripe" x="12" y="-13" width="24" height="26" fill="#cfc5af"/></g>
-  <g id="rail-over"><line data-stroke-role="material.dark" x1="0" y1="13" x2="96" y2="13" stroke="#5b4240" stroke-width="3"/></g>
-  <g id="cap"><line data-stroke-role="material.dark" x1="0" y1="-13" x2="0" y2="14.5" stroke="#5b4240" stroke-width="3"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -22 104 44" width="104" height="44">
+  <!-- 11.2.3 panel 04, seen from above: the wall along the top, a plain canvas, a dark return along the front and one pale band near each end. -->
+  <rect id="gauge" x="24" y="-18" width="48" height="36" fill="none"/>
+  <g id="run">
+    <rect data-role="awning.return" x="24" y="-18" width="48" height="36" fill="#8b5145"/>
+    <rect data-role="material" x="24" y="-18" width="48" height="31" fill="#c9775f"/>
+  </g>
+  <g id="rail-over"><line data-stroke-role="material.dark" x1="24" y1="18" x2="72" y2="18" stroke="#5b4240" stroke-width="3"/></g>
+  <g id="piece-start">
+    <path data-role="awning.return" d="M 0,-18 H 24 V 18 H 6 Q 0,18 0,12 Z" fill="#8b5145"/>
+    <path data-role="material" d="M 3,-18 H 24 V 13 H 7 Q 3,13 3,9 Z" fill="#c9775f"/>
+    <rect data-role="awning.stripe" x="11" y="-18" width="9" height="31" fill="#cfc5af"/>
+    <path data-stroke-role="material.dark" d="M 0,-18 V 12 Q 0,18 6,18 H 24" fill="none" stroke="#5b4240" stroke-width="3"/>
+  </g>
+  <g id="piece-end">
+    <path data-role="awning.return" d="M 96,-18 H 72 V 18 H 90 Q 96,18 96,12 Z" fill="#8b5145"/>
+    <path data-role="material" d="M 93,-18 H 72 V 13 H 89 Q 93,13 93,9 Z" fill="#c9775f"/>
+    <rect data-role="awning.stripe" x="76" y="-18" width="9" height="31" fill="#cfc5af"/>
+    <path data-stroke-role="material.dark" d="M 96,-18 V 12 Q 96,18 90,18 H 72" fill="none" stroke="#5b4240" stroke-width="3"/>
+  </g>
 </svg>

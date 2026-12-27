@@ -870,8 +870,7 @@
       "svg": "/assets/art/awning.svg",
       "params": {
         "run": {
-          "thickness": 26,
-          "pattern.repeat": 48
+          "thickness": 36
         }
       }
     },
@@ -2025,8 +2024,7 @@
       "drawer": "run",
       "overrides": {},
       "params": {
-        "thickness": 26,
-        "pattern.repeat": 48
+        "thickness": 36
       }
     },
     "decal.door.hut": {

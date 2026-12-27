@@ -104,15 +104,15 @@ test('loot is indoors and spread, with one small cache', () => {
   }
 });
 
-test('shops have wide fronts, some smashed open, and an awning never covers a doorway', () => {
+test('shops have wide fronts, some smashed open, and an awning never covers a way in', () => {
   let awnings = 0, smashed = 0, wide = 0;
   for (const { name, result } of cases) {
     assert.equal(result.manifest.missedOpenings, 0, name);
-    const decals = result.elements.flatMap(e => (e.template.decals ?? []).map(d => ({ ...d, x: d.x + e.x, y: d.y + e.y }))), doors = decals.filter(d => d.marks === 'door');
+    const decals = result.elements.flatMap(e => (e.template.decals ?? []).map(d => ({ ...d, x: d.x + e.x, y: d.y + e.y }))), ways = decals.filter(d => d.marks === 'door' || d.theme === 'broken');
     for (const d of decals) {
       if (d.marks === 'awning') {
         awnings++;
-        assert.ok(!doors.some(o => o.x < d.x + d.w && d.x < o.x + o.w && o.y < d.y + d.h && d.y < o.y + o.h), `${name}: an awning over a door`);
+        assert.ok(!ways.some(o => o.x < d.x + d.w && d.x < o.x + o.w && o.y < d.y + d.h && d.y < o.y + o.h), `${name}: an awning over a way in`);
       } else if (d.marks === 'window') {
         if (d.theme === 'broken') smashed++;
         wide += Math.max(d.w, d.h) > 3 * SIZE;
