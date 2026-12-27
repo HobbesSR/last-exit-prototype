@@ -4,16 +4,16 @@
    width="144"
    height="34"
    version="1.1"
-   id="svg13"
+   id="svg7"
    sodipodi:docname="shelves-sparse.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs13" />
+     id="defs7" />
   <sodipodi:namedview
-     id="namedview13"
+     id="namedview7"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -36,83 +36,45 @@
   <path
      data-role="material"
      fill="#99664c"
-     d="M3 3 L141 3 L141 31 L3 31 Z"
+     d="M3 3 H141 V31 H3 Z"
      id="path2" />
   <path
      data-role="material.dark"
      fill="#5b4a43"
-     d="M8 6 L136 6 L136 28 L8 28 Z"
+     d="M8 6 H69 V28 H8 Z M75 6 H136 V28 H75 Z"
      id="path3" />
-  <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M12 8 L34 8 L34 26 L12 26 Z"
-     id="path4" />
   <path
      data-role="furniture.linen"
      fill="#cfc5af"
-     d="M13 9 L33 9 L33 25 L13 25 Z"
-     id="path5" />
+     d="M11 8 H34 V26 H11 Z"
+     id="path4" />
   <path
      data-role="furniture.linen.shade"
      fill="#a19d92"
-     d="M22 9 L24 9 L24 25 L22 25 Z"
-     id="path6" />
+     d="M20 8 H25 V26 H20 Z M109 13 L128 9 L131 20 L112 25 Z"
+     id="path5" />
   <circle
-     data-role="furniture.ink"
-     fill="#29333d"
-     cx="44"
+     data-role="furniture.steel.light"
+     fill="#a3a6ac"
+     cx="42"
      cy="21"
+     r="5"
+     id="circle5" />
+  <circle
+     data-role="furniture.steel.light"
+     fill="#a3a6ac"
+     cx="82"
+     cy="13"
      r="5"
      id="circle6" />
-  <circle
-     data-role="furniture.steel.light"
-     fill="#a3a6ac"
-     cx="44"
-     cy="21"
-     r="3.8"
-     id="circle7" />
-  <circle
-     data-role="furniture.ink"
-     fill="#29333d"
-     cx="82"
-     cy="12"
-     r="5"
-     id="circle8" />
-  <circle
-     data-role="furniture.steel.light"
-     fill="#a3a6ac"
-     cx="82"
-     cy="12"
-     r="3.8"
-     id="circle9" />
-  <circle
-     data-role="furniture.ink"
-     fill="#29333d"
-     cx="93"
-     cy="21"
-     r="5"
-     id="circle10" />
-  <circle
-     data-role="furniture.steel.light"
-     fill="#a3a6ac"
-     cx="93"
-     cy="21"
-     r="3.8"
-     id="circle11" />
-  <path
-     data-role="furniture.linen.shade"
-     fill="#a19d92"
-     d="M108 12 L126 9 L129 22 L112 25 Z"
-     id="path11" />
-  <path
-     data-role="material.light"
-     fill="#c29c88"
-     d="M3 3 L8 3 L8 31 L3 31 Z M136 3 L141 3 L141 31 L136 31 Z"
-     id="path12" />
   <path
      data-role="material"
      fill="#99664c"
-     d="M70 3 L74 3 L74 31 L70 31 Z"
-     id="path13" />
+     d="M78 24 L97 21 L92 25 L79 26 Z M48 9 H62 L59 12 H51 Z"
+     id="path6" />
+  <path
+     data-role="material.light"
+     fill="#c29c88"
+     d="M3 3 H8 V31 H3 Z M136 3 H141 V31 H136 Z M69 3 H75 V31 H69 Z"
+     id="path7" />
 </svg>

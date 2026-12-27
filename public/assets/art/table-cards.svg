@@ -3,24 +3,11 @@
   <path data-role="furniture.ink" fill="#29333d" d="M2 0 L132 0 L134 2 L134 51 L132 53 L2 53 L0 51 L0 2 Z"/>
   <path data-role="material.dark" fill="#59483f" d="M3 3 L131 3 L131 50 L3 50 Z"/>
   <path data-role="material" fill="#93625a" d="M5 5 L129 5 L129 18 L5 18 Z M5 19.5 L129 19.5 L129 33.5 L5 33.5 Z M5 35 L129 35 L129 48 L5 48 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M22 11 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M23 12 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M33 13 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M34 14 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M22 33 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M23 34 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M95 10 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M96 11 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M106 12 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M107 13 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M95 33 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M96 34 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M106 34 l9 1.5 l-2 12 l-9 -1.5 Z"/>
-  <path data-role="furniture.linen" fill="#cfc5af" d="M107 35 l7 1.2 l-1.7 9.8 l-7 -1.2 Z"/>
-  <path data-role="furniture.ink" fill="#29333d" d="M60 19 L74 19 L74 33 L60 33 Z"/>
-  <path data-role="furniture.linen.shade" fill="#a19d92" d="M61.5 20.5 L72.5 20.5 L72.5 31.5 L61.5 31.5 Z"/>
-  <circle data-role="furniture.ink" fill="#29333d" cx="50" cy="40" r="5"/>
-  <circle data-role="furniture.steel.light" fill="#a3a6ac" cx="50" cy="40" r="3.8"/>
-  <circle data-role="furniture.ink" fill="#29333d" cx="84" cy="14" r="5"/>
-  <circle data-role="furniture.steel.light" fill="#a3a6ac" cx="84" cy="14" r="3.8"/>
+  <path data-role="furniture.linen.shade" fill="#a19d92" d="M19 8 L30 9 L28 23 L17 22 Z M87 31 L99 29 L101 42 L89 44 Z M54 17 H70 V37 H54 Z"/>
+  <path data-role="furniture.linen" fill="#cfc5af" d="M28 10 L39 13 L35 26 L24 23 Z M22 31 L33 30 L34 43 L23 44 Z M100 10 L110 8 L113 21 L103 23 Z M98 29 L109 32 L106 45 L95 42 Z"/>
+  <path data-role="furniture.linen" fill="#cfc5af" d="M58 14 L74 16 L71 35 L55 33 Z"/>
+  <path data-role="material" fill="#93625a" d="M61 18 L70 19 L68 31 L59 30 Z"/>
+  <circle data-role="furniture.steel.light" fill="#a3a6ac" cx="46" cy="38" r="5"/>
+  <circle data-role="furniture.steel.light" fill="#a3a6ac" cx="85" cy="14" r="5"/>
+  <circle data-role="material.dark" fill="#59483f" cx="119" cy="32" r="4"/>
 </svg>

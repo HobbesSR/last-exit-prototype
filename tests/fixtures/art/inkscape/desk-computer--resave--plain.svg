@@ -4,11 +4,11 @@
    width="86"
    height="53"
    version="1.1"
-   id="svg14"
+   id="svg11"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs14" />
+     id="defs11" />
   <rect
      id="footprint"
      x="0"
@@ -42,48 +42,33 @@
      d="M6 6 L80 6 L80 37 L6 37 Z"
      id="path5" />
   <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M27 3 L55 3 L58 8 L55 19 L27 19 L24 8 Z"
-     id="path6" />
-  <path
      data-role="furniture.linen.shade"
      fill="#a19d92"
      d="M29 5 L53 5 L55.5 8.5 L53.5 13 L28.5 13 L26.5 8.5 Z"
-     id="path7" />
+     id="path6" />
   <path
      data-role="furniture.screen"
      fill="#69aaa3"
-     d="M28.5 14 L53.5 14 L53.5 17.5 L28.5 17.5 Z"
-     id="path8" />
-  <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M27 23 L55 23 L55 33 L27 33 Z"
-     id="path9" />
+     d="M28 12 H54 V18 H28 Z"
+     id="path7" />
   <path
      data-role="furniture.linen"
      fill="#cfc5af"
      d="M28.5 24.5 L53.5 24.5 L53.5 31.5 L28.5 31.5 Z"
-     id="path10" />
+     id="path8" />
   <path
      data-role="furniture.linen.shade"
      fill="#a19d92"
-     d="M31 26.5 L51 26.5 L51 29.5 L31 29.5 Z"
-     id="path11" />
+     d="M31 26 H51 V29 H31 Z"
+     id="path9" />
   <path
      data-role="furniture.linen"
      fill="#cfc5af"
      d="M64 9 L77 11 L74.5 28 L61.5 26 Z"
-     id="path12" />
-  <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M10 25 L17 25 L17 32 L10 32 Z"
-     id="path13" />
+     id="path10" />
   <path
      data-role="furniture.linen.shade"
      fill="#a19d92"
-     d="M11.5 26.5 L15.5 26.5 L15.5 30.5 L11.5 30.5 Z"
-     id="path14" />
+     d="M10 25 H17 V32 H10 Z"
+     id="path11" />
 </svg>

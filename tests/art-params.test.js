@@ -26,7 +26,7 @@ test('public/assets/art/params.json is current with the SVGs and the bindings', 
 
 test('a binding sets only numbers its drawer has: extracted ones it overrides, and its own', () => {
   for (const [id, binding] of Object.entries(ART_BINDINGS)) assert.deepEqual(paramNameProblems(catalog.get(binding.asset), binding), [], id);
-  assert.deepEqual(resolveParams(catalog.get('fence-depot'), ART_BINDINGS['run.depot']), { thickness: 10, 'pattern-over.repeat': 14, spacing: 120 });
+  assert.deepEqual(resolveParams(catalog.get('fence-depot'), ART_BINDINGS['run.depot']), { thickness: 10, 'pattern-over.repeat': 20, spacing: 120 });
   const charger = ART_BINDINGS.charger, chargerPad = catalog.get('charger-pad');
   assert.deepEqual(paramNameProblems(chargerPad, { ...charger, params: { spacing: 3 } }), ['params.spacing is not a point parameter']);
   // A body-fitted case takes its size from the body, so its footprint is not the binding's to set.
@@ -68,14 +68,14 @@ test('every override draws: run thickness, spacing and repeat; polygon band dept
   const ys = fills(cache.drawings[0]).flatMap(p => p.map(q => q.y));
   assert.ok(Math.max(...ys) > 5.5 && Math.max(...ys) <= 8 + 1e-6, `drawn at 16, not 10: max y ${Math.max(...ys)}`);
   assert.equal(fills(cache.drawings[1]).length, 5, 'posts every 50 or less over 200: the ends and three between');
-  // Run: the coil repeats every 28 instead of 14, so half as many turns, each the same size.
+  // Run: the coil repeats every 40 instead of 20, so half as many turns, each the same size.
   const depot = catalog.get('fence-depot'), coil = repeat => {
     const params = resolveParams(depot, { ...ART_BINDINGS['run.depot'], params: { spacing: 120, ...(repeat ? { 'pattern-over.repeat': repeat } : {}) } }, 'test');
     const c = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     recordRun(c, { id: 'r', closed: false, points: [{ x: 0, y: 0 }, { x: 280, y: 0 }] }, readRunSkin(depot.art), () => 0, 10, params);
     return c.drawings[2].filter((m, i, a) => i % 2 === 0 && m === 'strokePoints').length;
   };
-  assert.equal(coil(28) * 2, coil(null), `turns at 28: ${coil(28)}, at 14: ${coil(null)}`);
+  assert.equal(coil(40) * 2, coil(null), `turns at 40: ${coil(40)}, at 20: ${coil(null)}`);
   // Polygon: the outline band moved inward to 0..3 draws there.
   const poly = catalog.get('polygon-plain'), square = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 40 }, { x: 0, y: 40 }];
   const band = params => {

@@ -383,8 +383,9 @@ test('a run skin reads gauge, rails, pattern tile, posts with spacing and named 
   assert.equal(plain.thickness, 10); assert.equal(depot.thickness, 10);
   // Spacing has no picture, so it is the binding's (the hybrid; tests/art-params.test.js holds the table).
   assert.equal(plain.spacing, undefined); assert.equal(depot.spacing, undefined);
-  // The razor-wire coil repeats over the top rail: a 14-unit turn, wider than the fence, its lower half drawn before its upper half.
-  assert.equal(depot.patternOver.w, 14);
+  // The razor-wire coil repeats over the top rail, one pair of blades on each half turn.
+  assert.equal(depot.patternOver.w, 20);
+  assert.ok(boundsOf(part(asset('fence-depot'), 'pattern-over-tile')).h > depot.thickness);
   // Each half of a turn carries its own blades, lit as that half: the lower half's in shade, the upper half's lit.
   const ids = depot.patternOver.items.map(i => i.node.id);
   assert.deepEqual(ids.filter(id => id.startsWith('coil')), ['coil-under', 'coil-over']);
@@ -392,7 +393,8 @@ test('a run skin reads gauge, rails, pattern tile, posts with spacing and named 
     assert.equal(item.shape.fill.role, item.node.id.startsWith('blade-under') ? 'material.dark' : 'material.light', item.node.id);
     assert.ok(ids.indexOf(item.node.id) > ids.indexOf(item.node.id.startsWith('blade-under') ? 'coil-under' : 'coil-over'), `${item.node.id} drawn with its half`);
   }
-  assert.ok(ids.indexOf('blade-under-2b') < ids.indexOf('coil-over'), 'the shaded half and its blades lie under the lit half');
+  assert.deepEqual(ids.filter(id => id.startsWith('blade')), ['blade-under-1a', 'blade-under-1b', 'blade-over-1a', 'blade-over-1b']);
+  assert.ok(ids.indexOf('blade-under-1b') < ids.indexOf('coil-over'), 'the shaded half and its blades lie under the lit half');
   assert.deepEqual(depot.rail, [], 'the chain-link skin leaves the ground visible');
   assert.equal(plain.patternOver, null);
   assert.equal(plain.pattern, null); assert.equal(depot.pattern, null, 'no mesh band: the wire carries the look');

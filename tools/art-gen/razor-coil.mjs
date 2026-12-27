@@ -2,7 +2,7 @@
 // public/assets/art/fence-depot.svg from a few numbers. The SVG it writes is the source the game reads; this is an
 // authoring helper, to rerun when the coil should change in a way easier said in numbers than redrawn by hand.
 //
-//   node tools/art-gen/razor-coil.mjs [--turn 14] [--width 14] [--blades 0.3,0.7] [--blade-length 2.6] [--print]
+//   node tools/art-gen/razor-coil.mjs [--turn 20] [--width 14] [--blades 0.32] [--blade-length 3] [--print]
 //
 // Seen from straight above, a coil is a sine wave. Each turn is two halves: the upper half (lit, `material.light`)
 // crosses the line one way and the lower half (`material.dark`) crosses back. Each half is a cubic approximating
@@ -13,10 +13,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : fallback; };
-const turn = +option('turn', 14), width = +option('width', 14);
-const at = option('blades', '0.3,0.7').split(',').map(Number);
-const blade = { length: +option('blade-length', 2.6), base: +option('blade-base', 0.9), tip: +option('blade-tip', 0.35) };
-const stroke = { under: 1.2, over: 1.3 };
+const turn = +option('turn', 20), width = +option('width', 14);
+const at = option('blades', '0.32').split(',').map(Number);
+const blade = { length: +option('blade-length', 3), base: +option('blade-base', 1.25), tip: +option('blade-tip', 0.6) };
+const stroke = { under: 1.6, over: 1.6 };
 const colour = { under: '#3a2c22', over: '#c8ab92' };
 // The cubic's control points sit this far along each half, giving a rounded crossing.
 const control = 2.7 / 7;

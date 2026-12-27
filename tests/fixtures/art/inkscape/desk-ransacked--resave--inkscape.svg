@@ -4,16 +4,16 @@
    width="86"
    height="53"
    version="1.1"
-   id="svg12"
+   id="svg10"
    sodipodi:docname="desk-ransacked.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
-     id="defs12" />
+     id="defs10" />
   <sodipodi:namedview
-     id="namedview12"
+     id="namedview10"
      pagecolor="#ffffff"
      bordercolor="#000000"
      borderopacity="0.25"
@@ -59,33 +59,23 @@
      d="M8 24 L30 24 L30 37 L8 37 Z"
      id="path6" />
   <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M10 26 L28 26 L28 37 L10 37 Z"
+     data-role="furniture.linen"
+     fill="#cfc5af"
+     d="M13 28 L24 27 L25 34 L14 35.5 Z"
      id="path7" />
   <path
      data-role="furniture.linen"
      fill="#cfc5af"
-     d="M13 28 L24 27 L25 34 L14 35.5 Z"
-     id="path8" />
-  <path
-     data-role="furniture.linen"
-     fill="#cfc5af"
      d="M38 9 L52 13 L48 27 L34 23 Z M57 22 L70 18 L74 31 L61 34.5 Z"
-     id="path9" />
+     id="path8" />
   <path
      data-role="furniture.linen.shade"
      fill="#a19d92"
      d="M50 7 L63 9 L61 20 L48 18 Z"
-     id="path10" />
-  <path
-     data-role="furniture.ink"
-     fill="#29333d"
-     d="M10 9 L25 8 L26 17 L11 18 Z"
-     id="path11" />
+     id="path9" />
   <path
      data-role="furniture.seat"
      fill="#5b6169"
      d="M12 10.5 L23.5 9.7 L24.2 15.5 L12.7 16.3 Z"
-     id="path12" />
+     id="path10" />
 </svg>
