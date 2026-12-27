@@ -278,7 +278,9 @@ try {
     await explorer.goto(`${previewBase}/dev/micro`);
     await explorer.waitForFunction(() => window.microLabDebug?.().result);
     assert.equal(await explorer.getByLabel('Preview layouts', { exact: true }).isChecked(), true);
-    assert.equal((await explorer.evaluate(() => window.microLabDebug())).result.brief.parameters.depotLayout, 'compound');
+    const previewParams = await explorer.evaluate(() => window.microLabDebug().result.brief.parameters);
+    assert.equal(previewParams.depotLayout, 'compound');
+    assert.equal(previewParams.lootProfile, 'search');
     // A link keeps the settings it was saved with, and one from before the box existed was built without it.
     const saved = await explorer.evaluate(() => window.devLab.getState());
     for (const ticked of [false, undefined, true]) {
@@ -291,7 +293,9 @@ try {
       assert.equal(await link.getByLabel('Preview layouts', { exact: true }).isChecked(), ticked === true, `saved as ${ticked}`);
       await link.getByLabel('Seed', { exact: true }).fill('77');
       await link.getByRole('button', { name: 'Generate region', exact: true }).click();
-      assert.equal((await link.evaluate(() => window.microLabDebug())).result.brief.parameters?.depotLayout, ticked ? 'compound' : undefined, `rebuilt from ${ticked}`);
+      const rebuilt = await link.evaluate(() => window.microLabDebug().result.brief.parameters);
+      assert.equal(rebuilt?.depotLayout, ticked ? 'compound' : undefined, `rebuilt from ${ticked}`);
+      assert.equal(rebuilt?.lootProfile, ticked ? 'search' : undefined, `loot rebuilt from ${ticked}`);
       await link.close();
     }
     const mapLab = await browser.newPage();

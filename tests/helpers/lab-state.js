@@ -8,7 +8,9 @@ export async function assertLabStateRoundTrip(page, browser, base, path) {
   });
   const witness = await browser.newPage();
   try {
+    // Some labs fetch the server's experiments before installing devLab and its ready promise.
     await witness.goto(`${base}${path}`);
+    await witness.waitForFunction(() => Boolean(globalThis.devLab));
     const state = await witness.evaluate(async value => {
       await globalThis.devLab.ready;
       await globalThis.devLab.setState(value);
@@ -20,6 +22,7 @@ export async function assertLabStateRoundTrip(page, browser, base, path) {
     assert.deepEqual(state.futureField, input.futureField);
     await witness.goto('about:blank');
     await witness.goto(`${base}${path}${await stateFragment(state)}`);
+    await witness.waitForFunction(() => Boolean(globalThis.devLab));
     const reopened = await witness.evaluate(async () => {
       await globalThis.devLab.ready;
       if (!globalThis.devLab.describe() || !(await globalThis.devLab.capture()).startsWith('data:image/png')) throw new Error('Missing preview');
