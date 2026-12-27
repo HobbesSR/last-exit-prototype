@@ -11,11 +11,11 @@ import { buildCore } from '../../tools/build-core.mjs';
 /**
  * An arena server on an ephemeral loopback port, its `last-exit-edge` process (unless `edge: false`),
  * and the headless Chrome the browser scripts drive it with. close() disposes browser, edge, and server.
- * The core is built first: the server's games and the client's scene both load it (docs/27).
+ * `headless: false` shows the browser. The core is built first: the server's games and the client's scene both load it (docs/27).
  */
 export async function serveWithBrowser(options = {}) {
   buildCore();
-  const { edge: withEdge = true, ...serverOptions } = options;
+  const { edge: withEdge = true, headless = true, ...serverOptions } = options;
   const server = await createArenaServer({ strictProtocol: true, ...serverOptions });
   let edge = null;
   try {
@@ -26,7 +26,7 @@ export async function serveWithBrowser(options = {}) {
       const stopServer = server.close.bind(server);
       server.close = async () => { try { await edge.stop(); } finally { await stopServer(); } };
     }
-    const browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const browser = await chromium.launch({ channel: 'chrome', headless });
     return { server, base, browser, async close() {
       try { await browser.close(); } finally { await server.close(); }
     } };

@@ -390,14 +390,14 @@ export class TileCache {
   swap(bare) {
     const old = this.front, backdrop = this.backdrop;
     this.front = this.next; this.next = null; this.leaving = old;
-    // Everything new fades in together. A tile the backdrop was already showing through a hole stays as it is.
+    // Everything new fades in together. A tile the backdrop was already showing through a hole stays opaque.
     for (const cache of ['tiles', 'overheadTiles']) for (const [key, tile] of this.front[cache])
-      if (old[cache].get(key) !== tile && !(bare && backdrop?.[cache].get(key) === tile)) tile.shown = 0;
+      if (old[cache].get(key) !== tile) tile.shown = bare && backdrop?.[cache].get(key) === tile ? 1 : 0;
     const area = set => set ? [...set.tiles.values()].filter(tile => tile.texture).length * 4 ** set.spec.level : 0;
     const keep = old.spec.resolution <= BACKDROP_RESOLUTION && area(old) > 1.5 * area(backdrop);
     if (keep) {
-      this.backdrop = { ...old, overheadTiles: new Map() };
-      for (const [key, tile] of old.tiles) if (!isReady(tile)) old.tiles.delete(key);
+      // Its own map, since the backdrop goes on gaining tiles while the old set is leaving.
+      this.backdrop = { spec: old.spec, tiles: new Map([...old.tiles].filter(([, tile]) => isReady(tile))), overheadTiles: new Map() };
       if (backdrop) this.release(backdrop.tiles.values());
     }
     // The backdrop goes beneath the leaving set, and the new one over both.
@@ -423,7 +423,8 @@ export class TileCache {
     const cut = ratio(zoom, this.zoom || zoom) > HOLD_RATIO;
     this.zoom = zoom;
     const spec = specFor(zoom), still = this.stillFrames >= STILL_FRAMES;
-    const stale = set => [...set.tiles.values(), ...set.overheadTiles.values()].some(tile => isReady(tile) && isStale(tile, spec));
+    // A set of another tile size can't be redirected in place, even with nothing drawn yet: its tiles are keyed by size.
+    const stale = set => set.spec.level !== spec.level || [...set.tiles.values(), ...set.overheadTiles.values()].some(tile => isReady(tile) && isStale(tile, spec));
     this.front ??= tileSet(spec);
     const latest = this.next ?? this.front, drift = ratio(zoom, latest.spec.zoom);
     if (still) {

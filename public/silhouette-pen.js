@@ -9,7 +9,8 @@ export function silhouetteWidth(zoom, propSpan = Infinity) {
 // A wall seen from afar keeps the colors it has at play zoom (11.2.2): these are the shares of its drawn width
 // that its contour and its face stripes take there, `thickness` and `width` in world units.
 const PLAY_PEN = silhouetteWidth(1.12);
-const inkShare = (thickness, pen) => 2 * Math.min(pen, thickness) / (thickness + pen);
+// A pen wider than the wall covers all of it.
+const inkShare = (thickness, pen) => Math.min(1, 2 * pen / (thickness + pen));
 /** How strongly a thin wall's contour is inked over its face, so a pen that covers more of the wall darkens it no more. */
 export function contourStrength(thickness, width) {
   return Math.min(1, inkShare(thickness, PLAY_PEN) / inkShare(thickness, width));

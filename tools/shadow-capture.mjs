@@ -511,6 +511,8 @@ try {
         }
         for (let guard = 0; guard < 60; guard++) {
           step(view.midFade ? 0 : 16);
+          // A view held part way through a roof fade stops the clock, but its new tiles still have to fade in.
+          if (view.midFade) s.tileCache.update(s.cameras.main, 16);
           if (s.tileCache.settled !== false && [...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0)) break;
         }
         let settled = null;

@@ -12,7 +12,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
 import { generate } from '../map/chain.ts';
 import { liveChainParams, liveLibrary, liveMapFromBuilt } from '../map/live.ts';
 import { composeRegions } from '../map/micro/compose.ts';
@@ -35,9 +34,7 @@ const legs = [
   { name: 'jump out', from: whole, to: whole, frames: 60 },
 ];
 await mkdir(folder, { recursive: true });
-const { base, browser: unused, close } = await serveWithBrowser({ profileSummary: false, edge: false });
-await unused.close();
-const browser = await chromium.launch({ channel: 'chrome', headless: !flags.headed });
+const { base, browser, close } = await serveWithBrowser({ profileSummary: false, edge: false, headless: !flags.headed });
 try {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }), errors = [];
   collectBrowserErrors(page, errors, { consoleErrors: true });
@@ -124,4 +121,4 @@ try {
   console.log(`seed ${seed}, map ${report.map.join('x')}, ${report.drawings} ground drawings, ${report.gpu}\n`);
   console.log('| Leg | Frames | Most blank | Blank frames | Mixed frames | Most mixed | Partial redraws | Whole swaps | Tiles built | Slowest tile ms | Tile update ms p50 / p95 / max | Over 16 ms | Step ms p50 / p95 / max | Textures | Mtexels |\n|' + ' --- |'.repeat(15));
   for (const r of report.rows) console.log(`| ${r.leg} | ${r.frames} | ${Math.round(r.maxBlank * 100)}% | ${r.blankFrames} | ${r.mixedFrames} | ${Math.round(r.maxMinority * 100)}% | ${r.partialFrames} | ${r.swapFrames} | ${r.builds} | ${f(r.maxBuildMs)} | ${ms(r.updates)} | ${r.updates.over16} | ${ms(r.steps)} | ${r.textures} | ${f(r.megatexels)} |`);
-} finally { await browser.close(); await close(); }
+} finally { await close(); }

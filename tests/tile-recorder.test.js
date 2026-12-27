@@ -170,8 +170,10 @@ function zoomScene() {
     }
     return [...seen];
   };
-  const hold = zoom => { for (let i = 0; i < 300; i++) { const seen = frame(zoom); if (cache.settled) return seen; } assert.fail('never settled'); };
-  return { cache, ground, frame, hold };
+  const hold = (zoom, x, y) => { for (let i = 0; i < 300; i++) { const seen = frame(zoom, x, y); if (cache.settled) return seen; } assert.fail('never settled'); };
+  /** Spend each frame's budget without finishing a tile, until the returned function is called. */
+  const stall = () => { const build = cache.rasterise; cache.rasterise = () => { clock += 9; }; return () => { cache.rasterise = build; }; };
+  return { cache, ground, frame, hold, stall };
 }
 
 test('zooming in keeps one whole set of tiles on screen until its replacement is complete', () => {
@@ -223,8 +225,8 @@ test('new art fades in over what it replaces, never through to the void', () => 
 
 test('a wall keeps its colors as it thins (11.2.2)', () => {
   const skin = readPolygonSkin(art.get('wall-building').art);
-  const drawn = (zoom, detailed) => {
-    const width = silhouetteWidth(zoom), thickness = 12, merged = thickness < width + 4 / zoom, paint = { surface: 0x9a6a50, 'surface.outline': 0x1b2026, 'surface.accent': 0xd8b070 };
+  const drawn = (zoom, detailed, thickness) => {
+    const width = silhouetteWidth(zoom), merged = thickness < width + 4 / zoom, paint = { surface: 0x9a6a50, 'surface.outline': 0x1b2026, 'surface.accent': 0xd8b070 };
     const outline = skin.bands.find(b => b.id === 'outline'), stripes = skin.bands.filter(b => b !== outline);
     const color = wallColor(skin, outline, stripes, role => paint[role], thickness)(width, merged, detailed);
     // The mean over the wall's drawn width: contour, then stripes, then face.
@@ -232,7 +234,37 @@ test('a wall keeps its colors as it thins (11.2.2)', () => {
     return [16, 8, 0].map(shift => [['surface.outline', ink], ['surface.accent', stripe], ['surface', face]]
       .reduce((sum, [role, share]) => sum + (color(role) >> shift & 255) * share, 0) / (thickness + width));
   };
-  const near = drawn(1.12, true);
-  for (const zoom of [0.45, 0.3, 0.2, 0.15]) for (const [i, channel] of drawn(zoom, false).entries())
-    assert.ok(Math.abs(channel - near[i]) < 12, `${zoom}x channel ${i}: ${channel.toFixed(0)} against ${near[i].toFixed(0)} at play zoom`);
+  // At whole-arena zoom the pen is wider than the wall, and covers all of it.
+  for (const thickness of [12, 9]) {
+    const near = drawn(1.12, true, thickness);
+    for (const zoom of [0.45, 0.3, 0.2, 0.15, 0.1, 0.0625]) for (const [i, channel] of drawn(zoom, false, thickness).entries())
+      assert.ok(Math.abs(channel - near[i]) < 12, `${thickness} thick, ${zoom}x channel ${i}: ${channel.toFixed(0)} against ${near[i].toFixed(0)} at play zoom`);
+  }
+});
+
+test('a camera that stops at another tile size before its replacement has a tile starts a new one', () => {
+  const { cache, frame, hold, stall } = zoomScene();
+  // Near the origin, where a tile of either size has the same small coordinates and is not released as far away.
+  hold(0.6, 1000, 500);
+  // Nothing gets built while the camera cuts to one tile size and comes to rest at the next.
+  const resume = stall();
+  frame(0.38, 1000, 500);
+  for (let i = 0; i < 20; i++) frame(0.24, 1000, 500);
+  resume();
+  hold(0.24, 1000, 500);
+  assert.deepEqual([...new Set([...cache.tiles.values()].map(t => t.level))], [1], 'no tile of the other size is left behind');
+  assert.ok([...cache.tiles.values()].every(t => t.empty || t.resolution > 0), 'and none is left unbuilt');
+});
+
+test('ground the backdrop already shows stays opaque when the new set takes it over', () => {
+  const { cache, frame, hold } = zoomScene();
+  hold(1);
+  let covered = false;
+  for (let i = 0; i < 160; i++) {
+    // The second zoom is the one the backdrop was drawn for, reached with the replacement partly built.
+    const whole = !frame(i < 35 ? 0.11 : 0.125).includes(0);
+    assert.ok(whole || !covered, `frame ${i} shows the void again`);
+    covered ||= whole;
+  }
+  assert.ok(covered && cache.settled);
 });
