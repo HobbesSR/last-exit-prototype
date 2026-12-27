@@ -97,6 +97,6 @@ export function installHttpApi(app, service, directory, replays, pool = null, ed
     if (!download) return res.status(404).json(httpErrorResponse('Replay not found or still recording.'));
     res.set({ 'Content-Type': download.lines ? 'application/x-ndjson' : 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store',
       'Content-Disposition': `attachment; filename="last-exit-${req.params.id.replace(/[^\w-]/g, '_')}.${download.lines ? 'ndjson' : 'json'}"` });
-    res.sendFile(download.path);
+    res.sendFile(download.path, { dotfiles: 'allow' });
   });
 }
