@@ -182,6 +182,11 @@ export interface RegionResult<Element = unknown> {
   coreElements: CoreElementSite[];
   loot: LootSite[];
   manifest: Record<string, number>;
+  /**
+   * Owned cells that are the map's outside, in row order (20.1 "Sealed cells", #1835). Absent when there are none.
+   * `openCells` in `sealed.ts` gives the ground that is left.
+   */
+  sealed?: Cell[];
   /** Presentation metadata ordered from parent handoffs toward the final owners. */
   relinquished?: RelinquishedPatch[];
 }

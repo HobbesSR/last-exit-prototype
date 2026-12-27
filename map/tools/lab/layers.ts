@@ -577,6 +577,16 @@ export function createLayers(state: LayerContext): Layer[] {
       },
     },
     {
+      id: "sealed", pass: "marks", label: "Sealed cells", stage: "built", on: true, opacity: 1,
+      legend: () => [legendEntry("sealed")],
+      paint: (g, v) => {
+        g.fillStyle = FEATURES.sealed.color;
+        for (const region of v.built.regions) for (const { x, y } of region.sealed ?? []) g.fillRect(x, y, 1, 1);
+      },
+      inspect: (_, { built, x, y }) => built?.sealed?.some((cell) => cell.x === x && cell.y === y)
+        ? ["Sealed: the map's outside. No floor, and nothing sees, shoots or walks across it."] : [],
+    },
+    {
       // The micro lab's stand-in drawing (#1705, #1695 E4): outline records as paths with direction,
       // joints, gaps, named-piece anchors and run shadow anchors, with unknown names flagged.
       id: "standins", pass: "marks", label: "Stand-ins: runs, openings and pieces", stage: "built", on: true, opacity: 1,

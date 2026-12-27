@@ -90,6 +90,11 @@ export function withDemolishedRuins(library: ChainLibrary): ChainLibrary {
   return withTypeParam(withTypeParam(library, 'ruins', { ruinsLayout: 'demolished' }), 'block', { ruinsLayout: 'demolished' });
 }
 
+/** The library with each block region built as square city blocks (experimental, #1835, 54.3). */
+export function withCityBlocks(library: ChainLibrary): ChainLibrary {
+  return withTypeParam(library, 'block', { blockLayout: 'city' });
+}
+
 /** The library with the low piles of each rubble and ruins region, and of each block's ruin lots, skinned (experimental, #1829, 54.1). */
 export function withRubbleSkins(library: ChainLibrary, rubbleSkins: string): ChainLibrary {
   return ['rubble', 'ruins', 'block'].reduce((given, type) => withTypeParam(given, type, { rubbleSkins }), library);

@@ -162,6 +162,7 @@ function chosenExperiments(): MapExperiments {
     hallLayout: select("hallLayout").value,
     compoundLayout: select("compoundLayout").value,
     ruinsLayout: select("ruinsLayout").value,
+    blockLayout: select("blockLayout").value,
     rubbleSkins: select("rubbleSkins").value,
     vehicles: select("vehicles").value,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
@@ -178,6 +179,7 @@ function fillExperiments(experiments: MapExperiments): void {
   select("hallLayout").value = experiments.hallLayout ?? "pillars";
   select("compoundLayout").value = experiments.compoundLayout ?? "ring";
   select("ruinsLayout").value = experiments.ruinsLayout ?? "shells";
+  select("blockLayout").value = experiments.blockLayout ?? "lots";
   select("rubbleSkins").value = experiments.rubbleSkins ?? "boulder";
   select("vehicles").value = experiments.vehicles ?? "small";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;

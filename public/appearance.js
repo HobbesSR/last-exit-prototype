@@ -1185,6 +1185,11 @@ const FIXED_ROLES = Object.freeze({
   'mark.crater.core': c => c.mark?.core ?? mix(U.structuralVoid, 0x000000, 0.35),
   'mark.crater.streak': c => c.mark?.streak ?? U.structuralVoid,
   'decal.window': c => ({ hut: 0x9c8a62, depot: 0xc9d1d4, compound: 0x9a958a }[c.theme] ?? 0xb7bdb4),
+  // Smashed glass is surface history, so it sits back towards the pavement (11.2 "Move the subject through the light").
+  'decal.glass': c => mix(c.ink?.glass ?? L.motelTurquoise, c.ink?.ground ?? U.slateShadow, 0.5),
+  'decal.glass.light': c => mix(c.ink?.glass ?? L.motelTurquoise, c.ink?.ground ?? U.slateShadow, 0.22),
+  'awning.return': c => mix(materialOf(c), U.structuralVoid, 0.32),
+  'awning.stripe': c => mix(materialOf(c), L.dirtyCream, 0.7),
   'decal.door.hut.base': () => 0x4f6c68,
   'decal.door.hut.inner': () => 0x90b5a3,
   'decal.door.freight.yellow': () => 0xe6b357,

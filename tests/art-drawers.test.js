@@ -775,6 +775,8 @@ test('slice 6 canopies, wear marks and decals: overhead canopy casts no shadow, 
   recordStatic(cacheOff, map, { ink: themeColors('signature'), palette: 'signature', lighting: true, wear: false, art: fullCatalog }, new Map(), () => {});
   assert.equal(cacheOn.drawings.length - cacheOff.drawings.length, 7, 'wear:false omits all 7 cosmetic wear/scar mark drawings');
   assert.equal(decalBinding({ marks: 'window', theme: 'depot' }).asset, 'decal-window');
+  assert.equal(decalBinding({ marks: 'window', theme: 'broken' }).asset, 'decal-window-broken');
+  assert.equal(decalBinding({ marks: 'awning', theme: 'fadedMint' }).asset, 'awning');
   assert.equal(decalBinding({ marks: 'door', theme: 'unknown' }).asset, 'decal-door-plain');
 });
 
@@ -874,6 +876,51 @@ test('window decals on an uncovered wall, a shared edge and an exposed multi-cel
   assert.deepEqual(record([decal]), [ground, overhead + 1], 'ends flush at the neighbor and spans two cells');
   assert.deepEqual(record([{ ...decal, x: 160 }]), [ground, overhead], 'partial abutment cannot project onto a neighbor');
   assert.deepEqual(record([{ ...decal, x: 320 }]), [ground + 1, overhead], 'one ground spill away from roofs');
+});
+
+test('smashed glass lies on the ground, and an awning hangs from its roof over whole glass', () => {
+  const record = decals => {
+    const { map } = arena({ cols: 4, rows: 3, buildings: [{ id: 'shop', x: 100, y: 100, w: 240, h: 240 }], decals });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return cache;
+  };
+  const counts = cache => [cache.drawings.length, cache.overheadDrawings.length], rects = cache => cache.shadows.flat().filter(call => call === 'fillRect').length;
+  const plain = record([]), [ground, overhead] = counts(plain);
+  for (const side of ['N', 'E', 'S', 'W']) {
+    const flat = side === 'N' || side === 'S', at = (long, deep) => ({ side, x: side === 'E' ? 340 : side === 'W' ? 100 - deep : 160, y: side === 'S' ? 340 : side === 'N' ? 100 - deep : 160, w: flat ? long : deep, h: flat ? deep : long });
+    assert.deepEqual(counts(record([{ ...at(96, 24), marks: 'window', theme: 'broken' }])), [ground + 1, overhead], side);
+    const pane = { ...at(96, 24), marks: 'window', theme: 'plain' }, awning = { ...at(96, 36), marks: 'awning', theme: 'weatheredCoral' };
+    const hung = record([pane, awning]);
+    assert.equal(counts(hung)[0], ground, `${side}: nothing on the ground`);
+    assert.ok(counts(hung)[1] > overhead, `${side}: in the roof's group`);
+    assert.equal(hung.shadows.length, plain.shadows.length, `${side}: one shadow with the building's`);
+    assert.equal(rects(hung), rects(plain) + 1, side);
+    assert.deepEqual(counts(record([awning])), [ground, overhead], `${side}: an awning needs a window under it`);
+    const { bounds } = hung.groups.get('roof:shop');
+    assert.ok(bounds.x <= awning.x && bounds.y <= awning.y && bounds.x + bounds.w >= awning.x + awning.w && bounds.y + bounds.h >= awning.y + awning.h, `${side}: the group holds it all`);
+  }
+  // Round a corner from its own window, an awning leaves the other window's pane alone, and one over two windows hangs once.
+  const south = { side: 'S', marks: 'window', theme: 'plain', x: 240, y: 340, w: 96, h: 24 }, east = { side: 'E', marks: 'window', theme: 'plain', x: 340, y: 240, w: 24, h: 96 };
+  const past = { side: 'S', marks: 'awning', theme: 'weatheredCoral', x: 230, y: 330, w: 120, h: 36 }, only = record([south, past]), both = record([south, east, past]);
+  assert.equal(counts(both)[1], counts(only)[1] + 1, 'the east pane is still drawn');
+  assert.equal(rects(both), rects(only), 'and the awning casts once');
+  const halves = [240, 296].map(x => ({ ...south, x, w: 40 }));
+  assert.deepEqual([counts(record([...halves, past])), rects(record([...halves, past]))], [counts(only), rects(only)], 'one awning over two windows');
+});
+
+test('a pocket of void beside a roof raises its edge over the roof, and the map\'s own edge does not', () => {
+  const S = 40, drawn = (width, holes) => {
+    const cells = [0, 1].map(x => ({ x, y: 0 })), rows = Array.from({ length: 6 }, (_, y) => ({ y, runs: holes(y) }));
+    const { map } = arena({ cols: 3, rows: 3, roofs: [{ id: 'r', buildingId: 'b', origin: { x: 80, y: 80 }, bounds: { x: 80, y: 80, w: 80, h: 40 }, cellSize: S, cells, overhang: 0 }], buildings: [{ id: 'b', x: 80, y: 80, w: 80, h: 40 }] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, { ...map, width, height: 240, playableArea: { cellSize: S, rows } }, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
+    return { count: cache.overheadDrawings.length, bounds: cache.groups.get('roof:r').bounds };
+  };
+  const { count: plain } = drawn(240, () => [[0, 6]]), pocket = drawn(240, y => y === 3 ? [[0, 2], [4, 6]] : [[0, 6]]);
+  assert.ok(pocket.count >= plain + 2, 'an edge over each of the two roof cells');
+  assert.ok(pocket.bounds.y + pocket.bounds.h >= 130, 'and the group holds all 10 units of coping');
+  assert.equal(drawn(240, y => y >= 3 ? [[0, 2], [4, 6]] : [[0, 6]]).count, plain, 'void that runs out to the edge of the map stays as it was');
 });
 
 test('salvage draws distinct fitted details in both orientations', () => {

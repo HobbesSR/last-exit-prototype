@@ -122,7 +122,7 @@ const EXPECT = {
   'pickup-grappling-hook/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'pickup-access/move-blade': (art, src) => assert.ok(near(boundsOf(part(art, 'blade')).x, boundsOf(part(src, 'blade')).x + 1)),
   'pickup-unknown/grow-triangle': (art, src) => assert.ok(near(boundsOf(part(art, 'triangle')).w, boundsOf(part(src, 'triangle')).w * 1.1, 0.02)),
-  ...Object.fromEntries(['run-pipe', 'run-hedge', 'run-ruin', 'run-trim'].map(id => [
+  ...Object.fromEntries(['run-pipe', 'run-hedge', 'run-ruin', 'run-trim', 'awning'].map(id => [
     id + '/thicker-gauge', (art, src) => assert.ok(near(readRunSkin(art).thickness, readRunSkin(src).thickness * 1.2, 0.01), 'the gauge scaled 1.2'),
   ])),
   'roof/move-eave': (art, src) => movedBand(art, src, 'eave'),
@@ -144,7 +144,7 @@ const EXPECT = {
     'derelict-car', 'car-hatchback', 'car-sedan', 'car-pickup', 'car-van', 'car-open-hatchback', 'car-open-sedan', 'car-open-pickup', 'car-open-van', 'crane-tracks', 'crane-boom',
     'bed-made', 'bed-slept', 'bed-stripped', 'lockers-shut', 'lockers-open', 'lockers-dented', 'desk-computer', 'desk-paperwork', 'desk-ransacked', 'table-bare', 'table-meal', 'table-cards', 'shelves-boxes', 'shelves-tins', 'shelves-sparse',
     'mark-floor-stain', 'mark-faded-panel', 'mark-scorch-group',
-    'decal-window', 'decal-door-hut', 'freight-hinge', 'decal-door-freight', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
+    'decal-window', 'decal-window-broken', 'decal-door-hut', 'freight-hinge', 'decal-door-freight', 'decal-door-depot', 'decal-door-compound', 'decal-door-plain',
   ].map(id => [
     `${id}/resave`, (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   ])),

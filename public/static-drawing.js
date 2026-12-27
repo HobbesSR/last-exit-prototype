@@ -64,6 +64,46 @@ function furnitureBinding(o) {
 const rectSide = ['N', 'E', 'S', 'W'];
 const visualOverhang = roof => Math.min(roof.overhang ?? ROOF_OVERHANG, ROOF_OVERHANG);
 
+/**
+ * The edges of void that ground closes in: a sealed middle or a hole in the map, never the outside all round it. Boxes that
+ * touch along a side are one void.
+ */
+function pocketEdges(map) {
+  const boxes = voidBoxes(map), outer = new Set(boxes.filter(b => b.x <= 0 || b.y <= 0 || b.x + b.w >= map.width || b.y + b.h >= map.height));
+  const touches = (a, b) => (a.x + a.w === b.x || b.x + b.w === a.x) && a.y < b.y + b.h && b.y < a.y + a.h
+    || (a.y + a.h === b.y || b.y + b.h === a.y) && a.x < b.x + b.w && b.x < a.x + a.w;
+  for (const a of outer) for (const b of boxes) if (!outer.has(b) && touches(a, b)) outer.add(b);
+  const pockets = boxes.filter(b => !outer.has(b)), within = (x, y) => pockets.some(b => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  return pockets.length ? { within, edges: voidEdges(map).filter(e => within((e.x1 + e.x2) / 2 + e.nx, (e.y1 + e.y2) / 2 + e.ny)) } : null;
+}
+
+/**
+ * A pocket of void beside a roof is a tower above it, so its edge is drawn again over the roof: the shadow on the roof and the
+ * coping over the eave (#1835). It fades with the roof, and the same edge on the ground takes over.
+ */
+function recordPocketEdges(cache, key, group, roof, pockets, skin, color) {
+  const bands = skin.bands.filter(b => b.kind === 'band'), coping = bands.filter(b => b.d0 >= 0), shadow = bands.filter(b => b.d0 < 0), reach = Math.max(...coping.map(b => b.d1)), cast = -Math.min(...shadow.map(b => b.d0));
+  const record = (...box) => cache.record(...box, key);
+  for (const c of roof.cells) {
+    const { x, y, w, h } = cellBox(roof, c);
+    for (const [nx, ny, x1, y1, x2, y2] of [[0, -1, x, y, x + w, y], [0, 1, x, y + h, x + w, y + h], [-1, 0, x, y, x, y + h], [1, 0, x + w, y, x + w, y + h]]) {
+      if (!pockets.edges.some(e => e.nx === nx && e.ny === ny && e.x1 <= x1 && e.x2 >= x2 && e.y1 <= y1 && e.y2 >= y2)) continue;
+      growGroup(group, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, reach + 1);
+      recordPolygonEdge(record, { x1, y1, x2, y2, nx, ny }, skin, color);
+      // The coping carries on round a corner of the roof that stands into the pocket.
+      const [tx, ty] = [Math.sign(x2 - x1), Math.sign(y2 - y1)];
+      for (const [px, py, s] of [[x1, y1, -1], [x2, y2, 1]]) if (pockets.within(px + s * tx - nx, py + s * ty - ny) && pockets.within(px + s * tx + nx, py + s * ty + ny))
+        recordPolygonEdge(record, { x1: px, y1: py, x2: px + s * tx * reach, y2: py + s * ty * reach, nx, ny }, { ...skin, bands: coping }, color);
+    }
+    // A cell that meets the pocket only at its corner holds the turn of the shadow, on its own roof so it fades with it.
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const cx = sx < 0 ? x : x + w, cy = sy < 0 ? y : y + h;
+      if (pockets.within(cx + sx, cy + sy) && !pockets.within(cx + sx, cy - sy) && !pockets.within(cx - sx, cy + sy))
+        recordPolygonEdge(record, { x1: Math.min(cx, cx - sx * cast), y1: cy, x2: Math.max(cx, cx - sx * cast), y2: cy, nx: 0, ny: sy }, { ...skin, bands: shadow }, color);
+    }
+  }
+}
+
 // Paint into the host tile first so its eave occludes the inner glass, even mid-fade.
 function recordExteriorPanes(cache, key, group, decals, reach, ink) {
   if (!decals) return;
@@ -75,12 +115,7 @@ function recordExteriorPanes(cache, key, group, decals, reach, ink) {
     const outside = edge + sign * (reach + 1);
     const pane = along ? { x: d.x, y: outside - 4, w: length, h: 8 }
       : { x: outside - 4, y: d.y, w: 8, h: length };
-    const pad = 8;
-    const right = Math.max(group.bounds.x + group.bounds.w, pane.x + pane.w + pad);
-    const bottom = Math.max(group.bounds.y + group.bounds.h, pane.y + pane.h + pad);
-    group.bounds.x = Math.min(group.bounds.x, pane.x - pad);
-    group.bounds.y = Math.min(group.bounds.y, pane.y - pad);
-    group.bounds.w = right - group.bounds.x; group.bounds.h = bottom - group.bounds.y;
+    growGroup(group, pane, 8);
     cache.recordWall(pane, Infinity, (g, width, merged, detailed) => {
       g.fillStyle(mix(ink.glass, ink.background, 0.2)); g.fillRect(pane.x, pane.y, pane.w, pane.h);
       g.lineStyle(width, mix(ink.glass, ink.background, 0.7)); g.strokeRect(pane.x, pane.y, pane.w, pane.h);
@@ -323,6 +358,48 @@ function recordRunArt(record, { art, ink, overrides }, { outline, binding, thick
   recordRun({ record, wallCache: solid ? wallCache : null, contourRole: entry.lod.outer }, outline, skin, role, thickness, params);
 }
 
+/** Make a roof group's texture reach `box` and `pad` round it. */
+function growGroup(group, box, pad) {
+  const b = group.bounds, right = Math.max(b.x + b.w, box.x + box.w + pad), bottom = Math.max(b.y + b.h, box.y + box.h + pad);
+  b.x = Math.min(b.x, box.x - pad); b.y = Math.min(b.y, box.y - pad);
+  b.w = right - b.x; b.h = bottom - b.y;
+}
+
+/** Whether an awning hangs over the whole of a window: from the same side of the building, and past both ends of the glass. */
+function coversWindow(a, d) {
+  if (a.side !== d.side || a.x >= d.x + d.w || d.x >= a.x + a.w || a.y >= d.y + d.h || d.y >= a.y + a.h) return false;
+  return d.side === 'N' || d.side === 'S' ? a.x <= d.x && a.x + a.w >= d.x + d.w : a.y <= d.y && a.y + a.h >= d.y + d.h;
+}
+
+/** An awning as a run along its wall, in the paint its theme names. It goes into its roof's group first, so the eave covers its back edge. */
+function recordAwning(cache, key, group, { art, ink, overrides }, d) {
+  const x = d.x + d.w / 2, y = d.y + d.h / 2, [ends, thickness] = {
+    S: [[d.x, y, d.x + d.w, y], d.h], N: [[d.x + d.w, y, d.x, y], d.h], E: [[x, d.y + d.h, x, d.y], d.w], W: [[x, d.y, x, d.y + d.h], d.w],
+  }[d.side];
+  const length = Math.hypot(ends[2] - ends[0], ends[3] - ends[1]), binding = decalBinding(d), entry = art.get(binding.asset), skin = skinOf(entry, readRunSkin);
+  // The two rounded ends are pictures; the canvas between them is the run.
+  const { x0, x1 } = skin.pieces.get('start'), span = Math.min(x1 - x0, length / 2), last = length - span;
+  const outline = { points: [{ x: ends[0], y: ends[1] }, { x: ends[2], y: ends[3] }], closed: false,
+    gaps: [{ at: 0, span: span - 0.5 }, { at: last + 0.5, span: span - 0.5 }], pieces: [{ name: 'start', at: 0, span }, { name: 'end', at: last, span }] };
+  const context = { ink, material: d.theme, overrides };
+  // Far out only the silhouette is left (11.2 "One pen per view").
+  let detailed = true;
+  const wallCache = { recordWall: (box, _thickness, draw) => cache.recordWall(box, Infinity, (g, pen, _merged, near) => { detailed = near; draw(g, pen, false); }, key) };
+  growGroup(group, d, 8);
+  recordRun({ wallCache, contourRole: entry.lod.outer }, outline, skin, role => resolveArtRole(!detailed && role !== entry.lod.outer ? 'material' : role, context), thickness, resolveParams(entry, binding));
+}
+
+/** Smashed glass along a gap: one picture, or two well apart along a long gap, since pieces evenly spaced read as beads (11.2.2). */
+function recordBrokenWindow(cache, entry, binding, d, ink, angle) {
+  const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, art = pointSize(entry);
+  const count = Math.max(1, Math.round(length / (art.w * 2))), step = length / count, wide = Math.min(step, art.w), out = d.side === 'S' || d.side === 'E' ? 1 : -1;
+  const edge = d.side === 'S' ? d.y : d.side === 'N' ? d.y + d.h : d.side === 'E' ? d.x : d.x + d.w;
+  for (let i = 0; i < count; i++) {
+    const at = (along ? d.x : d.y) + step * (i + 0.5), across = edge + out * art.h / 2, [x, y] = along ? [at, across] : [across, at];
+    recordPoint(cache, entry, binding, { x, y }, { ink }, { x: x - wide / 2, y: y - art.h / 2, w: wide, h: art.h }, null, { angle });
+  }
+}
+
 /**
  * Record the map's static drawings into `cache` in `ink` and the art options, with `art` the compiled catalog
  * (`compileCatalog`), and its labels through
@@ -386,11 +463,18 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     recordAppearanceOps(cache.recordGround(b.x, b.y, b.x + b.w, b.y + b.h), item.ops);
   }
   // Save only exterior panes for the overhead pass, after roof groups exist.
-  const exteriorPanes = new Map();
+  const exteriorPanes = new Map(), awnings = (map.decals || []).filter(d => d.marks === 'awning'), hung = new Map();
   for (const d of map.decals || []) {
-    if (d.marks === 'window') {
+    if (d.marks === 'awning') continue; // hung over its window, below
+    if (d.marks === 'window' && d.theme !== 'broken') {
       const surface = windowSurface(map, d);
       if (surface === 'shared') continue;
+      // An awning hangs over the glass from the same roof, so no pane is seen past the eave there.
+      const awning = surface !== 'ground' && awnings.find(a => coversWindow(a, d));
+      if (awning) {
+        if (![...hung.values()].some(over => over.includes(awning))) hung.set(surface.id, [...hung.get(surface.id) ?? [], awning]);
+        continue;
+      }
       if (surface !== 'ground') {
         if (!exteriorPanes.has(surface.id)) exteriorPanes.set(surface.id, []);
         exteriorPanes.get(surface.id).push(d);
@@ -402,6 +486,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const cx = along ? d.x + d.w / 2 : d.side === 'E' ? d.x + depth / 2 : d.x + d.w - depth / 2;
     const cy = !along ? d.y + d.h / 2 : d.side === 'S' ? d.y + depth / 2 : d.y + d.h - depth / 2;
     const angle = d.side === 'S' ? 0 : d.side === 'N' ? Math.PI : d.side === 'E' ? -Math.PI / 2 : Math.PI / 2;
+    if (d.theme === 'broken') { recordBrokenWindow(cache, entry, binding, d, ink, angle); continue; }
     recordPoint(cache, entry, binding, { x: cx, y: cy }, { ink, theme: d.theme },
       { x: cx - length / 2, y: cy - depth / 2, w: length, h: depth }, null, { angle });
   }
@@ -460,7 +545,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   const overdraw = overdrawFor(art);
   recordBreakScatter(cache, masonry, wallFill, ink, overdraw);
   const skinned = rubbleSkins(map.obstacles);
-  recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows);
+  recordGroundShadows(cache, map, ink, groundShadowTiers(palette), buildingsById, plainBorders, shadows, hung);
   recordBreakCaps(cache, masonry, wallFill, ink, overdraw);
   for (const run of runs) {
     const { binding, sample } = run;
@@ -606,6 +691,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     ink,
     surface: { fill: resolved.roofFill, eave: resolved.roofEave, rim: resolved.roofRim, ridge: resolved.roofRidge, vent: resolved.roofVent },
   });
+  const pockets = pocketEdges(map);
   // Each declared roof's appearance, and whether it is its building's primary roof (the one carrying marks).
   for (const { roof, resolved, primary } of resolveDeclaredRoofs(map, artOpts)) {
     const key = `roof:${roof.id}`;
@@ -614,6 +700,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const pad = Math.max(overhang + 8, tornRoofReach(roof, overdraw));
     const group = cache.group(key, 'roof', { x: roof.bounds.x - pad, y: roof.bounds.y - pad, w: roof.bounds.w + pad * 2, h: roof.bounds.h + pad * 2 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(roof.id), overhang, ink);
+    for (const d of hung.get(roof.id) ?? []) recordAwning(cache, key, group, style, d);
     roofs.set(roof.id, group);
     addRoofCover(roof.id, roofCover(group, roof.bounds,
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
@@ -623,6 +710,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
       if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, role, overdraw);
     }
+    if (pockets) recordPocketEdges(cache, key, group, roof, pockets, voidSkin, themeRole);
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);
       if (!wantsVent && !resolved.roofMarks.length) continue;
@@ -640,6 +728,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const width = building.w + reach(borders.w) + reach(borders.e), height = building.h + reach(borders.n) + reach(borders.s);
     const group = cache.group(key, 'roof', { x: left - 8, y: top - 8, w: width + 16, h: height + 16 }, priorGroups.get(key));
     recordExteriorPanes(cache, key, group, exteriorPanes.get(building.id), ROOF_OVERHANG, ink);
+    for (const d of hung.get(building.id) ?? []) recordAwning(cache, key, group, style, d);
     roofs.set(building.id, group);
     addRoofCover(building.id, roofCover(group, building,
       roofMembers.get(building.id) || [building], frame => frame.insideIds.has(building.id)));
@@ -687,7 +776,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
  * height tier (`wall` or `prop`). The tile cache merges each tier, widens and softens once, and keeps the darker
  * value across tiers so overlaps never stack. Each shadow's record box is padded by its tier's halo reach (A7).
  */
-function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders, shadows) {
+function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders, shadows, hung) {
   cache.shadowColor = ink.groundShadow;
   cache.shadowTiers = tiers;
   const shadowBox = (b, tier) => cache.recordShadow(b.x - 1, b.y - 1, b.x + b.w + 1, b.y + b.h + 1, tier);
@@ -697,6 +786,8 @@ function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders
   for (const roof of map.roofs || []) if (roof.buildingId) {
     const overhang = visualOverhang(roof), rects = eaves.get(roof.buildingId) ?? [];
     for (const c of roof.cells) rects.push(...roofEaveRects(cellBox(roof, c), roofCellBorders(roof, c, map), overhang));
+    // An awning's shadow is part of its building's, so the two never stack.
+    rects.push(...hung.get(roof.id) ?? []);
     eaves.set(roof.buildingId, rects);
   }
   const roofPad = shadowPad(tiers.roof);
@@ -708,6 +799,7 @@ function recordGroundShadows(cache, map, ink, tiers, buildingsById, plainBorders
       rects = borders.abutsN || borders.abutsE || borders.abutsS || borders.abutsW
         ? roofEaveRects(building, borders, reach)
         : [{ x: building.x - reach, y: building.y - reach, w: building.w + 2 * reach, h: building.h + 2 * reach }];
+      rects = [...rects, ...hung.get(building.id) ?? []];
     } else if (!rects.length) rects = [building];
     const shadow = buildingShadow(building, rects, roofPad);
     fillShadow(shadowBox(shadow.bounds, 'roof'), shadow, ink.groundShadow);

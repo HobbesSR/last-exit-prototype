@@ -18,6 +18,7 @@ import { asksForLaydown } from './laydown.ts';
 import { buildOpen } from './open.ts';
 import { buildRuins } from './ruins.ts';
 import { demolishedAsked } from './ruins-demolished.ts';
+import { buildCityBlocks, cityAsked } from './block-city.ts';
 import { createCirculationCheck } from './block-circulation.ts';
 
 /**
@@ -75,10 +76,15 @@ export interface BlockPlan { lots: RegionBrief[]; alleys: RegionBrief; allocatio
  * ordinary split selects none (20.3.5).
  *
  * The children's geometry, loot and manifest counts are gathered into one result, with each
- * element's label prefixed by its child's. A block sites no core elements; any the brief
+ * element's label prefixed by its child's. With `blockLayout: city` the region is square blocks
+ * instead (`block-city.ts`), and lots where no standard block fits. A block sites no core elements; any the brief
  * lists are left for the report. `observe` sees the lots' buildings, labelled as their elements are.
  */
 export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, options: BlockPlanningOptions = {}): BuiltRegion {
+  if (cityAsked(brief)) { // #1835, off by default
+    const built = buildCityBlocks(brief, observe);
+    if (built) return attestPortalConnectivity(built);
+  }
   const laydown = asksForLaydown(brief), compound = asksForCompound(brief), plan = planBlock(brief, options);
   // The build result has no planner diagnostics channel. Do not silently turn
   // an exhausted search into an apparently successful open block.

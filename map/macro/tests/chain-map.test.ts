@@ -14,6 +14,7 @@ import { regions } from "../src/chain/regions.ts";
 import { resolution } from "../src/chain/resolution.ts";
 import { CHAIN_WIRE_VERSION, chainMapToBson, chainMapToJson, decodeChainMap, encodeChainMap, readChainMap } from "../src/chain/saving.ts";
 import type { ChainMap, MapEngines } from "../src/chain/types.ts";
+import { sealProblems } from "../../kernel/sealed.ts";
 import { STUB_ENGINES, stubBuild, stubCompose } from "./chain-stub.ts";
 import { LIBRARY, GAME } from "./chain-harness.ts";
 
@@ -140,6 +141,15 @@ test("a saved result can't override its derived brief or its version", () => {
   assert.throws(() => decodeChainMap(forged({ brief: { ...MAP.results[0]!.brief, id: "forged" } }), LIBRARY),
     new RegExp(`region ${MAP.results[0]!.brief.id}'s saved result holds brief, which a save never holds`));
   assert.throws(() => decodeChainMap(forged({ version: "region-3" }), LIBRARY), /saved result holds version, which a save never holds/);
+});
+
+test("a save keeps a region's sealed cells, and refuses a seal the region can't have", () => {
+  // The first cell that the kernel lets its region seal alone.
+  const at = MAP.results.findIndex(({ brief }) => brief.cells.some((cell) => !sealProblems({ brief, sealed: [cell], loot: [], coreElements: [] }).length));
+  const { brief } = MAP.results[at]!, cell = brief.cells.find((c) => !sealProblems({ brief, sealed: [c], loot: [], coreElements: [] }).length)!;
+  const sealing = (sealed: unknown): ChainMap => ({ ...MAP, results: MAP.results.map((r, i) => i === at ? { ...r, loot: [], sealed } as typeof r : r) });
+  assert.deepEqual(decodeChainMap(encode(sealing([cell])), LIBRARY), sealing([cell]));
+  assert.throws(() => decodeChainMap(encode(sealing([{ x: -9, y: -9 }])), LIBRARY), new RegExp(`region ${brief.id}'s saved result: `));
 });
 
 test("a result whose brief is equal but built in another key order is saved", () => {

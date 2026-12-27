@@ -98,6 +98,10 @@ test('unfitting, absent and occupied opening sites are reported without becoming
   assert.equal(result.openings[0].length, 2);
   assert.equal(placeBuildingOpenings(designOf(['room'], [connection('constructor')]), boundaries, { widths: {} }).openings[0].length, 2,
     'connection ids do not read inherited width properties');
+  const shopfront = designOf(['room'], [connection('door', 'door', { side: 'N' }), connection('glass', 'window', { side: 'N' })]), wide = deriveBuildingBoundaries(allocationOf(cellsOf(8, 4)));
+  assert.deepEqual(placeBuildingOpenings(shopfront, wide, { widths: { glass: 4 }, centers: { door: 1.5, glass: 20 } }).openings.map(o => [o.center, o.length]), [[1.5, 2], [6, 4]],
+    'a door and a window share a wall where they are asked to, and never past its end');
+  assert.throws(() => placeBuildingOpenings(shopfront, wide, { centers: { door: NaN } }), /Invalid opening center/);
   const narrow = placeBuildingOpenings(designOf(['room'], [connection('door')]), deriveBuildingBoundaries(allocationOf(cellsOf(1, 1))));
   assert.deepEqual(narrow.misses, [{ connectionId: 'door', reason: 'no-fit' }], 'an opening cannot bend around corners');
   const trimmed = realizeBuilding(designOf(['room'], [connection('east', 'door', { side: 'E' })]), allocationOf(cellsOf(4, 2)),

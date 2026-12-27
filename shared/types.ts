@@ -361,11 +361,14 @@ export interface Roof {
   appearance?: RoofAppearance | undefined;
 }
 
-/** A ground-plane marking at a door or window: presentation only, never collision, sight or navigation (56.2). */
+/**
+ * A marking at a door or window: presentation only, never collision, sight or navigation (56.2). Doors and windows lie on the
+ * ground plane. An awning is overhead: it hangs from the roof over the whole window it covers, and fades with that roof.
+ */
 export interface Decal extends Box {
-  /** Chosen by the builder; the renderer styles by it and falls back to `plain`. */
+  /** Chosen by the builder; the renderer styles by it and falls back to `plain`. `broken` is a smashed window, and an awning's is its paint. */
   theme: string;
-  marks: 'door' | 'window';
+  marks: 'door' | 'window' | 'awning';
   /** The direction it extends from its wall, away from the building. */
   side: 'N' | 'E' | 'S' | 'W';
 }

@@ -1,5 +1,6 @@
 /** Derive navigation's top level from a built map's regions and portals (22.6). Nothing here is saved. */
 import { portalStands } from './micro/portals.ts';
+import { openCells } from './kernel/sealed.ts';
 import { builtMapFrame } from './micro/adapter.ts';
 import type { PortalGraph, PortalNode, PortalRegion } from '../shared/navigation/portal-graph.ts';
 import type { Vec2 } from '../shared/types.ts';
@@ -19,9 +20,10 @@ export function buildPortalGraph(built: BuiltMap<RegionElement>, origin: Vec2 = 
   const regions: PortalRegion[] = built.regions.map((region, index) => {
     const { brief } = region;
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    // A sealed cell is nobody's, like the ground outside.
+    for (const cell of openCells(region)) owner[(cell.y + origin.y / size) * cols + cell.x + origin.x / size] = index;
     for (const cell of brief.cells) {
       const col = cell.x + origin.x / size, row = cell.y + origin.y / size;
-      owner[row * cols + col] = index;
       minX = Math.min(minX, col); minY = Math.min(minY, row); maxX = Math.max(maxX, col); maxY = Math.max(maxY, row);
     }
     const ids: number[] = [];

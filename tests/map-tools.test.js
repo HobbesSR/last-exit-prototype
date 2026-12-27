@@ -136,6 +136,9 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.throws(() => stateOf('lab', {}, { ruinsLayout: 'maze' }), /must be shells or demolished/);
   const wrecked = experimentLibrary(CHAIN_LIBRARY, { ruinsLayout: 'demolished' }).cellClasses;
   assert.deepEqual([wrecked.ruins.params.ruinsLayout, wrecked.block.params.ruinsLayout], ['demolished', 'demolished']);
+  assert.deepEqual(stateOf('lab', {}, { blockLayout: 'lots' }).experiments, {}, 'lots of other types are the default');
+  assert.throws(() => stateOf('lab', {}, { blockLayout: 'maze' }), /must be lots or city/);
+  assert.equal(experimentLibrary(CHAIN_LIBRARY, { blockLayout: 'city' }).cellClasses.block.params.blockLayout, 'city');
   assert.deepEqual(stateOf('lab', {}, { rubbleSkins: 'boulder' }).experiments, {}, 'the plain boulder is the default');
   assert.throws(() => stateOf('lab', {}, { rubbleSkins: 'marble' }), /must be boulder, mixed, slab, brick, earth, waste/);
   const skinned = experimentLibrary(CHAIN_LIBRARY, { rubbleSkins: 'mixed' }).cellClasses;

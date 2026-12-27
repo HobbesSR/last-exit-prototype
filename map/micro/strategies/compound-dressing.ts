@@ -11,11 +11,12 @@ import { salvageAt } from '../placeables/salvage.ts';
 import { YARD_STOCK } from '../placeables/yard-stock.ts';
 import { FURNITURE_PIECES, FURNITURE_VARIANTS, furnitureAt } from '../placeables/furniture.ts';
 import type { Side } from '../port-terms.ts';
+import type { PlacedBuildingOpening } from '../building/openings.ts';
 import { cellsOf, type CellBox, type Random } from './compound-plan.ts';
 
 /*
- * What stands in and around a compound complex (#1835, 20.3.4 "Compound complex"): each room's furniture, the groups left
- * along the street and in the yards and courts, and the loot. `compound-complex.ts` builds the structures.
+ * What stands in and around large buildings of rooms, a compound complex's (#1835, 20.3.4 "Compound complex") or a city block's: each room's furniture, the groups left
+ * along the street and in the yards and courts, and the loot. `compound-complex.ts` and `block-city.ts` build the structures.
  */
 
 export interface Room extends CellBox { id: string; hall: boolean }
@@ -37,8 +38,9 @@ const FURNITURE = {
   shelves: { piece: 'shelves', against: 'none', per: 9 },
 } as const satisfies Record<string, { piece: FurniturePiece; against: 'end' | 'side' | 'none'; per: number }>;
 type Furniture = keyof typeof FURNITURE;
-/** A structure's job picks its rooms' furniture. The first is for its large rooms. */
-const JOBS: readonly (readonly [Furniture, ...Furniture[]])[] = [['tables', 'beds', 'beds', 'lockers'], ['desks', 'desks', 'shelves', 'lockers'], ['shelves', 'shelves', 'lockers', 'desks']];
+/** What a structure is for, which picks its rooms' furniture. The first kind is for its large rooms. */
+export type Job = readonly [Furniture, ...Furniture[]];
+export const JOBS: readonly Job[] = [['tables', 'beds', 'beds', 'lockers'], ['desks', 'desks', 'shelves', 'lockers'], ['shelves', 'shelves', 'lockers', 'desks']];
 /** A room this large, in cells, is furnished as a hall for the structure's job. */
 const LARGE = 40;
 /** A room this large may take two kinds. */
@@ -80,17 +82,17 @@ function frontOf(piece: FurniturePiece, b: CellBox, floor: CellBox): Side {
  * Furnish the rooms and the wide hallways. A piece stands flat against a wall or an aisle from it, an aisle from every other
  * piece, and clear of `kept`, the ground at each opening and under each find, so a room's floor stays in one part.
  */
-export function furnishRooms(rooms: readonly Room[], structures: readonly CellBox[], kept: readonly CellBox[], random: Random, size: number): RegionElement[] {
-  const jobs = structures.map(() => JOBS[random.int(0, JOBS.length - 1)]!), out: RegionElement[] = [];
+export function furnishRooms<R extends Room>(rooms: readonly R[], jobOf: (room: R) => Job | undefined, kept: readonly CellBox[], random: Random, size: number, label = 'compound', spare: readonly Furniture[] = ['lockers', 'beds']): RegionElement[] {
+  const out: RegionElement[] = [];
   for (const room of rooms) {
-    const job = jobs[structures.findIndex(b => room.x >= b.x && room.y >= b.y && room.x < b.x + b.w && room.y < b.y + b.h)];
+    const job = jobOf(room);
     // A covered hallway between two structures belongs to neither, and a narrow hallway has no room to spare.
     if (!job || room.hall && Math.min(room.w, room.h) < 4 || random.next() < (room.hall ? BARE.hall : room.w * room.h < ROOMY ? BARE.room : 0)) continue;
     const first = room.hall ? 'lockers' : room.w * room.h >= LARGE && random.next() < 0.6 ? job[0] : job[random.int(1, job.length - 1)]!;
     const floor = { x: room.x + WALL, y: room.y + WALL, w: room.w - 2 * WALL, h: room.h - 2 * WALL }, placed: CellBox[] = [];
     // What doesn't fit gives way to the next kind, and a room with floor to spare may take a second kind.
     let kinds = 0;
-    for (const name of new Set<Furniture>([first, ...random.shuffle([...job]), 'lockers', 'beds'])) {
+    for (const name of new Set<Furniture>([first, ...random.shuffle([...job]), ...spare])) {
       const most = Math.max(1, Math.round(room.w * room.h / FURNITURE[name].per)) - placed.length;
       const added = most > 0 ? piecesIn(floor, name, placed, kept, most, random) : [];
       for (const b of added) {
@@ -98,7 +100,7 @@ export function furnishRooms(rooms: readonly Room[], structures: readonly CellBo
         placed.push(b);
         // The drawing follows from the place, so it takes no random number from the layout.
         const variant = (Math.round(b.x * 2) * 7 + Math.round(b.y * 2) * 5) % FURNITURE_VARIANTS;
-        out.push(furnitureAt(`compound-${name}-${out.length + 1}`, piece, variant, frontOf(piece, b, floor), Math.round(b.x * size), Math.round(b.y * size), size));
+        out.push(furnitureAt(`${label}-${name}-${out.length + 1}`, piece, variant, frontOf(piece, b, floor), Math.round(b.x * size), Math.round(b.y * size), size));
       }
       if (added.length && ++kinds === (room.hall || room.w * room.h < ROOMY ? 1 : 2)) break;
     }
@@ -106,18 +108,25 @@ export function furnishRooms(rooms: readonly Room[], structures: readonly CellBo
   return out;
 }
 
-/** Open cells to each group of outside pieces, and the most barrels a complex has. */
-const GROUND_PER_GROUP = 32, MOST_BARRELS = 3;
+/** The ground openings need clear on both sides, in cells. */
+export const openingGround = (openings: readonly PlacedBuildingOpening[]): CellBox[] => openings.map(({ run, center, length }) => {
+  const at = (run.axis === 'h' ? run.x : run.y) + center - length / 2 - 0.2, along = length + 0.4, deep = 1.3;
+  return run.axis === 'h' ? { x: at, y: run.y - deep, w: along, h: 2 * deep } : { x: run.x - deep, y: at, w: 2 * deep, h: along };
+});
+
+/** How thickly the outside is dressed: open cells to each group of pieces, and the most barrels. A compound's by default. */
+export interface OutsideDress { label: string; per: number; barrels: number }
+const COMPOUND_OUTSIDE: OutsideDress = { label: 'compound', per: 32, barrels: 3 };
 
 /**
  * Things left outside: short rows of pallets, crates and scrap against the walls, and a few in the open. Pieces of a row touch,
  * so a row is one obstacle. Rows keep a clear cell from each other, the region's edge, every portal and every opening, which is
  * enough for a hunter. `open` says whether a cell is street, yard or court.
  */
-export function dressOutside(brief: RegionBrief, open: (x: number, y: number) => boolean, kept: readonly CellBox[], random: Random): RegionElement[] {
+export function dressOutside(brief: RegionBrief, open: (x: number, y: number) => boolean, kept: readonly CellBox[], random: Random, { label: name, per, barrels: mostBarrels } = COMPOUND_OUTSIDE): RegionElement[] {
   const size = brief.cellSize, owned = createRegionMask(brief), ground = createFillMask(brief).cells.filter(c => open(c.x, c.y)), out: RegionElement[] = [], used: CellBox[] = [];
   const portals = brief.portals.map(p => p.axis === 'h' ? { x: p.x - 1, y: p.y - 3, w: p.length + 2, h: 6 } : { x: p.x - 3, y: p.y - 1, w: 6, h: p.length + 2 });
-  const most = Math.round(ground.length / GROUND_PER_GROUP), around = (b: CellBox) => cellsOf({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 });
+  const most = Math.round(ground.length / per), around = (b: CellBox) => cellsOf({ x: b.x - 1, y: b.y - 1, w: b.w + 2, h: b.h + 2 });
   const fits = (b: CellBox) => cellsOf(b).every(c => open(c.x, c.y)) && around(b).every(c => owned.has(c.x, c.y))
     && [...used, ...kept].every(o => clearOf(b, o, 1)) && portals.every(o => clearOf(b, o, 0));
   let barrels = 0;
@@ -127,7 +136,7 @@ export function dressOutside(brief: RegionBrief, open: (x: number, y: number) =>
       const box = { x: c.x, y: c.y, w: 2, h: 2 };
       if (!fits(box)) continue;
       used.push(box);
-      out.push(...placedElements(expectPlaced(YARD_STOCK.build({ form: 'reel', variant: random.int(0, 2), direction: 'E' }, size)), `compound-outside-${out.length + 1}`, c.x, c.y, size));
+      out.push(...placedElements(expectPlaced(YARD_STOCK.build({ form: 'reel', variant: random.int(0, 2), direction: 'E' }, size)), `${name}-outside-${out.length + 1}`, c.x, c.y, size));
       continue;
     }
     const flat = random.next() < 0.5, length = random.int(2, 5), row = [length, length - 1, 1].map(n => ({ x: c.x, y: c.y, w: flat ? n : 1, h: flat ? 1 : n })).find(fits);
@@ -136,11 +145,11 @@ export function dressOutside(brief: RegionBrief, open: (x: number, y: number) =>
     if (!row || !walled(row) && random.next() < 0.7) continue;
     used.push(row);
     for (let i = 0; i < Math.max(row.w, row.h);) {
-      const x = row.x + (flat ? i : 0), y = row.y + (flat ? 0 : i), left = Math.max(row.w, row.h) - i, label = `compound-outside-${out.length + 1}`, roll = random.next();
+      const x = row.x + (flat ? i : 0), y = row.y + (flat ? 0 : i), left = Math.max(row.w, row.h) - i, label = `${name}-outside-${out.length + 1}`, roll = random.next();
       const long = left >= 2 && roll < 0.35;
       if (long) out.push(...placedElements(expectPlaced(COVER_PIECE.build({ piece: roll < 0.25 ? 'container' : 'barrier', turned: !flat, length: 0.7, offset: 0.5 }, size)), label, x, y, size));
       else if (roll < 0.7) out.push(...placedElements(expectPlaced(YARD_STOCK.build({ form: 'pallets', variant: random.int(0, 2), direction: 'E' }, size)), label, x, y, size));
-      else if (roll > 0.93 && barrels < MOST_BARRELS) { barrels++; out.push(...placedElements(expectPlaced(EXPLOSIVE_BARREL.build({}, size)), label, x, y, size)); }
+      else if (roll > 0.93 && barrels < mostBarrels) { barrels++; out.push(...placedElements(expectPlaced(EXPLOSIVE_BARREL.build({}, size)), label, x, y, size)); }
       else out.push(salvageAt(label, 'heap', random.int(0, 2), { x: (x + 0.5) * size, y: (y + 0.5) * size }, random.next() * Math.PI, 0.85 * size));
       i += long ? 2 : 1;
     }
