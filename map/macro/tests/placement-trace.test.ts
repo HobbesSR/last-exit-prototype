@@ -97,6 +97,17 @@ test("placer traces attempts and keeps its returned layout identical", () => {
   assert.ok(events.every((event) => event.attempt === 0));
 });
 
+test("extra set-piece attempts keep the 50-fill budget and report the actual count", () => {
+  // Every east neighbour must be a hut in a playground made entirely of open ground.
+  const custom: ChainLibrary = { ...library, tiles: [
+    { id: "field", defaultCellClass: "open", orientations: [0], segments: { "v:6,0": { adjacency: "hut" } } },
+  ], tileSets: [], setPieces: [], setPieceClasses: [] };
+  const events: PlacementTraceEvent[] = [];
+  const place = placer({ openFace: true, trace: (event) => events.push(event) });
+  assert.throws(() => place("no-neighbour", params, custom), /wfc \(50\/50\)/);
+  assert.equal(events.filter(event => event.type === "attempt-end").length, 50);
+});
+
 test("set-piece failure preserves partial assignments before any WFC choices", () => {
   // The seams inside a piece are checked once up front (17.2.2), pair by pair, so a failure left
   // for the attempts is one no single member can resolve. `head` asks for hut across its east

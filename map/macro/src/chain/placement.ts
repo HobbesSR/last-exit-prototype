@@ -25,7 +25,10 @@ import { layoutSlots, makeZones } from "./zones.ts";
 import { buildSkeleton, applySkeletonToGrid, bothRules, skeletonPartRule } from "./skeleton.ts";
 import type { MapZone, MaskCell } from "./zones.ts";
 
+// Keep the old limit for any one stuck piece and for the fill. When different
+// pieces compete for room, allow more streams (12 × 6 seed 884406802, #2211).
 export const PLACEMENT_ATTEMPTS = 50;
+const MAX_PLACEMENT_STREAMS = 2 * PLACEMENT_ATTEMPTS;
 /**
  * Open-face refusals an attempt may make since it last reached a new depth before it gives up
  * and the next attempt starts on its own stream (#849, 42.37). Under matched passability some
@@ -494,7 +497,7 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
   const paintsFeature = (tile: ChainTileDesign): boolean =>
     featureClasses.has(tile.defaultCellClass) || Object.values(tile.legend ?? {}).some((id) => featureClasses.has(id));
 
-  // Problems no retry can fix are reported once, not fifty times.
+  // Report problems no retry can fix before starting the search.
   const seams = setPieceSeamProblems(library);
   if (seams.length) throw new Error(`${seams.join("; ")} (matched passability, 17.2.2)`);
   const fillByZone = new Map<string, ChainTileDesign[]>();
@@ -510,7 +513,9 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
   const fingerprint = libraryFingerprint(library);
   const failures = new Map<Failure, number>();
   let refusal: string | undefined;
-  for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
+  let streams = 0;
+  while (streams < MAX_PLACEMENT_STREAMS) {
+    const attempt = streams++;
     const record: PlacementAttempt | undefined = attempts || trace ? { nodes: 0, refusals: 0, mostStall: 0, outcome: "wfc" } : undefined;
     const emit: ((event: PlacementTraceDetail) => void) | undefined = trace ? (event) => trace({ ...event, attempt }) : undefined;
     if (emit) emit({ type: "attempt-start", slots: mask.map((cell, slot) => ({ slot, x: cell.x, y: cell.y, col: cell.col, row: cell.row })) });
@@ -522,9 +527,11 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
       emit?.({ type: "attempt-end", outcome, nodes: record.nodes, mostStall: record.mostStall });
     }
     if (typeof result !== "string") return result;
-    failures.set(result, (failures.get(result) ?? 0) + 1);
+    const count = (failures.get(result) ?? 0) + 1;
+    failures.set(result, count);
+    if (count === PLACEMENT_ATTEMPTS) break;
   }
-  const detail = [...failures].map(([failure, count]) => `${failure} (${count}/${PLACEMENT_ATTEMPTS})`).join(", ");
+  const detail = [...failures].map(([failure, count]) => `${failure} (${count}/${streams})`).join(", ");
   const last = refusal === undefined ? "" : `; the open-face rule last refused: ${refusal}`;
   throw new Error(`placement found no valid layout for seed ${seed}: ${detail}${last}`);
 };
