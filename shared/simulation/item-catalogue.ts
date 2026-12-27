@@ -94,8 +94,10 @@ export function toolCooldown(id: string): Tick | undefined {
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
   const { magazine: authoredMagazine, weaponType, tier, ...definition } = item;
   const legacy = tier === 1;
-  const spec = legacy ? content.weapons[weaponType] : item.spec;
-  if (!spec) throw new RangeError(`Content is missing weapon tuning for ${weaponType}`);
+  const authored = legacy ? content.weapons[weaponType] : item.spec, shift = content.weaponDamageShift?.[weaponType];
+  if (!authored) throw new RangeError(`Content is missing weapon tuning for ${weaponType}`);
+  const spec = shift === undefined ? authored : { ...authored, damage: authored.damage + shift };
+  if (!(spec.damage >= 0)) throw new RangeError(`Content shifts ${item.id} to ${spec.damage} damage`);
   const magazine = content.reloading
     ? (legacy ? undefined : authoredMagazine) ?? content.reloading.weapons[weaponType]
     : undefined;

@@ -10,6 +10,7 @@ import { defaultContent, contentById, contentSizes, CONTENT_ID, matchDuration } 
 import { CONTENT_SETS, buildContentSets } from '../shared/config/content.ts';
 import { roleSizes } from '../shared/config/body.ts';
 import { SCALE } from '../shared/config/scale.ts';
+import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
 import { matchSetup } from '../shared/simulation/tick-match.ts';
 import { createMatch } from '../server/match.js';
 import { WEAPONS } from '../shared/equipment.ts';
@@ -365,4 +366,20 @@ test('every content file is loaded, and a set builds as object spread over its p
   assert.throws(() => buildContentSets({ a: { id: 'a', extends: 'nope' } }), /unknown set/);
   assert.throws(() => buildContentSets({ a: { id: 'a', extends: 'b' }, b: { id: 'b', extends: 'a' } }), /cycle/);
   assert.throws(() => buildContentSets({ a: { id: 'other' } }), /names itself/);
+});
+
+test('content-bleed-3 moves direct damage into a slower bleed, at every tier and in melee', () => {
+  const before = contentById('content-22'), after = contentById('content-bleed-3');
+  const { id: _, bleed, kits, weaponDamageShift, ...rest } = after;
+  const { id: _a, bleed: oldBleed, kits: oldKits, ...twentyTwo } = before;
+  assert.deepEqual(rest, twentyTwo, 'nothing else moves');
+  const total = content => itemCatalogue(content).filter(item => item.kind === 'weapon')
+    .map(item => [item.id, item.spec.damage + content.bleed.weapons[item.weaponType]]);
+  assert.deepEqual(total(after), total(before), 'each projectile deals what it did in all');
+  for (const type of Object.keys(oldBleed.weapons)) {
+    assert.ok(weaponDamageShift[type] < 0);
+    assert.equal(bleed.weapons[type], 1.5 * oldBleed.weapons[type]);
+  }
+  for (const [kit, spec] of Object.entries(oldKits)) assert.deepEqual(kits[kit], { ...spec, damage: spec.damage + oldBleed.melee - bleed.melee });
+  assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { smg: -100 } }), /damage/);
 });

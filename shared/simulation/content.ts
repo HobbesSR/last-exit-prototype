@@ -141,6 +141,8 @@ function deepFreeze<T>(value: T): T {
 // content-21 adopts content-common-tier-1 (#1826, #1986): bandages and loose ammunition
 //   (ammo-pistol, ammo-automatic, ammo-shotgun) move to catalogue tier 0; medkit and 1-charge cell stay tier 1.
 // content-22 derives gladiator navigation clearance from the physics body and scale margin (#2037).
+// content-bleed-3: opt-in longer bleed, so a bandage is worth reaching: 2.5% of what is pending each step, at least 0.5, and
+//   1.5 times the bleed per hit with direct damage cut to match (`weaponDamageShift`, and the kits' melee damage).
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 

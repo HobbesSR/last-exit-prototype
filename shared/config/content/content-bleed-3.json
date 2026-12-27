@@ -1,0 +1,59 @@
+{
+  "id": "content-bleed-3",
+  "extends": "content-22",
+  "weaponDamageShift": {
+    "pistol": -3,
+    "rifle": -1.5,
+    "shotgun": -1,
+    "smg": -1
+  },
+  "kits": {
+    "warden": {
+      "name": "Warden",
+      "color": 16739184,
+      "damage": 19,
+      "cooldown": 110,
+      "skill": "Shockwave"
+    },
+    "specter": {
+      "name": "Specter",
+      "color": 11770623,
+      "damage": 14,
+      "cooldown": 150,
+      "skill": "Pulse scan"
+    },
+    "striker": {
+      "name": "Striker",
+      "color": 16759394,
+      "damage": 24,
+      "cooldown": 95,
+      "skill": "Overdrive"
+    },
+    "hook": {
+      "name": "Hook",
+      "color": 7855581,
+      "damage": 19,
+      "cooldown": 140,
+      "skill": "Hook / release"
+    }
+  },
+  "bleed": {
+    "intervalTicks": 10,
+    "share": 0.025,
+    "floor": 0.5,
+    "weapons": {
+      "pistol": 9,
+      "rifle": 4.5,
+      "shotgun": 3,
+      "smg": 3
+    },
+    "melee": 15,
+    "bloodTicks": 1200,
+    "flight": {
+      "flightTicks": 4,
+      "nearDistance": 20,
+      "farDistance": 44,
+      "arcRadians": 1.5707963267948966
+    }
+  }
+}
