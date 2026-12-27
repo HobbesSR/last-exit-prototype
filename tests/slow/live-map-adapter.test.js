@@ -66,12 +66,6 @@ test('the adapter checks an exit at the larger of the content\'s bodies', () => 
   assert.throws(() => liveMapFromBuilt(1, moved, wideContestant), /Live exit is obstructed/);
 });
 
-// The builders site the starter tools (#1679); a builder that can't is arrival's failure, held by its
-// contract and tests/micro-arrival.test.js. The adapter holds only that the sites match the content.
-test('the adapter rejects starter tool sites that do not match the content', () => {
-  const missing = structuredClone(liveBuilt());
-  const toolRegion = missing.regions.find(region => region.coreElements.some(site => site.kind === 'starter-tool'));
-  const tools = toolRegion.coreElements.filter(site => site.kind === 'starter-tool').length;
-  toolRegion.coreElements.splice(toolRegion.coreElements.findIndex(site => site.kind === 'starter-tool'), 1);
-  assert.throws(() => liveMapFromBuilt(1, missing), new RegExp(`needs ${tools} starter tool sites; got ${tools - 1}`));
+test('a live room requests no starter tools (#2211)', () => {
+  assert.ok(liveBuilt().regions.every(r => r.coreElements.every(site => site.kind !== 'starter-tool')));
 });

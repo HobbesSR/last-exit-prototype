@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
+import { withIrregularDistricts, withRegionParams } from '../map/chain.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
@@ -110,6 +111,8 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   const extended = { ...state, experiments: { ...state.experiments, futureToggle: { enabled: true } } };
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(extended)), extended);
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
+  const previewed = stateOf('lab', SMALL, { districtLayout: 'irregular', lootProfile: 'search' });
+  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(previewed)), previewed);
   assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
   assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);
   assert.throws(() => mapLabState({ ...state, tool: 'art' }), /has tool "map"/);
@@ -139,6 +142,12 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   assert.deepEqual(stateOf('lab', {}, { blockLayout: 'lots' }).experiments, {}, 'lots of other types are the default');
   assert.throws(() => stateOf('lab', {}, { blockLayout: 'maze' }), /must be lots or city/);
   assert.equal(experimentLibrary(CHAIN_LIBRARY, { blockLayout: 'city' }).cellClasses.block.params.blockLayout, 'city');
+  assert.deepEqual(stateOf('lab', {}, { districtLayout: 'regular', lootProfile: 'standard' }).experiments, {}, 'regular districts and standard loot are the defaults');
+  assert.throws(() => stateOf('lab', {}, { districtLayout: 'maze' }), /must be regular or irregular/);
+  assert.throws(() => stateOf('lab', {}, { lootProfile: 'rich' }), /must be standard or search/);
+  assert.deepEqual(experimentLibrary(CHAIN_LIBRARY, { districtLayout: 'irregular' }), withIrregularDistricts(CHAIN_LIBRARY));
+  assert.deepEqual(experimentLibrary(CHAIN_LIBRARY, { districtLayout: 'irregular', lootProfile: 'search' }),
+    withRegionParams(withIrregularDistricts(CHAIN_LIBRARY), { lootProfile: 'search' }), 'loot profile is applied after district layout');
   assert.deepEqual(stateOf('lab', {}, { rubbleSkins: 'boulder' }).experiments, {}, 'the plain boulder is the default');
   assert.throws(() => stateOf('lab', {}, { rubbleSkins: 'marble' }), /must be boulder, mixed, slab, brick, earth, waste/);
   const skinned = experimentLibrary(CHAIN_LIBRARY, { rubbleSkins: 'mixed' }).cellClasses;
@@ -305,6 +314,7 @@ test('the labs know every switch dev:preview passes, and give a lone region what
   const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
   assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
+  assert.deepEqual(stateOf('preview', SMALL, PREVIEW_EXPERIMENTS).experiments, PREVIEW_EXPERIMENTS);
   const { cellClasses } = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
   for (const [name, { regionType, params }] of Object.entries(cellClasses))
     assert.deepEqual({ ...experimentParameters(regionType, PREVIEW_EXPERIMENTS), ...CHAIN_LIBRARY.cellClasses[name].params }, params, name);

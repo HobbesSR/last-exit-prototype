@@ -111,9 +111,11 @@ Corey's exact tier guidance (2026-10-27):
 > macro block timings that bring in things like decomposition and microgenerations may no longer be viable for the fast track
 
 Changes under `map/macro/` run its own suite with `npm run test:mapgen` from the repository
-root (typecheck plus the unit tests in that directory). Its `tests/slow/` holds the larger authored-size
-quota checks and the 36 × 18 playground placement (`wfc-large`, 8.8 s, #1071) and runs in that same default macro suite; the seeds and assertions
-are shared with the fast content checks, not reduced to fit the timing budget. The historical macro-suite checkpoint is also retained in 42.3. The Map Lab (`map/tools/lab/`) has its
+root (typecheck plus the unit tests in that directory). Its `tests/slow/` runs in that same default macro suite.
+It holds the larger authored-size quota checks, the 36 × 18 playground placement
+(`wfc-large`, 8.8 s, #1071) and the [matchmaking placement regression](31.1.1-map-generation-and-builder-checks.md#map-generation-and-builder-checks)
+(#2211). The larger sizes share seeds and assertions with the fast content checks.
+The historical macro-suite checkpoint is also retained in 42.3. The Map Lab (`map/tools/lab/`) has its
 browser checks for its map flows (`node map/tools/tests/lab.browser.mts`), placement
 (`placement.browser.mts`) and the Placeables page at `/dev/micro/placeables` (`placeables.browser.mts`),
 all in `map/tools/tests/`. `npm run test:browser` runs them;

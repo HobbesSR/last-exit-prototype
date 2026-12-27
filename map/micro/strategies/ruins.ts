@@ -1,3 +1,4 @@
+import { searchLoot, ruinSearch } from './search-loot.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import {
   attestPortalConnectivity, lowPile, pileHull, skinPiles, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
@@ -296,7 +297,10 @@ export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): Buil
     const room = roomAt(point);
     return !!room && !field.placed.some(site => site.kind && roomAt(site) === room);
   };
-  const loot = field.places([
+  const loot = field.places(searchLoot(brief)
+    ? ruinSearch(brief, builtRooms.reduce((sum, box) => sum + box.w * box.h, 0))
+      .map(request => ({ ...request, accepts: request.container ? freeRoom : inRoom }))
+    : [
     // #1826 / 17.8: ruins place containers and naked spawns inside rooms, generally lower tier, with an occasional unguaranteed star crate.
     ...(builtRooms.length > 0 && draw(brief.seed, 0, 0, 15) < 0.3
       ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: freeRoom, count: 1 }]

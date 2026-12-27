@@ -1,3 +1,4 @@
+import { delegatedSearch, searchLoot, stockroomSearch, toolCase } from './search-loot.ts';
 import {
   attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask,
   createRegionMask, boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
@@ -296,7 +297,9 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   delegateYard(brief, [site, ...exterior.boxes], [...steps, ...exterior.steps], elements, context, observeYard);
   brief = context.brief;
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
-  const loot = placeExplicitLoot(brief, elements, [
+  const floor = W * H - (W - 2 * DEPTH) * (H - 2 * DEPTH);
+  const loot = placeExplicitLoot(brief, elements, searchLoot(brief)
+    ? [toolCase, ...stockroomSearch(brief, floor)].map(request => ({ ...request, accepts: indoor })) : [
     // #1826 / 17.8: compound loot spawns inside rooms and nooks only, never in the open.
     { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: 1 },
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 450, 2, 4) },
@@ -359,7 +362,9 @@ function yardOffers(brief: RegionBrief, reserved: Set<string>, diagnostics: Comp
       const hasFillPocket = cells.some(c => [0, 1, 2].every(dy => [0, 1, 2].every(dx =>
         c.x + dx < x + w && c.y + dy < y + h && fill.has(c.x + dx, c.y + dy))));
       if (!hasFillPocket) { diagnostics.filtered++; continue; }
-      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'] });
+      offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'],
+        ...delegatedSearch(brief),
+      });
       if (offers.length === 48) return offers;
     }
   }

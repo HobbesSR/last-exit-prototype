@@ -9,6 +9,7 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES, GAME_REGION_TYPES } from './engines.ts
 import { isCellSize } from './kernel/scale.ts';
 import { EXTRA_CHARGERS_PARAMETER } from './kernel/contract.ts';
 import { CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
+import { withIrregularDistricts as districtPlans } from './macro/src/chain/irregular-districts.ts';
 import { chainParams } from './macro/src/chain/params.ts';
 export { CHAIN_LIBRARIES, CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
 export { chainParams, paramValue, withoutOffParams } from './macro/src/chain/params.ts';
@@ -51,6 +52,15 @@ export function withRegionParams(library: ChainLibrary, params: Record<string, s
   const cellClasses = Object.fromEntries(Object.entries(library.cellClasses)
     .map(([name, cls]) => [name, { ...cls, params: { ...params, ...cls.params } }]));
   return { ...library, cellClasses };
+}
+
+/** Flag the stepped outline for builders that fit a court or keep
+ * approaches to loot clear on the new ground. */
+export function withIrregularDistricts(library: ChainLibrary): ChainLibrary {
+  const planned = districtPlans(library);
+  // A single-region preview has no set pieces, but its builder still needs the flag.
+  return ['rubble', 'cover', 'plant', 'ruins', 'hut', 'compound', 'block']
+    .reduce((given, type) => withTypeParam(given, type, { districtLayout: 'irregular' }), planned);
 }
 
 /**

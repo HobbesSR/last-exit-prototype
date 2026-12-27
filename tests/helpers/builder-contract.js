@@ -51,7 +51,7 @@ const FORCED = {
   cover: { density: 1 },
   compound: { gates: 4 },
   hall: { roofed: true },
-  // The chain asks the region holding the first spawn for every starter tool the content has (#1659).
+  // Exercise an explicit kit request (#1659), now opt-in for authored maps (#2211).
   arrival: { starterTools: 8 },
 };
 

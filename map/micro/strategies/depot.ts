@@ -1,3 +1,4 @@
+import { searchLoot, depotSearch } from './search-loot.ts';
 import { rect } from '../../../shared/shape.ts';
 import {
   attestPortalConnectivity, type BuildingObserver, largestRectangle, unfilledRegion, fraction, liveCord, draw,
@@ -225,7 +226,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
 
   const elements = [...canvas.elements];
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
-  const loot = placeExplicitLoot(brief, elements, [
+  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? depotSearch(brief, warehouses * room * across) : [
     // #1826 / 17.8: prefer weapons and starred cases inside depot warehouses.
     ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, accepts: indoor, count: 1 }] : []),
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], ...(warehouses > 0 ? { accepts: indoor } : {}), count: areaLootCount(brief.cells.length, 600, 2, 5) },

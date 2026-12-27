@@ -9,7 +9,6 @@
    xmlns:svg="http://www.w3.org/2000/svg">
   <defs
      id="defs1" />
-  <!-- Explosive grenade tool pickup (#1699): 24x24 point icon. -->
   <rect
      id="footprint"
      x="-12"
@@ -17,52 +16,14 @@
      width="24"
      height="24"
      fill="none" />
-  <circle
-     id="body"
-     data-stroke-role="pickup.tool"
-     cx="0"
-     cy="1"
-     r="6"
-     fill="none"
-     stroke="#8eddeb"
-     stroke-width="2" />
-  <line
+  <path
      id="lever"
-     data-stroke-role="pickup.tool"
-     x1="-2"
-     y1="-7"
-     x2="2"
-     y2="-7"
-     stroke="#8eddeb"
-     stroke-width="2"
-     stroke-linecap="round" />
-  <line
-     id="neck"
-     data-stroke-role="pickup.tool"
-     x1="0"
-     y1="-7"
-     x2="0"
-     y2="-5"
-     stroke="#8eddeb"
-     stroke-width="2" />
-  <line
-     id="mark-h"
-     data-stroke-role="pickup.tool"
-     x1="-3"
-     y1="1"
-     x2="3"
-     y2="1"
-     stroke="#8eddeb"
-     stroke-width="2"
-     stroke-linecap="round" />
-  <line
-     id="mark-v"
-     data-stroke-role="pickup.tool"
-     x1="0"
-     y1="-2"
-     x2="0"
-     y2="4"
-     stroke="#8eddeb"
-     stroke-width="2"
-     stroke-linecap="round" />
+     data-role="pickup.tool"
+     d="M-5 -10 H3 L8 -6 L9 -2 L6 -2 L5 -5 L2 -7 H-5 Z"
+     fill="#8eddeb" />
+  <path
+     id="body"
+     data-role="pickup.tool"
+     d="M-5 -5 H2 L5 -2 H-8 Z M-8 0 H-3 V4 H-8 Z M-1 0 H5 V4 H-1 Z M-7 6 H4 L1 9 H-4 Z"
+     fill="#8eddeb" />
 </svg>

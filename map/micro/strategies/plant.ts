@@ -1,3 +1,4 @@
+import { searchLoot } from './search-loot.ts';
 import { rect, transform } from '../../../shared/shape.ts';
 import { construct } from '../../../shared/shape-construction.ts';
 import {
@@ -264,12 +265,14 @@ export function buildPlant(brief: RegionBrief, observe?: BuildingObserver): Buil
   const stocked: Record<string, number> = laydown && coordinator ? { laydown: stockSpareGround(brief, coordinator, 'works') } : {};
 
   const elements = [...canvas.elements];
+  const search = searchLoot(brief);
   const loot = placeExplicitLoot(brief, elements, [
     // #1826 / 17.8: plant has very little, low/basic tier loot; star crates only sometimes, in choice spots.
     ...(draw(brief.seed, 0, 0, 14) < 0.35
-      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }]
+      ? [{ id: 'starred', table: 'general' as const, labels: search ? ['tool'] : ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'alcove'] as const, count: 1 }]
       : []),
-    { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 480, 1, 2) },
+    search ? { id: 'battery', table: 'starter', labels: ['battery'], spots: ['structure-centre', 'hallway-end', 'alcove'] }
+      : { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['structure-centre', 'hallway-end', 'alcove'], count: areaLootCount(brief.cells.length, 480, 1, 2) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove'] },
   ]);
   return attestPortalConnectivity(

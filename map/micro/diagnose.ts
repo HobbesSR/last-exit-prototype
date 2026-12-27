@@ -47,10 +47,10 @@ function recoverCord(brief: BuiltRegion['brief'], blockers: Shape[]): boolean {
   let cord = discoverCordWitness(brief, [], [], undefined, budget);
   if (!cord.ok) return false;
   if (discoverCordWitness(brief, blockers, [], cord.witness, budget).ok) return true;
-  // Dense yards can lose a useful turn when every obstacle enters the mesh
-  // at once. Recover intermediate paths in at most eight bounded searches.
-  // Pass the full prefix each time so every reused path is swept again.
-  const stride = Math.max(64, Math.ceil(blockers.length / 8));
+  // A final perimeter wall can hide a turn even on a tiny lot. Try up to
+  // eight prefixes, keeping the established batches for dense yards (#1965).
+  // Every reused path is swept against the full prefix, including the last.
+  const stride = Math.max(blockers.length > 64 ? 64 : 1, Math.ceil(blockers.length / 8));
   if (blockers.length <= stride) return false;
   for (let start = 0; start < blockers.length; start += stride) {
     cord = discoverCordWitness(brief, blockers.slice(0, start + stride), [], cord.witness, budget);

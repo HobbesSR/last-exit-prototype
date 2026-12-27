@@ -1,5 +1,9 @@
 /** Convert a map from the generation chain (51) for live play. Gameplay placement policy belongs here, never in the server. */
-import { CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withCarPark, withCityBlocks, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams, withoutOffParams } from './chain.ts';
+import {
+  CHAIN_LIBRARIES, bundledLibrary, chainParams, generate, paramValue, withCarPark, withCityBlocks,
+  withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withIrregularDistricts,
+  withLaydown, withPlantWorks, withRubbleSkins, withRegionParams, withoutOffParams,
+} from './chain.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { RUBBLE_SKINS } from './micro/strategies/pile.ts';
@@ -25,7 +29,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-12';
+const LIVE_MAP_VERSION = 'chain-live-13';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -86,22 +90,25 @@ export interface LiveRegionParams {
   rubbleSkins?: typeof RUBBLE_SKINS[number] | undefined;
   /** Full-size vehicles in each junkyard (experimental, #1831). */
   vehicles?: 'full' | undefined;
+  /** Interlocking district plans and mixed verge tiles (experimental, #2211). */
+  districtLayout?: 'irregular' | undefined;
+  /** Searchable interiors and separate cell, weapon and tool budgets (experimental, #2211). */
+  lootProfile?: 'search' | undefined;
 }
 
-/** The chain params a room generates with: three exits, each a single slot (F-03), the content's starter tools and its bodies. */
+/** The chain params a room generates with: three exits, each a single slot (F-03), and the content's bodies. */
 export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
   return chainParams({
     mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
     contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
-    // The builders site one starter tool per catalogue tool around the first spawn (#1679, 20.3).
-    starterToolCount: itemCatalogue(content).filter(item => item.kind === 'tool').length,
     ...bodyParams(content),
   });
 }
 
 /** The bundled library with a server's region parameters applied, or undefined when none is given. */
 export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  const { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles, ...shared } = regionParams;
+  const { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout,
+    rubbleSkins, vehicles, districtLayout, lootProfile, ...shared } = regionParams;
   if (plantLayout !== undefined && plantLayout !== 'works') throw new Error(`plantLayout must be works when given, not ${JSON.stringify(plantLayout)}.`);
   if (spareGround !== undefined && spareGround !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(spareGround)}.`);
   if (depotLayout !== undefined && depotLayout !== 'compound') throw new Error(`depotLayout must be compound when given, not ${JSON.stringify(depotLayout)}.`);
@@ -111,6 +118,8 @@ export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams)
   if (blockLayout !== undefined && blockLayout !== 'city') throw new Error(`blockLayout must be city when given, not ${JSON.stringify(blockLayout)}.`);
   if (rubbleSkins !== undefined && !RUBBLE_SKINS.includes(rubbleSkins)) throw new Error(`rubbleSkins must be one of ${RUBBLE_SKINS.join(', ')} when given, not ${JSON.stringify(rubbleSkins)}.`);
   if (vehicles !== undefined && vehicles !== 'full') throw new Error(`vehicles must be full when given, not ${JSON.stringify(vehicles)}.`);
+  if (districtLayout !== undefined && districtLayout !== 'irregular') throw new Error('districtLayout must be irregular when given.');
+  if (lootProfile !== undefined && lootProfile !== 'search') throw new Error('lootProfile must be search when given.');
   const given = Object.fromEntries(Object.entries(shared).filter((entry): entry is [string, string] => !!entry[1]));
   let library = Object.keys(given).length ? withRegionParams(bundledLibrary(params), given) : undefined;
   if (plantLayout) library = withPlantWorks(library ?? bundledLibrary(params));
@@ -122,6 +131,8 @@ export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams)
   if (blockLayout) library = withCityBlocks(library ?? bundledLibrary(params));
   if (rubbleSkins) library = withRubbleSkins(library ?? bundledLibrary(params), rubbleSkins);
   if (vehicles) library = withFullVehicles(library ?? bundledLibrary(params));
+  if (districtLayout) library = withIrregularDistricts(library ?? bundledLibrary(params));
+  if (lootProfile) library = withRegionParams(library ?? bundledLibrary(params), { lootProfile });
   return library;
 }
 
@@ -131,7 +142,9 @@ export function generateLiveMap(
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   regionParams: LiveRegionParams = {},
 ): GameMap {
-  const params = liveChainParams(content, size), { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles, ...given } = regionParams;
+  const params = liveChainParams(content, size);
+  const { plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout,
+    rubbleSkins, vehicles, districtLayout, lootProfile, ...given } = regionParams;
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
@@ -146,6 +159,8 @@ export function generateLiveMap(
   if (blockLayout) map.generator += '-city-blocks';
   if (rubbleSkins) map.generator += `-${rubbleSkins}-rubble`;
   if (vehicles) map.generator += '-full-vehicles';
+  if (districtLayout) map.generator += '-irregular';
+  if (lootProfile) map.generator += '-search';
   return map;
 }
 
@@ -276,6 +291,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       : rolled.kind === 'battery' ? 'cell'
       : rolled.kind === 'consumable' ? 'med'
       : rolled.kind === 'ammo' ? 'ammo'
+      : rolled.kind === 'tool' ? 'tool'
       : rolled.kind === 'cure' ? rolled.id // a cure's id names its ground kind, so a new cure must add one
       : undefined;
     if (!itemKind) continue;
@@ -284,6 +300,7 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
       ...(rolled.kind === 'weapon' ? { weaponType: rolled.weaponType, ...(rolled.tier > 1 ? { quality: rolled.tier } : {}) } : {}),
       ...(rolled.kind === 'battery' ? { charge: 0, ...(rolled.id !== 'cell' || hasBatteryVariants ? { capacity: rolled.capacity } : {}) } : {}),
       ...(rolled.kind === 'ammo' ? { family: rolled.family, count: rolled.count } : {}),
+      ...(rolled.kind === 'tool' ? { tool: rolled.id, ...(rolled.throwable ? { count: rolled.throwable.spawnCount } : {}) } : {}),
       ...(spot.buildingId ? { buildingId: spot.buildingId } : {}),
       ...(spot.nodeId ? { nodeId: spot.nodeId } : {}),
     }, 0);
@@ -301,9 +318,9 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   // order, after loot so item ids keep their order. Separation 0, as for rolled loot: the builder
   // spaced the tools, and loot may sit nearer a core element site than the default 55 (#1679).
   const tools = catalogue.filter(item => item.kind === 'tool'), toolSites = sites.filter(site => site.kind === 'starter-tool');
-  if (toolSites.length !== tools.length) throw new Error(`Live map needs ${tools.length} starter tool sites; got ${toolSites.length}.`);
-  for (const [i, { id, tier, throwable }] of tools.entries()) {
-    const { x, y, nodeId } = toolSites[i]!;
+  if (toolSites.length && toolSites.length !== tools.length) throw new Error(`Live map needs ${tools.length} starter tool sites; got ${toolSites.length}.`);
+  for (const [i, { x, y, nodeId }] of toolSites.entries()) {
+    const { id, tier, throwable } = tools[i]!;
     if (!context.place(x, y, 'tool', { tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}), nodeId }, 0))
       throw new Error(`Live starter tool ${id} is refused at ${x},${y}.`);
   }

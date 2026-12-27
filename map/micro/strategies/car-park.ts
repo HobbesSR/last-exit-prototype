@@ -1,3 +1,4 @@
+import { searchLoot } from './search-loot.ts';
 import { hypot } from '../../../shared/math.ts';
 import { bounds, circle, rect, type Shape } from '../../../shared/shape.ts';
 import type { Box, CommercialMarkAppearance, SurfaceAppearance, Vec2 } from '../../../shared/types.ts';
@@ -198,9 +199,10 @@ export function buildCarPark(brief: RegionBrief): BuiltRegion {
     if (shared.some(([a, b]) => a === space && parked.has(b) || b === space && parked.has(a))) continue;
     const reversed = through && random.next() < 0.25, direction = reversed ? OPPOSITE[head] : head;
     const search = searched.length < trunks;
+    const table = searchLoot(brief) && searched.length > 0 ? 'common' : 'general';
     const form = CAR_FORMS[[0, 1, 1, 1, 0, 2, 3][random.int(0, 6)]!]!, burnt = !search && random.next() < 0.25;
     const car = expectPlaced(DERELICT_CAR.build({ direction, form, paint: burnt ? CAR_PAINTS.length - 1 : random.int(0, CAR_PAINTS.length - 2),
-      ...(search ? { table: 'general' as const } : { emptied: true }) }, size));
+      ...(search ? { table } : { emptied: true }) }, size));
     const x = box.x + (head === 'W' ? NOSE : 0), y = box.y + (head === 'N' ? NOSE : 0);
     const [body, ...clear] = demandShapes(car.demand, x, y, size);
     if (upright ? car.demand.body.w !== SPACE : car.demand.body.h !== SPACE) throw new Error('A car must fill its parking space.');
@@ -267,10 +269,11 @@ export function buildCarPark(brief: RegionBrief): BuiltRegion {
     // Ground a parent keeps clear, or a way that must stay open, takes no case.
     if (!cord.fits(circle(site.x, site.y, 0.7 * size))) continue;
     if (cases.some(c => hypot(c.x - site.x, c.y - site.y) < 12 * size)) continue;
-    cases.push({ ...site, id: safeSiteId(`${brief.id}:starred-${cases.length + 1}`), table: 'general', labels: ['weapon', 'tool'], kind: 'starred-case' });
+    cases.push({ ...site, id: safeSiteId(`${brief.id}:starred-${cases.length + 1}`), table: 'general',
+      labels: searchLoot(brief) && !cases.length ? ['tool'] : ['weapon', 'tool'], kind: 'starred-case' });
   }
   const loot = [...cases, ...placeExplicitLoot(brief, elements, [
-    { id: 'supply', table: 'general', labels: ['tool', 'consumable'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
+    { id: 'supply', table: 'general', labels: searchLoot(brief) ? ['consumable'] : ['tool', 'consumable'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
   ], { liveAccess: true, avoid: cases.map(c => circle(c.x, c.y, size)) })];
   return attestPortalConnectivity(builtRegion(brief, elements, loot, [], {

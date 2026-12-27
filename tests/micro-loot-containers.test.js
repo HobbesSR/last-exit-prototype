@@ -85,6 +85,41 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
     'plant exposes alcove or hallway-end candidates');
 });
 
+function splitVerge(cellSize, gap) {
+  const brief = chainBrief({
+    id: 'verge', type: 'rubble', seed: 7, cellSize, cells: cellsOf(9, 7),
+    portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
+  });
+  const height = (7 * cellSize - gap) / 2;
+  const parts = [0, height + gap].map(y => ({
+    part: 'obstacle', kind: 'low-rubble', shape: rect(4 * cellSize - 2, y, 4, height),
+  }));
+  const elements = [{ x: 0, y: 0, template: { parts } }];
+  const request = { id: 'supply', table: 'common', labels: ['common'], spots: ['cover'] };
+  return { brief, elements, request, farSide: { ...request, accepts: p => p.x > 5 * cellSize } };
+}
+
+test('a swept loose search passes over a pocket that only the smaller cell probe can enter', () => {
+  // The clear strip is 26 units across. A live contestant needs 28.
+  const { brief, elements, request, farSide } = splitVerge(48, 26);
+  assert.ok(createLootField(brief, elements).place(farSide).length);
+  const swept = createLootField(brief, elements, { requireLooseApproach: true });
+  assert.deepEqual(swept.place(farSide), []);
+  const [found] = swept.place(request);
+  assert.ok(found.x < 190);
+  assert.equal(found.id, 'verge:supply-1', 'skipping an unreachable site spends no id');
+});
+
+test('liveAccess selects live clearance for both the grid and the swept loose approach', () => {
+  // At 64 units per cell the cell profile needs 36.5 units. Live clearance fits through 32.
+  const { brief, elements, farSide } = splitVerge(64, 32);
+  const preview = { ...brief, bodyProfile: 'cell' };
+  const swept = { requireLooseApproach: true };
+  assert.deepEqual(createLootField(preview, elements, swept).place(farSide), []);
+  const live = createLootField(preview, elements, { ...swept, liveAccess: true });
+  assert.equal(live.place(farSide).length, 1);
+});
+
 test('every region builder places valid, constraint-clear explicit loot sites', () => {
   const fixture = chainFixtures().find(f => f.roomy);
   for (const type of Object.keys(REGION_TYPES)) {
@@ -130,9 +165,9 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
     id, seed: 11, type, cellSize: 48, cells: shift(cellsOf(w, h), ox, oy), playable: shift(cellsOf(w, h), ox, oy),
     parameters: extra, coreElements,
   }));
+  const tools = itemCatalogue(defaultContent()).filter(item => item.kind === 'tool');
   const regions = [
-    // A room asks arrival for one starter tool site per catalogue tool (#1679).
-    make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }, { starterTools: itemCatalogue(defaultContent()).filter(item => item.kind === 'tool').length }),
+    make('arr', 'arrival', 0, 0, 10, 10, { spawn: 2 }, { starterTools: tools.length }),
     make('dep', 'departure', 10, 0, 12, 10, { exit: 3, 'hunter-spawn': 1 }),
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
@@ -157,6 +192,24 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
   assert.ok(map.containers.some(c => c.kind === 'starred-case'), 'places starred cases');
   assert.ok(map.containers.some(c => c.kind === 'ammo-canister' && c.labels.includes('ammo')), 'depot places an ammo canister');
   assert.ok(map.items.some(item => item.kind === 'ammo' && item.count > 0), 'naked ammo site creates a reserve pickup');
+  // A saved recipe may still name a complete authored kit. An incomplete one is refused.
+  const authored = map.items.filter(item => item.kind === 'tool' && item.nodeId === 'arr');
+  assert.deepEqual(authored.map(item => item.tool), tools.map(item => item.id));
+  const synthetic = structuredClone(regions);
+  const arrival = synthetic.find(region => region.brief.id === 'arr');
+  arrival.coreElements.splice(arrival.coreElements.findIndex(site => site.kind === 'starter-tool'), 1);
+  assert.throws(() => liveMapFromBuilt(11, composeRegions(synthetic), content), /starter tool sites/);
+  arrival.coreElements = arrival.coreElements.filter(site => site.kind !== 'starter-tool');
+  // A loose site resolves a throwable stack and keeps its ownership even with the kit off.
+  const loose = synthetic.find(region => region.brief.id === 'hut').loot.find(site => !site.kind);
+  loose.labels = ['throwable'];
+  loose.table = 'starter';
+  const grenade = tools.find(item => item.id === 'concussion-grenade');
+  const toolMap = liveMapFromBuilt(11, composeRegions(synthetic), content);
+  assert.ok(!toolMap.items.some(item => item.kind === 'tool' && item.nodeId === 'arr'));
+  const groundTool = toolMap.items.find(item => item.kind === 'tool' && item.nodeId === 'hut');
+  assert.ok(groundTool);
+  assert.deepEqual([groundTool.tool, groundTool.tier, groundTool.count], [grenade.id, grenade.tier, grenade.throwable.spawnCount]);
   checkContainerIds(map.containers);
   assert.ok(map.items.length > content.roster.contestants.length, 'naked spawn points resolve to ground items');
 

@@ -29,34 +29,30 @@
      height="24"
      fill="none" />
   <g
-     transform="rotate(22)"
+     transform="rotate(22) scale(0.9)"
      id="g1">
     <path
        id="body"
        data-role="pickup.cell.body"
        data-stroke-role="pickup.outline"
-       d="M-4 -8 H4 L5 -6 V6 L4 8 H-4 L-5 6 V-6 Z"
+       d="M-4 -9 H4 L6 -7 V7 L4 9 H-4 L-6 7 V-7 Z"
        fill="#9ddfe0"
        stroke="#192a37"
        stroke-width="1" />
     <path
+       id="cap-trim"
+       data-role="pickup.cell.trim"
+       d="M-3 -11 H3 V-8 H-3 Z"
+       fill="#e8f6ef" />
+    <path
        id="well"
        data-role="pickup.cell.well"
-       d="M-3 -5 H3 V5 H-3 Z"
+       d="M-4 -6 H4 V6 H-4 Z"
        fill="#327d89" />
     <path
        id="bolt"
        data-role="pickup.cell.bolt"
-       d="M1 -4 L-2 1 H0 L-1 4 L3 -1 H1 Z"
+       d="M0 -5 H3 L1 -1 H3.5 L-2 5 L-1 1 H-3.5 Z"
        fill="#f3f1c8" />
-    <line
-       id="cap-trim"
-       data-stroke-role="pickup.cell.trim"
-       x1="-3"
-       y1="-7"
-       x2="3"
-       y2="-7"
-       stroke="#e8f6ef"
-       stroke-width="1" />
   </g>
 </svg>

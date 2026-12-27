@@ -4,11 +4,13 @@ import { CHAIN_LIBRARY, withCompoundComplex } from '../map/chain.ts';
 import { DEFAULT_CELL_SIZE as SIZE } from '../map/engines.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
+import { openingGround } from '../map/micro/strategies/compound-dressing.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { frontSide } from '../map/micro/placeables/furniture.ts';
-import { circle } from '../shared/shape.ts';
+import { circle, rect } from '../shared/shape.ts';
+import { lootShape } from './helpers/loot-shape.js';
 import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
 import { hunterGround } from './helpers/hunter-ground.js';
@@ -115,6 +117,27 @@ test('loot is indoors: one small cache, and the rest spread a find or two to a r
     assert.ok(cache.includes('starred-case') && cache.includes('gun-case') && cache.length <= 4, `${name}: ${cache}`);
     assert.ok(others.every(kinds => !kinds.includes('starred-case') && kinds.length <= 2), name);
     assert.ok(held.size >= Math.min(result.manifest.rooms, result.loot.length - cache.length) / 2, `${name}: ${held.size} rooms`);
+  }
+});
+
+test('either trial keeps arches clear and puts cases in separate rooms', () => {
+  for (const trial of [{ lootProfile: 'search' }, { districtLayout: 'irregular' }]) {
+    let plan;
+    const result = buildCompound(briefFor(1, SITES.ell, { ...COMPLEX, ...trial }), seen => { plan = seen; });
+    const doors = openingGround(plan.realization.openings.filter(o => o.kind !== 'window'))
+      .map(b => rect(b.x * SIZE, b.y * SIZE, b.w * SIZE, b.h * SIZE));
+    const rooms = new Set();
+    for (const site of result.loot.filter(l => l.kind)) {
+      const room = spaceAt(plan.allocation.spaces, site.x, site.y);
+      assert.match(room, /^room-/);
+      assert.ok(!rooms.has(room), room);
+      rooms.add(room);
+      assert.ok(!doors.some(box => shapesOverlap(box, lootShape(site, 0))), site.id);
+      if (trial.lootProfile) assert.deepEqual(site.labels, [site.kind === 'starred-case' ? 'tool' : 'weapon']);
+    }
+    assert.ok(result.loot.some(l => l.kind === 'starred-case'));
+    if (trial.lootProfile) assert.ok(result.loot.some(l => !l.kind && l.labels.includes('weapon')));
+    else assert.ok(result.loot.some(l => l.kind === 'gun-case'));
   }
 });
 

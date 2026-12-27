@@ -123,6 +123,18 @@ test('good loot is under a roof, with one case out in the yard', () => {
   assert.ok(loot.some(l => l.id.includes('dock-case')));
 });
 
+test('the search profile reserves the warehouse prize and limits premium trunks', () => {
+  const result = build('roomy', 1, lot(46, 40), { ...COMPOUND, lootProfile: 'search' });
+  const hall = boxOf(named(result, 'depot-warehouse'));
+  const cache = result.loot.find(l => l.kind === 'starred-case');
+  assert.deepEqual(cache.labels, ['tool']);
+  assert.ok(inside({ ...cache, w: 0, h: 0 }, hall));
+  const cars = named(result, 'depot-car-').map(e => e.template.parts[0].interaction.table);
+  assert.ok(cars.includes('common') && cars.filter(t => t === 'general').length === 1);
+  const cells = result.loot.filter(l => l.labels.includes('battery'));
+  assert.ok(cells.length && cells.every(l => l.labels.length === 1));
+});
+
 test('the compound is off by default, checked by name, and reaches depots and blocks', () => {
   const plain = build('plain', 1, MASKS.field, {});
   assert.deepEqual(build('plain', 1, MASKS.field, { depotLayout: 'yard' }).elements, plain.elements);

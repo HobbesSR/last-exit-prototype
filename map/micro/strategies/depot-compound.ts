@@ -1,3 +1,4 @@
+import { searchLoot, depotSearch } from './search-loot.ts';
 import { rect, type Shape } from '../../../shared/shape.ts';
 import type { Box } from '../../../shared/types.ts';
 import { cellKey } from '../../kernel/cell.ts';
@@ -203,7 +204,9 @@ export function buildDepotCompound(brief: RegionBrief, observe?: BuildingObserve
     const bays = Array.from({ length: Math.floor((across - 1) / (CAR_BODY.wide + 1)) }, (_, i) => 1 + (CAR_BODY.wide + 1) * i);
     for (const u of random.shuffle(bays)) {
       if (vehicles === most) break;
-      const car = expectPlaced(DERELICT_CAR.build({ direction: front, table: 'general',
+      // One crew car can carry equipment. A row of adjacent boots should
+      // not outpay a trip through the warehouse.
+      const car = expectPlaced(DERELICT_CAR.build({ direction: front, table: searchLoot(brief) && vehicles > 0 ? 'common' : 'general',
         form: random.shuffle(CAR_FORMS)[0]!, paint: random.int(0, CAR_PAINTS.length - 2) }, size));
       if (stand(`depot-car-${vehicles + 1}`, car, onMap(frame, u, 0, CAR_BODY.wide, CAR_BODY.long), 1)) vehicles++;
     }
@@ -235,13 +238,15 @@ export function buildDepotCompound(brief: RegionBrief, observe?: BuildingObserve
     commitError: label => `Depot placement ${label} failed its canvas commit.` });
   const explosiveBarrels = stage.flush().filter(Boolean).length;
 
-  // ── Loot ── the best is under a roof, and one case stands out in the yard for whoever will cross it.
+  // The warehouse holds the prize. A supply on the dock rewards crossing the yard.
   const elements = [...cord.elements], indoor = (p: { underRoof: boolean }) => p.underRoof;
   const inHall = (p: { x: number; y: number }) => p.x > body.x * size && p.x < (body.x + body.w) * size && p.y > body.y * size && p.y < (body.y + body.h) * size;
-  const loot = placeExplicitLoot(brief, elements, [
+  const inYard = (p: { x: number; y: number; underRoof: boolean }) => !p.underRoof && inside(p.x / size, p.y / size);
+  const loot = placeExplicitLoot(brief, elements, searchLoot(brief)
+    ? depotSearch(brief, body.w * body.h, { inHall, inYard }) : [
     { id: 'starred', table: 'general', labels: ['weapon', 'tool', 'battery'], container: 'starred-case', spots: ['structure-centre', 'hallway-end', 'alcove'], accepts: inHall, count: 1 },
     { id: 'case', table: 'general', labels: ['weapon', 'tool'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], accepts: indoor, count: areaLootCount(brief.cells.length, 500, 2, 5), minSeparation: 6 * size },
-    { id: 'dock-case', table: 'general', labels: ['weapon', 'tool'], container: 'gun-case', spots: ['cover', 'alcove'], accepts: p => !p.underRoof && inside(p.x / size, p.y / size), count: 1 },
+    { id: 'dock-case', table: 'general', labels: ['weapon', 'tool'], container: 'gun-case', spots: ['cover', 'alcove'], accepts: inYard, count: 1 },
     { id: 'supply', table: 'general', labels: ['tool', 'battery', 'consumable'], spots: ['alcove', 'structure-centre', 'hallway-end', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 10), minSeparation: 4 * size },
     { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },

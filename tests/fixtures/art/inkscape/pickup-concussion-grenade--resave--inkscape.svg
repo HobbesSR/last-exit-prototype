@@ -28,20 +28,16 @@
      width="24"
      height="24"
      fill="none" />
-  <circle
-     id="outer"
-     data-stroke-role="pickup.tool"
-     cx="0"
-     cy="1"
-     r="6"
-     fill="none"
-     stroke="#8eddeb"
-     stroke-width="2.5" />
   <path
-     id="fuse"
-     data-stroke-role="pickup.tool"
-     d="M-2 -6 V-8 H2 V-6"
-     fill="none"
-     stroke="#8eddeb"
-     stroke-width="2" />
+     id="waves"
+     data-role="pickup.tool"
+     d="M-6 -8 L-3 -6 Q-9 0 -3 6 L-6 8 Q-14 0 -6 -8 Z M6 -8 L3 -6 Q9 0 3 6 L6 8 Q14 0 6 -8 Z"
+     fill="#8eddeb" />
+  <circle
+     id="core"
+     data-role="pickup.tool"
+     cx="0"
+     cy="0"
+     r="3.5"
+     fill="#8eddeb" />
 </svg>

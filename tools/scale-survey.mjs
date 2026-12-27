@@ -1,6 +1,8 @@
 // Scale survey (11.2 "One ruler for every sheet"): real pieces beside a contestant and a hunter, in the production scene.
 //   node tools/scale-survey.mjs --table                      every placeable's drawn size in cells, metres and bodies
 //   node tools/scale-survey.mjs --lineup [id ...]            sheets of placeable examples, each with both actors
+//   node tools/scale-survey.mjs --search [--roofs]           search destinations and their contents together (#2209)
+//     [--palette signature] [--vision achromatopsia]         use the game's palette and optionally a Chrome vision simulation
 //   node tools/scale-survey.mjs --regions 1 3 [--types hall,depot] [--each 1] [--zoom 0.6] [--preview]
 //     [--at 150_0,84_102] only the regions whose captures end so
 //     [--skins boulder]   the skin on low rubble (#1829): boulder, mixed, slab, brick, earth or waste
@@ -29,6 +31,7 @@ import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser
 
 const { values: flags, positionals } = parseArgs({ allowPositionals: true, options: {
   table: { type: 'boolean' }, lineup: { type: 'boolean' }, regions: { type: 'boolean' }, preview: { type: 'boolean' }, eye: { type: 'string' }, at: { type: 'string' },
+  search: { type: 'boolean' }, palette: { type: 'string', default: 'signature' }, vision: { type: 'string' },
   roofs: { type: 'boolean' }, look: { type: 'string' }, types: { type: 'string' }, each: { type: 'string', default: '1' }, zoom: { type: 'string' }, tag: { type: 'string', default: '' }, skins: { type: 'string' } } });
 const CELL = SCALE.worldUnitsPerCell, METRE = SCALE.worldUnitsPerMetre, folder = 'test-results/scale-survey';
 const CONTESTANT = 2 * SCALE.cells.contestantRadius * CELL;
@@ -96,6 +99,13 @@ if (flags.lineup) {
   close();
 }
 
+if (flags.search) {
+  const { searchScene } = await import('./scavenging-scene.mjs');
+  const zoom = Number(flags.zoom ?? 1.12);
+  const name = ['search', flags.palette, flags.vision, zoom, flags.roofs && 'covered'].filter(Boolean).join('-') + flags.tag;
+  shots.push({ ...searchScene(actor), zoom, name, captions: [] });
+}
+
 if (flags.regions) for (const seed of positionals.map(Number)) {
   const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, { ...(flags.preview ? PREVIEW_EXPERIMENTS : {}), ...(flags.skins ? { rubbleSkins: flags.skins === 'boulder' ? undefined : flags.skins } : {}) }));
   const built = composeRegions(results), { origin } = builtMapFrame(built), map = liveMapFromBuilt(seed, built);
@@ -126,18 +136,22 @@ if (shots.length) {
   try {
     const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 }), errors = [];
     collectBrowserErrors(page, errors, { consoleErrors: true });
+    if (flags.vision) {
+      const session = await page.context().newCDPSession(page);
+      await session.send('Emulation.setEmulatedVisionDeficiency', { type: flags.vision });
+    }
     await page.route('**/scale-survey', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><link rel="icon" href="data:,"><body style="margin:0;overflow:hidden">
       <script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>` }));
     for (const shot of shots) {
       await page.goto(`${base}/scale-survey`);
-      await page.evaluate(async ({ shot, viewport }) => {
+      await page.evaluate(async ({ shot, viewport, palette }) => {
         const { makeArenaScene } = await import('/arena-scene.js');
         const { initCoreSight } = await import('/shared/sight-core.ts');
         const { map, camera, zoom } = shot;
         const state = { tick: 1, players: shot.players, gates: map.gates, items: map.items ?? [], bodies: shot.bodies, traps: [], projectiles: [], effects: [] };
         const fixture = window.fixture = { camera: { ...camera, zoom } };
         const scene = makeArenaScene({ sight: await initCoreSight(), map: () => map, state: () => state, self: () => null, playerId: () => 'director',
-          palette: () => 'signature', directed: () => true, follow: () => shot.eye ?? null, replay: () => false,
+          palette: () => palette, directed: () => true, follow: () => shot.eye ?? null, replay: () => false,
           director: { step() {}, viewer: () => shot.eye ?? null, fog: () => !!shot.eye, followId: () => shot.eye?.id, frame: () => fixture.camera },
           onFrame() {}, onReady(s) { fixture.scene = s; }, onFire() {}, frameAlpha: () => 0, aim: () => 0 });
         fixture.game = new Phaser.Game({ type: Phaser.WEBGL, ...viewport, audio: { noAudio: true }, render: { preserveDrawingBuffer: true }, scene });
@@ -147,7 +161,7 @@ if (shots.length) {
           label.style.cssText = `position:absolute;left:${(c.x - camera.x) * zoom + viewport.width / 2}px;top:${(c.y - camera.y) * zoom + viewport.height / 2}px;font:13px sans-serif;color:#fff;background:#000a;padding:1px 4px;z-index:2`;
           document.body.append(label);
         }
-      }, { shot, viewport: VIEW });
+      }, { shot, viewport: VIEW, palette: flags.palette });
       await page.waitForFunction(() => window.fixture.scene?.ready);
       // An unfogged view fades every roof, so hold them shut.
       if (flags.roofs) await page.evaluate(() => { for (const { group } of window.fixture.scene.covers) Object.defineProperty(group, 'alpha', { get: () => 1, set() {} }); });

@@ -9,6 +9,8 @@ export interface CommonGroundOptions {
   readonly cellsPerSite: number;
   /** Narrows the fill to the builder's own anchors, such as cover's pockets. */
   readonly accepts?: (point: Vec2) => boolean;
+  /** Prove the walk around projecting corners of piles or cover. */
+  readonly requireApproach?: boolean;
 }
 
 /** Fill cells per expected site for a region that leaves its fill open (`unfilledRegion`). */
@@ -19,7 +21,7 @@ export const OPEN_GROUND_CELLS_PER_SITE = 340;
  * chance, never a guaranteed drop. The builder owns its spread and any anchoring filter.
  */
 export function commonGroundLoot(brief: RegionBrief, elements: readonly RegionElement[],
-  { cellsPerSite, accepts }: CommonGroundOptions): LootSite[] {
+  { cellsPerSite, accepts, requireApproach = false }: CommonGroundOptions): LootSite[] {
   const fill = createFillMask(brief);
   if (!fill.cells.length) return [];
   const count = Math.floor(fill.cells.length / cellsPerSite + draw(brief.seed, 0, 0, 719));
@@ -29,5 +31,5 @@ export function commonGroundLoot(brief: RegionBrief, elements: readonly RegionEl
     id: 'common', table: 'common', labels: ['common'], spots: ['cover'], count,
     minSeparation: 6 * size, minPortalDistance: 2,
     accepts: p => fill.has(Math.floor(p.x / size), Math.floor(p.y / size)) && (!accepts || accepts(p)),
-  }]);
+  }], { requireLooseApproach: requireApproach });
 }
