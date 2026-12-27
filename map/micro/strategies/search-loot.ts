@@ -1,4 +1,4 @@
-import { draw, type LootCandidate, type LootPlacementRequest, type RegionBrief } from '../sdk.ts';
+import { draw, type LootCandidate, type LootPlacementRequest, type PatchOffer, type RegionBrief } from '../sdk.ts';
 
 /** Builder-owned placement experiment (#2211, 17.8). */
 export function searchLoot(brief: RegionBrief): boolean {
@@ -6,6 +6,15 @@ export function searchLoot(brief: RegionBrief): boolean {
   if (profile === undefined || profile === 'standard') return false;
   if (profile !== 'search') throw new Error('lootProfile must be standard or search');
   return true;
+}
+
+/** Child briefs inherit only what the offer names. Carry the approach check
+ * through a second yard handoff even when using the standard loot budget. */
+export function delegatedSearch(brief: RegionBrief): Pick<PatchOffer, 'parameters'> {
+  const parameters: Record<string, string> = {};
+  if (searchLoot(brief)) parameters.lootProfile = 'search';
+  if (brief.parameters?.districtLayout === 'irregular') parameters.districtLayout = 'irregular';
+  return Object.keys(parameters).length ? { parameters } : {};
 }
 
 const ammo: LootPlacementRequest = { id: 'loose-ammo', table: 'starter', labels: ['ammo'] };

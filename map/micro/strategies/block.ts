@@ -1,4 +1,4 @@
-import { searchLoot } from './search-loot.ts';
+import { delegatedSearch } from './search-loot.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { bodiesOf } from '../../kernel/contract.ts';
 import {
@@ -94,12 +94,12 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // Lots inherit the block's building styles (#2013). They go
   // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
   const buildingStyles = brief.parameters?.buildingStyles;
+  const search = delegatedSearch(brief);
   // A depot lot also takes the block's `spareGround` and `depotLayout` (experimental, 54.2).
   const lots = plan.lots.map(lot => {
     const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}),
       ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}),
-      ...(brief.parameters?.districtLayout === 'irregular' && lot.type === 'ruins' ? { districtLayout: 'irregular' } : {}),
-      ...(searchLoot(brief) ? { lootProfile: 'search' } : {}),
+      ...search.parameters,
       ...(brief.parameters?.rubbleSkins !== undefined && lot.type === 'ruins' ? { rubbleSkins: brief.parameters.rubbleSkins } : {}) };
     return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;
   });

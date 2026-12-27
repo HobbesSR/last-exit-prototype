@@ -1,4 +1,4 @@
-import { searchLoot } from './search-loot.ts';
+import { delegatedSearch, searchLoot } from './search-loot.ts';
 import {
   attestPortalConnectivity, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
   portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints, placedElements,
@@ -283,7 +283,7 @@ function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<str
       const patch = cells.filter(c => c.x >= x && c.x < x + w && c.y >= y && c.y < y + h);
       diagnostics.considered++;
       offers.push({ key: `yard:${x},${y},${w},${h}:${choice.type}`, type: choice.type, cells: patch,
-        ...(searchLoot(brief) ? { parameters: { lootProfile: 'search' } } : {}),
+        ...delegatedSearch(brief),
         reasonTags: ['unused-yard-lobe'] });
     }
   }
@@ -317,7 +317,7 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
     offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
-      ...(searchLoot(brief) ? { parameters: { lootProfile: 'search' } } : {}),
+      ...delegatedSearch(brief),
     });
     if (offers.length === 36) break;
   }

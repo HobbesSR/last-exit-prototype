@@ -1,4 +1,4 @@
-import { searchLoot, stockroomSearch, toolCase } from './search-loot.ts';
+import { delegatedSearch, searchLoot, stockroomSearch, toolCase } from './search-loot.ts';
 import {
   attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask,
   createRegionMask, boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
@@ -363,7 +363,7 @@ function yardOffers(brief: RegionBrief, reserved: Set<string>, diagnostics: Comp
         c.x + dx < x + w && c.y + dy < y + h && fill.has(c.x + dx, c.y + dy))));
       if (!hasFillPocket) { diagnostics.filtered++; continue; }
       offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'],
-        ...(searchLoot(brief) ? { parameters: { lootProfile: 'search' } } : {}),
+        ...delegatedSearch(brief),
       });
       if (offers.length === 48) return offers;
     }

@@ -59,7 +59,7 @@ export function withRegionParams(library: ChainLibrary, params: Record<string, s
 export function withIrregularDistricts(library: ChainLibrary): ChainLibrary {
   const planned = districtPlans(library);
   // A single-region preview has no set pieces, but its builder still needs the flag.
-  return ['rubble', 'cover', 'plant', 'ruins', 'compound', 'block']
+  return ['rubble', 'cover', 'plant', 'ruins', 'hut', 'compound', 'block']
     .reduce((given, type) => withTypeParam(given, type, { districtLayout: 'irregular' }), planned);
 }
 
