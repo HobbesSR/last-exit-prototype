@@ -199,7 +199,7 @@ try {
   assert.ok(room.match.tick - start.tick < 20, `the dev view is not delayed: ${start.tick} vs ${room.match.tick}`);
   assert.equal(start.vision, null); assert.ok(start.cameraWidth >= start.mapWidth, 'the dev view opens on the whole arena');
 
-  // A free camera: the wheel zooms about the pointer and held keys pan.
+  // A free camera: the wheel glides to a zoom about the pointer and held keys pan.
   await dev.mouse.move(720, 500); await dev.mouse.wheel(0, -1500);
   await dev.waitForFunction(zoom => window.arenaDebug().camera.zoom > zoom * 2, start.camera.zoom);
   const zoomed = await dev.evaluate(() => window.arenaDebug().camera);
