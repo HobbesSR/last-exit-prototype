@@ -541,7 +541,7 @@ export function makeArenaScene(api) {
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
       view.setCamera(this.cameraView(), camera.width, camera.height);
       start('render.roofs'); fadeCovers(this.covers, coversFor(roof), rawDelta ?? delta, view); stop('render.roofs');
-      start('render.tiles'); this.tileCache.update(camera); stop('render.tiles');
+      start('render.tiles'); this.tileCache.update(camera, rawDelta ?? delta); stop('render.tiles');
       // Sub-pixel map labels become illegible smudge below LOD_LABEL_ZOOM.
       const showLabels = view.zoom >= LOD_LABEL_ZOOM;
       for (const label of this.labels) label.setVisible(showLabels && view.nearView(label.x, label.y));

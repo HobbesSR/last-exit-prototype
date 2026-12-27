@@ -75,13 +75,13 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
   for (const [url, directory] of Object.entries(VENDOR_DIRECTORIES))
     app.use(url, express.static(path.join(ROOT, 'node_modules', directory)));
   // Their licences and notices, which the minified bundles do not carry themselves (#551).
-  app.get(NOTICES_URL, (req, res) => res.type('text/plain').sendFile(path.join(ROOT, 'THIRD-PARTY-NOTICES.txt')));
+  app.get(NOTICES_URL, (req, res) => res.type('text/plain').sendFile('THIRD-PARTY-NOTICES.txt', { root: ROOT }));
 
   // The game client maps bare `sat` through an import map. Only the dev labs, whose workers cannot use
   // one, need the imports rewritten, so a server without dev tools serves the shared modules untouched.
   app.use('/shared', serveSharedModules(path.join(ROOT, 'shared'), policy !== 'none'));
   // The configuration those modules read at run time (#1982), as JSON modules.
-  app.get(/^\/shared\/config\/(?:[\w-]+\/)*[\w-]+\.json$/, (req, res) => res.type('application/json').sendFile(path.join(ROOT, req.path)));
+  app.get(/^\/shared\/config\/(?:[\w-]+\/)*[\w-]+\.json$/, (req, res) => res.type('application/json').sendFile(req.path.slice(1), { root: ROOT }));
 
   // Developer-only diagnostics stay gated even via their static filenames.
   app.use(['/dev/art', '/dev/art.html', '/dev/art-lab.css', '/dev/art-lab.js', '/dev/art-preview.js', '/dev/art-scene.js', '/dev/arena.js',
@@ -101,17 +101,17 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.use('/map/tools/lab', express.static(path.join(ROOT, 'map/tools/lab')));
     // The top-level map files the lab imports (chain.ts, engines.ts and so on).
     app.get(/^\/map\/[^/]+\.ts$/, serveSharedModules(ROOT, true));
-    app.get('/dev', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/index.html')));
-    app.get('/dev/art', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/art.html')));
-    app.get('/dev/physics', (req, res) => res.sendFile(path.join(ROOT, 'public/dev/physics-lab.html')));
+    app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
+    app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
+    app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
     // What the labs open with, so they build what this server's rooms do (22.3). Building styles have no lab control.
     app.get('/dev/experiments.json', (req, res) => { const { buildingStyles: _, ...experiments } = regionParams ?? {}; res.json(experiments); });
-    app.get('/dev/map', (req, res) => res.sendFile(path.join(ROOT, 'map/tools/lab/index.html')));
-    app.get('/dev/micro', (req, res) => res.sendFile(path.join(ROOT, 'public/micro-lab.html')));
-    app.get('/dev/micro/editor', (req, res) => res.sendFile(path.join(ROOT, 'public/region-editor.html')));
-    app.get('/dev/micro/decomposition', (req, res) => res.sendFile(path.join(ROOT, 'public/decomposition-lab.html')));
-    app.get('/dev/micro/generation', (req, res) => res.sendFile(path.join(ROOT, 'public/generation-demo.html')));
-    app.get('/dev/micro/placeables', (req, res) => res.sendFile(path.join(ROOT, 'map/tools/lab/placeables.html')));
+    app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
+    app.get('/dev/micro', (req, res) => res.sendFile('public/micro-lab.html', { root: ROOT }));
+    app.get('/dev/micro/editor', (req, res) => res.sendFile('public/region-editor.html', { root: ROOT }));
+    app.get('/dev/micro/decomposition', (req, res) => res.sendFile('public/decomposition-lab.html', { root: ROOT }));
+    app.get('/dev/micro/generation', (req, res) => res.sendFile('public/generation-demo.html', { root: ROOT }));
+    app.get('/dev/micro/placeables', (req, res) => res.sendFile('map/tools/lab/placeables.html', { root: ROOT }));
   }
   app.use(express.static(path.join(ROOT, 'public')));
   let edge = null;

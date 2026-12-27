@@ -7,12 +7,19 @@ import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { TileCache, SHADOW_FLOOR } = await import('../public/tile-cache.js');
-const { drawObstacle } = await import('../public/static-drawing.js');
+const { drawObstacle, wallColor } = await import('../public/static-drawing.js');
+const { readPolygonSkin } = await import('../public/polygon-drawer.js');
+const { silhouetteWidth } = await import('../public/silhouette-pen.js');
 const { themeColors, groundShadowTiers, groundShadowTier } = await import('../public/palette.js');
 const { SHADOW_TIERS, shadowPad, obstacleShadowTier } = await import('../public/ground-shadow.js');
 const { compileCatalog } = await import('../public/art-catalog.js');
 const art = compileCatalog((_id, svg) => readFileSync(new URL(svg.slice(1), new URL('../public/', import.meta.url)), 'utf8'));
 
+/** Hold a camera until the cache has drawn its exact zoom. */
+function settle(cache, camera) {
+  for (let i = 0; i < 200; i++) { cache.update(camera); if (cache.settled) return; }
+  assert.fail(`the tiles for ${camera.zoom}x never settled`);
+}
 // A recorded drawing must hold every call the obstacle makes, in order; a round focal rim is a path.
 for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim records on the ${side} side`, () => {
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
@@ -28,16 +35,16 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
 test('wall tiles track the four-pixel face cutoff, detail and quantized stroke independently', () => {
   const graphics = { clear() { return this; }, setScale() { return this; } };
   const texture = {
-    ...graphics, setOrigin() { return this; }, setVisible() {}, draw() {}, destroy() {},
+    ...graphics, setOrigin() { return this; }, setVisible() { return this; }, setAlpha() { return this; }, draw() {}, destroy() {},
   };
   const cache = new TileCache({
     make: { graphics: () => graphics }, add: { renderTexture: () => texture },
-  }, { addAt() {} }, {});
+  }, { addAt() {}, sendToBack() {}, moveTo() {} }, {});
   const builds = [];
   cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged, detailed) => {
     builds.push([width, merged, detailed]);
   });
-  const update = zoom => cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  const update = zoom => settle(cache, { width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
   for (const zoom of [0.4, 0.399, 0.398, 0.4]) update(zoom);
   assert.deepEqual(builds.splice(0), [[4, false, false], [4, true, false], [4, false, false]]);
 
@@ -123,7 +130,141 @@ test('overhead pen refreshes within a resolution bucket and preserves its fade',
   group.alpha = 0.5;
   const widths = [];
   cache.recordWall(bounds, Infinity, (_, width) => widths.push(width), 'roof:test');
-  for (const zoom of [1.13, 1.18]) cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  for (const zoom of [1.13, 1.18]) settle(cache, { width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
   assert.deepEqual(widths, [52 / 19, 48 / 19]);
   assert.equal(group.alpha, 0.5);
+});
+
+// Zooming (#1742): the ground on screen is one set of tiles, replaced whole. Rasterising is slowed to a tile a frame.
+function zoomScene() {
+  const ground = [];
+  const graphics = { clear() { return this; }, setScale() { return this; }, fillRect() { return this; } };
+  const world = {
+    addAt(texture, at) { ground.splice(at, 0, texture); },
+    moveTo(texture, at) { ground.splice(ground.indexOf(texture), 1); ground.splice(at, 0, texture); },
+    sendToBack(texture) { ground.splice(ground.indexOf(texture), 1); ground.unshift(texture); },
+  };
+  const cache = new TileCache({ make: { graphics: () => graphics }, add: { renderTexture: (x, y, width, height) => {
+    const texture = { x, y, width, height, visible: true, alpha: 1, scale: 1, clear() { return this; }, setOrigin() { return this; }, draw() {},
+      setScale(scale) { this.scale = scale; return this; }, setVisible(visible) { this.visible = visible; return this; },
+      setAlpha(alpha) { this.alpha = alpha; return this; },
+      destroy() { ground.splice(ground.indexOf(this), 1); } };
+    return texture;
+  } } }, world, {});
+  cache.record(0, 0, 16384, 8192).fillRect(0, 0, 16384, 8192);
+  const rasterise = cache.rasterise;
+  let clock = 0;
+  cache.rasterise = function (...args) { clock += 9; return rasterise.apply(this, args); };
+  const at = (x, y) => ground.findLast(t => t.visible && x >= t.x && y >= t.y && x < t.x + t.width * t.scale && y < t.y + t.height * t.scale);
+  /** How much of the void shows through the ground at a point: 0 behind any opaque tile. */
+  const bare = (x, y) => ground.filter(t => t.visible && x >= t.x && y >= t.y && x < t.x + t.width * t.scale && y < t.y + t.height * t.scale)
+    .reduce((left, t) => left * (1 - t.alpha), 1);
+  /** Step one frame; the texel sizes of the ground drawn over the view, with 0 for a hole. */
+  const frame = (zoom, x = 8192, y = 4096) => {
+    const now = performance.now; performance.now = () => clock;
+    try { cache.update({ width: 1000, height: 500, scrollX: x - 500, scrollY: y - 250, zoom }); } finally { performance.now = now; }
+    const seen = new Set();
+    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 10; j++) {
+      const wx = x + (i / 20 - 0.5) * 990 / zoom, wy = y + (j / 10 - 0.5) * 490 / zoom;
+      if (wx > 0 && wy > 0 && wx < 16384 && wy < 8192) seen.add(bare(wx, wy) > 0 ? 0 : at(wx, wy).scale);
+    }
+    return [...seen];
+  };
+  const hold = (zoom, x, y) => { for (let i = 0; i < 300; i++) { const seen = frame(zoom, x, y); if (cache.settled) return seen; } assert.fail('never settled'); };
+  /** Spend each frame's budget without finishing a tile, until the returned function is called. */
+  const stall = () => { const build = cache.rasterise; cache.rasterise = () => { clock += 9; }; return () => { cache.rasterise = build; }; };
+  return { cache, ground, frame, hold, stall };
+}
+
+test('zooming in keeps one whole set of tiles on screen until its replacement is complete', () => {
+  const { cache, ground, frame, hold } = zoomScene();
+  assert.deepEqual(hold(0.1), [8], 'the whole arena at 2/16');
+  const shown = [];
+  for (let i = 1; i <= 120; i++) {
+    const seen = frame(0.1 * 10 ** (i / 120));
+    assert.ok(seen.length === 1 && seen[0] > 0, `frame ${i} shows ${seen}`);
+    if (shown.at(-1) !== seen[0]) shown.push(seen[0]);
+  }
+  assert.ok(shown.length > 2 && shown.length < 8, `a few whole swaps, not one per zoom step: ${shown}`);
+  assert.deepEqual(hold(1), [1], 'a still camera gets a texel per pixel');
+  assert.equal(new Set(cache.sets().flatMap(s => [...s.tiles.values()].map(t => t.texture).filter(Boolean))).size, ground.length, 'replaced tiles are released');
+});
+
+test('zooming out or cutting away never shows a hole once the arena has been seen', () => {
+  const { frame, hold } = zoomScene();
+  hold(0.1); hold(1);
+  for (let i = 1; i <= 60; i++) assert.ok(!frame(10 ** (-i / 60)).includes(0), `hole on frame ${i}`);
+  assert.deepEqual(hold(0.1), [8]);
+  hold(1);
+  assert.ok(!frame(0.1).includes(0), 'the arena is still held, so a cut back to it is immediate');
+  for (let i = 0; i < 40; i++) assert.ok(!frame(1, 3000, 2000).includes(0), 'a cut to a close view elsewhere');
+});
+
+test('a small zoom scales the tiles, and redraws them only when it stops', () => {
+  const { cache, frame, hold } = zoomScene();
+  hold(1);
+  let builds = 0; const rasterise = cache.rasterise;
+  cache.rasterise = function (...args) { builds++; return rasterise.apply(this, args); };
+  for (let i = 1; i <= 30; i++) frame(1 + i * 0.01);
+  assert.equal(builds, 0); assert.equal(cache.settled, false, 'a capture must not mistake scaled tiles for finished ones');
+  assert.deepEqual(hold(1.3), [16 / 21]);
+});
+
+test('new art fades in over what it replaces, never through to the void', () => {
+  const { ground, frame, hold } = zoomScene();
+  hold(1);
+  const alphas = [];
+  for (let i = 0; i < 80; i++) {
+    assert.ok(!frame(1.3).includes(0), `frame ${i} shows the void`);
+    alphas.push(Math.max(0, ...ground.filter(t => t.visible && t.scale === 16 / 21).map(t => t.alpha)));
+  }
+  const steps = alphas.slice(1).map((a, i) => a - alphas[i]);
+  assert.ok(alphas.at(-1) === 1 && steps.every(step => step >= 0 && step < 0.1), `one even fade: ${alphas.filter(a => a > 0 && a < 1).map(a => a.toFixed(2))}`);
+  assert.ok(ground.every(t => t.scale === 16 / 21), 'the replaced tiles are released after it');
+});
+
+test('a wall keeps its colors as it thins (11.2.2)', () => {
+  const skin = readPolygonSkin(art.get('wall-building').art);
+  const drawn = (zoom, detailed, thickness) => {
+    const width = silhouetteWidth(zoom), merged = thickness < width + 4 / zoom, paint = { surface: 0x9a6a50, 'surface.outline': 0x1b2026, 'surface.accent': 0xd8b070 };
+    const outline = skin.bands.find(b => b.id === 'outline'), stripes = skin.bands.filter(b => b !== outline);
+    const color = wallColor(skin, outline, stripes, role => paint[role], thickness)(width, merged, detailed);
+    // The mean over the wall's drawn width: contour, then stripes, then face.
+    const ink = Math.min(2 * width, thickness + width), stripe = detailed && !merged ? 2 * stripes[0].width : 0, face = thickness + width - ink - stripe;
+    return [16, 8, 0].map(shift => [['surface.outline', ink], ['surface.accent', stripe], ['surface', face]]
+      .reduce((sum, [role, share]) => sum + (color(role) >> shift & 255) * share, 0) / (thickness + width));
+  };
+  // At whole-arena zoom the pen is wider than the wall, and covers all of it.
+  for (const thickness of [12, 9]) {
+    const near = drawn(1.12, true, thickness);
+    for (const zoom of [0.45, 0.3, 0.2, 0.15, 0.1, 0.0625]) for (const [i, channel] of drawn(zoom, false, thickness).entries())
+      assert.ok(Math.abs(channel - near[i]) < 12, `${thickness} thick, ${zoom}x channel ${i}: ${channel.toFixed(0)} against ${near[i].toFixed(0)} at play zoom`);
+  }
+});
+
+test('a camera that stops at another tile size before its replacement has a tile starts a new one', () => {
+  const { cache, frame, hold, stall } = zoomScene();
+  // Near the origin, where a tile of either size has the same small coordinates and is not released as far away.
+  hold(0.6, 1000, 500);
+  // Nothing gets built while the camera cuts to one tile size and comes to rest at the next.
+  const resume = stall();
+  frame(0.38, 1000, 500);
+  for (let i = 0; i < 20; i++) frame(0.24, 1000, 500);
+  resume();
+  hold(0.24, 1000, 500);
+  assert.deepEqual([...new Set([...cache.tiles.values()].map(t => t.level))], [1], 'no tile of the other size is left behind');
+  assert.ok([...cache.tiles.values()].every(t => t.empty || t.resolution > 0), 'and none is left unbuilt');
+});
+
+test('ground the backdrop already shows stays opaque when the new set takes it over', () => {
+  const { cache, frame, hold } = zoomScene();
+  hold(1);
+  let covered = false;
+  for (let i = 0; i < 160; i++) {
+    // The second zoom is the one the backdrop was drawn for, reached with the replacement partly built.
+    const whole = !frame(i < 35 ? 0.11 : 0.125).includes(0);
+    assert.ok(whole || !covered, `frame ${i} shows the void again`);
+    covered ||= whole;
+  }
+  assert.ok(covered && cache.settled);
 });

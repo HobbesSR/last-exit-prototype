@@ -13,7 +13,7 @@ import { ART_BINDINGS, FURNITURE_BINDINGS, TRANSIT_ART, decalBinding, runAccent,
 import { fitPoint, recordPoint, pointSize } from './point-drawer.js';
 import { readPolygonSkin, drawPolygon, polygonBounds, recordPolygonEdge } from './polygon-drawer.js';
 import { readOverdrawSkin } from './overdraw-drawer.js';
-import { minimumSpan } from './silhouette-pen.js';
+import { minimumSpan, contourStrength, stripeShare } from './silhouette-pen.js';
 import { polygonExposure } from './polygon-exposure.js';
 import { claimRunColliders, defaultRunTheme, obstacleRun } from '../shared/run-geometry.ts';
 import { readRunSkin, missingRunPieces, recordRun } from './run-drawer.js';
@@ -212,17 +212,34 @@ function wallMaterialBreaks(g, points, color) {
   }
 }
 
+/**
+ * A wall's colors at a distance (11.2.2), inferred once from how wide its skin draws each part. Once its stripes
+ * are too fine to draw, the face takes their share of color, and once the pen covers most of the wall (`merged`),
+ * the contour gives way to that face, which also takes the share of `rims`, the bands along one side. Returns the `color(role)` for a tile's pen.
+ */
+export function wallColor(skin, contour, stripes, color, thickness, rims = []) {
+  const face = color(skin.fill.role), line = color(contour.role);
+  const far = stripes.reduce((c, b) => mix(c, color(b.role), b.alpha * stripeShare(thickness, b.width)), face);
+  const farthest = rims.reduce((c, b) => mix(c, color(b.role), b.alpha * stripeShare(thickness, b.width / 2)), far);
+  return (width, merged, detailed) => {
+    const plain = merged ? farthest : detailed ? face : far;
+    const ink = merged ? mix(plain, line, contourStrength(thickness, width)) : line;
+    return role => role === skin.fill.role ? plain : role === contour.role ? ink : color(role);
+  };
+}
+
 // Walls retain the same exposed spans at every scale. The face and the
 // centered outline are chosen together when a tile is built (11.2).
 function recordWall(cache, points, skin, color, exposed, accent, faces = null, thickness = minimumSpan(points)) {
   const outline = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
   const details = skin.bands.filter(b => b !== outline);
   const bounds = polygonBounds(points, skin, { accent });
+  const paint = wallColor(skin, outline, details.filter(b => b.kind === 'line'), color, thickness,
+    accent ? skin.accents.map(b => ({ ...b, alpha: b.alpha * (accent.alpha ?? 1) })) : []);
   cache.recordWall(bounds, thickness, (g, width, merged, detailed) => {
     const contour = { ...outline, width, d: 0 };
     const bands = detailed && !merged ? [...details, contour] : [contour];
-    const fill = merged ? { ...skin.fill, role: contour.role } : skin.fill;
-    drawPolygon(g, points, { ...skin, fill, bands }, color, exposed, { accent: merged ? null : accent });
+    drawPolygon(g, points, { ...skin, bands }, paint(width, merged, detailed), exposed, { accent: merged ? null : accent });
     if (detailed && !merged) {
       if (faces) faces(g);
       else wallMaterialBreaks(g, points, color);
@@ -611,8 +628,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
         const worn = skinned.get(o);
         if (worn) {
           const tone = rubbleTone(overdraw(`rubble.${worn}`), worn, ink), contour = skin.bands.find(b => b.id === 'outline' || b.id === 'ruin-edge');
-          recordRubble(cache, o, polygon.points, worn, ink, overdraw, minimumSpan(polygon.points), (g, width, merged) =>
-            drawPolygon(g, polygon.points, { ...skin, fill: merged ? { ...skin.fill, role: contour.role } : skin.fill, bands: [{ ...contour, width, d: 0 }] }, role => resolveArtRole(role, { ink, surface: { ...surface, fill: tone } }), obstacleEdges.get(o)));
+          const thickness = minimumSpan(polygon.points), paint = wallColor(skin, contour, [],
+            role => resolveArtRole(role, { ink, surface: { ...surface, fill: tone } }), thickness);
+          recordRubble(cache, o, polygon.points, worn, ink, overdraw, thickness, (g, width, merged) =>
+            drawPolygon(g, polygon.points, { ...skin, bands: [{ ...contour, width, d: 0 }] },
+              paint(width, merged, false), obstacleEdges.get(o)));
         } else {
           const faces = o.appearance?.salvage
             ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)

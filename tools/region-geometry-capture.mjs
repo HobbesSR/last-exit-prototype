@@ -151,7 +151,7 @@ try {
         const { tiles, overheadTiles, groups } = scene.tileCache;
         const ready = tile => tile.empty || tile.resolution > 0;
         // TileCache only queues overhead art for visible groups.
-        return tiles.size > 0 && [...tiles.values()].every(ready)
+        return scene.tileCache.settled !== false && tiles.size > 0 && [...tiles.values()].every(ready)
           && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
       }, { position: follow ? view : null, pilot: salvage && name === 'pilot-1' });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

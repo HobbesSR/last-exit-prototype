@@ -96,7 +96,7 @@ try {
   await page.waitForFunction(() => {
     const s = window.fixture.scene;
     s.tileCache.update(s.cameras.main);
-    return s.tileCache.groups.get('canopy:tree').textures.size === 2;
+    return s.tileCache.settled && s.tileCache.groups.get('canopy:tree').textures.size === 2;
   });
   await page.waitForTimeout(60);
   assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy:tree').alpha), 0.4, 'a restyle keeps the fade');
@@ -177,9 +177,15 @@ try {
   const eastOpaque = await frames(1, 'room-e');
   assert.equal(bothOpaque.alpha, 1);
   assert.equal(eastOpaque.alpha, 1);
+  // The scene is paused, so step it until the restyled ground and roofs have been drawn and faded in.
+  const restyle = palette => page.evaluate(async palette => {
+    const s = window.fixture.scene; s.setPalette(palette);
+    for (let i = 0; i < 100 && !s.tileCache.settled; i++) { s.update(performance.now(), 16); await new Promise(requestAnimationFrame); }
+    if (!s.tileCache.settled) throw new Error(`the ${palette} tiles never settled`);
+  }, palette);
   // Assert continuous fill at the shared wall (x=2040) between abutting roofs (#349).
   // Declared roofs draw in the palette's colors under a restyle too, not in an unset (black) fill.
-  await page.evaluate(() => { const s = window.fixture.scene; s.setPalette('signature'); s.update(performance.now(), 16); });
+  await restyle('signature');
   await page.waitForTimeout(60);
   const { THEMES } = await import('../public/palette.js');
   const signatureRoof = THEMES.signature.colors.roof;
@@ -187,7 +193,7 @@ try {
   const { roofRim } = resolveBuildingAppearance({ x: 2000, y: 100, w: 40, h: 40 }, null, { palette: 'prototype' });
   const perimeterRgb = [roofRim >> 16 & 255, roofRim >> 8 & 255, roofRim & 255];
   assert.deepEqual((await page.evaluate(() => window.fixture.pixel(2020, 120))).slice(0, 3), [signatureRoof >> 16 & 255, signatureRoof >> 8 & 255, signatureRoof & 255], 'a declared roof takes the palette roof color');
-  await page.evaluate(() => { const s = window.fixture.scene; s.setPalette('prototype'); s.update(performance.now(), 16); });
+  await restyle('prototype');
   await page.waitForTimeout(60);
   const interiorPixel = await page.evaluate(() => window.fixture.pixel(2020, 120));
   const seamPixel = await page.evaluate(() => window.fixture.pixel(2040, 120));

@@ -257,9 +257,9 @@ try {
   const [sigGround, sigGroundCount] = dominantNear(await screenRgbCounts(), expectedGround('signature'));
   assert.ok(sigGroundCount > 1000, 'the signature ground is on screen');
   await dev.locator('#dev-palette').selectOption('prototype');
-  // Tiles redraw over a few frames; wait for the old ground to go rather than a fixed 300 ms (#699).
-  let staleGround;
-  for (const deadline = Date.now() + 3000; (staleGround = countRgb(await screenRgbCounts(), sigGround)) >= 100 && Date.now() < deadline;) {
+  // Tiles redraw and fade in over a few frames; wait for the new ground to show and the old to go rather than a fixed 300 ms (#699).
+  let staleGround, counts;
+  for (const deadline = Date.now() + 3000; (counts = await screenRgbCounts(), staleGround = countRgb(counts, sigGround), staleGround >= 100 || dominantNear(counts, expectedGround('prototype'))[1] <= 1000) && Date.now() < deadline;) {
     await dev.waitForTimeout(50);
   }
   const styled = await dev.evaluate(() => window.arenaDebug());

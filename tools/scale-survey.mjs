@@ -156,7 +156,7 @@ if (shots.length) {
         const { scene, camera } = window.fixture, view = scene.cameraView();
         if (view.x !== camera.x || view.y !== camera.y || view.zoom !== camera.zoom) return false;
         const { tiles, overheadTiles, groups } = scene.tileCache, ready = t => t.empty || t.resolution > 0;
-        return tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
+        return scene.tileCache.settled !== false && tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
       }, undefined, { timeout: 60_000 });
       await page.waitForTimeout(700);
       const file = `${folder}/${shot.name}.png`;
