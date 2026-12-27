@@ -113,12 +113,14 @@ function tearRoof(template: ElementTemplate, room: CityRoom, block: CellBox, ran
 
 /** How often a street between two blocks has a car left in it. */
 const CARS = 0.6;
-/** A car left at the side of some streets between blocks, its boot already emptied, where nobody's door is. The rest of the street stays clear. */
-function parkCars(boxes: readonly CellBox[], kept: readonly CellBox[], random: Random, size: number): { element: RegionElement; box: CellBox }[] {
+/** A car left at the side of some streets between blocks, its boot already emptied, where nobody's door is and the ground may be filled. The rest of the street stays clear. */
+function parkCars(boxes: readonly CellBox[], open: (x: number, y: number) => boolean, kept: readonly CellBox[], random: Random, size: number): { element: RegionElement; box: CellBox }[] {
   const cars: { element: RegionElement; box: CellBox }[] = [];
   for (const b of boxes) for (const flat of [false, true]) {
     if (!boxes.some(o => flat ? o.x === b.x && o.y === b.y + BLOCK + STREET : o.y === b.y && o.x === b.x + BLOCK + STREET) || random.next() >= CARS) continue;
     const spots = Array.from({ length: BLOCK - CAR_BODY.long + 1 }, (_, i) => [0, STREET - CAR_BODY.wide].map(side => flat ? { x: b.x + i, y: b.y + BLOCK + side, w: CAR_BODY.long, h: CAR_BODY.wide } : { x: b.x + BLOCK + side, y: b.y + i, w: CAR_BODY.wide, h: CAR_BODY.long })).flat()
+      // Two bays can lie a street apart across ground that is kept clear.
+      .filter(s => cellsOf(s).every(c => open(c.x, c.y)))
       // The bodywork is a cell narrower than its space, so a door across the street is no matter.
       .filter(s => { const [dx, dy] = flat ? [0, 0.4] : [0.4, 0]; return kept.every(k => s.x + dx >= k.x + k.w || k.x >= s.x + s.w - dx || s.y + dy >= k.y + k.h || k.y >= s.y + s.h - dy); });
     const box = spots[random.int(0, Math.max(0, spots.length - 1))], form = CAR_FORMS[random.int(0, CAR_FORMS.length - 1)]!, paint = random.int(0, CAR_PAINTS.length - 1), ahead = random.next() < 0.5;
@@ -191,12 +193,12 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   const rooms = blocks.flatMap(b => b.rooms), sealed = sealedCells(blocks.flatMap(b => b.sealed)), shut = new Set([...sealed, ...rooms.flatMap(cellsOf)].map(cellKey));
   const loot = placeRoomLoot(brief, building, rooms, depth);
   const furniture = furnishRooms(rooms, room => JOBS[room.use], [...kept, ...loot.map(site => lootFloor(site, size))], random, size, 'block', []);
-  const cars = parkCars(boxes, [...kept, ...canopies], random, size);
+  const cars = parkCars(boxes, fill.has, [...kept, ...canopies], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...glass, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });
   const elements = [...building, ...furniture, ...cars.map(c => c.element), ...outside];
   // A room's area already covers its furniture.
   const areas = [...building, ...cars.map(c => c.element), ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('City blocks left their fill.');
   return { ...builtRegion(brief, elements, loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
-    ways, brokenWindows: broken, awnings: canopies.length, cars: cars.length, sealed: rooms.filter(r => !depth.has(r.id)).length, missedOpenings: missed, furniture: furniture.length, outside: outside.length }), sealed };
+    ways, brokenWindows: broken, awnings: canopies.length, cars: cars.length, unreachableRooms: rooms.filter(r => !depth.has(r.id)).length, missedOpenings: missed, furniture: furniture.length, outside: outside.length }), sealed };
 }

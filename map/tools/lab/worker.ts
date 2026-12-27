@@ -42,7 +42,7 @@ export type LabReply =
 function drill(brief: RegionBrief, stored: RegionResult<RegionElement>): Omit<Extract<LabReply, { kind: "drill" }>, "ms"> {
   const traces: BuildingTrace[] = [];
   const rebuilt = buildRegion(brief, undefined, (trace) => traces.push(trace));
-  return { kind: "drill", id: brief.id, traces, lots: brief.type === "block" ? planBlock(brief).lots : [], difference: firstDifference(regionResultContent(rebuilt), regionResultContent(stored)) };
+  return { kind: "drill", id: brief.id, traces, lots: brief.type === "block" && !stored.manifest.cityBlocks ? planBlock(brief).lots : [], difference: firstDifference(regionResultContent(rebuilt), regionResultContent(stored)) };
 }
 
 function answer(request: LabRequest): LabReply {

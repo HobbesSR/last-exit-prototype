@@ -46,9 +46,11 @@ export function sealProblems(result: Sealable & Pick<RegionResult, 'loot' | 'cor
       if (ground.delete(cellKey(next))) reached.push(next);
     if (ground.size) problems.push(`The seal cuts the region's ground in two at ${[...ground.keys()][0]}.`);
   }
+  // A body flush against a seal is beside it, as a wall that lines one is.
+  const last = (at: number, half: number) => half > 0 ? Math.ceil((at + half) / size) - 1 : Math.floor(at / size);
   const over = (x: number, y: number, hx = 0, hy = 0): boolean => {
-    for (let j = Math.floor((y - hy) / size); j <= Math.floor((y + hy) / size); j++)
-      for (let i = Math.floor((x - hx) / size); i <= Math.floor((x + hx) / size); i++) if (shut.has(`${i},${j}`)) return true;
+    for (let j = Math.floor((y - hy) / size); j <= last(y, hy); j++)
+      for (let i = Math.floor((x - hx) / size); i <= last(x, hx); i++) if (shut.has(`${i},${j}`)) return true;
     return false;
   };
   for (const site of loot) {

@@ -81,13 +81,14 @@ function pocketEdges(map) {
  * A pocket of void beside a roof is a tower above it, so its edge is drawn again over the roof: the shadow on the roof and the
  * coping over the eave (#1835). It fades with the roof, and the same edge on the ground takes over.
  */
-function recordPocketEdges(cache, key, roof, pockets, skin, color) {
+function recordPocketEdges(cache, key, group, roof, pockets, skin, color) {
   const bands = skin.bands.filter(b => b.kind === 'band'), coping = bands.filter(b => b.d0 >= 0), shadow = bands.filter(b => b.d0 < 0), reach = Math.max(...coping.map(b => b.d1)), cast = -Math.min(...shadow.map(b => b.d0));
   const record = (...box) => cache.record(...box, key);
   for (const c of roof.cells) {
     const { x, y, w, h } = cellBox(roof, c);
     for (const [nx, ny, x1, y1, x2, y2] of [[0, -1, x, y, x + w, y], [0, 1, x, y + h, x + w, y + h], [-1, 0, x, y, x, y + h], [1, 0, x + w, y, x + w, y + h]]) {
       if (!pockets.edges.some(e => e.nx === nx && e.ny === ny && e.x1 <= x1 && e.x2 >= x2 && e.y1 <= y1 && e.y2 >= y2)) continue;
+      growGroup(group, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, reach + 1);
       recordPolygonEdge(record, { x1, y1, x2, y2, nx, ny }, skin, color);
       // The coping carries on round a corner of the roof that stands into the pocket.
       const [tx, ty] = [Math.sign(x2 - x1), Math.sign(y2 - y1)];
@@ -364,6 +365,12 @@ function growGroup(group, box, pad) {
   b.w = right - b.x; b.h = bottom - b.y;
 }
 
+/** Whether an awning hangs over the whole of a window: from the same side of the building, and past both ends of the glass. */
+function coversWindow(a, d) {
+  if (a.side !== d.side || a.x >= d.x + d.w || d.x >= a.x + a.w || a.y >= d.y + d.h || d.y >= a.y + a.h) return false;
+  return d.side === 'N' || d.side === 'S' ? a.x <= d.x && a.x + a.w >= d.x + d.w : a.y <= d.y && a.y + a.h >= d.y + d.h;
+}
+
 /** An awning as a run along its wall, in the paint its theme names. It goes into its roof's group first, so the eave covers its back edge. */
 function recordAwning(cache, key, group, { art, ink, overrides }, d) {
   const x = d.x + d.w / 2, y = d.y + d.h / 2, [ends, thickness] = {
@@ -463,8 +470,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       const surface = windowSurface(map, d);
       if (surface === 'shared') continue;
       // An awning hangs over the glass from the same roof, so no pane is seen past the eave there.
-      const awning = surface !== 'ground' && awnings.find(a => a.x < d.x + d.w && d.x < a.x + a.w && a.y < d.y + d.h && d.y < a.y + a.h);
-      if (awning) { hung.set(surface.id, [...hung.get(surface.id) ?? [], awning]); continue; }
+      const awning = surface !== 'ground' && awnings.find(a => coversWindow(a, d));
+      if (awning) {
+        if (![...hung.values()].some(over => over.includes(awning))) hung.set(surface.id, [...hung.get(surface.id) ?? [], awning]);
+        continue;
+      }
       if (surface !== 'ground') {
         if (!exteriorPanes.has(surface.id)) exteriorPanes.set(surface.id, []);
         exteriorPanes.get(surface.id).push(d);
@@ -700,7 +710,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
       if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, role, overdraw);
     }
-    if (pockets) recordPocketEdges(cache, key, roof, pockets, voidSkin, themeRole);
+    if (pockets) recordPocketEdges(cache, key, group, roof, pockets, voidSkin, themeRole);
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);
       if (!wantsVent && !resolved.roofMarks.length) continue;

@@ -900,19 +900,27 @@ test('smashed glass lies on the ground, and an awning hangs from its roof over w
     const { bounds } = hung.groups.get('roof:shop');
     assert.ok(bounds.x <= awning.x && bounds.y <= awning.y && bounds.x + bounds.w >= awning.x + awning.w && bounds.y + bounds.h >= awning.y + awning.h, `${side}: the group holds it all`);
   }
+  // Round a corner from its own window, an awning leaves the other window's pane alone, and one over two windows hangs once.
+  const south = { side: 'S', marks: 'window', theme: 'plain', x: 240, y: 340, w: 96, h: 24 }, east = { side: 'E', marks: 'window', theme: 'plain', x: 340, y: 240, w: 24, h: 96 };
+  const past = { side: 'S', marks: 'awning', theme: 'weatheredCoral', x: 230, y: 330, w: 120, h: 36 }, only = record([south, past]), both = record([south, east, past]);
+  assert.equal(counts(both)[1], counts(only)[1] + 1, 'the east pane is still drawn');
+  assert.equal(rects(both), rects(only), 'and the awning casts once');
+  const halves = [240, 296].map(x => ({ ...south, x, w: 40 }));
+  assert.deepEqual([counts(record([...halves, past])), rects(record([...halves, past]))], [counts(only), rects(only)], 'one awning over two windows');
 });
 
 test('a pocket of void beside a roof raises its edge over the roof, and the map\'s own edge does not', () => {
   const S = 40, drawn = (width, holes) => {
     const cells = [0, 1].map(x => ({ x, y: 0 })), rows = Array.from({ length: 6 }, (_, y) => ({ y, runs: holes(y) }));
-    const { map } = arena({ cols: 3, rows: 3, roofs: [{ id: 'r', buildingId: 'b', origin: { x: 80, y: 80 }, bounds: { x: 80, y: 80, w: 80, h: 40 }, cellSize: S, cells }], buildings: [{ id: 'b', x: 80, y: 80, w: 80, h: 40 }] });
+    const { map } = arena({ cols: 3, rows: 3, roofs: [{ id: 'r', buildingId: 'b', origin: { x: 80, y: 80 }, bounds: { x: 80, y: 80, w: 80, h: 40 }, cellSize: S, cells, overhang: 0 }], buildings: [{ id: 'b', x: 80, y: 80, w: 80, h: 40 }] });
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     recordStatic(cache, { ...map, width, height: 240, playableArea: { cellSize: S, rows } }, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
-    return cache.overheadDrawings.length;
+    return { count: cache.overheadDrawings.length, bounds: cache.groups.get('roof:r').bounds };
   };
-  const plain = drawn(240, () => [[0, 6]]);
-  assert.ok(drawn(240, y => y === 3 ? [[0, 2], [4, 6]] : [[0, 6]]) >= plain + 2, 'an edge over each of the two roof cells');
-  assert.equal(drawn(240, y => y >= 3 ? [[0, 2], [4, 6]] : [[0, 6]]), plain, 'void that runs out to the edge of the map stays as it was');
+  const { count: plain } = drawn(240, () => [[0, 6]]), pocket = drawn(240, y => y === 3 ? [[0, 2], [4, 6]] : [[0, 6]]);
+  assert.ok(pocket.count >= plain + 2, 'an edge over each of the two roof cells');
+  assert.ok(pocket.bounds.y + pocket.bounds.h >= 130, 'and the group holds all 10 units of coping');
+  assert.equal(drawn(240, y => y >= 3 ? [[0, 2], [4, 6]] : [[0, 6]]).count, plain, 'void that runs out to the edge of the map stays as it was');
 });
 
 test('salvage draws distinct fitted details in both orientations', () => {

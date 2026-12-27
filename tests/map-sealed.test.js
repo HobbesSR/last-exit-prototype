@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openCells, sealProblems, sealedCells } from '../map/kernel/sealed.ts';
+import { containerFootprint } from '../map/kernel/contract.ts';
 import { rect as shapeRect } from '../shared/shape.ts';
 import { insideMap } from '../shared/playable-area.ts';
 import { lineClear } from '../shared/sight.ts';
@@ -71,6 +72,9 @@ test('a map refuses loot, sites and geometry in a seal, but not a wall that line
   refuses({ elements: [wall('straddling', 4, 3.9, 4, 0.2)] }, /straddling is inside/);
   refuses({ elements: [wall('partition', 5.95, 4.2, 0.1, 2.5)] }, /partition is inside/);
   alone({ sealed: middle, elements: [wall('rim', 4, 3.75, 4, 0.25), wall('beside', 2, 4, 2, 1)], loot: [{ x: 3 * S, y: 2 * S, table: 'general' }] });
+  // A container may stand flush against any side of it.
+  const { hx, hy } = containerFootprint('gun-case', undefined);
+  for (const [x, y] of [[4 * S - hx, 5 * S], [8 * S + hx, 5 * S], [6 * S, 4 * S - hy], [6 * S, 7 * S + hy]]) alone({ sealed: middle, loot: [{ x, y, table: 'general', kind: 'gun-case' }] });
 });
 
 test('a region gathers the seals its lots declare', () => {

@@ -122,6 +122,15 @@ test('shops have wide fronts, some smashed open, and an awning never covers a wa
   assert.ok(awnings >= cases.length && smashed >= cases.length && wide >= cases.length, `${awnings} awnings, ${smashed} smashed, ${wide} wide`);
 });
 
+test('a car stays off ground kept clear between two blocks', () => {
+  // The run splits the site into two bays a street apart, and nothing may stand on the ground it keeps clear.
+  const mask = [cellsOf(50, 24), [portal('v', 0, 10), portal('v', 50, 10)]], kept = [{ axis: 'v', x: 23, y: 0, length: 24 }];
+  for (let seed = 1; seed <= 6; seed++) {
+    const { manifest } = buildBlock({ ...briefFor(seed, mask), internalGuaranteed: kept });
+    assert.deepEqual([manifest.cityBlocks, manifest.cars], [2, 0], `${seed}`);
+  }
+});
+
 test('a build repeats, and its blocks and other seeds differ', () => {
   assert.deepEqual(buildRegion(briefFor(1, LIVE)), buildRegion(briefFor(1, LIVE)));
   const shapes = ({ result }) => [0, 1, 2].map(i => result.sealed.filter(c => c.x >= 2 + 24 * i && c.x < 22 + 24 * i).map(c => `${c.x - 24 * i},${c.y}`).join());
