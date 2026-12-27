@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { TileCache, SHADOW_FLOOR } = await import('../public/tile-cache.js');
-const { drawObstacle } = await import('../public/static-drawing.js');
+const { drawObstacle, wallColor } = await import('../public/static-drawing.js');
+const { readPolygonSkin } = await import('../public/polygon-drawer.js');
+const { silhouetteWidth } = await import('../public/silhouette-pen.js');
 const { themeColors, groundShadowTiers, groundShadowTier } = await import('../public/palette.js');
 const { SHADOW_TIERS, shadowPad, obstacleShadowTier } = await import('../public/ground-shadow.js');
 const { compileCatalog } = await import('../public/art-catalog.js');
@@ -33,11 +35,11 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
 test('wall tiles track the four-pixel face cutoff, detail and quantized stroke independently', () => {
   const graphics = { clear() { return this; }, setScale() { return this; } };
   const texture = {
-    ...graphics, setOrigin() { return this; }, setVisible() {}, draw() {}, destroy() {},
+    ...graphics, setOrigin() { return this; }, setVisible() { return this; }, setAlpha() { return this; }, draw() {}, destroy() {},
   };
   const cache = new TileCache({
     make: { graphics: () => graphics }, add: { renderTexture: () => texture },
-  }, { addAt() {}, sendToBack() {} }, {});
+  }, { addAt() {}, sendToBack() {}, moveTo() {} }, {});
   const builds = [];
   cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged, detailed) => {
     builds.push([width, merged, detailed]);
@@ -139,11 +141,13 @@ function zoomScene() {
   const graphics = { clear() { return this; }, setScale() { return this; }, fillRect() { return this; } };
   const world = {
     addAt(texture, at) { ground.splice(at, 0, texture); },
+    moveTo(texture, at) { ground.splice(ground.indexOf(texture), 1); ground.splice(at, 0, texture); },
     sendToBack(texture) { ground.splice(ground.indexOf(texture), 1); ground.unshift(texture); },
   };
   const cache = new TileCache({ make: { graphics: () => graphics }, add: { renderTexture: (x, y, width, height) => {
-    const texture = { x, y, width, height, visible: true, scale: 1, clear() { return this; }, setOrigin() { return this; }, draw() {},
+    const texture = { x, y, width, height, visible: true, alpha: 1, scale: 1, clear() { return this; }, setOrigin() { return this; }, draw() {},
       setScale(scale) { this.scale = scale; return this; }, setVisible(visible) { this.visible = visible; return this; },
+      setAlpha(alpha) { this.alpha = alpha; return this; },
       destroy() { ground.splice(ground.indexOf(this), 1); } };
     return texture;
   } } }, world, {});
@@ -152,6 +156,9 @@ function zoomScene() {
   let clock = 0;
   cache.rasterise = function (...args) { clock += 9; return rasterise.apply(this, args); };
   const at = (x, y) => ground.findLast(t => t.visible && x >= t.x && y >= t.y && x < t.x + t.width * t.scale && y < t.y + t.height * t.scale);
+  /** How much of the void shows through the ground at a point: 0 behind any opaque tile. */
+  const bare = (x, y) => ground.filter(t => t.visible && x >= t.x && y >= t.y && x < t.x + t.width * t.scale && y < t.y + t.height * t.scale)
+    .reduce((left, t) => left * (1 - t.alpha), 1);
   /** Step one frame; the texel sizes of the ground drawn over the view, with 0 for a hole. */
   const frame = (zoom, x = 8192, y = 4096) => {
     const now = performance.now; performance.now = () => clock;
@@ -159,7 +166,7 @@ function zoomScene() {
     const seen = new Set();
     for (let i = 0; i <= 20; i++) for (let j = 0; j <= 10; j++) {
       const wx = x + (i / 20 - 0.5) * 990 / zoom, wy = y + (j / 10 - 0.5) * 490 / zoom;
-      if (wx > 0 && wy > 0 && wx < 16384 && wy < 8192) seen.add(at(wx, wy)?.scale ?? 0);
+      if (wx > 0 && wy > 0 && wx < 16384 && wy < 8192) seen.add(bare(wx, wy) > 0 ? 0 : at(wx, wy).scale);
     }
     return [...seen];
   };
@@ -187,7 +194,7 @@ test('zooming out or cutting away never shows a hole once the arena has been see
   for (let i = 1; i <= 60; i++) assert.ok(!frame(10 ** (-i / 60)).includes(0), `hole on frame ${i}`);
   assert.deepEqual(hold(0.1), [8]);
   hold(1);
-  assert.deepEqual(frame(0.1), [8], 'the arena is still held, so a cut back to it is immediate');
+  assert.ok(!frame(0.1).includes(0), 'the arena is still held, so a cut back to it is immediate');
   for (let i = 0; i < 40; i++) assert.ok(!frame(1, 3000, 2000).includes(0), 'a cut to a close view elsewhere');
 });
 
@@ -199,4 +206,33 @@ test('a small zoom scales the tiles, and redraws them only when it stops', () =>
   for (let i = 1; i <= 30; i++) frame(1 + i * 0.01);
   assert.equal(builds, 0); assert.equal(cache.settled, false, 'a capture must not mistake scaled tiles for finished ones');
   assert.deepEqual(hold(1.3), [16 / 21]);
+});
+
+test('new art fades in over what it replaces, never through to the void', () => {
+  const { ground, frame, hold } = zoomScene();
+  hold(1);
+  const alphas = [];
+  for (let i = 0; i < 80; i++) {
+    assert.ok(!frame(1.3).includes(0), `frame ${i} shows the void`);
+    alphas.push(Math.max(0, ...ground.filter(t => t.visible && t.scale === 16 / 21).map(t => t.alpha)));
+  }
+  const steps = alphas.slice(1).map((a, i) => a - alphas[i]);
+  assert.ok(alphas.at(-1) === 1 && steps.every(step => step >= 0 && step < 0.1), `one even fade: ${alphas.filter(a => a > 0 && a < 1).map(a => a.toFixed(2))}`);
+  assert.ok(ground.every(t => t.scale === 16 / 21), 'the replaced tiles are released after it');
+});
+
+test('a wall keeps its colors as it thins (11.2.2)', () => {
+  const skin = readPolygonSkin(art.get('wall-building').art);
+  const drawn = (zoom, detailed) => {
+    const width = silhouetteWidth(zoom), thickness = 12, merged = thickness < width + 4 / zoom, paint = { surface: 0x9a6a50, 'surface.outline': 0x1b2026, 'surface.accent': 0xd8b070 };
+    const outline = skin.bands.find(b => b.id === 'outline'), stripes = skin.bands.filter(b => b !== outline);
+    const color = wallColor(skin, outline, stripes, role => paint[role], thickness)(width, merged, detailed);
+    // The mean over the wall's drawn width: contour, then stripes, then face.
+    const ink = Math.min(2 * width, thickness + width), stripe = detailed && !merged ? 2 * stripes[0].width : 0, face = thickness + width - ink - stripe;
+    return [16, 8, 0].map(shift => [['surface.outline', ink], ['surface.accent', stripe], ['surface', face]]
+      .reduce((sum, [role, share]) => sum + (color(role) >> shift & 255) * share, 0) / (thickness + width));
+  };
+  const near = drawn(1.12, true);
+  for (const zoom of [0.45, 0.3, 0.2, 0.15]) for (const [i, channel] of drawn(zoom, false).entries())
+    assert.ok(Math.abs(channel - near[i]) < 12, `${zoom}x channel ${i}: ${channel.toFixed(0)} against ${near[i].toFixed(0)} at play zoom`);
 });

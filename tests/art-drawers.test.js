@@ -25,6 +25,7 @@ const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, FURNITURE_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
 const { themeColors, mix } = await import('../public/palette.js');
+const { contourStrength } = await import('../public/silhouette-pen.js');
 const { arena } = await import('./helpers/arena.js');
 const { compileAuthoredReference } = await import('../map/micro/authored-reference.ts');
 const { stampBuiltMap } = await import('../map/micro/adapter.ts');
@@ -425,37 +426,39 @@ function drawnAlong(outline, cache) {
     .filter(([m]) => m === 'fillPoints' || m === 'strokePoints').map(([, [points]]) => points.map(along).filter(d => d !== null));
 }
 
-test('ruin camera pen changes only surface body and accent roles', () => {
+// A thin run (11.2.2) keeps its face, and its contour gives way to it: a color between the two.
+const thinInk = (face, ink, pen) => mix(face, ink, contourStrength(10, pen));
+test('ruin camera pen changes only its contour', () => {
   const source = readFileSync(new URL('../public/assets/art/run-ruin.svg', import.meta.url), 'utf8')
     .replace('</g>\n  <g id="cap">', '<line data-stroke-role="material.light" x1="0" y1="0" x2="40" y2="0" stroke="#fff" stroke-width="3"/><rect data-role="material.dark" x="0" y="-2" width="40" height="2" fill="#333"/></g>\n  <g id="cap">');
   const skin = readRunSkin(compileSvg(source, 'themed-ruin.svg'));
   const walls = [];
   const cache = { wallCache: { recordWall(bounds, thickness, draw) { walls.push(draw); } } };
   const outline = { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
-  const colors = { surface: 1, 'surface.accent': 2, 'material.light': 3, 'material.dark': 4 };
+  const colors = { surface: 0xc08040, 'surface.accent': 0x203040, 'material.light': 3, 'material.dark': 4 };
   recordRun(cache, outline, skin, role => colors[role], 10);
   for (const thinFace of [false, true]) {
     const { g, calls } = recorder();
     for (const draw of walls) draw(g, 7, thinFace);
-    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 7 && args[1] === 2));
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 7 && args[1] === (thinFace ? thinInk(0xc08040, 0x203040, 7) : 0x203040)));
     assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === 3));
-    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === (thinFace ? 2 : 1)));
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === 0xc08040));
     assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === 4));
   }
 });
 
-test('hedge camera pen and thin face use the outline while keeping the gap clear', () => {
+test('hedge camera pen and thin face keep the gap clear', () => {
   const skin = readRunSkin(asset('run-hedge'));
   const walls = [];
   const cache = { wallCache: { recordWall(bounds, thickness, draw) { walls.push(draw); } } };
   const outline = { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], gaps: [{ at: 40, span: 20 }] };
-  const colors = { surface: 1, 'surface.accent': 2 };
+  const colors = { surface: 0xc08040, 'surface.accent': 0x203040 };
   recordRun(cache, outline, skin, role => colors[role], 10);
   for (const thinFace of [false, true]) {
     const { g, calls } = recorder();
     for (const draw of walls) draw(g, 3, thinFace);
-    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === 2));
-    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === (thinFace ? 2 : 1)));
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === (thinFace ? thinInk(0xc08040, 0x203040, 3) : 0x203040)));
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === 0xc08040));
     for (const [method, args] of calls) if (method === 'fillPoints') {
       const xs = args[0].map(point => point.x);
       assert.ok(Math.max(...xs) <= 40 || Math.min(...xs) >= 60);
@@ -468,14 +471,14 @@ test('pipe contour uses the camera pen and thin face while retaining its highlig
   const walls = [];
   const cache = { contourRole: 'surface.outline', wallCache: { recordWall(bounds, thickness, draw) { walls.push(draw); } } };
   const outline = { points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], gaps: [{ at: 40, span: 20 }] };
-  const colors = { surface: 1, 'surface.outline': 2, 'surface.accent': 3 };
+  const colors = { surface: 0xc08040, 'surface.outline': 0x203040, 'surface.accent': 3 };
   recordRun(cache, outline, skin, role => colors[role], 10);
   for (const thinFace of [false, true]) {
     const { g, calls } = recorder();
     for (const draw of walls) draw(g, 3, thinFace);
-    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === 2));
-    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 2 && args[1] === (thinFace ? 2 : 3)));
-    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === (thinFace ? 2 : 1)));
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 3 && args[1] === (thinFace ? thinInk(0xc08040, 0x203040, 3) : 0x203040)));
+    assert.ok(calls.some(([method, args]) => method === 'lineStyle' && args[0] === 2 && args[1] === 3), 'the highlight stays');
+    assert.ok(calls.some(([method, args]) => method === 'fillStyle' && args[0] === 0xc08040));
     for (const [method, args] of calls) if (method === 'fillPoints') {
       const xs = args[0].map(point => point.x);
       assert.ok(Math.max(...xs) <= 40 || Math.min(...xs) >= 60);

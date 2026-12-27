@@ -39,6 +39,8 @@ const GROUND = 0, OBJECT = 1;
 // Floor eraser marker for building shadows: erases every building's interior floor from the `roof` tier (#1695 B3, #1721).
 export const SHADOW_FLOOR = 'floor';
 const SHADOW_TEXTURE = 'tile-cache-shadow';
+// Art that comes into view already on screen fades in over what it replaces, for this many milliseconds (#1742).
+const FADE_MS = 200;
 
 /** How a tile is drawn at a zoom: its size, its texels per world unit, and the pen of its walls. */
 function specFor(zoom) {
@@ -75,7 +77,8 @@ const ratio = (a, b) => Math.max(a / b, b / a);
  *
  * Tiles live in sets, each drawn for one zoom. `front` is on screen. When the zoom leaves it behind, `next` is
  * built out of sight and takes its place whole, so a view never mixes tiles of two zooms (#1742). `backdrop` is
- * a coarse set of ground alone, shown beneath only where `front` has a hole.
+ * a coarse set of ground alone, shown beneath only where `front` has a hole. `leaving` is the set `front` has just
+ * replaced, kept beneath it while it fades in.
  */
 export class TileCache {
   /** `layers` maps an overhead group's layer name to the container its tiles join. */
@@ -91,14 +94,14 @@ export class TileCache {
   /** Destroy every texture and forget every drawing and group. */
   reset() {
     for (const set of this.sets()) for (const cache of [set.tiles, set.overheadTiles]) for (const tile of cache.values()) tile.texture?.destroy();
-    this.front = this.next = this.backdrop = null;
+    this.front = this.next = this.backdrop = this.leaving = null;
     /** Frames the zoom has held, and whether the last `update` left every tile it wants drawn for its exact zoom. */
     this.stillFrames = 0; this.zoom = 0; this.settled = false;
     this.drawings = []; this.drawingsByCell = new Map(); this.layerOf = [];
     this.shadows = []; this.shadowsByCell = new Map(); this.shadowTier = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.groups.clear();
   }
-  sets() { return [this.front, this.next, this.backdrop].filter(Boolean); }
+  sets() { return [this.front, this.next, this.backdrop, this.leaving].filter(Boolean); }
   /** The newest set's tiles: the replacement's while one is being built. */
   get tiles() { return (this.next ?? this.front)?.tiles ?? new Map(); }
   get overheadTiles() { return (this.next ?? this.front)?.overheadTiles ?? new Map(); }
@@ -208,9 +211,8 @@ export class TileCache {
         this.layers[group.layer].add(tile.texture);
         group.textures.add(tile.texture);
       }
-      // Over the backdrop, beneath everything else in the world.
-      else this.world.addAt(tile.texture, this.backdrop && this.backdrop.tiles.get(tileKey(tile)) !== tile
-        ? [...this.backdrop.tiles.values()].filter(t => t.texture).length : 0);
+      // The backdrop lies beneath the other ground, and all ground beneath everything else in the world.
+      else this.world.addAt(tile.texture, this.backdrop?.tiles.get(tileKey(tile)) === tile ? 0 : this.ground().length - 1);
     }
     if (overhead) {
       // The rounded allocation can survive a resolution change even when the clipped
@@ -365,6 +367,8 @@ export class TileCache {
     shade.refresh();
     return true;
   }
+  /** Every ground tile that has a texture, once each. */
+  ground() { return [...new Set(this.sets().flatMap(set => [...set.tiles.values()]))].filter(tile => tile.texture); }
   /** Drop sets' tiles that no remaining set shares. */
   release(tiles) {
     const kept = new Set(this.sets().flatMap(set => [...set.tiles.values(), ...set.overheadTiles.values()]));
@@ -383,23 +387,30 @@ export class TileCache {
     if (dropped) this.release([...dropped.tiles.values(), ...dropped.overheadTiles.values()]);
   }
   /** Put the finished `next` on screen, keeping a coarse old set as the backdrop when it covers clearly more ground. */
-  swap() {
+  swap(bare) {
     const old = this.front, backdrop = this.backdrop;
-    this.front = this.next; this.next = null;
+    this.front = this.next; this.next = null; this.leaving = old;
+    // Everything new fades in together. A tile the backdrop was already showing through a hole stays as it is.
+    for (const cache of ['tiles', 'overheadTiles']) for (const [key, tile] of this.front[cache])
+      if (old[cache].get(key) !== tile && !(bare && backdrop?.[cache].get(key) === tile)) tile.shown = 0;
     const area = set => set ? [...set.tiles.values()].filter(tile => tile.texture).length * 4 ** set.spec.level : 0;
     const keep = old.spec.resolution <= BACKDROP_RESOLUTION && area(old) > 1.5 * area(backdrop);
     if (keep) {
       this.backdrop = { ...old, overheadTiles: new Map() };
       for (const [key, tile] of old.tiles) if (!isReady(tile)) old.tiles.delete(key);
-      for (const tile of old.tiles.values()) if (tile.texture) this.world.sendToBack(tile.texture);
+      if (backdrop) this.release(backdrop.tiles.values());
     }
-    this.release([...old.tiles.values(), ...old.overheadTiles.values(), ...(keep && backdrop ? backdrop.tiles.values() : [])]);
+    // The backdrop goes beneath the leaving set, and the new one over both.
+    for (const tile of this.backdrop?.tiles.values() ?? []) if (tile.texture) this.world.sendToBack(tile.texture);
+    const top = this.ground().length - 1;
+    for (const tile of this.front.tiles.values()) if (tile.texture) this.world.moveTo(tile.texture, top);
   }
   /**
    * Show the tiles the camera can see, rasterise what they lack within a frame budget, and release
    * textures far from the view. The camera's zoom applies at once; only the redrawing catches up.
+   * `delta` is the milliseconds since the last frame.
    */
-  update(camera) {
+  update(camera, delta = 1000 / 60) {
     // worldView is only refreshed when the camera renders, a frame behind centerOn, so derive it here.
     const zoom = camera.zoom;
     const view = { width: camera.width / zoom, height: camera.height / zoom };
@@ -456,10 +467,10 @@ export class TileCache {
     };
     // The replacement needs only what is in view to take over; its surroundings are prefetched once it has.
     if (this.next) want(this.next, 0); else want(this.front, PREFETCH_TILES);
-    const hole = () => {
-      const r = range(this.front.spec, 0), { level } = this.front.spec;
+    const hole = (set = this.front) => {
+      const r = range(set.spec, 0), { level } = set.spec;
       for (let ty = r.top; ty <= r.bottom; ty++) for (let tx = r.left; tx <= r.right; tx++) {
-        const tile = this.front.tiles.get(`${level}:${tx}:${ty}`);
+        const tile = set.tiles.get(`${level}:${tx}:${ty}`);
         if (!tile || !isReady(tile)) return true;
       }
       return false;
@@ -478,24 +489,37 @@ export class TileCache {
       this.rasterise(tile, set.spec.resolution, set.spec.walls);
       built++;
     }
-    if (this.next && !queue.slice(built).some(({ set }) => set === this.next)) this.swap();
-    this.settled = !this.next && built === queue.length && still && !stale(this.front);
+    if (this.next && !queue.slice(built).some(({ set }) => set === this.next) && !this.leaving) this.swap(hole());
 
     // Show each set's tiles in view. A replacement stays hidden until it takes over. It goes first, because the
-    // backdrop and the front may be showing tiles it has taken over from them.
-    const covered = !hole();
+    // other sets may be showing tiles it has taken over from them.
+    let fading = false;
+    const inFront = range(this.front.spec, 0);
+    for (const cache of [this.front.tiles, this.front.overheadTiles]) for (const tile of cache.values()) if (tile.texture) {
+      // Art drawn before it is seen has nothing to fade in over. A replacement's is dealt with when it takes over.
+      tile.shown = within(tile, inFront) ? Math.min(1, (tile.shown ?? 0) + Math.min(delta, 50) / FADE_MS) : 1;
+      if (tile.shown < 1) fading = true;
+    }
     const show = (set, shows) => {
       const shown = range(set.spec, 0);
-      for (const tile of set.tiles.values()) tile.texture?.setVisible(shows && within(tile, shown));
-      for (const tile of set.overheadTiles.values()) {
+      for (const cache of [set.tiles, set.overheadTiles]) for (const tile of cache.values()) {
         if (!tile.texture) continue;
-        const group = this.groups.get(tile.group);
-        tile.texture.overheadShown = shows && within(tile, shown);
-        tile.texture.setVisible(tile.texture.overheadShown && group.visible).setAlpha(group.alpha);
+        const visible = shows && within(tile, shown), group = tile.group === null ? null : this.groups.get(tile.group);
+        // Two translucent copies of a fading roof would add up, so it changes over at once.
+        const through = group && group.alpha < 1;
+        const alpha = set === this.front && !through ? tile.shown : 1;
+        if (group) tile.texture.overheadShown = visible && !(through && set === this.leaving);
+        tile.texture.setVisible(visible && (!group || group.visible && tile.texture.overheadShown)).setAlpha(alpha * (group?.alpha ?? 1));
       }
     };
     if (this.next) show(this.next, false);
-    if (this.backdrop) show(this.backdrop, !covered);
+    if (this.backdrop) show(this.backdrop, hole() || fading && (!this.leaving || hole(this.leaving)));
+    if (this.leaving) show(this.leaving, true);
     show(this.front, true);
+    if (this.leaving && !fading) {
+      const { tiles, overheadTiles } = this.leaving;
+      this.leaving = null; this.release([...tiles.values(), ...overheadTiles.values()]);
+    }
+    this.settled = !this.next && !this.leaving && !fading && built === queue.length && still && !stale(this.front);
   }
 }

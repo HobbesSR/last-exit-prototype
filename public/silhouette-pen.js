@@ -6,6 +6,19 @@ export function silhouetteWidth(zoom, propSpan = Infinity) {
   return (tiny ? Math.max(1, pixels - 1) : pixels) / zoom;
 }
 
+// A wall seen from afar keeps the colors it has at play zoom (11.2.2): these are the shares of its drawn width
+// that its contour and its face stripes take there, `thickness` and `width` in world units.
+const PLAY_PEN = silhouetteWidth(1.12);
+const inkShare = (thickness, pen) => 2 * Math.min(pen, thickness) / (thickness + pen);
+/** How strongly a thin wall's contour is inked over its face, so a pen that covers more of the wall darkens it no more. */
+export function contourStrength(thickness, width) {
+  return Math.min(1, inkShare(thickness, PLAY_PEN) / inkShare(thickness, width));
+}
+/** The share of a wall's face that stripes `stripe` wide along both its sides cover. */
+export function stripeShare(thickness, stripe) {
+  return Math.min(1, 2 * stripe / Math.max(2 * stripe, thickness - PLAY_PEN));
+}
+
 // Half a high-detail texel per step. Never put the continuous camera zoom
 // into a retained texture key. Below 0.2 props switch to the marker atlas.
 export function cachedPenWidth(zoom, shortSide = Infinity) {

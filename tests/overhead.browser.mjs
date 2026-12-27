@@ -96,7 +96,7 @@ try {
   await page.waitForFunction(() => {
     const s = window.fixture.scene;
     s.tileCache.update(s.cameras.main);
-    return s.tileCache.groups.get('canopy:tree').textures.size === 2;
+    return s.tileCache.settled && s.tileCache.groups.get('canopy:tree').textures.size === 2;
   });
   await page.waitForTimeout(60);
   assert.equal(await page.evaluate(() => window.fixture.scene.tileCache.groups.get('canopy:tree').alpha), 0.4, 'a restyle keeps the fade');
