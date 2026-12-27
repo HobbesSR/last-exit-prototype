@@ -55,7 +55,7 @@ async function waitForTiles(page) {
     const v = scene.cameraView();
     const { tiles, overheadTiles, groups } = scene.tileCache;
     const ready = t => t.empty || t.resolution > 0;
-    return v.x === camera.x && v.y === camera.y && v.zoom === camera.zoom && tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
+    return v.x === camera.x && v.y === camera.y && v.zoom === camera.zoom && scene.tileCache.settled !== false && tiles.size > 0 && [...tiles.values()].every(ready) && [...overheadTiles.values()].every(t => !groups.get(t.group).visible || ready(t));
   }, null, { timeout: 60000 });
 }
 

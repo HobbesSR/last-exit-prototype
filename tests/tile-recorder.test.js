@@ -13,6 +13,11 @@ const { SHADOW_TIERS, shadowPad, obstacleShadowTier } = await import('../public/
 const { compileCatalog } = await import('../public/art-catalog.js');
 const art = compileCatalog((_id, svg) => readFileSync(new URL(svg.slice(1), new URL('../public/', import.meta.url)), 'utf8'));
 
+/** Hold a camera until the cache has drawn its exact zoom. */
+function settle(cache, camera) {
+  for (let i = 0; i < 200; i++) { cache.update(camera); if (cache.settled) return; }
+  assert.fail(`the tiles for ${camera.zoom}x never settled`);
+}
 // A recorded drawing must hold every call the obstacle makes, in order; a round focal rim is a path.
 for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim records on the ${side} side`, () => {
   const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
@@ -32,12 +37,12 @@ test('wall tiles track the four-pixel face cutoff, detail and quantized stroke i
   };
   const cache = new TileCache({
     make: { graphics: () => graphics }, add: { renderTexture: () => texture },
-  }, { addAt() {} }, {});
+  }, { addAt() {}, sendToBack() {} }, {});
   const builds = [];
   cache.recordWall({ x: 200, y: 200, w: 100, h: 14 }, 14, (_, width, merged, detailed) => {
     builds.push([width, merged, detailed]);
   });
-  const update = zoom => cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  const update = zoom => settle(cache, { width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
   for (const zoom of [0.4, 0.399, 0.398, 0.4]) update(zoom);
   assert.deepEqual(builds.splice(0), [[4, false, false], [4, true, false], [4, false, false]]);
 
@@ -123,7 +128,75 @@ test('overhead pen refreshes within a resolution bucket and preserves its fade',
   group.alpha = 0.5;
   const widths = [];
   cache.recordWall(bounds, Infinity, (_, width) => widths.push(width), 'roof:test');
-  for (const zoom of [1.13, 1.18]) cache.update({ width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
+  for (const zoom of [1.13, 1.18]) settle(cache, { width: 100, height: 100, scrollX: 200, scrollY: 150, zoom });
   assert.deepEqual(widths, [52 / 19, 48 / 19]);
   assert.equal(group.alpha, 0.5);
+});
+
+// Zooming (#1742): the ground on screen is one set of tiles, replaced whole. Rasterising is slowed to a tile a frame.
+function zoomScene() {
+  const ground = [];
+  const graphics = { clear() { return this; }, setScale() { return this; }, fillRect() { return this; } };
+  const world = {
+    addAt(texture, at) { ground.splice(at, 0, texture); },
+    sendToBack(texture) { ground.splice(ground.indexOf(texture), 1); ground.unshift(texture); },
+  };
+  const cache = new TileCache({ make: { graphics: () => graphics }, add: { renderTexture: (x, y, width, height) => {
+    const texture = { x, y, width, height, visible: true, scale: 1, clear() { return this; }, setOrigin() { return this; }, draw() {},
+      setScale(scale) { this.scale = scale; return this; }, setVisible(visible) { this.visible = visible; return this; },
+      destroy() { ground.splice(ground.indexOf(this), 1); } };
+    return texture;
+  } } }, world, {});
+  cache.record(0, 0, 16384, 8192).fillRect(0, 0, 16384, 8192);
+  const rasterise = cache.rasterise;
+  let clock = 0;
+  cache.rasterise = function (...args) { clock += 9; return rasterise.apply(this, args); };
+  const at = (x, y) => ground.findLast(t => t.visible && x >= t.x && y >= t.y && x < t.x + t.width * t.scale && y < t.y + t.height * t.scale);
+  /** Step one frame; the texel sizes of the ground drawn over the view, with 0 for a hole. */
+  const frame = (zoom, x = 8192, y = 4096) => {
+    const now = performance.now; performance.now = () => clock;
+    try { cache.update({ width: 1000, height: 500, scrollX: x - 500, scrollY: y - 250, zoom }); } finally { performance.now = now; }
+    const seen = new Set();
+    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 10; j++) {
+      const wx = x + (i / 20 - 0.5) * 990 / zoom, wy = y + (j / 10 - 0.5) * 490 / zoom;
+      if (wx > 0 && wy > 0 && wx < 16384 && wy < 8192) seen.add(at(wx, wy)?.scale ?? 0);
+    }
+    return [...seen];
+  };
+  const hold = zoom => { for (let i = 0; i < 300; i++) { const seen = frame(zoom); if (cache.settled) return seen; } assert.fail('never settled'); };
+  return { cache, ground, frame, hold };
+}
+
+test('zooming in keeps one whole set of tiles on screen until its replacement is complete', () => {
+  const { cache, ground, frame, hold } = zoomScene();
+  assert.deepEqual(hold(0.1), [8], 'the whole arena at 2/16');
+  const shown = [];
+  for (let i = 1; i <= 120; i++) {
+    const seen = frame(0.1 * 10 ** (i / 120));
+    assert.ok(seen.length === 1 && seen[0] > 0, `frame ${i} shows ${seen}`);
+    if (shown.at(-1) !== seen[0]) shown.push(seen[0]);
+  }
+  assert.ok(shown.length > 2 && shown.length < 8, `a few whole swaps, not one per zoom step: ${shown}`);
+  assert.deepEqual(hold(1), [1], 'a still camera gets a texel per pixel');
+  assert.equal(new Set(cache.sets().flatMap(s => [...s.tiles.values()].map(t => t.texture).filter(Boolean))).size, ground.length, 'replaced tiles are released');
+});
+
+test('zooming out or cutting away never shows a hole once the arena has been seen', () => {
+  const { frame, hold } = zoomScene();
+  hold(0.1); hold(1);
+  for (let i = 1; i <= 60; i++) assert.ok(!frame(10 ** (-i / 60)).includes(0), `hole on frame ${i}`);
+  assert.deepEqual(hold(0.1), [8]);
+  hold(1);
+  assert.deepEqual(frame(0.1), [8], 'the arena is still held, so a cut back to it is immediate');
+  for (let i = 0; i < 40; i++) assert.ok(!frame(1, 3000, 2000).includes(0), 'a cut to a close view elsewhere');
+});
+
+test('a small zoom scales the tiles, and redraws them only when it stops', () => {
+  const { cache, frame, hold } = zoomScene();
+  hold(1);
+  let builds = 0; const rasterise = cache.rasterise;
+  cache.rasterise = function (...args) { builds++; return rasterise.apply(this, args); };
+  for (let i = 1; i <= 30; i++) frame(1 + i * 0.01);
+  assert.equal(builds, 0); assert.equal(cache.settled, false, 'a capture must not mistake scaled tiles for finished ones');
+  assert.deepEqual(hold(1.3), [16 / 21]);
 });

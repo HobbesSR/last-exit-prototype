@@ -89,7 +89,7 @@ try {
           if (scene.covers.some(cover => cover.revealedAlpha === 0 && inFrame(cover) && cover.group.alpha < 1)) return false;
           const { tiles, overheadTiles, groups } = scene.tileCache;
           const ready = tile => tile.empty || tile.resolution > 0;
-          return tiles.size > 0 && [...tiles.values()].every(ready)
+          return scene.tileCache.settled !== false && tiles.size > 0 && [...tiles.values()].every(ready)
             && [...overheadTiles.values()].every(tile => !groups.get(tile.group).visible || ready(tile));
         });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

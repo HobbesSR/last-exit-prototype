@@ -122,11 +122,11 @@ export async function mountArtPreview(host, { viewport = { width: 1200, height: 
     for (let i = 0; i < roofSteps; i++) {
       f.step(50, now);
     }
-    for (let guard = 0; guard < 40; guard++) {
+    for (let guard = 0; guard < 120; guard++) {
       f.step(16, now);
       const tilesDone = [...s.tileCache.tiles.values()].every(t => t.empty || t.resolution > 0);
       const overheadDone = [...s.tileCache.overheadTiles.values()].every(t => !s.tileCache.groups.get(t.group)?.visible || t.empty || t.resolution > 0);
-      if (tilesDone && overheadDone) break;
+      if (s.tileCache.settled && tilesDone && overheadDone) break;
     }
     // Wait one animation frame so Phaser's WebGL pipeline flushes the scene to the drawingBuffer.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
