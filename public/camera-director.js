@@ -10,6 +10,8 @@ const PAN_KEYS = { KeyW: [0, -1], KeyA: [-1, 0], KeyS: [0, 1], KeyD: [1, 0], Arr
 // Screen pixels a held pan key covers per second, whatever the zoom.
 const PAN_SPEED = 900;
 const MIN_ZOOM = 0.02, MAX_ZOOM = 2;
+// A wheel step glides: this many milliseconds cover all but a third of what is left of it (#1742).
+const GLIDE_MS = 70;
 const clampZoom = zoom => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 /**
@@ -20,12 +22,15 @@ const clampZoom = zoom => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
  */
 export function createCameraDirector({ getState, getSubject, getPosition, active, camera, onFollow = () => {}, onFog = () => {} }) {
   let followId = null, fog = true, view = null;
+  /** The zoom a wheel step is still on its way to, and the world point it keeps in place. */
+  let glide = null;
   const positions = new Map();
   const held = new Set();
   const subject = () => followId ? (getSubject ? getSubject(followId) : getState()?.players.find(p => p.id === followId)) || null : null;
 
   function setFollow(id) {
-    followId = id || null;
+    // A glide's fixed point belongs to the view it began in.
+    followId = id || null; glide = null;
     onFollow(subject(), followId, true);
   }
   /** Stop following, leaving the camera where it is at the zoom it has. */
@@ -39,20 +44,32 @@ export function createCameraDirector({ getState, getSubject, getPosition, active
     view ??= camera();
     view = { ...view, x: view.x + dx, y: view.y + dy };
   }
-  /** Zoom by a factor about a world point, which stays under the pointer. A follow keeps its centre. */
+  /**
+   * Zoom by a factor about a world point, which stays under the pointer. A follow keeps its centre. `step` glides
+   * there, and another step on the way carries on from where this one was going.
+   */
   function zoomAt(factor, point) {
-    const base = view ?? camera(), zoom = clampZoom(base.zoom * factor), kept = base.zoom / zoom;
-    view = followId ? { ...base, zoom } : { x: point.x + (base.x - point.x) * kept, y: point.y + (base.y - point.y) * kept, zoom };
+    view ??= camera();
+    glide = { zoom: clampZoom((glide?.zoom ?? view.zoom) * factor), point };
+  }
+  /** Advance the glide by `delta` ms, in equal ratios, and end on exactly the zoom asked for. */
+  function stepGlide(delta) {
+    if (!glide) return;
+    const { zoom: target, point } = glide;
+    let zoom = view.zoom * (target / view.zoom) ** (1 - Math.exp(-delta / GLIDE_MS));
+    if (Math.abs(Math.log(target / zoom)) < 0.002) { zoom = target; glide = null; }
+    const kept = view.zoom / zoom;
+    view = followId ? { ...view, zoom } : { x: point.x + (view.x - point.x) * kept, y: point.y + (view.y - point.y) * kept, zoom };
   }
   function whole() { view = null; setFollow(null); }
   function setFog(value) { fog = !!value; onFog(fog, true); }
   function reset() {
-    view = null; followId = null; positions.clear(); held.clear(); fog = true;
+    view = null; glide = null; followId = null; positions.clear(); held.clear(); fog = true;
     onFollow(null, null, false); onFog(fog, false);
   }
   function snapshot() { return { followId, fog, view: view && { ...view } }; }
   function restore(saved) {
-    view = saved.view && { ...saved.view }; positions.clear(); held.clear();
+    view = saved.view && { ...saved.view }; glide = null; positions.clear(); held.clear();
     followId = saved.followId || null; fog = !!saved.fog;
     onFollow(subject(), followId, false); onFog(fog, false);
   }
@@ -72,10 +89,12 @@ export function createCameraDirector({ getState, getSubject, getPosition, active
     // The whole arena, which is also where a followed player not yet placed is looked for.
     return { x: map.width / 2, y: map.height / 2, zoom: Math.min((width - 40) / map.width, (height - 150) / map.height) };
   }
-  /** Advance held pan keys by one frame of `delta` ms. A stall longer than a quarter second pans no further. */
+  /** Advance the zoom's glide and held pan keys by one frame of `delta` ms. A stall longer than a quarter second goes no further. */
   function step(delta) {
-    if (!held.size || !active()) return;
+    if (!active()) return;
     delta = Math.min(delta, 250);
+    stepGlide(delta);
+    if (!held.size) return;
     let x = 0, y = 0;
     for (const key of held) { x += PAN_KEYS[key][0]; y += PAN_KEYS[key][1]; }
     const zoom = camera().zoom;
