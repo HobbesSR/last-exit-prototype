@@ -1,4 +1,4 @@
-import { searchLoot, ruinSearch, searchRooms } from './search-loot.ts';
+import { irregularDistrict, searchLoot, ruinSearch, searchRooms } from './search-loot.ts';
 import { cos, hypot, sin } from '../../../shared/math.ts';
 import { bounds, circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -169,7 +169,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
 
   const elements: RegionElement[] = [], kept: CellBox[] = [], spill: { site: Site; x: number; y: number; flat: boolean }[] = [];
   const search = searchLoot(brief), isolatedRoofs: Shape[] = [];
-  const spread = search || brief.parameters?.districtLayout === 'irregular';
+  const spread = irregularDistrict(brief) || search;
   const counts = { doors: 0, brokenDoors: 0, emptyDoorways: 0, squeezes: 0, standing: 0, partial: 0, shell: 0 };
   for (const [n, site] of sites.entries()) {
     counts[site.state]++;

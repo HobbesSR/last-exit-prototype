@@ -1,4 +1,4 @@
-import { searchLoot } from './search-loot.ts';
+import { irregularDistrict, searchLoot } from './search-loot.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
   attestPortalConnectivity,
@@ -80,13 +80,14 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
 }
 
 function rubbleLoot(brief: RegionBrief, elements: RegionElement[]) {
+  const irregular = irregularDistrict(brief);
   if (searchLoot(brief)) return commonGroundLoot(brief, elements, { cellsPerSite: 180, requireApproach: true });
   return brief.cells.length >= 144 || (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.45)
     ? placeExplicitLoot(brief, elements, [
         // #1826 / 17.8: prefer weapons inside buildings; open rubble carries low-tier consumables and loose ammo.
         { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 200, 1, 2) },
         { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove'], minEnclosure: 2 },
-      ], { requireLooseApproach: brief.parameters?.districtLayout === 'irregular' })
+      ], { requireLooseApproach: irregular })
     : [];
 }
 

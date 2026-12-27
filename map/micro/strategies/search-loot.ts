@@ -8,12 +8,19 @@ export function searchLoot(brief: RegionBrief): boolean {
   return true;
 }
 
+export function irregularDistrict(brief: RegionBrief): boolean {
+  const layout = brief.parameters?.districtLayout;
+  if (layout === undefined || layout === 'regular') return false;
+  if (layout !== 'irregular') throw new Error('districtLayout must be regular or irregular');
+  return true;
+}
+
 /** Child briefs inherit only what the offer names. Carry the approach check
  * through a second yard handoff even when using the standard loot budget. */
 export function delegatedSearch(brief: RegionBrief): Pick<PatchOffer, 'parameters'> {
   const parameters: Record<string, string> = {};
   if (searchLoot(brief)) parameters.lootProfile = 'search';
-  if (brief.parameters?.districtLayout === 'irregular') parameters.districtLayout = 'irregular';
+  if (irregularDistrict(brief)) parameters.districtLayout = 'irregular';
   return Object.keys(parameters).length ? { parameters } : {};
 }
 

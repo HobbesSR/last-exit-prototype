@@ -1,4 +1,4 @@
-import { searchLoot } from './search-loot.ts';
+import { irregularDistrict, searchLoot } from './search-loot.ts';
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, draw, elementShapes,
   expectPlaced, largestRectangle, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
@@ -254,6 +254,7 @@ export function asksForWorks(brief: RegionBrief): boolean {
  * Geometry commits through a live cord with the charger as a terminal, so a hunter reaches it as surely as any gate.
  */
 export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
+  const irregular = irregularDistrict(brief);
   const size = brief.cellSize, seed = brief.seed, fill = createFillMask(brief), at = ground(brief);
   const wanted = brief.parameters?.[EXTRA_CHARGERS_PARAMETER] ?? 0;
   const approaches = portalApproaches(brief, 'Plant');
@@ -275,7 +276,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
     .map(slot => ({ slot, away: away(slot), tie: draw(seed, slot.x, slot.y, CHANNEL.court) }))
     .sort((a, b) => b.away - a.away || a.tie - b.tie)[0]?.slot;
   let court = chooseCourt();
-  if (!court && brief.parameters?.districtLayout === 'irregular') {
+  if (!court && irregular) {
     const core = largestRectangle(fill, COURT + 2 * LANE);
     if (core) {
       slots = lattice(spansAround(seed, 0, x0, width, core.x, core.w), spansAround(seed, 1, y0, height, core.y, core.h));
@@ -340,7 +341,7 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   let served = serviceRoads();
   // A wing can lose its second way out to a long machine or to the first
   // road. Reopen the merged lanes and save the near gate for the second door.
-  if (served.length === 1 && brief.portals.length > 1 && brief.parameters?.districtLayout === 'irregular') {
+  if (irregular && served.length === 1 && brief.portals.length > 1) {
     for (const plot of plan) at.release(cellsOf(plot));
     plan = Array.from(standing.values(), slot => ({ ...slot, across: 1, down: 1 }));
     for (const plot of plan) at.take(cellsOf(plot));

@@ -85,23 +85,39 @@ test('SDK longer-path spot helpers find structure centres, alcoves and hallway e
     'plant exposes alcove or hallway-end candidates');
 });
 
-test('a swept loose search passes over a pocket that only the smaller cell probe can enter', () => {
-  const brief = { ...chainBrief({
-    id: 'verge', type: 'rubble', seed: 7, cells: cellsOf(9, 7),
+function splitVerge(cellSize, gap) {
+  const brief = chainBrief({
+    id: 'verge', type: 'rubble', seed: 7, cellSize, cells: cellsOf(9, 7),
     portals: [{ id: 'west', axis: 'v', x: 0, y: 2, length: 3 }],
-  }), cellSize: 48 };
-  // The clear strip is 26 units across. A live contestant needs 28.
-  const parts = [rect(190, 0, 4, 155), rect(190, 181, 4, 155)]
-    .map(shape => ({ part: 'obstacle', kind: 'low-rubble', shape }));
+  });
+  const height = (7 * cellSize - gap) / 2;
+  const parts = [0, height + gap].map(y => ({
+    part: 'obstacle', kind: 'low-rubble', shape: rect(4 * cellSize - 2, y, 4, height),
+  }));
   const elements = [{ x: 0, y: 0, template: { parts } }];
   const request = { id: 'supply', table: 'common', labels: ['common'], spots: ['cover'] };
-  const farSide = { ...request, accepts: p => p.x > 240 };
+  return { brief, elements, request, farSide: { ...request, accepts: p => p.x > 5 * cellSize } };
+}
+
+test('a swept loose search passes over a pocket that only the smaller cell probe can enter', () => {
+  // The clear strip is 26 units across. A live contestant needs 28.
+  const { brief, elements, request, farSide } = splitVerge(48, 26);
   assert.ok(createLootField(brief, elements).place(farSide).length);
   const swept = createLootField(brief, elements, { requireLooseApproach: true });
   assert.deepEqual(swept.place(farSide), []);
   const [found] = swept.place(request);
   assert.ok(found.x < 190);
   assert.equal(found.id, 'verge:supply-1', 'skipping an unreachable site spends no id');
+});
+
+test('liveAccess selects live clearance for both the grid and the swept loose approach', () => {
+  // At 64 units per cell the cell profile needs 36.5 units. Live clearance fits through 32.
+  const { brief, elements, farSide } = splitVerge(64, 32);
+  const preview = { ...brief, bodyProfile: 'cell' };
+  const swept = { requireLooseApproach: true };
+  assert.deepEqual(createLootField(preview, elements, swept).place(farSide), []);
+  const live = createLootField(preview, elements, { ...swept, liveAccess: true });
+  assert.equal(live.place(farSide).length, 1);
 });
 
 test('every region builder places valid, constraint-clear explicit loot sites', () => {

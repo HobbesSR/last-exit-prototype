@@ -162,7 +162,10 @@ contestant-only asymmetry (P-04).
 The [search experiment](17.8-loot-rework.md#searching-for-equipment-2211)
 uses `lootProfile: 'search'` in the entries below. The default profile is
 `standard`. The [district experiment](52.2-bundled-libraries.md#irregular-districts-2211)
-changes the ground these builders receive. Both can run independently (#2211).
+changes the ground these builders receive. Its `districtLayout` can be
+`regular` (the default) or `irregular`. Both options work independently.
+The game's `buildRegion` checks both on direct briefs, including lots too
+small to place any loot (#2211).
 
 **Direction, not implemented** (Corey, 2026-12-12 and 2026-12-13; his words are in
 [17.2.12](17.2.12-region-design-notes.md); tracker [#1837](/corey/astra_test/issues/1837)). The

@@ -21,6 +21,7 @@ import { buildArrival } from './strategies/arrival.ts';
 import { buildDeparture } from './strategies/departure.ts';
 import { buildCharging } from './strategies/charging.ts';
 import { buildTransit } from './strategies/transit.ts';
+import { irregularDistrict, searchLoot } from './strategies/search-loot.ts';
 import type { BuildingObserver } from './building/trace.ts';
 import type { BuiltRegion, RegionBrief, RegionTypeId } from './types.ts';
 
@@ -75,6 +76,11 @@ export function buildRegion(brief: RegionBrief, registry: RegionTypeRegistry = R
   const errors = briefErrors(brief);
   if (errors.length) throw new Error(`Invalid brief: ${errors.join(' ')}`);
   if (!Object.hasOwn(registry, brief.type)) throw new Error(`Unknown region type ${brief.type}.`);
+  // Check shared game options even when a small lot returns before placing any loot.
+  if (registry === REGION_TYPES) {
+    irregularDistrict(brief);
+    searchLoot(brief);
+  }
   const briefClone = structuredClone(brief);
   return withBuilderInvocation(brief.type, brief, () => registry[brief.type]!(briefClone, observe), { omitUndefined: true });
 }

@@ -14,7 +14,7 @@ import { FURNITURE_PIECES, FURNITURE_VARIANTS, furnitureAt } from '../placeables
 import type { Side } from '../port-terms.ts';
 import type { PlacedBuildingOpening } from '../building/openings.ts';
 import { cellsOf, type CellBox, type Random } from './compound-plan.ts';
-import { searchLoot, searchRooms, stockroomSearch, toolCase } from './search-loot.ts';
+import { irregularDistrict, searchLoot, searchRooms, stockroomSearch, toolCase } from './search-loot.ts';
 
 /*
  * What stands in and around large buildings of rooms, a compound complex's (#1835, 20.3.4 "Compound complex") or a city block's: each room's furniture, the groups left
@@ -179,7 +179,7 @@ export function placeRoomLoot(brief: RegionBrief, building: readonly RegionEleme
   const size = brief.cellSize, area = brief.cells.length, search = searchLoot(brief);
   // An open arch has no door for the field to keep clear. A case across it
   // can leave its only usable approach on the other side of a roof boundary.
-  const spread = search || brief.parameters?.districtLayout === 'irregular';
+  const spread = irregularDistrict(brief) || search;
   const avoid = spread ? approaches.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size)) : [];
   const field = createLootField(brief, building, { liveAccess: true, avoid });
   const within = (room: Room) => (p: LootCandidate) => p.underRoof && p.x > room.x * size && p.x < (room.x + room.w) * size && p.y > room.y * size && p.y < (room.y + room.h) * size;

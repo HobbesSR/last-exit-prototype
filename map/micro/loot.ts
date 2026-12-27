@@ -198,9 +198,10 @@ export function createLootField(
   const size = brief.cellSize;
   const mask: RegionMask = createRegionMask(brief);
   const metrics = microMetrics({ cellSize: size, bodyProfile: 'cell' });
-  const contestantRadius = options.liveAccess
+  const liveClearance = options.liveAccess
     ? microMetrics({ cellSize: size, bodyProfile: 'live', bodies: brief.bodies }).clearance.contestant
-    : metrics.body.contestant;
+    : undefined;
+  const contestantRadius = liveClearance ?? metrics.body.contestant;
   const lootRadius = metrics.lootRadius;
   const defaultSeparation = options.minSeparation ?? Math.max(size * 1.8, lootRadius * 3);
 
@@ -444,7 +445,8 @@ export function createLootField(
   };
 
   const from = options.requireLooseApproach && portalStands(brief).find(s => s.points.length)?.points[0];
-  const route = from && createRegionRouteSearch(createAccessMask(brief), obstacles, from, microMetrics(brief).clearance.contestant);
+  const route = from && createRegionRouteSearch(createAccessMask(brief), obstacles, from,
+    liveClearance ?? microMetrics(brief).clearance.contestant);
   const placed: LootSite[] = [];
   const tagCounts = new Map<string, number>();
 
