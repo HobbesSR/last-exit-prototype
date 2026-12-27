@@ -385,11 +385,11 @@ function recordAwning(cache, key, group, { art, ink, overrides }, d) {
 /** Smashed glass along a gap: one picture, or two well apart along a long gap, since pieces evenly spaced read as beads (11.2.2). */
 function recordBrokenWindow(cache, entry, binding, d, ink, angle) {
   const along = d.side === 'N' || d.side === 'S', length = along ? d.w : d.h, art = pointSize(entry);
-  const count = Math.max(1, Math.round(length / (art.w * 2))), step = length / count, out = d.side === 'S' || d.side === 'E' ? 1 : -1;
+  const count = Math.max(1, Math.round(length / (art.w * 2))), step = length / count, wide = Math.min(step, art.w), out = d.side === 'S' || d.side === 'E' ? 1 : -1;
   const edge = d.side === 'S' ? d.y : d.side === 'N' ? d.y + d.h : d.side === 'E' ? d.x : d.x + d.w;
   for (let i = 0; i < count; i++) {
     const at = (along ? d.x : d.y) + step * (i + 0.5), across = edge + out * art.h / 2, [x, y] = along ? [at, across] : [across, at];
-    recordPoint(cache, entry, binding, { x, y }, { ink }, { x: x - step / 2, y: y - art.h / 2, w: step, h: art.h }, null, { angle });
+    recordPoint(cache, entry, binding, { x, y }, { ink }, { x: x - wide / 2, y: y - art.h / 2, w: wide, h: art.h }, null, { angle });
   }
 }
 
