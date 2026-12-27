@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateLibrary } from '../map/macro/src/chain/library.ts';
 import { REGION_TYPES } from '../map/micro/region-types.ts';
-import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary } from '../map/chain.ts';
+import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary, withIrregularDistricts } from '../map/chain.ts';
 
 /**
  * B4 (#97): the chain's bundled libraries are valid for the game. Maps built from them,
@@ -36,6 +36,27 @@ test('every bundled size offers salvage and freight destinations in place of par
     const pieces = library.setPieceClasses.flatMap(group => group.setPieces);
     if (pieces.includes('junkyard-square')) {
       for (const shape of ['court', 'elbow', 'step']) assert.ok(pieces.includes('junkyard-' + shape));
+    }
+  }
+});
+
+test('irregular plans leave a full landing and two different searches at every start', () => {
+  for (const base of CHAIN_LIBRARIES) {
+    const library = withIrregularDistricts(base);
+    assert.deepEqual(validateGameLibrary(library).errors, [], base.name);
+    assert.equal(withIrregularDistricts(library), library, 'reopening a compiled library adds no more variants');
+    const starts = library.setPieceClasses.find(g => g.placementRule === 'start');
+    const sets = new Map(library.tileSets.map(s => [s.id, s.members]));
+    const tiles = new Map(library.tiles.map(t => [t.id, t]));
+    assert.ok(starts.setPieces.length > 1);
+    for (const id of starts.setPieces) {
+      const slots = library.setPieces.find(p => p.id === id).tiles;
+      const choices = slots.map(slot => sets.get(slot.tileSetId).map(name => tiles.get(name)));
+      const ground = choices.map(group => group[0].defaultCellClass);
+      assert.equal(ground.filter(t => t === 'arrival').length, 6, id);
+      assert.ok(ground.includes('hut') && ground.includes('ruins'), id);
+      assert.ok(choices.some(group => group.length > 1), 'an edge can step back');
+      assert.ok(choices.flat().filter(t => t.defaultCellClass === 'arrival').every(t => !t.cells), 'no apron takes spawn space');
     }
   }
 });

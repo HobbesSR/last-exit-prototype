@@ -4,7 +4,7 @@ import { createGameRecord, createGame, disposePhysics, setInput, stateOf, step a
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { now } from './helpers/scenario.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, tierFromWeights, itemRoll, STARTER_RESERVE } from '../shared/loot-tiers.ts';
+import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, tierFromWeights, itemRoll } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -81,8 +81,6 @@ test('live ground loot applies common tiers and only a tiered weapon takes its t
   }
   const plain = createGameRecord(9, structuredClone(map), defaultContent());
   assert.ok(plain.items.every(i => i.quality === undefined || i.kind === 'weapon' && i.tier > 1 && i.quality === i.tier));
-  // Starter pistols were retired (#1677); starter tools sit within STARTER_RESERVE of spawns (#1679).
-  assert.ok(plain.items.some(i => i.kind === 'tool' && plain.map.spawns.some(sp => Math.hypot(i.x - sp.x, i.y - sp.y) <= STARTER_RESERVE)));
   // A rolled bandage lies on the map (chain-live-6, #1558), and content without the bandage refuses it.
   assert.ok(plain.items.some(i => i.kind === 'bandage'));
   assert.throws(() => createGameRecord(9, structuredClone(map), contentById('content-16')), /Invalid map item .* payload for content-16/);

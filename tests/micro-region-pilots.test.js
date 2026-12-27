@@ -63,6 +63,14 @@ test('shipyard turns rows into both arms, keeps case access and leaves thin grou
   assert.ok(result.manifest.through && result.loot.length);
   assert.equal(result.loot.length, result.manifest.loads - result.manifest.sealed);
   checkAccess(result);
+  const search = buildRegion({ ...input, parameters: { lootProfile: 'search' } });
+  assert.deepEqual(search.elements, result.elements);
+  assert.ok(search.loot.length && search.loot.length < result.loot.length, 'some freight stays empty');
+  for (const site of search.loot) {
+    const label = { 'starred-case': 'tool', 'gun-case': 'weapon', 'ammo-canister': 'ammo' }[site.kind];
+    assert.deepEqual(site.labels, [label]);
+  }
+  checkAccess(search);
   assert.deepEqual(buildRegion({ ...input, cells: [...input.cells].reverse() }).elements, result.elements);
   const thin = yard('thin', 7, cellsOf(25, 7), []);
   assert.equal(buildRegion(thin).elements.length, 0);

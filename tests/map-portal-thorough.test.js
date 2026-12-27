@@ -192,6 +192,11 @@ test('dense diagnosis recovers a narrow passage and rechecks the final wall (#19
   const passable = region(open), blocked = region(walls(upperHeight + 1.25));
   assert.deepEqual(diagnoseRegion(passable), []);
   assert.match(diagnoseRegion(blocked).join(' '), /unreachable/);
+  // The same turn also occurs on small rubble lots, where a single wall
+  // follows a single pile. Exercise the retry below the dense batch size.
+  const pair = height => region([rect(140, lowerTop, 10, 240 - lowerTop), rect(140, 0, 10, height)]);
+  assert.deepEqual(diagnoseRegion(pair(upperHeight)), []);
+  assert.match(diagnoseRegion(pair(upperHeight + 1.25)).join(' '), /unreachable/);
   const recovered = diagnoseWorkshopRegion(brief, passable);
   assert.equal(recovered.outcome, 'recovered');
   assert.equal(recovered.cordWitnessRecovered, true);

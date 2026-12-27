@@ -64,6 +64,18 @@ test('a works keeps the portal promise on every mask, and ground with no court i
   assert.deepEqual([thin.elements.length, thin.coreElements.length], [0, 0]);
 });
 
+test('a stepped works fits a charging court between its two missing corners', () => {
+  const steps = cellsOf(30, 24).filter(({ x, y }) => (y >= 6 || x < 18) && (y < 18 || x >= 18));
+  const gates = [
+    { id: 'west', x: 0, y: 10, axis: 'v', length: 3 },
+    { id: 'east', x: 30, y: 10, axis: 'v', length: 3 },
+  ];
+  const result = works(4, { ...WORKS, districtLayout: 'irregular' }, [steps, gates]);
+  assert.equal(result.coreElements[0]?.kind, 'extra-charger');
+  assert.equal(result.manifest.roads, 2);
+  assert.deepEqual(validatePortalReach({ ...result.brief, blockers: blockers(result) }, { search: 'thorough' }).errors, []);
+});
+
 test('a works two tiles wide still fits its court and charger, as does every length a lattice could fill exactly', () => {
   for (const [w, h] of [[12, 18], [12, 24], [18, 12], [17, 18], [22, 18]]) for (const seed of [1, 2, 3, 4]) {
     const gates = [{ id: 'n', axis: 'h', x: 2, y: 0, length: 2 }, { id: 's', axis: 'h', x: 2, y: h, length: 2 }];

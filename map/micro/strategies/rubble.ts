@@ -1,3 +1,4 @@
+import { searchLoot } from './search-loot.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
   attestPortalConnectivity,
@@ -5,7 +6,7 @@ import {
   unfilledRegion, fraction, portalApproaches, draw, rng, createFillMask, createRegionMask,
   commitPerimeterWalls, perimeterWalls, createProspectiveParcels, SCATTER_CORD_BUDGET,
   type BuiltRegion, type RegionBrief, type RegionRandom, builtRegion, areaLootCount,
-  placeExplicitLoot,
+  commonGroundLoot, placeExplicitLoot, type RegionElement,
 } from '../sdk.ts';
 import { rect, transform } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -72,16 +73,21 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
 
   const walls = commitPerimeterWalls(canvas, perimeterWalls(brief, { label: 'hint-wall', kind: 'ruin-wall', avoid: [...approaches, ...debris], appearance: RUBBLE_DEBRIS_WEATHERED }), { passOver: true });
   const elements = [...canvas.elements];
-  const loot = brief.cells.length >= 144 || (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.45)
+  const loot = rubbleLoot(brief, elements);
+  return attestPortalConnectivity(
+    builtRegion(brief, skinPiles(brief, elements, 'mixed'), loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
+  );
+}
+
+function rubbleLoot(brief: RegionBrief, elements: RegionElement[]) {
+  if (searchLoot(brief)) return commonGroundLoot(brief, elements, { cellsPerSite: 180, requireApproach: true });
+  return brief.cells.length >= 144 || (brief.cells.length >= 30 && draw(brief.seed, 0, 0, 3) < 0.45)
     ? placeExplicitLoot(brief, elements, [
         // #1826 / 17.8: prefer weapons inside buildings; open rubble carries low-tier consumables and loose ammo.
         { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove'], minEnclosure: 2, count: areaLootCount(brief.cells.length, 200, 1, 2) },
         { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove'], minEnclosure: 2 },
-      ])
+      ], { requireLooseApproach: brief.parameters?.districtLayout === 'irregular' })
     : [];
-  return attestPortalConnectivity(
-    builtRegion(brief, skinPiles(brief, elements, 'mixed'), loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
-  );
 }
 
 // Use the same mass range as cover's crates and two-cell containers. A cluster

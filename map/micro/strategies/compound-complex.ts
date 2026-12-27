@@ -223,7 +223,7 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const passable = realization.openings.filter(o => o.kind !== 'window'), kept = openingGround(passable);
   // Loot takes its spots in the bare rooms, and the furniture keeps clear of them.
   const depth = depths(connections, new Set(passable.map(o => o.connectionId))), rooms = all.filter(s => !s.hall);
-  const loot = placeRoomLoot(brief, building, all, depth);
+  const loot = placeRoomLoot(brief, building, all, depth, kept);
   const jobs = sites.map(() => JOBS[random.int(0, JOBS.length - 1)]!);
   const furniture = furnishRooms(all, room => jobs[sites.findIndex(b => room.x >= b.x && room.y >= b.y && room.x < b.x + b.w && room.y < b.y + b.h)], [...kept, ...loot.map(site => lootFloor(site, size))], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !spaces.taken.has(`${x},${y}`), kept, random);

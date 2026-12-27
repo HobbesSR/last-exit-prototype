@@ -1,9 +1,10 @@
+import { searchLoot } from './search-loot.ts';
 import { rect } from '../../../shared/shape.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
   attestPortalConnectivity,
   connectedBays, largestRectangle, createFillMask, createLootField, expectPlaced, placedElements,
-  reachPerimeter, draw, builtRegion, type BuiltRegion, type RegionBrief, type RegionElement,
+  reachPerimeter, draw, rng, builtRegion, type BuiltRegion, type LootPlacementRequest, type RegionBrief, type RegionElement,
   liveCord, hintsOfStrength, portalApproaches, unfilledRegion,
 } from '../sdk.ts';
 import { OPEN_FREIGHT, type OpenFreightParams } from '../placeables/open-freight.ts';
@@ -62,23 +63,47 @@ function* freightRows(brief: RegionBrief): Generator<Load> {
 function freightLoot(brief: RegionBrief, elements: RegionElement[], loads: Load[]) {
   const field = createLootField(brief, elements);
   const size = brief.cellSize;
-  for (const load of loads) {
-    if (load.opening === 'sealed') continue;
-    const roll = draw(brief.seed, load.x, load.y, 4);
-    const star = roll < load.length / 80;
-    const ammo = !star && roll > 0.78;
-    field.place({
-      id: star ? 'freight-star' : ammo ? 'freight-ammo' : 'freight-case',
-      table: ammo ? 'starter' : 'general',
-      labels: ammo ? ['ammo'] : star ? ['weapon', 'tool'] : ['weapon'],
-      container: star ? 'starred-case' : ammo ? 'ammo-canister' : 'gun-case',
+  const available = loads.filter(load => load.opening !== 'sealed');
+  function stow(load: Load, request: LootPlacementRequest) {
+    return field.place({
+      ...request,
       spots: ['cover'],
       accepts(candidate) {
         const dx = candidate.x / size - load.x, dy = candidate.y / size - load.y;
         const u = load.alongX ? dx : dy, v = load.alongX ? dy : dx;
         return u >= 2 && u <= load.length - 2 && v >= 1 && v <= WIDTH - 1 && Math.abs(v - WIDTH / 2) >= 0.5;
       },
-    });
+    }).length > 0;
+  }
+  if (searchLoot(brief)) {
+    // Budget the bank by accessible freight length. Search the blind ends
+    // first for tools. Leave some through loads free as crossing routes.
+    const length = available.reduce((total, load) => total + load.length, 0);
+    const order = rng(brief.seed, 'freight-search').shuffle(available)
+      .sort((a, b) => Number(a.opening === 'both') - Number(b.opening === 'both'));
+    function fill(request: LootPlacementRequest, count: number) {
+      for (let i = 0; i < order.length && count > 0;) {
+        if (stow(order[i]!, request)) {
+          order.splice(i, 1);
+          count--;
+        } else i++;
+      }
+    }
+    fill({ id: 'freight-star', table: 'general', labels: ['tool'], container: 'starred-case', minSeparation: 10 * size }, Math.round(length / 65));
+    fill({ id: 'freight-case', table: 'general', labels: ['weapon'], container: 'gun-case', minSeparation: 10 * size }, Math.ceil(length / 45));
+    fill({ id: 'freight-ammo', table: 'starter', labels: ['ammo'], container: 'ammo-canister', minSeparation: 5 * size }, Math.round(length / 50));
+  } else {
+    for (const load of available) {
+      const roll = draw(brief.seed, load.x, load.y, 4);
+      const star = roll < load.length / 80;
+      const ammo = !star && roll > 0.78;
+      stow(load, {
+        id: star ? 'freight-star' : ammo ? 'freight-ammo' : 'freight-case',
+        table: ammo ? 'starter' : 'general',
+        labels: ammo ? ['ammo'] : star ? ['weapon', 'tool'] : ['weapon'],
+        container: star ? 'starred-case' : ammo ? 'ammo-canister' : 'gun-case',
+      });
+    }
   }
   return [...field.placed];
 }

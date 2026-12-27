@@ -4,7 +4,7 @@ import { bounds, circle, rect, transform } from '../../shared/shape.ts';
 import type { Shape } from '../../shared/shape.ts';
 import type { LootScheduleName } from '../../shared/simulation/loot-tables.ts';
 import type { Vec2 } from '../../shared/types.ts';
-import { createRegionMask, shapesOverlap } from './geometry.ts';
+import { createAccessMask, createRegionMask, createRegionRouteSearch, shapesOverlap } from './geometry.ts';
 import { microMetrics } from './metrics.ts';
 import { portalApproaches, portalStands } from './portals.ts';
 import { draw } from './random.ts';
@@ -43,6 +43,8 @@ export interface LootPlacementRequest {
 export interface LootFieldOptions {
   /** Use the live contestant for walkability in tight interiors. Site footprints stay conservative. */
   liveAccess?: boolean;
+  /** Prove a swept approach to loose pickups past projecting corners of cover or piles. */
+  requireLooseApproach?: boolean;
   coreElements?: readonly CoreElementSite[];
   avoid?: readonly Shape[];
   minSeparation?: number;
@@ -441,6 +443,8 @@ export function createLootField(
     return cached;
   };
 
+  const from = options.requireLooseApproach && portalStands(brief).find(s => s.points.length)?.points[0];
+  const route = from && createRegionRouteSearch(createAccessMask(brief), obstacles, from, microMetrics(brief).clearance.contestant);
   const placed: LootSite[] = [];
   const tagCounts = new Map<string, number>();
 
@@ -458,6 +462,7 @@ export function createLootField(
         if (candidate.portalDistance < minDist || candidate.enclosure < minEnc) continue;
         if (request.accepts && !request.accepts(candidate)) continue;
         if (placed.some(p => hypot(p.x - candidate.x, p.y - candidate.y) < sep)) continue;
+        if (route && !request.container && !route(candidate)) continue;
         const serial = (tagCounts.get(request.id) ?? 0) + 1;
         tagCounts.set(request.id, serial);
         const site: LootSite = {

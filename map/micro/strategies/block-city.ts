@@ -191,7 +191,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
     broken += passable.filter(o => o.connectionId.startsWith('broken')).length;
   }
   const rooms = blocks.flatMap(b => b.rooms), sealed = sealedCells(blocks.flatMap(b => b.sealed)), shut = new Set([...sealed, ...rooms.flatMap(cellsOf)].map(cellKey));
-  const loot = placeRoomLoot(brief, building, rooms, depth);
+  const loot = placeRoomLoot(brief, building, rooms, depth, kept);
   const furniture = furnishRooms(rooms, room => JOBS[room.use], [...kept, ...loot.map(site => lootFloor(site, size))], random, size, 'block', []);
   const cars = parkCars(boxes, fill.has, [...kept, ...canopies], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...glass, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });

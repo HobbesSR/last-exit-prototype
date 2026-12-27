@@ -8,7 +8,7 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withCarPark, withCityBlocks, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams } from '../chain.ts';
+import { withCarPark, withCityBlocks, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withIrregularDistricts, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams } from '../chain.ts';
 import { RUBBLE_SKINS } from '../micro/strategies/pile.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
@@ -43,6 +43,10 @@ export interface MapExperiments {
   ruinsLayout?: 'demolished';
   /** Build block regions as square blocks with sealed middles (#1835, 54.3). */
   blockLayout?: 'city';
+  /** Lay out districts irregularly (#2211). */
+  districtLayout?: 'irregular';
+  /** Use the search loot profile (#2211). */
+  lootProfile?: 'search';
   /** Skin low piles of rubble: `mixed`, or one skin everywhere (#1829, 54.1). */
   rubbleSkins?: typeof RUBBLE_SKINS[number];
   /** Full-size vehicles in each junkyard (#1831). */
@@ -51,7 +55,7 @@ export interface MapExperiments {
 
 /** Every region switch `npm run dev:preview` passes (22.3): the open batch's layouts, as Corey plays them. */
 export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = {
-  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', ruinsLayout: 'demolished', blockLayout: 'city', rubbleSkins: 'mixed', vehicles: 'full',
+  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', ruinsLayout: 'demolished', blockLayout: 'city', districtLayout: 'irregular', lootProfile: 'search', rubbleSkins: 'mixed', vehicles: 'full',
 };
 
 export interface MapLabState {
@@ -78,10 +82,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
   // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
   const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'rubbleSkins', 'vehicles'];
+  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'districtLayout', 'lootProfile', 'rubbleSkins', 'vehicles'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles } = toggles;
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles } = toggles;
   const result: MapExperiments = {};
   if (shipyardFences !== undefined && shipyardFences !== 'all') {
     if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
@@ -114,6 +118,14 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
   if (blockLayout !== undefined && blockLayout !== 'lots') {
     if (blockLayout !== 'city') throw new Error('experiments.blockLayout must be lots or city');
     result.blockLayout = blockLayout;
+  }
+  if (districtLayout !== undefined && districtLayout !== 'regular') {
+    if (districtLayout !== 'irregular') throw new Error('experiments.districtLayout must be regular or irregular');
+    result.districtLayout = districtLayout;
+  }
+  if (lootProfile !== undefined && lootProfile !== 'standard') {
+    if (lootProfile !== 'search') throw new Error('experiments.lootProfile must be standard or search');
+    result.lootProfile = lootProfile;
   }
   if (rubbleSkins !== undefined && rubbleSkins !== 'boulder') {
     const skin = RUBBLE_SKINS.find(name => name === rubbleSkins);
@@ -150,8 +162,11 @@ export function experimentLibrary({ connectivitySkeleton: _, ...library }: Chain
   const wrecked = experiments.ruinsLayout ? withDemolishedRuins(joined) : joined;
   const built = experiments.blockLayout ? withCityBlocks(wrecked) : wrecked;
   const skinned = experiments.rubbleSkins ? withRubbleSkins(built, experiments.rubbleSkins) : built;
+  const vehicled = experiments.vehicles ? withFullVehicles(skinned) : skinned;
+  const district = experiments.districtLayout ? withIrregularDistricts(vehicled) : vehicled;
+  const profiled = experiments.lootProfile ? withRegionParams(district, { lootProfile: experiments.lootProfile }) : district;
   return {
-    ...(experiments.vehicles ? withFullVehicles(skinned) : skinned),
+    ...profiled,
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }
@@ -173,8 +188,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, rubbleSkins, vehicles }) };
+  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

@@ -1,3 +1,4 @@
+import { searchLoot, ruinSearch, searchRooms } from './search-loot.ts';
 import { cos, hypot, sin } from '../../../shared/math.ts';
 import { bounds, circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -167,6 +168,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   });
 
   const elements: RegionElement[] = [], kept: CellBox[] = [], spill: { site: Site; x: number; y: number; flat: boolean }[] = [];
+  const search = searchLoot(brief), isolatedRoofs: Shape[] = [];
   const counts = { doors: 0, brokenDoors: 0, emptyDoorways: 0, squeezes: 0, standing: 0, partial: 0, shell: 0 };
   for (const [n, site] of sites.entries()) {
     counts[site.state]++;
@@ -324,6 +326,12 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     const roofed = new Set(pieces.flatMap(({ element, room }) => (element.template.roofs ?? []).flatMap(r => r.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y })))));
     for (const { element, room } of pieces) element.template.roofs = element.template.roofs?.map(roof => {
       const own = new Set(roof.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y }))), opens = new Map((roof.thresholds ?? []).map(c => [cellKey(c), c]));
+      // One surviving roof cell cannot hold both a case and the person
+      // opening it. A stand across the torn edge is under a different roof.
+      if (search && roof.cells.length === 1) {
+        const cell = roof.cells[0]!;
+        isolatedRoofs.push(rect((room.x + cell.x) * size, (room.y + cell.y) * size, size, size));
+      }
       for (const b of breaches) for (const at of [0.01, 0.99]) {
         const x = (b.x + b.w * (b.flat ? at : 0.5)) / size, y = (b.y + b.h * (b.flat ? 0.5 : at)) / size;
         const [p, q] = [-0.6, 0.6].map(d => ({ x: Math.floor(b.flat ? x : x + d), y: Math.floor(b.flat ? y + d : y) })) as [Cell, Cell];
@@ -392,27 +400,33 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   }
 
   // Loot is in the rooms, one find to a room before any gets a second, and mostly low tier (17.2.12).
-  const every = sites.flatMap(s => s.rooms), field = createLootField(brief, [...canvas.elements, ...piles], { liveAccess: true });
+  const every = sites.flatMap(s => s.rooms), field = createLootField(brief, [...canvas.elements, ...piles], { liveAccess: true, avoid: isolatedRoofs });
   const put = (room: Room, request: LootPlacementRequest): boolean => {
     // The loot field keeps a contestant's way past a container. A hunter needs one too, and the junk that follows has to allow for it.
     const body = (kind: LootContainerKind, at: { x: number; y: number }, turn?: QuarterTurn): Shape[] => { const { hx, hy } = containerFootprint(kind, turn); return [rect(at.x - hx, at.y - hy, 2 * hx, 2 * hy)]; };
-    const [site] = field.place({ ...request, minSeparation: 1.8 * size, accepts: p => p.x > room.x * size && p.y > room.y * size && p.x < (room.x + room.w) * size && p.y < (room.y + room.h) * size
+    const [site] = field.place({ minSeparation: 1.8 * size, ...request, accepts: p => p.x > room.x * size && p.y > room.y * size && p.x < (room.x + room.w) * size && p.y < (room.y + room.h) * size
       && (!request.container || floor.fits(body(request.container, p))) });
     if (site?.kind) floor.take(body(site.kind, site, site.turn));
     return !!site;
   };
-  const spots = ['alcove', 'cover', 'structure-centre', 'hallway-end'] as const, order = random.shuffle([...every]), area = brief.cells.length;
-  // Few containers, and mostly loose common supplies in their place (Corey, 2026-12-25).
-  const held: LootPlacementRequest[] = [{ id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots }, { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots }];
-  const holding = Math.floor((areaLootCount(area, 360, 1, 3) + 1) / 2), finds = areaLootCount(area, 360, 1, 3) + 1;
-  const wanted: LootPlacementRequest[] = [
-    ...(random.next() < 0.3 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots }] : []),
-    ...held.slice(0, holding),
-    ...Array.from({ length: areaLootCount(area, 240, 1, 4) }, () => ({ id: 'supply', table: 'starter' as const, labels: ['consumable', 'battery'], spots })),
-    ...Array.from({ length: finds - Math.min(holding, held.length) }, () => ({ id: 'common', table: 'common' as const, labels: ['common'], spots })),
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots },
-  ];
-  for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
+  const order = random.shuffle([...every]);
+  if (search) {
+    const area = every.reduce((sum, room) => sum + room.w * room.h, 0);
+    searchRooms(order, ruinSearch(brief, area), put);
+  } else {
+    // Few containers, and mostly loose common supplies in their place (Corey, 2026-12-25).
+    const spots = ['alcove', 'cover', 'structure-centre', 'hallway-end'] as const, area = brief.cells.length;
+    const held: LootPlacementRequest[] = [{ id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots }, { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots }];
+    const holding = Math.floor((areaLootCount(area, 360, 1, 3) + 1) / 2), finds = areaLootCount(area, 360, 1, 3) + 1;
+    const wanted: LootPlacementRequest[] = [
+      ...(random.next() < 0.3 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots }] : []),
+      ...held.slice(0, holding),
+      ...Array.from({ length: areaLootCount(area, 240, 1, 4) }, () => ({ id: 'supply', table: 'starter' as const, labels: ['consumable', 'battery'], spots })),
+      ...Array.from({ length: finds - Math.min(holding, held.length) }, () => ({ id: 'common', table: 'common' as const, labels: ['common'], spots })),
+      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots },
+    ];
+    for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
+  }
 
   // Junk heaped against the walls that still stand: the junkyard's low heaps, one to three together (Corey, 2026-12-25).
   const fallen = sites.flatMap(s => cellsOf(s.box).filter(c => s.into(c.x + 0.5, c.y + 0.5) < 1.05).map(c => ({ ...c, w: 1, h: 1 })));

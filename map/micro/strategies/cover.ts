@@ -7,6 +7,7 @@ import {
   type SitingCanvas, builtRegion, commonGroundLoot, keepSitesClear, guardNear, type ClearSite, type NearCover,
 } from '../sdk.ts';
 import { compareCells } from '../../kernel/cell.ts';
+import { searchLoot } from './search-loot.ts';
 import { circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
@@ -128,6 +129,7 @@ function pocketLoot(brief: RegionBrief, elements: readonly RegionElement[], pock
   if (!shapes.length) return [];
   const reach = 2 * brief.cellSize;
   return commonGroundLoot(brief, elements, { cellsPerSite: POCKET_CELLS_PER_SITE,
+    requireApproach: searchLoot(brief) || brief.parameters?.districtLayout === 'irregular',
     accepts: p => shapes.some(shape => shapesOverlap(circle(p.x, p.y, reach), shape)) });
 }
 

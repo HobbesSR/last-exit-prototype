@@ -1,6 +1,7 @@
+import { searchLoot } from './search-loot.ts';
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, draw, elementShapes,
-  expectPlaced, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
+  expectPlaced, largestRectangle, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
   reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, type BuiltRegion, type Cell, type LootCandidate,
   type LootPlacementRequest, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
@@ -73,6 +74,18 @@ function spans(seed: number, axis: number, low: number, length: number): Span[] 
   for (let i = 0; i < spare; i++) sides[Math.floor(draw(seed, axis, 2 + i, CHANNEL.spread) * n)]!++;
   let at = low + LANE;
   return sides.map(side => { const span = { at, length: side }; at += side + LANE; return span; });
+}
+
+/** Fit the court's rows to continuous ground, then extend the same lattice
+ * into each wing. The adjoining spans share their boundary lane. */
+function spansAround(seed: number, axis: number, low: number, length: number, start: number, extent: number): Span[] {
+  const before = start - low, after = low + length - start - extent;
+  const wing = (at: number, cells: number) => cells >= LEAST + LANE ? spans(seed, axis, at, cells + LANE) : [];
+  return [
+    ...wing(low, before),
+    ...spans(seed, axis, start, extent),
+    ...wing(start + extent - LANE, after),
+  ];
 }
 
 /** Cells a gate's entrance may lie outside the region's own bounds. */
@@ -249,16 +262,26 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
 
   // ── The lattice ──
   const xs = brief.cells.map(cell => cell.x), ys = brief.cells.map(cell => cell.y);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys), columns = spans(seed, 0, x0, Math.max(...xs) - x0 + 1), rows = spans(seed, 1, y0, Math.max(...ys) - y0 + 1);
-  const slots = rows.flatMap((r, row) => columns.map((c, col): Slot => ({ col, row, x: c.at, y: r.at, w: c.length, h: r.length }))).filter(stands);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), width = Math.max(...xs) - x0 + 1, height = Math.max(...ys) - y0 + 1;
+  const lattice = (columns: Span[], rows: Span[]) => rows.flatMap((r, row) => columns.map((c, col): Slot =>
+    ({ col, row, x: c.at, y: r.at, w: c.length, h: r.length }))).filter(stands);
+  let slots = lattice(spans(seed, 0, x0, width), spans(seed, 1, y0, height));
 
   // ── The court ── the inner slot with a whole ring of lanes that lies farthest from every gate.
   const gates = at.gates.flat();
   const ringed = (slot: Slot) => cellsOf({ x: slot.x - LANE, y: slot.y - LANE, w: slot.w + 2 * LANE, h: slot.h + 2 * LANE }).every(c => at.owned.has(key(c.x, c.y)));
   const away = (slot: Slot) => Math.min(...gates.map(g => Math.abs(g.x + 1 - slot.x - slot.w / 2) + Math.abs(g.y + 1 - slot.y - slot.h / 2)), 1e6);
-  const court = slots.filter(slot => slot.w >= COURT && slot.h >= COURT && ringed(slot))
+  const chooseCourt = () => slots.filter(slot => slot.w >= COURT && slot.h >= COURT && ringed(slot))
     .map(slot => ({ slot, away: away(slot), tie: draw(seed, slot.x, slot.y, CHANNEL.court) }))
     .sort((a, b) => b.away - a.away || a.tie - b.tie)[0]?.slot;
+  let court = chooseCourt();
+  if (!court && brief.parameters?.districtLayout === 'irregular') {
+    const core = largestRectangle(fill, COURT + 2 * LANE);
+    if (core) {
+      slots = lattice(spansAround(seed, 0, x0, width, core.x, core.w), spansAround(seed, 1, y0, height, core.y, core.h));
+      court = chooseCourt();
+    }
+  }
   // Ground with no court is no works. It sites no charger, which the report then names.
   if (!court) return unusedLot(brief, 'works');
 
@@ -430,10 +453,13 @@ export function buildPlantWorks(brief: RegionBrief): BuiltRegion {
   const stripsClosed = new Set(offered.filter((_, i) => closed[i]).map(o => o.cells[0]).map(c => key(c!.x, c!.y)));
   const blind = blindGround(at, lanes.map(laneMiddle).filter(strip => !stripsClosed.has(key(strip.x, strip.y)) && cellsOf(strip).every(c => !at.taken(c.x, c.y))), [...hub, ...gates]);
   const inside = (c: LootCandidate) => blind.get(key(Math.floor(c.x / size), Math.floor(c.y / size))) ?? 0;
+  const search = searchLoot(brief);
   const requests: LootPlacementRequest[] = [
-    ...(draw(seed, 0, 0, CHANNEL.starred) < STARRED ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const,
+    ...(draw(seed, 0, 0, CHANNEL.starred) < STARRED ? [{ id: 'starred', table: 'general' as const, labels: search ? ['tool'] : ['weapon', 'battery', 'consumable'], container: 'starred-case' as const,
       spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: (c: LootCandidate) => inside(c) >= DEEP }] : []),
-    { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'hallway-end'], accepts: c => inside(c) > 0, count: Math.min(3, Math.max(1, Math.round(brief.cells.length / 800))) },
+    search ? { id: 'battery', table: 'starter', labels: ['battery'], spots: ['hallway-end', 'alcove', 'cover'], accepts: c => inside(c) > 0 }
+      : { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'hallway-end'], accepts: c => inside(c) > 0, count: Math.min(3, Math.max(1, Math.round(brief.cells.length / 800))) },
+    ...(search ? [{ id: 'supply', table: 'starter' as const, labels: ['consumable'], spots: ['alcove', 'hallway-end'] as const }] : []),
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ];
   const loot = placeExplicitLoot(brief, elements, requests, { coreElements, avoid: standingRoom([{ ...centre, radius: 2 * size, reach: size / 2 }]) });
