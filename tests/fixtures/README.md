@@ -3,7 +3,7 @@
 ## Physics behavior baseline (#920)
 
 `behavior-physics-1.v8.gz` is the frozen characterization fixture. It freezes what the default
-content's physics matches do as of the recapture — currently `content-22` under
+content's physics matches do as of the recapture — currently `content-23` under
 `last-exit-0.12-physics`, built by `createGame` — and records which content that was. It is `v8.serialize` of
 `{ checkpoint, version, content, arenas, bots, scripted }`, gzipped, because each arena keeps the
 portal graph bots plan with, and the graph holds typed arrays that JSON drops.
@@ -26,10 +26,42 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
-Current checkpoint `2064-loot-schedules` migrates the stored live maps and private trunk
+Current checkpoint `2163-preview-cut` lands the #2179 batch: both arenas refresh to `types-77` / `chain-live-14` (#2163),
+the pin moves to `content-23` (#2215), a player's own view carries `dash` (#2178), roofs hide nothing from bots
+(#2185), and gladiators investigate blood from a distance (#2189). The rules version stays `last-exit-0.12-physics`.
+From `44607f7b` with this checkpoint's test changes, run `npm run core:build`, then
+`node tools/capture-physics-fixture.mjs --checkpoint=2163-preview-cut --refresh-arenas`.
+
+The new arenas move every trace. Before the arenas and pin moved, the scripted trace reproduced `2064-loot-schedules`
+exactly, with `dash` left out. All 20 labels were checked again on the new arena, and each falls on the same tick as before.
+Healing takes 45 HP to 85, the occupied door stays open, and the contestant escapes at tick 665. The gladiator's melee
+still deals 37 in all, now 22 at once and 15 as bleed, where it was 27 and 10. The scene's hook now comes from the
+side nearer the map's middle, because the new arena's first spawn is at the west edge.
+
+Both stored matches finished:
+
+| Seed | Final tick | Escapes (exit at tick) | Eliminated | Stranded |
+| --- | ---: | --- | ---: | ---: |
+| 9 | 3593 | 0 at 3181, 2 at 3510 | 6 | 0 |
+| 4217 | 3432 | 2 at 3023, 0 at 3270, 1 at 3432 | 2 | 3 |
+
+`node tools/fixture-bot-escapes.mjs --seeds=1-16` on freshly generated maps separates the maps from the bleed. All 48
+matches finished. The first row is `f1f905e0`, whose code already has the bot changes, so it does not measure those.
+
+| Maps and content | Escapes in seed order (1–16) | Escaped | Eliminated | Stranded | Matches with none |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `types-76`, `content-22` | 1, 2, 3, 2, 1, 0, 1, 1, 0, 0, 3, 2, 2, 1, 3, 3 | 25 | 99 | 4 | 3 |
+| `types-77`, `content-22` | 2, 1, 0, 1, 1, 1, 2, 3, 3, 0, 2, 2, 3, 3, 3, 2 | 29 | 91 | 8 | 2 |
+| `types-77`, `content-23` | 1, 1, 0, 1, 2, 1, 2, 3, 2, 0, 2, 1, 3, 2, 3, 2 | 26 | 95 | 7 | 2 |
+
+- Arenas SHA-256 `9b1df2fa01f6548e5959c4c2e1e0551d681e54aa6eb53b2e35d43ae98d802a8a`
+- Scripted JSON SHA-256 `d0a631fee3ad33a01f08d219092659726ecb9e400f04d0e80262f65e638302df`
+- Gzip SHA-256 `e696bce5d6b5bb24623f0b44819dd80013f8304717d53011daabc3da79186874`
+
+Previous checkpoint `2064-loot-schedules` migrated the stored live maps and private trunk
 rows to schema 51 and adapter 102. From `51618bfb`, run `npm run core:build`, then
 `node tools/capture-physics-fixture.mjs --checkpoint=2064-loot-schedules --refresh-arenas`.
-The pin is `content-22` under `last-exit-0.12-physics`. Both maps and graphs compare
+The pin was `content-22` under `last-exit-0.12-physics`. Both maps and graphs compare
 deeply equal to the previous checkpoint after updating the generator to `chain-live-12`,
 renaming container `table` to `schedule` and giving all 17 trunks `['common']`.
 
