@@ -1,9 +1,8 @@
-import { searchLoot } from './search-loot.ts';
 import { circle } from '../../../shared/shape.ts';
 import { coverAround } from './cover.ts';
 import {
   attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
-  standingClearance, type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot,
+  standingClearance, type BuiltRegion, type RegionBrief, builtRegion, placeExplicitLoot,
 } from '../sdk.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
@@ -120,12 +119,8 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? [
+  const loot = placeExplicitLoot(brief, elements, [
     { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'] },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
-  ] : [
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 320, 1, 2) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 180, 1, 4) },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ], { coreElements });
 

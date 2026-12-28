@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { CAR_CHASSIS } from '../map/micro/placeables/derelict-car.ts';
 import assert from 'node:assert/strict';
 import { PLACEABLES, buildPlaceable } from '../map/micro/placeables/index.ts';
 import { salvageAt } from '../map/micro/placeables/salvage.ts';
@@ -141,7 +142,7 @@ test('placeable catalog assigns family, tags, and size tier for every pickable p
 });
 
 test('imported vehicles turn with their stamped trunk and boom through save and reload', () => {
-  let car = buildPlaceable('derelict-car', { direction: 'E', table: 'common' }, 40).elements[0];
+  let car = buildPlaceable('derelict-car', { direction: 'E', form: 'sedan', table: 'common' }, 40).elements[0];
   let crane = buildPlaceable('scrap-crane', { direction: 'E' }, 40).elements[0];
   for (const [front, rear, x, y] of [['S', 'N', 0, -1], ['W', 'E', 1, 0], ['N', 'S', 0, 1], ['E', 'W', -1, 0]]) {
     car = JSON.parse(JSON.stringify(rotateRegionElement(car)));
@@ -154,9 +155,10 @@ test('imported vehicles turn with their stamped trunk and boom through save and 
     assert.deepEqual(body.interaction, { kind: 'trunk', side: rear, table: 'common' });
     const [marker] = trunkContainers(ctx.map.obstacles);
     assert.deepEqual(marker.normal, { x, y });
-    // Centre (160, 140), half length 50, marker and spill 1 and 30 beyond the face.
-    assert.deepEqual([marker.x, marker.y], [160 + 51 * x, 140 + 51 * y]);
-    assert.deepEqual(trunkSpill(marker), { x: 160 + 80 * x, y: 140 + 80 * y });
+    // Marker and spill 1 and 30 beyond the tail, from the vehicle's centre.
+    const [cx, cy] = [100 + car.x + car.template.w / 2, 100 + car.y + car.template.h / 2], half = CAR_CHASSIS.sedan.long / 2 * 40;
+    assert.deepEqual([marker.x, marker.y], [cx + (half + 1) * x, cy + (half + 1) * y]);
+    assert.deepEqual(trunkSpill(marker), { x: cx + (half + 30) * x, y: cy + (half + 30) * y });
   }
 });
 

@@ -1,3 +1,4 @@
+import { buildLots } from './helpers/fallback-layouts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planBlock } from '../map/micro/strategies/block.ts';
@@ -55,7 +56,7 @@ test('SDK fallback rescues a neck and cross with one safe lot and a connected op
       assert.deepEqual(validatePortalReach({ ...child, blockers: built.elements.flatMap(element => elementShapes(element)) }).errors, [],
         `${shape}: ${child.id} keeps its own hunter portal promise`);
     }
-    const result = buildRegion(input);
+    const result = buildLots(input);
     assert.deepEqual(validatePortalReach({ ...input, blockers: result.elements.flatMap(element => elementShapes(element)) }).errors, [],
       `${shape}: emitted block geometry keeps the original hunter portal promise`);
   }
@@ -129,7 +130,7 @@ test('a larger concave brief can use the fallback and keeps its access promises'
     assert.deepEqual(validatePortalReach({ ...child, blockers: shapes }).errors, []);
     assert.deepEqual(validateFillConstraints(child, built.elements.flatMap(element => elementShapes(element, true))), []);
   }
-  const result = buildRegion(input);
+  const result = buildLots(input);
   assert.ok(result.elements.length > 0);
   assert.deepEqual(validatePortalReach({ ...input, blockers: result.elements.flatMap(element => elementShapes(element)) }).errors, []);
 });

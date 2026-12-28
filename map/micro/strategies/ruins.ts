@@ -1,10 +1,10 @@
-import { searchLoot, ruinSearch } from './search-loot.ts';
+import { ruinSearch } from './search-loot.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import {
   attestPortalConnectivity, lowPile, pileHull, skinPiles, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
   draw, rng, createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
   mergeAssemblies, type CanvasAssembly, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement,
-  type RegionMask, builtRegion, areaLootCount, createLootField,
+  type RegionMask, builtRegion, createLootField,
 } from '../sdk.ts';
 import { infillCrates as placeInfillCrates } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
@@ -15,7 +15,7 @@ import type { Box, ObstacleAppearance, Vec2 } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import { classStyles } from '../building/appearance.ts';
 import { createStorefrontAppearance } from './hut.ts';
-import { buildDemolishedRuins, demolishedAsked } from './ruins-demolished.ts';
+import { buildDemolishedRuins } from './ruins-demolished.ts';
 
 /**
  * Authored minimal appearance descriptors for ruined masonry rooms (`ruins`) (11.1 §5.5, 54).
@@ -142,7 +142,16 @@ function supportedPane(pane: Shape, walls: readonly Shape[]): boolean {
 }
 
 /**
- * The `ruins` region type (54): roofless house plans with a breached corner and low masonry (20.3.3).
+ * The `ruins` region type (54): demolished buildings (#1830, 54.1), or house shells where the ground is too small for one.
+ */
+export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
+  const styles = classStyles(brief, 'storefront');
+  const demolished = buildDemolishedRuins(brief, (w, h, seed) => createStorefrontAppearance({ seed, w, h, styles }), observe);
+  return demolished ? attestPortalConnectivity(demolished) : buildRuinShells(brief);
+}
+
+/**
+ * Ruin shells: roofless house plans with a breached corner and low masonry (20.3.3).
  *
  * Portal approaches stay clear, and nothing else is reserved between portals: pieces commit
  * through a live cord (20.10), which keeps a hunter cord to every portal stand. The rooms are
@@ -159,12 +168,7 @@ function supportedPane(pane: Shape, walls: readonly Shape[]): boolean {
  *
  * Place explicit loot against final geometry. Ruins site no core elements.
  */
-export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  if (demolishedAsked(brief)) { // #1830, off by default
-    const styles = classStyles(brief, 'storefront');
-    const built = buildDemolishedRuins(brief, (w, h, seed) => createStorefrontAppearance({ seed, w, h, styles }), observe);
-    if (built) return attestPortalConnectivity(built);
-  }
+export function buildRuinShells(brief: RegionBrief): BuiltRegion {
   const density = fraction(brief, 'Ruins', 'density', DEFAULT_DENSITY);
   const decay = fraction(brief, 'Ruins', 'decay', DEFAULT_DECAY);
   const mask = createFillMask(brief), size = brief.cellSize;
@@ -297,20 +301,9 @@ export function buildRuins(brief: RegionBrief, observe?: BuildingObserver): Buil
     const room = roomAt(point);
     return !!room && !field.placed.some(site => site.kind && roomAt(site) === room);
   };
-  const loot = field.places(searchLoot(brief)
-    ? ruinSearch(brief, builtRooms.reduce((sum, box) => sum + box.w * box.h, 0))
-      .map(request => ({ ...request, accepts: request.container ? freeRoom : inRoom }))
-    : [
-    // #1826 / 17.8: ruins place containers and naked spawns inside rooms, generally lower tier, with an occasional unguaranteed star crate.
-    ...(builtRooms.length > 0 && draw(brief.seed, 0, 0, 15) < 0.3
-      ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['alcove', 'hallway-end', 'cover'] as const, accepts: freeRoom, count: 1 }]
-      : []),
-    { id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'hallway-end', 'cover'], accepts: freeRoom, count: areaLootCount(brief.cells.length, 360, Math.min(2, Math.max(1, rooms)), 3) },
-    { id: 'supply', table: 'starter', labels: ['consumable', 'battery'], spots: ['alcove', 'cover'], accepts: inRoom, count: areaLootCount(brief.cells.length, 240, 1, 4) },
-    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['alcove', 'hallway-end', 'cover'], accepts: freeRoom },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'], accepts: inRoom },
-  ]);
+  const loot = field.places(ruinSearch(brief, builtRooms.reduce((sum, box) => sum + box.w * box.h, 0))
+    .map(request => ({ ...request, accepts: request.container ? freeRoom : inRoom })));
   return attestPortalConnectivity(
-    builtRegion(brief, skinPiles(brief, elements, 'fallen'), loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
+    builtRegion(brief, skinPiles(elements, 'fallen'), loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
   );
 }

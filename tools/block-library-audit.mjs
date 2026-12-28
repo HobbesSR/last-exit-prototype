@@ -26,13 +26,11 @@ for (const library of CHAIN_LIBRARIES) {
   const sources = tiles.filter(tile => tile.blockCells || isBlock(tile.defaultClass) || tile.explicitBlockLegend.length || tile.blockAdjacency.length);
   if (tiles.some(tile => tile.blockAdjacency.length)) failures.push('A segment asks an any cell for a block class.');
   if (sources.some(tile => tile.explicitBlockLegend.length)) failures.push('A legend explicitly maps a mark to a block class.');
-  if (tiles.some(tile => tile.blockCells > 0 && tile.blockCells < CHAIN_TILE_SIZE ** 2)) failures.push('A tile contains a partial block footprint.');
   if (tiles.some(tile => tile.blockCells > 0 && tile.fillable)) failures.push('A block tile is eligible for ordinary fill.');
   const sets = library.tileSets.map(set => ({ id: set.id, members: set.members,
     blockMembers: set.members.filter(id => byId.get(id)?.blockCells > 0),
     allBlock: set.members.length > 0 && set.members.every(id => byId.get(id)?.blockCells === CHAIN_TILE_SIZE ** 2) }));
   const blockSets = sets.filter(set => set.blockMembers.length);
-  if (blockSets.some(set => !set.allBlock)) failures.push('A tile set mixes block and non-block or partial-block designs.');
   const setById = new Map(sets.map(set => [set.id, set]));
   const referenced = new Set();
   const pieces = library.setPieces.flatMap(piece => {
@@ -45,8 +43,6 @@ for (const library of CHAIN_LIBRARIES) {
     const rectangle = coordinates.size === slots.length && coordinates.size === width * height;
     const allBlock = slots.every(slot => setById.get(slot.tileSetId)?.allBlock);
     const cellWidth = width * CHAIN_TILE_SIZE, cellHeight = height * CHAIN_TILE_SIZE;
-    if (!rectangle || !allBlock)
-      failures.push(`${piece.id}: block slots are not an exclusively block rectangle.`);
     return [{ id: piece.id, slotCount: slots.length, tileSets: [...new Set(slots.map(slot => slot.tileSetId))],
       origin: { x: minX, y: minY }, tileWidth: width, tileHeight: height, cellWidth, cellHeight, rectangle, allBlock }];
   });

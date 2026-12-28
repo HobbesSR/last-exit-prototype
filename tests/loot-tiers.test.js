@@ -330,14 +330,10 @@ test('default builder profiles trim hall/hut/rubble and constrain indoor/star-cr
     };
   };
 
-  // Hall (#1831): no starred-case, gun-case, weapons, tools or batteries.
-  const hall = buildHall(brief('hall', 14, 14, 7, { roofed: true }));
-  assert.ok(hall.loot.length > 0);
-  for (const site of hall.loot) {
-    assert.equal(site.kind, undefined, 'hall interim trim places no weapon/starred containers');
-    assert.equal(site.table, 'starter');
-    assert.ok(!site.labels.some(l => l === 'weapon' || l === 'tool' || l === 'battery'), `forbidden hall label: ${site.labels}`);
-  }
+  // Hall (#1831): a tool case in an empty space and loose supplies; the trunks hold the rest.
+  const hall = buildHall(brief('hall', 24, 18, 7));
+  assert.ok(hall.loot.some(site => site.kind === 'starred-case'));
+  for (const site of hall.loot) assert.ok(site.kind ? site.kind === 'starred-case' : !site.labels.some(l => l === 'weapon' || l === 'tool' || l === 'battery'), `hall ${site.id}: ${site.labels}`);
 
   // Retained houses use starter. Delegated yard cover keeps its common supplies.
   for (let seed = 1; seed <= 12; seed++) {
@@ -376,7 +372,7 @@ test('default builder profiles trim hall/hut/rubble and constrain indoor/star-cr
     // Every loose and container site in ruins must lie inside a surviving built room footprint.
     const survivingRooms = new Map();
     for (const el of ruins.elements) {
-      if (!el.label.startsWith('ruins-house-')) continue;
+      if (!/^ruins-(b\d+-room|house)-/.test(el.label)) continue;
       const key = `${el.x},${el.y},${el.template.w},${el.template.h}`;
       survivingRooms.set(key, { x: el.x, y: el.y, w: el.template.w, h: el.template.h });
     }

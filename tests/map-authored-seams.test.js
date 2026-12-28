@@ -15,7 +15,6 @@ const SIDES = {
   S: { dx: 0, dy: 1, opposite: 'N', segment: i => `h:6,${i}` },
   W: { dx: -1, dy: 0, opposite: 'E', segment: i => `v:0,${i}` },
 };
-const CLASS = ['block', 'depot', 'compound'];
 const PIECES = [
   ['city-block', 'block'],
   ['depot-yard', 'depot'],
@@ -24,71 +23,48 @@ const PIECES = [
 const PARAMS = { mode: 'playground', zoneWidth: 4, zoneHeight: 3,
   exitCount: 2, contestantCount: 8, hunterCount: 3 };
 
-const ground = id => CLASS.find(kind => id === `${kind}-ground` || id.startsWith(`${kind}-ground-inward-`));
-const tileOf = library => {
-  const sets = new Map(library.tileSets.map(set => [set.id, set.members[0]]));
-  const tiles = new Map(library.tiles.map(tile => [tile.id, tile]));
-  return slot => tiles.get(sets.get(slot.tileSetId));
-};
-
 const HINT = 'not-passable-hint';
-/** Whether a tile's side, by its six segments, is the half-and-half pattern (`hhhPPP` either way). */
-const halfAndHalf = (tile, spec) => {
-  const side = Array.from({ length: 6 }, (_, i) => tile.segments?.[spec.segment(i)]?.passability);
-  const half = (a, b) => side.slice(0, 3).every(p => p === a) && side.slice(3).every(p => p === b);
-  return half(HINT, 'passable') || half('passable', HINT);
-};
 
-// Since the sparse-sides adoption (#851, #895), an exposed half-and-half side may also be hinted whole (52.1).
-test('authored inward seams lose their guarantee while every exposed region edge keeps its original prescription or is hinted whole', () => {
+test('ground of one class joins inside a set piece without reserving a way across every seam', () => {
   for (const library of CHAIN_LIBRARIES) {
-    let affected = 0, internal = 0, exposed = 0;
-    const tile = tileOf(library), originals = new Map(library.tiles.map(t => [t.id, t]));
+    const members = new Map(library.tileSets.map(set => [set.id, set.members])), tiles = new Map(library.tiles.map(tile => [tile.id, tile]));
+    const designs = slot => members.get(slot.tileSetId).map(id => tiles.get(id));
+    let joined = 0;
     for (const piece of library.setPieces) {
+      // A yard or row of huts is separate houses, each with its own way in.
+      if (piece.primaryRegionClass === 'hut') continue;
       const slots = new Map(piece.tiles.map(slot => [`${slot.dx},${slot.dy}`, slot]));
-      for (const slot of piece.tiles) {
-        const current = tile(slot), kind = ground(current.id);
-        if (!kind || current.id === `${kind}-ground`) continue;
-        affected++;
-        const original = originals.get(`${kind}-ground`);
-        assert.ok(original, `${library.name} ${piece.id}: original ${kind} ground`);
-        for (const [side, spec] of Object.entries(SIDES)) {
-          const hintedWhole = halfAndHalf(original, spec) && Array.from({ length: 6 }, (_, i) => current.segments?.[spec.segment(i)]?.passability).every(p => p === HINT);
-          const neighbor = slots.get(`${slot.dx + spec.dx},${slot.dy + spec.dy}`);
-          const across = neighbor && tile(neighbor);
+      for (const slot of piece.tiles) for (const [side, spec] of Object.entries(SIDES)) {
+        const across = slots.get(`${slot.dx + spec.dx},${slot.dy + spec.dy}`);
+        if (!across) continue;
+        for (const tile of designs(slot)) for (const other of designs(across)) {
+          if (tile.defaultCellClass !== other.defaultCellClass) continue;
           for (let i = 0; i < 6; i++) {
-            const key = spec.segment(i), actual = current.segments?.[key], before = original.segments?.[key];
-            const where = `${library.name} ${piece.id} (${slot.dx},${slot.dy}) ${side}:${i}`;
-            if (across?.defaultCellClass === kind) {
-              internal++;
-              const facing = across.segments?.[SIDES[spec.opposite].segment(i)]?.passability;
-              assert.equal(guaranteesPassability(actual?.passability, facing), false, `${where} must not reserve a same-class seam`);
-            } else {
-              exposed++;
-              if (!hintedWhole) assert.deepEqual(actual, before, `${where} keeps its original external prescription`);
-            }
+            const facing = other.segments?.[SIDES[spec.opposite].segment(i)]?.passability;
+            assert.equal(guaranteesPassability(tile.segments?.[spec.segment(i)]?.passability, facing, true), false,
+              `${library.name} ${piece.id} (${slot.dx},${slot.dy}) ${side}:${i}`);
           }
+          joined++;
         }
       }
     }
-    assert.ok(affected > 100 && internal > 0 && exposed > 0,
-      `${library.name} exercises the authored variants: ${affected} variant tiles, ${internal} internal and ${exposed} exposed segments`);
+    assert.ok(joined > 1000, `${library.name}: ${joined} joined sides`);
   }
   assert.equal(CHAIN_LIBRARIES.length, 3, 'all three library sizes are checked');
 });
 
 /** Surround one exact set-piece footprint with field, so its original edge portals are derived. */
-function pieceBrief(pieceId, type, originalGround = false) {
+function pieceBrief(pieceId, type) {
   const library = CHAIN_LIBRARY, piece = library.setPieces.find(p => p.id === pieceId);
   assert.ok(piece, pieceId);
-  const tile = tileOf(library), width = Math.max(...piece.tiles.map(slot => slot.dx)) + 1;
+  const width = Math.max(...piece.tiles.map(slot => slot.dx)) + 1;
   const height = Math.max(...piece.tiles.map(slot => slot.dy)) + 1;
   const pieceSlots = new Map(piece.tiles.map(slot => [`${slot.dx},${slot.dy}`, slot]));
   const slots = [];
   for (let row = 0; row < height + 2; row++) for (let col = 0; col < width + 2; col++) {
     const inside = pieceSlots.get(`${col - 1},${row - 1}`);
-    const authored = inside ? tile(inside).id : 'field';
-    slots.push({ col, row, design: originalGround && ground(authored) ? `${type}-ground` : authored, orientation: 0 });
+    const design = inside ? library.tileSets.find(set => set.id === inside.tileSetId).members[0] : 'field';
+    slots.push({ col, row, design, orientation: 0 });
   }
   const { width: gridWidth, height: gridHeight } = gridSize(PARAMS);
   const zones = [{ id: 'fixture', tier: 3, bonus: 0,
@@ -100,29 +76,22 @@ function pieceBrief(pieceId, type, originalGround = false) {
   return brief;
 }
 
-test('representative set pieces retain external portals and regain contiguous building fill', () => {
+test('representative set pieces keep external portals and enough fill to build', () => {
   for (const [piece, type] of PIECES) {
-    const current = pieceBrief(piece, type), original = pieceBrief(piece, type, true);
-    // Alternate borders (#851) keep some of the original's external portals, never new ones.
-    const before = new Set(original.portals.map(portal => JSON.stringify(portal)));
+    const current = pieceBrief(piece, type);
     assert.ok(current.portals.length > 0, `${piece}: keeps an external portal`);
-    for (const portal of current.portals) assert.ok(before.has(JSON.stringify(portal)), `${piece}: ${portal.id} is one of the original runs`);
-    assert.ok(original.internalGuaranteed.length > 0, `${piece}: original repeated seams were guaranteed`);
-    assert.deepEqual(current.internalGuaranteed, [], `${piece}: variant seams are no longer guaranteed`);
-    assert.ok(current.fillCells.length > original.fillCells.length, `${piece}: fill grows`);
-    const built = buildRegion(current), previous = buildRegion(original);
-    assert.equal(previous.manifest.structures, 0, `${piece}: original seams suppress structures`);
-    assert.ok(built.manifest.structures > 0, `${piece}: current fill builds structures`);
-    if (type === 'block') assert.ok(built.elements.some(element => /\/lot-\d+\//.test(element.label)), 'block builds a designed child building');
-    if (type === 'compound') assert.ok(built.manifest.rooms > 0, 'compound builds rooms');
+    assert.deepEqual(current.internalGuaranteed, [], `${piece}: no seam is guaranteed`);
+    const built = buildRegion(current);
+    assert.ok(built.elements.some(element => element.template.roofs?.length), `${piece} builds under a roof`);
+    assert.deepEqual(validatePortalReach({ ...current, blockers: built.elements.flatMap(e => elementShapes(e)) }, { search: 'thorough' }).errors, [], piece);
   }
 });
 
-test('authored inward variants stay out of the random fill', () => {
+test('tiles made for set pieces stay out of the random fill', () => {
   for (const library of CHAIN_LIBRARIES) {
-    const variants = library.tiles.filter(tile => /-ground-inward-/.test(tile.id));
-    assert.ok(variants.length > 0, `${library.name} has inward variants`);
-    assert.ok(variants.every(tile => tile.fillable === false), `${library.name} inward variants have fillable: false`);
+    const made = library.tiles.filter(tile => /-ground-inward-|^district-|^pillar-hall-/.test(tile.id));
+    assert.ok(made.length > 0, library.name);
+    assert.ok(made.every(tile => tile.fillable === false), library.name);
   }
 });
 
@@ -137,8 +106,6 @@ test('all resolved libraries contain the L variant alongside their rectangular h
     assert.ok(library.setPieces.some(p => p.id === 'pillar-hall'));
     assert.equal(piece.primaryRegionClass, 'hall');
     assert.equal(piece.tiles.length, 30);
-    const original = library.tiles.find(t => t.id === 'hall-ground');
-    assert.ok(original);
     const fieldSet = library.tileSets.find(s => s.id === 'fields');
     const field = library.tiles.find(t => t.id === fieldSet.members[0]);
     assert.equal(field.defaultCellClass, 'open');
@@ -146,22 +113,18 @@ test('all resolved libraries contain the L variant alongside their rectangular h
     for (const slot of piece.tiles) {
       const { dx: x, dy: y, tileSetId } = slot;
       if (!isHall(x, y)) { assert.equal(tileSetId, 'fields'); continue; }
-      const mask = sides.filter(([, dx, dy]) => isHall(x + dx, y + dy)).map(([d]) => d).join('');
-      assert.equal(tileSetId.replace(/-sp-\d+$/, ''), `hall-ground-inward-${mask}-tiles`);
       const set = library.tileSets.find(s => s.id === tileSetId);
       const tile = library.tiles.find(t => t.id === set.members[0]);
       assert.equal(tile.defaultCellClass, 'hall');
       for (const [d, dx, dy, prefix] of sides) for (let k = 0; k < 6; k++) {
         const key = `${prefix},${k}`;
-        if (isHall(x + dx, y + dy)) assert.equal(tile.segments[key].passability, 'not-passable-hint', `${library.name} ${x},${y} ${d}`);
-        else if (!(halfAndHalf(original, { segment: j => `${prefix},${j}` }) && Array.from({ length: 6 }, (_, j) => tile.segments[`${prefix},${j}`]?.passability).every(p => p === HINT)))
-          assert.deepEqual(tile.segments[key], original.segments[key], `${library.name} exposed ${x},${y} ${d}`);
+        if (isHall(x + dx, y + dy)) assert.equal(tile.segments[key].passability, HINT, `${library.name} ${x},${y} ${d}`);
       }
     }
   }
 });
 
-test('a placed winged variant becomes an L-shaped hall brief with real portals and structural wings', () => {
+test('a placed winged variant becomes an L-shaped hall brief with real portals and one car park', () => {
   const library = CHAIN_LIBRARY, piece = library.setPieces.find(p => p.id === 'pillar-hall-winged');
   assert.ok(piece);
   const ox = 25, oy = 12, slots = [];
@@ -181,8 +144,7 @@ test('a placed winged variant becomes an L-shaped hall brief with real portals a
     assert.ok(input.portals.length > 0);
     assert.equal(input.internalGuaranteed.length, 0);
     const result = buildRegion(input);
-    const wings = result.elements.filter(e => e.label.startsWith('hall-wing-'));
-    assert.ok(wings.some(e => e.template.parts.length > 0), seed);
+    assert.ok(result.elements.some(e => e.label.startsWith('hall-pillar-')) && result.manifest.vehicles > 0, seed);
     assert.deepEqual(validatePortalReach({ ...input, blockers: result.elements.flatMap(e => elementShapes(e)) }, { search: 'thorough' }).errors, [], seed);
   }
 });

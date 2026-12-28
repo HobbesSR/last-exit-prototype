@@ -12,7 +12,7 @@ const LINE = { N: 'h:0', E: 'v:6', S: 'h:6', W: 'v:0' };
 const SIDES = ['N', 'E', 'S', 'W'], STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const side = (tile, s) => Array.from({ length: 6 }, (_, i) => {
   const p = tile.segments?.[`${LINE[s]},${i}`]?.passability;
-  return p === 'passable' ? 'P' : p === 'not-passable-hint' ? 'h' : p === 'any' ? 'a' : '.';
+  return p === 'passable' ? 'P' : p === 'not-passable-hint' ? 'h' : p === 'any' || p === undefined ? 'a' : '.';
 }).join('');
 const HALF = ['hhhPPP', 'PPPhhh'];
 const WHOLE_SIDE = new Set(['aaaaaa', 'hhhhhh', 'PPPPPP', ...HALF, 'hhhaaa', 'aaahhh']);
@@ -26,12 +26,12 @@ test('the bundled libraries are valid, fit their set pieces, and sparse variants
     const tiles = new Map(library.tiles.map(tile => [tile.id, tile]));
     for (const tile of library.tiles) {
       const base = tile.id.replace(/-(open|sp)-[nesw]+$/, '');
+      // Set pieces may use a sparse variant alone, so its base need not be bundled.
       const source = tiles.get(base);
-      assert.ok(source, `${library.name}: ${tile.id} has base tile ${base}`);
       for (const s of SIDES) {
         const pattern = side(tile, s);
         assert.ok(WHOLE_SIDE.has(pattern), `${library.name}: ${tile.id} ${s} has valid side pattern ${pattern}`);
-        if (base !== tile.id) assert.ok([side(source, s), 'hhhhhh'].includes(pattern), `${library.name}: ${tile.id} ${s} is ${pattern}`);
+        if (source && base !== tile.id) assert.ok([side(source, s), 'hhhhhh'].includes(pattern), `${library.name}: ${tile.id} ${s} is ${pattern}`);
       }
     }
     // No fillable tile keeps two or more half-and-half sides unless it is a family's 10% fallback.
@@ -48,7 +48,7 @@ test('the bundled libraries are valid, fit their set pieces, and sparse variants
 function pieceSides(library, piece) {
   const sets = new Map(library.tileSets.map(set => [set.id, set]));
   const tiles = new Map(library.tiles.map(tile => [tile.id, tile]));
-  const at = new Set(piece.tiles.map(slot => `${slot.dx},${slot.dy}`));
+  const at = new Map(piece.tiles.map(slot => [`${slot.dx},${slot.dy}`, slot]));
   const inner = [], outer = [];
   for (const slot of piece.tiles) for (const id of sets.get(slot.tileSetId).members) {
     const member = tiles.get(id);
@@ -57,13 +57,16 @@ function pieceSides(library, piece) {
     for (const s of SIDES) {
       // A slot turned clockwise by `orientation` shows its tile's side (s - turns) on the piece's side s.
       const pattern = side(member, SIDES[(SIDES.indexOf(s) - orientation / 90 + 8) % 4]);
-      (at.has(`${slot.dx + STEP[s][0]},${slot.dy + STEP[s][1]}`) ? inner : outer).push({ where: `${slot.dx},${slot.dy} ${s}`, pattern });
+      const across = at.get(`${slot.dx + STEP[s][0]},${slot.dy + STEP[s][1]}`);
+      // Two grounds that meet inside a piece keep a way between them; one ground joins itself everywhere.
+      if (across && tiles.get(sets.get(across.tileSetId).members[0]).defaultCellClass !== member.defaultCellClass) continue;
+      (across ? inner : outer).push({ where: `${slot.dx},${slot.dy} ${s}`, pattern });
     }
   }
   return { inner, outer };
 }
 
-test('set pieces hint their inner half-and-half seams and keep an outer opening', () => {
+test('set pieces hint the half-and-half seams inside one ground and keep an outer opening', () => {
   for (const library of CHAIN_LIBRARIES) for (const piece of library.setPieces) {
     const { inner, outer } = pieceSides(library, piece);
     const name = `${library.name}: ${piece.id}`;

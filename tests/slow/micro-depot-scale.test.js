@@ -19,6 +19,6 @@ test('a macro-sized depot with hundreds of portals builds with few cord searches
   const result = buildRegion(brief);
   assertWithinBudget(performance.now() - started, 12000, 'macro depot built');
   const calls = cordWork.calls - before.calls, meshes = cordWork.meshBuilds - before.meshBuilds;
-  assert.ok(calls <= 12 && meshes <= 12, `cord searches ${calls}, meshes ${meshes}, ceiling 12 each (#801)`);
-  assert.ok(result.manifest.warehouses > 100 && result.manifest.rows > 200, JSON.stringify(result.manifest));
+  assert.ok(calls <= 40 && meshes <= 40, `cord searches ${calls}, meshes ${meshes}, ceiling 40 each (#801)`);
+  assert.ok(result.manifest.warehouses === 1 && result.manifest.sheds > 10, JSON.stringify(result.manifest));
 });

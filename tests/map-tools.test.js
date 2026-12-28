@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
-import { withIrregularDistricts, withRegionParams } from '../map/chain.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { PREVIEW_EXPERIMENTS, experimentLibrary, experimentParameters, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -111,53 +110,13 @@ test('a Map Lab state round-trips through its link, keeps what it does not know,
   const extended = { ...state, experiments: { ...state.experiments, futureToggle: { enabled: true } } };
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(extended)), extended);
   assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(state)), state);
-  const previewed = stateOf('lab', SMALL, { districtLayout: 'irregular', lootProfile: 'search' });
-  assert.deepEqual(await mapLabStateFromFragment(await mapLabFragment(previewed)), previewed);
+  // Links from the last preview name layouts that are the only ones now.
+  assert.deepEqual(mapLabState({ ...state, experiments: { ...state.experiments, districtLayout: 'irregular', hallLayout: 'car-park' } }), state);
   assert.equal(await mapLabStateFromFragment('#brief=abc'), null);
   assert.throws(() => mapLabState({ ...state, version: 2 }), /reads state version 1, not 2/);
   assert.throws(() => mapLabState({ ...state, tool: 'art' }), /has tool "map"/);
   assert.throws(() => stateOf('lab', {}, { lanes: true }), /unknown experiment lanes/);
   assert.throws(() => stateOf('lab', {}, { skeletonExtraOpen: 0.3 }), /goes with a skeleton/);
-  assert.deepEqual(stateOf('lab', {}, { shipyardFences: 'all' }).experiments, {}, 'fencing every hint is the default');
-  assert.throws(() => stateOf('lab', {}, { shipyardFences: 'weak' }), /must be all or strong/);
-  const fenced = experimentLibrary(CHAIN_LIBRARY, { shipyardFences: 'strong' });
-  assert.equal(fenced.cellClasses.shipyard.params.shipyardFences, 'strong');
-  assert.equal(CHAIN_LIBRARY.cellClasses.shipyard.params?.shipyardFences, undefined, 'the bundled library is untouched');
-  assert.deepEqual(stateOf('lab', {}, { plantLayout: 'yard' }).experiments, {}, 'the machinery yard is the default');
-  assert.throws(() => stateOf('lab', {}, { plantLayout: 'maze' }), /must be yard or works/);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, { plantLayout: 'works' }).cellClasses.plant.params.plantLayout, 'works');
-  assert.deepEqual(stateOf('lab', {}, { spareGround: 'open' }).experiments, {}, 'open ground is the default');
-  assert.deepEqual(stateOf('lab', {}, { depotLayout: 'yard' }).experiments, {}, 'the crate yard is the default');
-  assert.throws(() => stateOf('lab', {}, { depotLayout: 'maze' }), /must be yard or compound/);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, { depotLayout: 'compound' }).cellClasses.depot.params.depotLayout, 'compound');
-  assert.deepEqual(stateOf('lab', {}, { hallLayout: 'pillars', vehicles: 'small' }).experiments, {}, 'the pillars and the small car are the default');
-  assert.throws(() => stateOf('lab', {}, { hallLayout: 'maze' }), /must be pillars or car-park/);
-  assert.deepEqual(stateOf('lab', {}, { compoundLayout: 'ring' }).experiments, {}, 'the ring is the default');
-  assert.throws(() => stateOf('lab', {}, { compoundLayout: 'maze' }), /must be ring or complex/);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, { compoundLayout: 'complex' }).cellClasses.compound.params.compoundLayout, 'complex');
-  assert.deepEqual(stateOf('lab', {}, { ruinsLayout: 'shells' }).experiments, {}, 'the roofless shells are the default');
-  assert.throws(() => stateOf('lab', {}, { ruinsLayout: 'maze' }), /must be shells or demolished/);
-  const wrecked = experimentLibrary(CHAIN_LIBRARY, { ruinsLayout: 'demolished' }).cellClasses;
-  assert.deepEqual([wrecked.ruins.params.ruinsLayout, wrecked.block.params.ruinsLayout], ['demolished', 'demolished']);
-  assert.deepEqual(stateOf('lab', {}, { blockLayout: 'lots' }).experiments, {}, 'lots of other types are the default');
-  assert.throws(() => stateOf('lab', {}, { blockLayout: 'maze' }), /must be lots or city/);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, { blockLayout: 'city' }).cellClasses.block.params.blockLayout, 'city');
-  assert.deepEqual(stateOf('lab', {}, { districtLayout: 'regular', lootProfile: 'standard' }).experiments, {}, 'regular districts and standard loot are the defaults');
-  assert.throws(() => stateOf('lab', {}, { districtLayout: 'maze' }), /must be regular or irregular/);
-  assert.throws(() => stateOf('lab', {}, { lootProfile: 'rich' }), /must be standard or search/);
-  assert.deepEqual(experimentLibrary(CHAIN_LIBRARY, { districtLayout: 'irregular' }), withIrregularDistricts(CHAIN_LIBRARY));
-  assert.deepEqual(experimentLibrary(CHAIN_LIBRARY, { districtLayout: 'irregular', lootProfile: 'search' }),
-    withRegionParams(withIrregularDistricts(CHAIN_LIBRARY), { lootProfile: 'search' }), 'loot profile is applied after district layout');
-  assert.deepEqual(stateOf('lab', {}, { rubbleSkins: 'boulder' }).experiments, {}, 'the plain boulder is the default');
-  assert.throws(() => stateOf('lab', {}, { rubbleSkins: 'marble' }), /must be boulder, mixed, slab, brick, earth, waste/);
-  const skinned = experimentLibrary(CHAIN_LIBRARY, { rubbleSkins: 'mixed' }).cellClasses;
-  assert.deepEqual([skinned.rubble, skinned.ruins, skinned.block, skinned.shipyard].map(c => c.params?.rubbleSkins), ['mixed', 'mixed', 'mixed', undefined]);
-  assert.throws(() => stateOf('lab', {}, { vehicles: 'huge' }), /must be small or full/);
-  const parked = experimentLibrary(CHAIN_LIBRARY, { hallLayout: 'car-park', vehicles: 'full' }).cellClasses;
-  assert.equal(parked.hall.params.hallLayout, 'car-park');
-  assert.equal(parked.junkyard.params.vehicles, 'full');
-  assert.throws(() => stateOf('lab', {}, { spareGround: 'lawn' }), /must be open or laydown/);
-  assert.equal(experimentLibrary(CHAIN_LIBRARY, { spareGround: 'laydown' }).cellClasses.depot.params.spareGround, 'laydown');
   // The toggles are the World tab's: a stated "off" clears a library's own skeleton.
   const toggled = experimentLibrary({ ...CHAIN_LIBRARY, connectivitySkeleton: true }, { skeleton: 'prim', skeletonExtraOpen: 0.3 });
   assert.deepEqual(toggled.connectivitySkeleton, { algorithm: 'prim', extraOpenShare: 0.3, shortcutPriority: true });
@@ -285,7 +244,6 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
     assert.equal(response.status, 200, served);
     assert.match(response.headers.get('content-type'), /javascript/, served);
   }
-  assert.deepEqual(await (await fetch(`${base}/dev/experiments.json`)).json(), {}, 'a plain server plays no experiments');
   // Types are erased, and the bare `sat` and `pathfinding` resolve to their wrapped modules, for
   // workers too. Each wrapped package works as an ES module.
   const shape = await (await fetch(`${base}/shared/shape-queries.ts`)).text();
@@ -307,18 +265,6 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
   for (const refused of ['/map/tools/server.mts', '/map/tools/cli.mts', '/map/tools/sweep.mts', '/map/macro/package.json', '/map/macro/node_modules/typescript/package.json',
     '/package.json', '/.env.local', '/map/tools/lab/%2e%2e/server.mts', '/%2e%2e/%2e%2e/package.json', '/map/tools/lab/..%5c..%5cserver.mts'])
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
-});
-
-test('the labs know every switch dev:preview passes, and give a lone region what a map does', () => {
-  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
-  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
-    .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
-  assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
-  assert.deepEqual(stateOf('preview', SMALL, PREVIEW_EXPERIMENTS).experiments, PREVIEW_EXPERIMENTS);
-  const { cellClasses } = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
-  for (const [name, { regionType, params }] of Object.entries(cellClasses))
-    assert.deepEqual({ ...experimentParameters(regionType, PREVIEW_EXPERIMENTS), ...CHAIN_LIBRARY.cellClasses[name].params }, params, name);
-  assert.deepEqual(experimentParameters('hall', {}), {});
 });
 
 test('custom saves reload without external libraries and CLI resolves module files', async () => {

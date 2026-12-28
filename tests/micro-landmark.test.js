@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { buildLots } from './helpers/fallback-layouts.js';
 import assert from 'node:assert/strict';
 import { LANDMARK_KINDS, LANDMARK_SITE } from '../map/micro/placeables/landmark-site.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -91,12 +92,12 @@ test('the block district generates landmark lots from a seeded plan', () => {
     portals: [{ id: 'west', axis: 'v', x: 0, y: 12, length: 3 }, { id: 'east', axis: 'v', x: 40, y: 12, length: 3 }] };
   const plan = planBlock(brief);
   assert.ok(plan.lots.some(lot => lot.type === 'landmark'), 'a landmark lot is planned');
-  const built = buildRegion(brief), labels = built.elements.map(element => element.label);
+  const built = buildLots(brief), labels = built.elements.map(element => element.label);
   assert.ok(labels.some(label => label.includes('landmark-')), `a generated block places a landmark: ${labels.join(', ')}`);
   assert.deepEqual(validatePortalReach({ ...built.brief, blockers: built.elements.flatMap(element => elementShapes(element)) },
     { search: 'thorough' }).errors, []);
   // A block that switches landmarks off is the previous content.
-  assert.ok(!buildRegion({ ...brief, parameters: { landmarks: false } }).elements.some(element => element.label.includes('landmark-')));
+  assert.ok(!buildLots({ ...brief, parameters: { landmarks: false } }).elements.some(element => element.label.includes('landmark-')));
 });
 
 test('a landmark brief names its kind, and refuses an unknown one', () => {

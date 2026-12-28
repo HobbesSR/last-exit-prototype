@@ -20,8 +20,8 @@ const stages = workspace.querySelectorAll('[data-stage]');
 let result, collision, walker = null, stage = 'walk', selectedId, scale = 1, offset = { x: 0, y: 0 };
 /** The block shown: its brief and what it built, from a link (20.5) or the example controls. */
 let shown = null, linked = false;
-/** The example block's size, in cells: room for several lots and the alleys between them. */
-const EXAMPLE = { width: 36, height: 30 };
+/** The example block's size, in cells: room for several lots and the alleys between them, and too shallow for a city block. */
+const EXAMPLE = { width: 36, height: 23 };
 let viewWidth = 960, viewHeight = 620;
 const keys = new Set(), colors = CHILD_COLOURS;
 $('shape').replaceChildren(...REGION_SHAPES.map(shape => new Option(shape.name, shape.id, false, shape.id === 'neck')));
@@ -66,17 +66,18 @@ window.generationDemoDebug = () => structuredClone({ result, shown: shown && { i
  * A `block` brief, shown in stages: the region, its lots and alleys
  * (`planBlock`), the geometry `buildRegion` made for the whole block, and a walk through it.
  * Each child's elements are the result's under its label prefix, so the demo shows the
- * block's own result, not one built child by child.
+ * block's own result, not one built child by child. City blocks (20.3.5) don't split into lots, so they show as one piece.
  */
 function blockView(brief) {
-  const plan = planBlock(brief), built = buildRegion(brief), size = brief.cellSize;
-  const children = plan.lots.length ? [...plan.lots, plan.alleys] : [{ ...brief, id: `${brief.id}/alleys`, type: 'open' }];
+  const built = buildRegion(brief), size = brief.cellSize, city = Boolean(built.manifest.cityBlocks);
+  const plan = city ? { lots: [] } : planBlock(brief), split = plan.lots.length > 0, whole = city ? 'city' : 'alleys';
+  const children = split ? [...plan.lots, plan.alleys] : [{ ...brief, id: `${brief.id}/${whole}`, type: city ? 'block' : 'open' }];
   // The view uses short names, while element labels start with each full child ID.
   const name = child => child.id.slice(brief.id.length + 1), owner = new Map();
   for (const child of children) for (const c of child.cells) owner.set(`${c.x},${c.y}`, name(child));
   const frame = builtMapFrame({ cellSize: size, regions: [built], pairs: [] });
   const regions = children.map(child => {
-    const elements = plan.lots.length ? built.elements.filter(e => e.label.startsWith(`${child.id}/`)) : built.elements;
+    const elements = split ? built.elements.filter(e => e.label.startsWith(`${child.id}/`)) : built.elements;
     return { spec: { id: name(child), cells: child.cells, cellSize: size, seed: child.seed, bodyProfile: brief.bodyProfile },
       elements, loot: built.loot.filter(l => owner.get(`${Math.floor(l.x / size)},${Math.floor(l.y / size)}`) === name(child)),
       manifest: { structures: elements.filter(e => e.template.encloses).length, obstacles: elements.reduce((n, e) => n + e.template.parts.filter(p => p.part === 'obstacle').length, 0) } };
@@ -87,7 +88,7 @@ function blockView(brief) {
   return {
     built, collision: { map: builtMapCollision({ cellSize: size, regions: [built], pairs: [] }), origin: frame.origin },
     result: { version: 'block-view', seed: brief.seed, plan: { context: { id: brief.id, cells: brief.cells, cellSize: size } }, regions, portals, anchors, routes: [],
-      assignments: children.map(child => ({ pieceId: name(child), role: child === plan.alleys || !plan.lots.length ? 'alleys' : 'lot', generator: 'block', builder: child.type })) },
+      assignments: children.map(child => ({ pieceId: name(child), role: !split ? whole : child === plan.alleys ? 'alleys' : 'lot', generator: 'block', builder: child.type })) },
   };
 }
 /** Show a block brief: its stages, what it built and a walk through it. */
@@ -104,7 +105,7 @@ async function openLinked() {
   clearKeys();
   try { show(brief); linked = true; } catch (error) { $('status').textContent = `Could not build the linked block: ${error.message}`; return false; }
   selectedId = result.assignments[0].pieceId; walker = null; if (stage === 'walk') resetWalker(); populate();
-  $('status').textContent = `Block ${brief.id}, seed ${brief.seed}, from a link: ${result.regions.length - 1} lots and their alleys. Example controls make a new example.`;
+  $('status').textContent = `Block ${brief.id}, seed ${brief.seed}, from a link: ${result.assignments[0].role === 'city' ? 'city blocks, which don\'t split into lots' : `${result.regions.length - 1} lots and their alleys`}. Example controls make a new example.`;
   draw(); return true;
 }
 /** The link's block, or the example, keeping the reason a link's brief wasn't shown. */

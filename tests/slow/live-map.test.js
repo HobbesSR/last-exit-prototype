@@ -64,7 +64,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-13');
+  assert.equal(map.generator, 'chain-live-14');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -103,9 +103,10 @@ test('each live site and item keeps its own source region and place', () => {
   const world = site => `${site.x + origin.x},${site.y + origin.y}`;
   const cellSize = built.cellSize;
   const inCells = (region, item) => region.brief.cells.some(cell => cell.x === Math.floor((item.x - origin.x) / cellSize) && cell.y === Math.floor((item.y - origin.y) / cellSize));
-  for (const [sites, kind] of [[map.chargers, 'charger'], [map.stations, 'warp']]) {
-    assert.equal(sites.length, built.regions.flatMap(region => region.coreElements).filter(site => site.kind === kind).length, `every ${kind} is retained`);
-    for (const site of sites) assert.ok(regions.get(site.nodeId)?.coreElements.some(source => source.kind === kind && world(source) === `${site.x},${site.y}`),
+  for (const [sites, kind, ...also] of [[map.chargers, 'charger', 'extra-charger'], [map.stations, 'warp']]) {
+    const kinds = [kind, ...also];
+    assert.equal(sites.length, built.regions.flatMap(region => region.coreElements).filter(site => kinds.includes(site.kind)).length, `every ${kind} is retained`);
+    for (const site of sites) assert.ok(regions.get(site.nodeId)?.coreElements.some(source => kinds.includes(source.kind) && world(source) === `${site.x},${site.y}`),
       `${kind} at ${site.x},${site.y} is a ${kind} of ${site.nodeId}`);
   }
   let commonSites = 0;

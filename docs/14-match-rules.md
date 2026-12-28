@@ -2,7 +2,8 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default `content-22` (#2037) derives gladiator route clearance from the physics body
+The default `content-23` (#2215, Corey 2026-12-27) adopts `content-bleed-3`'s longer bleed
+([14.1](14.1-equipment-and-loot.md)) over `content-22` (#2037), which derives gladiator route clearance from the physics body
 and configured margin. It inherits tier-zero bandages and loose ammunition from
 `content-21` (#1986), which adopted them from the retired experiment `content-common-tier-1`.
 `content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
@@ -382,7 +383,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-13` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-14` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -411,8 +412,8 @@ versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-r
 From `chain-live-13`, contestants find tools through loot sites. Loose tool
 rolls include the normal stack for a throwable. A recipe can explicitly
 request the old kit ([20.3](20.3-builders-decomposition.md#starter-tools)).
-The [search trial](17.8-loot-rework.md#searching-for-equipment-2211) runs
-in the combined preview alongside irregular districts (#2211).
+The [search rules](17.8-loot-rework.md#searching-for-equipment-2211) say where
+builders put them (#2211).
 
 ## Hook profile (#446)
 

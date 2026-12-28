@@ -12,11 +12,10 @@ const forward = ({ witness, brief }) => {
   return built.get(witness);
 };
 
-test('depot witnesses leave room for warehouses and rows inside the fill margins', () => {
+test('depot witnesses build a warehouse inside the fill margins', () => {
   for (const fixture of WITNESSES) {
     const result = forward(fixture), { witness } = fixture;
     assert.ok(result.manifest.warehouses > 0, `seed ${witness}: warehouses`);
-    assert.ok(result.manifest.rows > 0, `seed ${witness}: rows`);
     assert.deepEqual(validateFillConstraints(result.brief, result.elements.flatMap(element => elementShapes(element, true))),
       [], `seed ${witness}: fill margins`);
   }

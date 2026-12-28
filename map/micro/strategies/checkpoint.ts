@@ -1,4 +1,3 @@
-import { searchLoot } from './search-loot.ts';
 import {
   attestPortalConnectivity, type BuildingObserver, elementShapes, validatePortalReach, createBuilderCanvas,
   type BuiltRegion, type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot,
@@ -70,7 +69,7 @@ function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {
   const inPost = (point: { underRoof: boolean }) => point.underRoof;
   return placeExplicitLoot(brief, placed, [
     { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
-    { id: 'supply', table: 'starter', labels: searchLoot(brief) ? ['consumable'] : ['consumable', 'weapon'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
+    { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['structure-centre', 'alcove', 'cover'], accepts: inPost, count: 1 },
   ], { liveAccess: true });
 }

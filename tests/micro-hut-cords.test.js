@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withIrregularDistricts } from '../map/chain.ts';
 import { buildHutGeneration, HUT_EXECUTION_REGISTRY } from '../map/micro/strategies/hut.ts';
 import { executeDelegation, executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { saveDelegationSnapshot, readDelegationSnapshot } from '../map/micro/delegation-snapshot.ts';
@@ -19,14 +18,6 @@ import { planBlock } from '../map/micro/strategies/block.ts';
 
 const input = (cellSize = 40) => chainBrief({ id: 'reroute', type: 'hut', seed: 1, cellSize,
   cells: cellsOf(24, 18), portals: [{ id: 'w', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'e', axis: 'v', x: 24, y: 8, length: 2 }] });
-
-test('a hut hands the irregular approach check to yard cover even on standard loot', () => {
-  const { params } = withIrregularDistricts(CHAIN_LIBRARY).cellClasses.hut;
-  const yard = buildHutGeneration({ ...input(), parameters: params });
-  const cover = yard.offers.find(offer => offer.type === 'cover');
-  assert.equal(cover.parameters.districtLayout, 'irregular');
-  assert.equal(cover.parameters.lootProfile, undefined);
-});
 
 for (const size of [16, 40, 80]) test(`production hut moves its yard route around useful boundary boxes at size ${size}`, () => {
   const original = input(size), node = buildHutGeneration(original), flat = flattenDelegationResult(node);

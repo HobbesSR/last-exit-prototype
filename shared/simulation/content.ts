@@ -72,7 +72,7 @@ export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryK
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-22';
+export const CONTENT_ID = 'content-23';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -145,6 +145,7 @@ function deepFreeze<T>(value: T): T {
 // content-22 derives gladiator navigation clearance from the physics body and scale margin (#2037).
 // content-bleed-3: opt-in longer bleed, so a bandage is worth reaching: 2.5% of what is pending each step, at least 0.5, and
 //   1.5 times the bleed per hit with direct damage cut to match (`weaponDamageShift`, and the kits' melee damage).
+// content-23 adopts content-bleed-3 (#2215).
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 

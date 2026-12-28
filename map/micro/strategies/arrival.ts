@@ -1,4 +1,3 @@
-import { searchLoot } from './search-loot.ts';
 import { coverAround } from './cover.ts';
 import {
   attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
@@ -77,10 +76,8 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     keepClear: starterToolRoom(brief, firstSpawn, tools),
   });
   const sited = [...coreElements, ...tools];
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? [
+  const loot = placeExplicitLoot(brief, elements, [
     { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
-  ] : [
-    { id: 'starter', table: 'starter', labels: ['weapon', 'consumable'], spots: ['alcove', 'cover'], count: Math.min(2, Math.max(1, Math.floor(points.length / 4))) },
   ], { coreElements: sited });
 
   return attestPortalConnectivity(builtRegion(brief, elements, loot, sited));

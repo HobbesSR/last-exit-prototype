@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ring } from './helpers/fallback-layouts.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -53,7 +54,7 @@ test('captured 36x18 compound has no contained ring box and takes terminal empty
   assert.deepEqual(diagnosis.probes, []);
   assert.equal(diagnosis.site, null);
 
-  const production = buildCompoundGeneration(brief);
+  const production = buildCompoundGeneration(ring(brief));
   assert.equal(production.actualBuilder, 'empty');
   assert.equal(production.fallbackKind, 'builder-empty');
   assert.equal(production.fallbackReason, 'compound has no usable ring box');
@@ -77,7 +78,7 @@ test('accepted small and large sites match the rings production emits', () => {
     assert.deepEqual(accepted[0].box, box);
     assert.deepEqual(accepted[0].gateSides.slice(0, diagnosis.gates), gated);
 
-    const production = buildCompoundGeneration(brief);
+    const production = buildCompoundGeneration(ring(brief));
     assert.equal(production.actualBuilder, 'compound');
     assert.deepEqual(emittedRingBox(production, brief.cellSize), box);
     assert.deepEqual(brief, original, `${w}x${h} caller input is unchanged`);

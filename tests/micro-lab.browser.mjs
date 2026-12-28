@@ -403,8 +403,8 @@ try {
   assert.equal(block.drawn.graph.nodes, block.buildings.reduce((sum, trace) => sum + trace.design.spaces.length, 0));
   await page.screenshot({ path: 'test-results/micro-lab-block.png' });
   // A non-design region type reports no building from a design.
-  await page.getByLabel('Builder', { exact: true }).selectOption('region:ruins');
-  await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'ruins');
+  await page.getByLabel('Builder', { exact: true }).selectOption('region:rubble');
+  await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'rubble');
   assert.deepEqual((await page.evaluate(() => window.microLabDebug())).buildings, []);
   assert.match(await page.locator('#scale-note').textContent(), /no building from a design/);
   // The authored delegation pilot is visible as a house and actual child cover.
@@ -422,10 +422,10 @@ try {
   assert.ok(pilot.result.elements.some(element => element.label.includes('/delegate/')));
   assert.equal(pilot.buildings.length, pilot.result.elements.filter(e => e.template.encloses).length, 'each house has a trace; cover adds none');
   await page.screenshot({ path: 'test-results/micro-lab-hut-delegation.png' });
-  // The compound adopter keeps its ring/court, adds a traced outbuilding and exterior cover.
+  // The compound ring keeps its court, adds a traced outbuilding and exterior cover.
   const compoundCells = Array.from({ length: 40 * 34 }, (_, i) => ({ x: i % 40, y: Math.floor(i / 40) }))
     .filter(cell => cell.y < 20 || cell.x < 20);
-  const compoundYard = { id: 'compound-1', seed: 1, type: 'compound', cellSize: 40, cells: compoundCells,
+  const compoundYard = { id: 'compound-1', seed: 1, type: 'compound', parameters: { compoundLayout: 'ring' }, cellSize: 40, cells: compoundCells,
     zones: [{ tier: 1, bonus: 0, cells: compoundCells }],
     portals: [{ id: 'west', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'east', axis: 'v', x: 40, y: 8, length: 2 }] };
   await page.goto(`${base}/dev/micro${await briefFragment(compoundYard)}`);

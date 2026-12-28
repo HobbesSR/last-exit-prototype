@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildRegion } from '../../map/micro/region-types.ts';
+import { buildLots } from './fallback-layouts.js';
 import { elementShapes } from '../../map/micro/geometry.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
 import { planBlock } from '../../map/micro/strategies/block.ts';
@@ -13,7 +13,7 @@ import { MASKS, brief } from './block-masks.js';
  */
 export function assertBlockPromise(seeds) {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds) {
-    const input = brief(name, seed, cells, portals), result = buildRegion(input);
+    const input = brief(name, seed, cells, portals), result = buildLots(input);
     assert.ok(planBlock(input).lots.length >= 2, `${name} seed ${seed} has lots`);
     const check = validatePortalReach({ ...result.brief, blockers: result.elements.flatMap(element => elementShapes(element)) });
     assert.deepEqual(check.errors, [], `${name} seed ${seed}`);

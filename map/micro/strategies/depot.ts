@@ -1,242 +1,241 @@
-import { searchLoot, depotSearch } from './search-loot.ts';
-import { rect } from '../../../shared/shape.ts';
+import { depotSearch } from './search-loot.ts';
+import { rect, type Shape } from '../../../shared/shape.ts';
+import type { Box } from '../../../shared/types.ts';
+import { cellKey } from '../../kernel/cell.ts';
+import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
-  attestPortalConnectivity, type BuildingObserver, largestRectangle, unfilledRegion, fraction, liveCord, draw,
-  createFillMask, boxesAgainstHints, hintedCells, type SitingCanvas, expectPlaced, placedElements, type Placed,
-  type BuiltRegion, type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, portalEntranceBlocks,
-  portalStands, hunterBlockFits, floodHunterYard,
+  attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, demandShapes, expectPlaced,
+  largestRectangle, liveCord, placedElements, placeExplicitLoot, portalEntranceBlocks, rng, type BuildingObserver, type BuiltRegion, type Placed,
+  type ProspectiveParcels, type RegionBrief, type RegionElement, type RegionRandom, type Side,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
-import { areaBarrelCount, infillCrates as placeInfillCrates, placeExplosiveBarrels } from './infill.ts';
-import { asksForCompound, buildDepotCompound } from './depot-compound.ts';
-import { asksForLaydown, stockSpareGround, unusedLot } from './laydown.ts';
-import { CELL_SCALE } from '../../kernel/scale.ts';
-import type { Shape } from '../../../shared/shape.ts';
-import { WAREHOUSE } from '../placeables/warehouse.ts';
-import { SHIPPING_LENGTHS, SHIPPING_CONTAINER_WIDTH } from '../placeables/shipping-container.ts';
+import { DEPOT_WAREHOUSE_MARKS, PLANT_SHED_MARKS } from '../building/wear-geometry.ts';
+import { CAR_BODY, CAR_FORMS, CAR_PAINTS, DERELICT_CAR } from '../placeables/derelict-car.ts';
+import { HOUSE } from '../placeables/house.ts';
 import { OPEN_FREIGHT } from '../placeables/open-freight.ts';
-import { CONTAINER_ROW } from '../placeables/container-row.ts';
-import { DEPOT_WAREHOUSE_MARKS } from '../building/wear-geometry.ts';
+import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS } from '../placeables/shipping-container.ts';
+import { WAREHOUSE } from '../placeables/warehouse.ts';
+import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
+import { layLot, stockSpareGround } from './laydown.ts';
 
-/** The catalogue's proposed shape need (54): a contained square at least this many cells a side. */
-const MIN_SIDE = 10;
+/** Clear cells round every building and outside the fence: a doorway (52), so a hunter can always walk round. */
+const WAY = CELL_SCALE.doorway;
+/** Cells a hunter's loop round the warehouse takes, with room to turn. */
+const LOOP = 3;
+/** The vehicle gate's width in cells, and the lane kept clear from it to the dock door. */
+const GATE = 4;
+const FENCE = 0.125;
+/** The least site that takes a fence, across its front and back from it, and the least that takes a warehouse alone. */
+const FENCED = { across: 14, deep: 16 }, OPEN = { across: 6, deep: 6 };
+const LOAD = Number(SHIPPING_LENGTHS[0]);
+/** The depth of an office or shed against the fence. */
+const SHED = 4;
+const SIDES: readonly Side[] = ['N', 'E', 'S', 'W'];
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+/** The site in its own frame: `u` runs across the front and `v` back from it, in cells. */
+interface Frame { site: Box; front: Side; across: number; deep: number }
+const frameOf = (site: Box, front: Side): Frame => front === 'N' || front === 'S'
+  ? { site, front, across: site.w, deep: site.h } : { site, front, across: site.h, deep: site.w };
+/** A box of the frame as map cells. */
+function onMap({ site, front }: Frame, u: number, v: number, w: number, d: number): Box {
+  return front === 'N' ? { x: site.x + u, y: site.y + v, w, h: d } : front === 'S' ? { x: site.x + u, y: site.y + site.h - v - d, w, h: d }
+    : front === 'W' ? { x: site.x + v, y: site.y + u, w: d, h: w } : { x: site.x + site.w - v - d, y: site.y + u, w: d, h: w };
+}
+/** The map side a side of the frame faces. */
+const facing = (frame: Frame, side: 'front' | 'back' | 'low' | 'high'): Side => {
+  const flat = frame.front === 'N' || frame.front === 'S';
+  return side === 'front' ? frame.front : side === 'back' ? SIDES[(SIDES.indexOf(frame.front) + 2) % 4]!
+    : side === 'low' ? flat ? 'W' : 'N' : flat ? 'E' : 'S';
+};
+
+/** The largest site with a hunter's way all round it, whose first ring of cells also takes the fence. */
+function siteOf(brief: RegionBrief): Box | undefined {
+  const fill = createFillMask(brief), access = createAccessMask(brief);
+  const ringed = (x: number, y: number) => {
+    if (!fill.has(x, y)) return false;
+    for (let dy = -WAY; dy <= WAY; dy++) for (let dx = -WAY; dx <= WAY; dx++) {
+      const fence = Math.max(Math.abs(dx), Math.abs(dy)) <= 1;
+      if (!(fence ? fill : access).has(x + dx, y + dy)) return false;
+    }
+    return true;
+  };
+  const known = new Set(fill.cells.filter(c => ringed(c.x, c.y)).map(cellKey));
+  return largestRectangle({ ...fill, has: (x, y) => known.has(cellKey({ x, y })) }, Math.min(OPEN.across, OPEN.deep));
+}
+
+/** The front: the side most ways in lie beyond, among those the site can be laid out from. */
+function frontOf(brief: RegionBrief, site: Box, random: RegionRandom): Side {
+  const sides = random.shuffle([...SIDES]);
+  const ways = new Map(sides.map(side => [side, 0]));
+  for (const portal of brief.portals) {
+    const block = portalEntranceBlocks(portal)[0];
+    if (!block) continue;
+    const x = block.x + WAY / 2, y = block.y + WAY / 2;
+    const beyond: Record<Side, number> = { N: site.y - y, S: y - site.y - site.h, W: site.x - x, E: x - site.x - site.w };
+    const side = sides.reduce((a, b) => beyond[b] > beyond[a] ? b : a);
+    ways.set(side, ways.get(side)! + 1);
+  }
+  const fenced = (side: Side) => { const { across, deep } = frameOf(site, side); return across >= FENCED.across && deep >= FENCED.deep; };
+  return sides.sort((a, b) => Number(fenced(b)) - Number(fenced(a)) || ways.get(b)! - ways.get(a)!)[0]!;
+}
+
+/** The runs of `0..length` that `gaps` leave. */
+function runs(length: number, gaps: readonly { at: number; wide: number }[]): { from: number; to: number }[] {
+  const out = []; let from = 0;
+  for (const { at, wide } of [...gaps].sort((a, b) => a.at - b.at)) { if (at > from) out.push({ from, to: at }); from = Math.max(from, at + wide); }
+  if (from < length) out.push({ from, to: length });
+  return out;
+}
+
 /**
- * Clear cells between pieces, as `cover` keeps: a doorway (52), so a hunter fits each aisle.
- */
-const AISLE = CELL_SCALE.doorway;
-const DEFAULT_DENSITY = 0.55;
-/** A warehouse's long side in cells. Its short side is three quarters of that, at least 5. */
-const MIN_ROOM = 6, MAX_ROOM = 16, DEFAULT_ROOM = 8;
-/** An industrial crate in a row is 2 cells long, and a row holds two or three. */
-const INDUSTRIAL_CRATE = 2, ROW_MIN = 2, ROW_MAX = 3;
-const SHORT_LOAD = Number(SHIPPING_LENGTHS[0]);
-/** Cells from one lane to the next: a row a cell across, and an aisle. */
-const LANE = 1 + AISLE;
-
-/** Per-cell draw channels, so no choice shifts another. */
-const CHANNEL = { axis: 1, phase: 2, site: 3, row: 4, length: 5, loot: 6, design: 7,
-  infill: 8, infillLength: 9, infillOffset: 10, barrel: 11 };
-
-/**
- * The `depot` region type (54): warehouses and industrial crate rows on industrial ground, with long
- * sightlines down the aisles and hard corners at their ends. It has no decomposer.
+ * The depot as a fenced compound (#1833, 54.2): a large central warehouse, small offices and sheds along the fence, and a
+ * loading yard between the dock and the vehicle gate.
  *
- * Everything lines up on lanes `LANE` cells apart along one axis, drawn from the seed.
- * Warehouses come first: roofed boxes `roomCells` long, at seeded places on the lanes until
- * about `density` of half the fill is spoken for. Each is a building design (56),
- * in a seeded order a floor with an office and a store, or a floor with an office, and one
- * room with a door at each end where neither fits (the `warehouse` placeable, 20.8). Shelf islands run down the
- * floor. Crate rows follow, two or three industrial crates end to end, packed along each lane
- * around the warehouses. Each place that fits one is taken with chance `density`.
- * A final pass puts single-cell crates on still-unaddressed lane cells, with independent
- * per-cell rolls and the same piece spacing. Row sites rejected by density stay empty.
- *
- * Every piece's box keeps `AISLE` clear cells from other pieces and a complete exterior
- * ring that wide in the access mask. Candidate footprints stay owned and clear of portal
- * approaches, and nothing else is reserved between portals, whatever their count: warehouses,
- * rows and crates are each sited on a draft of a live cord (20.10), which commits as many as
- * keep a hunter cord to every portal stand, and a refused piece is passed over (#787). The cord,
- * not a frozen route tree, now refuses #347's sealed approach.
- * Hinted runs receive priority when a warehouse can fit against them. A region with no
- * contained `MIN_SIDE` square goes to `open` (17 M24).
- *
- * Loot rolls each cell's chance and takes the cell's tier, wherever a loot disc stands clear of
- * every wall, door, shelf and container, indoors or out. A depot sites no core elements; any
- * the brief lists are left for the report.
- *
- * `observe`, when given, sees each warehouse's design, allocation and realization, and the
- * designs passed over with why. The manifest's `designed` counts warehouses of several spaces.
+ * The site is the largest rectangle with a hunter's way all round it, so the fence can never close a portal off. A
+ * smaller site gives up the small buildings first and then the fence. Ground with no room for a warehouse is a
+ * laydown yard. Every piece is proved on one live cord (20.10).
  */
 export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  const density = fraction(brief, 'Depot', 'density', DEFAULT_DENSITY);
-  const room = brief.parameters?.roomCells ?? DEFAULT_ROOM;
-  if (typeof room !== 'number' || !Number.isInteger(room) || room < MIN_ROOM || room > MAX_ROOM)
-    throw new RangeError(`Depot roomCells must be a whole number of cells from ${MIN_ROOM} to ${MAX_ROOM}.`);
-  // The fenced compound (#1833), experimental and off by default. Its parameter is checked even where nothing fits.
-  const compound = asksForCompound(brief), laydown = asksForLaydown(brief), mask = createFillMask(brief), size = brief.cellSize;
-  if (!mask.cells.length) return unfilledRegion(brief);
-  if (compound) return buildDepotCompound(brief, observe);
-  if (!largestRectangle(mask, MIN_SIDE)) return unusedLot(brief, 'freight');
-  // Lines run along u. `alongX` maps (u, v) to (x, y), or else to (y, x).
-  const alongX = draw(brief.seed, 0, 0, CHANNEL.axis) < 0.5;
-  const cells = [...mask.cells].map(c => alongX ? { u: c.x, v: c.y } : { u: c.y, v: c.x });
+  const site = siteOf(brief);
+  if (!site) return layLot(brief, 'freight');
+  const size = brief.cellSize, random = rng(brief.seed, `${brief.id}:depot-compound`);
+  const frame = frameOf(site, frontOf(brief, site, random)), { across, deep, front } = frame;
+  const fenced = across >= FENCED.across && deep >= FENCED.deep, alongX = front === 'W' || front === 'E';
+  const world = (b: Box) => rect(b.x * size, b.y * size, b.w * size, b.h * size);
+  const at = (u: number, v: number, w: number, d: number) => world(onMap(frame, u, v, w, d));
+  const cord: ProspectiveParcels = liveCord(brief, 'Depot');
 
-  const coordinator = liveCord(brief, 'Depot');
-  type Siting = SitingCanvas & { markEmpty(areas: readonly Shape[]): boolean };
-  const canvas: Siting = coordinator;
-  // Label the empty yard once. Every admitted envelope has a complete two-cell ring and
-  // two-cell inter-piece spacing, so later pieces can reroute a yard path around themselves,
-  // preserving local bypasses as well as portal routes.
-  const key = (x: number, y: number) => `${x},${y}`;
-  // Every fitting entrance seeds the union of portal-reachable yard components.
-  const yard = brief.portals.length ? floodHunterYard(hunterBlockFits((x, y) => canvas.access.has(x, y)),
-    portalStands(brief).flatMap(({ portal }) => portalEntranceBlocks(portal))).reached : new Map<string, number>();
-  const boxAt = (u: number, v: number, length: number, width: number) => {
-    const [x, y, w, h] = alongX ? [u, v, length, width] : [v, u, width, length];
-    return rect(x * size, y * size, w * size, h * size);
-  };
-  // A box must be owned, clear of portal approaches, and surrounded by a usable aisle.
-  const clear = (on: Siting, u: number, v: number, length: number, width: number) => {
-    const box = boxAt(u, v, length, width);
-    // A full exterior bypass prevents a piece closing an unported neck or a door approach.
-    return on.fits(box) && on.spaced(box, AISLE * size)
-      && on.access.contains(boxAt(u - AISLE, v - AISLE, length + 2 * AISLE, width + 2 * AISLE));
-  };
-  const place = (on: Siting, label: string, u: number, v: number, placed: Placed<unknown>) => {
-    const [x, y] = alongX ? [u, v] : [v, u];
-    const access = placed.demand.clear.map(b => rect((x + b.x) * size, (y + b.y) * size, b.w * size, b.h * size));
-    const accepted = on.commit({ elements: placedElements(placed, label, x, y, size), access });
-    if (!accepted) throw new Error(`Depot placement ${label} failed its canvas commit.`);
-    return accepted;
-  };
-
-  // Lanes run along u, one every LANE cells across, at a seeded phase. Warehouses and rows both start on one.
-  const firstHint = hintedCells(brief)[0];
-  const hintedLane = firstHint && (alongX ? firstHint.y : firstHint.x);
-  const phase = hintedLane === undefined ? Math.floor(draw(brief.seed, 0, 1, CHANNEL.phase) * LANE) : ((hintedLane % LANE) + LANE) % LANE;
-  const onLane = (v: number) => ((v - phase) % LANE + LANE) % LANE === 0;
-
-  // Warehouses, at seeded places on the lanes, in an order that doesn't depend on the brief's cell order.
-  const across = Math.max(5, Math.round(room * 3 / 4));
-  // Production reserves half the density budget for roofed space, leaving container yards.
-  const target = Math.max(1, Math.round(density * cells.length / (2 * room * across)));
-  let warehouses = 0, designed = 0;
-  const warehouseStage = coordinator.stage();
-  const sitedWarehouses: Parameters<BuildingObserver>[0][] = [];
-  const hintedWarehouses = new Set(boxesAgainstHints(brief, alongX ? room : across, alongX ? across : room)
-    .map(b => alongX ? `${b.x},${b.y}` : `${b.y},${b.x}`));
-  if (density > 0) for (const { u, v } of cells.filter(c => onLane(c.v)).map(c => ({ ...c, order: draw(brief.seed, c.u, c.v, CHANNEL.site),
-    hinted: hintedWarehouses.has(`${c.u},${c.v}`) }))
-    .sort((a, b) => Number(b.hinted) - Number(a.hinted) || a.order - b.order || a.v - b.v || a.u - b.u)) {
-    if (warehouses === target) break;
-    if (!clear(warehouseStage.canvas, u, v, room, across)) continue;
-    const [x, y] = alongX ? [u, v] : [v, u];
-    if (brief.portals.length && !yard.has(key(x - AISLE, y - AISLE))) continue;
-    const label = `depot-warehouse-${warehouses + 1}`;
-    const seed = Math.floor(draw(brief.seed, u, v, CHANNEL.design) * 2 ** 31);
-    const built = expectPlaced(WAREHOUSE.build({ w: alongX ? room : across, h: alongX ? across : room, alongX, seed, appearance: classAppearance(brief, 'warehouse', DEPOT_WAREHOUSE_MARKS, seed), shelfAppearance: { material: 'oxidizedMetal' } }, size));
-    const { design, allocation, realization, rejected } = built.details;
-    warehouses++;
-    sitedWarehouses.push({ label, origin: { x: x * size, y: y * size }, cellSize: size, design, allocation, realization, ...rejected.length ? { rejected } : {} });
-    place(warehouseStage.canvas, label, u, v, built);
+  // ── The warehouse ── near the middle, set back from its loading yard, with a loop round it.
+  const yard = fenced ? deep >= 34 ? LOAD + LOOP : clamp(Math.round(deep * 0.3), 7, 10) : clamp(deep - OPEN.deep, 0, 6);
+  const side = fenced ? LOOP : 0, behind = fenced ? LOOP : 0;
+  const wide = clamp(Math.round(across * 0.5), 6, Math.min(22, across - 2 * side));
+  let long = clamp(Math.round(deep * 0.42), 6, Math.min(18, deep - yard - behind)), left = Math.floor((across - wide) / 2);
+  if (fenced) {
+    // Sheds need their own depth past the loop. A short site trims the warehouse for them, and a narrow one shifts it aside.
+    const need = LOOP + SHED;
+    if (deep - yard - long < need && deep - yard - need >= 6) long = deep - yard - need;
+    if (left < need && across - wide - LOOP >= need) left = random.next() < 0.5 ? LOOP : across - wide - LOOP;
   }
-  // Observers see only the warehouses the cord kept.
-  const keptWarehouses = warehouseStage.flush();
-  warehouses = 0;
-  for (const [i, trace] of sitedWarehouses.entries()) {
-    if (!keptWarehouses[i]) continue;
-    warehouses++;
-    if (trace.design.spaces.length > 1) designed++;
-    observe?.(trace);
-  }
+  const body = onMap(frame, left, yard, wide, long);
+  const seed = random.int(0, 2 ** 31 - 1);
+  const hall = expectPlaced(WAREHOUSE.build({ w: body.w, h: body.h, alongX, seed,
+    appearance: classAppearance(brief, 'warehouse', DEPOT_WAREHOUSE_MARKS, seed), shelfAppearance: { material: 'oxidizedMetal' } }, size));
+  // The dock door is the front one nearest the middle, and the vehicle gate stands straight out from it.
+  const doors = hall.demand.clear.filter(b => front === 'N' ? b.y < 0 : front === 'S' ? b.y >= body.h : front === 'W' ? b.x < 0 : b.x >= body.w)
+    .map(b => alongX ? { u: left + b.y, w: b.h } : { u: left + b.x, w: b.w });
+  const middle = (d: { u: number; w: number }) => d.u + d.w / 2;
+  const dock = doors.sort((a, b) => Math.abs(middle(a) - across / 2) - Math.abs(middle(b) - across / 2))[0];
+  const drive = clamp(Math.round((dock ? middle(dock) : across / 2) - GATE / 2), 0, across - GATE);
+  // The vehicle gate is in front; a second way stands at the back and a third in a flank of the yard.
+  const back = { at: random.next() < 0.5 ? left - WAY : left + wide, wide: WAY };
+  const flank = { side: random.next() < 0.5 ? 'low' as const : 'high' as const, at: Math.floor(yard / 2) - 1, wide: WAY };
+  const clear: Shape[] = [];
+  // Each way in stays clear a hunter's depth on both sides.
+  if (fenced) clear.push(at(drive, -WAY, GATE, 2 * WAY), at(back.at, deep - WAY, back.wide, 2 * WAY),
+    at(flank.side === 'low' ? -WAY : across - WAY, flank.at, 2 * WAY, flank.wide),
+    at(drive, 0, GATE, yard), at(left - WAY, yard, WAY, long), at(left + wide, yard, WAY, long), at(left - WAY, yard + long, wide + 2 * WAY, WAY));
+  const hallElements = placedElements(hall, 'depot-warehouse-1', body.x, body.y, size);
+  const first = hallElements[0]!;
+  const local = (b: Box) => ({ x: Math.round(b.x * size - first.x), y: Math.round(b.y * size - first.y), w: b.w * size, h: b.h * size });
+  if (yard > 0) first.template.appearance = { ...first.template.appearance,
+    // Without a fence only the apron before the dock is paved.
+    surfaces: [...fenced ? [{ id: `${brief.id}:compound-ground`, bounds: local(onMap(frame, 0, yard, across, deep - yard)), material: 'slatePaving' as const, weathered: true, segmentSpan: 240 }] : [],
+      { id: `${brief.id}:loading-yard`, bounds: local(fenced ? onMap(frame, 0, 0, across, yard) : onMap(frame, left, 0, wide, yard)), material: 'coolConcrete', weathered: true, segmentSpan: 160 }] };
+  if (!cord.commit({ elements: hallElements, access: [...demandShapes(hall.demand, body.x, body.y, size).slice(1), ...clear] })) return layLot(brief, 'freight');
+  { const { design, allocation, realization, rejected } = hall.details;
+    observe?.({ label: 'depot-warehouse-1', origin: { x: body.x * size, y: body.y * size }, cellSize: size, design, allocation, realization, ...rejected.length ? { rejected } : {} }); }
 
-  // One short sealed load in a warehouse yard, at most 5% of the fill.
-  // Only upgrade an accepted row roll. Keep the lane pitch and every warehouse site.
-  const allowFreight = warehouses > 0 && cells.length >= 20 * SHORT_LOAD * SHIPPING_CONTAINER_WIDTH;
-  let freightIndex = -1;
-  // Industrial crate rows packed along each lane, from its near end, around the warehouses. Each place
-  // that fits a row is taken with chance `density`, and either way the next starts an aisle on.
-  let rows = 0;
-  const rowStage = coordinator.stage();
-  const lanes = new Map<number, number[]>();
-  for (const { u, v } of cells) if (onLane(v)) lanes.get(v)?.push(u) ?? lanes.set(v, [u]);
-  for (const v of [...lanes.keys()].sort((a, b) => a - b)) {
-    const us = lanes.get(v)!.sort((a, b) => a - b), last = us[us.length - 1]!;
-    for (let u = us[0]!; u <= last;) {
-      let length = INDUSTRIAL_CRATE * (ROW_MIN + Math.floor(draw(brief.seed, u, v, CHANNEL.length) * (ROW_MAX - ROW_MIN + 1)));
-      if (!clear(rowStage.canvas, u, v, length, 1)) { u++; continue; }
-      if (draw(brief.seed, u, v, CHANNEL.row) < density) {
-        if (allowFreight && freightIndex < 0 && clear(rowStage.canvas, u, v, SHORT_LOAD, SHIPPING_CONTAINER_WIDTH)) {
-          freightIndex = rows;
-          length = SHORT_LOAD;
-          const params = { length: SHIPPING_LENGTHS[0], alongX };
-          const load = OPEN_FREIGHT.build({ ...params, opening: 'sealed' }, size);
-          place(rowStage.canvas, 'depot-shipping-container', u, v, expectPlaced(load));
-        } else {
-          place(rowStage.canvas, `depot-row-${rows + 1}`, u, v, expectPlaced(CONTAINER_ROW.build({ length, alongX }, size)));
-          rows++;
-        }
-      } else if (!rowStage.canvas.markEmpty([boxAt(u, v, length, 1)])) {
-        throw new Error('Depot empty row site failed its canvas mark.');
+  /** Stand one piece with its body at a box of the frame, `gap` clear cells from every other. */
+  const stand = (label: string, placed: Placed<unknown>, box: Box, gap: number) => {
+    const [solid, ...access] = demandShapes(placed.demand, box.x, box.y, size);
+    if (!cord.fits(solid!) || !cord.spaced(solid!, gap * size)) return false;
+    return cord.commit({ elements: placedElements(placed, label, box.x, box.y, size), access });
+  };
+
+  // ── Small buildings ── offices and sheds against the fence, doors to the loop.
+  let sheds = 0;
+  if (fenced) {
+    const slots: { u: number; v: number; w: number; d: number; door: Side }[] = [];
+    const line = (length: number, from: number, slot: (at: number, wide: number) => typeof slots[number]) => {
+      for (let p = from; p + SHED <= length;) {
+        const wide = Math.min(random.int(SHED, 7), length - p);
+        slots.push(slot(p, wide)); p += wide + WAY + random.int(0, 2);
       }
-      u += length + AISLE;
+    };
+    const rear = deep - yard - long >= SHED + LOOP;
+    // Each flank by its own room, since a narrow site has it on one side only.
+    const room = { low: left, high: across - left - wide };
+    if (rear) line(across, 0, (p, w) => ({ u: p, v: deep - SHED, w, d: SHED, door: facing(frame, 'front') }));
+    for (const s of ['low', 'high'] as const) if (room[s] >= SHED + LOOP) line(deep - (rear ? SHED + WAY : 0), yard, (p, w) => ({ u: s === 'low' ? 0 : across - SHED, v: p, w: SHED, d: w, door: facing(frame, s === 'low' ? 'high' : 'low') }));
+    for (const slot of random.shuffle(slots)) {
+      if (sheds && random.next() < 0.2) continue;
+      const box = onMap(frame, slot.u, slot.v, slot.w, slot.d), houseSeed = random.int(0, 2 ** 31 - 1);
+      const params = { w: box.w, h: box.h, door: slot.door, seed: houseSeed, appearance: classAppearance(brief, 'shed', PLANT_SHED_MARKS, houseSeed) };
+      let house = HOUSE.build({ ...params, spaces: box.w * box.h >= 24 ? 2 : 1 }, size);
+      if ('refused' in house) house = HOUSE.build({ ...params, spaces: 1 }, size);
+      if ('refused' in house || !stand(`depot-shed-${sheds + 1}`, house, box, WAY)) continue;
+      sheds++;
+      const { design, allocation, realization } = house.details;
+      observe?.({ label: `depot-shed-${sheds}`, origin: { x: box.x * size, y: box.y * size }, cellSize: size, design, allocation, realization });
     }
   }
-  const kept = rowStage.flush();
-  const shippingContainers = freightIndex >= 0 && kept[freightIndex] ? 1 : 0;
-  rows = kept.filter(Boolean).length - shippingContainers;
 
-  // Fill only untouched lane cells. Row sites that lost their density roll are deliberate
-  // open spans, and accepted crates address their cells before the next candidate is tried.
-  const crates = coordinator.stage();
-  placeInfillCrates({ brief, canvas: crates.canvas, chance: density, channels: CHANNEL,
-    label: 'depot-infill-crate',
-    drawAt: cell => alongX ? cell : { x: cell.y, y: cell.x },
-    site: cell => {
-      const { u, v } = alongX ? { u: cell.x, v: cell.y } : { u: cell.y, v: cell.x };
-      return onLane(v) && clear(crates.canvas, u, v, 1, 1);
-    },
-    commitError: label => `Depot placement ${label} failed its canvas commit.`,
-  });
-  const infillCrates = crates.flush().filter(Boolean).length;
-
-  let explosiveBarrels = 0;
-  { // Explosive barrels along the lanes (#1847, adopted in #1656).
-    const barrels = coordinator.stage();
-    placeExplosiveBarrels({
-      brief,
-      canvas: barrels.canvas,
-      channel: CHANNEL.barrel,
-      label: 'depot-explosive-barrel',
-      maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
-      drawAt: cell => alongX ? cell : { x: cell.y, y: cell.x },
-      site: cell => {
-        const { u, v } = alongX ? { u: cell.x, v: cell.y } : { u: cell.y, v: cell.x };
-        const box = boxAt(u, v, 1, 1);
-        return barrels.canvas.fits(box) && barrels.canvas.spaced(box, size)
-          && barrels.canvas.access.contains(boxAt(u - AISLE, v - AISLE, 1 + 2 * AISLE, 1 + 2 * AISLE));
-      },
-      commitError: label => `Depot placement ${label} failed its canvas commit.`,
-    });
-    explosiveBarrels = barrels.flush().filter(Boolean).length;
+  // ── The loading yard ── loads backed onto the dock either side of its door, one of them open, and cars by the fence.
+  let loads = 0, vehicles = 0;
+  if (fenced) {
+    const upright = yard >= LOAD + LOOP, w = upright ? SHIPPING_CONTAINER_WIDTH : LOAD, d = upright ? LOAD : SHIPPING_CONTAINER_WIDTH;
+    const low = front === 'N' || front === 'W';
+    for (const u of random.shuffle([drive - WAY / 2 - w, drive + GATE + WAY / 2])) {
+      if (u < WAY || u + w > across - WAY) continue;
+      const box = onMap(frame, u, yard - d, w, d), open = upright && !loads;
+      const load = expectPlaced(OPEN_FREIGHT.build({ length: SHIPPING_LENGTHS[0], alongX: box.w > box.h, opening: open ? low ? 'start' : 'end' : 'sealed' }, size));
+      // An open load's leaves fold out past its sides.
+      if (stand(`depot-load-${loads + 1}`, load, open ? { ...box, x: box.x - (box.w > box.h ? 0 : 1), y: box.y - (box.w > box.h ? 1 : 0) } : box, 0)) loads++;
+    }
+    const most = clamp(Math.round(across / 9), 1, 4);
+    const bays = Array.from({ length: Math.floor((across - 1) / (CAR_BODY.wide + 1)) }, (_, i) => 1 + (CAR_BODY.wide + 1) * i);
+    for (const u of random.shuffle(bays)) {
+      if (vehicles === most) break;
+      // One crew car can carry equipment. A row of adjacent boots should
+      // not outpay a trip through the warehouse.
+      const car = expectPlaced(DERELICT_CAR.build({ direction: front, table: vehicles > 0 ? 'common' : 'general',
+        form: random.shuffle(CAR_FORMS)[0]!, paint: random.int(0, CAR_PAINTS.length - 2) }, size));
+      if (stand(`depot-car-${vehicles + 1}`, car, onMap(frame, u, 0, CAR_BODY.wide, CAR_BODY.long), 1)) vehicles++;
+    }
   }
 
-  // Stock takes the open ground that is left, clear of every aisle and door (experimental, `spareGround`).
-  const stocked: Record<string, number> = laydown ? { laydown: stockSpareGround(brief, coordinator, 'freight') } : {};
+  // ── The fence ── just outside the site, with the vehicle gate in front, a gate at the back and one in a flank. It goes up
+  // after what backs onto it, so only what comes later keeps off it.
+  let fences = 0;
+  if (fenced) {
+    const mesh = [
+      ...runs(across, [{ at: drive, wide: GATE }]).map(r => onMap(frame, r.from, -FENCE, r.to - r.from, FENCE)),
+      ...runs(across, [back]).map(r => onMap(frame, r.from, deep, r.to - r.from, FENCE)),
+      ...(['low', 'high'] as const).flatMap(s => runs(deep, flank.side === s ? [flank] : [])
+        .map(r => onMap(frame, s === 'low' ? -FENCE : across, r.from, FENCE, r.to - r.from))),
+    ];
+    const elements: RegionElement[] = mesh.map((b, i) => ({ label: `depot-fence-${i + 1}`, x: b.x * size, y: b.y * size,
+      template: { w: b.w * size, h: b.h * size, parts: [{ part: 'obstacle', kind: 'chain-link', shape: rect(0, 0, b.w * size, b.h * size) }] } }));
+    if (cord.commit({ elements })) fences = elements.length;
+  }
 
-  const elements = [...canvas.elements];
-  const indoor = (point: { underRoof: boolean }) => point.underRoof;
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? depotSearch(brief, warehouses * room * across) : [
-    // #1826 / 17.8: prefer weapons and starred cases inside depot warehouses.
-    ...(warehouses > 0 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots: ['structure-centre', 'hallway-end', 'alcove'] as const, accepts: indoor, count: 1 }] : []),
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'hallway-end', 'alcove'], ...(warehouses > 0 ? { accepts: indoor } : {}), count: areaLootCount(brief.cells.length, 600, 2, 5) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['hallway-end', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 220, 2, 12) },
-    { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots: ['structure-centre', 'hallway-end', 'alcove'] },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
-  ], { liveAccess: true });
-  return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, [], { warehouses, designed, rows, infillCrates,
-      ...(shippingContainers ? { shippingContainers } : {}),
-      ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked }),
-  );
+  // ── Stock and barrels ── goods stand in the compound first, then thinly on whatever ground is left outside.
+  const inside = (x: number, y: number) => x >= site.x && x < site.x + site.w && y >= site.y && y < site.y + site.h;
+  const stocked = stockSpareGround(brief, cord, 'freight', { within: c => inside(c.x, c.y), density: 0.16 })
+    + stockSpareGround(brief, cord, 'freight', { within: c => !inside(c.x, c.y), density: 0.08 });
+  const stage = cord.stage();
+  placeExplosiveBarrels({ brief, canvas: stage.canvas, channel: 11, label: 'depot-explosive-barrel', maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
+    site: cell => { const box = world({ ...cell, w: 1, h: 1 });
+      return stage.canvas.fits(box) && stage.canvas.spaced(box, WAY * size); },
+    commitError: label => `Depot placement ${label} failed its canvas commit.` });
+  const explosiveBarrels = stage.flush().filter(Boolean).length;
+
+  // The warehouse holds the prize. A supply on the dock rewards crossing the yard.
+  const elements = [...cord.elements];
+  const inHall = (p: { x: number; y: number }) => p.x > body.x * size && p.x < (body.x + body.w) * size && p.y > body.y * size && p.y < (body.y + body.h) * size;
+  const inYard = (p: { x: number; y: number; underRoof: boolean }) => !p.underRoof && inside(p.x / size, p.y / size);
+  const loot = placeExplicitLoot(brief, elements, depotSearch(brief, body.w * body.h, { inHall, inYard }), { liveAccess: true });
+  return attestPortalConnectivity(builtRegion(brief, elements, loot, [], {
+    warehouses: 1, sheds, fences, loads, vehicles, laydown: stocked, ...(explosiveBarrels ? { explosiveBarrels } : {}) }));
 }

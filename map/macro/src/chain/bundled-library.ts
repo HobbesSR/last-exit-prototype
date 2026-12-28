@@ -2,18 +2,19 @@
 import diamond12x6 from '../../content/diamond-12x6.json' with { type: 'json' };
 import diamond24x12 from '../../content/diamond-24x12.json' with { type: 'json' };
 import diamond36x18 from '../../content/diamond-36x18.json' with { type: 'json' };
-import commonPrimitives from '../../content/common-primitives@9.json' with { type: 'json' };
-import commonSetPieces from '../../content/common-set-pieces@9.json' with { type: 'json' };
-import districtSetPieces from '../../content/district-set-pieces@8.json' with { type: 'json' };
+import commonPrimitives from '../../content/common-primitives@10.json' with { type: 'json' };
+import commonSetPieces from '../../content/common-set-pieces@10.json' with { type: 'json' };
+import districtSetPieces from '../../content/district-set-pieces@9.json' with { type: 'json' };
 import { checkpointEndsLibrary } from './checkpoint-ends.ts';
+import { withIrregularDistricts } from './irregular-districts.ts';
 import { resolveLibrary } from './library.ts';
 import type { ChainLibrary } from './library.ts';
 import { DEFAULT_CHAIN_PARAMS } from './placement.ts';
 import type { ChainParams } from './types.ts';
 
 const MODULES = {
-  'common-primitives@9': commonPrimitives, 'common-set-pieces@9': commonSetPieces,
-  'district-set-pieces@8': districtSetPieces,
+  'common-primitives@10': commonPrimitives, 'common-set-pieces@10': commonSetPieces,
+  'district-set-pieces@9': districtSetPieces,
 };
 
 /** The authored libraries as their modules resolve, before the bundled variants below apply. */
@@ -22,9 +23,10 @@ export const AUTHORED_CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(
 
 /**
  * The bundled libraries, one per zone size the diamond is authored for (55), default first. Their
- * checkpoint lanes guarantee crossings at their ends only (#1664, adopted in #1656).
+ * checkpoint lanes guarantee crossings at their ends only (#1664, adopted in #1656), and their
+ * districts and landings are compiled from the irregular plans (52.2, #2211).
  */
-export const CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(AUTHORED_CHAIN_LIBRARIES.map(checkpointEndsLibrary));
+export const CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(AUTHORED_CHAIN_LIBRARIES.map(library => withIrregularDistricts(checkpointEndsLibrary(library))));
 
 /** The bundled library for the default zone size, which live matches use. */
 export const CHAIN_LIBRARY: ChainLibrary = CHAIN_LIBRARIES[0]!;

@@ -20,7 +20,7 @@ try {
   await assert.doesNotReject(() => page.getByText('ownership boundary', { exact: false }).waitFor());
   // With no link, the example controls make a block brief and show what `buildRegion` built for it.
   const initial = await page.evaluate(() => window.generationDemoDebug());
-  const example = regionExample({ type: 'block', seed: 4217, shape: 'neck', width: 36, height: 30 });
+  const example = regionExample({ type: 'block', seed: 4217, shape: 'neck', width: 36, height: 23 });
   assert.equal(initial.linked, false);
   assert.deepEqual(initial.shown.built, JSON.parse(JSON.stringify(buildRegion(example))), 'the demo shows the block the example brief builds');
   assert.ok(initial.result.assignments.filter(a => a.role === 'lot').length >= 2, 'the example has several lots');
@@ -76,7 +76,7 @@ try {
   assert.match(file.suggestedFilename(), /^region-block-8123\.json$/);
   assert.deepEqual(JSON.parse(await readFile(await file.path(), 'utf8')), seeded.shown.built, 'download preserves the block result');
   await page.getByLabel('Example shape').selectOption('rectangle');
-  await page.waitForFunction(() => window.generationDemoDebug().shown?.built.brief.cells.length === 36 * 30);
+  await page.waitForFunction(() => window.generationDemoDebug().shown?.built.brief.cells.length === 36 * 23);
   const alleys = await page.evaluate(() => window.generationDemoDebug().result.assignments.find(a => a.role === 'alleys').pieceId);
   await page.getByLabel('Region assignment').selectOption(alleys);
   await page.getByRole('button', { name: 'Reset walker here' }).click();
@@ -93,8 +93,8 @@ try {
   assert.deepEqual(await page.evaluate(() => window.generationDemoDebug().walker), reading, 'keys in the notices modal do not move the walker');
   await page.keyboard.press('Escape');
   await page.screenshot({ path: 'test-results/generation-demo.png', fullPage: true });
-  // A chain map's block, opened by the Map Lab's link (20.5): its lots and alleys, the geometry
-  // the map stored for it, and a walk through it with the game's collision.
+  // A chain map's block, opened by the Map Lab's link (20.5): city blocks shown as one piece, the
+  // geometry the map stored for it, and a walk through it with the game's collision.
   const findSeed = type => Array.from({ length: 60 }, (_, i) => `last-exit-${String(i + 1).padStart(3, '0')}`)
     .find(seed => mapViews(generateMacro(seed)).briefs.some(b => b.type === type));
   const blockSeed = findSeed('block');
@@ -104,13 +104,11 @@ try {
   await page.waitForFunction(id => window.generationDemoDebug?.().linked && window.generationDemoDebug().shown?.id === id, blockBrief.id, { timeout: 15000 });
   const block = await page.evaluate(() => window.generationDemoDebug());
   assert.deepEqual(block.shown.built, JSON.parse(JSON.stringify(blockMap.results.find(r => r.brief.id === blockBrief.id))), 'the demo shows the block the map stored');
-  assert.ok(block.result.assignments.some(a => a.role === 'lot'), 'the block has generated lots');
-  assert.ok(block.result.assignments.some(a => a.role === 'alleys'), 'the block has circulation between its lots');
-  assert.ok(block.result.assignments.every(a => Object.hasOwn(REGION_TYPES, a.builder)), 'every child has a registered builder');
-  assert.equal(new Set(block.result.assignments.map(a => a.pieceId)).size, block.result.assignments.length, 'each child has a unique assignment');
+  assert.deepEqual(block.result.assignments.map(a => [a.role, a.builder]), [['city', 'block']], 'city blocks are not drawn as lots');
+  assert.match(await page.locator('#status').textContent(), /city blocks/);
   assert.ok(block.shown.built.elements.length > 0, 'the linked block has generated elements to display');
-  assert.deepEqual(block.result.regions.flatMap(r => r.elements), block.shown.built.elements, 'every generated element belongs to one child exactly once');
-  assert.ok(block.result.regions.some(r => r.manifest.structures > 0 || r.manifest.obstacles > 0), 'child inspection reports the generated geometry');
+  assert.deepEqual(block.result.regions.flatMap(r => r.elements), block.shown.built.elements, 'the piece holds every generated element');
+  assert.ok(block.result.regions.some(r => r.manifest.structures > 0 || r.manifest.obstacles > 0), 'its inspection reports the generated geometry');
   assert.ok(block.walker, 'the walk stage places a walker in the block');
   await page.getByRole('button', { name: 'Decomposition', exact: true }).click();
   await page.screenshot({ path: 'test-results/generation-demo-block.png', fullPage: true });

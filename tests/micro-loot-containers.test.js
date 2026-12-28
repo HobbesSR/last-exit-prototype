@@ -22,7 +22,6 @@ const FORCED = {
   ruins: { density: 1 },
   cover: { density: 1 },
   compound: { gates: 4 },
-  hall: { roofed: true },
 };
 
 const CORE = {
@@ -32,7 +31,8 @@ const CORE = {
   transit: { warp: 1 },
 };
 
-const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint', 'landmark']);
+// A landmark's search is loose finds, with a case only where its ground allows one.
+const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint']);
 
 test('every container body fits inside its kind\'s authored footprint', () => {
   // Builders reserve footprints, not bodies (#1535); a body tuned past its footprint needs a footprint change.
@@ -151,7 +151,6 @@ test('every region builder places valid, constraint-clear explicit loot sites', 
       }
     }
     checkContainerIds(result.loot.filter(s => s.kind).map(s => ({ id: s.id, x: s.x, y: s.y, kind: s.kind })));
-    if (type === 'hall') assert.equal(containers, 0, 'the interim hall trim leaves only loose supplies');
     if (STRUCTURE_TYPES.has(type)) {
       assert.ok(containers > 0, `${type} places at least one container on ${fixture.name}`);
     }
@@ -171,7 +170,7 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
     make('dep', 'departure', 10, 0, 12, 10, { exit: 3, 'hunter-spawn': 1 }),
     make('chg', 'charging', 22, 0, 8, 10, { charger: 1 }),
     make('hut', 'hut', 30, 0, 12, 10, undefined),
-    make('cmp', 'compound', 42, 0, 14, 14, undefined, { gates: 2 }),
+    make('cmp', 'compound', 82, 0, 30, 24, undefined),
     // 24x24: a depot this size places an ammo canister on 19 of 20 seeds at the #2004 scale (16x14: 10 of 20).
     make('depot', 'depot', 56, 0, 24, 24, undefined, { density: 1 }),
     ...Array.from({ length: 6 }, (_, i) => make(`tr-${i}`, 'transit', i * 8, 14, 8, 8, { warp: 1 })),

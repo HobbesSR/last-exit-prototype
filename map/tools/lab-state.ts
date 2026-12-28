@@ -8,8 +8,6 @@ import { stateFragment, stateFromFragment } from './tool-state.ts';
 import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
-import { withCarPark, withCityBlocks, withCompoundComplex, withDemolishedRuins, withDepotCompound, withFullVehicles, withIrregularDistricts, withLaydown, withPlantWorks, withRubbleSkins, withRegionParams } from '../chain.ts';
-import { RUBBLE_SKINS } from '../micro/strategies/pile.ts';
 import { bundledLibrary, chainParams } from './core.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -27,36 +25,14 @@ export interface MapExperiments {
   skeleton?: SkeletonAlgorithm;
   /** With `skeleton`, the share of other seams also forced open. */
   skeletonExtraOpen?: number;
-  /** Fence only a shipyard's strong hints (#2050, 54.3). */
-  shipyardFences?: 'strong';
-  /** Build plants as works with an extra charger (#1834, 54.2). */
-  plantLayout?: 'works';
-  /** Spread laydown stock over the ground depots and plants leave (54.2). */
-  spareGround?: 'laydown';
-  /** Lay each depot out as a fenced compound (#1833, 54.2). */
-  depotLayout?: 'compound';
-  /** Lay each hall out as a car park (#1831, 54.1). */
-  hallLayout?: 'car-park';
-  /** Build each compound as large joined buildings (#1835, 54.2). */
-  compoundLayout?: 'complex';
-  /** Build ruins as demolished buildings (#1830, 54.1). */
-  ruinsLayout?: 'demolished';
-  /** Build block regions as square blocks with sealed middles (#1835, 54.3). */
-  blockLayout?: 'city';
-  /** Lay out districts irregularly (#2211). */
-  districtLayout?: 'irregular';
-  /** Use the search loot profile (#2211). */
-  lootProfile?: 'search';
-  /** Skin low piles of rubble: `mixed`, or one skin everywhere (#1829, 54.1). */
-  rubbleSkins?: typeof RUBBLE_SKINS[number];
-  /** Full-size vehicles in each junkyard (#1831). */
-  vehicles?: 'full';
 }
 
-/** Every region switch `npm run dev:preview` passes (22.3): the open batch's layouts, as Corey plays them. */
-export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = {
-  shipyardFences: 'strong', plantLayout: 'works', spareGround: 'laydown', depotLayout: 'compound', hallLayout: 'car-park', compoundLayout: 'complex', ruinsLayout: 'demolished', blockLayout: 'city', districtLayout: 'irregular', lootProfile: 'search', rubbleSkins: 'mixed', vehicles: 'full',
-};
+/**
+ * Toggles older links may carry, whose behavior became the bundled library's or the builders' own (#1656, #1965, #2163).
+ * They are dropped, so such a link opens the map as it is now.
+ */
+const ADOPTED = ['checkpointEnds', 'regionPilots', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'districtLayout', 'lootProfile', 'rubbleSkins', 'vehicles'];
+const live = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).filter(([key]) => !ADOPTED.includes(key)));
 
 export interface MapLabState {
   tool: 'map';
@@ -80,62 +56,11 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 /** Checked experiment toggles; anything unknown or out of range is refused with a reason. */
 export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  // Checkpoint lane ends became the bundled library's own in #1656, so an older link's toggle is ignored.
-  const { checkpointEnds: _adopted, regionPilots: _pilots, ...toggles } = value;
-  const known = ['skeleton', 'skeletonExtraOpen', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'districtLayout', 'lootProfile', 'rubbleSkins', 'vehicles'];
+  const toggles = live(value), known = ['skeleton', 'skeletonExtraOpen'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles } = toggles;
+  const { skeleton, skeletonExtraOpen } = toggles;
   const result: MapExperiments = {};
-  if (shipyardFences !== undefined && shipyardFences !== 'all') {
-    if (shipyardFences !== 'strong') throw new Error('experiments.shipyardFences must be all or strong');
-    result.shipyardFences = shipyardFences;
-  }
-  if (plantLayout !== undefined && plantLayout !== 'yard') {
-    if (plantLayout !== 'works') throw new Error('experiments.plantLayout must be yard or works');
-    result.plantLayout = plantLayout;
-  }
-  if (spareGround !== undefined && spareGround !== 'open') {
-    if (spareGround !== 'laydown') throw new Error('experiments.spareGround must be open or laydown');
-    result.spareGround = spareGround;
-  }
-  if (depotLayout !== undefined && depotLayout !== 'yard') {
-    if (depotLayout !== 'compound') throw new Error('experiments.depotLayout must be yard or compound');
-    result.depotLayout = depotLayout;
-  }
-  if (hallLayout !== undefined && hallLayout !== 'pillars') {
-    if (hallLayout !== 'car-park') throw new Error('experiments.hallLayout must be pillars or car-park');
-    result.hallLayout = hallLayout;
-  }
-  if (compoundLayout !== undefined && compoundLayout !== 'ring') {
-    if (compoundLayout !== 'complex') throw new Error('experiments.compoundLayout must be ring or complex');
-    result.compoundLayout = compoundLayout;
-  }
-  if (ruinsLayout !== undefined && ruinsLayout !== 'shells') {
-    if (ruinsLayout !== 'demolished') throw new Error('experiments.ruinsLayout must be shells or demolished');
-    result.ruinsLayout = ruinsLayout;
-  }
-  if (blockLayout !== undefined && blockLayout !== 'lots') {
-    if (blockLayout !== 'city') throw new Error('experiments.blockLayout must be lots or city');
-    result.blockLayout = blockLayout;
-  }
-  if (districtLayout !== undefined && districtLayout !== 'regular') {
-    if (districtLayout !== 'irregular') throw new Error('experiments.districtLayout must be regular or irregular');
-    result.districtLayout = districtLayout;
-  }
-  if (lootProfile !== undefined && lootProfile !== 'standard') {
-    if (lootProfile !== 'search') throw new Error('experiments.lootProfile must be standard or search');
-    result.lootProfile = lootProfile;
-  }
-  if (rubbleSkins !== undefined && rubbleSkins !== 'boulder') {
-    const skin = RUBBLE_SKINS.find(name => name === rubbleSkins);
-    if (!skin) throw new Error(`experiments.rubbleSkins must be boulder, ${RUBBLE_SKINS.join(', ')}`);
-    result.rubbleSkins = skin;
-  }
-  if (vehicles !== undefined && vehicles !== 'small') {
-    if (vehicles !== 'full') throw new Error('experiments.vehicles must be small or full');
-    result.vehicles = vehicles;
-  }
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
     result.skeleton = skeleton as SkeletonAlgorithm;
@@ -153,28 +78,10 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  * source. Without a skeleton the library's own is cleared, since "off" is stated (review 721).
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
-  const fenced = experiments.shipyardFences ? withRegionParams(library, { shipyardFences: experiments.shipyardFences }) : library;
-  const planted = experiments.plantLayout ? withPlantWorks(fenced) : fenced;
-  const stocked = experiments.spareGround ? withLaydown(planted) : planted;
-  const compounded = experiments.depotLayout ? withDepotCompound(stocked) : stocked;
-  const parked = experiments.hallLayout ? withCarPark(compounded) : compounded;
-  const joined = experiments.compoundLayout ? withCompoundComplex(parked) : parked;
-  const wrecked = experiments.ruinsLayout ? withDemolishedRuins(joined) : joined;
-  const built = experiments.blockLayout ? withCityBlocks(wrecked) : wrecked;
-  const skinned = experiments.rubbleSkins ? withRubbleSkins(built, experiments.rubbleSkins) : built;
-  const vehicled = experiments.vehicles ? withFullVehicles(skinned) : skinned;
-  const district = experiments.districtLayout ? withIrregularDistricts(vehicled) : vehicled;
-  const profiled = experiments.lootProfile ? withRegionParams(district, { lootProfile: experiments.lootProfile }) : district;
   return {
-    ...profiled,
+    ...library,
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
-}
-
-/** The brief parameters `experiments` give a region of `type`, read off a one-class library so a lone region gets what a map's does. */
-export function experimentParameters(type: string, experiments: MapExperiments): Record<string, unknown> {
-  const library = { cellClasses: { region: { regionType: type } }, tiles: [], tileSets: [], setPieces: [] } as unknown as ChainLibrary;
-  return { ...experimentLibrary(library, experiments).cellClasses.region!.params };
 }
 
 /** The browser and both text faces apply experiment switches to the same source draft. */
@@ -188,8 +95,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles, checkpointEnds: _adopted, regionPilots: _pilots, ...extras } = value;
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, shipyardFences, plantLayout, spareGround, depotLayout, hallLayout, compoundLayout, ruinsLayout, blockLayout, districtLayout, lootProfile, rubbleSkins, vehicles }) };
+  const { skeleton, skeletonExtraOpen, ...extras } = live(value);
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

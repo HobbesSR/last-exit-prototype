@@ -1,11 +1,11 @@
-import { delegatedSearch, searchLoot, stockroomSearch, toolCase } from './search-loot.ts';
+import { stockroomSearch, toolCase } from './search-loot.ts';
 import {
   attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask,
   createRegionMask, boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
   type BuildingObserver, expectPlaced, placedElements, type BuiltRegion, type RegionBrief, type RegionElement,
   type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics, createBuilderCanvas,
   executeDelegation, flattenDelegationResult, type ExecutionContext, type ExecutionOptions,
-  type ExecutionRegistry, builtRegion, areaLootCount, placeExplicitLoot,
+  type ExecutionRegistry, builtRegion, placeExplicitLoot,
 } from '../sdk.ts';
 import { createTieredBuildingAppearance, type TieredAppearanceOptions, classStyles } from '../building/appearance.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
@@ -232,7 +232,7 @@ export const COMPOUND_EXECUTION_REGISTRY: ExecutionRegistry = Object.freeze({
 });
 
 function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, observe?: BuildingObserver, observeYard?: CompoundExecutionOptions['observeYard']): BuiltRegion {
-  if (complexAsked(brief)) { // #1835, off by default
+  if (complexAsked(brief)) {
     const roll = rng(brief.seed, 'compound-tier').next(), styles = classStyles(brief, 'compound');
     const built = buildCompoundComplex(brief, (w, h, seed) => createCompoundAppearance({ seed, roll, w, h, styles }), observe);
     if (built) return context.attest(built);
@@ -298,14 +298,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   brief = context.brief;
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
   const floor = W * H - (W - 2 * DEPTH) * (H - 2 * DEPTH);
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief)
-    ? [toolCase, ...stockroomSearch(brief, floor)].map(request => ({ ...request, accepts: indoor })) : [
-    // #1826 / 17.8: compound loot spawns inside rooms and nooks only, never in the open.
-    { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: 1 },
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 450, 2, 4) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor, count: areaLootCount(brief.cells.length, 200, 2, 8) },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'], accepts: indoor },
-  ], { liveAccess: true });
+  const loot = placeExplicitLoot(brief, elements, [toolCase, ...stockroomSearch(brief, floor)].map(request => ({ ...request, accepts: indoor })), { liveAccess: true });
   return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }));
 }
 
@@ -363,7 +356,6 @@ function yardOffers(brief: RegionBrief, reserved: Set<string>, diagnostics: Comp
         c.x + dx < x + w && c.y + dy < y + h && fill.has(c.x + dx, c.y + dy))));
       if (!hasFillPocket) { diagnostics.filtered++; continue; }
       offers.push({ key: `yard:${id}`, cells, type: 'cover', reasonTags: ['unused-exterior-yard'],
-        ...delegatedSearch(brief),
       });
       if (offers.length === 48) return offers;
     }

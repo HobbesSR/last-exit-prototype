@@ -1,4 +1,3 @@
-import { delegatedSearch, searchLoot } from './search-loot.ts';
 import {
   attestPortalConnectivity, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
   portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints, placedElements,
@@ -204,11 +203,10 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   brief = context.brief;
   // One search per retained roof. Never spend the yard's area on another case.
   // Huts use the low-tier starter table (#1969).
-  const search = searchLoot(brief);
   const loot = placeExplicitLoot(brief, elements, elements.map((house, index) => ({
-    id: search && index === 0 ? 'weapon' : 'supply',
+    id: index === 0 ? 'weapon' : 'supply',
     table: 'starter',
-    labels: search ? [index === 0 ? 'weapon' : 'consumable'] : ['consumable', 'weapon'],
+    labels: [index === 0 ? 'weapon' : 'consumable'],
     spots: ['structure-centre', 'alcove', 'cover'],
     accepts: point => point.underRoof && point.x > house.x && point.x < house.x + house.template.w
       && point.y > house.y && point.y < house.y + house.template.h,
@@ -283,7 +281,6 @@ function neighborhoodOffers(brief: RegionBrief, sites: Site[], reserved: Set<str
       const patch = cells.filter(c => c.x >= x && c.x < x + w && c.y >= y && c.y < y + h);
       diagnostics.considered++;
       offers.push({ key: `yard:${x},${y},${w},${h}:${choice.type}`, type: choice.type, cells: patch,
-        ...delegatedSearch(brief),
         reasonTags: ['unused-yard-lobe'] });
     }
   }
@@ -317,7 +314,6 @@ function peripheralOffers(brief: RegionBrief, reserved: Set<string>, diagnostics
     diagnostics.considered++;
     if (patch.some(c => reserved.has(`${c.x},${c.y}`))) { diagnostics.filtered++; continue; }
     offers.push({ key: `yard:${id}`, cells: patch, type: 'cover', reasonTags: ['unused-yard-lobe'],
-      ...delegatedSearch(brief),
     });
     if (offers.length === 36) break;
   }

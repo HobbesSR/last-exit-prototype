@@ -1,8 +1,7 @@
-import { searchLoot } from './search-loot.ts';
 import { coverAround, coverNear } from './cover.ts';
 import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
-  type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, standingRoom, type NearCover, draw,
+  type RegionBrief, builtRegion, placeExplicitLoot, standingRoom, type NearCover, draw,
 } from '../sdk.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
@@ -98,12 +97,10 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
   });
   const { elements } = cover;
   const coreElements = chargers.map(point => ({ kind: 'charger' as const, ...point }));
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? [
+  const loot = placeExplicitLoot(brief, elements, [
     draw(brief.seed, 0, 0, 720) < 0.35
       ? { id: 'battery', table: 'starter', labels: ['battery'], spots: ['alcove', 'cover'] }
       : { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
-  ] : [
-    { id: 'battery', table: 'general', labels: ['battery', 'consumable'], spots: ['alcove', 'cover'], count: areaLootCount(brief.cells.length, 144, 1, 3) },
   ], { coreElements, avoid: standingRoom(sites) });
 
   return attestPortalConnectivity(

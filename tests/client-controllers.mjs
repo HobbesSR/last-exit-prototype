@@ -15,7 +15,7 @@ export async function checkClientControllers(browser, base) {
   Object.assign(me, { x: 12000, y: 6000, inventory: [{ kind: 'weapon', weaponType: 'pistol', ammo: 7 }, null, null, null, null, { kind: 'cell', charge: 100 }], selectedSlot: 0 });
   Object.assign(enemy, { x: 12100, y: 6000, playerIdx: 1 });
   state.players = [me, enemy]; state.gates = []; state.bodies = [];
-  const arenaMap = { ...game.map, buildings: [], gates: [], obstacles: [] };
+  const arenaMap = { ...game.map, buildings: [], roofs: [], gates: [], obstacles: [] };
   try {
     await page.goto(`${base}/controller-fixture`);
     const result = await page.evaluate(async ({ state, arenaMap }) => {

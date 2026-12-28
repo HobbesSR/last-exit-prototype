@@ -7,6 +7,7 @@ import { validateBriefPartition } from '../map/micro/delegation.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { hasWideCirculation } from '../map/micro/strategies/block-circulation.ts';
+import { buildLots } from './helpers/fallback-layouts.js';
 import { cellsOf } from './helpers/cells.js';
 import { unusedComponents } from '../map/micro/components.ts';
 import { CELL_SCALE } from '../map/kernel/scale.ts';
@@ -23,7 +24,7 @@ test('neck lots preserve final alley-child hunter access independently of parent
   assert.equal(plan.lots.reduce((n, lot) => n + lot.cells.length, 0), 488);
   assert.equal(child.elements.length, 0);
   assert.deepEqual(validatePortalReach({ ...plan.alleys, blockers: child.elements.flatMap(e => elementShapes(e)) }).errors, []);
-  const parent = buildRegion(brief);
+  const parent = buildLots(brief);
   assert.deepEqual(validatePortalReach({ ...brief, blockers: parent.elements.flatMap(e => elementShapes(e)) }).errors, []);
 });
 

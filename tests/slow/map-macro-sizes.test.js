@@ -14,13 +14,13 @@ const BASELINE = JSON.parse(readFileSync(new URL('../../map/tools/fixtures/chain
 
 // The full sweep keeps the retry-heavy size-36-1. Recapture this extra pin as in tests/fixtures/README.md.
 const size36Third = {
-  layout: '3b878df9ae2fe01d',
-  declaredGrid: 'aa4f257c82823c0a',
-  resolved: '3b017bffe6a7a0d8',
-  regions: '4c398f2825ea5941',
-  proof: '8293610ed76b9620',
+  layout: '72c009f690f74703',
+  declaredGrid: '68d2c1ca7eeed87e',
+  resolved: '24e962f7a4952ace',
+  regions: '98e1ed4c55d281e4',
+  proof: 'e18ee1a30621b85f',
   zones: 'dddc1b372a1c13db',
-  briefs: '5d6082af6f55edbb',
+  briefs: '2061f79992be2b05',
 };
 
 for (const [id, seeds] of [

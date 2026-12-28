@@ -2,7 +2,7 @@ import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { FurniturePiece } from '../../../shared/types.ts';
 import {
-  areaLootCount, createFillMask, createLootField, createRegionMask, expectPlaced, placedElements,
+  createFillMask, createLootField, createRegionMask, expectPlaced, placedElements,
   type LootCandidate, type LootPlacementRequest, type LootSite, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { containerFootprint } from '../../kernel/contract.ts';
@@ -14,7 +14,7 @@ import { FURNITURE_PIECES, FURNITURE_VARIANTS, furnitureAt } from '../placeables
 import type { Side } from '../port-terms.ts';
 import type { PlacedBuildingOpening } from '../building/openings.ts';
 import { cellsOf, type CellBox, type Random } from './compound-plan.ts';
-import { irregularDistrict, searchLoot, searchRooms, stockroomSearch, toolCase } from './search-loot.ts';
+import { searchRooms, stockroomSearch, toolCase } from './search-loot.ts';
 
 /*
  * What stands in and around large buildings of rooms, a compound complex's (#1835, 20.3.4 "Compound complex") or a city block's: each room's furniture, the groups left
@@ -165,8 +165,6 @@ export function lootFloor(site: LootSite, size: number): CellBox {
   return { x: (site.x - hx) / size - margin, y: (site.y - hy) / size - margin, w: 2 * (hx / size + margin), h: 2 * (hy / size + margin) };
 }
 
-/** The smallest room, in cells, that holds the cache where a complex has one. */
-const CACHE_ROOM = 20;
 /** The least distance between two sites, in cells. */
 const SPACING = 1.8;
 
@@ -176,53 +174,26 @@ const SPACING = 1.8;
  */
 export function placeRoomLoot(brief: RegionBrief, building: readonly RegionElement[], rooms: readonly Room[],
   depth: ReadonlyMap<string, number>, approaches: readonly CellBox[]): LootSite[] {
-  const size = brief.cellSize, area = brief.cells.length, search = searchLoot(brief);
+  const size = brief.cellSize;
   // An open arch has no door for the field to keep clear. A case across it
   // can leave its only usable approach on the other side of a roof boundary.
-  const spread = irregularDistrict(brief) || search;
-  const avoid = spread ? approaches.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size)) : [];
+  const avoid = approaches.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size));
   const field = createLootField(brief, building, { liveAccess: true, avoid });
   const within = (room: Room) => (p: LootCandidate) => p.underRoof && p.x > room.x * size && p.x < (room.x + room.w) * size && p.y > room.y * size && p.y < (room.y + room.h) * size;
   const put = (room: Room, request: LootPlacementRequest): boolean => field.place({ minSeparation: SPACING * size, ...request, accepts: within(room) }).length > 0;
-  const star: LootPlacementRequest = { id: 'starred', table: 'general', labels: ['weapon', 'tool', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove', 'cover'] };
-  const gun: LootPlacementRequest = { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['alcove', 'cover', 'structure-centre'] };
-  const supply: LootPlacementRequest = { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'cover', 'structure-centre'] };
   const ammo: LootPlacementRequest = { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover', 'structure-centre'] };
 
   const deep = (r: Room) => depth.get(r.id) ?? 0, proper = rooms.filter(r => !r.hall);
-  const spotsIn = (room: Room, { container, spots }: LootPlacementRequest) => spots!.flatMap(kind => field.spots(kind, container)).filter(within(room));
-  const holdsBoth = (room: Room) => { const guns = spotsIn(room, gun); return spotsIn(room, star).slice(0, 1).some(a => guns.some(b => hypot(a.x - b.x, a.y - b.y) >= SPACING * size)); };
-  const byDepth = [...proper].sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h), large = byDepth.filter(r => r.w * r.h >= CACHE_ROOM);
-  const standardGuns = areaLootCount(area, 450, 2, 6);
-  const standard = (guns: number) => [...Array<LootPlacementRequest>(guns).fill(gun),
-    ...Array<LootPlacementRequest>(areaLootCount(area, 200, 2, 12)).fill(supply)];
-  if (spread) {
-    if (!proper.length) return [];
-    const floor = proper.reduce((sum, room) => sum + room.w * room.h, 0);
-    const requests = search ? stockroomSearch(brief, floor) : standard(standardGuns);
-    // In a narrow wing a second case can block the first. Keep the star
-    // and loose ammunition together and use other rooms for the gun cases.
-    const cache = byDepth.find(room => put(room, search ? toolCase : star));
-    if (cache) put(cache, ammo);
-    const order = spreadRooms(proper, cache ?? byDepth[0]!);
-    if (cache) order.push(order.shift()!);
-    searchRooms(order, requests, (room, request) => !(request.container && room === cache) && put(room, request));
-    return [...field.placed];
-  }
-  // A small complex may have no large room, so any room will do then.
-  const both = (room: Room) => holdsBoth(room) && put(room, star), one = (room: Room) => put(room, star);
-  const cache = large.find(both) ?? large.find(one) ?? byDepth.find(both) ?? byDepth.find(one);
-  let guns = standardGuns;
-  if (cache) { guns -= Number(put(cache, gun)); put(cache, ammo); } else field.place({ ...ammo, accepts: p => p.underRoof });
-
-  const order = spreadRooms(proper, cache ?? proper[0]!);
+  if (!proper.length) return [];
+  const byDepth = [...proper].sort((a, b) => deep(b) - deep(a) || b.w * b.h - a.w * a.h);
+  const floor = proper.reduce((sum, room) => sum + room.w * room.h, 0);
+  // In a narrow wing a second case can block the first. Keep the tool case
+  // and loose ammunition together and use other rooms for the gun cases.
+  const cache = byDepth.find(room => put(room, toolCase));
+  if (cache) put(cache, ammo);
+  const order = spreadRooms(proper, cache ?? byDepth[0]!);
   if (cache) order.push(order.shift()!); // the cache's own room comes last
-  const wanted = standard(guns);
-  for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) {
-    if (!wanted.length) break;
-    if (put(room, wanted[0]!)) wanted.shift();
-    else if (wanted[0] === gun && wanted.at(-1) === supply && put(room, supply)) wanted.pop(); // too full for a case
-  }
+  searchRooms(order, stockroomSearch(brief, floor), (room, request) => !(request.container && room === cache) && put(room, request));
   return [...field.placed];
 }
 

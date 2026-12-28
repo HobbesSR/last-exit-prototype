@@ -1,4 +1,3 @@
-import { delegatedSearch } from './search-loot.ts';
 import { cellKey, compareCells } from '../../kernel/cell.ts';
 import { bodiesOf } from '../../kernel/contract.ts';
 import {
@@ -14,12 +13,9 @@ import { buildCover } from './cover.ts';
 import { buildDepot } from './depot.ts';
 import { buildLandmark } from './landmark.ts';
 import { buildHut } from './hut.ts';
-import { asksForCompound } from './depot-compound.ts';
-import { asksForLaydown } from './laydown.ts';
 import { buildOpen } from './open.ts';
 import { buildRuins } from './ruins.ts';
-import { demolishedAsked } from './ruins-demolished.ts';
-import { buildCityBlocks, cityAsked } from './block-city.ts';
+import { buildCityBlocks } from './block-city.ts';
 import { createCirculationCheck } from './block-circulation.ts';
 
 /**
@@ -64,7 +60,16 @@ export interface BlockPlan { lots: RegionBrief[]; alleys: RegionBrief; allocatio
   fallbackWork?: { used: number; limit: number; budgetExhausted: boolean; attempted: number; connectivityChecks: number } }
 
 /**
- * The `block` region type (54): a city block of lots and the alleys between them. It is the
+ * The `block` region type (54.3): square city blocks (`block-city.ts`), or lots where no standard block fits. A block
+ * sites no core elements; any the brief lists are left for the report. `observe` sees each building, labelled as its elements are.
+ */
+export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, options: BlockPlanningOptions = {}): BuiltRegion {
+  const city = buildCityBlocks(brief, observe);
+  return city ? attestPortalConnectivity(city) : buildBlockLots(brief, observe, options);
+}
+
+/**
+ * A block as lots of other types and the alleys between them, for ground too small or broken up for city blocks. It is the
  * catalogue's first decomposer. Its children are built by other types' strategies (19).
  *
  * `planBlock` splits the region. Each lot is a `hut`, `depot`, `compound`, `ruins` or
@@ -77,16 +82,10 @@ export interface BlockPlan { lots: RegionBrief[]; alleys: RegionBrief; allocatio
  * ordinary split selects none (20.3.5).
  *
  * The children's geometry, loot and manifest counts are gathered into one result, with each
- * element's label prefixed by its child's. With `blockLayout: city` the region is square blocks
- * instead (`block-city.ts`), and lots where no standard block fits. A block sites no core elements; any the brief
- * lists are left for the report. `observe` sees the lots' buildings, labelled as their elements are.
+ * element's label prefixed by its child's.
  */
-export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, options: BlockPlanningOptions = {}): BuiltRegion {
-  if (cityAsked(brief)) { // #1835, off by default
-    const built = buildCityBlocks(brief, observe);
-    if (built) return attestPortalConnectivity(built);
-  }
-  const laydown = asksForLaydown(brief), compound = asksForCompound(brief), plan = planBlock(brief, options);
+export function buildBlockLots(brief: RegionBrief, observe?: BuildingObserver, options: BlockPlanningOptions = {}): BuiltRegion {
+  const plan = planBlock(brief, options);
   // The build result has no planner diagnostics channel. Do not silently turn
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
@@ -94,15 +93,7 @@ export function buildBlock(brief: RegionBrief, observe?: BuildingObserver, optio
   // Lots inherit the block's building styles (#2013). They go
   // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
   const buildingStyles = brief.parameters?.buildingStyles;
-  const search = delegatedSearch(brief);
-  // A depot lot also takes the block's `spareGround` and `depotLayout` (experimental, 54.2).
-  const lots = plan.lots.map(lot => {
-    const shared = { ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}), ...(laydown && lot.type === 'depot' ? { spareGround: 'laydown' } : {}), ...(compound && lot.type === 'depot' ? { depotLayout: 'compound' } : {}),
-      ...(demolishedAsked(brief) && lot.type === 'ruins' ? { ruinsLayout: 'demolished' } : {}),
-      ...search.parameters,
-      ...(brief.parameters?.rubbleSkins !== undefined && lot.type === 'ruins' ? { rubbleSkins: brief.parameters.rubbleSkins } : {}) };
-    return Object.keys(shared).length ? { ...lot, parameters: { ...lot.parameters, ...shared } } : lot;
-  });
+  const lots = typeof buildingStyles === 'string' ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, buildingStyles } })) : plan.lots;
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
     { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };
@@ -304,6 +295,8 @@ export function planBlock(brief: RegionBrief, options: BlockPlanningOptions = {}
     const portals = corner.map((side): Portal => ({ id: unique(`lot-${k + 1}-${side}`), ...run(lot, side) }));
     frontages.push(...portals);
     return { id: `${brief.id}/lot-${k + 1}`, seed: childSeed(lot.x, lot.y), type, cellSize: size, ...bodiesOf(brief), cells, zones: restrict(cells), portals,
+      // A compound lot is too tight for the complex, so it keeps the ring (54.2).
+      ...(type === 'compound' ? { parameters: { compoundLayout: 'ring' } } : {}),
       ...(brief.hints ? { hints: clipHints(brief.hints, brief.cells, cells) } : {}) };
   });
   const alleyCells = mask.cells.filter(c => !claimed.has(`${c.x},${c.y}`)).map(c => ({ x: c.x, y: c.y }));

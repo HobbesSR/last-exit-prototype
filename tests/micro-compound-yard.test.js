@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ring } from './helpers/fallback-layouts.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -13,7 +14,7 @@ import { compoundApproaches, compoundCordEvidence } from './helpers/compound-cor
 test('production review yard transfers useful ownership while retaining ring and gate access', () => {
   const original = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/compound-647-review-brief.json.gz', import.meta.url))));
   let diagnostics;
-  const node = buildCompoundGeneration(original, { observeYard: value => diagnostics = value });
+  const node = buildCompoundGeneration(ring(original), { observeYard: value => diagnostics = value });
   const whole = flattenDelegationResult(node), approach = compoundApproaches(node);
   assert.equal(node.actualBuilder, 'compound');
   assert.equal(diagnostics.outcome, 'delegated');

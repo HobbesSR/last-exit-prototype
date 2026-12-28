@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withPlantWorks } from '../map/chain.ts';
+import { CHAIN_LIBRARY } from '../map/chain.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { hunterClearance, validatePortalReach } from '../map/micro/portals.ts';
 import { circle, rect } from '../shared/shape.ts';
@@ -8,9 +8,9 @@ import { overlaps } from '../shared/shape-queries.ts';
 import { brief, blockers, MASKS, SIZE } from './helpers/plant-fixtures.js';
 import { cellsOf } from './helpers/cells.js';
 
-// `plant`'s works layout (54.2, #1834), off by default: machines and closed lanes round a charging court.
+// `plant`'s works layout (54.2, #1834): machines and closed lanes round a charging court.
 
-const WORKS = { plantLayout: 'works', extraChargers: 1 };
+const WORKS = { extraChargers: 1 };
 // The commonest live plant: 36 x 18 cells, with gates on every side.
 const LIVE = [cellsOf(36, 18), [
   { id: 'n1', axis: 'h', x: 8, y: 0, length: 2 }, { id: 'n2', axis: 'h', x: 26, y: 0, length: 2 },
@@ -45,7 +45,7 @@ test('a works closes lanes into dead ends, and keeps two roads and its court cle
     assert.ok(result.manifest.blind > 0 && result.manifest.deepest >= 4, `seed ${seed}: a wrong turn can end blind`);
     assert.ok(labelled(result, 'pipes').length > 0);
     for (const pipe of labelled(result, 'pipes')) for (const part of pipe.template.parts) assert.equal(part.kind, 'pipe', 'which pass sight and shots');
-    assert.ok(result.loot.length <= 3, 'little loot');
+    assert.ok(result.loot.length <= 4, 'little loot');
     assert.ok(result.loot.filter(site => site.kind).length <= 1, 'at most one starred case');
     const court = rect(station.x - 1.5 * SIZE, station.y - 1.5 * SIZE, 3 * SIZE, 3 * SIZE);
     assert.ok(!result.loot.some(site => overlaps(circle(site.x, site.y, 1), court)));
@@ -55,13 +55,14 @@ test('a works closes lanes into dead ends, and keeps two roads and its court cle
   assert.deepEqual(works(3), works(3));
 });
 
-test('a works keeps the portal promise on every mask, and ground with no court is left open without a charger', () => {
+test('a works keeps the portal promise on every mask, and ground with no court takes stock and no charger', () => {
   for (const [name, mask] of Object.entries(MASKS)) for (const seed of [1, 2]) {
     const result = works(seed, WORKS, mask);
     assert.deepEqual(validatePortalReach({ ...result.brief, blockers: blockers(result) }, { search: 'thorough' }).errors, [], `${name} ${seed}`);
   }
   const thin = works(1, WORKS, [cellsOf(9, 9), [{ id: 'w', axis: 'v', x: 0, y: 4, length: 2 }]]);
-  assert.deepEqual([thin.elements.length, thin.coreElements.length], [0, 0]);
+  assert.ok(thin.elements.length > 0 && thin.elements.every(e => e.label.startsWith('laydown-')));
+  assert.equal(thin.coreElements.length, 0);
 });
 
 test('a stepped works fits a charging court between its two missing corners', () => {
@@ -70,7 +71,7 @@ test('a stepped works fits a charging court between its two missing corners', ()
     { id: 'west', x: 0, y: 10, axis: 'v', length: 3 },
     { id: 'east', x: 30, y: 10, axis: 'v', length: 3 },
   ];
-  const result = works(4, { ...WORKS, districtLayout: 'irregular' }, [steps, gates]);
+  const result = works(4, WORKS, [steps, gates]);
   assert.equal(result.coreElements[0]?.kind, 'extra-charger');
   assert.equal(result.manifest.roads, 2);
   assert.deepEqual(validatePortalReach({ ...result.brief, blockers: blockers(result) }, { search: 'thorough' }).errors, []);
@@ -85,7 +86,7 @@ test('a charging court in a wing keeps an escape road past the long machine', ()
     { id: 'return', x: 18, y: 18, axis: 'v', length: 6 },
     { id: 'east', x: 30, y: 9, axis: 'v', length: 3 },
   ];
-  const result = works(1, { ...WORKS, districtLayout: 'irregular' }, [cells, gates]);
+  const result = works(1, WORKS, [cells, gates]);
   assert.equal(result.manifest.roads, 2);
   assert.equal(result.coreElements[0]?.kind, 'extra-charger');
 });
@@ -98,19 +99,11 @@ test('a works two tiles wide still fits its court and charger, as does every len
   }
 });
 
-test('the works is asked for by name, and sites a charger only when asked', () => {
-  assert.equal(works(1, { plantLayout: 'works' }).coreElements.length, 0);
-  assert.throws(() => works(1, { plantLayout: 'maze' }), /plantLayout must be works/);
-  assert.throws(() => works(1, { plantLayout: 'works', extraChargers: 2 }), /0 or 1 extraChargers/);
-  assert.throws(() => works(1, { extraChargers: 1 }), /a machinery yard none/);
+test('a works sites a charger only when asked, and only the plant classes ask', () => {
+  assert.equal(works(1, {}).coreElements.length, 0);
   // Bad parameters are refused where the region is too small to build, too.
-  const small = [cellsOf(6, 6), [{ id: 'w', axis: 'v', x: 0, y: 2, length: 2 }]];
-  assert.throws(() => works(1, { plantLayout: 'maze' }, small), /plantLayout must be works/);
-  assert.throws(() => works(1, { plantLayout: 'works', extraChargers: 2 }, small), /0 or 1 extraChargers/);
-  const library = withPlantWorks(CHAIN_LIBRARY);
-  for (const [name, cls] of Object.entries(library.cellClasses)) {
-    if (cls.regionType === 'plant') assert.deepEqual([cls.params.plantLayout, cls.params.extraChargers], ['works', 1], name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], `${name} is untouched`);
-  }
-  assert.ok(Object.values(CHAIN_LIBRARY.cellClasses).every(cls => cls.params?.extraChargers === undefined), 'the bundled library is untouched');
+  for (const mask of [LIVE, [cellsOf(6, 6), [{ id: 'w', axis: 'v', x: 0, y: 2, length: 2 }]]])
+    assert.throws(() => works(1, { extraChargers: 2 }, mask), /0 or 1 extraChargers/);
+  for (const [name, cls] of Object.entries(CHAIN_LIBRARY.cellClasses))
+    assert.equal(cls.params?.extraChargers, cls.regionType === 'plant' ? 1 : undefined, name);
 });

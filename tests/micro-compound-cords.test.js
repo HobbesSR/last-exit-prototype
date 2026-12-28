@@ -12,7 +12,7 @@ import { cellsOf } from './helpers/cells.js';
 
 const input = () => {
   const cells = cellsOf(40, 34, (x, y) => y < 20 || x < 20);
-  return { id: 'compound-concave', seed: 1, type: 'compound', cellSize: 40, cells,
+  return { id: 'compound-concave', seed: 1, type: 'compound', cellSize: 40, cells, parameters: { compoundLayout: 'ring' },
     zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
       { id: 'east', axis: 'v', x: 40, y: 8, length: 2 }] };
@@ -21,7 +21,7 @@ const crossingInput = () => {
   const cells = cellsOf(36, 30, (x, y) => y < 18 || x < 20);
   // The seed is one whose yard cord is displaced by a boundary patch as well as interior ones (#2004:
   // the narrower bodies change which patches the cord needs, so seed 2 no longer reached the boundary).
-  return { id: 'compound-concave', seed: 3, type: 'compound', cellSize: 40, cells,
+  return { id: 'compound-concave', seed: 3, type: 'compound', cellSize: 40, cells, parameters: { compoundLayout: 'ring' },
     zones: [{ tier: 1, bonus: 0, cells }], portals: [
       { id: 'west', axis: 'v', x: 0, y: 12, length: 2 },
       { id: 'east', axis: 'v', x: 36, y: 12, length: 2 }] };

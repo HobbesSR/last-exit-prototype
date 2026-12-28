@@ -7,7 +7,6 @@ import { DEFAULT_CLASS_STYLES } from '../shared/building-styles.ts';
 import { createStorefrontAppearance, buildHut } from '../map/micro/strategies/hut.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
 import { buildHall } from '../map/micro/strategies/hall.ts';
-import { buildPlant } from '../map/micro/strategies/plant.ts';
 import { buildCheckpoint } from '../map/micro/strategies/checkpoint.ts';
 import { buildDepot } from '../map/micro/strategies/depot.ts';
 import { buildBlock } from '../map/micro/strategies/block.ts';
@@ -49,8 +48,8 @@ const CASES = [
     { id: 'w', axis: 'v', x: 0, y: 8, length: 3 }, { id: 'e', axis: 'v', x: 32, y: 12, length: 3 }] })],
   ['compound', buildCompound, chainBrief({ type: 'compound', cells: cellsOf(20, 20), seed: 42,
     portals: [{ id: 'p1', side: 'N', axis: 'h', x: 8, y: 0, length: 4, partner: 'other' }] })],
-  ['hall', buildHall, chainBrief({ type: 'hall', cells: cellsOf(24, 24), seed: 42 })],
-  ['plant', buildPlant, chainBrief({ type: 'plant', cells: cellsOf(24, 24), seed: 42 })],
+  ['hall', buildHall, chainBrief({ type: 'hall', cells: cellsOf(24, 24), seed: 42, portals: [
+    { id: 'w', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'e', axis: 'v', x: 24, y: 14, length: 2 }] })],
   ['checkpoint', buildCheckpoint, chainBrief({ type: 'checkpoint', cells: cellsOf(24, 18), seed: 1, portals: [
     { id: 'west', axis: 'v', x: 0, y: 7, length: 3 }, { id: 'east', axis: 'v', x: 24, y: 12, length: 3 }] })],
   ['depot', buildDepot, depotBrief('field', 1, ...DEPOT_MASKS.field)],
@@ -80,12 +79,11 @@ test('a brief may name its own lists by class; the rest keep their defaults, and
   const huts = region.elements.filter(e => e.label.includes('hut-building'));
   assert.ok(huts.length, 'the block keeps hut lots');
   for (const hut of huts) assert.equal(hut.template.appearance.building.style, 'violet-brick', `${hut.label} takes the named list through the block`);
-  const [, , plantBrief] = CASES.find(([name]) => name === 'plant');
-  const sheds = buildingDescriptors(buildPlant({ ...plantBrief, parameters: { buildingStyles: lists } }));
-  assert.ok(sheds.length && sheds.every(desc => DEFAULT_CLASS_STYLES.shed.includes(desc.style)), 'an unnamed class keeps its defaults');
-  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'shed: gothic' } }), /buildingStyles\.shed: unknown style "gothic"/);
-  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'sheds: slate-works' } }), /unknown class sheds/);
-  assert.throws(() => buildPlant({ ...plantBrief, parameters: { buildingStyles: 'shed:' } }), /a non-empty list/);
+  const [, , depotCase] = CASES.find(([name]) => name === 'depot');
+  assert.deepEqual(buildDepot({ ...depotCase, parameters: { buildingStyles: lists } }).elements, buildDepot(depotCase).elements, 'an unnamed class keeps its defaults');
+  assert.throws(() => buildDepot({ ...depotCase, parameters: { buildingStyles: 'shed: gothic' } }), /buildingStyles\.shed: unknown style "gothic"/);
+  assert.throws(() => buildDepot({ ...depotCase, parameters: { buildingStyles: 'sheds: slate-works' } }), /unknown class sheds/);
+  assert.throws(() => buildDepot({ ...depotCase, parameters: { buildingStyles: 'shed:' } }), /a non-empty list/);
 });
 
 test('a storefront style is drawn independently of its wear, and keeps its construction through wear', () => {

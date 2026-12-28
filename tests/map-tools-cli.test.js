@@ -63,7 +63,7 @@ test('the CLI generates, saves, reloads and validates a chain map', async () => 
     assert.match((await run('map/tools/cli.mts', ['help'])).out, /generate --seed SEED/);
     const png = path.join(dir, 'map.png'), svg = path.join(dir, 'map.svg');
     const file = path.join(dir, 'state.json');
-    const recipe = { ...stateOf('cli', { mode: 'playground', zoneWidth: 2, zoneHeight: 1 }, { shipyardFences: 'strong' }), future: true };
+    const recipe = { ...stateOf('cli', { mode: 'playground', zoneWidth: 2, zoneHeight: 1 }, { skeleton: 'prim' }), future: true };
     // Changing seed must reset the picture and link without losing extensions from the state.
     writeFileSync(file, JSON.stringify({ ...recipe, seed: 'earlier', region: 'open@24,0',
       selection: { x: 24, y: 0 }, camera: { x: 30, y: 20, zoom: 3 }, layers: {},

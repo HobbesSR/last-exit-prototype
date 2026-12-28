@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveMap, liveChainParams, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
+import { generateLiveMap, liveChainParams, liveLibrary, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { bundledLibrary, generateMacro } from '../map/chain.ts';
-import { PREVIEW_EXPERIMENTS, experimentLibrary } from '../map/tools/lab-state.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 
@@ -21,13 +20,13 @@ test('a room can be generated at each authored size, and only those', () => {
   assert.match(liveRecipeMismatch(playground).join(), /20 x 9 zones isn't a size a room can use/);
 });
 
-test("a room's library carries its server's experiments, so a map is a room's only with the same ones", () => {
+test('a room refuses a map whose library is not the one it serves', () => {
   const plain = { ...liveChain(), library: bundledLibrary(liveChainParams()) };
-  const preview = { ...plain, library: experimentLibrary(plain.library, PREVIEW_EXPERIMENTS) };
+  const params = { buildingStyles: 'storefront: violet-brick' }, styled = { ...plain, library: liveLibrary(liveChainParams(), params) };
   assert.deepEqual(liveRecipeMismatch(plain), []);
-  assert.deepEqual(liveRecipeMismatch(preview, undefined, PREVIEW_EXPERIMENTS), []);
-  assert.deepEqual(liveRecipeMismatch(preview), ["the library isn't the bundled one"]);
-  assert.deepEqual(liveRecipeMismatch(plain, undefined, PREVIEW_EXPERIMENTS), ["the library isn't the bundled one with this server's experiments"]);
+  assert.deepEqual(liveRecipeMismatch(styled, undefined, params), []);
+  assert.deepEqual(liveRecipeMismatch(styled), ["the library isn't the bundled one"]);
+  assert.equal(liveRecipeMismatch(plain, undefined, params).length, 1);
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

@@ -2,13 +2,12 @@ import { lootShape, lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionExample } from '../map/micro/region-examples.ts';
-import { buildRegion } from '../map/micro/region-types.ts';
+import { buildShells } from './helpers/fallback-layouts.js';
 import { buildRuins } from '../map/micro/strategies/ruins.ts';
 import { createAccessMask, createRegionMask, elementShapes, findRegionRoutes, shapesOverlap } from '../map/micro/geometry.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
-import { circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 import { briefOf, SIZE, SMALL_MASKS } from './helpers/region-masks.js';
 
@@ -22,7 +21,7 @@ const blockers = result => result.elements.flatMap(element => elementShapes(elem
 test('a ruins region keeps the portal promise over seeds, masks and parameters', () => {
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS)
     for (const parameters of [undefined, { density: 1, decay: 0 }, { density: 1, decay: 1 }]) {
-      const result = buildRegion(brief(name, seed, cells, portals, parameters));
+      const result = buildShells(brief(name, seed, cells, portals, parameters));
       // Ruins place against a live cord, so their proof is the thorough search's (20.10, #787).
       const check = validatePortalReach({ ...result.brief, blockers: blockers(result) }, { search: 'thorough' });
       assert.deepEqual(check.errors, [], `${name} seed ${seed} ${JSON.stringify(parameters)}`);
@@ -32,9 +31,9 @@ test('a ruins region keeps the portal promise over seeds, masks and parameters',
 test('ruins are deterministic and independent of the order of the brief\'s cells', () => {
   const [cells, portals] = MASKS.field;
   for (const seed of SEEDS) {
-    const result = buildRegion(brief('field', seed, cells, portals));
+    const result = buildShells(brief('field', seed, cells, portals));
     assert.ok(result.manifest.rooms > 0, `seed ${seed} stood a room`);
-    assert.deepEqual(buildRegion(brief('field', seed, [...cells].reverse(), portals)).elements, result.elements);
+    assert.deepEqual(buildShells(brief('field', seed, [...cells].reverse(), portals)).elements, result.elements);
   }
 });
 
@@ -57,7 +56,7 @@ test('a portal route through a shell drops the pane and keeps both jambs', () =>
 
 test('a breached two-room corner keeps its original jambs together until deep decay', () => {
   const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 8 }), cellSize: 48 };
-  const build = decay => buildRegion({ ...input, parameters: { density: 1, decay } });
+  const build = decay => buildShells({ ...input, parameters: { density: 1, decay } });
   const intact = blockers(build(0)), breached = build(.35);
   const returns = region => region.elements.filter(e => e.label.includes('-return-')).flatMap(e => elementShapes(e));
   const corner = returns(breached);
@@ -76,7 +75,7 @@ test('a breached two-room corner keeps its original jambs together until deep de
 
 test('loose stone occupies only part of a lost wall inside the original house line', () => {
   const input = { ...regionExample({ type: 'ruins', width: 10, height: 8, seed: 3 }), cellSize: 48 };
-  const build = decay => buildRegion({ ...input, parameters: { density: 1, decay } });
+  const build = decay => buildShells({ ...input, parameters: { density: 1, decay } });
   const intact = build(0), breached = build(.35);
   assert.equal(intact.manifest.debris, 0);
   assert.equal(breached.manifest.debris, 1);
@@ -94,7 +93,7 @@ test('loose stone occupies only part of a lost wall inside the original house li
 test('roofless house bays retain supported panes and leave the yard above a cutout reachable', () => {
   const input = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: 48,
     parameters: {} };
-  const result = buildRegion(input), shapes = blockers(result);
+  const result = buildShells(input), shapes = blockers(result);
   assert.deepEqual(validatePortalReach({ ...input, blockers: shapes }, { search: 'thorough' }).errors, []);
   assert.equal(result.manifest.gates, 0);
   assert.equal(result.manifest.structures, 0);
@@ -118,17 +117,17 @@ test('roofless house bays retain supported panes and leave the yard above a cuto
 
 test('density sets how many rooms stand, and decay turns walls to debris', () => {
   const [cells, portals] = MASKS.field;
-  const none = buildRegion(brief('field', 5, cells, portals, { density: 0 }));
+  const none = buildShells(brief('field', 5, cells, portals, { density: 0 }));
   assert.equal(none.elements.length, 0);
-  const whole = buildRegion(brief('field', 5, cells, portals, { density: 1, decay: 0 }));
-  const fallen = buildRegion(brief('field', 5, cells, portals, { density: 1, decay: 1 }));
+  const whole = buildShells(brief('field', 5, cells, portals, { density: 1, decay: 0 }));
+  const fallen = buildShells(brief('field', 5, cells, portals, { density: 1, decay: 1 }));
   assert.equal(whole.manifest.debris, 0);
   assert.ok(whole.manifest.walls > 0);
   assert.equal(fallen.manifest.walls, 0);
-  assert.ok(whole.manifest.rooms >= buildRegion(brief('field', 5, cells, portals, { density: 0.3 })).manifest.rooms);
+  assert.ok(whole.manifest.rooms >= buildShells(brief('field', 5, cells, portals, { density: 0.3 })).manifest.rooms);
   for (const element of fallen.elements.filter(e => !e.label.startsWith('ruins-infill-crate-')))
     for (const shape of elementShapes(element)) assert.equal(shape.kind, 'polygon');
-  assert.throws(() => buildRegion(brief('field', 5, cells, portals, { decay: 2 })), /decay/);
+  assert.throws(() => buildShells(brief('field', 5, cells, portals, { decay: 2 })), /decay/);
 });
 
 test('every room keeps a doorway, so nothing is sealed off from a contestant', () => {
@@ -138,7 +137,7 @@ test('every room keeps a doorway, so nothing is sealed off from a contestant', (
     // No decay: every wall but the doorways stands, the hardest case for getting in.
     // Loot on every cell marks the free ground, rooms' insides included.
     const input = brief(name, seed, cells, portals, { density: 1, decay: 0 });
-    const result = buildRegion(input), mask = createRegionMask(input), access = createAccessMask(input), shapes = blockers(result);
+    const result = buildShells(input), mask = createRegionMask(input), access = createAccessMask(input), shapes = blockers(result);
     const from = portalStands(input)[0].points[0];
     const roofMap = lootRoofMap(result.elements);
     for (const site of [...result.loot.filter(site => !site.kind).filter((_, i) => i % 7 === 0), ...result.loot.filter(site => site.kind).filter((_, i) => i % 7 === 0)])
@@ -151,7 +150,7 @@ test('ruins roll loot by zone and keep every site clear of geometry', () => {
   const input = brief('field', 11, cells, portals, { density: 1, decay: 0.5 });
   input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 9) },
     { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 9) }];
-  const result = buildRegion(input), mask = createRegionMask(input), shapes = blockers(result);
+  const result = buildShells(input), mask = createRegionMask(input), shapes = blockers(result);
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
   for (const site of result.loot) {
@@ -165,8 +164,8 @@ test('ruins roll loot by zone and keep every site clear of geometry', () => {
 
 test('a ruins region too small for a room goes to open', () => {
   const thin = cellsOf(20, 2);
-  const result = buildRegion(brief('thin', 1, thin, [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
+  const result = buildShells(brief('thin', 1, thin, [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
   assert.equal(result.manifest.rooms, undefined);
   const small = cellsOf(4, 5);
-  assert.equal(buildRegion(brief('small', 1, small, [])).manifest.rooms, undefined);
+  assert.equal(buildShells(brief('small', 1, small, [])).manifest.rooms, undefined);
 });

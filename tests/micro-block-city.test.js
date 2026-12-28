@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withCityBlocks } from '../map/chain.ts';
 import { DEFAULT_CELL_SIZE as SIZE } from '../map/engines.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { buildBlock } from '../map/micro/strategies/block.ts';
@@ -11,13 +10,13 @@ import { validateFillConstraints } from '../map/micro/margins.ts';
 import { sealErrors, sealedShapes } from '../map/micro/sealed.ts';
 import { rng } from '../map/micro/random.ts';
 import { circle } from '../shared/shape.ts';
+import { buildLots } from './helpers/fallback-layouts.js';
 import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
 import { hunterGround } from './helpers/hunter-ground.js';
 
-// City blocks (#1835, 54.3), behind `blockLayout: 'city'`.
+// City blocks (#1835, 54.3).
 
-const CITY = { blockLayout: 'city' };
 const portal = (axis, x, y) => ({ id: `${axis}${x}-${y}`, axis, x, y, length: 3 });
 /** The live site is 72 x 24 with sixteen ways in, two to each side of a 12-cell tile. The rest are what other maps could ask for. */
 const LIVE = [cellsOf(72, 24), [...[4, 16, 28, 40, 52, 64].flatMap(x => [portal('h', x, 0), portal('h', x, 24)]), ...[4, 16].flatMap(y => [portal('v', 0, y), portal('v', 72, y)])]];
@@ -33,7 +32,7 @@ const TOO_SMALL = {
   lot: [cellsOf(18, 18), [portal('h', 4, 0), portal('v', 18, 10)]],
   pocked: [cellsOf(36, 36).filter(c => !(c.x >= 14 && c.x < 22 && c.y >= 14 && c.y < 22)), [portal('v', 0, 21), portal('h', 9, 0), portal('v', 36, 9)]],
 };
-const briefFor = (seed, [cells, portals], parameters = CITY) => ({ ...briefOf('block')('block', seed, cells, portals, parameters), cellSize: SIZE });
+const briefFor = (seed, [cells, portals]) => ({ ...briefOf('block')('block', seed, cells, portals), cellSize: SIZE });
 const observed = (name, seed, mask) => {
   const spaces = [], result = buildBlock(briefFor(seed, mask), ({ allocation }) => spaces.push(...allocation.spaces));
   return { name: `${name} ${seed}`, result, spaces, solid: [...result.elements.flatMap(e => elementShapes(e)), ...sealedShapes(result)] };
@@ -90,7 +89,7 @@ test('each block has rooms of varied depth round one sealed middle with no thin 
   assert.ok(Math.max(...depths) >= 8 && Math.min(...depths) === 4 && depths.size >= 5, [...depths].join());
 });
 
-test('loot is indoors and spread, with one small cache', () => {
+test('loot is indoors and spread, with no two cases in a room', () => {
   for (const { name, result, spaces, solid } of cases) {
     const held = new Map();
     for (const site of result.loot) {
@@ -99,7 +98,7 @@ test('loot is indoors and spread, with one small cache', () => {
       held.set(room.id, [...held.get(room.id) ?? [], site.kind]);
       assert.ok(!solid.some(s => shapesOverlap(s, circle(site.x, site.y, SIZE / 4))), `${name}: ${site.id} is clear of the furniture`);
     }
-    assert.equal(result.loot.filter(site => site.kind === 'starred-case').length, 1, name);
+    assert.ok(result.loot.some(site => site.kind === 'starred-case') && [...held.values()].every(kinds => kinds.filter(Boolean).length <= 1), name);
     assert.ok(held.size >= Math.min(spaces.length, result.loot.length) / 2, `${name}: ${held.size} rooms`);
   }
 });
@@ -140,20 +139,10 @@ test('a build repeats, and its blocks and other seeds differ', () => {
   for (const { name, result } of live) assert.equal(new Set(result.elements.filter(e => e.label.startsWith('block-') && e.template.roofs).map(e => e.template.appearance.building.style)).size, 3, `${name}: three styles`);
 });
 
-test('ground too small or broken up keeps the lots', () => {
+test('ground too small or broken up takes the lots', () => {
   for (const [name, mask] of Object.entries(TOO_SMALL)) {
-    const { brief: _a, ...asked } = buildRegion(briefFor(1, mask)), { brief: _b, ...lots } = buildRegion(briefFor(1, mask, {}));
+    const { brief: _a, ...asked } = buildRegion(briefFor(1, mask)), { brief: _b, ...lots } = buildLots(briefFor(1, mask));
     assert.deepEqual(asked, lots, name);
     assert.equal(asked.sealed, undefined, name);
-  }
-});
-
-test('city blocks are off by default, checked by name, and given to blocks alone', () => {
-  assert.equal(buildRegion(briefFor(1, LIVE, {})).sealed, undefined);
-  assert.deepEqual(buildRegion(briefFor(1, LIVE, { blockLayout: 'lots' })).elements, buildRegion(briefFor(1, LIVE, {})).elements);
-  assert.throws(() => buildRegion(briefFor(1, LIVE, { blockLayout: 'maze' })), /blockLayout must be lots or city/);
-  for (const [name, cls] of Object.entries(withCityBlocks(CHAIN_LIBRARY).cellClasses)) {
-    if (cls.regionType === 'block') assert.equal(cls.params.blockLayout, 'city', name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
   }
 });

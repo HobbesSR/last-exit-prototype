@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { ring } from '../helpers/fallback-layouts.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -27,7 +28,7 @@ test('inward authored military-quarter keeps its original interface and builds a
   assert.equal(diagnosis.probes.at(-1)?.reason, 'accepted');
 
   const traces = [];
-  const node = buildCompoundGeneration(inwardBrief, { observe: trace => traces.push(trace) });
+  const node = buildCompoundGeneration(ring(inwardBrief), { observe: trace => traces.push(trace) });
   const result = flattenDelegationResult(node);
   assert.equal(node.actualBuilder, 'compound');
   assert.equal(node.retained.manifest.rooms, 22);
