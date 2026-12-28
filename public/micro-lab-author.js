@@ -9,6 +9,7 @@ import {
   createAuthoredFill,
   rotatePlaceableParams,
 } from '/map/micro/authored-reference.ts';
+import { lightHandles, lightOutline, liftLights, moveLight, moveLightHandle, ovalBetween, turnLight } from '/map/micro/authored-light.ts';
 import { authoredRunErrors, runLength } from '/map/micro/authored-run.ts';
 import { MATERIAL_NAMES, PIECE_NAMES, THEME_NAMES, TINT_NAMES, WEAR_NAMES, isAppearanceName } from '/shared/appearance-names.ts';
 import { createBoundaryEditor } from './region-editor-boundary.js';
@@ -232,6 +233,12 @@ function renderParamFields(container, placeable, params, onChange) {
   }
 }
 
+const LIGHT_HINTS = {
+  lamp: 'Click where the lamp stands, then where its light ends \u00b7 Esc cancels',
+  box: 'Click two opposite corners \u00b7 Esc cancels',
+  area: 'Click corners \u00b7 Enter or click the first one to finish \u00b7 Esc cancels',
+};
+
 export function createAuthorController(host) {
   const { $ } = host;
   const catalog = placeableCatalog(PLACEABLES, buildPlaceable);
@@ -264,6 +271,7 @@ export function createAuthorController(host) {
     select: 'Click an object to select it. Shift-click toggles objects. Drag empty space for a selection box. Right-click a portal, hint or passable run to edit it in Brief mode.',
     placeable: 'Click to place \u00b7 R rotates \u00b7 A selects',
     polygon: 'Click to add vertices \u00b7 Enter or click first point to close \u00b7 Esc cancels',
+    light: 'Click to draw light \u00b7 Esc cancels',
     run: 'Click grid vertices to lay a wall or fence \u00b7 Enter or double-click finishes \u00b7 Esc cancels',
     runEdit: 'Editing a run in place \u00b7 drag a gap end to resize it or a gap to move it \u00b7 drag along the wall to open a gap \u00b7 click a cell or gap to cycle its piece \u00b7 right-click to name or remove \u00b7 Esc returns',
     hand: 'Drag to pan \u00b7 Scroll to zoom \u00b7 A selects',
@@ -348,6 +356,8 @@ export function createAuthorController(host) {
   function entries(f = fill()) {
     if (!reference || !f) return [];
     return [
+      // Lights come first, so a click finds what stands in them before it finds them.
+      ...(f.lights ?? []).map(item => ({ id: item.id, kind: 'light', item, title: item.oval ? 'Lamp' : 'Lit area', list: f.lights })),
       ...(f.elements ?? []).map(item => ({ id: item.id, kind: 'generated', item, position: item.element, title: item.element.label, list: f.elements })),
       ...(f.loot ?? []).map((item, i) => ({ id: i + 1, kind: 'loot', item, position: item, title: `Loot \u00b7 ${item.kind ?? item.table}`, list: f.loot })),
       ...(f.coreElements ?? []).map((item, i) => ({ id: -i - 1, kind: 'core', item, position: item, title: item.kind, list: f.coreElements })),
@@ -453,6 +463,7 @@ export function createAuthorController(host) {
 
   function selectionShapes(entry) {
     if (entry.kind === 'polygon') return [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points }];
+    if (entry.kind === 'light') return [{ kind: 'polygon', x: 0, y: 0, points: lightOutline(entry.item) }];
     if (entry.kind === 'loot') return [lootFootprint(entry.item)];
     if (entry.kind === 'run') return runShapes(entry.item, reference.brief.cellSize);
     if (entry.kind === 'generated') return generatedShapes(entry.item.element);
@@ -472,11 +483,11 @@ export function createAuthorController(host) {
 
   /**
    * A fill's objects as the placement rules read them: convex world shapes, so a concave polygon is
-   * its pieces. `outline` is what a flag draws: the polygon as authored, the rest as their shapes, each
+   * its pieces. Light stands on nothing, so no rule reads it. `outline` is what a flag draws: the polygon as authored, the rest as their shapes, each
    * a copy of the committed geometry, so a vertex drag or a refused edit never moves a flag (review 1572).
    */
   function placementObjects(f = fill()) {
-    return entries(f).map(entry => {
+    return entries(f).filter(entry => entry.kind !== 'light').map(entry => {
       const polygon = entry.kind === 'polygon', shapes = polygon ? convexPieces([entry.item.points]) : selectionShapes(entry);
       return { id: entry.id, name: entryName(entry), shapes, outline: polygon ? [{ kind: 'polygon', x: 0, y: 0, points: entry.item.points.map(p => ({ ...p })) }] : shapes };
     });
@@ -651,6 +662,9 @@ export function createAuthorController(host) {
     $('author-placeable-controls').hidden = tool !== 'placeable';
     $('author-poly-controls').hidden = tool !== 'polygon';
     $('author-run-controls').hidden = tool !== 'run';
+    $('author-light-controls').hidden = tool !== 'light';
+    $('author-light-finish').hidden = $('author-light-shape').value !== 'area';
+    if (tool === 'light') $('author-hint').textContent = LIGHT_HINTS[$('author-light-shape').value];
     $('author-loot-controls').hidden = tool !== 'loot';
     $('author-loot-turn').textContent = lootKind ? `Turned ${90 * lootTurn}\u00b0 \u00b7 R turns it` : '';
     canvas.classList.toggle('tool-draw', !!reference && (boundaryTools.has(tool) || tool === 'loot'));
@@ -659,7 +673,7 @@ export function createAuthorController(host) {
     }
     canvas.classList.toggle('tool-select', !!reference && tool === 'select');
     canvas.classList.toggle('tool-placeable', !!reference && tool === 'placeable');
-    canvas.classList.toggle('tool-polygon', !!reference && tool === 'polygon');
+    canvas.classList.toggle('tool-polygon', !!reference && drafting());
     canvas.classList.toggle('tool-run', !!reference && tool === 'run');
     canvas.classList.toggle('tool-hand', !!reference && tool === 'hand');
     if (tool === 'placeable') {
@@ -712,6 +726,8 @@ export function createAuthorController(host) {
     $('author-selected-placeable').hidden = sel?.kind !== 'placeable';
     $('author-selected-polygon').hidden = sel?.kind !== 'polygon';
     $('author-selected-run').hidden = sel?.kind !== 'run';
+    $('author-selected-light').hidden = sel?.kind !== 'light';
+    $('author-take-lights').hidden = sel?.kind !== 'generated' || !sel.item.element.template.appearance?.lighting?.fields?.length;
     $('author-selected-dressing').hidden = sel?.kind !== 'run' && sel?.kind !== 'polygon';
     $('author-selected-loot').hidden = sel?.kind !== 'loot';
     $('author-selected-generated').hidden = !sel?.position;
@@ -735,6 +751,8 @@ export function createAuthorController(host) {
         $('author-sel-poly-kind').value = sel.item.kind;
         $('author-sel-poly-points').textContent = `${sel.item.points.length} vertices`;
         renderDressing(sel);
+      } else if (sel.kind === 'light') {
+        renderLight(sel);
       } else if (sel.kind === 'run') {
         $('author-sel-run-kind').value = sel.item.kind;
         $('author-sel-run-thickness').value = String(sel.item.thickness);
@@ -865,6 +883,57 @@ export function createAuthorController(host) {
         (run.gaps ??= []).push({ at, span: 1 });
       }, 'Added gap.')),
     ]);
+  }
+
+  /** A selected light's parameters. Distances are in cells. */
+  function renderLight({ id, item }) {
+    const size = reference.brief.cellSize, cells = value => value === undefined ? undefined : Math.round(value / size * 100) / 100;
+    const optional = key => value => editItem(id, light => { if (value === undefined) delete light[key]; else light[key] = value; });
+    const oval = item.oval;
+    const values = { Tint: item.tint, Intensity: item.intensity, Brightness: item.brightness, 'Edge fade': cells(item.falloff ?? 0),
+      ...(oval ? { Length: cells(2 * oval.rx), Width: cells(2 * oval.ry), 'Brightest at': oval.hot, 'Lit core': oval.core } : {}) };
+    keyedRows($('author-sel-light'), `${id}|${!!oval}`, values, () => {
+      const row = (...fields) => { const div = document.createElement('div'); div.className = 'author-row'; div.append(...fields); return div; };
+      const indoor = document.createElement('label'), box = document.createElement('input');
+      box.type = 'checkbox';
+      box.id = 'author-sel-light-indoor';
+      box.addEventListener('change', () => editItem(id, light => { if (box.checked) light.indoor = true; else delete light.indoor; }));
+      indoor.className = 'check';
+      indoor.dataset.tip = 'Light inside a building, which stays off the roof over it.';
+      indoor.append(box, 'Indoors');
+      return [
+        row(nameField('Tint', 'colour', item.tint, value => editItem(id, light => { light.tint = value; }))),
+        row(numberField('Intensity', item.intensity, { step: 0.05 }, value => editItem(id, light => { light.intensity = value; })),
+          numberField('Brightness', item.brightness, { min: 1, step: 0.1, optional: true }, optional('brightness'))),
+        ...(oval ? [
+          row(numberField('Length', values.Length, { step: 0.5 }, value => editItem(id, light => {
+            const [foot, tip] = lightHandles(light), reach = value * size / (2 * light.oval.rx);
+            light.oval = ovalBetween(foot, { x: foot.x + (tip.x - foot.x) * reach, y: foot.y + (tip.y - foot.y) * reach }, light.oval);
+          })), numberField('Width', values.Width, { step: 0.5 }, value => editItem(id, light => { light.oval.ry = value * size / 2; }))),
+          row(numberField('Brightest at', oval.hot, { min: -0.95, step: 0.05 }, value => editItem(id, light => { light.oval.hot = value; })),
+            numberField('Lit core', oval.core, { step: 0.05, optional: true }, value => editItem(id, light => {
+              if (value === undefined) delete light.oval.core; else light.oval.core = value;
+            }))),
+        ] : [row(numberField('Edge fade', values['Edge fade'], { step: 0.25 }, value => editItem(id, light => { light.falloff = value * size; })))]),
+        indoor,
+      ];
+    });
+    $('author-sel-light-indoor').checked = item.indoor === true;
+  }
+
+  /** Turn an imported object's own light into lights to edit. */
+  function takeLights() {
+    const sel = findSelected();
+    if (sel?.kind !== 'generated') return false;
+    return edit(() => {
+      const made = [];
+      const { element, lights } = liftLights(sel.item.element, () => '');
+      for (const light of lights) { (fill().lights ??= []).push({ ...light, id: nextId('light') }); made.push(fill().lights.at(-1).id); }
+      if (element) sel.item.element = element;
+      else sel.list.splice(sel.list.indexOf(sel.item), 1);
+      setGroups((fill().groups ?? []).filter(group => element || !group.includes(sel.id)));
+      selectedIds = made;
+    }, `Took the light off ${sel.title}.`, { placing: false });
   }
 
   /** Pieces and appearance names for a selected run or polygon; the names sit in the collapsed Appearance section (20.8). */
@@ -1021,7 +1090,7 @@ export function createAuthorController(host) {
     setInspectorTab('tool');
     if (tool === nextTool || dragAction || boundaryPointer !== null || runEditor.isDragging()) return;
     runEditor.exit(false);
-    if (tool === 'polygon') draftPolygon = [];
+    if (drafting()) draftPolygon = [];
     if (tool === 'run') draftRun = [];
     refusal = null;
     tool = nextTool;
@@ -1125,8 +1194,35 @@ export function createAuthorController(host) {
     setTool(lastTool[next]);
   }
 
+  /** The Light tool shares the Polygon tool's draft: corners of an area, two corners of a box, or a lamp's foot and far end. */
+  const drafting = () => tool === 'polygon' || tool === 'light';
+
+  function draftedLight(points) {
+    const size = reference.brief.cellSize, shape = $('author-light-shape').value, [a, b] = points;
+    if (shape === 'lamp') return { oval: ovalBetween(a, b, { ry: Math.max(size / 2, Math.hypot(b.x - a.x, b.y - a.y) * 0.3), hot: -0.55 }) };
+    return { points: shape === 'box' ? [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }] : points };
+  }
+
+  function commitLight() {
+    const area = $('author-light-shape').value === 'area';
+    if (area && draftPolygon.length < 3) {
+      host.setStatus('Need at least 3 corners to finish a lit area.');
+      return false;
+    }
+    const id = nextId('light'), points = draftPolygon.map(p => ({ ...p }));
+    if (edit(() => {
+      (fill().lights ??= []).push({ id, ...draftedLight(points), tint: $('author-light-tint').value, intensity: 0.45, brightness: 1.5 });
+      selectedIds = [id];
+    }, 'Added light.')) {
+      draftPolygon = [];
+      host.draw();
+    }
+    return true;
+  }
+
   function commitPolygon() {
     if (!reference) return false;
+    if (tool === 'light') return commitLight();
     if (draftPolygon.length < 3) {
       host.setStatus('Need at least 3 vertices to close a polygon.');
       return false;
@@ -1196,6 +1292,7 @@ export function createAuthorController(host) {
   /** An emptied optional list leaves the document as an older one without it. */
   function dropEmptyRuns() {
     if (fill().runs && !fill().runs.length) delete fill().runs;
+    if (fill().lights && !fill().lights.length) delete fill().lights;
   }
 
   function selectAll() {
@@ -1250,7 +1347,7 @@ export function createAuthorController(host) {
   }
 
   function appendCopy({ id, kind, item }, cellOffset, worldOffset) {
-    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons', run: 'runs' };
+    const lists = { generated: 'elements', loot: 'loot', core: 'coreElements', placeable: 'placeables', polygon: 'polygons', run: 'runs', light: 'lights' };
     const list = fill()[lists[kind]] ??= [];
     const copy = structuredClone(item);
     if (typeof id === 'string') copy.id = nextId(kind);
@@ -1282,6 +1379,10 @@ export function createAuthorController(host) {
   }
 
   function translate(sel, original, dx, dy) {
+    if (sel.kind === 'light') {
+      Object.assign(sel.item, moveLight(original, dx, dy));
+      return;
+    }
     if (sel.kind === 'polygon') {
       sel.item.points = original.points.map(p => ({ x: p.x + dx, y: p.y + dy }));
       return;
@@ -1335,6 +1436,7 @@ export function createAuthorController(host) {
       const turn = ((sel.item.turn ?? 0) + 1) % 4;
       return () => { if (turn) sel.item.turn = turn; else delete sel.item.turn; };
     }
+    if (sel?.kind === 'light') return () => { Object.assign(sel.item, turnLight(sel.item)); };
     if (sel?.kind === 'polygon') {
       const { x, y, w, h } = bounds(selectionShapes(sel)[0]);
       const cx = x + w / 2, cy = y + h / 2;
@@ -1362,8 +1464,8 @@ export function createAuthorController(host) {
 
   function selectedVertex(point) {
     const sel = findSelected();
-    if (sel?.kind !== 'polygon') return -1;
-    return sel.item.points.findIndex(p => {
+    if (sel?.kind !== 'polygon' && sel?.kind !== 'light') return -1;
+    return lightHandles(sel.item).findIndex(p => {
       const hit = host.project(p);
       return Math.hypot(point.x - hit.x, point.y - hit.y) <= 8;
     });
@@ -1391,6 +1493,7 @@ export function createAuthorController(host) {
       return Math.hypot(point.x - hit.x, point.y - hit.y) <= 8;
     };
     return entries().reverse().find(sel => {
+      if (sel.kind === 'light') return pointInPolygon(world, lightOutline(sel.item));
       if (sel.kind === 'polygon') {
         return pointInPolygon(world, sel.item.points) || hitEdge(sel.item.points, point);
       }
@@ -1436,7 +1539,7 @@ export function createAuthorController(host) {
     if (rotationFor(sel)) {
       actions.unshift(['Rotate', rotateSelected]);
     }
-    if (vertex >= 0 && sel.item.points.length > 3) {
+    if (vertex >= 0 && sel.item.points?.length > 3) {
       actions.unshift(['Delete vertex', () => edit(() => sel.item.points.splice(vertex, 1), 'Removed vertex.')]);
     }
     if (edge && edge.t > .02 && edge.t < .98) {
@@ -1523,6 +1626,10 @@ export function createAuthorController(host) {
   $('author-poly-snap').addEventListener('change', host.draw);
   $('author-poly-finish').addEventListener('click', commitPolygon);
   $('author-poly-cancel').addEventListener('click', cancelPolygon);
+  $('author-light-tint').replaceChildren(...TINT_NAMES.map(name => new Option(name, name)));
+  $('author-light-finish').addEventListener('click', commitPolygon);
+  $('author-light-shape').addEventListener('change', () => { draftPolygon = []; syncToolUI(); host.draw(); });
+  $('author-take-lights').addEventListener('click', takeLights);
   $('author-run-finish').addEventListener('click', commitRun);
   $('author-run-edit').addEventListener('click', () => { toggleRunEdit(); canvas.focus(); });
   $('author-run-cancel').addEventListener('click', cancelRun);
@@ -1656,11 +1763,11 @@ export function createAuthorController(host) {
         ]);
         return;
       }
-      if (tool === 'polygon' && draftPolygon.length) {
+      if (drafting() && draftPolygon.length) {
         showMenu(event, [
-          ...(draftPolygon.length >= 3 ? [['Finish polygon', commitPolygon]] : []),
+          ...(draftPolygon.length >= 3 ? [[tool === 'light' ? 'Finish light' : 'Finish polygon', commitPolygon]] : []),
           ['Remove last point', () => { draftPolygon.pop(); host.draw(); }],
-          ['Cancel polygon', cancelPolygon],
+          [tool === 'light' ? 'Cancel light' : 'Cancel polygon', cancelPolygon],
         ]);
         return;
       }
@@ -1668,7 +1775,7 @@ export function createAuthorController(host) {
       const runs = tool === 'select' ? boundary.runsAt(point) : [];
       const keepRun = !hit && runs.some(boundary.isSelectedRun);
       if (!keepRun && !selectedIds.includes(hit?.id)) select(hit?.id ?? null);
-      const edge = vertex < 0 && hit?.kind === 'polygon' ? hitEdge(hit.item.points, point) : null;
+      const edge = vertex < 0 && (hit?.kind === 'polygon' || hit?.item.points && hit.kind === 'light') ? hitEdge(hit.item.points, point) : null;
       const runActions = runs.map(run => keepRun && boundary.isSelectedRun(run) ? ['Delete run', boundary.deleteSelected] : [
         `Select ${run.label}${runs.some(other => other !== run && other.field === run.field) ? ` ${run.name}` : ''}`,
         () => selectBoundaryRun(run),
@@ -1726,7 +1833,7 @@ export function createAuthorController(host) {
         }
         return true;
       }
-      if (tool === 'polygon') {
+      if (drafting()) {
         if (draftPolygon.length >= 3) {
           const first = host.project(draftPolygon[0]);
           if (Math.hypot(point.x - first.x, point.y - first.y) <= 10) {
@@ -1738,6 +1845,7 @@ export function createAuthorController(host) {
         const prev = draftPolygon[draftPolygon.length - 1];
         if (!prev || vertex.x !== prev.x || vertex.y !== prev.y) {
           draftPolygon.push(vertex);
+          if (tool === 'light' && $('author-light-shape').value !== 'area' && draftPolygon.length === 2 && commitLight()) draftPolygon = [];
           host.draw();
         }
         return true;
@@ -1791,8 +1899,9 @@ export function createAuthorController(host) {
           dragAction.endWorld = world;
         } else if (vertex >= 0) {
           const { entry, original } = items[0];
-          const point = original.points[vertex];
-          entry.item.points[vertex] = snapWorld({ x: point.x + world.x - startWorld.x, y: point.y + world.y - startWorld.y }, cellSize, snap, event.altKey);
+          const point = lightHandles(original)[vertex];
+          const to = snapWorld({ x: point.x + world.x - startWorld.x, y: point.y + world.y - startWorld.y }, cellSize, snap, event.altKey);
+          Object.assign(entry.item, moveLightHandle(original, vertex, to));
         } else {
           const grid = items.some(({ entry }) => entry.kind === 'placeable' || entry.kind === 'run');
           const delta = snapWorld({ x: world.x - startWorld.x, y: world.y - startWorld.y },
@@ -1864,7 +1973,7 @@ export function createAuthorController(host) {
     onDoubleClick() {
       // Inside run-edit mode each click of a double-click has already acted.
       if (runEditor.isActive()) return true;
-      return (tool === 'polygon' && draftPolygon.length >= 3 && commitPolygon())
+      return (drafting() && draftPolygon.length >= 3 && commitPolygon())
         || (tool === 'run' && draftRun.length >= 2 && commitRun())
         || (tool === 'select' && findSelected()?.kind === 'run' && toggleRunEdit());
     },
@@ -1926,7 +2035,7 @@ export function createAuthorController(host) {
       if (deleteKey && selectedIds.length) return deleteSelected();
       if (event.code === 'KeyR' && !event.altKey && !event.repeat) return tool === 'placeable' || tool === 'loot' ? rotateTool() : rotateSelected();
       const nextTool = {
-        KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run',
+        KeyA: 'select', KeyV: 'select', KeyS: 'placeable', KeyP: 'placeable', KeyD: 'polygon', KeyG: 'polygon', KeyF: 'run', KeyU: 'light',
         KeyW: 'footprint', KeyB: 'outline', KeyO: 'portal', KeyT: 'passable', KeyI: 'hint', KeyL: 'loot', KeyH: 'hand', KeyQ: 'relinquish',
       }[event.code];
       if (nextTool && !event.altKey) { setTool(nextTool); return true; }
@@ -1964,6 +2073,24 @@ export function createAuthorController(host) {
             i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
           });
           ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Each light's outline, and the handles of the one selected. The Light overlay draws the light itself.
+      for (const light of fill().lights ?? []) {
+        const chosen = selectedIds.includes(light.id);
+        ctx.save();
+        ctx.strokeStyle = chosen ? chrome('warning') : chrome('info');
+        ctx.lineWidth = chosen ? 2.5 : 1.5;
+        if (!chosen) ctx.setLineDash([2, 5]);
+        drawWorldShape(ctx, { kind: 'polygon', x: 0, y: 0, points: lightOutline(light) }, host.project);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (chosen && selectedIds.length === 1) for (const handle of lightHandles(light)) {
+          const p = host.project(handle);
+          ctx.fillStyle = chrome('warning');
+          ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
         }
         ctx.restore();
       }
@@ -2069,7 +2196,7 @@ export function createAuthorController(host) {
         ctx.strokeStyle = chrome('warning');
         ctx.lineWidth = 2;
         for (const entry of selectedEntries()) {
-          if (entry.kind === 'polygon' || entry.kind === 'loot') continue;
+          if (entry.kind === 'polygon' || entry.kind === 'loot' || entry.kind === 'light') continue;
           for (const shape of selectionShapes(entry)) {
             drawWorldShape(ctx, shape, host.project);
             ctx.stroke();
@@ -2158,7 +2285,7 @@ export function createAuthorController(host) {
       }
 
       // In-progress polygon draft.
-      if (tool === 'polygon' && draftPolygon.length) {
+      if (drafting() && draftPolygon.length) {
         ctx.save();
         ctx.beginPath();
         draftPolygon.forEach((pt, i) => {
@@ -2187,7 +2314,7 @@ export function createAuthorController(host) {
       // Why a placement is or was refused, beside the pointer.
       const note = blocked && hoverWorld ? { world: hoverWorld, text: blocked } : refusal;
       if (note) drawCursorNote(ctx, host.project(note.world), note.text);
-      return { draftPoints: tool === 'polygon' ? draftPolygon.length : 0, placementFlags: flagged, placementNote: note?.text ?? null, runEdit };
+      return { draftPoints: drafting() ? draftPolygon.length : 0, placementFlags: flagged, placementNote: note?.text ?? null, runEdit };
     },
   };
 }

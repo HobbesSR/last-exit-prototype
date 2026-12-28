@@ -293,7 +293,7 @@ try {
   assert.deepEqual(hut.promise, [], 'the hut keeps its portal promise');
   assert.ok(hut.buildings.length > 1, 'the roomy example composes several houses');
   assert.equal(hut.buildings.length, hut.result.elements.filter(e => e.template.encloses).length);
-  const expected = { allocation: { cells: 0 }, spans: { spans: 0 }, openings: { openings: 0 }, graph: { nodes: 0, edges: 0, warnings: 0 } };
+  const expected = { allocation: { cells: 0 }, lights: 0, spans: { spans: 0 }, openings: { openings: 0 }, graph: { nodes: 0, edges: 0, warnings: 0 } };
   for (const trace of hut.buildings) {
     const building = hut.result.elements.find(element => element.label === trace.label);
     assert.ok(building, 'each trace names an element of the result');
@@ -732,6 +732,32 @@ try {
   await page.getByRole('menuitem', { name: 'Delete vertex' }).click();
   assert.deepEqual(await page.evaluate(() => window.microLabDebug().authored.fill.polygons[0].points),
     authoredSnap.authored.fill.polygons[0].points);
+
+  // A lamp is drawn from its foot to where its light ends, dragged by a handle, edited, undone and deleted (#1743).
+  await page.keyboard.press('KeyU');
+  await clickWorld(4 * editorCell, 10 * editorCell);
+  await clickWorld(8 * editorCell, 10 * editorCell);
+  const lights = () => page.evaluate(() => window.microLabDebug().authored.fill.lights ?? []);
+  assert.deepEqual((await lights()).map(({ oval }) => [oval.x, oval.y, oval.rx]), [[6 * editorCell, 10 * editorCell, 2 * editorCell]]);
+  assert.equal(await page.evaluate(() => window.microLabDebug().drawn.lights), 1, 'the Light overlay draws it');
+  await pickTool('select');
+  await page.mouse.move(...position({ x: 8 * editorCell, y: 10 * editorCell }));
+  await page.mouse.down();
+  await page.mouse.move(...position({ x: 10 * editorCell, y: 10 * editorCell }), { steps: 4 });
+  await page.mouse.up();
+  assert.equal((await lights())[0].oval.rx, 3 * editorCell, 'its far end drags');
+  await page.locator('#author-sel-light').getByLabel('Tint').fill('hotOrange');
+  await page.locator('#author-sel-light').getByLabel('Tint').dispatchEvent('change');
+  await page.locator('#author-sel-light').getByLabel('Width').fill('2');
+  await page.locator('#author-sel-light').getByLabel('Width').dispatchEvent('change');
+  assert.deepEqual((await lights()).map(({ tint, oval }) => [tint, oval.ry]), [['hotOrange', editorCell]]);
+  await page.locator('#author-sel-light').getByLabel('Brightness').fill('9');
+  await page.locator('#author-sel-light').getByLabel('Brightness').dispatchEvent('change');
+  assert.equal((await lights())[0].brightness, 1.5, 'a brightness out of range is refused');
+  await page.locator('#preview').focus();
+  await page.keyboard.press('Delete');
+  assert.deepEqual(await lights(), []);
+  await pickTool('select');
 
   // Shift selects multiple objects, and one undo restores a group deletion.
   await clickWorld(6.5 * editorCell, 6.5 * editorCell);

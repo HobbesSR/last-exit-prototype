@@ -54,7 +54,7 @@ export function moodLights(brief: RegionBrief, lights: () => readonly MoodLight[
 
 const ANGLE: Readonly<Record<Side, number>> = { E: 0, S: Math.PI / 2, W: Math.PI, N: -Math.PI / 2 };
 /** Points round an oval's rim, for its box and for testing what it covers. */
-const ovalRing = ({ x, y, rx, ry, angle }: LightingOval): Vec2[] => Array.from({ length: 24 }, (_, i) => {
+export const ovalRing = ({ x, y, rx, ry, angle }: LightingOval): Vec2[] => Array.from({ length: 24 }, (_, i) => {
   const u = rx * cos(i * Math.PI / 12), v = ry * sin(i * Math.PI / 12);
   return { x: x + u * cos(angle) - v * sin(angle), y: y + u * sin(angle) + v * cos(angle) };
 });

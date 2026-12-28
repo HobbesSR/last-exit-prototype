@@ -3,6 +3,7 @@ import { PLACEABLES, buildPlaceable } from './placeables/index.ts';
 import { placeableErrors, placedElements } from './placeables/placeable.ts';
 import { builtRegion } from './result.ts';
 import { appearanceChoice, authoredRunErrors, compileRun, obstacleAppearance, type AuthoredAppearanceChoice, type AuthoredRun } from './authored-run.ts';
+import { authoredLightErrors, compileLights, liftLights, type AuthoredLight } from './authored-light.ts';
 import { appearanceNameIssues } from '../../shared/appearance-names.ts';
 import { elementShapes, validShape } from './geometry.ts';
 import { cellComponents } from './components.ts';
@@ -79,6 +80,8 @@ export interface AuthoredFill {
   polygons: AuthoredPolygon[];
   /** Wall and fence runs on the grid (`authored-run.ts`). Optional: older documents have none. */
   runs?: AuthoredRun[];
+  /** Light drawn over the fill, in paint order (`authored-light.ts`). It stands on nothing. */
+  lights?: AuthoredLight[];
   elements?: AuthoredElement[];
   loot?: LootSite[];
   coreElements?: CoreElementSite[];
@@ -259,11 +262,16 @@ export function createAuthoredReference(brief: RegionBrief, notes = '', bodyProf
 /** Import a built region as one fill, without rebuilding or flattening its generated templates. */
 export function importBuiltRegion(result: CompiledAuthoredReference['result'], bodyProfile?: 'live' | 'cell'): AuthoredRegionReference {
   const doc = createAuthoredReference(result.brief, '', bodyProfile ?? result.bodyProfile);
+  // An element that is only light becomes lights to edit. Light on something that stands stays with it until the author takes it off.
+  const lights: AuthoredLight[] = [], elements: AuthoredElement[] = [];
+  result.elements.forEach((element, index) => {
+    const lifted = liftLights(element, i => `light-${lights.length + i + 1}`);
+    if (lifted.element) elements.push({ id: `element-${index + 1}`, element: structuredClone(element) });
+    else lights.push(...structuredClone(lifted.lights));
+  });
   Object.assign(doc.fills[0]!, {
-    elements: result.elements.map((element, index) => ({
-      id: `element-${index + 1}`,
-      element: structuredClone(element),
-    })),
+    elements,
+    ...(lights.length ? { lights } : {}),
     loot: structuredClone(result.loot),
     coreElements: structuredClone(result.coreElements),
   });
@@ -410,6 +418,15 @@ function fillErrors(entry: unknown, owned: ReadonlySet<string> | null): string[]
       if (poly.appearance !== undefined && (!poly.appearance || typeof poly.appearance !== 'object' || Array.isArray(poly.appearance))) {
         errors.push(`${label} appearance must be an object when present.`);
       }
+    });
+  }
+
+  if (record.lights !== undefined) {
+    if (!Array.isArray(record.lights)) errors.push('Fill lights must be an array when present.');
+    else record.lights.forEach((entry, index) => {
+      const label = `Light[${index}]`;
+      errors.push(...authoredLightErrors(entry, label));
+      if (entry && typeof entry === 'object') registerId((entry as Record<string, unknown>).id, label);
     });
   }
 
@@ -613,6 +630,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference, fillName?
   }
 
   for (const run of fill.runs ?? []) elements.push(compileRun(run, cellSize));
+  elements.push(...compileLights(fill.lights ?? []));
 
   // Unknown names warn rather than refuse: the renderer draws them plain, and Author mode marks them.
   for (const element of elements) {
@@ -640,7 +658,7 @@ export function compileAuthoredReference(doc: AuthoredRegionReference, fillName?
     elements,
     structuredClone(fill.loot ?? []),
     structuredClone(fill.coreElements ?? []),
-    { authoredPlaceables: fill.placeables.length, authoredPolygons: fill.polygons.length, ...(fill.runs?.length ? { authoredRuns: fill.runs.length } : {}) },
+    { authoredPlaceables: fill.placeables.length, authoredPolygons: fill.polygons.length, ...(fill.runs?.length ? { authoredRuns: fill.runs.length } : {}), ...(fill.lights?.length ? { authoredLights: fill.lights.length } : {}) },
   );
   if (doc.bodyProfile !== undefined) result.bodyProfile = doc.bodyProfile;
   return { result, warnings, traces, ...(handoff ? { handoff } : {}) };
