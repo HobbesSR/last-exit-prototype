@@ -58,7 +58,7 @@ const houseFor = (w: number, h: number, door: Side, spaces: number, size: number
 };
 
 /**
- * The `hut` region type (54): up to eight small buildings with optional yard-to-cover delegation.
+ * The `hut` region type (54): up to three small buildings with optional yard-to-cover delegation.
  *
  * The builder works in cells, where a hunter is a 2 × 2 block of yard cells. It tries designs
  * largest first: three spaces, then two, then the one-space house in a 4 × 4 box. Each design
