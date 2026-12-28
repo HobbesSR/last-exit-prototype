@@ -93,10 +93,13 @@ export function checkBrief(brief, { reach = true, reorder = true } = {}) {
   if (errors.length) found.push(`breaks the portal promise: ${errors.join(' ')}`);
   if (result.manifest.cells !== brief.cells.length) found.push(`manifest counts ${result.manifest.cells} cells of ${brief.cells.length}`);
   const asked = Object.values(brief.coreElements ?? {}).reduce((sum, count) => sum + count, 0);
-  const sited = result.coreElements.filter(site => site.kind !== 'starter-tool').length;
+  const count = kind => result.coreElements.filter(site => site.kind === kind).length;
+  const toolSites = count('starter-tool'), extras = count('extra-charger'), sited = result.coreElements.length - toolSites - extras;
   if (sited !== asked) found.push(`sites ${sited} of ${asked} core elements`);
-  const tools = brief.parameters?.starterTools ?? 0, toolSites = result.coreElements.length - sited;
+  const tools = brief.parameters?.starterTools ?? 0, extraChargers = brief.parameters?.extraChargers ?? 0;
   if (toolSites !== tools) found.push(`sites ${toolSites} of ${tools} starter tools`);
+  // A works with no room for its court sites none (54.2).
+  if (extras > extraChargers) found.push(`sites ${extras} of ${extraChargers} extra chargers`);
   // The second build must equal the first. If it doesn't, a third on the original brief says why.
   if (reorder && !found.length) {
     try {
