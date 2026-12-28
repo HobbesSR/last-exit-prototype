@@ -31,7 +31,8 @@ const CORE = {
   transit: { warp: 1 },
 };
 
-const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint', 'landmark']);
+// A landmark's search is loose finds, with a case only where its ground allows one.
+const STRUCTURE_TYPES = new Set(['depot', 'compound', 'ruins', 'checkpoint']);
 
 test('every container body fits inside its kind\'s authored footprint', () => {
   // Builders reserve footprints, not bodies (#1535); a body tuned past its footprint needs a footprint change.

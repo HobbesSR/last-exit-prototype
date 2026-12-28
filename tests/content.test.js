@@ -381,5 +381,6 @@ test('content-bleed-3 moves direct damage into a slower bleed, at every tier and
     assert.equal(bleed.weapons[type], 1.5 * oldBleed.weapons[type]);
   }
   for (const [kit, spec] of Object.entries(oldKits)) assert.deepEqual(kits[kit], { ...spec, damage: spec.damage + oldBleed.melee - bleed.melee });
+  assert.deepEqual({ ...contentById('content-23'), id: after.id }, after, 'content-23 adopts it whole (#2215)');
   assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { smg: -100 } }), /damage/);
 });
