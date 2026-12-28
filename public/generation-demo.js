@@ -69,9 +69,9 @@ window.generationDemoDebug = () => structuredClone({ result, shown: shown && { i
  * block's own result, not one built child by child. City blocks (20.3.5) don't split into lots, so they show as one piece.
  */
 function blockView(brief) {
-  const built = buildRegion(brief), size = brief.cellSize, plan = planBlock(brief);
-  const split = built.elements.some(e => plan.lots.some(lot => e.label.startsWith(`${lot.id}/`))), whole = split || !built.elements.length ? 'alleys' : 'city';
-  const children = split ? [...plan.lots, plan.alleys] : [{ ...brief, id: `${brief.id}/${whole}`, type: whole === 'city' ? 'block' : 'open' }];
+  const built = buildRegion(brief), size = brief.cellSize, city = Boolean(built.manifest.cityBlocks);
+  const plan = city ? { lots: [] } : planBlock(brief), split = plan.lots.length > 0, whole = city ? 'city' : 'alleys';
+  const children = split ? [...plan.lots, plan.alleys] : [{ ...brief, id: `${brief.id}/${whole}`, type: city ? 'block' : 'open' }];
   // The view uses short names, while element labels start with each full child ID.
   const name = child => child.id.slice(brief.id.length + 1), owner = new Map();
   for (const child of children) for (const c of child.cells) owner.set(`${c.x},${c.y}`, name(child));
