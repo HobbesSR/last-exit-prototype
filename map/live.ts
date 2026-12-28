@@ -6,6 +6,8 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
+import { addMacroLight, macroLighting } from './macro-light.ts';
+import { regionTypeLightFields } from './micro/lighting.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -26,7 +28,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-14';
+const LIVE_MAP_VERSION = 'chain-live-15';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -67,6 +69,12 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
 export interface LiveRegionParams {
   /** Styles by building class (56). */
   buildingStyles?: string | undefined;
+  /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
+  regionLight?: boolean | undefined;
+  /** Glossy things throw the light back (29.4.2 "Materials"). Drawing only: the regions and the recipe stay the same. */
+  materialLight?: 'on' | undefined;
+  /** Builders draw their own light (29.4.2 "Drawn light"). Drawing only, but the regions carry it. */
+  moodLights?: 'on' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), and the content's bodies. */
@@ -80,7 +88,9 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
 
 /** The bundled library with a server's region parameters applied, or undefined when none is given. */
 export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  return regionParams.buildingStyles ? withRegionParams(bundledLibrary(params), { buildingStyles: regionParams.buildingStyles }) : undefined;
+  const { buildingStyles, moodLights } = regionParams;
+  return buildingStyles || moodLights
+    ? withRegionParams(bundledLibrary(params), { ...(buildingStyles ? { buildingStyles } : {}), ...(moodLights ? { moodLights } : {}) }) : undefined;
 }
 
 export function generateLiveMap(
@@ -92,8 +102,19 @@ export function generateLiveMap(
   const params = liveChainParams(content, size);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content);
+  addMacroLight(map, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
+  if (regionParams.moodLights) map.generator += '-mood-lights';
+  if (regionParams.materialLight) {
+    ((map.appearance ??= {}).lighting ??= {}).gloss = true;
+    map.generator += '-material-light';
+  }
+  if (regionParams.regionLight) {
+    const lighting = ((map.appearance ??= {}).lighting ??= {});
+    lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];
+    map.generator += '-region-light';
+  }
   return map;
 }
 

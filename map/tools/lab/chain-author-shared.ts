@@ -1,7 +1,8 @@
 import { CHAIN_LIBRARY_VERSION, COUNT_PARAMS, validateLibrary } from "../../macro/src/chain/library.ts";
-import type { ChainLibrary, ChainTileDesign, CoreElementCount, PassabilityPrescription } from "../../macro/src/chain/library.ts";
+import type { ChainLibrary, ChainLight, ChainTileDesign, CoreElementCount, PassabilityPrescription } from "../../macro/src/chain/library.ts";
 import { CORE_ELEMENT_KINDS } from "../../kernel/contract.ts";
 import type { CoreElementKind } from "../../kernel/contract.ts";
+import { TINT_NAMES } from "../../../shared/appearance-names.ts";
 import { renderableDraft } from "./draft-safety.ts";
 export const $ = (id: string): HTMLElement => document.getElementById(id)!;
 export const select = (id: string): HTMLSelectElement => $(id) as HTMLSelectElement;
@@ -211,6 +212,23 @@ export function choice(
   };
   wrap.append(input);
   return wrap;
+}
+/** The light a tile or set piece gives its area (29.4.2 "Macro light"). No tint is no light. */
+export function lightFields(target: { light?: ChainLight }): HTMLElement[] {
+  const number = (label: string, id: string, key: "intensity" | "brightness" | "edge") => field(label, id, target.light?.[key] ?? "", (v) => {
+    if (!target.light) return;
+    if (v.trim()) target.light[key] = Number(v);
+    else if (key === "intensity") target.light.intensity = 0.35;
+    else delete target.light[key];
+  }, "number");
+  return [
+    choice("Light", "chainLightTint", ["", ...TINT_NAMES], target.light?.tint ?? "", (v) => {
+      if (v) target.light = { intensity: 0.35, ...target.light, tint: v };
+      else delete target.light;
+    }, { "": "None" }),
+    ...(target.light ? [number("Light intensity (0 to 1)", "chainLightIntensity", "intensity"), number("Light brightness (1 to 2)", "chainLightBrightness", "brightness"),
+      number("Light edge (cells)", "chainLightEdge", "edge")] : []),
+  ];
 }
 export function heading(text: string): HTMLElement {
   const h = document.createElement("h3");

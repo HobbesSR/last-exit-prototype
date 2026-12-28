@@ -10,8 +10,9 @@ import { noteFrame } from '/diagnostics.js';
 import { EYE_SLACK, easeEye } from './eye.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
-import { sampleSpatialLight, getCanonicalFields, contestantLook, contestantTint, hunterTint, resolveActorTint, lightingFields } from './appearance.js';
-import { resolveEventLights, drawEventLights, eventLightAt, liftByEventLight } from './event-light.js';
+import { contestantLook, hunterTint } from './appearance.js';
+import { ambientLight, bakeMapLight, lightingFields, mapLight } from './map-light.js';
+import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
@@ -160,6 +161,7 @@ export function makeArenaScene(api) {
       this.colors = colors; this.cameras.main.setBackgroundColor(css(this.colors.voidFill));
       // A role may resolve through the theme, so a restyle drops dynamic point textures too; they rebuild as drawn.
       for (const pool of this.pointPools) pool.reset();
+      this.bloodDecals.reset();
       const map = api.map(); if (map?.obstacles && this.castGates) this.recordStatic(map, new Map(this.tileCache.groups));
     }
     /**
@@ -168,8 +170,11 @@ export function makeArenaScene(api) {
      */
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
+      const fields = lightingFields(map.appearance, { overrides: this.overrides }), lit = { lighting: this.lighting, overrides: this.overrides, ambient: ambientLight(map.appearance, { overrides: this.overrides }) };
+      const light = this.view.light = mapLight(fields, lit), baked = bakeMapLight(light, map);
+      this.tileCache.setLight(baked, fields.some(f => f.indoor) ? bakeMapLight(mapLight(fields, { ...lit, roof: true }), map) : baked);
       this.labels.forEach(l => l.destroy()); this.labels = [];
-      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art },
+      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art, light },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
@@ -321,7 +326,7 @@ export function makeArenaScene(api) {
       return roof;
     }
     /** Place, show and mark every player's sprite, making and destroying them as players come and go. */
-    drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts, eventLights) {
+    drawActors(state, actorBodies, eye, viewer, fogged) {
       this.actorRoles.clear();
       const directed = api.directed();
       const followedId = directed ? api.follow()?.id : null;
@@ -393,22 +398,16 @@ export function makeArenaScene(api) {
         }
         if (p.status === 'active' && shown) {
           const { x, y } = actor.container;
-          const sample = artOpts.lighting && canonicalFields.length ? sampleSpatialLight(canonicalFields, x, y, artOpts) : null;
+          const shine = color => this.view.shine(x, y, color), light = shine();
+          actor.visor.setTint(light);
           if (actor.look) {
-            const lift = eventLights.length ? eventLightAt(eventLights, x, y) : null;
-            const paint = (image, slot, crown = false) => {
-              const tint = contestantTint(slot.hue, sample, crown);
-              image.setTint(lift ? liftByEventLight(tint, lift) : tint);
-            };
-            paint(actor.sprite, actor.look.outfit);
-            paint(actor.back, actor.look.back);
-            paint(actor.identity, actor.look.headwear, true);
+            actor.sprite.setTint(shine(actor.look.outfit.hue));
+            actor.back.setTint(shine(actor.look.back.hue));
+            actor.identity.setTint(shine(actor.look.headwear.hue));
           } else {
-            const kitTint = hunterTint(p, api.kits?.());
-            if (actor.identity.tintTopLeft !== kitTint) actor.identity.setTint(kitTint);
-            const tint = resolveActorTint(0xffffff, sample, artOpts);
-            actor.sprite.setTint(tint);
-            for (const arm of actor.arms) { arm.sleeve.setTint(tint); arm.forearm.setTint(tint); }
+            actor.identity.setTint(shine(hunterTint(p, api.kits?.())));
+            actor.sprite.setTint(light);
+            for (const arm of actor.arms) { arm.sleeve.setTint(light); arm.forearm.setTint(light); }
           }
         }
         // Markers hold their apparent size as the camera pulls back; names hold a fixed pixel height
@@ -549,13 +548,11 @@ export function makeArenaScene(api) {
       const g = this.dynamic; g.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
-      const fields = lightingFields(map.appearance, { overrides: this.overrides });
-      const canonicalFields = getCanonicalFields(fields);
-      const artOpts = { palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, buildingsById: this.buildingsById };
       start('render.world');
       // Event light (#594): only sources that pass the same `lit` rule as the shots and effects drawn
       // below may light anything. Props drawn above the layer take the same lift as the ground beneath.
       const eventLights = resolveEventLights(state, { lighting: this.lighting, lit: view.lit, inView: view.nearView, alpha: view.alpha });
+      view.eventLights = eventLights;
       drawEventLights(this.eventLight, eventLights);
       // An empty additive layer still costs Phaser a blend switch and batch flush each frame.
       this.eventLight.setVisible(eventLights.length > 0);
@@ -581,7 +578,7 @@ export function makeArenaScene(api) {
       drawHookFlights(g, state.hookFlights || [], bodies, view);
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, tiers: groundShadowTiers(this.paletteId) };
-      start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], canonicalFields, artOpts, eventLights, view, shadow); stop('render.props');
+      start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], view, shadow); stop('render.props');
       drawOpenedTrunks(fixed, this.usePoints, state.openedTrunks ?? [], view, this.openBoots);
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
@@ -598,7 +595,7 @@ export function makeArenaScene(api) {
       drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);
       stop('render.shots');
       stop('render.world');
-      start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged, canonicalFields, artOpts, eventLights); stop('render.actors');
+      start('render.actors'); this.drawActors(state, actorBodies, eye, viewer, fogged); stop('render.actors');
       stop('render.frame');
       endProfileFrame();
     }

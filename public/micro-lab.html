@@ -42,6 +42,7 @@
             <h3>Contents and ports</h3>
             <label id="loot-tier-control">Loot tier<input id="loot-tier" type="number" min="1" max="5" value="2" class="ui-input"></label>
             <label class="check"><input id="north-port" type="checkbox"> Contestant north port</label>
+            <label class="check" data-tip="Build with the experiments npm run dev:preview plays, such as the light builders draw."><input id="preview-layouts" type="checkbox"> Preview experiments</label>
           </div>
         </div>
       </section>
@@ -55,6 +56,7 @@
           <label class="check"><input id="routes" type="checkbox" aria-label="Show clearance routes" checked> Routes</label>
           <label class="check"><input id="roofs" type="checkbox" aria-label="Show roofs"> Roofs</label>
           <label class="check building-view" id="design-graph-control"><input id="design-graph" type="checkbox" aria-label="Show design graph"> Design graph</label>
+          <label class="check" data-tip="The coloured light the region draws, with a dashed line where it has faded out."><input id="light" type="checkbox" checked> Light</label>
           <label class="check building-view" id="allocation-control"><input id="allocation" type="checkbox" aria-label="Show allocation"> Allocation</label>
           <label class="check building-view" id="spans-control"><input id="spans" type="checkbox" aria-label="Show spans"> Spans</label>
           <label class="check building-view" id="openings-control"><input id="openings" type="checkbox" aria-label="Show openings"> Openings</label>

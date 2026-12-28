@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { regionalLightingFields } from '../map/micro/lighting.ts';
+import { REGION_TYPE_LIGHTS, regionTypeLightFields, regionalLightingFields } from '../map/micro/lighting.ts';
 import { stampBuiltMap } from '../map/micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { HUT } from './helpers/hut-template.js';
 import { shapeOf } from '../shared/shape.ts';
-import { getCanonicalFields, resolveGroundAppearance, sampleSpatialLight } from '../public/appearance.js';
+import { mapLight } from '../public/map-light.js';
 
 const cell = (x, y) => ({ x, y });
 
@@ -24,8 +24,7 @@ function fixture(seedOffset = 0) {
     const index = y * 4 + x;
     if (x === 1 && y === 0) continue;
     const cells = x === 0 && y === 0 ? [cell(0, 0), cell(1, 0)] : [cell(x, y)];
-    const extra = types[index] === 'landmark' ? { coreElements: { exit: 1 } } : {};
-    const built = region(`region-${String(index).padStart(2, '0')}`, index + 11 + seedOffset, types[index], cells, extra);
+    const built = region(`region-${String(index).padStart(2, '0')}`, index + 11 + seedOffset, types[index], cells);
     if (index === 0) {
       built.elements.push({ label: 'test-hut', x: 12000, y: 6000, template: HUT });
       built.loot.push({ x: 12125, y: 6125, table: 'general' });
@@ -55,14 +54,6 @@ test('regional fields are deterministic across region and cell traversal order, 
     assert.equal(shifted[i].bounds.w, original[i].bounds.w);
     assert.equal(shifted[i].bounds.h, original[i].bounds.h);
   }
-  const focal = original.find(field => field.focalEdge);
-  assert.ok(focal, 'landmark/core region creates a focal edge');
-  const shiftedFocal = shifted.find(field => field.id === focal.id);
-  assert.deepEqual(shiftedFocal.focalEdge, {
-    ...focal.focalEdge,
-    x: focal.focalEdge.x + 725,
-    y: focal.focalEdge.y - 140,
-  }, 'focal edge translates with its field bounds');
 
   const negative = structuredClone(map);
   for (const item of negative.regions) for (const c of item.brief.cells) { c.x -= 5; c.y -= 2; }
@@ -115,41 +106,29 @@ test('stampBuiltMap emits fields by default without changing geometry, RNG draws
   assert.ok(enabled.map.appearance.lighting.fields.length > 0);
 });
 
-test('generated regional fields resolve through lighting samples and spatial ground splitting', () => {
-  const fields = regionalLightingFields(fixture(), origin);
-  const left = sampleSpatialLight(fields, origin.x + 50, origin.y + 50, { lighting: true });
-  const right = sampleSpatialLight(fields, origin.x + 350, origin.y + 50, { lighting: true });
-  assert.ok(left.weight > 0);
-  assert.ok(right.weight > 0);
-
-  const boundary = sampleSpatialLight(fields, origin.x + 400 / 3, origin.y + 75, { lighting: true });
-  const reversed = sampleSpatialLight([...fields].reverse(), origin.x + 400 / 3, origin.y + 75, { lighting: true });
-  assert.deepEqual(boundary, reversed, 'canonical field order makes generated blend independent of array order');
-  assert.ok(boundary.contributions.length > 1, 'sample blends overlapping generated regional fields');
-  assert.ok(boundary.weight <= 0.65);
-  assert.equal(Number((boundary.weight + boundary.neutral).toFixed(6)), 1);
-
-  const appearance = {
-    surfaces: [{ id: 'district-crossing', bounds: { x: origin.x, y: origin.y + 20, w: 400, h: 40 }, material: 'coolConcrete', segmentSpan: 100 }],
-    lighting: { fields },
-  };
-  const lit = resolveGroundAppearance(appearance, { lighting: true });
-  const fills = lit.find(item => item.id === 'district-crossing').ops.filter(op => op.op === 'fillRect');
-  assert.equal(fills.length, 4);
-  assert.ok(new Set(fills.map(op => op.color)).size > 1, 'segments receive their local generated field color');
-
-  const unlit = resolveGroundAppearance(appearance, { lighting: false });
-  const unlitFills = unlit.find(item => item.id === 'district-crossing').ops.filter(op => op.op === 'fillRect');
-  assert.equal(unlitFills.length, 1);
+test('generated regional fields light the map, blending where districts meet', () => {
+  const fields = regionalLightingFields(fixture(), origin), light = mapLight(fields);
+  const inside = light(origin.x + 50, origin.y + 50), edge = light(origin.x + 400 / 3, origin.y + 75);
+  assert.notEqual(inside, 0xffffff);
+  assert.notEqual(edge, inside, 'the boundary takes some of its neighbour');
+  assert.equal(mapLight([...fields].reverse())(origin.x + 400 / 3, origin.y + 75), edge, 'array order does not matter');
 });
 
-test('canonical cache is keyed by array identity and a fresh array sees changed fields', () => {
-  const fields = regionalLightingFields(fixture(), origin);
-  const cached = getCanonicalFields(fields);
-  assert.equal(getCanonicalFields(fields), cached);
-  const changed = [...fields, { id: 'extra-field', bounds: { x: 0, y: 0, w: 1, h: 1 } }];
-  const fresh = getCanonicalFields(changed);
-  assert.notEqual(fresh, cached);
-  assert.equal(fresh.length, cached.length + 1);
-  assert.equal(getCanonicalFields(fields).length, cached.length, 'the original immutable array keeps its own cached view');
+test('a region type lights exactly its cells, over macro and under light a region draws, cross-fading with its neighbour', () => {
+  const ell = [cell(0, 0), cell(1, 0), cell(2, 0), cell(0, 1), cell(0, 2), cell(1, 2)];
+  const map = { cellSize: 100, pairs: [], regions: [region('a', 1, 'junkyard', ell), region('b', 2, 'rubble', [cell(3, 0), cell(4, 0)]), region('c', 3, 'unlisted', [cell(9, 9)])] };
+  const typed = regionTypeLightFields(map, origin), at = (x, y) => [origin.x + x, origin.y + y];
+  assert.equal(new Set(typed.map(f => f.id)).size, typed.length, 'ids are unique');
+  assert.equal(typed.reduce((sum, f) => sum + f.bounds.w * f.bounds.h, 0) / 100 ** 2, ell.length + 2, 'every cell once; an unlisted type has no light');
+  const whole = type => ({ id: 'x', bounds: { x: 0, y: 0, w: 2000, h: 2000 }, ...REGION_TYPE_LIGHTS[type] });
+  const junkyard = mapLight([whole('junkyard')])(5, 5), rubble = mapLight([whole('rubble')])(5, 5);
+  const macro = { ...whole('shipyard'), id: 'district-light-1:0:0' }, light = mapLight([macro, ...typed]);
+  assert.equal(light(...at(50, 250)), junkyard, 'the type light replaces macro');
+  assert.equal(light(...at(480, 50)), rubble);
+  assert.equal(light(...at(250, 700)), mapLight([macro])(5, 5), 'macro lights what no region covers');
+  const seam = light(...at(300, 50)), middle = [16, 8, 0].map(s => ((junkyard >> s & 255) + (rubble >> s & 255)) / 2);
+  middle.forEach((v, i) => assert.ok(Math.abs((seam >> [16, 8, 0][i] & 255) - v) <= 1, 'the shared edge is an even mix, however many boxes a region takes'));
+  const drawn = { ...whole('depot'), id: 'a:wash', bounds: { x: origin.x, y: origin.y + 200, w: 100, h: 100 } };
+  assert.equal(mapLight([drawn, macro, ...typed])(...at(50, 250)), mapLight([whole('depot')])(5, 5), 'light the region draws wins');
+  assert.equal(mapLight([...typed].reverse().concat(macro))(...at(300, 50)), seam, 'array order does not matter');
 });

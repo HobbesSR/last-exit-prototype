@@ -1,4 +1,6 @@
+import { moodLights } from '../mood.ts';
 import { rect } from '../../../shared/shape.ts';
+import type { ColourName } from '../../../shared/appearance-names.ts';
 import {
   attestPortalConnectivity, createFillMask, placedElements, type Placed, draw, rng, builtRegion, 
   placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord, unfilledRegion,
@@ -34,6 +36,9 @@ function requestedKind(brief: RegionBrief): LandmarkKind | undefined {
  * portal promise holds as the landmark is placed. A lot too small for every silhouette keeps its
  * ground `open` with zone loot (17 M24).
  */
+/** The colour each landmark stands in, wide enough to find it by. */
+const LIGHTS: Readonly<Record<LandmarkKind, ColourName>> = { 'gas-station': 'signalCyan', 'collapsed-parking': 'sodiumAmber', 'ruined-restaurant': 'hotPink' };
+
 export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
   const asked = requestedKind(brief);
   const size = brief.cellSize, fill = createFillMask(brief);
@@ -68,5 +73,7 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
   const loot = placeExplicitLoot(brief, elements, [
     { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
   ]);
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, [], { landmarks: 1 }));
+  const { x, y } = elements[0], { w, h } = built.placed.demand.body, tint = LIGHTS[built.kind];
+  const lit = moodLights(brief, () => [{ shape: { x: x / size, y: y / size, w, h }, tint, intensity: 0.4, brightness: 1.4, edge: 2.5 }]);
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, [], { landmarks: 1 }));
 }

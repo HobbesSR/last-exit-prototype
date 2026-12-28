@@ -3,6 +3,7 @@ import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/play
 import { roofGroups, buildingRoofBorders, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds, clipPolygonToRect } from '/shared/shape.ts';
+import { recordGlints } from './material-light.js';
 import { salvageRecipes } from './salvage-recipes.js';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
@@ -733,12 +734,13 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, vent);
   }
+  if (style.light && lighting && map.appearance?.lighting?.gloss) recordGlints(cache, map.obstacles, style.light);
   for (const gap of map.gaps) {
     g = cache.record(gap.x - 30, gap.y - 10, gap.x - 15, gap.y + 10);
     g.lineStyle(2, 0xd1f4cd); g.lineBetween(gap.x - 27, gap.y - 8, gap.x - 18, gap.y); g.lineBetween(gap.x - 18, gap.y, gap.x - 27, gap.y + 8);
   }
   for (const st of map.stations) {
-    g = cache.record(st.x - 43, st.y - 36, st.x + 43, st.y + 36);
+    g = cache.recordSign(st.x - 43, st.y - 36, st.x + 43, st.y + 36);
     g.fillStyle(TRANSIT_ART.body); g.fillRoundedRect(st.x - 41, st.y - 34, 82, 68, 11);
     g.lineStyle(3, TRANSIT_ART.edge); g.strokeRoundedRect(st.x - 36, st.y - 29, 72, 58, 7);
     g.lineStyle(3, TRANSIT_ART.edge); g.lineBetween(st.x - 12, st.y - 16, st.x - 12, st.y + 16); g.lineBetween(st.x + 12, st.y - 16, st.x + 12, st.y + 16);
@@ -749,12 +751,12 @@ export function recordStatic(cache, map, style, priorGroups, label) {
   for (const st of map.chargers || []) {
     const binding = ART_BINDINGS.charger;
     const entry = art.get(binding.asset);
-    recordPoint(cache, entry, binding, st, { ink }, null, resolveParams(entry, binding));
+    recordPoint(cache, entry, binding, st, { ink }, null, resolveParams(entry, binding), { sign: true });
     label(st.x, st.y + 45, 'CHARGE CELL · E', '#ffe98a', 11);
   }
   // The waiting area before a match (#236) has no exit and no entry to mark.
   for (const ex of mapExits(map)) {
-    g = cache.record(ex.x - 46, ex.y - 44, ex.x + 46, ex.y + 44);
+    g = cache.recordSign(ex.x - 46, ex.y - 44, ex.x + 46, ex.y + 44);
     g.fillStyle(0x264f42); g.fillRoundedRect(ex.x - 44, ex.y - 42, 88, 84, 12);
     g.lineStyle(4, 0xe6f59e); g.strokeRoundedRect(ex.x - 38, ex.y - 36, 76, 72, 8);
     g.lineStyle(6, 0xe6f59e); g.lineBetween(ex.x - 12, ex.y, ex.x + 14, ex.y); g.lineBetween(ex.x + 3, ex.y - 12, ex.x + 15, ex.y); g.lineBetween(ex.x + 15, ex.y, ex.x + 3, ex.y + 12);

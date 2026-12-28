@@ -1,7 +1,7 @@
 import { setPieceSlots } from "../library-preview.ts";
 /** Set-piece slots, layout painting and class bindings. */
 import type { ChainLibrary, ChainSetPieceSlot } from "../../macro/src/chain/library.ts";
-import { state, select, current, field, choice, paragraph, changed, edited, render } from "./chain-author-shared.ts";
+import { state, select, current, field, choice, lightFields, paragraph, changed, edited, render } from "./chain-author-shared.ts";
 import { tileThumbnail, classColor } from "./chain-author-tiles.ts";
 function slotEditor(
   slot: ChainSetPieceSlot,
@@ -80,6 +80,7 @@ export function renderSetPieces(root: HTMLElement, surface: HTMLElement): void {
         else delete piece.primaryRegionClass;
       },
     ),
+    ...lightFields(piece),
   );
 
   // 2. Eligible tiers checkboxes (tiers 1-5)

@@ -1,3 +1,4 @@
+import { moodLights, pool, type MoodLight } from '../mood.ts';
 import { ruinSearch, searchRooms } from './search-loot.ts';
 import { cos, hypot, sin } from '../../../shared/math.ts';
 import { bounds, circle, rect } from '../../../shared/shape.ts';
@@ -134,16 +135,16 @@ class Ground {
 }
 
 /** One building with its collapse: how far each place is into it. Below 1 the roof is gone, and most of the wall with it. */
-interface Site { box: CellBox; rooms: Room[]; state: RuinState; into: (x: number, y: number) => number; lost: Set<string> }
+interface Site { box: CellBox; rooms: Room[]; state: RuinState; into: (x: number, y: number) => number; lost: Set<string>; fall?: { x: number; y: number; r: number } }
 
-function collapseOf(box: CellBox, state: RuinState, random: Random): Pick<Site, 'into' | 'lost'> {
+function collapseOf(box: CellBox, state: RuinState, random: Random): Pick<Site, 'into' | 'lost' | 'fall'> {
   if (state === 'standing') return { into: () => 9, lost: new Set() };
   // From a corner, or from a stretch of one side.
   const corner = random.next() < 0.6, side = random.next() < 0.5, east = random.next() < 0.5, south = random.next() < 0.5, along = 0.3 + 0.4 * random.next();
   const cx = box.x + box.w * (corner || side ? Number(east) : along), cy = box.y + box.h * (corner || !side ? Number(south) : along);
   const share = 0.3 + 0.15 * random.next(), rough = cellsOf(box).map(c => ({ c, d: hypot(c.x + 0.5 - cx, c.y + 0.5 - cy) + random.next() * 1.2 })).sort((a, b) => a.d - b.d);
   const reach = rough[Math.floor(rough.length * share)]!.d;
-  return { into: (x, y) => hypot(x - cx, y - cy) / reach, lost: new Set(rough.filter(r => state === 'shell' || r.d < reach).map(r => cellKey(r.c))) };
+  return { fall: { x: cx, y: cy, r: reach }, into: (x, y) => hypot(x - cx, y - cy) / reach, lost: new Set(rough.filter(r => state === 'shell' || r.d < reach).map(r => cellKey(r.c))) };
 }
 
 export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: number, seed: number) => BuildingAppearance, observe?: BuildingObserver): BuiltRegion | undefined {
@@ -425,6 +426,10 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     }
   }
 
-  return builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
+  // Colour falls in where the roof came down, pink in the first ruin and violet in the rest. Rooms still roofed stay dark.
+  const lit = moodLights(brief, () => sites.flatMap(({ box, fall }, i): MoodLight[] => !fall ? [] : [{
+    shape: pool(fall.x, fall.y, fall.r).map(p => ({ x: Math.max(box.x, Math.min(box.x + box.w, p.x)), y: Math.max(box.y, Math.min(box.y + box.h, p.y)) })),
+    tint: i ? 'ultraviolet' : 'hotPink', intensity: 0.42, brightness: 1.2, edge: 1 }]));
+  return builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk, ...lit], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
     piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
 }

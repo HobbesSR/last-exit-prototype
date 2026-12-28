@@ -562,33 +562,43 @@ export type ScarMarkAppearance =
       ejectionColor?: ColourName | undefined;
     };
 
-export interface LightingFocalEdgeAppearance {
-  color?: ColourName | undefined;
-  x?: number | undefined;
-  y?: number | undefined;
-  w?: number | undefined;
-  h?: number | undefined;
-  alpha?: number | undefined;
-  rimLine?: {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-    width?: number | undefined;
-    alpha?: number | undefined;
-  } | undefined;
+/** The oval a lamp throws on the ground, brightest at one point and fading to its rim. */
+export interface LightingOval {
+  x: number;
+  y: number;
+  /** Half its length along `angle`, and half its width across it. */
+  rx: number;
+  ry: number;
+  /** Radians. */
+  angle: number;
+  /** Where along its length the brightest point is: 0 in the middle, -1 and 1 at the ends. */
+  hot: number;
+  /** How much of the way to the rim is fully lit. 0, the default, is all gradient, and near 1 a crisp spotlight. */
+  core?: number | undefined;
 }
-
 export interface LightingFieldAppearance {
   id: string;
+  /** The lit box, or the box round `points`. */
   bounds: Box;
+  /** A lit polygon, concave or not. Without it the whole of `bounds` is lit. */
+  points?: Vec2[] | undefined;
+  /** A lamp's oval instead. `bounds` is the box round it, and `falloff` doesn't apply. */
+  oval?: LightingOval | undefined;
   tint?: ColourName | undefined;
   intensity?: number | undefined;
+  /** 1 only colours what is there. Up to 2 also brightens it, so a pool shows on dark ground. */
+  brightness?: number | undefined;
+  /** How far the light fades out past its shape, in world units. 0 is a sharp edge. */
   falloff?: number | undefined;
-  focalEdge?: LightingFocalEdgeAppearance | undefined;
+  /** Light inside a building: it stays off the roof over it. */
+  indoor?: boolean | undefined;
 }
 
 export interface LightingAppearance {
+  /** The light wherever no area reaches. Neutral when absent. */
+  ambient?: { tint: ColourName; intensity: number } | undefined;
+  /** Glass, metal and car paint throw the light back (`public/material-light.js`). An experiment. */
+  gloss?: boolean | undefined;
   fields?: LightingFieldAppearance[] | undefined;
 }
 

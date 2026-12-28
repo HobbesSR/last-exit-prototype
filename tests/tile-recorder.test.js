@@ -35,7 +35,7 @@ for (const side of ['N', 'S', 'W', 'E']) test(`a round obstacle's focal rim reco
 test('wall tiles track the four-pixel face cutoff, detail and quantized stroke independently', () => {
   const graphics = { clear() { return this; }, setScale() { return this; } };
   const texture = {
-    ...graphics, setOrigin() { return this; }, setVisible() { return this; }, setAlpha() { return this; }, draw() {}, destroy() {},
+    ...graphics, setOrigin() { return this; }, setVisible() { return this; }, setAlpha() { return this; }, beginDraw() { return this; }, batchDraw() {}, endDraw() {}, destroy() {},
   };
   const cache = new TileCache({
     make: { graphics: () => graphics }, add: { renderTexture: () => texture },
@@ -123,7 +123,7 @@ test('static shadows: a declared roof casts its eaves, keeping a recess open', a
 test('overhead pen refreshes within a resolution bucket and preserves its fade', () => {
   const graphics = { clear() { return this; }, setScale() { return this; } };
   const texture = { ...graphics, setOrigin() { return this; }, setVisible() { return this; }, setAlpha() { return this; },
-    setPosition() {}, setCrop() {}, draw() {}, destroy() {} };
+    setPosition() {}, setCrop() {}, beginDraw() { return this; }, batchDraw() {}, endDraw() {}, destroy() {} };
   const cache = new TileCache({ make: { graphics: () => graphics }, add: { renderTexture: () => texture } }, null, { roof: { add() {} } });
   const bounds = { x: 200, y: 200, w: 100, h: 100 };
   const group = cache.group('roof:test', 'roof', bounds);
@@ -145,7 +145,7 @@ function zoomScene() {
     sendToBack(texture) { ground.splice(ground.indexOf(texture), 1); ground.unshift(texture); },
   };
   const cache = new TileCache({ make: { graphics: () => graphics }, add: { renderTexture: (x, y, width, height) => {
-    const texture = { x, y, width, height, visible: true, alpha: 1, scale: 1, clear() { return this; }, setOrigin() { return this; }, draw() {},
+    const texture = { x, y, width, height, visible: true, alpha: 1, scale: 1, clear() { return this; }, setOrigin() { return this; }, beginDraw() { return this; }, batchDraw() {}, endDraw() {},
       setScale(scale) { this.scale = scale; return this; }, setVisible(visible) { this.visible = visible; return this; },
       setAlpha(alpha) { this.alpha = alpha; return this; },
       destroy() { ground.splice(ground.indexOf(this), 1); } };
@@ -267,4 +267,46 @@ test('ground the backdrop already shows stays opaque when the new set takes it o
     covered ||= whole;
   }
   assert.ok(covered && cache.settled);
+});
+
+test('the map light covers ground and objects, and a sign is drawn over it (29.4.2)', () => {
+  const order = [], graphics = { clear() { return this; }, setScale() { return this; }, fillRect(name) { order.push(name); return this; } };
+  const image = { setOrigin() { return this; }, setBlendMode(mode) { this.mode = mode; return this; }, setScale() { return this; }, destroy() {} };
+  const texture = { clear() { return this; }, setScale() { return this; }, setOrigin() { return this; }, destroy() {},
+    beginDraw() { return this; }, batchDraw(item) { if (item === image) order.push(image.mode); }, endDraw() { order.push('copy'); } };
+  globalThis.ImageData ??= class {};
+  const cache = new TileCache({
+    make: { graphics: () => graphics, image: () => image }, add: { renderTexture: () => texture },
+    renderer: { gl: {}, setBlendMode: mode => order.push(mode), addBlendMode: () => 'BRIGHT' },
+    textures: { exists: () => false, createCanvas: () => ({ getContext: () => ({ putImageData() {} }), refresh() {} }), remove() {} },
+  }, { addAt() {} }, {});
+  cache.recordSign(0, 0, 10, 10).fillRect('sign');
+  cache.record(0, 0, 10, 10).fillRect('object');
+  cache.recordGround(0, 0, 10, 10).fillRect('ground');
+  const draw = () => { order.length = 0; cache.rasterise({ level: 0, tx: 0, ty: 0, group: null }, 1, {}); return [...order]; };
+  cache.ground = () => [texture];
+  cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false });
+  assert.deepEqual(draw(), ['ground', 'object', 'MULTIPLY', 0, 'sign', 'copy'], 'and the copy to the tile is a plain blend');
+  cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false, bright: true });
+  assert.deepEqual(draw(), ['ground', 'object', 'BRIGHT', 0, 'sign', 'copy']);
+  cache.setLight({ neutral: true });
+  assert.deepEqual(draw(), ['ground', 'object', 'sign', 'copy']);
+});
+
+test('light textures replace what a torn-down scene left, and go when the cache resets', () => {
+  const live = new Map(), blank = { getContext: () => ({ putImageData() {} }), refresh() {} };
+  // Phaser's manager belongs to the game: it answers null for a key that is taken.
+  const textures = { exists: key => live.has(key), get: key => live.get(key), remove: key => live.delete(key), createCanvas: key => live.has(key) ? null : (live.set(key, blank), blank) };
+  const image = { setOrigin() { return this; }, destroy() {} };
+  const baked = { cols: 1, rows: 1, size: 32, data: new Uint8ClampedArray(4), neutral: false, bright: false };
+  const had = globalThis.ImageData; globalThis.ImageData = class {};
+  try {
+    const open = () => { const cache = new TileCache({ textures, make: { graphics: () => ({}), image: () => image } }, null, {}); cache.setLight(baked, { ...baked }); return cache; };
+    open();
+    const cache = open();
+    assert.equal(live.size, 2);
+    cache.fineImage = (cache.canvasTexture('tile-cache-light-fine', 1, 1), image);
+    cache.reset();
+    assert.deepEqual([live.size, cache.fineImage], [0, null]);
+  } finally { globalThis.ImageData = had; }
 });

@@ -12,6 +12,9 @@ import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
 import { drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from '/map/micro/building/draw.ts';
 import { briefFromFragment } from '/map/micro/brief-link.ts';
+import { PREVIEW_EXPERIMENTS, experimentParameters } from '/map/tools/lab-state.ts';
+import { serverExperiments } from '/map/tools/lab/server-experiments.ts';
+import { resolveSwatch } from './appearance.js';
 import { firstDifference } from '/map/micro/difference.ts';
 import { canOccupy } from '/shared/movement.ts';
 import { MOVEMENT_KEYS, toggleNearbyGate, walkWithKeys } from './lab-walk.js';
@@ -55,8 +58,9 @@ const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getB
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {
-  return regionExample({ type: regionType(), seed: Number($('seed').value), shape: $('region-shape').value === 'rect' ? 'rectangle' : $('region-shape').value,
+  const brief = regionExample({ type: regionType(), seed: Number($('seed').value), shape: $('region-shape').value === 'rect' ? 'rectangle' : $('region-shape').value,
     width: Number($('region-width').value), height: Number($('region-height').value), tier: Number($('loot-tier').value), northPortal: $('north-port').checked });
+  return $('preview-layouts').checked ? { ...brief, parameters: { ...brief.parameters, ...experimentParameters(brief.type, PREVIEW_EXPERIMENTS) } } : brief;
 }
 function local(point) { return { x: point.x - origin.x, y: point.y - origin.y }; }
 function resetAvatar() {
@@ -177,6 +181,7 @@ function draw() {
   if ($('allocation')?.checked) drawn.allocation = inWorld(drawAllocation);
   if ($('routes')?.checked) for (const route of portalRoutes) { ctx.strokeStyle = route.role === 'hunter' ? FEATURES['hunter-route'].color : FEATURES.route.color; ctx.lineWidth = Math.max(2, route.radius * scale / 4); ctx.beginPath(); route.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke(); }
   drawParts();
+  if ($('light')?.checked) drawn.lights = drawLight();
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? FEATURES['open-door'].color : PART_FILL.doors; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (!editing) for (const loot of result.loot) drawLootSite(ctx, loot, project);
   else if (editPaused()) author.drawLoot(ctx);
@@ -239,6 +244,39 @@ function drawParts() {
     // Roofs over every part, at the Map Lab's roof opacity.
     if (roofs) { ctx.globalAlpha = 0.6; ctx.fillStyle = PART_FILL.roofs; ctx.fill(roofPath); }
   });
+}
+function drawOval({ x, y, rx, ry, angle, hot, core = 0 }, { tint, intensity = 0.35 }, px) {
+  const colour = `#${resolveSwatch(tint, 0x1a5cff).toString(16).padStart(6, '0')}`;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.5; ctx.strokeStyle = colour; ctx.lineWidth = px; ctx.setLineDash([5 * px, 4 * px]); ctx.stroke();
+  ctx.scale(rx, ry);
+  const gradient = ctx.createRadialGradient(hot, 0, 0, 0, 0, 1);
+  gradient.addColorStop(core, colour); gradient.addColorStop(1, `${colour}00`);
+  ctx.globalAlpha = Math.min(0.8, intensity * 1.5); ctx.fillStyle = gradient; ctx.fill();
+  ctx.restore();
+}
+/** The light the region's elements draw, as tinted shapes. The lab's geometry is flat colour, so this shows where light is, not how the game looks. */
+function drawLight() {
+  const fields = result.elements.flatMap(({ x, y, template }) => (template.appearance?.lighting?.fields ?? []).map(field => ({ field, x, y })));
+  inWorldDraw(px => {
+    for (const { field, x, y } of fields) {
+      const { bounds: b, points, oval, falloff = 0 } = field;
+      const path = new Path2D();
+      if (points) { points.forEach((p, i) => i ? path.lineTo(x + p.x, y + p.y) : path.moveTo(x + p.x, y + p.y)); path.closePath(); }
+      else path.rect(x + b.x, y + b.y, b.w, b.h);
+      if (oval) {
+        // Its own gradient, with the brightest point where the lamp stands.
+        drawOval({ ...oval, x: x + oval.x, y: y + oval.y }, field, px);
+        continue;
+      }
+      ctx.fillStyle = ctx.strokeStyle = `#${resolveSwatch(field.tint, 0x1a5cff).toString(16).padStart(6, '0')}`;
+      ctx.globalAlpha = Math.min(0.6, field.intensity ?? 0.35); ctx.fill(path);
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5 * px; ctx.setLineDash([]); ctx.stroke(path);
+      if (falloff > 0) { ctx.globalAlpha = 0.5; ctx.lineWidth = px; ctx.setLineDash([5 * px, 4 * px]); ctx.strokeRect(x + b.x - falloff, y + b.y - falloff, b.w + 2 * falloff, b.h + 2 * falloff); }
+    }
+  });
+  return fields.length;
 }
 function walkerRadius() { return microMetrics(specOf(result)).body[avatar.role === 'gladiator' ? 'hunter' : 'contestant']; }
 function fitView() { zoom = 1; pan = { x: 0, y: 0 }; $('zoom-level').value = '100%'; }
@@ -407,8 +445,8 @@ $('edit-region')?.addEventListener('click', async () => {
 $('generate')?.addEventListener('click', generate);
 $('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 $('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
-for (const id of ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
-for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
+for (const id of ['roofs', 'light', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
+for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port', 'preview-layouts']) $(id)?.addEventListener('change', generate);
 
 function saveDocument() {
   const payload = author?.getDownloadPayload();
@@ -520,7 +558,7 @@ function watchDisplayScale() {
   }, { once: true });
 }
 watchDisplayScale();
-const overlayIds = ['roofs', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins'].filter(id => $(id));
+const overlayIds = ['roofs', 'light', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins'].filter(id => $(id));
 const tool = editing ? 'region-editor' : 'micro';
 let extra = {};
 function currentView() {
@@ -531,7 +569,7 @@ function currentView() {
   return {
     ...extra, tool, version: 1, ...source,
     ...(editing ? { walk: editorWalk, fill: Number($('author-fill-select').value) } : {
-      example: { ...extra.example, ...Object.fromEntries(['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier'].map(id => [id, $(id).value])), 'north-port': $('north-port').checked },
+      example: { ...extra.example, ...Object.fromEntries(['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier'].map(id => [id, $(id).value])), 'north-port': $('north-port').checked, 'preview-layouts': $('preview-layouts').checked },
     }),
     role: $('role').value, bodyProfile: result ? specOf(result).bodyProfile ?? 'live' : 'live',
     overlays: { ...extra.overlays, ...Object.fromEntries(overlayIds.map(id => [id, $(id).checked])) },
@@ -583,6 +621,7 @@ function applyView(state) {
     }
     // A state saved before a box existed was built with it off, whatever this server ticks.
     $('north-port').checked = state.example['north-port'] === true;
+    if (typeof state.example['preview-layouts'] === 'boolean') $('preview-layouts').checked = state.example['preview-layouts'];
   }
   viewerBodyProfile = bodyProfile === 'cell' || bodyProfile === 'live' ? bodyProfile : null;
   $('role').value = role;
@@ -601,6 +640,11 @@ function applyView(state) {
   draw();
 }
 
+if (!editing) {
+  // Ticked when this server plays every preview experiment, as `npm run dev:preview` does.
+  const served = await serverExperiments();
+  $('preview-layouts').checked = Object.entries(PREVIEW_EXPERIMENTS).every(([name, value]) => served[name] === value);
+}
 installDevLab({
   tool, tools: editing ? [tool] : [tool, 'region-workshop'], ownsState: true,
   activate: () => { window.microLabDebug = debugView; },

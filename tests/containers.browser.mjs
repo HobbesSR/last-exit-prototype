@@ -44,7 +44,7 @@ try {
     const images = new PointImages(scene, layer(), layer(), catalog);
     const body = (id, variant, opened, x, y, angle) => [id, { id, kind: 'prop', shape: variant === 'gun-case' ? { kind: 'box', hx: 18, hy: 8 } : { kind: 'box', hx: 26, hy: 12 },
       x, y, angle, owner: { kind: 'container', containerId: id, variant, opened } }];
-    const view = { nearView: (x, y, margin) => x > -margin && x < 640 + margin && y > -margin && y < 360 + margin, lowLod: false };
+    const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: (x, y, margin) => x > -margin && x < 640 + margin && y > -margin && y < 360 + margin, lowLod: false };
     const tiers = groundShadowTiers(DEFAULT_THEME);
     const shadow = { color: 0x05080b, tiers };
     const draw = bodies => { drawContainers(images, new Map(bodies), view, shadow, {}); return images.images.filter(i => i.visible); };
@@ -89,7 +89,7 @@ try {
       openedIgnored: hint(400, [{ ...hiddenCase, owner: { ...hiddenCase.owner, opened: true } }]) };
     const player = { x: 0, y: 0, role: 'contestant', status: 'active', inventory: [null, null, null, null, null], selectedSlot: 0 };
     const gun = { id: 1, kind: 'weapon', x: 20, y: 0 };
-    const itemView = { nearView: () => true, lit: x => x < 40 };
+    const itemView = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: () => true, lit: x => x < 40 };
     const weapon = (items, who = player, enabled = true) => pickupHint(items, new Map(), who, itemView, { weapon: enabled });
     const full = { ...player, inventory: [{ kind: 'weapon' }, { kind: 'med' }, { kind: 'med' }, { kind: 'med' }, null] };
     const weapons = [weapon([gun]), weapon([gun], full), weapon([gun], player, false),

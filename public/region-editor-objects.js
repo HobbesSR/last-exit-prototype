@@ -238,6 +238,10 @@ function rotateObstacle(part, shape, turns) {
   return { ...next, appearance };
 }
 
+function rotateOval(oval, point) {
+  const from = point(oval.x, oval.y), to = point(oval.x + Math.cos(oval.angle), oval.y + Math.sin(oval.angle));
+  return { ...oval, ...from, angle: Math.atan2(to.y - from.y, to.x - from.x) };
+}
 function rotateAppearance(appearance, box, point, turns) {
   const next = structuredClone(appearance);
   for (const key of ['surfaces', 'commercial', 'wear', 'scars', 'fields']) {
@@ -247,12 +251,8 @@ function rotateAppearance(appearance, box, point, turns) {
   }
   if (next.lighting?.fields) next.lighting.fields = next.lighting.fields.map(field => ({
     ...field, bounds: box(field.bounds.x, field.bounds.y, field.bounds.w, field.bounds.h),
-    ...(field.focalEdge ? { focalEdge: {
-      ...field.focalEdge,
-      ...(Number.isFinite(field.focalEdge.x) && Number.isFinite(field.focalEdge.y)
-        ? rotateOptionalBox(field.focalEdge, box) : {}),
-      ...(field.focalEdge.rimLine ? { rimLine: rotateLine(field.focalEdge.rimLine, point) } : {}),
-    } } : {}),
+    ...(field.oval ? { oval: rotateOval(field.oval, point) } : {}),
+    ...(field.points ? { points: field.points.map(p => point(p.x, p.y)) } : {}),
   }));
   // Outline paths turn with their colliders; along-path gaps and pieces keep their distances.
   if (next.outlines) next.outlines = next.outlines.map(outline => ({
@@ -294,13 +294,4 @@ function rotateAppearance(appearance, box, point, turns) {
   return next;
 }
 
-function rotateOptionalBox(value, box) {
-  if (!Number.isFinite(value.w) || !Number.isFinite(value.h)) return { ...value };
-  const { x, y, w, h } = box(value.x, value.y, value.w, value.h);
-  return { ...value, x, y, w, h };
-}
 
-function rotateLine(line, point) {
-  const a = point(line.x1, line.y1), b = point(line.x2, line.y2);
-  return { ...line, x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-}

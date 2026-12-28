@@ -82,7 +82,7 @@ export const SETS = {
     about: 'macro generation, the chain and its library, map tools and the Map Lab (also npm run test:mapgen)',
     fast: ['map-access-conservatism', 'map-authored-seams', 'map-block-library-audit', 'map-clear-tiles',
       'map-entrypoint',
-      'map-lab-draft-safety', 'map-lab-routes', 'map-library', 'map-navigation-structure', 'map-navigation-structure-cli',
+      'macro-light', 'map-lab-draft-safety', 'map-lab-routes', 'map-library', 'map-navigation-structure', 'map-navigation-structure-cli',
       'map-passable-margins', 'map-placement-trace', 'map-portal-thorough', 'map-skeleton', 'map-sparse-sides', 'map-sweep', 'map-tools*', 'map-library-preview', 'portal-graph', 'region-workshop*'],
     slow: ['map-library', 'map-macro-sizes', 'map-clear-tiles', 'map-container', 'map-sweep-replay', 'map-lab-routes', 'map-tools', 'map-chain-sweep', 'portal-graph'],
     browser: ['lab', 'placement', 'placeables'],

@@ -89,7 +89,7 @@ try {
           fillStyle(rgb) { colour = rgb; },
           fillRect() { if (colour === 0xffffff) pips++; },
         };
-        drawItems(foreground, pickupImages, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), {
+        drawItems(foreground, pickupImages, [{ id: 'weapon', kind: 'weapon', quality, x: 0, y: 0 }], new Map(), { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color,
           nearView: () => true, lit: () => true, lowLod: lod === 'low', medLod: lod === 'medium', now: 0,
         }, { color: 0, alpha: 0 }, {});
         counts[lod].push(pips);

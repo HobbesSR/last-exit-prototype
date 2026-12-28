@@ -35,10 +35,14 @@ const SEAM = 1 / MIN_RESOLUTION;
 const STATIC_DRAWS = ['fillStyle', 'lineStyle', 'fillPoints', 'strokePoints', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'lineBetween', 'fillCircle', 'fillEllipse', 'fillTriangle', 'beginPath', 'arc', 'strokePath'];
 // The base plane is drawn in three layers: ground, then the ground-sitting shadows, then the objects standing
 // on it (29.4 "Drawing planes"). Within a layer drawings replay in the order they were recorded.
-const GROUND = 0, OBJECT = 1;
+// Signs come last, over the map's light, so a symbol a player reads keeps its colours (29.4.2 "Map light").
+const GROUND = 0, OBJECT = 1, SIGN = 2;
 // Floor eraser marker for building shadows: erases every building's interior floor from the `roof` tier (#1695 B3, #1721).
 export const SHADOW_FLOOR = 'floor';
-const SHADOW_TEXTURE = 'tile-cache-shadow';
+const SHADOW_TEXTURE = 'tile-cache-shadow', LIGHT_TEXTURE = 'tile-cache-light', FINE_TEXTURE = 'tile-cache-light-fine';
+// Where the map's light has a sharp edge, a tile samples it this many world units apart, on a canvas that holds any
+// level 0 tile with its margins. Tiles drawn coarser than FINE_RESOLUTION can't show the difference.
+const FINE_STEP = 2, FINE_SIZE = 320, FINE_RESOLUTION = 0.5;
 // Art that comes into view already on screen fades in over what it replaces, for this many milliseconds (#1742).
 const FADE_MS = 200;
 
@@ -97,9 +101,71 @@ export class TileCache {
     this.front = this.next = this.backdrop = this.leaving = null;
     /** Frames the zoom has held, and whether the last `update` left every tile it wants drawn for its exact zoom. */
     this.stillFrames = 0; this.zoom = 0; this.settled = false;
+    this.setLight(null);
+    if (this.fineImage) { this.fineImage.destroy(); this.scene.textures.remove(FINE_TEXTURE); this.fineImage = null; }
     this.drawings = []; this.drawingsByCell = new Map(); this.layerOf = [];
     this.shadows = []; this.shadowsByCell = new Map(); this.shadowTier = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.groups.clear();
+  }
+  /**
+   * Multiply `baked` (`bakeMapLight`) into every tile drawn from here on, or nothing when it is null or neutral. Set it
+   * after `reset`: tiles already drawn keep the light they have. Overhead groups take `roof`, the light on top of buildings.
+   */
+  setLight(baked, roof = baked) {
+    const { textures } = this.scene;
+    for (const light of new Set([this.light, this.roofLight])) if (light) { light.image.destroy(); textures.remove(light.key); }
+    const load = (light, key) => {
+      if (!light || light.neutral) return null;
+      const texture = this.canvasTexture(key, light.cols, light.rows);
+      texture.getContext().putImageData(new ImageData(light.data, light.cols, light.rows), 0, 0);
+      texture.refresh();
+      return { ...light, key, texture, blocks: new Map(), blend: light.bright ? this.brightBlend() : 'MULTIPLY', image: this.scene.make.image({ key, add: false }).setOrigin(0, 0) };
+    };
+    this.light = load(baked, LIGHT_TEXTURE);
+    this.roofLight = roof === baked ? this.light : load(roof, `${LIGHT_TEXTURE}-roof`);
+  }
+  /** A fresh canvas texture. Textures belong to the whole game, so one a torn-down scene left behind is dropped first. */
+  canvasTexture(key, width, height) {
+    const { textures } = this.scene;
+    if (textures.exists(key)) textures.remove(key);
+    return textures.createCanvas(key, width, height);
+  }
+  /** Multiply by twice the texel, keeping the alpha beneath: how light past white is drawn. */
+  brightBlend() {
+    const { renderer } = this.scene, { gl } = renderer;
+    return renderer.lastExitBrightBlend ??= renderer.addBlendMode([gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE], gl.FUNC_ADD);
+  }
+  /** Multiply a light into the capture of `texture`, whose first texel is at world `left`, `top`. */
+  drawLight(texture, light, resolution, left, top, width, height) {
+    const { size, cols, rows, fine } = light, near = [];
+    if (fine?.size && resolution >= FINE_RESOLUTION) {
+      const right = Math.min(cols - 1, Math.floor((left + width / resolution) / size)), bottom = Math.min(rows - 1, Math.floor((top + height / resolution) / size));
+      for (let row = Math.max(0, Math.floor(top / size)); row <= bottom; row++) for (let col = Math.max(0, Math.floor(left / size)); col <= right; col++)
+        if (fine.has(row * cols + col)) near.push({ row, col });
+    }
+    if (!near.length) { texture.batchDraw(light.image.setBlendMode(light.blend).setScale(size * resolution), -left * resolution, -top * resolution); return; }
+    const { textures } = this.scene;
+    this.fineImage ??= (this.canvasTexture(FINE_TEXTURE, FINE_SIZE, FINE_SIZE), this.scene.make.image({ key: FINE_TEXTURE, add: false }).setOrigin(0, 0));
+    const canvas = textures.get(FINE_TEXTURE), ctx = canvas.getContext(), n = Math.ceil(size / FINE_STEP);
+    // Aligned to the baked texels, so each fine one is a whole square of the canvas.
+    const x0 = Math.floor(left / size) * size, y0 = Math.floor(top / size) * size;
+    // Beyond the map there is no light to draw, so it leaves colours alone.
+    ctx.fillStyle = light.bright ? '#808080' : '#ffffff'; ctx.fillRect(0, 0, FINE_SIZE, FINE_SIZE);
+    ctx.drawImage(light.texture.getSourceImage(), -x0 / FINE_STEP, -y0 / FINE_STEP, cols * size / FINE_STEP, rows * size / FINE_STEP);
+    for (const { row, col } of near) {
+      const id = row * cols + col;
+      let block = light.blocks.get(id);
+      // Sampled once: a tile drawn again for another zoom takes the same light.
+      if (!block) { light.blocks.set(id, block = new ImageData(n, n));
+      for (let i = 0, k = 0; i < n; i++) for (let j = 0; j < n; j++, k += 4) {
+        const c = light.texel(col * size + (j + 0.5) * FINE_STEP, row * size + (i + 0.5) * FINE_STEP);
+        block.data[k] = c >> 16 & 255; block.data[k + 1] = c >> 8 & 255; block.data[k + 2] = c & 255; block.data[k + 3] = 255;
+      } }
+      ctx.putImageData(block, (col * size - x0) / FINE_STEP, (row * size - y0) / FINE_STEP);
+    }
+    canvas.refresh();
+    texture.batchDraw(this.fineImage.setBlendMode(light.blend).setScale(FINE_STEP * resolution), (x0 - left) * resolution, (y0 - top) * resolution);
+    count('work.fineLight', near.length);
   }
   sets() { return [this.front, this.next, this.backdrop, this.leaving].filter(Boolean); }
   /** The newest set's tiles: the replacement's while one is being built. */
@@ -129,6 +195,11 @@ export class TileCache {
   /** A recorder for a drawing on the ground layer: beneath every shadow and object (29.4 "Drawing planes"). */
   recordGround(left, top, right, bottom) {
     this.layerOf[this.drawings.length] = GROUND;
+    return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
+  }
+  /** A recorder for a gameplay symbol: above the ground and objects, and never lit. */
+  recordSign(left, top, right, bottom) {
+    this.layerOf[this.drawings.length] = SIGN;
     return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
   }
   /**
@@ -245,21 +316,27 @@ export class TileCache {
       }
     };
     const sorted = [...ids].sort((a, b) => a - b);
-    tile.texture.clear().setScale(texel);
-    if (overhead) replay(drawings, sorted);
+    const shaded = shadowIds.size > 0
+      && this.rasteriseShadows(width, height, resolution, ox, oy, [...shadowIds].sort((a, b) => a - b));
+    // One capture for the whole tile: Phaser draws a capture on a clear buffer and copies it over at the end, so the
+    // light has something to multiply only within it.
+    tile.texture.clear().setScale(texel).beginDraw();
+    const paint = list => { replay(drawings, list); tile.texture.batchDraw(g, ox, oy); g.clear(); };
+    if (overhead) paint(sorted);
     else {
-      replay(drawings, sorted.filter(id => this.layerOf[id] === GROUND));
-      if (shadowIds.size) {
-        tile.texture.draw(g, ox, oy); g.clear();
-        const shadowSorted = [...shadowIds].sort((a, b) => a - b);
-        if (this.rasteriseShadows(width, height, resolution, ox, oy, shadowSorted)) {
-          tile.texture.draw(SHADOW_TEXTURE, 0, 0);
-        }
-      }
-      replay(drawings, sorted.filter(id => this.layerOf[id] !== GROUND));
+      paint(sorted.filter(id => this.layerOf[id] === GROUND));
+      if (shaded) tile.texture.batchDraw(SHADOW_TEXTURE, 0, 0);
+      paint(sorted.filter(id => this.layerOf[id] === OBJECT));
     }
-    tile.texture.draw(g, ox, oy);
-    g.clear();
+    // Multiplying keeps the tile's own alpha, so the light never fills an empty part of it.
+    const light = overhead ? this.roofLight : this.light;
+    if (light) {
+      this.drawLight(tile.texture, light, resolution, (pixelLeft - 1) * texel, (pixelTop - 1) * texel, width, height);
+      // The copy at the end uses whichever blend is current, and must not multiply.
+      this.scene.renderer.setBlendMode(0);
+    }
+    if (!overhead) paint(sorted.filter(id => this.layerOf[id] === SIGN));
+    tile.texture.endDraw();
     count('work.tileRasterise');
   }
   /** Reusable offscreen 2D canvas for static tile shadow rasterisation. */

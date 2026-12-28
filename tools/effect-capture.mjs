@@ -14,7 +14,7 @@ import { drawEventLights, resolveEventLights } from './public/event-light.js';
 
 const width = 300, height = 220, columns = 4;
 const panels = [];
-const view = { lit: () => true, nearView: () => true, fogged: false, lowLod: false, medLod: false, now: 600 };
+const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: () => true, nearView: () => true, fogged: false, lowLod: false, medLod: false, now: 600 };
 const kinds = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'smoke'];
 for (const kind of kinds) for (const life of [EFFECT_LIFE, EFFECT_LIFE / 2, 2]) {
   panels.push({ label: kind + ' / life ' + life, draw(scene, g) {

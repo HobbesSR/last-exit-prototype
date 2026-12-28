@@ -60,7 +60,7 @@ function fakeScene() {
 }
 
 test('aging retints a decal only when it crosses a step; a decal is drawn when it first appears and after a reset', () => {
-  const { images, scene, layer } = fakeScene(), view = { nearView: () => true };
+  const { images, scene, layer } = fakeScene(), view = { light: () => 0xffffff, nearView: () => true };
   const decals = new BloodDecals(scene, layer, 4), d = drop(0, 0, { landed: 0, until: 40 });
   // Four steps over 40 ticks: a step is crossed at ages 0.125, 0.375, 0.625 and 0.875 (ticks 5, 15, 25, 35).
   for (let tick = 0; tick < 40; tick++) decals.draw([d], tick, view);
@@ -88,7 +88,7 @@ test('blood in flight is where it is now, between where it was thrown and where 
 });
 
 test('a decal is drawn at its own radius, which the core keeps clear of static geometry (#1570)', () => {
-  const { images, scene, layer } = fakeScene(), view = { nearView: () => true };
+  const { images, scene, layer } = fakeScene(), view = { light: () => 0xffffff, nearView: () => true };
   const decals = new BloodDecals(scene, layer, 4);
   decals.draw([drop(0, 0, { radius: 5 })], 10, view); decals.reset();
   decals.draw([drop(0, 0, { radius: 10 })], 10, view);

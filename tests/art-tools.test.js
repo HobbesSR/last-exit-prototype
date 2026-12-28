@@ -36,9 +36,9 @@ test('contrast samples color expressions and staged spatial lighting', async () 
   const response = await executeArtCommand('contrast', { fill: '#ffffff', substrate: '#000000', tier: 1,
     point: { x: 50, y: 50 }, fields: [{ id: 'sample', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'cobaltBlue', intensity: 0.4 }] });
   assert.equal(response.result.assessment.tier, 1);
-  assert.equal(response.result.sample.weight, 0.4);
   assert.notEqual(response.result.colors.fill, 0xffffff);
-  assert.notEqual(response.result.colors.substrate, 0);
+  assert.equal(response.result.colors.fill, response.result.light, 'white shows the light itself');
+  assert.equal(response.result.colors.substrate, 0, 'light cannot brighten black');
 });
 
 test('matrix is failures-first, supports candidates and bounds its Cartesian product', async () => {

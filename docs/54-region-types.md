@@ -19,9 +19,8 @@ constraints (51 track B).
 
 ## What every type shares
 
-Map-level regional lighting (#771, adopted in #878) is emitted by default, aggregating
-regional land use into at most six coherent lighting districts. This is adapter-owned
-appearance, not a builder obligation or per-tile palette draw; see 29.4 and 51.9.
+A builder may light an area of its region. Where it doesn't, the map's macro light shows, then its ambient
+light. [29.4.2](29.4.2-appearance-and-lighting.md#map-light) owns the rules and what builders can author today.
 
 These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entries don't repeat them.
 
@@ -49,6 +48,8 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
 - **Parameters:** what is intrinsic to the type goes in its class rule, and
   what varies with position comes from the zone (52). The parameters named
   in the entries are proposals.
+- **Drawn light** (experimental, off by default): every type accepts `moodLights: 'on'` and draws its own light
+  ([29.4.2](29.4.2-appearance-and-lighting.md#drawn-light)). It changes nothing that stands.
 - **Fitting the region** (Corey, 2026-10-02, 17 M24): the type's decomposer
   decides. If it can't make a subregion with what one of the type's builders
   needs, it may hand that subregion to a different builder, and the `open`

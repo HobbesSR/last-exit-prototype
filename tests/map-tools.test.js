@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { PREVIEW_EXPERIMENTS, experimentLibrary, experimentParameters, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -99,6 +99,20 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
   assert.ok(fills.includes(colour('row').join()), 'the neighbour is tinted');
   assert.equal(focused.shapes.filter(shape => shape.alpha < 1).length, 1, 'and dimmed');
   assert.equal(focused.summary.regions, 1);
+});
+
+test('the labs know every switch dev:preview passes, and give a lone region what a map does', () => {
+  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
+  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+    .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  // Material light is drawn by the game's client over a finished map, so no lab builds with it.
+  const { materialLight, ...buildable } = flags;
+  assert.equal(materialLight, 'on');
+  assert.deepEqual(PREVIEW_EXPERIMENTS, buildable);
+  const { cellClasses } = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
+  for (const [name, { regionType, params }] of Object.entries(cellClasses))
+    assert.deepEqual({ ...experimentParameters(regionType, PREVIEW_EXPERIMENTS), ...CHAIN_LIBRARY.cellClasses[name].params }, params, name);
+  assert.deepEqual(experimentParameters('hall', {}), {});
 });
 
 test('a Map Lab state round-trips through its link, keeps what it does not know, and refuses what it cannot open', async () => {

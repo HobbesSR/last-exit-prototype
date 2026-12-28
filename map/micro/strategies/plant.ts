@@ -1,3 +1,4 @@
+import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, createRegionMask, draw, elementShapes,
   expectPlaced, largestRectangle, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
@@ -471,7 +472,20 @@ export function buildPlant(brief: RegionBrief): BuiltRegion {
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ];
   const loot = placeExplicitLoot(brief, elements, requests, { coreElements, avoid: standingRoom([{ ...centre, radius: 2 * size, reach: size / 2 }]) });
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements, {
+  // A lamp at each gate, up to three presses glowing hot, and the court lit cold. The roads between stay dark, so no light draws the way in.
+  const lit = moodLights(brief, () => [
+    ...served.flatMap(({ blocks }): MoodLight[] => {
+      // Over the road where it first runs straight on from the gate, whose own way in often faces a machine.
+      const way = [...blocks].reverse(), step = (i: number) => key(way[i + 1]!.x - way[i]!.x, way[i + 1]!.y - way[i]!.y);
+      const at = way.findIndex((_, i) => i + 4 < way.length && [1, 2, 3].every(n => step(i + n) === step(i)));
+      if (at < 0) return [];
+      const { x, y } = way[at]!, dx = way[at + 1]!.x - x, dy = way[at + 1]!.y - y;
+      return clearLamp(brief, elements, { shape: lamp(x + 1, y + 1, dx > 0 ? 'E' : dx < 0 ? 'W' : dy > 0 ? 'S' : 'N', 9, 5), tint: 'sodiumAmber', intensity: 0.45, brightness: 1.9 });
+    }),
+    ...[...new Set(machines.values())].filter(m => m.form === 'press').slice(0, 3).map(({ x, y, w, h }): MoodLight => ({ shape: { x, y, w, h }, tint: 'hotOrange', intensity: 0.55, brightness: 1.6, edge: 1.5 })),
+    { shape: court, tint: 'electricTurquoise', intensity: 0.5, edge: 0.15 },
+  ]);
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, coreElements, {
     machines: new Set(machines.values()).size, pipes: offered.filter((o, i) => closed[i] && !o.bridge).length, bridges: offered.filter((o, i) => closed[i] && o.bridge).length,
     roads: served.length, fences: fence.elements.length, blind: blind.size, deepest: Math.max(0, ...blind.values()),
     ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked,

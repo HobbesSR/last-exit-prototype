@@ -1,9 +1,8 @@
 // Presentation-only sampled-colour screening (29.4). These ratios do not certify rendered
 // or perceptual readability. Alpha, outlines, camera scale and motion need rendered witnesses.
-import { THEMES, contrast, mix } from './palette.js';
-import {
-  resolveArtOptions, resolveGroundAppearance, resolvePropAppearance, sampleSpatialLight,
-} from './appearance.js';
+import { THEMES, contrast } from './palette.js';
+import { resolveArtOptions, resolveGroundAppearance } from './appearance.js';
+import { lightColor, mapLight } from './map-light.js';
 
 export const READABILITY_TIERS = Object.freeze({
   1: Object.freeze({
@@ -53,16 +52,12 @@ const MATRIX_SUBJECTS = Object.freeze([
   Object.freeze({ id: 'prop', fill: 0x8fa9a0, stroke: 0xdce8d7, tier: ROLE_TIERS.prop }),
 ]);
 
-function substrateColor(substrate, art, field, options) {
-  const bounds = field?.bounds || { x: 0, y: 0, w: 100, h: 100 };
+function substrateColor(substrate, art, light, options) {
   const items = resolveGroundAppearance({
-    surfaces: substrate.material ? [{ id: substrate.id, bounds, material: substrate.material }] : [],
-    lighting: { fields: field ? [field] : [] },
+    surfaces: substrate.material ? [{ id: substrate.id, bounds: { x: 0, y: 0, w: 100, h: 100 }, material: substrate.material }] : [],
   }, options);
   const paving = items.find(item => item.layer === 'paving')?.ops.find(op => op.op === 'fillRect');
-  const base = paving?.color ?? substrate.color ?? art.ink[substrate.role];
-  const wash = items.find(item => item.layer === 'lighting')?.ops.find(op => op.op === 'fillRect');
-  return wash ? mix(base, wash.color, wash.alpha) : base;
+  return lightColor(paving?.color ?? substrate.color ?? art.ink[substrate.role], light);
 }
 
 /**
@@ -90,12 +85,11 @@ export function appearanceMatrix({
       const resolverOptions = { ...options, overrides, palette: theme, lighting: field != null && options.lighting !== false };
       const art = resolveArtOptions(resolverOptions);
       const bounds = field?.bounds || { x: 0, y: 0, w: 100, h: 100 };
-      const light = sampleSpatialLight(field ? [field] : [], bounds.x + bounds.w / 2, bounds.y + bounds.h / 2, art);
+      const light = mapLight(field ? [field] : [], art)(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2);
       for (const substrate of substrates) {
-        const renderedSubstrate = substrateColor(substrate, art, field, resolverOptions);
+        const renderedSubstrate = substrateColor(substrate, art, light, resolverOptions);
         for (const subject of subjects) {
-          const resolved = resolvePropAppearance(subject.fill, subject.stroke, light, resolverOptions);
-          if (subject.stroke == null) resolved.stroke = null;
+          const resolved = { fill: lightColor(subject.fill, light), stroke: subject.stroke == null ? null : lightColor(subject.stroke, light) };
           rows.push({
             theme, field: field?.id ?? 'unlit', substrate: substrate.id, subject: subject.id,
             lighting: art.lighting, fill: resolved.fill, stroke: resolved.stroke, substrateColor: renderedSubstrate,

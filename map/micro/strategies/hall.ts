@@ -1,3 +1,5 @@
+import { moodLights, type MoodLight } from '../mood.ts';
+import { draw } from '../random.ts';
 import { hypot } from '../../../shared/math.ts';
 import { bounds, circle, rect, type Shape } from '../../../shared/shape.ts';
 import type { Box, CommercialMarkAppearance, ObstacleAppearance, SurfaceAppearance, Vec2 } from '../../../shared/types.ts';
@@ -257,6 +259,16 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     { label: 'hall-roof', ...lot, template: { ...box, parts: [], roofs: [{ id: 'cover', cells: cells.map(inFrame), cellSize: size, overhang: 0,
       thresholds: thresholds.map(inFrame), appearance: { style: pickStyle(classStyles(brief, 'hall'), brief.seed, 'car-park'), wear: 'weathered' } }] } }];
 
+  // ── Light ── a cold dark lot with about half its strip lights still working, so the drive is lit in stretches, never as a line.
+  const roof = connectedBays(owned, primary, 1), lit = moodLights(brief, () => [
+    ...roof.map((shape): MoodLight => ({ shape, tint: 'deepStageBlue', intensity: 0.45, edge: 0, indoor: true })),
+    ...drive.slice(1).flatMap((c, i): MoodLight[] => {
+      if (draw(brief.seed, c.x, c.y, 60) < 0.5) return [];
+      const a = boxOf(drive[i]!), b = boxOf(c);
+      return [{ shape: { x: Math.min(a.x, b.x) + 1, y: Math.min(a.y, b.y) + 1, w: Math.abs(a.x - b.x) + SQUARE - 2, h: Math.abs(a.y - b.y) + SQUARE - 2 }, tint: 'signalCyan', intensity: 0.28, brightness: 1.35, edge: 0.15, indoor: true }];
+    }),
+  ]);
+
   // ── Loot ── a starred case or two at the head of an empty space; the trunks hold the rest.
   const cases: LootSite[] = [];
   for (const space of random.shuffle(free)) {
@@ -274,7 +286,7 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     { id: 'supply', table: 'general', labels: ['consumable'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
   ], { liveAccess: true, avoid: cases.map(c => circle(c.x, c.y, size)) })];
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, [], {
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, [], {
     spaces: spaces.length, vehicles: count('hall-car-'), trunks: searched.filter(l => standing.has(l)).length,
     pillars: count('hall-pillar-'), drive: drive.length, turns: reversals(drive), walls: count('hall-wall-') }));
 }

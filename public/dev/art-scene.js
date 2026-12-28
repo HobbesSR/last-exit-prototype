@@ -246,15 +246,6 @@ export function createWitnessScene({ seed = 7 } = {}) {
           tint: 'sodiumAmber',
           intensity: 0.45,
           falloff: 0,
-          focalEdge: {
-            color: 'sodiumAmber',
-            x: 810,
-            y: 546,
-            w: 240,
-            h: 12,
-            alpha: 0.34,
-            rimLine: { x1: 812, y1: 553, x2: 1048, y2: 553, width: 3, alpha: 0.84 },
-          },
         },
         {
           id: 'magenta-transit-wash',

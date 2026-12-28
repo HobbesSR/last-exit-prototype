@@ -652,6 +652,14 @@ try {
     selfPos: { x: 920, y: 520 },
     viewLabel: 'step2-slice-no-wear (lighting:on, wear:off)',
   });
+  // Both off: the light is a gradient, so only unlit ground is one flat colour.
+  const slicePlainExt = await sampleSliceMode({
+    id: 'plain-exterior',
+    lighting: false,
+    wear: false,
+    selfPos: { x: 920, y: 520 },
+    viewLabel: 'step2-slice-plain (lighting:off, wear:off)',
+  });
   const sliceFullInt = await sampleSliceMode({
     id: 'full-interior',
     lighting: true,
@@ -726,13 +734,13 @@ try {
   );
 
   // 2. Wear toggle removes faded panel, drain stain, and scorch group while preserving exact collision & sight geometry:
-  assert.equal(sliceNoWearExt.pixels.drainStain, sliceNoWearExt.pixels.slateApronClean, 'with wear off, drain stain location reverts to clean slate paving apron');
-  assert.equal(sliceNoWearExt.pixels.scorchGroup, sliceNoWearExt.pixels.slateApronClean, 'with wear off, scorch group location reverts to clean slate paving apron');
-  assert.equal(sliceNoWearExt.pixels.fadedPanel, sliceNoWearExt.pixels.slateApronClean, 'with wear off, faded panel location reverts to clean slate paving apron');
-  assert.equal(sliceNoWearExt.pixels.asphaltPatch, sliceNoWearExt.pixels.slateApronClean, 'with wear off, asphalt patch reverts to clean slate paving');
-  assert.equal(sliceNoWearExt.pixels.pavementCrack, sliceNoWearExt.pixels.slateApronClean, 'with wear off, pavement crack reverts to clean slate paving');
-  assert.equal(sliceNoWearExt.pixels.curbVegetation, sliceNoWearExt.pixels.slateApronClean, 'with wear off, curb vegetation reverts to clean slate paving');
-  assert.equal(sliceNoWearExt.pixels.impactCrater, sliceNoWearExt.pixels.slateApronClean, 'with wear off, impact crater reverts to clean slate paving');
+  assert.equal(slicePlainExt.pixels.drainStain, slicePlainExt.pixels.slateApronClean, 'with wear off, drain stain location reverts to clean slate paving apron');
+  assert.equal(slicePlainExt.pixels.scorchGroup, slicePlainExt.pixels.slateApronClean, 'with wear off, scorch group location reverts to clean slate paving apron');
+  assert.equal(slicePlainExt.pixels.fadedPanel, slicePlainExt.pixels.slateApronClean, 'with wear off, faded panel location reverts to clean slate paving apron');
+  assert.equal(slicePlainExt.pixels.asphaltPatch, slicePlainExt.pixels.slateApronClean, 'with wear off, asphalt patch reverts to clean slate paving');
+  assert.equal(slicePlainExt.pixels.pavementCrack, slicePlainExt.pixels.slateApronClean, 'with wear off, pavement crack reverts to clean slate paving');
+  assert.equal(slicePlainExt.pixels.curbVegetation, slicePlainExt.pixels.slateApronClean, 'with wear off, curb vegetation reverts to clean slate paving');
+  assert.equal(slicePlainExt.pixels.impactCrater, slicePlainExt.pixels.slateApronClean, 'with wear off, impact crater reverts to clean slate paving');
 
   assert.ok(rgbDist(sliceFullExt.pixels.fadedPanel, sliceNoWearExt.pixels.fadedPanel) >= 20, 'faded panel visibly changes when wear is toggled');
   assert.ok(rgbDist(sliceFullExt.pixels.drainStain, sliceNoWearExt.pixels.drainStain) >= 20, 'drain stain visibly changes when wear is toggled');
@@ -1063,12 +1071,12 @@ try {
   assert.notEqual(step4SpatialCheck.selfVisorPx.hex, 0xffffff, 'contestant facing visor pixel is untinted cyan slit and not occluded by white identity dome');
   assert.ok(gSv > rSv && bSv > rSv, 'contestant facing visor pixel exhibits cyan slit chromaticity (G, B > R)');
 
-  // Exact saturated kit identity hues preserved in lit and unlit modes (#736 review 605, 606):
-  assert.equal(step4SpatialCheck.wardenIdentityTintLit, 0xff6b70, 'warden identity retains exact coral red kit tint 0xff6b70 in lit field');
+  // A hunter's kit colour takes the light like everything else, and is exact without it (29.4.2):
+  assert.equal(step4SpatialCheck.wardenIdentityTintLit, 0xff6b70, 'the warden stands clear of every light, so its kit colour is exact');
   assert.equal(step4SpatialCheck.wardenIdentityTintUnlit, 0xff6b70, 'warden identity retains exact coral red kit tint 0xff6b70 in unlit mode');
-  assert.equal(step4SpatialCheck.specterIdentityTintLit, 0xb39aff, 'specter identity retains exact lavender kit tint 0xb39aff in lit field');
+  assert.notEqual(step4SpatialCheck.specterIdentityTintLit, 0xb39aff, 'specter kit colour takes the light it stands in');
   assert.equal(step4SpatialCheck.specterIdentityTintUnlit, 0xb39aff, 'specter identity retains exact lavender kit tint 0xb39aff in unlit mode');
-  assert.equal(step4SpatialCheck.strikerIdentityTintLit, 0xffba62, 'striker identity retains exact golden amber kit tint 0xffba62 in lit field');
+  assert.notEqual(step4SpatialCheck.strikerIdentityTintLit, 0xffba62, 'striker kit colour takes the light it stands in');
   assert.equal(step4SpatialCheck.strikerIdentityTintUnlit, 0xffba62, 'striker identity retains exact golden amber kit tint 0xffba62 in unlit mode');
   assert.equal(step4SpatialCheck.selfIdentityTintUnlit, 0xfff4df);
   assert.equal(step4SpatialCheck.scoutIdentityTintUnlit, step4SpatialCheck.selfIdentityTintUnlit);
@@ -1278,7 +1286,7 @@ try {
     apronArea2Unlit: css(step4SpatialCheck.apronArea2Unlit),
     unlitPropsIdentical: step4SpatialCheck.propArea1Unlit === step4SpatialCheck.propArea2Unlit,
     unlitGroundIdentical: step4SpatialCheck.apronArea1Unlit === step4SpatialCheck.apronArea2Unlit,
-    hunterIdentityUntinted: step4SpatialCheck.strikerIdentityTintLit === 0xffba62 && step4SpatialCheck.specterIdentityTintLit === 0xb39aff && step4SpatialCheck.wardenIdentityTintLit === 0xff6b70,
+    hunterIdentityLit: step4SpatialCheck.strikerIdentityTintLit !== 0xffba62 && step4SpatialCheck.specterIdentityTintLit !== 0xb39aff,
     actorBodyTinted: step4SpatialCheck.selfBodyArea1Tint !== step4SpatialCheck.selfBodyTintUnlit && step4SpatialCheck.selfBodyArea1Tint !== step4SpatialCheck.selfBodyArea2Tint,
   };
 
@@ -2053,7 +2061,7 @@ try {
 </table>
 
 <h2>Step 4 Spatial Composition & Dynamic Object Tinting (#583)</h2>
-<p>Contestant outfits and headwear take the local light. Hunter kit colours stay fixed. Props retain ground contrast of at least ${tier2.fillMin.toFixed(2)}.</p>
+<p>Contestant outfits and headwear take the local light. Hunters take it too, kit colour included. Props retain ground contrast of at least ${tier2.fillMin.toFixed(2)}.</p>
 <table>
   <thead>
     <tr>

@@ -1,4 +1,5 @@
-import { rect } from '../../../shared/shape.ts';
+import { moodLights, pool, type MoodLight } from '../mood.ts';
+import { bounds, rect, type Shape } from '../../../shared/shape.ts';
 import { PARK_TREE } from '../placeables/park-tree.ts';
 import {
   attestPortalConnectivity, expectPlaced, placedElements, unfilledRegion, fraction, perimeterWallsIfAsked,
@@ -184,9 +185,16 @@ export function buildPark(brief: RegionBrief): BuiltRegion {
       : []),
   ]);
   return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) }),
+    builtRegion(brief, [...elements, ...moodLights(brief, () => pocketLight(pocket.envelope, size))], loot, [], { trees, clumps, ...(pocket.envelope ? { pockets: 1 } : {}), ...(grown ?? {}) }),
   );
 }
+
+/** Violet stage light inside the hedged pocket, the one enclosed place in a park. */
+const pocketLight = (envelope: Shape | null, size: number): MoodLight[] => {
+  if (!envelope) return [];
+  const { x, y, w, h } = bounds(envelope);
+  return [{ shape: pool((x + w / 2) / size, (y + h / 2) / size, Math.min(w, h) / size / 3), tint: 'ultraviolet', intensity: 0.45, brightness: 1.5, edge: 2 }];
+};
 
 const cellKey = (c: Cell) => `${c.x},${c.y}`;
 const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;

@@ -106,26 +106,8 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
         const lighting = (target.lighting ??= {});
         (lighting.fields ??= []).push(...placed(app.lighting.fields).map(f => ({
           ...f,
-          ...(f.focalEdge
-            ? {
-                focalEdge: {
-                  ...f.focalEdge,
-                  ...(f.focalEdge.x !== undefined ? { x: f.focalEdge.x + x } : {}),
-                  ...(f.focalEdge.y !== undefined ? { y: f.focalEdge.y + y } : {}),
-                  ...(f.focalEdge.rimLine
-                    ? {
-                        rimLine: {
-                          ...f.focalEdge.rimLine,
-                          x1: f.focalEdge.rimLine.x1 + x,
-                          y1: f.focalEdge.rimLine.y1 + y,
-                          x2: f.focalEdge.rimLine.x2 + x,
-                          y2: f.focalEdge.rimLine.y2 + y,
-                        },
-                      }
-                    : {}),
-                },
-              }
-            : {}),
+          ...(f.oval ? { oval: { ...f.oval, x: f.oval.x + x, y: f.oval.y + y } } : {}),
+          ...(f.points ? { points: f.points.map(p => ({ x: p.x + x, y: p.y + y })) } : {}),
         })));
       }
     }

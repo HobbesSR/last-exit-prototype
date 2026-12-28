@@ -1,3 +1,4 @@
+import { moodLights, pool, type MoodLight } from '../mood.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
   attestPortalConnectivity,
@@ -7,7 +8,7 @@ import {
   type BuiltRegion, type RegionBrief, type RegionRandom, builtRegion, 
   commonGroundLoot, 
 } from '../sdk.ts';
-import { rect, transform } from '../../../shared/shape.ts';
+import { bounds, rect, transform } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, ObstacleAppearance } from '../../../shared/types.ts';
 
@@ -74,8 +75,15 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
   const elements = [...canvas.elements];
   const loot = commonGroundLoot(brief, elements, { cellsPerSite: 180, requireApproach: true });
   return attestPortalConnectivity(
-    builtRegion(brief, skinPiles(elements, 'mixed'), loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
+    builtRegion(brief, [...skinPiles(elements, 'mixed'), ...moodLights(brief, () => embers(brief, debris))], loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
   );
+}
+
+/** Something still burns in some larger rubble fields: one glow on its heaviest pile. The rest are the dark between lit places. */
+function embers(brief: RegionBrief, debris: readonly Shape[]): MoodLight[] {
+  if (brief.cells.length < 60 || !debris.length || rng(brief.seed, `${brief.id}:embers`).next() > 0.35) return [];
+  const area = (s: Shape) => { const { w, h } = bounds(s); return w * h; }, { x, y, w, h } = bounds(debris.reduce((a, b) => area(b) > area(a) ? b : a)), size = brief.cellSize;
+  return [{ shape: pool((x + w / 2) / size, (y + h / 2) / size, 1), tint: 'hotOrange', intensity: 0.45, brightness: 1.9, edge: 3 }];
 }
 
 // Use the same mass range as cover's crates and two-cell containers. A cluster

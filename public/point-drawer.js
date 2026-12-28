@@ -123,7 +123,7 @@ const unionBox = (a, b) => {
  * shadow (A4). `options.angle` rotates the fitted art about `target`'s centre. An optional `clip` filters fitted art before recording.
  * Returns the record bound (A7), or null when clipped away.
  */
-export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0, clip = null } = {}) {
+export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0, clip = null, sign = false } = {}) {
   // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
   const F = pointSize(entry, params);
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
@@ -135,6 +135,7 @@ export function recordPoint(cache, entry, binding, at, context, box = null, para
   const pad = 1;
   const g = group !== null
     ? cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad, group)
+    : sign ? cache.recordSign(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
     : binding.plane === 'ground'
       ? cache.recordGround(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
       : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
