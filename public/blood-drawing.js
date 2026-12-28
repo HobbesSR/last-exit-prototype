@@ -1,5 +1,6 @@
 import { bloodAge, bloodFlight, bloodLanded, bloodStep } from '../shared/blood.ts';
 import { bloodTuning } from '../shared/runtime-tuning.ts';
+import { lightColor } from './map-light.js';
 import { drawEffect, sampleColour } from './effect-drawer.js';
 import { BLOOD_STOPS, DROP, SPLAT } from './effect-recipes.js';
 
@@ -71,7 +72,7 @@ export class BloodDecals {
         this.decals.set(drop.id, decal);
       }
       if (decal.step !== step) {
-        decal.image.setTint(bloodColour(step / Math.max(1, this.steps)));
+        decal.image.setTint(lightColor(bloodColour(step / Math.max(1, this.steps)), view.light(drop.x, drop.y)));
         decal.step = step; this.redraws++;
       }
       decal.image.setVisible(view.nearView(drop.x, drop.y));

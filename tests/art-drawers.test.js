@@ -69,7 +69,7 @@ test('gate pen follows the short side in either orientation, then gives way to t
   const images = { begin() {}, end() {}, draw(...args) { pens.push(args[6].rimWidth); } };
   const door = { kind: 'door', x: 0, y: 0, w: 80, h: 14 };
   const gates = [door, { ...door, w: 14, h: 80, open: true }, { ...door, h: 24 }];
-  const view = { nearView: () => true, zoom: 0.35, medLod: true };
+  const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: () => true, zoom: 0.35, medLod: true };
   drawGates(images, gates, view);
   drawGates(images, [door], { ...view, zoom: 0.19, lowLod: true });
   assert.deepEqual(pens, [17 / 6, 17 / 6, 4, undefined]);
@@ -105,7 +105,7 @@ test('case and sensor housings receive the camera pen above marker detail', asyn
   const { drawContainers, drawSensors } = await import('../public/frame-drawing.js');
   const body = { owner: { kind: 'container' }, shape: { kind: 'box', hx: 20, hy: 8 }, x: 0, y: 0 };
   for (const [zoom, expected] of [[0.3, [20 / 6, 4]], [0.19, [undefined, undefined]]]) {
-    const view = { nearView: () => true, now: 0, zoom, medLod: true, lowLod: zoom < 0.2 };
+    const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: () => true, now: 0, zoom, medLod: true, lowLod: zoom < 0.2 };
     const { g, calls } = recorder();
     drawContainers(g, [body], view);
     drawSensors(recorder().g, g, [{ x: 0, y: 0 }], view);
@@ -119,7 +119,7 @@ test('flame sectors reach the axis, rotate and keep active fire over warnings', 
   const warning = { kind: 'flame', x: 0, y: 0, heading: 0, warning: true };
   const active = { ...warning, x: 100, heading: Math.PI / 2, firing: true };
   const images = { begin() {}, draw() {}, end() {} };
-  const view = { zoom: 0.5, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
+  const view = { zoom: 0.5, light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
   const capture = traps => {
     const fields = [];
     const g = {
@@ -155,7 +155,7 @@ test('trap hardware uses the cached view pen and low LOD omits it', async () => 
     { kind: 'turret', x: 0, y: 0 },
     { kind: 'flame', x: 0, y: 0 },
   ];
-  const view = { zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
+  const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
   drawTraps(g, g, images, traps, view);
   assert.equal(calls.length, 6);
   assert.deepEqual(calls.map(call => call[6].rimWidth),
@@ -299,7 +299,7 @@ test('pickup badge pen and charge row clear each other at the high-detail zoom b
   const item = { id: 'cell', kind: 'cell', x: 0, y: 0, capacity: 3, charge: 2 };
   const draw = zoom => {
     const { g, calls } = recorder();
-    drawItems(g, images, [item], new Map(), { zoom, lowLod: false, medLod: zoom < 0.5, nearView: () => true, lit: () => true }, null, {});
+    drawItems(g, images, [item], new Map(), { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom, lowLod: false, medLod: zoom < 0.5, nearView: () => true, lit: () => true }, null, {});
     return calls;
   };
   for (const [zoom, y] of [[1.12, 17], [0.5, 19]]) {
@@ -1054,7 +1054,7 @@ test('a full-size car shows the same open boot once searched as one that starts 
     const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
     const { openBoots } = recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
     const { g, calls } = recorder();
-    drawOpenedTrunks(g, [{ id: 'car', index: 0, x: 99, y: 149, normal: { x: -1, y: 0 } }], opened, { lit: () => true, nearView }, openBoots);
+    drawOpenedTrunks(g, [{ id: 'car', index: 0, x: 99, y: 149, normal: { x: -1, y: 0 } }], opened, { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: () => true, nearView }, openBoots);
     return { calls: calls.map(([method, args]) => JSON.stringify([method, args])), recorded: cache.drawings.map(list => list.flatMap((m, i) => i % 2 ? [] : [JSON.stringify([m, list[i + 1]])])) };
   };
   // What a client is told of a trunk: its kind and side, never its table.
@@ -1197,7 +1197,7 @@ test('known weapons enlarge and carry tier across the body until marker zoom', a
     };
     const { g } = recorder();
     drawItems(g, images, items, new Map(), {
-      zoom, lowLod: zoom < 0.2, medLod: zoom < 0.5, nearView: () => true, lit: () => true,
+      light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom, lowLod: zoom < 0.2, medLod: zoom < 0.5, nearView: () => true, lit: () => true,
     }, null, {});
     assert.equal(draws.length, 6);
     const size = zoom >= 0.2 ? 36 : null;

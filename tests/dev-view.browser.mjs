@@ -225,8 +225,7 @@ try {
   await dev.keyboard.press('KeyV');
   await dev.waitForFunction(() => window.arenaDebug().viewer === null && window.arenaDebug().vision === null && window.arenaDebug().follow);
   // A palette (11.1) recolours the arena in place: the camera and actors carry on where they were.
-  const { THEMES, mix } = await import('../public/palette.js');
-  const { resolveGroundAppearance } = await import('../public/appearance.js');
+  const { THEMES } = await import('../public/palette.js');
   const rgbOf = c => [c >> 16 & 255, c >> 8 & 255, c & 255];
   const screenRgbCounts = () => dev.evaluate(() => {
     const gl = document.querySelector('#game canvas').getContext('webgl') || document.querySelector('#game canvas').getContext('webgl2');
@@ -239,38 +238,28 @@ try {
     }
     return [...counts.entries()];
   });
-  const countRgb = (counts, rgb) => counts.find(([k]) => k === rgb.join(','))?.[1] ?? 0;
-  // Live maps cover occupied cells in regional lighting washes (42.43), so match the lit ground color.
-  const subj = stateOf(room.game).players.find(p => p.id === subject);
-  const district = (room.game.map.appearance?.lighting?.fields ?? [])
-    .find(f => f.id?.startsWith('district-') && subj.x >= f.bounds.x && subj.x <= f.bounds.x + f.bounds.w && subj.y >= f.bounds.y && subj.y <= f.bounds.y + f.bounds.h);
-  const wash = district
-    ? resolveGroundAppearance({ lighting: { fields: [district] } }, { palette: 'signature', wear: false })[0]?.ops[0]
-    : null;
-  const expectedGround = id => rgbOf(wash ? mix(THEMES[id].colors.ground, wash.color, wash.alpha) : THEMES[id].colors.ground);
-  const dominantNear = (counts, target) => counts
-    .map(([k, n]) => [k.split(',').map(Number), n])
-    .filter(([rgb]) => Math.max(...rgb.map((c, i) => Math.abs(c - target[i]))) <= 2)
-    .sort((a, b) => b[1] - a[1])[0] ?? [target, 0];
+  // The two grounds are one step apart and the map's light is a gradient (29.4.2), so compare them unlit.
+  const setLighting = lighting => dev.evaluate(lighting => window.devTestGame.scene.getScene('arena').setArtOptions({ lighting }), lighting);
+  const countOf = (counts, id) => counts.find(([k]) => k === rgbOf(THEMES[id].colors.ground).join(','))?.[1] ?? 0;
+  await setLighting(false);
+  let staleGround, counts;
+  for (const deadline = Date.now() + 3000; (counts = await screenRgbCounts(), countOf(counts, 'signature') <= 1000) && Date.now() < deadline;) await dev.waitForTimeout(50);
   const unstyled = await dev.evaluate(() => window.arenaDebug());
   assert.equal(unstyled.palette, 'signature');
-  const [sigGround, sigGroundCount] = dominantNear(await screenRgbCounts(), expectedGround('signature'));
-  assert.ok(sigGroundCount > 1000, 'the signature ground is on screen');
+  assert.ok(countOf(counts, 'signature') > 1000, 'the signature ground is on screen');
   await dev.locator('#dev-palette').selectOption('prototype');
   // Tiles redraw and fade in over a few frames; wait for the new ground to show and the old to go rather than a fixed 300 ms (#699).
-  let staleGround, counts;
-  for (const deadline = Date.now() + 3000; (counts = await screenRgbCounts(), staleGround = countRgb(counts, sigGround), staleGround >= 100 || dominantNear(counts, expectedGround('prototype'))[1] <= 1000) && Date.now() < deadline;) {
+  for (const deadline = Date.now() + 3000; (counts = await screenRgbCounts(), staleGround = countOf(counts, 'signature'), staleGround >= 100 || countOf(counts, 'prototype') <= 1000) && Date.now() < deadline;) {
     await dev.waitForTimeout(50);
   }
   const styled = await dev.evaluate(() => window.arenaDebug());
-  const [protoGround, protoGroundCount] = dominantNear(await screenRgbCounts(), expectedGround('prototype'));
   assert.equal(styled.palette, 'prototype');
-  assert.ok(protoGroundCount > 1000, 'the prototype ground replaced it');
-  assert.notDeepEqual(protoGround, sigGround, 'prototype ground color differs from signature');
+  assert.ok(countOf(counts, 'prototype') > 1000, 'the prototype ground replaced it');
   assert.ok(staleGround < 100, `no stale tile keeps the old ground (${staleGround})`);
   assert.equal(styled.follow, unstyled.follow); assert.equal(styled.actorCount, unstyled.actorCount);
   assert.ok(Math.abs(styled.camera.zoom - unstyled.camera.zoom) < 1e-6, 'restyling leaves the camera alone');
   await dev.locator('#dev-palette').selectOption('signature');
+  await setLighting(true);
   // A restyle carries an in-progress roof fade across each art toggle in the same frame.
   for (const name of ['lighting', 'wear']) {
     const result = await dev.evaluate(name => {

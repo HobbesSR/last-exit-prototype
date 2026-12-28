@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeArtState, exportOverrides } from '../public/art-state.js';
-import { resolveArtOptions, resolveBuildingAppearance, resolveObstacleAppearance, resolveGroundAppearance, sampleSpatialLight, lightingFields } from '../public/appearance.js';
+import { resolveArtOptions, resolveBuildingAppearance, resolveObstacleAppearance, resolveGroundAppearance } from '../public/appearance.js';
+import { lightingFields, mapLight } from '../public/map-light.js';
 import { THEMES, SWATCHES, themeColors, mix, U, T, resolveColorExpression } from '../public/palette.js';
 
 test('art state round-trips defaults and unknown extensions without sharing input objects', () => {
@@ -76,9 +77,8 @@ test('staged lighting replaces fields for static and moving objects without chan
   const fields = [{ id: 'custom', bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'cobaltBlue', intensity: 0.4 }];
   const options = { overrides: { lighting: { fields }, swatches: { cobaltBlue: '#ff0000' } } };
   assert.equal(lightingFields(appearance, options), fields);
-  assert.equal(sampleSpatialLight(fields, 50, 50, options).tint, 0xff0000);
-  assert.equal(resolveBuildingAppearance({ id: 'b', x: 0, y: 0, w: 100, h: 100 }, appearance, options).lightSample.tint, 0xff0000);
-  assert.equal(resolveGroundAppearance(null, options).length, 1);
+  const light = mapLight(lightingFields(appearance, options), options)(50, 50);
+  assert.ok(light >> 16 === 255 && (light & 0xffff) < 0x9000, `the staged field and swatch light the point (${light.toString(16)})`);
   assert.deepEqual(appearance.lighting.fields, []);
 });
 

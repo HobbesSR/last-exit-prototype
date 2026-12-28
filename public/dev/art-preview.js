@@ -2,7 +2,8 @@
 import { makeArenaScene } from '../arena-scene.js';
 import { normalizeArtState } from '../art-state.js';
 import { createArtScene, createWitnessScene, defaultArtProbes } from './art-scene.js';
-import { resolveArtOptions, resolveObstacleAppearance, resolveBuildingAppearance, resolveGroundAppearance, lightingFields } from '../appearance.js';
+import { resolveArtOptions, resolveObstacleAppearance, resolveBuildingAppearance, resolveGroundAppearance } from '../appearance.js';
+import { lightingFields } from '../map-light.js';
 import { assessContrast, ROLE_TIERS } from '../readability.js';
 import { mix, css } from '../palette.js';
 import { playerZoom } from '../../shared/view.ts';

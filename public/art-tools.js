@@ -2,7 +2,8 @@
 import { THEMES, SWATCHES, DEFAULT_THEME, resolveColorExpression, themeColors } from './palette.js';
 import { normalizeArtState } from './art-state.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from './readability.js';
-import { resolveBuildingAppearance, resolveObstacleAppearance, resolveGroundAppearance, sampleSpatialLight, applyLightSample, lightingFields, MATERIAL_SWATCH } from './appearance.js';
+import { resolveBuildingAppearance, resolveObstacleAppearance, resolveGroundAppearance, MATERIAL_SWATCH } from './appearance.js';
+import { lightColor, lightingFields, mapLight } from './map-light.js';
 import { stateFragment } from '../map/tools/tool-state.ts';
 
 export const MAX_ART_ROWS = 4096;
@@ -58,12 +59,12 @@ function contrastResult(args, state) {
   object(point, 'point'); finite(point.x, 'point.x'); finite(point.y, 'point.y');
   const fields = lightingFields(null, artOptions(state));
   if (fields.length > 32) throw new Error('At most 32 lighting fields are allowed');
-  const sample = sampleSpatialLight(fields, point.x, point.y, artOptions(state));
-  const colors = { fill: applyLightSample(fill, sample), substrate: applyLightSample(substrate, sample),
-    ...(stroke === undefined ? {} : { stroke: applyLightSample(stroke, sample) }) };
+  const light = mapLight(fields, artOptions(state))(point.x, point.y);
+  const colors = { fill: lightColor(fill, light), substrate: lightColor(substrate, light),
+    ...(stroke === undefined ? {} : { stroke: lightColor(stroke, light) }) };
   if (args.role !== undefined && !Object.hasOwn(ROLE_TIERS, args.role)) throw new Error(`Unknown readability role ${args.role}`);
   const tier = args.tier ?? ROLE_TIERS[args.role] ?? 2;
-  return { colors, sample, assessment: assessContrast({ ...colors, tier }) };
+  return { colors, light, assessment: assessContrast({ ...colors, tier }) };
 }
 function matrixResult(args, state) {
   const selected = {};

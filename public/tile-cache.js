@@ -35,10 +35,11 @@ const SEAM = 1 / MIN_RESOLUTION;
 const STATIC_DRAWS = ['fillStyle', 'lineStyle', 'fillPoints', 'strokePoints', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'lineBetween', 'fillCircle', 'fillEllipse', 'fillTriangle', 'beginPath', 'arc', 'strokePath'];
 // The base plane is drawn in three layers: ground, then the ground-sitting shadows, then the objects standing
 // on it (29.4 "Drawing planes"). Within a layer drawings replay in the order they were recorded.
-const GROUND = 0, OBJECT = 1;
+// Signs come last, over the map's light, so a symbol a player reads keeps its colours (29.4.2 "Map light").
+const GROUND = 0, OBJECT = 1, SIGN = 2;
 // Floor eraser marker for building shadows: erases every building's interior floor from the `roof` tier (#1695 B3, #1721).
 export const SHADOW_FLOOR = 'floor';
-const SHADOW_TEXTURE = 'tile-cache-shadow';
+const SHADOW_TEXTURE = 'tile-cache-shadow', LIGHT_TEXTURE = 'tile-cache-light';
 // Art that comes into view already on screen fades in over what it replaces, for this many milliseconds (#1742).
 const FADE_MS = 200;
 
@@ -97,9 +98,26 @@ export class TileCache {
     this.front = this.next = this.backdrop = this.leaving = null;
     /** Frames the zoom has held, and whether the last `update` left every tile it wants drawn for its exact zoom. */
     this.stillFrames = 0; this.zoom = 0; this.settled = false;
+    this.setLight(null);
     this.drawings = []; this.drawingsByCell = new Map(); this.layerOf = [];
     this.shadows = []; this.shadowsByCell = new Map(); this.shadowTier = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.groups.clear();
+  }
+  /**
+   * Multiply `baked` (`bakeMapLight`) into every tile drawn from here on, or nothing when it is null or neutral. Set it
+   * after `reset`: tiles already drawn keep the light they have.
+   */
+  setLight(baked) {
+    if (this.light) {
+      this.light.image.destroy(); this.light = null;
+      this.scene.textures.remove(LIGHT_TEXTURE);
+    }
+    if (!baked || baked.neutral) return;
+    const { textures } = this.scene;
+    const texture = textures.createCanvas(LIGHT_TEXTURE, baked.cols, baked.rows);
+    texture.getContext().putImageData(new ImageData(baked.data, baked.cols, baked.rows), 0, 0);
+    texture.refresh();
+    this.light = { size: baked.size, image: this.scene.make.image({ key: LIGHT_TEXTURE, add: false }).setOrigin(0, 0).setBlendMode('MULTIPLY') };
   }
   sets() { return [this.front, this.next, this.backdrop, this.leaving].filter(Boolean); }
   /** The newest set's tiles: the replacement's while one is being built. */
@@ -129,6 +147,11 @@ export class TileCache {
   /** A recorder for a drawing on the ground layer: beneath every shadow and object (29.4 "Drawing planes"). */
   recordGround(left, top, right, bottom) {
     this.layerOf[this.drawings.length] = GROUND;
+    return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
+  }
+  /** A recorder for a gameplay symbol: above the ground and objects, and never lit. */
+  recordSign(left, top, right, bottom) {
+    this.layerOf[this.drawings.length] = SIGN;
     return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
   }
   /**
@@ -245,21 +268,26 @@ export class TileCache {
       }
     };
     const sorted = [...ids].sort((a, b) => a - b);
-    tile.texture.clear().setScale(texel);
-    if (overhead) replay(drawings, sorted);
+    const shaded = shadowIds.size > 0
+      && this.rasteriseShadows(width, height, resolution, ox, oy, [...shadowIds].sort((a, b) => a - b));
+    // One capture for the whole tile: Phaser draws a capture on a clear buffer and copies it over at the end, so the
+    // light has something to multiply only within it.
+    tile.texture.clear().setScale(texel).beginDraw();
+    const paint = list => { replay(drawings, list); tile.texture.batchDraw(g, ox, oy); g.clear(); };
+    if (overhead) paint(sorted);
     else {
-      replay(drawings, sorted.filter(id => this.layerOf[id] === GROUND));
-      if (shadowIds.size) {
-        tile.texture.draw(g, ox, oy); g.clear();
-        const shadowSorted = [...shadowIds].sort((a, b) => a - b);
-        if (this.rasteriseShadows(width, height, resolution, ox, oy, shadowSorted)) {
-          tile.texture.draw(SHADOW_TEXTURE, 0, 0);
-        }
-      }
-      replay(drawings, sorted.filter(id => this.layerOf[id] !== GROUND));
+      paint(sorted.filter(id => this.layerOf[id] === GROUND));
+      if (shaded) tile.texture.batchDraw(SHADOW_TEXTURE, 0, 0);
+      paint(sorted.filter(id => this.layerOf[id] === OBJECT));
     }
-    tile.texture.draw(g, ox, oy);
-    g.clear();
+    // Multiplying keeps the tile's own alpha, so the light never fills an empty part of it.
+    if (this.light) {
+      tile.texture.batchDraw(this.light.image.setScale(this.light.size * resolution), ox, oy);
+      // The copy at the end uses whichever blend is current, and must not multiply.
+      this.scene.renderer.setBlendMode(0);
+    }
+    if (!overhead) paint(sorted.filter(id => this.layerOf[id] === SIGN));
+    tile.texture.endDraw();
     count('work.tileRasterise');
   }
   /** Reusable offscreen 2D canvas for static tile shadow rasterisation. */

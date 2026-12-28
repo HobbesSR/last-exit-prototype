@@ -9,24 +9,19 @@ import {
   resolveSwatch,
   appearanceHash,
   appearanceUnit,
-  sampleSpatialLight,
   resolveBuildingAppearance,
   resolveDeclaredRoofs,
   resolveObstacleAppearance,
   resolveGroundAppearance,
-  getCanonicalFields,
   hunterTint,
   contestantLook,
-  contestantTint,
   DEFAULT_KIT_COLORS,
   UNKNOWN_KIT_COLOR,
   CONTESTANT_SLOTS,
-  resolveActorTint,
-  resolvePropAppearance,
-  applyLightSample,
 } from '../public/appearance.js';
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
+import { NEUTRAL_LIGHT, bakeMapLight, lightColor, mapLight } from '../public/map-light.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -74,22 +69,54 @@ test('appearanceHash is deterministic, versioned, and independent of ambient sta
   assert.ok(u >= 0 && u < 1, `unit hash in [0, 1): ${u}`);
 });
 
-test('sampleSpatialLight blends normalized influences with a neutral remainder and is order-independent', () => {
-  const fieldA = { id: 'cobalt-intersection', bounds: { x: 700, y: 360, w: 420, h: 200 }, tint: 'cobaltBlue', intensity: 0.48, falloff: 80 };
-  const fieldB = { id: 'amber-focal-edge', bounds: { x: 800, y: 520, w: 260, h: 90 }, tint: 'sodiumAmber', intensity: 0.44, falloff: 60 };
+const area = (id, x, tint, more = {}) => ({ id, bounds: { x, y: 0, w: 100, h: 100 }, tint, intensity: 0.4, falloff: 0, ...more });
+const lightOver = (fields, options) => mapLight(fields, options);
 
-  const forward = sampleSpatialLight([fieldA, fieldB], 880, 540, { lighting: true });
-  const reverse = sampleSpatialLight([fieldB, fieldA], 880, 540, { lighting: true });
-  assert.deepEqual(forward, reverse, 'spatial light resolution does not depend on field array order');
-  assert.ok(forward.weight > 0 && forward.weight <= 0.65, `normalized weight capped at 0.65 (${forward.weight})`);
-  assert.equal(Number((forward.weight + forward.neutral).toFixed(4)), 1, 'normalized weight + neutral remainder equals 1');
-
-  const disabled = sampleSpatialLight([fieldA, fieldB], 880, 540, { lighting: false });
-  assert.equal(disabled.weight, 0);
-  assert.equal(disabled.neutral, 1);
-  assert.deepEqual(disabled.contributions, []);
+test('the map light falls back from region areas to macro areas to the ambient light', () => {
+  const macro = area('district-light-1:0:0', 0, 'sodiumAmber', { bounds: { x: 0, y: 0, w: 300, h: 100 } });
+  const region = area('region@1:wash', 0, 'cobaltBlue'), ambient = 0xe0e0ff;
+  const light = lightOver([macro, region], { ambient });
+  assert.equal(light(50, 50), lightOver([region], { ambient })(50, 50), 'a region area replaces the macro light, with none of it left');
+  assert.equal(light(200, 50), lightOver([macro], { ambient })(200, 50), 'macro light holds where no region reaches');
+  assert.equal(light(900, 50), ambient, 'ambient light holds where nothing reaches');
+  assert.equal(new Set([light(50, 50), light(200, 50), light(900, 50)]).size, 3);
+  assert.equal(lightOver([macro, region], { ambient, lighting: false })(50, 50), NEUTRAL_LIGHT, 'the lighting switch turns all three off');
+  assert.equal(lightOver([])(5, 5), NEUTRAL_LIGHT);
 });
 
+test('light areas fade over their falloff and share an overlap whatever their order', () => {
+  const soft = lightOver([area('a', 0, 'cobaltBlue', { falloff: 50 })]), red = c => c >> 16;
+  assert.ok(red(soft(100, 50)) < red(soft(125, 50)) && red(soft(125, 50)) < red(soft(149, 50)), 'the light eases out');
+  assert.equal(soft(150, 50), NEUTRAL_LIGHT);
+  const pair = [area('a', 0, 'cobaltBlue'), area('b', 50, 'showtimeMagenta')];
+  assert.equal(lightOver(pair)(75, 50), lightOver([...pair].reverse())(75, 50));
+  assert.ok(![lightOver([pair[0]])(75, 50), lightOver([pair[1]])(75, 50)].includes(lightOver(pair)(75, 50)), 'an overlap blends both');
+});
+
+test('hunter kits stay apart from each other and their ground under every light (29.4.2)', () => {
+  const kits = Object.entries(DEFAULT_KIT_COLORS), ground = THEMES.signature.colors.ground;
+  for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan', 'electricTurquoise']) {
+    const light = lightOver([area('region', 0, tint, { intensity: 0.5 })])(50, 50), seen = kits.map(([id, hue]) => [id, lightColor(hue, light)]);
+    for (const [i, [id, hue]] of seen.entries()) {
+      assert.ok(assessContrast({ fill: hue, substrate: lightColor(ground, light), tier: ROLE_TIERS.actor }).pass, `${id} stands out from the ground under ${tint}`);
+      for (const [other, hue2] of seen.slice(i + 1)) {
+        const apart = Math.hypot(...[16, 8, 0].map(shift => (hue >> shift & 255) - (hue2 >> shift & 255)));
+        assert.ok(apart >= 40, `${id} and ${other} are ${apart.toFixed(0)} apart under ${tint}`);
+      }
+    }
+  }
+});
+
+test('a light is clear on a white surface at the weakest authored strength, and bakes as it samples', () => {
+  const light = lightOver([area('district-light-1:0:0', 0, 'cobaltBlue', { intensity: 0.24 })]);
+  const lit = lightColor(0xffffff, light(50, 50));
+  assert.ok((lit & 255) - (lit >> 16) >= 40, `white turns visibly blue (${lit.toString(16)})`);
+  const baked = bakeMapLight(light, { width: 160, height: 64 });
+  assert.deepEqual([baked.cols, baked.rows, baked.neutral], [5, 2, false]);
+  const [r, g, b, a] = baked.data;
+  assert.deepEqual([r << 16 | g << 8 | b, a], [light(16, 16), 255]);
+  assert.ok(bakeMapLight(lightOver([]), { width: 120, height: 48 }).neutral, 'an unlit map bakes to nothing to draw');
+});
 test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed order and preserve collision shapes', () => {
   const buildingAppearance = {
     style: 'teal-shopfront',
@@ -121,7 +148,7 @@ test('resolveBuildingAppearance and resolveObstacleAppearance compose in fixed o
   const styledNoWear = resolveBuildingAppearance(building, mapAppearance, { palette: 'signature', lighting: true, wear: false });
 
   assert.notEqual(styledFull.roofFill, neutral.roofFill, 'authored legacy-teal roof differs from default theme roof');
-  assert.notEqual(styledFull.roofFill, styledNoLight.roofFill, 'switching off lighting changes lit roof fill while retaining material identity');
+  assert.equal(styledFull.roofFill, styledNoLight.roofFill, 'the resolver leaves the light to the tiles, so nothing is lit twice');
   assert.notEqual(styledNoLight.roofFill, neutral.roofFill, 'with lighting off, legacy-teal roof retains its material identity');
   assert.ok(styledFull.roofMarks.some(m => m.binding === 'mark.faded-panel' && m.layer === 'wear-faded-panel'), 'wear=true includes faded roof panel');
   assert.ok(styledFull.roofMarks.some(m => m.binding === 'mark.drain-stain' && m.layer === 'wear-drain-stain'), 'wear=true includes roof drain stain');
@@ -183,53 +210,15 @@ test('resolveGroundAppearance emits layers in fixed order and gates wear/scars a
 
   const allOn = resolveGroundAppearance(mapAppearance, { palette: 'signature', lighting: true, wear: true });
   const layersAllOn = allOn.map(item => item.layer);
-  assert.deepEqual(layersAllOn, ['paving', 'commercial', 'commercial', 'commercial', 'wear', 'scars', 'lighting']);
+  assert.deepEqual(layersAllOn, ['paving', 'commercial', 'commercial', 'commercial', 'wear', 'scars']);
 
   const wearOff = resolveGroundAppearance(mapAppearance, { palette: 'signature', lighting: true, wear: false });
   assert.ok(!wearOff.some(item => item.layer === 'wear' || item.layer === 'scars'), 'wear=false omits neglect stains and scorch scars');
   assert.ok(wearOff.some(item => item.layer === 'paving') && wearOff.some(item => item.layer === 'commercial'), 'wear=false retains paving and commercial markings');
 
   const lightingOff = resolveGroundAppearance(mapAppearance, { palette: 'signature', lighting: false, wear: true });
-  assert.ok(!lightingOff.some(item => item.layer === 'lighting'), 'lighting=false omits theatrical washes and focal edge');
+  assert.deepEqual(lightingOff, allOn, 'light is multiplied into the tiles, not drawn on the ground');
   assert.ok(lightingOff.some(item => item.layer === 'wear') && lightingOff.some(item => item.layer === 'scars'), 'lighting=false retains wear and scars');
-});
-
-test('resolveActorTint provides bounded virtual lighting on actor body material while preserving base tint when unlit (#736)', () => {
-  const cobaltLight = {
-    tint: resolveSwatch('cobaltBlue', 0x1b3b6f),
-    weight: 0.42,
-    neutral: 0.58,
-    contributions: [{ id: 'cobalt-intersection', tint: 0x1b3b6f, weight: 0.42 }],
-  };
-  const unlitSample = { tint: 0x000000, weight: 0, neutral: 1, contributions: [] };
-
-  const baseBody = 0xffffff;
-  const bodyLit = resolveActorTint(baseBody, cobaltLight, { lighting: true });
-  const bodyNoLight = resolveActorTint(baseBody, cobaltLight, { lighting: false });
-  const bodyUnlit = resolveActorTint(baseBody, unlitSample, { lighting: true });
-
-  assert.notEqual(bodyLit, baseBody, 'actor body in lit field blends with regional spatial light');
-  assert.equal(bodyNoLight, baseBody, 'lighting:false returns base body tint');
-  assert.equal(bodyUnlit, baseBody, 'zero light weight returns base body tint');
-
-  // Bounded channel shift assertion (#736 review 605): shift <= ceil(weight * actorScale * |tint - base|) + 1
-  const actorScale = 0.25;
-  const rLit = (bodyLit >> 16) & 0xff, gLit = (bodyLit >> 8) & 0xff, bLit = bodyLit & 0xff;
-  const rBase = (baseBody >> 16) & 0xff, gBase = (baseBody >> 8) & 0xff, bBase = baseBody & 0xff;
-  const rCobalt = (cobaltLight.tint >> 16) & 0xff, gCobalt = (cobaltLight.tint >> 8) & 0xff, bCobalt = cobaltLight.tint & 0xff;
-  const maxShiftR = Math.ceil(cobaltLight.weight * actorScale * Math.abs(rCobalt - rBase)) + 1;
-  const maxShiftG = Math.ceil(cobaltLight.weight * actorScale * Math.abs(gCobalt - gBase)) + 1;
-  const maxShiftB = Math.ceil(cobaltLight.weight * actorScale * Math.abs(bCobalt - bBase)) + 1;
-  assert.ok(Math.abs(rLit - rBase) <= maxShiftR, 'red channel shift is mathematically bounded by actorScale * weight');
-  assert.ok(Math.abs(gLit - gBase) <= maxShiftG, 'green channel shift is mathematically bounded by actorScale * weight');
-  assert.ok(Math.abs(bLit - bBase) <= maxShiftB, 'blue channel shift is mathematically bounded by actorScale * weight');
-
-  // Proportional scaling: actorScale = 0.50 strictly increases channel shift over actorScale = 0.25 across all channels
-  const scaled = resolveActorTint(baseBody, cobaltLight, { lighting: true, actorScale: 0.5 });
-  const rScaled = (scaled >> 16) & 0xff, gScaled = (scaled >> 8) & 0xff, bScaled = scaled & 0xff;
-  assert.ok(Math.abs(rScaled - rBase) > Math.abs(rLit - rBase), 'actorScale proportionally scales red shift');
-  assert.ok(Math.abs(gScaled - gBase) > Math.abs(gLit - gBase), 'actorScale proportionally scales green shift');
-  assert.ok(Math.abs(bScaled - bBase) > Math.abs(bLit - bBase), 'actorScale proportionally scales blue shift');
 });
 
 test('DEFAULT_KIT_COLORS fallback table matches simulation MatchContent definitions (#736, #610)', () => {
@@ -315,65 +304,27 @@ test('hunter kits and contestant headwear meet Tier 1 contrast and role separati
   }
 });
 
-test('resolvePropAppearance provides bounded virtual lighting on physics props and getCanonicalFields memoizes', () => {
-  const cobaltLight = {
-    tint: resolveSwatch('cobaltBlue', 0x1b3b6f),
-    weight: 0.42,
-    neutral: 0.58,
-    contributions: [{ id: 'cobalt-intersection', tint: 0x1b3b6f, weight: 0.42 }],
-  };
-
-  const basePropFill = 0x8fa9a0;
-  const basePropStroke = 0xdce8d7;
-  const propLit = resolvePropAppearance(basePropFill, basePropStroke, cobaltLight, { lighting: true });
-  const propNoLight = resolvePropAppearance(basePropFill, basePropStroke, cobaltLight, { lighting: false });
-
-  assert.notEqual(propLit.fill, basePropFill, 'prop fill in lit field blends with regional spatial light');
-  assert.notEqual(propLit.stroke, basePropStroke, 'prop stroke in lit field blends with regional spatial light');
-  assert.equal(propNoLight.fill, basePropFill, 'lighting:false returns base prop fill');
-  assert.equal(propNoLight.stroke, basePropStroke, 'lighting:false returns base prop stroke');
-
-  // getCanonicalFields memoization:
-  const rawFields = [
-    { id: 'field-b', bounds: { x: 0, y: 0, w: 10, h: 10 } },
-    { id: 'field-a', bounds: { x: 0, y: 0, w: 10, h: 10 } },
-  ];
-  const c1 = getCanonicalFields(rawFields);
-  const c2 = getCanonicalFields(rawFields);
-  assert.equal(c1[0].id, 'field-a');
-  assert.equal(c1[1].id, 'field-b');
-  assert.equal(c1, c2, 'getCanonicalFields returns cached sorted array for identical array reference');
-});
-
 test('the charging wash separates all lit contestant crowns and the box from concrete in each district (#1882)', () => {
   const bounds = { x: 0, y: 0, w: 144, h: 144 };
   for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan']) {
-    // The local field precedes the district overlay. Use the district intensity ceiling.
-    const fields = [
+    // The pad's own light replaces the district's, at the district's strongest.
+    const light = mapLight([
       { id: 'charging', bounds, tint: 'electricTurquoise', intensity: 0.5 },
-      { id: 'district', bounds, tint, intensity: 0.30 },
-    ];
-    const items = resolveGroundAppearance({
-      surfaces: [{ id: 'pad', material: 'coolConcrete', bounds }],
-      lighting: { fields },
-    }, { lighting: true });
-    const fills = items.flatMap(item => item.ops);
-    assert.equal(fills.length, 3);
-    const ground = fills.reduce((base, op) => mix(base, op.color, op.alpha), 0);
-    const sample = sampleSpatialLight(fields, 50, 50);
-    const prop = resolvePropAppearance(0x8fa9a0, 0xdce8d7, sample);
+      { id: 'district-light-1:0:0', bounds, tint, intensity: 0.30 },
+    ])(50, 50);
+    const ground = lightColor(resolveSwatch('coolConcrete', 0), light);
     const flash = eventLightAt([{
       x: 50, y: 50, radius: EVENT_LIGHT.minRadius, tint: EVENT_LIGHT_TINTS.flash, strength: EVENT_LIGHT.peak,
     }], 50, 50);
     const flashedGround = liftByEventLight(ground, flash);
     for (const hue of CONTESTANT_SLOTS.headwear.hues) {
-      const crown = contestantTint(hue, sample, true);
+      const crown = lightColor(hue, light);
       const ratio = contrast(crown, ground);
       assert.ok(assessContrast({ fill: crown, substrate: ground, tier: ROLE_TIERS.actor }).pass, tint + ' actor ' + hue.toString(16) + ' contrast ' + ratio);
       const flashedRatio = contrast(liftByEventLight(crown, flash), flashedGround);
       assert.ok(assessContrast({ fill: liftByEventLight(crown, flash), substrate: flashedGround, tier: ROLE_TIERS.actor }).pass, tint + ' flashed actor ' + hue.toString(16) + ' contrast ' + flashedRatio);
     }
-    assert.ok(assessContrast({ fill: prop.fill, substrate: ground, tier: ROLE_TIERS.prop }).pass, tint + ' box');
+    assert.ok(assessContrast({ fill: lightColor(0x8fa9a0, light), stroke: lightColor(0xdce8d7, light), substrate: ground, tier: ROLE_TIERS.prop }).pass, tint + ' box');
   }
 });
 
@@ -439,81 +390,6 @@ test('palette x field contrast sweep for dynamic object virtual lighting (#737, 
       );
     }
   }
-});
-
-test('spatial composition across two neighboring areas: normalized blending, boundary transition, and long surface splitting (41.2 step 4)', () => {
-  const field1 = {
-    id: 'cobalt-intersection',
-    bounds: { x: 850, y: 365, w: 320, h: 185 },
-    tint: 'cobaltBlue',
-    intensity: 0.42,
-    falloff: 70,
-  };
-  const field2 = {
-    id: 'magenta-transit-wash',
-    bounds: { x: 1170, y: 365, w: 330, h: 185 },
-    tint: 'showtimeMagenta',
-    intensity: 0.40,
-    falloff: 70,
-  };
-  const fields = [field1, field2];
-
-  // 1. Solidly in Field 1 (x: 960, y: 420)
-  const sample1 = sampleSpatialLight(fields, 960, 420, { lighting: true });
-  assert.equal(sample1.contributions.length, 1);
-  assert.equal(sample1.contributions[0].id, 'cobalt-intersection');
-
-  // 2. Solidly in Field 2 (x: 1350, y: 420)
-  const sample2 = sampleSpatialLight(fields, 1350, 420, { lighting: true });
-  assert.equal(sample2.contributions.length, 1);
-  assert.equal(sample2.contributions[0].id, 'magenta-transit-wash');
-
-  // 3. Right at boundary (x: 1170, y: 420)
-  const sampleBoundary = sampleSpatialLight(fields, 1170, 420, { lighting: true });
-  assert.equal(sampleBoundary.contributions.length, 2, 'boundary sample blends both neighboring fields');
-  assert.ok(sampleBoundary.weight > 0 && sampleBoundary.weight <= 0.65, 'boundary weight stays capped');
-  assert.equal(Number((sampleBoundary.weight + sampleBoundary.neutral).toFixed(4)), 1, 'neutral remainder maintained');
-
-  // Tie-handling & order independence:
-  const sampleBoundaryReversed = sampleSpatialLight([field2, field1], 1170, 420, { lighting: true });
-  assert.deepEqual(sampleBoundary, sampleBoundaryReversed, 'field evaluation is order-independent and tie-stable');
-
-  // 4. Long surface crossing fields is split into segments and spatially sampled
-  const mapAppearance = {
-    surfaces: [
-      { id: 'crossing-apron', bounds: { x: 1050, y: 440, w: 300, h: 50 }, material: 'coolConcrete', weathered: true, curb: true, segmentSpan: 100 },
-      { id: 'short-pad', bounds: { x: 900, y: 440, w: 100, h: 50 }, material: 'coolConcrete' },
-    ],
-    lighting: { fields },
-  };
-
-  const groundItems = resolveGroundAppearance(mapAppearance, { palette: 'signature', lighting: true, wear: true });
-  const crossingItem = groundItems.find(i => i.id === 'crossing-apron');
-  assert.ok(crossingItem, 'crossing-apron item found');
-  const fillOps = crossingItem.ops.filter(op => op.op === 'fillRect');
-  assert.equal(fillOps.length, 3, 'long surface with w:300 and segmentSpan:100 splits into 3 fillRect segments');
-  assert.notEqual(fillOps[0].color, fillOps[2].color, 'segment 1 (Field 1 side) differs in color from segment 3 (Field 2 side)');
-  assert.notEqual(fillOps[0].color, fillOps[1].color, 'segment 1 differs from transition segment 2');
-
-  const shortItem = groundItems.find(i => i.id === 'short-pad');
-  const shortFills = shortItem.ops.filter(op => op.op === 'fillRect');
-  assert.equal(shortFills.length, 1, 'surface within span threshold emits exactly 1 fillRect');
-
-  // Conditional splitting: surfaces only split when lighting:true and field influence overlaps
-  const unlitGround = resolveGroundAppearance(mapAppearance, { palette: 'signature', lighting: false, wear: true });
-  const unlitCrossing = unlitGround.find(i => i.id === 'crossing-apron');
-  const unlitFills = unlitCrossing.ops.filter(op => op.op === 'fillRect');
-  assert.equal(unlitFills.length, 1, 'when lighting is false, long surface emits exactly 1 fillRect without splitting');
-
-  const remoteAppearance = {
-    surfaces: [
-      { id: 'remote-apron', bounds: { x: 3000, y: 3000, w: 400, h: 50 }, material: 'coolConcrete' },
-    ],
-    lighting: { fields },
-  };
-  const remoteGround = resolveGroundAppearance(remoteAppearance, { palette: 'signature', lighting: true, wear: true });
-  const remoteFills = remoteGround.find(i => i.id === 'remote-apron').ops.filter(op => op.op === 'fillRect');
-  assert.equal(remoteFills.length, 1, 'surface outside all lighting fields emits exactly 1 fillRect without splitting');
 });
 
 test('appearance and readability stay presentation-only: no simulation, server or map code imports them', () => {

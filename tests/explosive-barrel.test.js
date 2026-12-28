@@ -164,7 +164,7 @@ test('explosive barrel carries profile and fuse through projection and wire code
         end: () => {},
         draw: (binding, w, h, x, y, angle, opts, shadow, style) => draws.push({ binding, tint: style.tint }),
       };
-      drawProps(g, propImages, new Map([[body.id, body]]), [], [], {}, [], { nearView: () => true, lowLod: false, medLod: false }, {});
+      drawProps(g, propImages, new Map([[body.id, body]]), [], { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: () => true, lowLod: false, medLod: false }, {});
       return { draws, rings };
     };
     const crateDraw = renderOne(projCrate);

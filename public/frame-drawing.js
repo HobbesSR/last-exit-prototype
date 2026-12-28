@@ -11,7 +11,8 @@ import { count } from '/shared/profiler.ts';
 import { pointIsLit, seesActor, createShapeVisibility, LOD_LOW_ZOOM, LOD_MEDIUM_ZOOM } from '/shared/view.ts';
 import { outline, shapeOf } from '/shared/shape.ts';
 import { bodyRadius, bodyShape } from '/shared/physics/presentation-geometry.ts';
-import { sampleSpatialLight, resolvePropAppearance, PICKUP_KIND_COLOURS } from './appearance.js';
+import { PICKUP_KIND_COLOURS } from './appearance.js';
+import { NEUTRAL_LIGHT, lightColor } from './map-light.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { itemTier } from './weapon-tiers.js';
 import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
@@ -44,6 +45,15 @@ export class FrameView {
       return flags;
     };
     this.concealed = (x, y) => ((flagAt(x, y) ?? FOG_CONCEALED) & FOG_CONCEALED) !== 0;
+    /** The map's light at a point (`mapLight`), set when the map is recorded. */
+    this.light = () => NEUTRAL_LIGHT;
+    /** The frame's event glows (`resolveEventLights`). */
+    this.eventLights = [];
+    /** A colour as it looks at a point: under the map's light, lifted by any glow. For what is drawn above the glow layer. */
+    this.shine = (x, y, color = NEUTRAL_LIGHT) => {
+      const lit = lightColor(color, this.light(x, y));
+      return this.eventLights.length ? liftByEventLight(lit, eventLightAt(this.eventLights, x, y)) : lit;
+    };
     this.lit = (x, y) => !this.fogged || pointIsLit(this.sight, flagAt, x, y);
   }
   setSight(sight, points = [], flags = []) {
@@ -217,7 +227,10 @@ export function drawOpenedTrunks(g, points, opened, view, openBoots = new Map())
       ? view.nearView(boot.bounds.x + boot.bounds.w / 2, boot.bounds.y + boot.bounds.h / 2, Math.max(boot.bounds.w, boot.bounds.h) / 2)
       : view.nearView(point.x, point.y, 20);
     if (!seen) continue;
-    if (boot) { drawShapes(g, boot.items, { color: boot.color }); continue; }
+    if (boot) {
+      const light = view.light(point.x, point.y);
+      drawShapes(g, boot.items, { color: role => lightColor(boot.color(role), light) }); continue;
+    }
     const { x, y, normal } = point;
     const tx = -normal.y * OPEN_HATCH.halfWidth, ty = normal.x * OPEN_HATCH.halfWidth;
     for (const { offset, width, colour } of OPEN_HATCH.strokes) {
@@ -261,8 +274,8 @@ export function drawHookFlights(g, flights, bodies, { fogged, lit, nearView, zoo
   }
 }
 
-/** Loose props, lit by the map's light fields and any event light; props carrying an item are drawn as items. */
-export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLights, view, shadow) {
+/** Loose props, lit by the map's light and any event light; props carrying an item are drawn as items. */
+export function drawProps(g, propImages, bodies, items, view, shadow) {
   const { nearView } = view, lod = frameLod(view);
   const drawnItems = new Set(items.map(item => item.id));
   const zoom = view.zoom ?? 1;
@@ -271,14 +284,11 @@ export function drawProps(g, propImages, bodies, items, fields, artOpts, eventLi
     if (body.kind !== 'prop' || body.owner?.kind === 'container' || (body.owner?.kind === 'item' && drawnItems.has(body.owner.itemId)) || (body.itemId != null && drawnItems.has(body.itemId))) continue;
     const shape = body.shape;
     if (!nearView(body.x, body.y, bodyRadius(shape))) continue;
-    const propLight = sampleSpatialLight(fields, body.x, body.y, artOpts);
     const isBarrel = body.owner?.kind === 'prop' && body.owner.profile === 'explosive-barrel';
     const fuse = isBarrel ? body.owner.fuse : undefined;
     const baseFill = isBarrel ? (fuse != null && (fuse & 2) ? 0xffd95c : 0xc94230) : 0x94bcb6;
     const baseStroke = isBarrel ? (fuse != null ? 0xffe896 : 0xff9a5c) : 0x20383e;
-    const { fill: propFill, stroke: propStroke } = resolvePropAppearance(baseFill, baseStroke, propLight, artOpts);
-    const propLift = eventLights.length ? eventLightAt(eventLights, body.x, body.y) : [0, 0, 0];
-    const fill = liftByEventLight(propFill, propLift), stroke = liftByEventLight(propStroke, propLift);
+    const fill = view.shine(body.x, body.y, baseFill), stroke = view.shine(body.x, body.y, baseStroke);
     if (shape.kind === 'circle' || shape.kind === 'box') {
       const w = shape.kind === 'circle' ? shape.radius * 2 : shape.hx * 2;
       const h = shape.kind === 'circle' ? shape.radius * 2 : shape.hy * 2;
@@ -321,7 +331,7 @@ const frameLod = ({ lowLod, medLod }) => lowLod ? 'low' : medLod ? 'med' : 'high
  * `shadow` is the palette's ground shadow: the picture tinted flat and scaled about the body's centre (#1695 A2, B2).
  */
 export function drawContainers(images, bodies, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod, tint: NEUTRAL_LIGHT };
   const context = { ink, variant: '', rimWidth: undefined };
   images.begin();
   for (const body of bodies.values()) {
@@ -330,6 +340,7 @@ export function drawContainers(images, bodies, view, shadow, ink) {
     const { hx, hy } = body.shape;
     if (!nearView(body.x, body.y, hx + hy)) continue;
     context.variant = owner.variant;
+    drawOpts.tint = view.shine(body.x, body.y);
     context.rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, Math.min(hx, hy) * 2);
     images.draw(containerBinding(owner.variant, owner.opened), hx * 2, hy * 2, body.x, body.y, body.angle, context, shadow, drawOpts);
   }
@@ -338,13 +349,14 @@ export function drawContainers(images, bodies, view, shadow, ink) {
 
 /** Doors and gates: what the view remembers when fogged, the truth otherwise (#1699). */
 export function drawGates(images, gates, view, shadow, ink) {
-  const { nearView } = view, lod = frameLod(view), drawOpts = { lod };
+  const { nearView } = view, lod = frameLod(view), drawOpts = { lod, tint: NEUTRAL_LIGHT };
   const context = { ink, stale: false, rimWidth: undefined };
   images.begin();
   for (const gate of gates) {
     if (!nearView(gate.x, gate.y, 60)) continue;
     const binding = gateBinding(gate), box = gateShape(gate);
     context.stale = gate.stale;
+    drawOpts.tint = view.light(gate.x, gate.y);
     context.rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, Math.min(box.w, box.h));
     if (gate.kind === 'door') {
       const vertical = box.h > box.w;
@@ -392,7 +404,9 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
     const binding = pickupBinding(item, bindingOpts);
     const weapon = item.kind === 'weapon' && binding !== ART_BINDINGS['pickup.unknown'];
     const size = weapon && lod !== 'low' ? GROUND_WEAPON.size : null;
-    pickupImages.draw(binding, size, size, ix, iy, 0, context, drawShadow, weapon ? weaponOpts : drawOpts);
+    const opts = weapon ? weaponOpts : drawOpts;
+    opts.tint = view.shine(ix, iy);
+    pickupImages.draw(binding, size, size, ix, iy, 0, context, drawShadow, opts);
     if (lod !== 'high') continue;
     const cellPips = item.kind === 'cell' && Number.isInteger(item.capacity) && item.capacity >= 1 && item.capacity <= 3;
     if (item.kind === 'cell' && !cellPips && item.charge > 0) {
@@ -427,7 +441,7 @@ export function drawSensors(fixed, images, sensors, view, shadow, ink) {
     if (!nearView(sensor.x, sensor.y, 200)) continue;
     drawEffect(fixed, SENSOR, sensor, { now });
     images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0,
-      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, shadow, { lod });
+      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, shadow, { lod, tint: view.light(sensor.x, sensor.y) });
   }
   images.end();
 }
@@ -460,10 +474,10 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
   images.begin();
   for (const trap of traps) {
     if (trap.spent || !lit(trap.x, trap.y)) continue;
-    const heading = trap.heading || 0;
+    const heading = trap.heading || 0, drawOpts = { lod, tint: view.shine(trap.x, trap.y) };
     if (trap.kind === 'mine') {
       if (!nearView(trap.x, trap.y, 20)) continue;
-      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, drawOpts);
     } else if (trap.kind === 'spider') {
       // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
       const ringInView = nearView(trap.homeX, trap.homeY, 240);
@@ -473,13 +487,13 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
         drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, lowLod });
       }
       if (spiderInView) {
-        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(26) }, shadow, { lod });
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(26) }, shadow, drawOpts);
       }
     } else {
       if (trap.kind === 'flame') field ??= flameField(contentId);
       if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
-      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind, rimWidth: pen(38) }, shadow, { lod });
-      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(14) }, shadow, { lod });
+      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind, rimWidth: pen(38) }, shadow, drawOpts);
+      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(14) }, shadow, drawOpts);
       if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
         if (trap.firing) (active ??= []).push(trap);
         else drawFlameField(flameG, trap, field, zoom);

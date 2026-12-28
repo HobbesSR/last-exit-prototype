@@ -5,7 +5,7 @@ import { stampBuiltMap } from '../map/micro/adapter.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { HUT } from './helpers/hut-template.js';
 import { shapeOf } from '../shared/shape.ts';
-import { getCanonicalFields, resolveGroundAppearance, sampleSpatialLight } from '../public/appearance.js';
+import { mapLight } from '../public/map-light.js';
 
 const cell = (x, y) => ({ x, y });
 
@@ -115,41 +115,10 @@ test('stampBuiltMap emits fields by default without changing geometry, RNG draws
   assert.ok(enabled.map.appearance.lighting.fields.length > 0);
 });
 
-test('generated regional fields resolve through lighting samples and spatial ground splitting', () => {
-  const fields = regionalLightingFields(fixture(), origin);
-  const left = sampleSpatialLight(fields, origin.x + 50, origin.y + 50, { lighting: true });
-  const right = sampleSpatialLight(fields, origin.x + 350, origin.y + 50, { lighting: true });
-  assert.ok(left.weight > 0);
-  assert.ok(right.weight > 0);
-
-  const boundary = sampleSpatialLight(fields, origin.x + 400 / 3, origin.y + 75, { lighting: true });
-  const reversed = sampleSpatialLight([...fields].reverse(), origin.x + 400 / 3, origin.y + 75, { lighting: true });
-  assert.deepEqual(boundary, reversed, 'canonical field order makes generated blend independent of array order');
-  assert.ok(boundary.contributions.length > 1, 'sample blends overlapping generated regional fields');
-  assert.ok(boundary.weight <= 0.65);
-  assert.equal(Number((boundary.weight + boundary.neutral).toFixed(6)), 1);
-
-  const appearance = {
-    surfaces: [{ id: 'district-crossing', bounds: { x: origin.x, y: origin.y + 20, w: 400, h: 40 }, material: 'coolConcrete', segmentSpan: 100 }],
-    lighting: { fields },
-  };
-  const lit = resolveGroundAppearance(appearance, { lighting: true });
-  const fills = lit.find(item => item.id === 'district-crossing').ops.filter(op => op.op === 'fillRect');
-  assert.equal(fills.length, 4);
-  assert.ok(new Set(fills.map(op => op.color)).size > 1, 'segments receive their local generated field color');
-
-  const unlit = resolveGroundAppearance(appearance, { lighting: false });
-  const unlitFills = unlit.find(item => item.id === 'district-crossing').ops.filter(op => op.op === 'fillRect');
-  assert.equal(unlitFills.length, 1);
-});
-
-test('canonical cache is keyed by array identity and a fresh array sees changed fields', () => {
-  const fields = regionalLightingFields(fixture(), origin);
-  const cached = getCanonicalFields(fields);
-  assert.equal(getCanonicalFields(fields), cached);
-  const changed = [...fields, { id: 'extra-field', bounds: { x: 0, y: 0, w: 1, h: 1 } }];
-  const fresh = getCanonicalFields(changed);
-  assert.notEqual(fresh, cached);
-  assert.equal(fresh.length, cached.length + 1);
-  assert.equal(getCanonicalFields(fields).length, cached.length, 'the original immutable array keeps its own cached view');
+test('generated regional fields light the map, blending where districts meet', () => {
+  const fields = regionalLightingFields(fixture(), origin), light = mapLight(fields);
+  const inside = light(origin.x + 50, origin.y + 50), edge = light(origin.x + 400 / 3, origin.y + 75);
+  assert.notEqual(inside, 0xffffff);
+  assert.notEqual(edge, inside, 'the boundary takes some of its neighbour');
+  assert.equal(mapLight([...fields].reverse())(origin.x + 400 / 3, origin.y + 75), edge, 'array order does not matter');
 });
