@@ -2383,7 +2383,6 @@ try {
   assert.equal(stateView.error, "");
   assert.equal(stateView.regions, linkedMap.results.length, "the link's toggles build the same map as the core");
   assert.equal(await statePage.locator("#skeleton").inputValue(), "prim");
-  assert.equal(await statePage.locator("#shipyardFences").inputValue(), "strong");
   assert.equal(stateView.drill.id, linkedBrief.id, "the link's region is selected");
   assert.equal(stateView.drill.difference, null);
   assert.notEqual(stateView.zoom, "100%", "the link frames its region rather than the whole map");

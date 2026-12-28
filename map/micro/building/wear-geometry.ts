@@ -330,7 +330,7 @@ export const DEPOT_WAREHOUSE_MARKS: Marks = Object.freeze<Marks>({
   },
 });
 
-// Plant sheds (`plant`) and a fenced depot's sheds, used by ../strategies/plant.ts and depot-compound.ts.
+// Plant sheds (`plant`) and a fenced depot's sheds, used by ../strategies/plant.ts and depot.ts.
 // They fit a building 4 cells square.
 
 export const PLANT_SHED_MARKS: Marks = Object.freeze<Marks>({

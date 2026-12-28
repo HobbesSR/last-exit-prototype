@@ -138,7 +138,7 @@ counts.
 | [`checkpoint`](54.2-structures.md#checkpoint) | friction | a controlled crossing: a barrier line closed side to side, one gate, a guard post at it | — |
 | [`junkyard`](54.2-structures.md#junkyard-and-refuse) | friction | sorting banks, open service drive and recovery bay | — |
 | [`refuse`](54.2-structures.md#junkyard-and-refuse) | friction | clusters of mostly low discarded material | — |
-| [`laydown`](54.2-structures.md#laydown) (experimental) | friction | a works' or depot's yard stock: rows of pallets, pipes and reels, and debris | — |
+| [`laydown`](54.2-structures.md#laydown) | friction | a works' or depot's yard stock: rows of pallets, pipes and reels, and debris | — |
 | [`park`](54.2-structures.md#park) | friction | overgrown ground: tree clumps and hedge runs with door-wide gaps, soft cover, open sight | — |
 | [`hut`](54.2-structures.md#hut) | structure | one building in its yard: walls, door, windows, roof | — |
 | [`depot`](54.2-structures.md#depot) | structure | warehouses, industrial crate aisles and sealed freight in large yards | — |

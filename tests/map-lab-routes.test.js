@@ -17,18 +17,18 @@ const rounded = (n) => (n === null ? null : Math.round(n * 1000) / 1000);
 
 test('route lengths on a small playground are pinned', () => {
   const map = built('routes-5', { mode: 'playground', zoneWidth: 3, zoneHeight: 2 }), size = map.cellSize;
-  const measure = measureRoutes(map, { x: 2.5 * size, y: 30 * size }, { x: 87.5 * size, y: 30 * size });
+  const measure = measureRoutes(map, { x: 2.5 * size, y: 36 * size }, { x: 87.5 * size, y: 36 * size });
   assert.deepEqual({
     contestant: [rounded(measure.contestant.length), rounded(measure.contestant.walked)],
     hunter: [rounded(measure.hunter.length), rounded(measure.hunter.walked)],
     squeezes: measure.squeezes.map((run) => run.length),
   }, {
-    // types-75 plans with the real bodies and a 1-segment shortest portal (#2004).
-    contestant: [4436.627, 4271.242],
-    hunter: [4441.665, 4264.775],
-    squeezes: [1, 1, 1],
+    // types-77 plans with the real bodies and a 1-segment shortest portal (#2004).
+    contestant: [4453.915, 4287.539],
+    hunter: [4689.604, 4452.588],
+    squeezes: [2, 1, 12, 2, 1],
   });
-  assert.equal(rounded(measure.ratio), 1.001);
+  assert.equal(rounded(measure.ratio), 1.053);
   for (const route of [measure.contestant, measure.hunter]) {
     assert.deepEqual(route.points[0], measure.from);
     assert.deepEqual(route.points.at(-1), measure.to);

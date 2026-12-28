@@ -383,7 +383,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-13` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-14` (`map/live.ts`): the authored chain library at
 48 world units per cell, on the diamond zone plan at its default size (55),
 yielding a 17,280 by 8,640 map. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
@@ -412,8 +412,8 @@ versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-r
 From `chain-live-13`, contestants find tools through loot sites. Loose tool
 rolls include the normal stack for a throwable. A recipe can explicitly
 request the old kit ([20.3](20.3-builders-decomposition.md#starter-tools)).
-The [search trial](17.8-loot-rework.md#searching-for-equipment-2211) runs
-in the combined preview alongside irregular districts (#2211).
+The [search rules](17.8-loot-rework.md#searching-for-equipment-2211) say where
+builders put them (#2211).
 
 ## Hook profile (#446)
 
