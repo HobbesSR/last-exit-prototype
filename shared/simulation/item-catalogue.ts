@@ -94,8 +94,10 @@ export function toolCooldown(id: string): Tick | undefined {
 function resolveWeapon(content: MatchContent, item: WeaponDefinition): WeaponDefinition {
   const { magazine: authoredMagazine, weaponType, tier, ...definition } = item;
   const legacy = tier === 1;
-  const spec = legacy ? content.weapons[weaponType] : item.spec;
-  if (!spec) throw new RangeError(`Content is missing weapon tuning for ${weaponType}`);
+  const authored = legacy ? content.weapons[weaponType] : item.spec, shift = content.weaponDamageShift?.[weaponType];
+  if (!authored) throw new RangeError(`Content is missing weapon tuning for ${weaponType}`);
+  const spec = shift === undefined ? authored : { ...authored, damage: authored.damage + shift };
+  if (!(Number.isFinite(spec.damage) && spec.damage >= 0)) throw new RangeError(`Content shifts ${item.id} to ${spec.damage} damage`);
   const magazine = content.reloading
     ? (legacy ? undefined : authoredMagazine) ?? content.reloading.weapons[weaponType]
     : undefined;
@@ -121,6 +123,9 @@ export function itemCatalogue(content: MatchContent): readonly ItemDefinition[] 
   const selectedIds = new Set(ids);
   if (selectedIds.size !== ids.length) throw new RangeError('Duplicate item definition in content');
   const weaponTiers = new Set<string>();
+  for (const type of Object.keys(content.weaponDamageShift ?? {})) {
+    if (!Object.hasOwn(content.weapons, type)) throw new RangeError(`Damage shift for unknown weapon ${type}`);
+  }
   for (const id of Object.keys(content.itemLabels ?? {})) {
     if (!selectedIds.has(id)) throw new RangeError(`Label override for unselected item ${id}`);
   }

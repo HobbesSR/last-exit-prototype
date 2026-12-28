@@ -1,4 +1,4 @@
-import type { MapSize, MatchContent, Role, Tick } from '../types.ts';
+import type { MapSize, MatchContent, Role, Tick, WeaponType } from '../types.ts';
 import { CONTENT_FILES, CONTENT_SETS } from '../config/content.ts';
 import { actorSizes, type ActorSizes, type RoleGeometry } from '../config/body.ts';
 import { reachLimit } from '../config/reach.ts';
@@ -7,8 +7,8 @@ import { reachLimit } from '../config/reach.ts';
 type ReachName = Exclude<keyof MatchContent['reaches'], 'basis'>;
 
 // Compile-time key checks on the content files (review 1742 on #1985): a file whose top-level keys are not
-// `MatchContent` keys, whose role geometry names a size `RoleGeometry` does not have, or whose reaches or respawn name
-// an unknown rule, fails `npm run typecheck`
+// `MatchContent` keys, whose role geometry names a size `RoleGeometry` does not have, whose reaches or respawn name
+// an unknown rule, or whose `weaponDamageShift` names an unknown weapon (review 1935), fails `npm run typecheck`
 // with the offending key in the message.
 type Files = typeof CONTENT_FILES;
 type UnknownKeys = { [Id in keyof Files]: Exclude<keyof Files[Id], keyof MatchContent | 'extends'> }[keyof Files];
@@ -20,9 +20,11 @@ type UnknownGeometryKeys = { [Id in keyof Files]: Files[Id] extends { actorPhysi
 type UnknownRuleKeys = { [Id in keyof Files]:
   | (Files[Id] extends { reaches: infer R } ? Exclude<keyof R, keyof MatchContent['reaches']> : never)
   | (Files[Id] extends { respawn: infer R } ? Exclude<keyof R, keyof MatchContent['respawn']> : never) }[keyof Files];
+type UnknownShiftKeys = { [Id in keyof Files]: Files[Id] extends { weaponDamageShift: infer S } ? Exclude<keyof S, WeaponType> : never }[keyof Files];
 type NoKeys<K> = [K] extends [never] ? true : K;
 /** `true` while every content file's keys are known; otherwise the unknown keys, which `true` cannot satisfy. */
-export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryKeys>, NoKeys<UnknownRuleKeys>] = [true, true, true];
+export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryKeys>, NoKeys<UnknownRuleKeys>, NoKeys<UnknownShiftKeys>]
+  = [true, true, true, true];
 
 // The values a match's `MatchContent` is pinned to, and the copy it takes of them.
 /*
@@ -141,6 +143,8 @@ function deepFreeze<T>(value: T): T {
 // content-21 adopts content-common-tier-1 (#1826, #1986): bandages and loose ammunition
 //   (ammo-pistol, ammo-automatic, ammo-shotgun) move to catalogue tier 0; medkit and 1-charge cell stay tier 1.
 // content-22 derives gladiator navigation clearance from the physics body and scale margin (#2037).
+// content-bleed-3: opt-in longer bleed, so a bandage is worth reaching: 2.5% of what is pending each step, at least 0.5, and
+//   1.5 times the bleed per hit with direct damage cut to match (`weaponDamageShift`, and the kits' melee damage).
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 

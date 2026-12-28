@@ -209,6 +209,11 @@ export interface MatchContent extends MatchRules {
   /** Additional loot labels for selected item definitions, by item ID. */
   itemLabels?: Readonly<Record<string, readonly string[]>>;
   weapons: WeaponTable<WeaponSpec>;
+  /**
+   * Added to each projectile's direct damage at every tier, by weapon: how a set moves damage into bleed. `weapons` keeps
+   * the unshifted tier-1 damage, so read a weapon's damage from `itemCatalogue`, which applies the shift.
+   */
+  weaponDamageShift?: Partial<Record<WeaponType, number>> | undefined;
   kits: Record<Kit, KitSpec>;
   durationTicks: Tick;
   /** Optional per-map-size match duration overrides (#1626); falls back to `durationTicks`. */
