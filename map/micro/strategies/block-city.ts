@@ -1,3 +1,4 @@
+import { moodLights, openingSpill, type MoodLight } from '../mood.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { ElementTemplate } from '../../../shared/map/element.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
@@ -42,6 +43,8 @@ const AWNING = { chance: 0.8, deep: 0.75, past: 0.2 };
 const AWNING_PAINTS: readonly ColourName[] = ['weatheredCoral', 'storefrontTeal', 'fadedMint', 'oldSignRed'];
 /** The most roof signs on a block. The rest of its roofs stay quiet (11.2.3 "Read the captures"). */
 const SIGNS = 2;
+/** How often a shop is lit, and the colours the shops of a block take in turn. */
+const NEON = { chance: 0.55, tints: ['showtimeMagenta', 'hotOrange', 'signalCyan', 'hotPink'] satisfies ColourName[] };
 /** The shortest front with room for a door beside a window, in cells. */
 const SHOPFRONT = 6;
 
@@ -143,6 +146,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   // One corner room of the region is wrecked.
   const corners = blocks.flatMap(b => b.rooms.filter(r => r.faces.length > 1 && Math.min(r.w, r.h) >= 4)), wreck = corners[random.int(0, Math.max(0, corners.length - 1))];
   let missed = 0, ways = 0, broken = 0;
+  const neon: MoodLight[] = [], signs = rng(brief.seed, 'block-neon');
   for (const [i, block] of blocks.entries()) {
     const { rooms } = block, { connections, widths, centers } = openBlock(block, random), wear = random.next();
     const awnings = new Map([...new Set(rooms.map(r => r.premises))].filter(() => random.next() < AWNING.chance).map(p => [p, AWNING_PAINTS[random.int(0, AWNING_PAINTS.length - 1)]!]));
@@ -166,6 +170,13 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
       canopies.push({ x: over.x / size, y: over.y / size, w: over.w / size, h: over.h / size });
       return [...found, { room, decal: { ...over, side, marks: 'awning' as const, theme: paint } }];
     });
+    // About half the shops still have their lights on: a hard-edged room, thrown out through its glass onto the pavement.
+    const shops = new Map([...new Set(rooms.filter(r => r.use === 'shop').map(r => r.premises))].filter(() => signs.next() < NEON.chance).map((p, n) => [p, NEON.tints[(i + n) % NEON.tints.length]!]));
+    for (const { x, y, w, h, premises, use } of rooms) if (use === 'shop' && shops.has(premises)) neon.push({ shape: { x, y, w, h }, tint: shops.get(premises)!, intensity: 0.42, edge: 0, indoor: true });
+    for (const o of realization.openings) {
+      const room = rooms.find(r => r.id === o.a || r.id === o.b)!, tint = room.use === 'shop' ? shops.get(room.premises) : undefined;
+      if (tint && (o.a === OUTSIDE || o.b === OUTSIDE)) neon.push({ shape: openingSpill(o, room, o.kind === 'door' ? 1.8 : 2.6, 0.35), tint, intensity: 0.45, brightness: 1.6, edge: 0.3 });
+    }
     // Signs stand on the largest shops' roofs, and patches and stains keep to the first of them.
     const signed = rooms.filter(r => r.use === 'shop' && r.faces.length && r !== wreck).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, SIGNS), worn = signed[0] ?? rooms[0];
     for (const [k, piece] of split.pieces.entries()) {
@@ -188,10 +199,13 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   const furniture = furnishRooms(rooms, room => JOBS[room.use], [...kept, ...loot.map(site => lootFloor(site, size))], random, size, 'block', []);
   const cars = parkCars(boxes, fill.has, [...kept, ...canopies], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...glass, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });
-  const elements = [...building, ...furniture, ...cars.map(c => c.element), ...outside];
+  // Cobalt over each crossing of the streets. The stretches between crossings stay dark for the shopfronts.
+  const crossings = boxes.filter(b => boxes.some(o => o.x === b.x + BLOCK + STREET && o.y === b.y + BLOCK + STREET))
+    .map((b): MoodLight => ({ shape: { x: b.x + BLOCK, y: b.y + BLOCK, w: STREET, h: STREET }, tint: 'cobaltBlue', intensity: 0.45, brightness: 1.6, edge: 2 }));
+  const elements = [...building, ...furniture, ...cars.map(c => c.element), ...outside], lit = moodLights(brief, () => [...crossings, ...neon]);
   // A room's area already covers its furniture.
   const areas = [...building, ...cars.map(c => c.element), ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('City blocks left their fill.');
-  return { ...builtRegion(brief, elements, loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
+  return { ...builtRegion(brief, [...elements, ...lit], loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
     ways, brokenWindows: broken, awnings: canopies.length, cars: cars.length, unreachableRooms: rooms.filter(r => !depth.has(r.id)).length, missedOpenings: missed, furniture: furniture.length, outside: outside.length }), sealed };
 }

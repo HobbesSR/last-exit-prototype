@@ -170,8 +170,9 @@ export function makeArenaScene(api) {
      */
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
-      const light = mapLight(lightingFields(map.appearance, { overrides: this.overrides }), { lighting: this.lighting, overrides: this.overrides });
-      this.view.light = light; this.tileCache.setLight(bakeMapLight(light, map));
+      const fields = lightingFields(map.appearance, { overrides: this.overrides }), lit = { lighting: this.lighting, overrides: this.overrides };
+      const light = this.view.light = mapLight(fields, lit), baked = bakeMapLight(light, map);
+      this.tileCache.setLight(baked, fields.some(f => f.indoor) ? bakeMapLight(mapLight(fields, { ...lit, roof: true }), map) : baked);
       this.labels.forEach(l => l.destroy()); this.labels = [];
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));

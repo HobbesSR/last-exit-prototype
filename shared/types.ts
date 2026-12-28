@@ -581,10 +581,18 @@ export interface LightingFocalEdgeAppearance {
 
 export interface LightingFieldAppearance {
   id: string;
+  /** The lit box, or the box round `points`. */
   bounds: Box;
+  /** A lit polygon, concave or not. Without it the whole of `bounds` is lit. */
+  points?: Vec2[] | undefined;
   tint?: ColourName | undefined;
   intensity?: number | undefined;
+  /** 1 only colours what is there. Up to 2 also brightens it, so a pool shows on dark ground. */
+  brightness?: number | undefined;
+  /** How far the light fades out past its shape, in world units. 0 is a sharp edge. */
   falloff?: number | undefined;
+  /** Light inside a building: it stays off the roof over it. */
+  indoor?: boolean | undefined;
   focalEdge?: LightingFocalEdgeAppearance | undefined;
 }
 

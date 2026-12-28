@@ -48,6 +48,8 @@ These hold for every entry in the catalogue's parts (54.1 to 54.4), so the entri
 - **Parameters:** what is intrinsic to the type goes in its class rule, and
   what varies with position comes from the zone (52). The parameters named
   in the entries are proposals.
+- **Drawn light** (experimental, off by default): every type accepts `moodLights: 'on'` and draws its own light
+  ([29.4.2](29.4.2-appearance-and-lighting.md#drawn-light)). It changes nothing that stands.
 - **Fitting the region** (Corey, 2026-10-02, 17 M24): the type's decomposer
   decides. If it can't make a subregion with what one of the type's builders
   needs, it may hand that subregion to a different builder, and the `open`

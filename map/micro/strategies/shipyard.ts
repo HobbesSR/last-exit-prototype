@@ -1,3 +1,4 @@
+import { moodLights, type MoodLight } from '../mood.ts';
 import { rect } from '../../../shared/shape.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
@@ -93,6 +94,18 @@ function freightLoot(brief: RegionBrief, elements: RegionElement[], loads: Load[
   return [...field.placed];
 }
 
+/** Two floodlights over each yard, cobalt from one corner and amber from the opposite one, with a dark band where neither reaches. */
+function floodlights(brief: RegionBrief): MoodLight[] {
+  const minimum = WIDTH + 2 * EDGE, mask = createFillMask(brief), primary = largestRectangle(mask, minimum, SHORT + 2 * EDGE);
+  if (!primary) return [];
+  return [...connectedBays(mask, primary, minimum, SHORT + 2 * EDGE)].flatMap(({ x, y, w, h }): MoodLight[] => {
+    const reach = 0.82, flip = draw(brief.seed, x, y, 40) < 0.5, right = x + w, bottom = y + h;
+    const [a, b] = flip ? [[{ x: right, y }, { x: right - w * reach, y }, { x: right, y: y + h * reach }], [{ x, y: bottom }, { x: x + w * reach, y: bottom }, { x, y: bottom - h * reach }]]
+      : [[{ x, y }, { x: x + w * reach, y }, { x, y: y + h * reach }], [{ x: right, y: bottom }, { x: right - w * reach, y: bottom }, { x: right, y: bottom - h * reach }]];
+    return [{ shape: a!, tint: 'cobaltBlue', intensity: 0.5, brightness: 1.5, edge: 0.4 }, { shape: b!, tint: 'sodiumAmber', intensity: 0.45, brightness: 1.35, edge: 0.4 }];
+  });
+}
+
 /** One portal proof covers every bay, including turns between irregular arms. Only hints both sides agree on take
  * chain-link, so a stretch one side suggested walling stays open (#2050). */
 export function buildShipyard(brief: RegionBrief): BuiltRegion {
@@ -132,7 +145,7 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   });
   const elements = [...coordinator.elements];
   return attestPortalConnectivity(
-    builtRegion(brief, elements, freightLoot(brief, elements, loads), [], {
+    builtRegion(brief, [...elements, ...moodLights(brief, () => floodlights(brief))], freightLoot(brief, elements, loads), [], {
       fences: fence.elements.length, loads: loads.length, sealed: loads.filter(l => l.opening === 'sealed').length,
       through: loads.filter(l => l.opening === 'both').length,
       long: loads.filter(l => l.length === LONG).length,

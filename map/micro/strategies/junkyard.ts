@@ -1,3 +1,4 @@
+import { moodLights, pool } from '../mood.ts';
 import { atan2, cos, hypot, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { cellKey } from '../../kernel/cell.ts';
@@ -187,8 +188,16 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   arms.forEach((arm, i) => sortBanks(brief, yard, arm, i ? arm.w >= arm.h : alongX, i));
   if (!yard.elements.length) return buildRefuse(brief);
   handOffLobes(brief, yard, arms);
-  const retained = context.brief, elements = [...yard.elements];
-  return context.attest(builtRegion(retained, elements, placeSalvageLoot(retained, elements)));
+  const retained = context.brief, elements = [...yard.elements], loot = placeSalvageLoot(retained, elements), size = brief.cellSize;
+  // A work lamp on the crane and one in the office. The banks of scrap between them stay dark.
+  const lit = moodLights(retained, () => {
+    const crane = elements.find(e => e.label.startsWith('yard-crane')), office = elements.find(e => e.label.startsWith('yard-office'));
+    return [
+      ...(crane ? [{ shape: pool((crane.x + crane.template.w / 2) / size, (crane.y + crane.template.h / 2) / size, 3), tint: 'hotOrange', intensity: 0.45, brightness: 1.8, edge: 2.5 } as const] : []),
+      ...(office ? [{ shape: { x: office.x / size, y: office.y / size, w: office.template.w / size, h: office.template.h / size }, tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : []),
+    ];
+  });
+  return context.attest(builtRegion(retained, [...elements, ...lit], loot));
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({

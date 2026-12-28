@@ -1,3 +1,4 @@
+import { moodLights, pool, type MoodLight } from '../mood.ts';
 import {
   attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, createRegionMask, draw, elementShapes,
   expectPlaced, largestRectangle, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
@@ -471,7 +472,13 @@ export function buildPlant(brief: RegionBrief): BuiltRegion {
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['hallway-end', 'alcove', 'cover'] },
   ];
   const loot = placeExplicitLoot(brief, elements, requests, { coreElements, avoid: standingRoom([{ ...centre, radius: 2 * size, reach: size / 2 }]) });
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements, {
+  // A lamp at each gate, up to three presses glowing hot, and the court lit cold. The roads between stay dark, so no light draws the way in.
+  const lit = moodLights(brief, () => [
+    ...served.map(({ blocks }): MoodLight => { const end = blocks.at(-1)!; return { shape: pool(end.x + 1, end.y + 1, 2), tint: 'sodiumAmber', intensity: 0.45, brightness: 1.5, edge: 2 }; }),
+    ...[...new Set(machines.values())].filter(m => m.form === 'press').slice(0, 3).map(({ x, y, w, h }): MoodLight => ({ shape: { x, y, w, h }, tint: 'hotOrange', intensity: 0.55, brightness: 1.6, edge: 1.5 })),
+    { shape: court, tint: 'electricTurquoise', intensity: 0.5, edge: 0.15 },
+  ]);
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, coreElements, {
     machines: new Set(machines.values()).size, pipes: offered.filter((o, i) => closed[i] && !o.bridge).length, bridges: offered.filter((o, i) => closed[i] && o.bridge).length,
     roads: served.length, fences: fence.elements.length, blind: blind.size, deepest: Math.max(0, ...blind.values()),
     ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked,

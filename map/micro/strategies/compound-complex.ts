@@ -1,3 +1,4 @@
+import { moodLights, openingSpill, type MoodLight } from '../mood.ts';
 import { hypot } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
@@ -232,7 +233,13 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const areas = [...building, ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('Compound complex left its fill.');
 
-  return builtRegion(brief, elements, loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
+  // Cold floodlit courts inside dark blocks, violet light down the hallways, and a spill of it out of each way in.
+  const lit = moodLights(brief, () => [
+    ...plan.courts.map((shape): MoodLight => ({ shape, tint: 'signalCyan', intensity: 0.35, brightness: 1.3, edge: 0 })),
+    ...all.filter(s => s.hall).map((shape): MoodLight => ({ shape: { x: shape.x, y: shape.y, w: shape.w, h: shape.h }, tint: 'ultraviolet', intensity: 0.42, edge: 0, indoor: true })),
+    ...realization.openings.filter(o => o.connectionId.startsWith('way')).map((o): MoodLight => ({ shape: openingSpill(o, all.find(s => s.id === o.a || s.id === o.b)!, 2.5), tint: 'ultraviolet', intensity: 0.4, brightness: 1.6, edge: 0.4 })),
+  ]);
+  return builtRegion(brief, [...elements, ...lit], loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
     compoundGates: ways, sealed: all.filter(s => !depth.has(s.id)).length, missedOpenings: realization.misses.length, largestRoom: Math.max(...rooms.map(s => s.w * s.h)),
     furniture: furniture.length, outside: outside.length });
 }

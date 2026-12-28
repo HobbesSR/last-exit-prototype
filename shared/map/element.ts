@@ -106,6 +106,7 @@ export function placeElement(context: BaseGenerationContext, template: ElementTe
         const lighting = (target.lighting ??= {});
         (lighting.fields ??= []).push(...placed(app.lighting.fields).map(f => ({
           ...f,
+          ...(f.points ? { points: f.points.map(p => ({ x: p.x + x, y: p.y + y })) } : {}),
           ...(f.focalEdge
             ? {
                 focalEdge: {

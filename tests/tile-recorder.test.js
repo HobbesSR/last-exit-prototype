@@ -277,7 +277,7 @@ test('the map light covers ground and objects, and a sign is drawn over it (29.4
   globalThis.ImageData ??= class {};
   const cache = new TileCache({
     make: { graphics: () => graphics, image: () => image }, add: { renderTexture: () => texture },
-    renderer: { setBlendMode: mode => order.push(mode) },
+    renderer: { gl: {}, setBlendMode: mode => order.push(mode), addBlendMode: () => 'BRIGHT' },
     textures: { createCanvas: () => ({ getContext: () => ({ putImageData() {} }), refresh() {} }), remove() {} },
   }, { addAt() {} }, {});
   cache.recordSign(0, 0, 10, 10).fillRect('sign');
@@ -287,6 +287,8 @@ test('the map light covers ground and objects, and a sign is drawn over it (29.4
   cache.ground = () => [texture];
   cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false });
   assert.deepEqual(draw(), ['ground', 'object', 'MULTIPLY', 0, 'sign', 'copy'], 'and the copy to the tile is a plain blend');
+  cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false, bright: true });
+  assert.deepEqual(draw(), ['ground', 'object', 'BRIGHT', 0, 'sign', 'copy']);
   cache.setLight({ neutral: true });
   assert.deepEqual(draw(), ['ground', 'object', 'sign', 'copy']);
 });

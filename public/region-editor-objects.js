@@ -247,6 +247,7 @@ function rotateAppearance(appearance, box, point, turns) {
   }
   if (next.lighting?.fields) next.lighting.fields = next.lighting.fields.map(field => ({
     ...field, bounds: box(field.bounds.x, field.bounds.y, field.bounds.w, field.bounds.h),
+    ...(field.points ? { points: field.points.map(p => point(p.x, p.y)) } : {}),
     ...(field.focalEdge ? { focalEdge: {
       ...field.focalEdge,
       ...(Number.isFinite(field.focalEdge.x) && Number.isFinite(field.focalEdge.y)

@@ -103,6 +103,8 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
+    // What the labs open with, so they build what this server's rooms do (22.3). Styles and type light have no lab control.
+    app.get('/dev/experiments.json', (req, res) => res.json(regionParams?.moodLights ? { moodLights: regionParams.moodLights } : {}));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
     app.get('/dev/micro', (req, res) => res.sendFile('public/micro-lab.html', { root: ROOT }));
     app.get('/dev/micro/editor', (req, res) => res.sendFile('public/region-editor.html', { root: ROOT }));
@@ -157,15 +159,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
-  const stylePrefix = '--building-styles=', lightFlag = '--region-light=types';
+  const stylePrefix = '--building-styles=', lightFlag = '--region-light=types', moodFlag = '--mood-lights=on';
   const args = process.argv.slice(2);
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !arg.startsWith(stylePrefix));
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, or ${lightFlag} to light regions by type.`);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && arg !== moodFlag && !arg.startsWith(stylePrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, ${lightFlag} to light regions by type, or ${moodFlag} for the light builders draw.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
   if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, regionLight: args.includes(lightFlag) } });
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, regionLight: args.includes(lightFlag), moodLights: args.includes(moodFlag) ? 'on' : undefined } });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

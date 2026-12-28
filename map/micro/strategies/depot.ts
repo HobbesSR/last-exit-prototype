@@ -1,3 +1,4 @@
+import { moodLights, spill } from '../mood.ts';
 import { depotSearch } from './search-loot.ts';
 import { rect, type Shape } from '../../../shared/shape.ts';
 import type { Box } from '../../../shared/types.ts';
@@ -79,6 +80,9 @@ function frontOf(brief: RegionBrief, site: Box, random: RegionRandom): Side {
   const fenced = (side: Side) => { const { across, deep } = frameOf(site, side); return across >= FENCED.across && deep >= FENCED.deep; };
   return sides.sort((a, b) => Number(fenced(b)) - Number(fenced(a)) || ways.get(b)! - ways.get(a)!)[0]!;
 }
+
+/** The middle of a gate's line. */
+const gateAt = ({ x, y, w, h }: Box): [number, number] => [x + w / 2, y + h / 2];
 
 /** The runs of `0..length` that `gaps` leave. */
 function runs(length: number, gaps: readonly { at: number; wide: number }[]): { from: number; to: number }[] {
@@ -236,6 +240,16 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const inHall = (p: { x: number; y: number }) => p.x > body.x * size && p.x < (body.x + body.w) * size && p.y > body.y * size && p.y < (body.y + body.h) * size;
   const inYard = (p: { x: number; y: number; underRoof: boolean }) => !p.underRoof && inside(p.x / size, p.y / size);
   const loot = placeExplicitLoot(brief, elements, depotSearch(brief, body.w * body.h, { inHall, inYard }), { liveAccess: true });
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, [], {
+  // Sodium light over the loading yard with a turquoise gate, a cold dark warehouse behind it, and one office with its lamp on.
+  const lit = moodLights(brief, () => {
+    const office = elements.find(e => e.label.startsWith('depot-shed-')), inCells = (e: RegionElement): Box => ({ x: e.x / size, y: e.y / size, w: e.template.w / size, h: e.template.h / size });
+    return [
+      ...(yard > 0 ? [{ shape: fenced ? onMap(frame, 0, 0, across, yard) : onMap(frame, left, 0, wide, yard), tint: 'sodiumAmber', intensity: 0.45, edge: 0.3 } as const] : []),
+      ...(fenced ? [{ shape: spill(...gateAt(onMap(frame, drive, 0, GATE, 0)), facing(frame, 'back'), GATE, 2.5, 0.25), tint: 'electricTurquoise', intensity: 0.4, brightness: 1.2, edge: 0.6 } as const] : []),
+      { shape: body, tint: 'deepStageBlue', intensity: 0.4, edge: 0, indoor: true },
+      ...(office ? [{ shape: inCells(office), tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : []),
+    ];
+  });
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, [], {
     warehouses: 1, sheds, fences, loads, vehicles, laydown: stocked, ...(explosiveBarrels ? { explosiveBarrels } : {}) }));
 }

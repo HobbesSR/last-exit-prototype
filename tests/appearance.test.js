@@ -84,13 +84,42 @@ test('the map light falls back from region areas to macro areas to the ambient l
   assert.equal(lightOver([])(5, 5), NEUTRAL_LIGHT);
 });
 
-test('light areas fade over their falloff and share an overlap whatever their order', () => {
+test('light areas fade over their falloff, macro areas share an overlap, and drawn ones paint in order', () => {
   const soft = lightOver([area('a', 0, 'cobaltBlue', { falloff: 50 })]), red = c => c >> 16;
   assert.ok(red(soft(100, 50)) < red(soft(125, 50)) && red(soft(125, 50)) < red(soft(149, 50)), 'the light eases out');
   assert.equal(soft(150, 50), NEUTRAL_LIGHT);
-  const pair = [area('a', 0, 'cobaltBlue'), area('b', 50, 'showtimeMagenta')];
+  const pair = [area('district-light-a', 0, 'cobaltBlue'), area('district-light-b', 50, 'showtimeMagenta')];
   assert.equal(lightOver(pair)(75, 50), lightOver([...pair].reverse())(75, 50));
   assert.ok(![lightOver([pair[0]])(75, 50), lightOver([pair[1]])(75, 50)].includes(lightOver(pair)(75, 50)), 'an overlap blends both');
+  const [room, lamp] = pair.map(({ id, ...f }) => ({ ...f, id: id.slice('district-light-'.length) }));
+  assert.equal(lightOver([room, lamp])(75, 50), lightOver([lamp])(75, 50), 'the later drawn light covers the earlier');
+  assert.equal(lightOver([lamp, room])(75, 50), lightOver([room])(75, 50));
+});
+
+test('a lit polygon keeps to its outline, and a sharp edge is sampled finely (29.4.2 "Drawn light")', () => {
+  // An L: the notch at its top right is dark.
+  const points = [[0, 0], [100, 0], [100, 200], [200, 200], [200, 300], [0, 300]].map(([x, y]) => ({ x, y }));
+  const shape = { id: 'l', bounds: { x: 0, y: 0, w: 200, h: 300 }, points, tint: 'cobaltBlue', intensity: 0.5, falloff: 0 };
+  const sharp = lightOver([shape]), lit = sharp(50, 50);
+  assert.notEqual(lit, NEUTRAL_LIGHT);
+  assert.deepEqual([sharp(99, 150), sharp(101, 150), sharp(150, 250)], [lit, NEUTRAL_LIGHT, lit]);
+  const soft = lightOver([{ ...shape, falloff: 40 }]);
+  assert.ok(![lit, NEUTRAL_LIGHT].includes(soft(120, 100)), 'the fade follows the notch, not the box');
+  assert.equal(soft(145, 100), NEUTRAL_LIGHT);
+  const baked = bakeMapLight(sharp, { width: 640, height: 640 }), at = (x, y) => baked.fine.has(Math.floor(y / baked.size) * baked.cols + Math.floor(x / baked.size));
+  assert.deepEqual([at(100, 100), at(600, 600)], [true, false]);
+  assert.equal(bakeMapLight(lightOver([{ ...shape, falloff: 100 }]), { width: 640, height: 640 }).fine.size, 0, 'the plain bake holds a wide fade');
+});
+
+test('a bright light passes white on tiles, tints objects by its hue, and indoor light stays off roofs', () => {
+  const lamp = brightness => area('lamp', 0, 'hotOrange', { intensity: 0.5, brightness });
+  const plain = lightOver([lamp(1)]), bright = lightOver([lamp(2)]), channels = c => [16, 8, 0].map(s => c >> s & 255);
+  assert.equal(plain.texel(50, 50), plain(50, 50));
+  assert.equal(bright(50, 50), plain(50, 50), 'a tint cannot brighten');
+  assert.equal(bright.texel(50, 50), plain(50, 50), 'half of twice as much');
+  assert.deepEqual(channels(bright.texel(900, 900)), [128, 128, 128], 'unlit ground is half of white');
+  assert.deepEqual([bakeMapLight(plain, { width: 64, height: 64 }).bright, bakeMapLight(bright, { width: 64, height: 64 }).bright], [false, true]);
+  assert.equal(mapLight([{ ...lamp(1), indoor: true }], { roof: true })(50, 50), NEUTRAL_LIGHT);
 });
 
 test('hunter kits stay apart from each other and their ground under every light (29.4.2)', () => {
