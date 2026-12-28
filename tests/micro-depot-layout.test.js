@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withDepotCompound } from '../map/chain.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { validateFillConstraints } from '../map/micro/margins.ts';
@@ -9,10 +8,9 @@ import { bounds, rect } from '../shared/shape.ts';
 import { briefOf, MASKS, SIZE } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
 
-// The depot as a fenced compound (#1833, 54.2), behind `depotLayout: 'compound'`.
+// The depot as a fenced compound (#1833, 54.2).
 
-const COMPOUND = { depotLayout: 'compound' };
-const build = (id, seed, [cells, portals], parameters = COMPOUND) => buildRegion(briefOf('depot')(id, seed, cells, portals, parameters));
+const build = (id, seed, [cells, portals]) => buildRegion(briefOf('depot')(id, seed, cells, portals));
 /** A `w` x `h` lot with a way in on each side named. */
 const lot = (w, h, sides = 'NESW') => [cellsOf(w, h), [...sides].map(side => side === 'N' || side === 'S'
   ? { id: side, axis: 'h', x: Math.floor(w / 2), y: side === 'N' ? 0 : h, length: 3 }
@@ -92,7 +90,7 @@ test('a narrow site stands its warehouse to one side and its small buildings on 
 
 test('ground a parent keeps clear moves the fence in, and never drops it', () => {
   const [cells, portals] = lot(40, 36), kept = c => c.y === 1 && c.x >= 6 && c.x < 14;
-  const brief = { ...briefOf('depot')('kept', 2, cells.filter(c => !kept(c)), portals, COMPOUND), clearCells: cells.filter(kept) };
+  const brief = { ...briefOf('depot')('kept', 2, cells.filter(c => !kept(c)), portals), clearCells: cells.filter(kept) };
   const result = buildRegion(brief);
   assert.ok(result.manifest.fences > 0, JSON.stringify(result.manifest));
   sound(result, 'kept');
@@ -115,16 +113,16 @@ test('odd shapes keep every way in reachable, and the vehicle gate faces the sid
   for (const car of named(result, 'depot-car').map(e => boxOf([e]))) assert.ok(car.y > fence.y + fence.h - 6 * SIZE, 'cars stand by the south fence');
 });
 
-test('good loot is under a roof, with one case out in the yard', () => {
+test('good loot is under a roof, with a spare battery out in the yard', () => {
   const { loot, elements } = build('loot', 3, lot(46, 40));
   const hall = boxOf(elements.filter(e => e.label.startsWith('depot-warehouse')));
   const star = loot.find(l => l.id.endsWith('starred') || l.kind === 'starred-case' || l.container === 'starred-case');
   assert.ok(star && star.x > hall.x && star.x < hall.x + hall.w && star.y > hall.y && star.y < hall.y + hall.h, 'the starred case is in the warehouse');
-  assert.ok(loot.some(l => l.id.includes('dock-case')));
+  assert.ok(loot.some(l => l.id.includes('dock-battery')));
 });
 
-test('the search profile reserves the warehouse prize and limits premium trunks', () => {
-  const result = build('roomy', 1, lot(46, 40), { ...COMPOUND, lootProfile: 'search' });
+test('loot reserves the warehouse prize and limits premium trunks', () => {
+  const result = build('roomy', 1, lot(46, 40));
   const hall = boxOf(named(result, 'depot-warehouse'));
   const cache = result.loot.find(l => l.kind === 'starred-case');
   assert.deepEqual(cache.labels, ['tool']);
@@ -135,13 +133,3 @@ test('the search profile reserves the warehouse prize and limits premium trunks'
   assert.ok(cells.length && cells.every(l => l.labels.length === 1));
 });
 
-test('the compound is off by default, checked by name, and reaches depots and blocks', () => {
-  const plain = build('plain', 1, MASKS.field, {});
-  assert.deepEqual(build('plain', 1, MASKS.field, { depotLayout: 'yard' }).elements, plain.elements);
-  assert.equal(named(plain, 'depot-fence').length, 0);
-  assert.throws(() => build('plain', 1, lot(8, 9), { depotLayout: 'maze' }), /depotLayout must be yard or compound/);
-  for (const [name, cls] of Object.entries(withDepotCompound(CHAIN_LIBRARY).cellClasses)) {
-    if (['depot', 'block'].includes(cls.regionType)) assert.equal(cls.params.depotLayout, 'compound', name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
-  }
-});

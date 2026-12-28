@@ -1,11 +1,13 @@
 import { buildRegion } from '../../map/micro/region-types.ts';
 import { elementShapes } from '../../map/micro/geometry.ts';
 import { cellsOf } from './cells.js';
+import { ring } from './fallback-layouts.js';
 import { briefOf, SIZE } from './region-masks.js';
 
 /** The compound fixtures that micro-compound's tests and the slow sweeps share. */
 export { SIZE };
-export const brief = briefOf('compound');
+/** A compound that asks for the ring (54.2), which a block's lots and small ground take. */
+export const brief = (...args) => ring(briefOf('compound')(...args));
 
 /** A yard just big enough, a wide field, an L, and a ring around a hole, with portals on several sides. */
 export const MASKS = {

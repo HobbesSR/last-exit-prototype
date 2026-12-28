@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { bounds } from '../shared/shape.ts';
 import assert from 'node:assert/strict';
 import { JUNKYARD_REGISTRY, buildJunkyard } from '../map/micro/strategies/junkyard.ts';
 import { buildRefuse } from '../map/micro/strategies/refuse.ts';
@@ -61,12 +62,12 @@ test('connected arms share one yard, an accessible office and a passable boom', 
       const cars = flat.elements.filter(e => e.label.startsWith('yard-car-'));
       assert.ok(cars.length);
       for (const car of cars) {
-        const { interaction, shape } = car.template.parts[0];
+        const { interaction, shape } = car.template.parts[0], box = bounds(shape);
         assert.equal(interaction.kind, 'trunk');
         assert.equal(interaction.table, 'common');
         const [dx, dy] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[interaction.side];
-        const rear = { x: car.x + shape.x + shape.w / 2 + dx * 2 * size,
-          y: car.y + shape.y + shape.h / 2 + dy * 2 * size };
+        const rear = { x: car.x + box.x + box.w / 2 + dx * (box.w / 2 + .75 * size),
+          y: car.y + box.y + box.h / 2 + dy * (box.h / 2 + .75 * size) };
         assert.ok(findRegionRoute(mask, blockers, entry, rear, body));
       }
     }

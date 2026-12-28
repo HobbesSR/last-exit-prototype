@@ -165,13 +165,6 @@ export function stockSpareGround(brief: RegionBrief, cord: ProspectiveParcels, s
   return stage.flush().filter(Boolean).length;
 }
 
-/** Whether a depot's or plant's brief asks for laydown stock on the ground its own layout leaves. */
-export function asksForLaydown(brief: RegionBrief): boolean {
-  const value = brief.parameters?.spareGround;
-  if (value !== undefined && value !== 'laydown') throw new Error(`spareGround must be laydown when given, not ${JSON.stringify(value)}.`);
-  return value === 'laydown';
-}
-
 /**
  * The `laydown` region type (54.2): the yard a depot or a plant spreads its stock over. It suits ground too small or
  * too awkward for either, down to a few cells. Little is worth finding there. `stock` says whose yard it is.
@@ -182,13 +175,7 @@ export function buildLaydown(brief: RegionBrief): BuiltRegion {
   return layWhole(brief, stock as LaydownStock, fraction(brief, 'Laydown', 'density', DEFAULT_DENSITY));
 }
 
-/** What a depot or plant makes of a lot its own layout can't use: a laydown yard where asked for, or nothing. */
-export function unusedLot(brief: RegionBrief, stock: LaydownStock): BuiltRegion {
-  // The brief's `density` is the parent's own, so it says nothing about the stock.
-  return asksForLaydown(brief) ? layLot(brief, stock) : unfilledRegion(brief);
-}
-
-/** A whole lot of stock at the usual density. */
+/** A whole lot of stock at the usual density: what a depot or plant makes of ground its own layout can't use. */
 export const layLot = (brief: RegionBrief, stock: LaydownStock): BuiltRegion => layWhole(brief, stock, DEFAULT_DENSITY);
 
 function layWhole(brief: RegionBrief, stock: LaydownStock, density: number): BuiltRegion {

@@ -1,4 +1,4 @@
-import { irregularDistrict, searchLoot, ruinSearch, searchRooms } from './search-loot.ts';
+import { ruinSearch, searchRooms } from './search-loot.ts';
 import { cos, hypot, sin } from '../../../shared/math.ts';
 import { bounds, circle, rect } from '../../../shared/shape.ts';
 import type { Shape } from '../../../shared/shape.ts';
@@ -7,7 +7,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import { containerFootprint, type LootContainerKind, type QuarterTurn } from '../../kernel/contract.ts';
 import {
-  OUTSIDE, areaLootCount, builtRegion, commitPerimeterWalls, createLootField, createRegionMask, elementShapes, liveCord, lowPile, perimeterWalls,
+  OUTSIDE, builtRegion, commitPerimeterWalls, createLootField, createFillMask, elementShapes, liveCord, lowPile, perimeterWalls,
   pileHull, portalApproaches, realizeBuilding, rng, shapesOverlap, skinPiles, splitBuilding, validatePortalReach,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type LootPlacementRequest, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
@@ -41,13 +41,6 @@ const OPPOSITE = { N: 'S', E: 'W', S: 'N', W: 'E' } as const;
 const LEAF: ObstacleAppearance = { material: 'fadedMint', wear: 'weathered' };
 /** Damaged masonry. Its fallen stone is drawn to match. */
 const STANDING: ObstacleAppearance = { material: 'dirtyCream', wear: 'weathered' };
-
-/** Whether the brief asks for demolished buildings. They are off by default. */
-export function demolishedAsked(brief: RegionBrief): boolean {
-  const value = brief.parameters?.ruinsLayout;
-  if (value !== undefined && value !== 'shells' && value !== 'demolished') throw new Error(`ruinsLayout must be shells or demolished, not ${JSON.stringify(value)}.`);
-  return value === 'demolished';
-}
 
 /** Split ground into buildings with lanes between them. */
 function plots(box: CellBox, random: Random): CellBox[] {
@@ -168,8 +161,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   });
 
   const elements: RegionElement[] = [], kept: CellBox[] = [], spill: { site: Site; x: number; y: number; flat: boolean }[] = [];
-  const search = searchLoot(brief), isolatedRoofs: Shape[] = [];
-  const spread = irregularDistrict(brief) || search;
+  const isolatedRoofs: Shape[] = [];
   const counts = { doors: 0, brokenDoors: 0, emptyDoorways: 0, squeezes: 0, standing: 0, partial: 0, shell: 0 };
   for (const [n, site] of sites.entries()) {
     counts[site.state]++;
@@ -329,7 +321,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
       const own = new Set(roof.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y }))), opens = new Map((roof.thresholds ?? []).map(c => [cellKey(c), c]));
       // One surviving roof cell cannot hold both a case and the person
       // opening it. A stand across the torn edge is under a different roof.
-      if (spread && roof.cells.length === 1) {
+      if (roof.cells.length === 1) {
         const cell = roof.cells[0]!;
         isolatedRoofs.push(rect((room.x + cell.x) * size, (room.y + cell.y) * size, size, size));
       }
@@ -352,7 +344,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   const floor = new Ground(brief, canvas.elements.flatMap(e => elementShapes(e)));
 
   // Masonry lies where walls came down, and roof slabs under the open roof. Everything low is seen and shot over.
-  const piles: RegionElement[] = [], pileBoxes: CellBox[] = [], owned = createRegionMask(brief);
+  const piles: RegionElement[] = [], pileBoxes: CellBox[] = [], owned = createFillMask(brief);
   kept.push(...brief.portals.map(p => p.axis === 'h' ? { x: p.x - 0.5, y: p.y - 2, w: p.length + 1, h: 4 } : { x: p.x - 2, y: p.y - 0.5, w: 4, h: p.length + 1 }));
   const drop = (near: CellBox, x: number, y: number, w: number, h: number, gap: number): boolean => {
     // Rubble spills only a little way into the street, which a hunter has to walk.
@@ -411,24 +403,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     return !!site;
   };
   const order = random.shuffle([...every]);
-  if (search) {
-    const area = every.reduce((sum, room) => sum + room.w * room.h, 0);
-    searchRooms(order, ruinSearch(brief, area), put);
-  } else {
-    // Few containers, and mostly loose common supplies in their place (Corey, 2026-12-25).
-    const spots = ['alcove', 'cover', 'structure-centre', 'hallway-end'] as const, area = brief.cells.length;
-    const held: LootPlacementRequest[] = [{ id: 'case', table: 'starter', labels: ['weapon'], container: 'gun-case', spots }, { id: 'ammo-canister', table: 'starter', labels: ['ammo'], container: 'ammo-canister', spots }];
-    const holding = Math.floor((areaLootCount(area, 360, 1, 3) + 1) / 2), finds = areaLootCount(area, 360, 1, 3) + 1;
-    const wanted: LootPlacementRequest[] = [
-      ...(random.next() < 0.3 ? [{ id: 'starred', table: 'general' as const, labels: ['weapon', 'battery', 'consumable'], container: 'starred-case' as const, spots }] : []),
-      ...held.slice(0, holding),
-      ...Array.from({ length: areaLootCount(area, 240, 1, 4) }, () => ({ id: 'supply', table: 'starter' as const, labels: ['consumable', 'battery'], spots })),
-      ...Array.from({ length: finds - Math.min(holding, held.length) }, () => ({ id: 'common', table: 'common' as const, labels: ['common'], spots })),
-      { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots },
-    ];
-    if (spread) searchRooms(order, wanted, put);
-    else for (let round = 0; round < 3 && wanted.length; round++) for (const room of order) if (wanted.length && put(room, wanted[0]!)) wanted.shift();
-  }
+  searchRooms(order, ruinSearch(brief, every.reduce((sum, room) => sum + room.w * room.h, 0)), put);
 
   // Junk heaped against the walls that still stand: the junkyard's low heaps, one to three together (Corey, 2026-12-25).
   const fallen = sites.flatMap(s => cellsOf(s.box).filter(c => s.into(c.x + 0.5, c.y + 0.5) < 1.05).map(c => ({ ...c, w: 1, h: 1 })));
@@ -450,6 +425,6 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     }
   }
 
-  return builtRegion(brief, [...skinPiles(brief, piles, 'fallen'), ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
+  return builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
     piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
 }

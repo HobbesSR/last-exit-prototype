@@ -1,8 +1,7 @@
-import { searchLoot } from './search-loot.ts';
 import { coverAround, coverNear } from './cover.ts';
 import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
-  type RegionBrief, builtRegion, areaLootCount, placeExplicitLoot, standingRoom, type NearCover,
+  type RegionBrief, builtRegion, placeExplicitLoot, standingRoom, type NearCover,
 } from '../sdk.ts';
 import type { ElementAppearance, ObstacleAppearance } from '../../../shared/types.ts';
 
@@ -87,7 +86,7 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
   const loot = brief.cells.length >= 36
     ? placeExplicitLoot(brief, elements, [
         // #1826 / 17.8: prefer weapons inside buildings; open transit carries low-tier consumables and loose ammo.
-        { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: searchLoot(brief) ? 1 : areaLootCount(brief.cells.length, 200, 1, 2) },
+        { id: 'supply', table: 'starter', labels: ['consumable'], spots: ['alcove', 'cover'], count: 1 },
         { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
       ], { coreElements, avoid: standingRoom(sites) })
     : [];

@@ -28,7 +28,7 @@ const MACHINERY = new Set(['index.ts', 'placeable.ts', 'frame.ts']);
  * and `REGION_TYPES_VERSION`, then update both here (20.8).
  */
 const PINNED = {
-  'derelict-car': ['derelict-car-1', '8ab572ccc5e486a3'],
+  'derelict-car': ['derelict-car-2', '51760a60c75da672'],
   'scrap-crane': ['scrap-crane-1', '1cc95ca18e36ea83'],
   salvage: ['salvage-1', '95a3245d88e07af0'],
   'market-stall': ['market-stall-1', 'cde73df150452c0b'],
@@ -340,12 +340,13 @@ test('salvage heaps are convex and touch neighboring cell boundaries', () => {
 test('derelict car rotates its body and reserves the rear approach', () => {
   const car = PLACEABLES['derelict-car'];
   const expected = [
-    ['E', 3, 2, { x: -1, y: 0, w: 1, h: 2 }, 'W'],
-    ['S', 2, 3, { x: 0, y: -1, w: 2, h: 1 }, 'N'],
-    ['W', 3, 2, { x: 3, y: 0, w: 1, h: 2 }, 'E'],
-    ['N', 2, 3, { x: 0, y: 3, w: 2, h: 1 }, 'S'],
+    ['E', 5, 3, { x: -1, y: 0, w: 1, h: 3 }, 'W'],
+    ['S', 3, 5, { x: 0, y: -1, w: 3, h: 1 }, 'N'],
+    ['W', 5, 3, { x: 5, y: 0, w: 1, h: 3 }, 'E'],
+    ['N', 3, 5, { x: 0, y: 5, w: 3, h: 1 }, 'S'],
   ];
-  let params = { direction: 'E' };
+  let params = { direction: 'E', form: 'sedan' };
+  const { long, wide } = CAR_CHASSIS.sedan;
   for (const [direction, w, h, clear, side] of expected) {
     assert.equal(params.direction, direction);
     const result = car.build(params, SIZE);
@@ -354,8 +355,8 @@ test('derelict car rotates its body and reserves the rear approach', () => {
     assert.deepEqual(part.interaction, { kind: 'trunk', side });
     assert.equal(part.appearance.car, direction);
     const box = bounds(part.shape);
-    assert.ok(Math.abs(box.w - (w === 3 ? 2.5 : 1.2) * SIZE) < EPS);
-    assert.ok(Math.abs(box.h - (h === 3 ? 2.5 : 1.2) * SIZE) < EPS);
+    assert.ok(Math.abs(box.w - (w === 5 ? long : wide) * SIZE) < EPS);
+    assert.ok(Math.abs(box.h - (h === 5 ? long : wide) * SIZE) < EPS);
     params = car.rotate(params);
   }
   assert.equal(params.direction, 'E');
@@ -380,13 +381,13 @@ test('the stamped trunk follows the chassis and spills inside its reserved appro
   for (const size of [32, 40]) {
     const ctx = createGenerationContext(1);
     for (const [direction, [x, y]] of Object.entries(normals)) {
-      const placed = car.build({ direction, table: 'general' }, size);
+      const placed = car.build({ direction, form: 'sedan', table: 'general' }, size);
       const [element] = placedElements(placed, 'sedan', 5, 7, size);
       placeElement(ctx, element.template, element.x, element.y, { nodeId: 'yard' });
       const body = ctx.map.obstacles.at(-1);
       const [marker] = trunkContainers([body]);
       assert.deepEqual(marker.normal, { x, y });
-      const halfLength = 1.25 * size;
+      const halfLength = CAR_CHASSIS.sedan.long / 2 * size;
       const cx = element.x + element.template.w / 2;
       const cy = element.y + element.template.h / 2;
       assert.equal(marker.x, cx + x * (halfLength + 1));
@@ -404,7 +405,7 @@ test('the stamped trunk follows the chassis and spills inside its reserved appro
 test('derelict car retains the selected trunk table when rotated', () => {
   const car = PLACEABLES['derelict-car'];
   for (const table of ['general', 'starter', 'common']) {
-    let params = { direction: 'E', table };
+    let params = { direction: 'E', form: 'sedan', table };
     for (let turn = 0; turn < 4; turn++) {
       assert.equal(car.build(params, SIZE).elements[0].template.parts[0].interaction.table, table);
       params = car.rotate(params);

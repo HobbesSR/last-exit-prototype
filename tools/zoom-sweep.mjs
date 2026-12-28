@@ -13,14 +13,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { generate } from '../map/chain.ts';
-import { liveChainParams, liveLibrary, liveMapFromBuilt } from '../map/live.ts';
+import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
 
 const { values: flags } = parseArgs({ options: { seed: { type: 'string', default: '1' }, tag: { type: 'string', default: 'run' },
   film: { type: 'boolean' }, headed: { type: 'boolean' }, ref: { type: 'string' } } });
 const viewport = { width: 1920, height: 1080 }, folder = 'test-results/zoom-sweep', seed = Number(flags.seed);
-const params = liveChainParams(), { results } = generate(seed, params, liveLibrary(params, {}));
+const params = liveChainParams(), { results } = generate(seed, params);
 const map = liveMapFromBuilt(seed, composeRegions(results));
 const whole = Math.min((viewport.width - 40) / map.width, (viewport.height - 150) / map.height);
 // Frames at 60 a second. A leg eases between two zooms by equal ratios; `notch` holds each wheel step for some frames.

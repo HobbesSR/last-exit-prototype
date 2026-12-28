@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHut, buildHutGeneration, HUT_EXECUTION_REGISTRY } from '../map/micro/strategies/hut.ts';
-import { buildBlock, planBlock } from '../map/micro/strategies/block.ts';
+import { buildBlockLots, planBlock } from '../map/micro/strategies/block.ts';
 import { COVER_EXECUTION, COVER_EXECUTOR_VERSION, previewedCoverExecution } from '../map/micro/strategies/cover.ts';
 import { executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
@@ -203,7 +203,7 @@ test('a planned block hut lot builds through the production path with its nested
   ], { type: 'block', seed: 1 });
   const plan = planBlock(original), lot = plan.lots.find(child => child.type === 'hut');
   assert.ok(lot, 'the block makes a hut lot');
-  const nested = buildHutGeneration(lot), block = buildBlock(original);
+  const nested = buildHutGeneration(lot), block = buildBlockLots(original);
   assert.ok(house(flattenDelegationResult(nested)));
   const prefix = `${lot.id}/`;
   assert.ok(block.elements.some(element => element.label === `${prefix}hut-building`));

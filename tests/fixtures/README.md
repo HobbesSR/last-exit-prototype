@@ -549,19 +549,6 @@ input fixture, not the frozen gameplay characterization baseline. Measurement
 scope and the pinned historical runner are documented in
 [the report](../../docs/reports/issue-722/README.md).
 
-## Hinted structural hall wing (#533)
-
-#1468 stripped the unused zone `lootChance` field from this saved input.
-
-`hall-wing-hinted.json.gz` uses the `hall@306,72` input from the
-revised 12x6 `issue330-before-12x6` authored library, also retained in the hall
-comparison report. A two-cell secondary perimeter inset left a physically open
-lane beside a hinted wall that the half-cell hunter route grid could not follow.
-The regression checks the actual previously reachable stand against final
-geometry; a bay with no safe pillar fit stays reserved. This is an input fixture,
-not the frozen gameplay characterization baseline. Gzip uses mtime 0; SHA-256
-`f22e25562e2486ba4a202f3e7f00ade4d5a0f3ba82ceecad755f3d324acf4939`.
-
 ## Saved park briefs (#688, #922)
 
 #1468 stripped the unused zone `lootChance` field from this saved input.

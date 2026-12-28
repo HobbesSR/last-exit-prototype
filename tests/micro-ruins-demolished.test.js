@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withDemolishedRuins } from '../map/chain.ts';
 import { DEFAULT_CELL_SIZE as SIZE } from '../map/engines.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -13,9 +12,10 @@ import { circle } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 import { lootShape } from './helpers/loot-shape.js';
 import { hunterGround } from './helpers/hunter-ground.js';
+import { buildShells } from './helpers/fallback-layouts.js';
 import { briefOf } from './helpers/region-masks.js';
 
-// Ruins as demolished buildings (#1830, 54.1), behind `ruinsLayout: 'demolished'`.
+// Ruins as demolished buildings (#1830, 54.1).
 
 const portal = (axis, x, y) => ({ id: `${axis}${x}-${y}`, axis, x, y, length: 3 });
 /** The one live site, 30 x 24 with ten ways in, and a block's smaller lot. */
@@ -23,7 +23,7 @@ const SITES = {
   live: [cellsOf(30, 24), [portal('v', 0, 3), portal('v', 0, 15), portal('v', 30, 3), portal('v', 30, 15), ...[3, 13, 24].flatMap(x => [portal('h', x, 0), portal('h', x, 24)])]],
   lot: [cellsOf(14, 12), [portal('h', 5, 0), portal('v', 0, 4), portal('v', 14, 4)]],
 };
-const briefFor = (seed, [cells, portals], parameters = { ruinsLayout: 'demolished' }) => ({ ...briefOf('ruins')('ruins', seed, cells, portals, parameters), cellSize: SIZE });
+const briefFor = (seed, [cells, portals]) => ({ ...briefOf('ruins')('ruins', seed, cells, portals), cellSize: SIZE });
 const observed = (name, brief) => {
   const rooms = [], result = buildRuins(brief, ({ allocation }) => rooms.push(...allocation.spaces));
   return { name, brief, result, rooms, solid: result.elements.flatMap(e => elementShapes(e)) };
@@ -127,7 +127,7 @@ test('loot is in the rooms, mostly naked and low tier, and there is no furniture
 });
 
 test('the yard above a cutout stays open to both ways in (seed 4222)', () => {
-  const brief = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: SIZE, parameters: { ruinsLayout: 'demolished' } };
+  const brief = { ...regionExample({ type: 'ruins', shape: 'hole', seed: 4222 }), cellSize: SIZE };
   const { result, solid } = observed('hole', brief), ground = hunterGround({ brief }, solid);
   assert.ok(result.manifest.buildings > 0, 'not the shells it falls back to');
   assert.deepEqual(validatePortalReach({ ...brief, blockers: solid }, { search: 'thorough' }).errors, []);
@@ -137,22 +137,15 @@ test('the yard above a cutout stays open to both ways in (seed 4222)', () => {
 });
 
 test('a ruin and its shells mark their piles as fallen building, and keep the seam mark', () => {
-  for (const ruinsLayout of ['demolished', 'shells']) {
-    const low = buildRegion(briefFor(1, SITES.live, { ruinsLayout, rubbleSkins: 'mixed' })).elements.flatMap(e => e.template.parts).filter(p => p.kind === 'low-rubble' && !p.appearance?.salvage);
-    assert.ok(low.length, ruinsLayout);
-    assert.ok(low.every(p => p.appearance.rubble === 'fallen' && !!p.appearance.masonry === (ruinsLayout === 'demolished')), ruinsLayout);
+  for (const [name, build] of Object.entries({ demolished: buildRegion, shells: buildShells })) {
+    const low = build(briefFor(1, SITES.live)).elements.flatMap(e => e.template.parts).filter(p => p.kind === 'low-rubble' && !p.appearance?.salvage);
+    assert.ok(low.length, name);
+    assert.ok(low.every(p => p.appearance.rubble === 'fallen' && !!p.appearance.masonry === (name === 'demolished')), name);
   }
 });
 
-test('demolished buildings are off by default, checked by name, and given to ruins and the ruin lots of blocks', () => {
-  const plain = buildRegion(briefFor(1, SITES.live, {}));
-  assert.equal(plain.manifest.buildings, undefined);
-  assert.deepEqual(buildRegion(briefFor(1, SITES.live, { ruinsLayout: 'shells' })).elements, plain.elements);
-  assert.throws(() => buildRegion(briefFor(1, SITES.live, { ruinsLayout: 'maze' })), /ruinsLayout must be shells or demolished/);
-  for (const [name, cls] of Object.entries(withDemolishedRuins(CHAIN_LIBRARY).cellClasses)) {
-    if (cls.regionType === 'ruins' || cls.regionType === 'block') assert.equal(cls.params.ruinsLayout, 'demolished', name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
-  }
-  const narrow = [cellsOf(9, 9), [portal('h', 3, 0), portal('h', 3, 9)]];
-  assert.equal(buildRegion(briefFor(1, narrow)).manifest.buildings, undefined, 'ground too narrow for a building keeps the shells');
+test('ground too narrow for a building takes the shells', () => {
+  const narrow = briefFor(1, [cellsOf(9, 9), [portal('h', 3, 0), portal('h', 3, 9)]]);
+  assert.equal(buildRegion(narrow).manifest.buildings, undefined);
+  assert.deepEqual(buildRegion(narrow).elements, buildShells(narrow).elements);
 });

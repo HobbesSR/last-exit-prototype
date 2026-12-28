@@ -19,18 +19,16 @@ export const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 export const blockers = result => result.elements.flatMap(element => elementShapes(element));
 
 /**
- * A depot keeps the portal promise on every mask at each of `seeds`, under each parameter set. The
- * fast tier's tests/micro-depot.test.js runs the first seed (12 builds) and
- * tests/slow/micro-depot-sweeps.test.js all eight: the 96 builds took about 7 s (#807).
+ * A depot keeps the portal promise on every mask at each of `seeds`, on every mask at each of `seeds`. The
+ * fast tier's tests/micro-depot.test.js runs the first seed and tests/slow/micro-depot-sweeps.test.js all eight.
  */
 export function assertDepotPromise(seeds) {
-  for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds)
-    for (const parameters of [undefined, { density: 1, roomCells: 6 }, { density: 0.3, roomCells: 12 }]) {
-      const result = buildRegion(brief(name, seed, cells, portals, parameters));
-      if (name !== 'yard') assert.ok(result.elements.length > 0, `${name} seed ${seed} stood warehouses or rows`);
-      const check = validatePortalReach({ ...result.brief, blockers: blockers(result) });
-      assert.deepEqual(check.errors, [], `${name} seed ${seed} ${JSON.stringify(parameters)}`);
-    }
+  for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds) {
+    const result = buildRegion(brief(name, seed, cells, portals));
+    if (name !== 'yard') assert.ok(result.elements.length > 0, `${name} seed ${seed} stood a warehouse or stock`);
+    const check = validatePortalReach({ ...result.brief, blockers: blockers(result) });
+    assert.deepEqual(check.errors, [], `${name} seed ${seed}`);
+  }
 }
 
 /**
@@ -42,9 +40,8 @@ export function assertDepotPromise(seeds) {
 export function assertDepotAccess(seeds) {
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).clearance.contestant;
   const containerRadius = microMetrics({ cellSize: SIZE, bodyProfile: 'live' }).clearance.contestant;
-  for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds)
-    for (const roomCells of [6, 9]) {
-      const input = brief(name, seed, cells, portals, { density: 1, roomCells }, 1);
+  for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of seeds) {
+      const input = brief(name, seed, cells, portals, undefined, 1);
       const result = buildRegion(input), access = createAccessMask(input);
       const shapes = result.elements.flatMap(element => elementShapes(element));
       const near = standNear(input);

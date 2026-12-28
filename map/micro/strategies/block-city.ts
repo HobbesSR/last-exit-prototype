@@ -45,13 +45,6 @@ const SIGNS = 2;
 /** The shortest front with room for a door beside a window, in cells. */
 const SHOPFRONT = 6;
 
-/** Whether the brief asks for city blocks. They are off by default. */
-export function cityAsked(brief: RegionBrief): boolean {
-  const value = brief.parameters?.blockLayout;
-  if (value !== undefined && value !== 'lots' && value !== 'city') throw new Error(`blockLayout must be lots or city, not ${JSON.stringify(value)}.`);
-  return value === 'city';
-}
-
 interface Openings { connections: BuildingConnection[]; widths: Record<string, number>; centers: Record<string, number> }
 
 /** Join each premises inside, some to the next one, and open every one to the street. */

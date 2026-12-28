@@ -1,10 +1,9 @@
-// #2211 / #1483. Run from the root. The switches subtract one change at a
-// time from the combined preview. Observations are not balance assertions.
-// node tools/scavenging.mjs [--base | --regular --standard] [--size 12] [--macro] [--approaches] [--bots] [--save DIR] 1 9 11
+// #2211 / #1483. Run from the root. Observations are not balance assertions.
+// node tools/scavenging.mjs [--size 12] [--macro] [--approaches] [--bots] [--save DIR] 1 9 11
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { generate, generateMacro } from '../map/chain.ts';
-import { liveChainParams, liveLibrary, liveMapFromBuilt, LIVE_ZONE_SIZES } from '../map/live.ts';
+import { bundledLibrary, generate, generateMacro } from '../map/chain.ts';
+import { liveChainParams, liveMapFromBuilt, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { largestRectangle } from '../map/micro/bays.ts';
 import { composeRegions } from '../map/micro/compose.ts';
@@ -14,7 +13,6 @@ import { createLootField } from '../map/micro/loot.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands } from '../map/micro/portals.ts';
 import { sealedShapes } from '../map/micro/sealed.ts';
-import { PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
 import { createPortalPlanner, portalGraphOf, regionAt } from '../shared/navigation/portal-graph.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
@@ -23,16 +21,13 @@ import { lootReachable, lootRoofMap } from '../tests/helpers/loot-shape.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   size: { type: 'string', default: '12' }, save: { type: 'string' },
-  base: { type: 'boolean' }, regular: { type: 'boolean' }, standard: { type: 'boolean' }, macro: { type: 'boolean' },
+  macro: { type: 'boolean' },
   approaches: { type: 'boolean' }, bots: { type: 'boolean' },
 } });
 const size = LIVE_ZONE_SIZES.find(s => s.zoneWidth === Number(values.size));
 if (!size) throw Error('Choose size 12, 24 or 36.');
-const experiments = values.base ? {} : { ...PREVIEW_EXPERIMENTS };
-if (values.regular) delete experiments.districtLayout;
-if (values.standard) delete experiments.lootProfile;
 const content = defaultContent(), catalogue = itemCatalogue(content);
-const params = liveChainParams(content, size), library = liveLibrary(params, experiments);
+const params = liveChainParams(content, size), library = bundledLibrary(params);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const key = p => p.x + ',' + p.y;
 
@@ -153,7 +148,7 @@ for (const seed of (positionals.length ? positionals.map(Number) : [1])) {
   if (!Number.isSafeInteger(seed)) throw new Error('Choose integer match seeds.');
   const chain = (values.macro ? generateMacro : generate)(seed, params, library);
   const landing = chain.layout.setPieces.find(piece => piece.setPieceClass === 'start')?.setPiece;
-  const result = { seed, size, experiments, landing };
+  const result = { seed, size, landing };
   if (values.macro) {
     result.regions = Object.fromEntries(mapViews(chain).briefs.map(b => [b.id, ground(b)]));
   } else {

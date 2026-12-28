@@ -36,16 +36,6 @@ test('dispatch and delegation reject invalid scales and portal placement before 
   assert.equal(calls, 0);
 });
 
-test('direct game briefs check both search options even when a tiny lot would skip placement', () => {
-  const input = { ...brief(), type: 'rubble' };
-  const build = parameters => buildRegion({ ...input, parameters });
-  for (const districtLayout of [undefined, 'regular', 'irregular']) {
-    assert.doesNotThrow(() => build({ districtLayout, lootProfile: 'search' }));
-  }
-  assert.throws(() => build({ districtLayout: 'stepped', lootProfile: 'search' }), /districtLayout must be regular or irregular/);
-  assert.throws(() => build({ districtLayout: 'irregular', lootProfile: 'rich' }), /lootProfile must be standard or search/);
-});
-
 test('dispatch preserves input order while delegation alone canonicalizes and derives margins', () => {
   const cells = [{ x: 1, y: 0 }, { x: 0, y: 0 }];
   const zone = { tier: 1, bonus: 0 };

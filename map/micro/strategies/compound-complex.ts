@@ -25,11 +25,11 @@ const NOTCH = 42;
 /** How often each choice is made. */
 const CHANCE = { apart: 0.4, openRoom: 0.55, doorway: 0.6, loopHall: 0.35, loopRoom: 0.3, courtDoor: 0.45, window: 0.3 };
 
-/** Whether the brief asks for the complex. It is off by default. */
+/** Whether the brief takes the complex. A block's compound lots ask for the ring (54.2). */
 export function complexAsked(brief: RegionBrief): boolean {
   const value = brief.parameters?.compoundLayout;
   if (value !== undefined && value !== 'ring' && value !== 'complex') throw new Error(`compoundLayout must be ring or complex, not ${JSON.stringify(value)}.`);
-  return value === 'complex';
+  return value !== 'ring';
 }
 
 /** The spaces of a complex and the openings between them. Two spaces are in one part when openings join them. */

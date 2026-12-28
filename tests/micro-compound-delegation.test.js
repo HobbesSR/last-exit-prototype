@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buildCompound, buildCompoundGeneration, COMPOUND_EXECUTION_REGISTRY } from '../map/micro/strategies/compound.ts';
 import { executionLeaves, flattenDelegationResult } from '../map/micro/delegation-execute.ts';
-import { buildBlock, planBlock } from '../map/micro/strategies/block.ts';
+import { buildBlockLots, planBlock } from '../map/micro/strategies/block.ts';
 import { buildCover, COVER_EXECUTION } from '../map/micro/strategies/cover.ts';
 import { prepareDelegation, validateBriefPartition } from '../map/micro/delegation.ts';
 import { createAccessMask, elementShapes, findRegionRoute } from '../map/micro/geometry.ts';
@@ -14,10 +14,11 @@ import { hunterClearance, portalStands, validatePortalReach } from '../map/micro
 import { measurement } from '../map/macro/src/chain/measurement.ts';
 import { liveMapFromBuilt } from '../map/live.ts';
 import { cellsOf } from './helpers/cells.js';
+import { ring as askRing } from './helpers/fallback-layouts.js';
 
 const SIZE = 40;
 const brief = (id, cells, portals, extra = {}) => ({ id, seed: 1, type: 'compound', cellSize: SIZE, cells,
-  zones: [{ tier: 1, bonus: 0, cells }], portals, ...extra });
+  zones: [{ tier: 1, bonus: 0, cells }], portals, ...extra, parameters: { compoundLayout: 'ring', ...extra.parameters } });
 const concave = () => brief('compound-concave', cellsOf(40, 34, (x, y) => y < 20 || x < 20), [
   { id: 'west', axis: 'v', x: 0, y: 8, length: 2 },
   { id: 'east', axis: 'v', x: 40, y: 8, length: 2 },
@@ -119,7 +120,7 @@ test('inherited nonfill strips remain clear while compound probes alternate yard
   // compound@252,36 of generate('issue330-before-12x6'), stored because later content moves it (fixtures README).
   const original = JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/compound-330-strip-brief.json.gz', import.meta.url))));
   let diagnostics;
-  const node = buildCompoundGeneration(original, { observeYard: value => diagnostics = value }), flat = flattenDelegationResult(node);
+  const node = buildCompoundGeneration(askRing(original), { observeYard: value => diagnostics = value }), flat = flattenDelegationResult(node);
   assert.equal(node.actualBuilder, 'compound');
   assert.equal(diagnostics.outcome, 'delegated');
   assert.ok(node.children.length > 0, 'alternate rectangles avoid the old incompatible component');
@@ -239,7 +240,7 @@ test('a nested block compound lot keeps its prefixed ring and final portal promi
   ], { seed: 7 }), type: 'block' };
   const lot = planBlock(original).lots.find(child => child.type === 'compound');
   assert.ok(lot, 'seed 7 plans a compound lot');
-  const nested = buildCompoundGeneration(lot), child = flattenDelegationResult(nested), block = buildBlock(original);
+  const nested = buildCompoundGeneration(lot), child = flattenDelegationResult(nested), block = buildBlockLots(original);
   assert.equal(nested.actualBuilder, 'compound');
   assert.ok(ring(child).length);
   const prefix = `${lot.id}/`;

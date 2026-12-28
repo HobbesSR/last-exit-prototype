@@ -1,4 +1,3 @@
-import { searchLoot } from './search-loot.ts';
 import { rect } from '../../../shared/shape.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
@@ -75,53 +74,29 @@ function freightLoot(brief: RegionBrief, elements: RegionElement[], loads: Load[
       },
     }).length > 0;
   }
-  if (searchLoot(brief)) {
-    // Budget the bank by accessible freight length. Search the blind ends
-    // first for tools. Leave some through loads free as crossing routes.
-    const length = available.reduce((total, load) => total + load.length, 0);
-    const order = rng(brief.seed, 'freight-search').shuffle(available)
-      .sort((a, b) => Number(a.opening === 'both') - Number(b.opening === 'both'));
-    function fill(request: LootPlacementRequest, count: number) {
-      for (let i = 0; i < order.length && count > 0;) {
-        if (stow(order[i]!, request)) {
-          order.splice(i, 1);
-          count--;
-        } else i++;
-      }
-    }
-    fill({ id: 'freight-star', table: 'general', labels: ['tool'], container: 'starred-case', minSeparation: 10 * size }, Math.round(length / 65));
-    fill({ id: 'freight-case', table: 'general', labels: ['weapon'], container: 'gun-case', minSeparation: 10 * size }, Math.ceil(length / 45));
-    fill({ id: 'freight-ammo', table: 'starter', labels: ['ammo'], container: 'ammo-canister', minSeparation: 5 * size }, Math.round(length / 50));
-  } else {
-    for (const load of available) {
-      const roll = draw(brief.seed, load.x, load.y, 4);
-      const star = roll < load.length / 80;
-      const ammo = !star && roll > 0.78;
-      stow(load, {
-        id: star ? 'freight-star' : ammo ? 'freight-ammo' : 'freight-case',
-        table: ammo ? 'starter' : 'general',
-        labels: ammo ? ['ammo'] : star ? ['weapon', 'tool'] : ['weapon'],
-        container: star ? 'starred-case' : ammo ? 'ammo-canister' : 'gun-case',
-      });
+  // Budget the bank by accessible freight length. Search the blind ends
+  // first for tools. Leave some through loads free as crossing routes.
+  const length = available.reduce((total, load) => total + load.length, 0);
+  const order = rng(brief.seed, 'freight-search').shuffle(available)
+    .sort((a, b) => Number(a.opening === 'both') - Number(b.opening === 'both'));
+  function fill(request: LootPlacementRequest, count: number) {
+    for (let i = 0; i < order.length && count > 0;) {
+      if (stow(order[i]!, request)) {
+        order.splice(i, 1);
+        count--;
+      } else i++;
     }
   }
+  fill({ id: 'freight-star', table: 'general', labels: ['tool'], container: 'starred-case', minSeparation: 10 * size }, Math.round(length / 65));
+  fill({ id: 'freight-case', table: 'general', labels: ['weapon'], container: 'gun-case', minSeparation: 10 * size }, Math.ceil(length / 45));
+  fill({ id: 'freight-ammo', table: 'starter', labels: ['ammo'], container: 'ammo-canister', minSeparation: 5 * size }, Math.round(length / 50));
   return [...field.placed];
 }
 
-/**
- * The perimeter hints that take chain-link. Experimental, off by default (#2050, 54.3): with the
- * `shipyardFences` parameter at `strong`, stretches only one side suggested walling stay open.
- */
-function fencedHints(brief: RegionBrief) {
-  const fences = brief.parameters?.shipyardFences;
-  if (fences === undefined) return brief.hints ?? [];
-  if (fences !== 'strong') throw new Error(`shipyardFences must be strong when given, not ${JSON.stringify(fences)}.`);
-  return hintsOfStrength(brief, 'strong').hints ?? [];
-}
-
-/** One portal proof covers every bay, including turns between irregular arms. */
+/** One portal proof covers every bay, including turns between irregular arms. Only hints both sides agree on take
+ * chain-link, so a stretch one side suggested walling stays open (#2050). */
 export function buildShipyard(brief: RegionBrief): BuiltRegion {
-  const size = brief.cellSize, runs = fencedHints(brief);
+  const size = brief.cellSize, runs = hintsOfStrength(brief, 'strong').hints ?? [];
   const coordinator = liveCord(brief, 'Shipyard');
   const stage = coordinator.stage();
   const offered: Load[] = [];

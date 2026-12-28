@@ -1,6 +1,6 @@
 import { polygon } from '../../../shared/shape.ts';
-import type { Box, RubbleMix, RubbleSkin } from '../../../shared/types.ts';
-import type { RegionBrief, RegionElement, RegionRandom } from '../types.ts';
+import type { Box, RubbleMix } from '../../../shared/types.ts';
+import type { RegionElement, RegionRandom } from '../types.ts';
 
 // Opposite corners take the deeper cuts. The cuts sum to less than
 // each edge, keeping one convex hull for movement and drawing.
@@ -17,19 +17,11 @@ export function lowPile(label: string, { x, y, w, h }: Box, shape: ReturnType<ty
   return { label, x, y, template: { w, h, parts: [{ part: 'obstacle', shape, kind: 'low-rubble' }] } };
 }
 
-/** What `rubbleSkins` may ask for: `mixed`, or one skin on every pile. */
-export const RUBBLE_SKINS = ['mixed', 'slab', 'brick', 'earth', 'waste'] as const satisfies readonly (RubbleSkin | RubbleMix)[];
-
 /**
- * The elements with each plain low pile marked for a skin when the brief asks for `rubbleSkins` (#1829, experimental). It marks what is
- * already placed, so shapes, sites and draws are the same with it or without. `mix` is what `mixed` means to this builder.
+ * The elements with each plain low pile marked for a skin (#1829). It marks what is already placed, so it moves no
+ * shape, site or draw. `rubble` is the mix this builder's piles take.
  */
-export function skinPiles(brief: RegionBrief, elements: readonly RegionElement[], mix: RubbleMix): RegionElement[] {
-  const asked = brief.parameters?.rubbleSkins;
-  if (asked === undefined || asked === 'boulder') return [...elements];
-  const skin = RUBBLE_SKINS.find(name => name === asked);
-  if (!skin) throw new Error(`rubbleSkins must be boulder, ${RUBBLE_SKINS.join(', ')}, not ${JSON.stringify(asked)}.`);
-  const rubble = skin === 'mixed' ? mix : skin;
+export function skinPiles(elements: readonly RegionElement[], rubble: RubbleMix): RegionElement[] {
   return elements.map(element => {
     if (!element.template.parts.some(p => p.part === 'obstacle' && p.kind === 'low-rubble' && !p.appearance?.salvage)) return element;
     const parts = element.template.parts.map(p => p.part === 'obstacle' && p.kind === 'low-rubble' && !p.appearance?.salvage ? { ...p, appearance: { ...p.appearance, rubble } } : p);

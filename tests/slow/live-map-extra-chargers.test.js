@@ -13,7 +13,7 @@ import { now, stagePhysics } from '../helpers/scenario.js';
 // seed 1's map with its plants rebuilt as works. Seed 1 has four, so their order and ids matter.
 
 const results = generate('1', liveChainParams()).results.map(result => result.brief.type === 'plant'
-  ? buildRegion({ ...result.brief, parameters: { ...result.brief.parameters, plantLayout: 'works', extraChargers: 1 } }) : result);
+  ? buildRegion({ ...result.brief, parameters: { ...result.brief.parameters, extraChargers: 1 } }) : result);
 const plants = results.filter(result => result.brief.type === 'plant').map(result => result.brief.id);
 const without = kind => composeRegions(results.map(result => ({ ...result, coreElements: result.coreElements.filter(site => site.kind !== kind) })));
 const works = liveMapFromBuilt(1, composeRegions(results)), dedicated = liveMapFromBuilt(1, without('extra-charger'));

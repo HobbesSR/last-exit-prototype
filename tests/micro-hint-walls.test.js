@@ -103,8 +103,8 @@ const FIELD = {
     { axis: 'v', x: 0, y: 10, length: 8, strength: 'weak' }, { axis: 'h', x: 0, y: 18, length: 24, strength: 'strong' }],
 };
 
-test('hall, ruins and rubble wall their hints around their own pieces and keep the portal promise', () => {
-  for (const type of ['hall', 'ruins', 'rubble']) for (const seed of [1, 2, 3, 4, 5, 6]) {
+test('ruins and rubble wall their hints around their own pieces and keep the portal promise', () => {
+  for (const type of ['ruins', 'rubble']) for (const seed of [1, 2, 3, 4, 5, 6]) {
     const b = { id: `${type}-${seed}`, seed, type, cellSize: SIZE, cells: FIELD.cells, portals: FIELD.portals, hints: FIELD.hints,
       zones: [{ tier: 3, bonus: 0, cells: FIELD.cells }] };
     const result = buildRegion(b), name = `${type} seed ${seed}`;
@@ -116,8 +116,7 @@ test('hall, ruins and rubble wall their hints around their own pieces and keep t
     assert.equal(wallShapes.some(w => result.loot.some(l => shapesOverlap(w, circle(l.x, l.y, 1)))), false, `${name} loot clear of walls`);
     // Ruins seed 5 needs the mesh through a breach. Validate cord placements
     // with the same final swept paths as map diagnosis (20.10).
-    const search = type === 'rubble' || type === 'ruins' ? { search: 'thorough' } : {};
-    assert.deepEqual(validatePortalReach({ ...result.brief, blockers: [...pieces, ...wallShapes] }, search).errors, [], name);
+    assert.deepEqual(validatePortalReach({ ...result.brief, blockers: [...pieces, ...wallShapes] }, { search: 'thorough' }).errors, [], name);
     // Without hints, nothing is walled.
     const bare = buildRegion({ ...b, hints: undefined });
     assert.equal(bare.manifest.hintWalls, 0, name);

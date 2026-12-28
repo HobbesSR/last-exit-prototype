@@ -1,7 +1,6 @@
-import { searchLoot } from './search-loot.ts';
 import { rect } from '../../../shared/shape.ts';
 import {
-  attestPortalConnectivity, createFillMask, placedElements, type Placed, draw, rng, builtRegion, areaLootCount,
+  attestPortalConnectivity, createFillMask, placedElements, type Placed, draw, rng, builtRegion, 
   placeExplicitLoot, type BuildingObserver, type BuiltRegion, type RegionBrief, liveCord, unfilledRegion,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
@@ -66,13 +65,8 @@ export function buildLandmark(brief: RegionBrief, observe?: BuildingObserver): B
   const { details } = built.placed;
   if (observe) observe({ label: `landmark-${built.kind}`, origin: { x: elements[0].x, y: elements[0].y },
     cellSize: size, design: details.design, allocation: details.allocation, realization: details.realization });
-  const loot = placeExplicitLoot(brief, elements, searchLoot(brief) ? [
+  const loot = placeExplicitLoot(brief, elements, [
     { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
-  ] : [
-    { id: 'starred', table: 'general', labels: ['weapon', 'battery', 'consumable'], container: 'starred-case', spots: ['structure-centre', 'alcove'], count: 1 },
-    { id: 'case', table: 'general', labels: ['weapon'], container: 'gun-case', spots: ['structure-centre', 'alcove', 'cover'], count: areaLootCount(brief.cells.length, 500, 1, 3) },
-    { id: 'supply', table: 'general', labels: ['consumable', 'battery'], spots: ['alcove', 'structure-centre', 'cover'], count: areaLootCount(brief.cells.length, 200, 2, 6) },
-    { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'structure-centre', 'cover'] },
   ]);
   return attestPortalConnectivity(builtRegion(brief, elements, loot, [], { landmarks: 1 }));
 }

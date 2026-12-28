@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ring } from './helpers/fallback-layouts.js';
 import { shapeOf, rect } from '../shared/shape.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { placeElement } from '../shared/map/element.ts';
@@ -40,10 +41,7 @@ import {
   buildOpen,
   createOpenParcelAppearance,
 } from '../map/micro/strategies/open.ts';
-import {
-  buildHall,
-  HALL_PILLAR_APPEARANCE,
-} from '../map/micro/strategies/hall.ts';
+import { buildHall } from '../map/micro/strategies/hall.ts';
 import { buildArrival } from '../map/micro/strategies/arrival.ts';
 import { buildDeparture } from '../map/micro/strategies/departure.ts';
 import { buildCharging } from '../map/micro/strategies/charging.ts';
@@ -256,7 +254,6 @@ test('existing depot region strategy adopts DEPOT_WAREHOUSE_MARKS on all placed 
   // Shelf container obstacles inside warehouse carry obstacle appearance
   const shelfObstacles = ctx.map.obstacles.filter(o => o.kind === 'container' && o.appearance);
   assert.ok(shelfObstacles.length > 0, 'shelf obstacles have appearance');
-  assert.equal(ctx.map.appearance, undefined, 'generated depot map carries no map-wide appearance');
   for (const shelf of shelfObstacles) {
     assert.equal(shelf.appearance.material, 'oxidizedMetal');
     const resolved = resolveObstacleAppearance(shelf, ctx.map.appearance, { palette: 'signature' });
@@ -561,7 +558,7 @@ test('compound region strategy adopts residential/office block appearance and co
   }
 
   const brief = chainBrief({ type: 'compound', cells: cellsOf(20, 20), seed: 42, portals: [{ id: 'p1', side: 'N', axis: 'h', x: 8, y: 0, length: 4, partner: 'other' }] });
-  const region = buildCompound(brief);
+  const region = buildCompound(ring(brief));
   assert.ok(region.elements.length > 0, 'compound produces ring and courtyard elements');
 
   // Courtyard paving surface on first element
@@ -584,7 +581,7 @@ test('compound region strategy adopts residential/office block appearance and co
   const ringAppSeed = Math.floor(rng(damagedBrief.seed, `${damagedBrief.id}:compound-appearance`).next() * 2 ** 31);
   const tierRoll = rng(ringAppSeed, 'compound-tier').next();
   assert.ok(tierRoll >= 0.7, `seed 2 explicitly rolls damaged tier (${tierRoll.toFixed(3)} >= 0.7)`);
-  const damagedRegion = buildCompound(damagedBrief);
+  const damagedRegion = buildCompound(ring(damagedBrief));
   const damagedRooms = damagedRegion.elements.filter(e => e.label.startsWith('compound-room') && e.template.appearance?.building?.neglect?.scorchMark);
   assert.ok(damagedRooms.length > 0, 'damaged compound has at least one scorch scar on some room piece');
   const scorchOffsets = new Set(damagedRooms.map(r => `${r.template.appearance.building.neglect.scorchMark.dx},${r.template.appearance.building.neglect.scorchMark.dy}`));
@@ -602,19 +599,19 @@ test('compound region strategy adopts residential/office block appearance and co
   assert.equal(explicitIntact.neglect?.scorchMark, undefined, 'intact tier has no scorch mark');
 });
 
-test('plant region strategy adopts industrial shed appearance, cooling towers, and substation machinery', () => {
+test('plant region strategy styles its machines and marks its court', () => {
   const allowedKeys = new Set(['floorMaterial', 'wallMaterial', 'roofPaint', 'roofRim', 'interiorTrim', 'roofSign', 'neglect']);
   for (const k of Object.keys(PLANT_SHED_MARKS)) {
     assert.ok(allowedKeys.has(k), `plant shed appearance field ${k} is allowed`);
   }
 
-  const brief = chainBrief({ type: 'plant', cells: cellsOf(24, 24), seed: 42 });
+  const brief = chainBrief({ type: 'plant', cells: cellsOf(24, 24), seed: 42, portals: [
+    { id: 'w', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'e', axis: 'v', x: 24, y: 14, length: 2 }] });
   const region = buildPlant(brief);
-  assert.ok(region.elements.length > 0, 'plant produces machines and shed');
 
 
   // Machinery with obstacle appearances
-  const machines = region.elements.filter(e => e.label.startsWith('plant-machine'));
+  const machines = region.elements.filter(e => e.label.startsWith('works-machine-'));
   assert.ok(machines.length > 0, 'plant produces machine elements');
   const styledMachines = machines.filter(e => e.template.parts.some(p => p.part === 'obstacle' && p.appearance));
   assert.ok(styledMachines.length > 0, 'plant machines carry obstacle appearance');
@@ -753,15 +750,13 @@ test('remaining region catalogue strategies adopt architectural appearance kits 
   const openApp = createOpenParcelAppearance({ seed: openBrief.seed, w: 640, h: 640 });
   assert.ok(openApp.style, 'createOpenParcelAppearance returns a styled BuildingAppearance');
 
-  const hallBrief = chainBrief({ type: 'hall', cells: cellsOf(24, 24), seed: 42 });
+  const hallBrief = chainBrief({ type: 'hall', cells: cellsOf(24, 24), seed: 42, portals: [
+    { id: 'w', axis: 'v', x: 0, y: 8, length: 2 }, { id: 'e', axis: 'v', x: 24, y: 14, length: 2 }] });
   const hallRegion = buildHall(hallBrief);
-  const hallBay = hallRegion.elements.find(e => e.template.appearance?.building);
-  assert.ok(hallBay, 'hall bay carries tiered building appearance');
-  const hallPillars = hallBay.template.parts.filter(pt => pt.part === 'obstacle');
-  assert.ok(hallPillars.length > 0, 'hall bay emits pillar obstacles');
-  for (const obsPart of hallPillars) {
-    assert.deepEqual(obsPart.appearance, HALL_PILLAR_APPEARANCE, 'hall pillar carries appearance');
-  }
+  assert.ok(hallRegion.elements.some(e => e.template.roofs?.some(r => r.appearance?.style)), 'the hall roof carries building appearance');
+  const hallPillars = hallRegion.elements.filter(e => e.label.startsWith('hall-pillar-')).flatMap(e => e.template.parts);
+  assert.ok(hallPillars.length > 0, 'the hall stands pillars');
+  for (const pillar of hallPillars) assert.ok(pillar.appearance?.material, 'hall pillar carries appearance');
 
   // 5. Arena core facilities: arrival, departure, charging, transit
   const arrivalBrief = chainBrief({ type: 'arrival', cells: cellsOf(20, 20), seed: 42, coreElements: { spawn: 2 } });

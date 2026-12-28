@@ -136,30 +136,6 @@ function recordRoofPolygon(cache, key, points, skin, color, exposed) {
   }, key);
 }
 
-// The trial's clipped eight-corner piles have three broken planes inside one
-// contour. Inset them towards the centre to keep the seam off the silhouette.
-function rubbleFaces(points, ink) {
-  if (points.length !== 8) return null;
-  const centre = {
-    x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
-    y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
-  };
-  const inset = (i, amount) => ({
-    x: points[i].x + (centre.x - points[i].x) * amount,
-    y: points[i].y + (centre.y - points[i].y) * amount,
-  });
-  const light = [inset(7, .24), inset(0, .27), inset(1, .46), inset(3, .83), inset(6, .52)];
-  const chip = [inset(5, .39), inset(6, .28), inset(7, .64)];
-  const shade = [inset(2, .25), inset(3, .24), inset(4, .3), inset(5, .62)];
-  return g => {
-    g.fillStyle(ink.rockTop, .9);
-    g.fillPoints(light, true);
-    g.fillPoints(chip, true);
-    g.fillStyle(ink.rock, .86);
-    g.fillPoints(shade, true);
-  };
-}
-
 // Static salvage marks sit inside the collision silhouette and are suppressed at distant LOD.
 // Coordinates follow the placed angle, so the same art serves either bank direction.
 export function drawSalvageDetails(g, points, salvage, ink) {
@@ -636,7 +612,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
         } else {
           const faces = o.appearance?.salvage
             ? g => drawSalvageDetails(g, polygon.points, o.appearance.salvage, ink)
-            : rubbleFaces(polygon.points, ink);
+            : null;
           recordWall(cache, polygon.points, skin, color, obstacleEdges.get(o), null, faces);
         }
       } else if (wall(o) && tornSides(o).length) {

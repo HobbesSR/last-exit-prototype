@@ -33,7 +33,6 @@ import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
 import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, stateExperiments } from "../lab-state.ts";
 import type { MapExperiments, MapLabState } from "../lab-state.ts";
-import { serverExperiments } from "./server-experiments.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -84,8 +83,6 @@ let drill: Drill | null = null;
 let drawnTraces: Record<string, object> = {};
 /** Why a room with the map's seed wouldn't play the map, from the worker (53 "Play in the game"). */
 let live: string[] = [];
-/** The experiments this server's rooms play, read before the first map is asked for. */
-let roomExperiments: MapExperiments = {};
 /** The game, where the micro tools are: the lab runs on the game's server, so it is at the root (20.5). */
 const gameUrl = "";
 /**
@@ -155,18 +152,6 @@ function chosenExperiments(): MapExperiments {
   const skeleton = select("skeleton").value;
   return mapExperiments({
     skeleton,
-    shipyardFences: select("shipyardFences").value,
-    plantLayout: select("plantLayout").value,
-    spareGround: select("spareGround").value,
-    depotLayout: select("depotLayout").value,
-    hallLayout: select("hallLayout").value,
-    compoundLayout: select("compoundLayout").value,
-    ruinsLayout: select("ruinsLayout").value,
-    blockLayout: select("blockLayout").value,
-    districtLayout: select("districtLayout").value,
-    lootProfile: select("lootProfile").value,
-    rubbleSkins: select("rubbleSkins").value,
-    vehicles: select("vehicles").value,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
   });
 }
@@ -174,18 +159,6 @@ function chosenExperiments(): MapExperiments {
 /** Set the World tab's experiment controls to `experiments`, each off when omitted. */
 function fillExperiments(experiments: MapExperiments): void {
   select("skeleton").value = experiments.skeleton ?? "off";
-  select("shipyardFences").value = experiments.shipyardFences ?? "all";
-  select("plantLayout").value = experiments.plantLayout ?? "yard";
-  select("spareGround").value = experiments.spareGround ?? "open";
-  select("depotLayout").value = experiments.depotLayout ?? "yard";
-  select("hallLayout").value = experiments.hallLayout ?? "pillars";
-  select("compoundLayout").value = experiments.compoundLayout ?? "ring";
-  select("ruinsLayout").value = experiments.ruinsLayout ?? "shells";
-  select("blockLayout").value = experiments.blockLayout ?? "lots";
-  select("districtLayout").value = experiments.districtLayout ?? "regular";
-  select("lootProfile").value = experiments.lootProfile ?? "standard";
-  select("rubbleSkins").value = experiments.rubbleSkins ?? "boulder";
-  select("vehicles").value = experiments.vehicles ?? "small";
   select("skeletonExtraOpen").disabled = experiments.skeleton === undefined;
   // The menu's values are written as authored ("0.30"), so match by number.
   const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));
@@ -272,7 +245,7 @@ $("solveRandom").onclick = () => {
 function useRoomRecipe(): void {
   fillParams(liveChainParams());
   select("librarySource").value = "bundled";
-  fillExperiments(roomExperiments);
+  fillExperiments({});
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -302,7 +275,7 @@ function setStatus(text: string, bad = false): void {
 function generateMap(opened: Partial<MapLabState> = {}): void {
   let request: LabRequest, state: Shared;
   try {
-    request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary(), room: roomExperiments };
+    request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
     const { region: _region, ...kept } = opened;
     const recipe = recipeState();
     state = { state: { ...kept, ...recipe, experiments: stateExperiments(kept.experiments, recipe.experiments) } };
@@ -876,7 +849,7 @@ input("load").onchange = async () => {
   busy = true;
   setStatus(`Reading ${file.name}…`);
   // A saved map carries its own library and cell size, which a link doesn't; the map itself is what to share.
-  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()), room: roomExperiments },
+  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) },
     (reply) => received(reply, { why: "a loaded map carries its own library, which a link doesn't; share the saved map instead" }));
 };
 
@@ -1192,9 +1165,6 @@ async function applyView(raw: { tool: string }) {
 }
 
 fillParams(DEFAULT_CHAIN_PARAMS);
-// Before any link is opened, since a link states its own.
-roomExperiments = await serverExperiments();
-fillExperiments(roomExperiments);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
   tools: ["map", "library"],

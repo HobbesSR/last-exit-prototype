@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withCompoundComplex } from '../map/chain.ts';
 import { DEFAULT_CELL_SIZE as SIZE } from '../map/engines.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { buildCompound } from '../map/micro/strategies/compound.ts';
@@ -15,11 +14,10 @@ import { briefOf } from './helpers/region-masks.js';
 import { cellsOf } from './helpers/cells.js';
 import { hunterGround } from './helpers/hunter-ground.js';
 
-// The compound as a complex of large buildings (#1835, 54.2), behind `compoundLayout: 'complex'`.
+// The compound as a complex of large buildings (#1835, 54.2).
 
-const COMPLEX = { compoundLayout: 'complex' };
 /** At the live map's scale, since whether a hunter fits past furniture depends on it. */
-const briefFor = (seed, [cells, portals], parameters = COMPLEX) => ({ ...briefOf('compound')('compound', seed, cells, portals, parameters), cellSize: SIZE });
+const briefFor = (seed, [cells, portals], parameters) => ({ ...briefOf('compound')('compound', seed, cells, portals, parameters), cellSize: SIZE });
 const build = (seed, mask, parameters) => buildRegion(briefFor(seed, mask, parameters));
 const portal = (axis, x, y) => ({ id: `${axis}${x}-${y}`, axis, x, y, length: 3 });
 /** The live shapes: the common 48 x 24 box, the 36 x 36 base and an L. */
@@ -90,7 +88,7 @@ test('courts stay closed: from the street, only an opening in a building leads i
   }
 });
 
-test('small ground holds a sound complex: no sliver rooms or hallways, every room open, and a cache', () => {
+test('small ground holds a sound complex: no sliver rooms or hallways, every room open, and a tool case', () => {
   for (const { name, result, spaces } of small) {
     assert.ok(result.manifest.buildings >= 1, `${name}: a complex, not the ring`);
     assert.equal(result.manifest.sealed, 0, name);
@@ -99,12 +97,11 @@ test('small ground holds a sound complex: no sliver rooms or hallways, every roo
       assert.ok(Math.min(...spans) >= 3, `${name}: ${id} is ${spans}`);
     }
     const kinds = result.loot.map(site => site.kind);
-    assert.equal(kinds.filter(kind => kind === 'starred-case').length, 1, name);
-    assert.ok(kinds.includes('gun-case'), name);
+    assert.ok(kinds.includes('starred-case'), name);
   }
 });
 
-test('loot is indoors: one small cache, and the rest spread a find or two to a room', () => {
+test('loot is indoors and spread, a find or two to a room', () => {
   for (const { name, result, spaces, solid } of cases) {
     const held = new Map();
     for (const site of result.loot) {
@@ -113,32 +110,27 @@ test('loot is indoors: one small cache, and the rest spread a find or two to a r
       held.set(id, [...held.get(id) ?? [], site.kind]);
       assert.ok(!solid.some(s => shapesOverlap(s, circle(site.x, site.y, SIZE / 4))), `${name}: ${site.id} is clear of the furniture`);
     }
-    const [cache, ...others] = [...held.values()].sort((a, b) => b.includes('starred-case') - a.includes('starred-case'));
-    assert.ok(cache.includes('starred-case') && cache.includes('gun-case') && cache.length <= 4, `${name}: ${cache}`);
-    assert.ok(others.every(kinds => !kinds.includes('starred-case') && kinds.length <= 2), name);
-    assert.ok(held.size >= Math.min(result.manifest.rooms, result.loot.length - cache.length) / 2, `${name}: ${held.size} rooms`);
+    assert.ok([...held.values()].every(kinds => kinds.length <= 2), name);
+    assert.ok(held.size >= Math.min(result.manifest.rooms, result.loot.length) / 2, `${name}: ${held.size} rooms`);
   }
 });
 
-test('either trial keeps arches clear and puts cases in separate rooms', () => {
-  for (const trial of [{ lootProfile: 'search' }, { districtLayout: 'irregular' }]) {
-    let plan;
-    const result = buildCompound(briefFor(1, SITES.ell, { ...COMPLEX, ...trial }), seen => { plan = seen; });
-    const doors = openingGround(plan.realization.openings.filter(o => o.kind !== 'window'))
-      .map(b => rect(b.x * SIZE, b.y * SIZE, b.w * SIZE, b.h * SIZE));
-    const rooms = new Set();
-    for (const site of result.loot.filter(l => l.kind)) {
-      const room = spaceAt(plan.allocation.spaces, site.x, site.y);
-      assert.match(room, /^room-/);
-      assert.ok(!rooms.has(room), room);
-      rooms.add(room);
-      assert.ok(!doors.some(box => shapesOverlap(box, lootShape(site, 0))), site.id);
-      if (trial.lootProfile) assert.deepEqual(site.labels, [site.kind === 'starred-case' ? 'tool' : 'weapon']);
-    }
-    assert.ok(result.loot.some(l => l.kind === 'starred-case'));
-    if (trial.lootProfile) assert.ok(result.loot.some(l => !l.kind && l.labels.includes('weapon')));
-    else assert.ok(result.loot.some(l => l.kind === 'gun-case'));
+test('arches stay clear and cases stand in separate rooms', () => {
+  let plan;
+  const result = buildCompound(briefFor(1, SITES.ell, undefined), seen => { plan = seen; });
+  const doors = openingGround(plan.realization.openings.filter(o => o.kind !== 'window'))
+    .map(b => rect(b.x * SIZE, b.y * SIZE, b.w * SIZE, b.h * SIZE));
+  const rooms = new Set();
+  for (const site of result.loot.filter(l => l.kind)) {
+    const room = spaceAt(plan.allocation.spaces, site.x, site.y);
+    assert.match(room, /^room-/);
+    assert.ok(!rooms.has(room), room);
+    rooms.add(room);
+    assert.ok(!doors.some(box => shapesOverlap(box, lootShape(site, 0))), site.id);
+    assert.deepEqual(site.labels, [site.kind === 'starred-case' ? 'tool' : 'weapon']);
   }
+  assert.ok(result.loot.some(l => l.kind === 'starred-case'));
+  assert.ok(result.loot.some(l => !l.kind && l.labels.includes('weapon')));
 });
 
 test('few rooms hold neither furniture nor loot', () => {
@@ -169,18 +161,16 @@ test('furniture faces the room: beds and lockers from their wall, and every desk
 
 test('ground too narrow for a structure keeps the ring', () => {
   const small = [cellsOf(14, 14), [portal('h', 5, 0), portal('h', 5, 14)]];
-  const { brief: _a, ...asked } = build(1, small), { brief: _b, ...ring } = build(1, small, {});
+  const { brief: _a, ...asked } = build(1, small), { brief: _b, ...ring } = build(1, small, { compoundLayout: 'ring' });
   assert.deepEqual(asked, ring);
   assert.ok(asked.manifest.rooms > 0);
   assert.equal(asked.manifest.buildings, undefined, 'it counts as a ring');
 });
 
-test('the complex is off by default, checked by name, and given to compounds alone', () => {
-  assert.equal(build(1, SITES.barracks, {}).manifest.buildings, undefined, 'a plain compound is a ring');
-  assert.deepEqual(build(1, SITES.barracks, { compoundLayout: 'ring' }).elements, build(1, SITES.barracks, {}).elements);
-  assert.throws(() => build(1, SITES.barracks, { compoundLayout: 'maze' }), /compoundLayout must be ring or complex/);
-  for (const [name, cls] of Object.entries(withCompoundComplex(CHAIN_LIBRARY).cellClasses)) {
-    if (cls.regionType === 'compound') assert.equal(cls.params.compoundLayout, 'complex', name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
-  }
+test('a compound can ask for the ring, by name', () => {
+  assert.ok(build(1, SITES.barracks).manifest.buildings > 0);
+  const ring = build(1, SITES.barracks, { compoundLayout: 'ring' });
+  assert.equal(ring.manifest.buildings, undefined);
+  assert.ok(ring.manifest.rooms > 0);
+  assert.throws(() => build(1, SITES.barracks, { compoundLayout: 'maze' }), /compoundLayout must be ring/);
 });

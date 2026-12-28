@@ -36,9 +36,9 @@ test('collection limit retains a prefix while placement completes normally', () 
 
 test('a failed placement keeps all attempts and their pre-choice failures', () => {
   const library = structuredClone(CHAIN_LIBRARY);
-  // The library stays structurally valid, but no anchor can cover this piece.
-  const piece = library.setPieces.find(p => library.setPieceClasses.some(c => c.setPieces.includes(p.id)));
-  piece.tiles = piece.tiles.map(tile => ({ ...tile, dx: tile.dx + 10000 }));
+  // The library stays structurally valid, but no anchor can cover the exit's piece.
+  const { setPieces } = library.setPieceClasses.find(group => group.placementRule === 'end');
+  for (const piece of library.setPieces) if (setPieces.includes(piece.id)) piece.tiles = piece.tiles.map(tile => ({ ...tile, dx: tile.dx + 10000 }));
   const recording = tracePlacement('trace-failure', {}, library);
   assert.ok(recording.error?.includes('placement found no valid layout'));
   assert.equal(recording.layout, null);

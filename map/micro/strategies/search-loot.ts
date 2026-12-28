@@ -1,28 +1,4 @@
-import { draw, type LootCandidate, type LootPlacementRequest, type PatchOffer, type RegionBrief } from '../sdk.ts';
-
-/** Builder-owned placement experiment (#2211, 17.8). */
-export function searchLoot(brief: RegionBrief): boolean {
-  const profile = brief.parameters?.lootProfile;
-  if (profile === undefined || profile === 'standard') return false;
-  if (profile !== 'search') throw new Error('lootProfile must be standard or search');
-  return true;
-}
-
-export function irregularDistrict(brief: RegionBrief): boolean {
-  const layout = brief.parameters?.districtLayout;
-  if (layout === undefined || layout === 'regular') return false;
-  if (layout !== 'irregular') throw new Error('districtLayout must be regular or irregular');
-  return true;
-}
-
-/** Child briefs inherit only what the offer names. Carry the approach check
- * through a second yard handoff even when using the standard loot budget. */
-export function delegatedSearch(brief: RegionBrief): Pick<PatchOffer, 'parameters'> {
-  const parameters: Record<string, string> = {};
-  if (searchLoot(brief)) parameters.lootProfile = 'search';
-  if (irregularDistrict(brief)) parameters.districtLayout = 'irregular';
-  return Object.keys(parameters).length ? { parameters } : {};
-}
+import { draw, type LootCandidate, type LootPlacementRequest, type RegionBrief } from '../sdk.ts';
 
 const ammo: LootPlacementRequest = { id: 'loose-ammo', table: 'starter', labels: ['ammo'] };
 const common: LootPlacementRequest = { id: 'common', table: 'common', labels: ['common'] };

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "common-primitives",
-  "version": 9,
+  "version": 10,
   "cellClasses": {
     "open": {
       "regionType": "open"
@@ -37,7 +37,10 @@
       "regionType": "shipyard"
     },
     "plant": {
-      "regionType": "plant"
+      "regionType": "plant",
+      "params": {
+        "extraChargers": 1
+      }
     },
     "checkpoint": {
       "regionType": "checkpoint"
@@ -5650,89 +5653,6 @@
       "fillable": false
     },
     {
-      "id": "hall-ground-inward-es",
-      "defaultCellClass": "hall",
-      "segments": {
-        "h:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,3": {
-          "passability": "passable"
-        },
-        "h:0,4": {
-          "passability": "passable"
-        },
-        "h:0,5": {
-          "passability": "passable"
-        },
-        "v:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,3": {
-          "passability": "passable"
-        },
-        "v:0,4": {
-          "passability": "passable"
-        },
-        "v:0,5": {
-          "passability": "passable"
-        }
-      },
-      "orientations": [
-        0
-      ],
-      "weight": 1,
-      "fillable": false
-    },
-    {
       "id": "hall-ground-inward-esw",
       "defaultCellClass": "hall",
       "segments": {
@@ -5807,172 +5727,6 @@
         },
         "v:0,5": {
           "passability": "not-passable-hint"
-        }
-      },
-      "orientations": [
-        0
-      ],
-      "weight": 1,
-      "fillable": false
-    },
-    {
-      "id": "hall-ground-inward-ne",
-      "defaultCellClass": "hall",
-      "segments": {
-        "h:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,3": {
-          "passability": "passable"
-        },
-        "h:6,4": {
-          "passability": "passable"
-        },
-        "h:6,5": {
-          "passability": "passable"
-        },
-        "v:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,3": {
-          "passability": "passable"
-        },
-        "v:0,4": {
-          "passability": "passable"
-        },
-        "v:0,5": {
-          "passability": "passable"
-        }
-      },
-      "orientations": [
-        0
-      ],
-      "weight": 1,
-      "fillable": false
-    },
-    {
-      "id": "hall-ground-inward-nes",
-      "defaultCellClass": "hall",
-      "segments": {
-        "h:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,3": {
-          "passability": "passable"
-        },
-        "v:0,4": {
-          "passability": "passable"
-        },
-        "v:0,5": {
-          "passability": "passable"
         }
       },
       "orientations": [
@@ -6168,172 +5922,6 @@
         },
         "h:0,5": {
           "passability": "not-passable-hint"
-        },
-        "v:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,3": {
-          "passability": "passable"
-        },
-        "v:6,4": {
-          "passability": "passable"
-        },
-        "v:6,5": {
-          "passability": "passable"
-        },
-        "h:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,3": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,4": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,5": {
-          "passability": "not-passable-hint"
-        }
-      },
-      "orientations": [
-        0
-      ],
-      "weight": 1,
-      "fillable": false
-    },
-    {
-      "id": "hall-ground-inward-nw",
-      "defaultCellClass": "hall",
-      "segments": {
-        "h:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,3": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,4": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,5": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:6,3": {
-          "passability": "passable"
-        },
-        "v:6,4": {
-          "passability": "passable"
-        },
-        "v:6,5": {
-          "passability": "passable"
-        },
-        "h:6,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:6,3": {
-          "passability": "passable"
-        },
-        "h:6,4": {
-          "passability": "passable"
-        },
-        "h:6,5": {
-          "passability": "passable"
-        },
-        "v:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,3": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,4": {
-          "passability": "not-passable-hint"
-        },
-        "v:0,5": {
-          "passability": "not-passable-hint"
-        }
-      },
-      "orientations": [
-        0
-      ],
-      "weight": 1,
-      "fillable": false
-    },
-    {
-      "id": "hall-ground-inward-sw",
-      "defaultCellClass": "hall",
-      "segments": {
-        "h:0,0": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,1": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,2": {
-          "passability": "not-passable-hint"
-        },
-        "h:0,3": {
-          "passability": "passable"
-        },
-        "h:0,4": {
-          "passability": "passable"
-        },
-        "h:0,5": {
-          "passability": "passable"
         },
         "v:6,0": {
           "passability": "not-passable-hint"
@@ -25368,6 +24956,4239 @@
       ],
       "weight": 1,
       "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-0-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:0,4": {
+          "passability": "passable"
+        },
+        "v:0,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-1-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-2-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-3-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:0,4": {
+          "passability": "passable"
+        },
+        "h:0,5": {
+          "passability": "passable"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-4-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-5-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-0-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-1-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-2-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-3-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-4-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-5-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-0-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-1-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-2-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-3-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-4-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-5-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-0-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-1-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-2-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-3-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-4-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-5-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-0-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-1-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-2-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        },
+        "h:6,4": {
+          "passability": "passable"
+        },
+        "h:6,5": {
+          "passability": "passable"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-3-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-4-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-park-5-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "passable"
+        },
+        "v:6,4": {
+          "passability": "passable"
+        },
+        "v:6,5": {
+          "passability": "passable"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-0-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-1-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-2-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "passable"
+        },
+        "h:0,4": {
+          "passability": "passable"
+        },
+        "h:0,5": {
+          "passability": "passable"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-3-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-4-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-5-0",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "passable"
+        },
+        "v:6,4": {
+          "passability": "passable"
+        },
+        "v:6,5": {
+          "passability": "passable"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-0-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-1-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-2-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-3-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-4-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-5-1",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-0-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-1-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-2-2",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-0-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-1-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-2-3",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-0-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "passable"
+        },
+        "v:0,4": {
+          "passability": "passable"
+        },
+        "v:0,5": {
+          "passability": "passable"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-1-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "passable"
+        },
+        "h:6,4": {
+          "passability": "passable"
+        },
+        "h:6,5": {
+          "passability": "passable"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
+    },
+    {
+      "id": "pillar-hall-winged-park-2-4",
+      "defaultCellClass": "hall",
+      "segments": {
+        "h:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:0,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,0": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,1": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,2": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,3": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,4": {
+          "passability": "not-passable-hint"
+        },
+        "h:6,5": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,0": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,1": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,2": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,3": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,4": {
+          "passability": "not-passable-hint"
+        },
+        "v:0,5": {
+          "passability": "not-passable-hint"
+        }
+      },
+      "orientations": [
+        0
+      ],
+      "weight": 1,
+      "fillable": false
     }
   ],
   "tileSets": [
@@ -25744,27 +29565,9 @@
       ]
     },
     {
-      "id": "hall-ground-inward-es-tiles",
-      "members": [
-        "hall-ground-inward-es"
-      ]
-    },
-    {
       "id": "hall-ground-inward-esw-tiles",
       "members": [
         "hall-ground-inward-esw"
-      ]
-    },
-    {
-      "id": "hall-ground-inward-ne-tiles",
-      "members": [
-        "hall-ground-inward-ne"
-      ]
-    },
-    {
-      "id": "hall-ground-inward-nes-tiles",
-      "members": [
-        "hall-ground-inward-nes"
       ]
     },
     {
@@ -25783,18 +29586,6 @@
       "id": "hall-ground-inward-nsw-tiles",
       "members": [
         "hall-ground-inward-nsw"
-      ]
-    },
-    {
-      "id": "hall-ground-inward-nw-tiles",
-      "members": [
-        "hall-ground-inward-nw"
-      ]
-    },
-    {
-      "id": "hall-ground-inward-sw-tiles",
-      "members": [
-        "hall-ground-inward-sw"
       ]
     },
     {
@@ -26731,6 +30522,312 @@
       "id": "shipyard-long-inward-nw-tiles",
       "members": [
         "shipyard-long-inward-nw"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-0-0-tiles",
+      "members": [
+        "pillar-hall-park-0-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-1-0-tiles",
+      "members": [
+        "pillar-hall-park-1-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-2-0-tiles",
+      "members": [
+        "pillar-hall-park-2-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-3-0-tiles",
+      "members": [
+        "pillar-hall-park-3-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-4-0-tiles",
+      "members": [
+        "pillar-hall-park-4-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-5-0-tiles",
+      "members": [
+        "pillar-hall-park-5-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-0-1-tiles",
+      "members": [
+        "pillar-hall-park-0-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-1-1-tiles",
+      "members": [
+        "pillar-hall-park-1-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-2-1-tiles",
+      "members": [
+        "pillar-hall-park-2-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-3-1-tiles",
+      "members": [
+        "pillar-hall-park-3-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-4-1-tiles",
+      "members": [
+        "pillar-hall-park-4-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-5-1-tiles",
+      "members": [
+        "pillar-hall-park-5-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-0-2-tiles",
+      "members": [
+        "pillar-hall-park-0-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-1-2-tiles",
+      "members": [
+        "pillar-hall-park-1-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-2-2-tiles",
+      "members": [
+        "pillar-hall-park-2-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-3-2-tiles",
+      "members": [
+        "pillar-hall-park-3-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-4-2-tiles",
+      "members": [
+        "pillar-hall-park-4-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-5-2-tiles",
+      "members": [
+        "pillar-hall-park-5-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-0-3-tiles",
+      "members": [
+        "pillar-hall-park-0-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-1-3-tiles",
+      "members": [
+        "pillar-hall-park-1-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-2-3-tiles",
+      "members": [
+        "pillar-hall-park-2-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-3-3-tiles",
+      "members": [
+        "pillar-hall-park-3-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-4-3-tiles",
+      "members": [
+        "pillar-hall-park-4-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-5-3-tiles",
+      "members": [
+        "pillar-hall-park-5-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-0-4-tiles",
+      "members": [
+        "pillar-hall-park-0-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-1-4-tiles",
+      "members": [
+        "pillar-hall-park-1-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-2-4-tiles",
+      "members": [
+        "pillar-hall-park-2-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-3-4-tiles",
+      "members": [
+        "pillar-hall-park-3-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-4-4-tiles",
+      "members": [
+        "pillar-hall-park-4-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-park-5-4-tiles",
+      "members": [
+        "pillar-hall-park-5-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-0-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-0-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-1-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-1-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-2-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-2-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-3-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-3-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-4-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-4-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-5-0-tiles",
+      "members": [
+        "pillar-hall-winged-park-5-0"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-0-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-0-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-1-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-1-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-2-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-2-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-3-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-3-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-4-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-4-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-5-1-tiles",
+      "members": [
+        "pillar-hall-winged-park-5-1"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-0-2-tiles",
+      "members": [
+        "pillar-hall-winged-park-0-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-1-2-tiles",
+      "members": [
+        "pillar-hall-winged-park-1-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-2-2-tiles",
+      "members": [
+        "pillar-hall-winged-park-2-2"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-0-3-tiles",
+      "members": [
+        "pillar-hall-winged-park-0-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-1-3-tiles",
+      "members": [
+        "pillar-hall-winged-park-1-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-2-3-tiles",
+      "members": [
+        "pillar-hall-winged-park-2-3"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-0-4-tiles",
+      "members": [
+        "pillar-hall-winged-park-0-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-1-4-tiles",
+      "members": [
+        "pillar-hall-winged-park-1-4"
+      ]
+    },
+    {
+      "id": "pillar-hall-winged-park-2-4-tiles",
+      "members": [
+        "pillar-hall-winged-park-2-4"
       ]
     }
   ]

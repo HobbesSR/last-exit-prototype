@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN_LIBRARY, withLaydown } from '../map/chain.ts';
 import { liveCord } from '../map/micro/sdk.ts';
 import { stockSpareGround } from '../map/micro/strategies/laydown.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -54,42 +53,28 @@ test('each stock lays out its own goods, with at most one forklift', () => {
   assert.throws(() => build('laydown', 'yard', 1, MASKS.yard, { stock: 'fish' }), /stock must be freight or works/);
 });
 
-test('a depot or plant hands over ground its own layout cannot use, only when asked', () => {
+test('a depot or plant hands over ground its own layout cannot use', () => {
   const small = [cellsOf(8, 9), [{ id: 'w', axis: 'v', x: 0, y: 4, length: 2 }, { id: 'e', axis: 'v', x: 8, y: 2, length: 2 }]];
-  for (const [type, parameters, goods] of [['depot', {}, 'freight'], ['plant', {}, 'works'], ['plant', { plantLayout: 'works' }, 'works']]) {
-    assert.equal(build(type, 'lot', 4, small, parameters).elements.length, 0, `${type} leaves it open by default`);
-    const taken = build(type, 'lot', 4, small, { ...parameters, spareGround: 'laydown' });
+  for (const [type, goods] of [['depot', 'freight'], ['plant', 'works']]) {
+    const taken = build(type, 'lot', 4, small);
+    assert.ok(stock(taken).length > 0, type);
     assert.deepEqual(taken.elements, build('laydown', 'lot', 4, small, { stock: goods }).elements);
     sound(taken, type);
-    assert.deepEqual(build(type, 'lot', 4, small, { ...parameters, density: 0.9, spareGround: 'laydown' }).elements, taken.elements, `${type}'s density is its own`);
   }
-  for (const type of ['depot', 'plant', 'block'])
-    assert.throws(() => build(type, 'lot', 4, small, { spareGround: 'grass' }), /spareGround must be laydown/);
   // A works with room for its court but no gate to run a road to.
-  const shut = build('plant', 'shut', 3, [MASKS.field[0], []], { plantLayout: 'works', spareGround: 'laydown' });
+  const shut = build('plant', 'shut', 3, [MASKS.field[0], []]);
   assert.ok(stock(shut).length > 0 && !shut.manifest.machines, 'a works with no road hands its ground over');
 });
 
-test('stock on spare ground adds to a depot or plant without moving any of it, or its aisles', () => {
-  for (const [type, parameters] of [['depot', {}], ['plant', {}], ['plant', { plantLayout: 'works', extraChargers: 1 }]])
+test('stock on spare ground stands clear of a depot\'s or plant\'s own pieces', () => {
+  for (const type of ['depot', 'plant'])
     for (const mask of ['field', 'ell']) {
-      const plain = build(type, mask, 3, MASKS[mask], parameters), stocked = build(type, mask, 3, MASKS[mask], { ...parameters, spareGround: 'laydown' });
-      assert.deepEqual(stocked.elements.slice(0, plain.elements.length), plain.elements);
-      assert.deepEqual(stocked.coreElements, plain.coreElements);
-      const added = stocked.elements.slice(plain.elements.length);
-      assert.ok(added.every(element => element.label.startsWith('laydown-')));
-      if (!parameters.plantLayout) assert.ok(stocked.manifest.laydown > 0, `${type} ${mask}`);
-      if (added.length) assert.ok(clear(solid(plain), added.flatMap(e => elementShapes(e))), `${type} ${mask}: a hunter passes between`);
+      const stocked = build(type, mask, 3, MASKS[mask], type === 'plant' ? { extraChargers: 1 } : undefined), added = stock(stocked);
+      const own = stocked.elements.filter(element => !added.includes(element));
+      assert.ok(own.length > 0 && (added.length > 0 || type === 'plant'), `${type} ${mask}`);
+      assert.ok(clear(own.flatMap(e => elementShapes(e)), added.flatMap(e => elementShapes(e))), `${type} ${mask}: a hunter passes between`);
       sound(stocked, `${type} ${mask}`);
     }
-});
-
-test('the switch reaches depots, plants and blocks, and leaves the bundled library alone', () => {
-  for (const [name, cls] of Object.entries(withLaydown(CHAIN_LIBRARY).cellClasses)) {
-    if (['depot', 'plant', 'block'].includes(cls.regionType)) assert.equal(cls.params.spareGround, 'laydown', name);
-    else assert.equal(cls, CHAIN_LIBRARY.cellClasses[name], name);
-  }
-  assert.ok(Object.values(CHAIN_LIBRARY.cellClasses).every(cls => cls.params?.spareGround === undefined));
 });
 
 test('a second pass numbers its groups after the highest so far and lays no second forklift', () => {

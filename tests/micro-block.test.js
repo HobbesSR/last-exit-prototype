@@ -1,13 +1,12 @@
 import { lootShape } from './helpers/loot-shape.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRegion } from '../map/micro/region-types.ts';
+import { buildLots } from './helpers/fallback-layouts.js';
 import { planBlock } from '../map/micro/strategies/block.ts';
 import { boundaryRuns } from '../map/kernel/run.ts';
-import { createRegionMask, elementShapes, findRegionRoute, shapesOverlap } from '../map/micro/geometry.ts';
-import { hunterClearance, portalStands, validatePortalReach } from '../map/micro/portals.ts';
+import { createRegionMask, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
+import { validatePortalReach } from '../map/micro/portals.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
-import { circle } from '../shared/shape.ts';
 import { hintErrors, hintedCells } from '../map/micro/hints.ts';
 import { validateBriefPartition } from '../map/micro/delegation.ts';
 import { cellsOf } from './helpers/cells.js';
@@ -77,18 +76,18 @@ test('lots use hinted edges and inherit only their own hinted segments', () => {
   const all = children.flatMap(child => hintedCells(child).map(key));
   assert.equal(new Set(all).size, all.length, 'no hint cell is assigned twice');
   assert.deepEqual(new Set(all), new Set(hintedCells(input).map(key)), 'the parent hints survive the split');
-  const result = buildRegion(input);
+  const result = buildLots(input);
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
 });
 
 test('blocks are deterministic and independent of the order of the brief\'s cells', () => {
   const [cells, portals] = MASKS.field;
   for (const seed of SEEDS) {
-    const result = buildRegion(brief('field', seed, cells, portals));
-    assert.deepEqual(buildRegion(brief('field', seed, [...cells].reverse(), portals)).elements, result.elements);
-    assert.deepEqual(buildRegion(brief('field', seed, cells, portals)), result);
+    const result = buildLots(brief('field', seed, cells, portals));
+    assert.deepEqual(buildLots(brief('field', seed, [...cells].reverse(), portals)).elements, result.elements);
+    assert.deepEqual(buildLots(brief('field', seed, cells, portals)), result);
   }
-  const labels = buildRegion(brief('deep', 1, ...MASKS.deep)).elements.map(element => element.label);
+  const labels = buildLots(brief('deep', 1, ...MASKS.deep)).elements.map(element => element.label);
   assert.ok(labels.every(label => /^deep\/lot-\d+\//.test(label)), 'executor labels include the child brief identity');
 });
 
@@ -97,7 +96,7 @@ test('blocks roll loot by zone and keep every site clear of geometry', () => {
   const input = brief('deep', 11, cells, portals);
   input.zones = [{ tier: 2, bonus: 0, cells: cells.filter(c => c.y < 30) },
     { tier: 5, bonus: 0, cells: cells.filter(c => c.y >= 30) }];
-  const result = buildRegion(input), mask = createRegionMask(input);
+  const result = buildLots(input), mask = createRegionMask(input);
   const shapes = result.elements.flatMap(element => elementShapes(element, true));
   const radius = microMetrics({ cellSize: SIZE, bodyProfile: 'cell' }).lootRadius;
   assert.ok(result.loot.length > 0);
@@ -111,7 +110,7 @@ test('blocks roll loot by zone and keep every site clear of geometry', () => {
 });
 
 test('a region with no room for a lot is left open, and a lot\'s name never takes a block portal\'s', () => {
-  const thin = buildRegion(brief('thin', 1, cellsOf(60, 5), [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
+  const thin = buildLots(brief('thin', 1, cellsOf(60, 5), [{ id: 'west', axis: 'v', x: 0, y: 0, length: 2 }]));
   assert.equal(thin.manifest.structures, 0);
   assert.equal(thin.manifest.obstacles, 0);
   assert.equal(thin.elements.length, 0);
@@ -123,11 +122,12 @@ test('a region with no room for a lot is left open, and a lot\'s name never take
 });
 
 test('a block passes its lots\' buildings to an observer, labelled as their elements', () => {
-  const seen = { hut: 0, compound: 0, depot: 0 };
+  const seen = { hut: 0, compound: 0 };
   for (const [name, [cells, portals]] of Object.entries(MASKS)) for (const seed of SEEDS) {
-    const traces = [], result = buildRegion(brief(name, seed, cells, portals), undefined, trace => traces.push(trace));
+    const traces = [], result = buildLots(brief(name, seed, cells, portals), trace => traces.push(trace));
     for (const trace of traces) {
-      assert.match(trace.label, new RegExp(`^${name}\\/lot-\\d+\\/(hut-building|compound(?:-keep)?|depot-warehouse-\\d+|landmark-(?:gas-station|collapsed-parking|ruined-restaurant))$`));
+      assert.match(trace.label, new RegExp(`^${name}\\/lot-\\d+\\/(hut-building|compound(?:-keep)?|depot-(?:warehouse|shed)(?:-\\d+)?|ruins-\\d+|landmark-(?:gas-station|collapsed-parking|ruined-restaurant))$`));
+      if (/\/ruins-\d+$/.test(trace.label)) continue; // its rooms are elements of their own, which micro-ruins-demolished reads
       if (trace.label.endsWith('/compound')) {
         // A compound's ring is split into one element per space, each labelled after the trace.
         const pieces = result.elements.filter(e => e.label.startsWith(`${trace.label}-room-`) || e.label.startsWith(`${trace.label}-gate-`));
@@ -138,11 +138,10 @@ test('a block passes its lots\' buildings to an observer, labelled as their elem
       const element = result.elements.find(e => e.label === trace.label);
       assert.ok(element, `${name} ${seed}: ${trace.label} is an element`);
       assert.deepEqual(trace.origin, { x: element.x, y: element.y });
-      if (trace.label.includes('/depot-warehouse-')) {
-        // A warehouse is its realization's walls and doors, then its shelves.
-        const { parts, ...box } = trace.realization.template;
-        assert.deepEqual({ ...element.template, parts: element.template.parts.slice(0, parts.length) }, { ...box, parts });
-        seen.depot++;
+      if (/\/depot-warehouse/.test(trace.label)) {
+        // A warehouse's element adds its shelves to the walls and doors.
+        const { parts } = trace.realization.template;
+        assert.deepEqual(element.template.parts.slice(0, parts.length), parts);
         continue;
       }
       assert.deepEqual(trace.realization.template, element.template);

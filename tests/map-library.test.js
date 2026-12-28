@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateLibrary } from '../map/macro/src/chain/library.ts';
 import { REGION_TYPES } from '../map/micro/region-types.ts';
-import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary, withIrregularDistricts } from '../map/chain.ts';
+import { CHAIN_LIBRARIES, validateLibrary as validateGameLibrary } from '../map/chain.ts';
+import { withIrregularDistricts } from '../map/macro/src/chain/irregular-districts.ts';
 
 /**
  * B4 (#97): the chain's bundled libraries are valid for the game. Maps built from them,
@@ -20,7 +21,7 @@ test('each bundled library is valid for the game under matched passability (#849
     assert.deepEqual(validateGameLibrary(library).errors, [], library.name);
     assert.equal(library.passabilityRules, 'matched', library.name);
     // Weight 0 is retired in bundled content: `fillable: false` keeps a tile to set pieces (17.2.2).
-    assert.deepEqual(library.tiles.filter(tile => !(tile.weight > 0)).map(tile => tile.id), [], library.name);
+    assert.deepEqual(library.tiles.filter(tile => !((tile.weight ?? 1) > 0)).map(tile => tile.id), [], library.name);
   }
 });
 
@@ -41,9 +42,7 @@ test('every bundled size offers salvage and freight destinations in place of par
 });
 
 test('irregular plans leave a full landing and two different searches at every start', () => {
-  for (const base of CHAIN_LIBRARIES) {
-    const library = withIrregularDistricts(base);
-    assert.deepEqual(validateGameLibrary(library).errors, [], base.name);
+  for (const library of CHAIN_LIBRARIES) {
     assert.deepEqual(withIrregularDistricts(library), library, 'reopening a compiled library adds no more variants');
     const starts = library.setPieceClasses.find(g => g.placementRule === 'start');
     const sets = new Map(library.tileSets.map(s => [s.id, s.members]));
