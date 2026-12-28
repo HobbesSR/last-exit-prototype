@@ -562,23 +562,6 @@ export type ScarMarkAppearance =
       ejectionColor?: ColourName | undefined;
     };
 
-export interface LightingFocalEdgeAppearance {
-  color?: ColourName | undefined;
-  x?: number | undefined;
-  y?: number | undefined;
-  w?: number | undefined;
-  h?: number | undefined;
-  alpha?: number | undefined;
-  rimLine?: {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-    width?: number | undefined;
-    alpha?: number | undefined;
-  } | undefined;
-}
-
 /** The oval a lamp throws on the ground, brightest at one point and fading to its rim. */
 export interface LightingOval {
   x: number;
@@ -609,7 +592,6 @@ export interface LightingFieldAppearance {
   falloff?: number | undefined;
   /** Light inside a building: it stays off the roof over it. */
   indoor?: boolean | undefined;
-  focalEdge?: LightingFocalEdgeAppearance | undefined;
 }
 
 export interface LightingAppearance {

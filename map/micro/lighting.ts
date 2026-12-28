@@ -3,7 +3,7 @@ import type { ColourName } from '../../shared/appearance-names.ts';
 import type { BuiltMap, RegionElement } from './types.ts';
 import { rng } from './random.ts';
 
-/** Versioned presentation recipe; no simulation stream, IDs or geometry are read or changed. */
+/** Presentation recipe and the name of its random channel; no simulation stream, IDs or geometry are read or changed. */
 export const REGIONAL_LIGHTING_VERSION = 'district-light-1';
 const TINTS = ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan'] as const;
 const THEMES: Readonly<Record<string, number>> = {
@@ -28,13 +28,11 @@ export function regionalLightingFields(map: BuiltMap<RegionElement>, origin: Vec
   const width = maxX - minX, height = maxY - minY;
   const cols = Math.min(width, width >= height ? 3 : 2), rows = Math.min(height, width >= height ? 2 : 3);
   const votes = Array.from({ length: cols * rows }, () => [0, 0, 0, 0]);
-  const focal = new Set<number>();
   for (const { brief } of regions) for (const c of brief.cells) {
     const col = Math.min(cols - 1, Math.floor((c.x - minX) / width * cols));
     const row = Math.min(rows - 1, Math.floor((c.y - minY) / height * rows));
     const district = row * cols + col;
     votes[district]![THEMES[brief.type] ?? 0]!++;
-    if (brief.type === 'landmark' || Object.values(brief.coreElements ?? {}).some(count => count > 0)) focal.add(district);
   }
   const identity = JSON.stringify(regions.map(({ brief }) => [brief.id, brief.seed]));
   const fields: LightingFieldAppearance[] = [];
@@ -48,9 +46,7 @@ export function regionalLightingFields(map: BuiltMap<RegionElement>, origin: Vec
     const bounds = { x: origin.x + (minX + col * width / cols) * size,
       y: origin.y + (minY + row * height / rows) * size, w: width / cols * size, h: height / rows * size };
     fields.push({ id: `${REGIONAL_LIGHTING_VERSION}:${col}:${row}`, bounds, tint,
-      intensity: 0.24 + random.next() * 0.06, falloff: Math.min(bounds.w, bounds.h) * 0.25,
-      ...(focal.has(index) ? { focalEdge: { color: 'sodiumAmber', x: bounds.x, y: bounds.y,
-        w: bounds.w, h: Math.min(size * 0.2, bounds.h), alpha: 0.24 } } : {}) });
+      intensity: 0.24 + random.next() * 0.06, falloff: Math.min(bounds.w, bounds.h) * 0.25 });
   }
   return fields;
 }

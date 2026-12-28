@@ -24,8 +24,7 @@ function fixture(seedOffset = 0) {
     const index = y * 4 + x;
     if (x === 1 && y === 0) continue;
     const cells = x === 0 && y === 0 ? [cell(0, 0), cell(1, 0)] : [cell(x, y)];
-    const extra = types[index] === 'landmark' ? { coreElements: { exit: 1 } } : {};
-    const built = region(`region-${String(index).padStart(2, '0')}`, index + 11 + seedOffset, types[index], cells, extra);
+    const built = region(`region-${String(index).padStart(2, '0')}`, index + 11 + seedOffset, types[index], cells);
     if (index === 0) {
       built.elements.push({ label: 'test-hut', x: 12000, y: 6000, template: HUT });
       built.loot.push({ x: 12125, y: 6125, table: 'general' });
@@ -55,14 +54,6 @@ test('regional fields are deterministic across region and cell traversal order, 
     assert.equal(shifted[i].bounds.w, original[i].bounds.w);
     assert.equal(shifted[i].bounds.h, original[i].bounds.h);
   }
-  const focal = original.find(field => field.focalEdge);
-  assert.ok(focal, 'landmark/core region creates a focal edge');
-  const shiftedFocal = shifted.find(field => field.id === focal.id);
-  assert.deepEqual(shiftedFocal.focalEdge, {
-    ...focal.focalEdge,
-    x: focal.focalEdge.x + 725,
-    y: focal.focalEdge.y - 140,
-  }, 'focal edge translates with its field bounds');
 
   const negative = structuredClone(map);
   for (const item of negative.regions) for (const c of item.brief.cells) { c.x -= 5; c.y -= 2; }

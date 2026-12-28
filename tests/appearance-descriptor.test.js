@@ -127,14 +127,6 @@ test('template-local coordinates: placeElement offsets template-relative marks t
             id: 'local-field',
             bounds: { x: -20, y: -30, w: 280, h: 220 },
             tint: 'cobaltBlue',
-            focalEdge: {
-              color: 'sodiumAmber',
-              x: 10,
-              y: 0,
-              w: 40,
-              h: 10,
-              rimLine: { x1: 10, y1: 0, x2: 50, y2: 0, width: 2 },
-            },
           },
         ],
       },
@@ -178,10 +170,6 @@ test('template-local coordinates: placeElement offsets template-relative marks t
   const field = ctx.map.appearance.lighting.fields[0];
   assert.equal(field.bounds.x, -20 + anchorX);
   assert.equal(field.bounds.y, -30 + anchorY);
-  assert.equal(field.focalEdge.x, 10 + anchorX);
-  assert.equal(field.focalEdge.y, 0 + anchorY);
-  assert.equal(field.focalEdge.rimLine.x1, 10 + anchorX);
-  assert.equal(field.focalEdge.rimLine.x2, 50 + anchorX);
 });
 
 test('BuildingNeglectAppearance floorStain uses dx/dy relative to building origin', () => {
