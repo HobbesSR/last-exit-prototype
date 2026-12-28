@@ -29,14 +29,14 @@ trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bo
 Current checkpoint `2163-preview-cut` lands the #2179 batch: both arenas refresh to `types-77` / `chain-live-14` (#2163),
 the pin moves to `content-23` (#2215), a player's own view carries `dash` (#2178), roofs hide nothing from bots
 (#2185), and gladiators investigate blood from a distance (#2189). The rules version stays `last-exit-0.12-physics`.
-Run `npm run core:build`, then
+From `44607f7b` with this checkpoint's test changes, run `npm run core:build`, then
 `node tools/capture-physics-fixture.mjs --checkpoint=2163-preview-cut --refresh-arenas`.
 
 The new arenas move every trace. Before the arenas and pin moved, the scripted trace reproduced `2064-loot-schedules`
 exactly, with `dash` left out. All 20 labels were checked again on the new arena, and each falls on the same tick as before.
 Healing takes 45 HP to 85, the occupied door stays open, and the contestant escapes at tick 665. The gladiator's melee
 still deals 37 in all, now 22 at once and 15 as bleed, where it was 27 and 10. The scene's hook now comes from the
-east, because the new arena's first spawn is at the west edge.
+side nearer the map's middle, because the new arena's first spawn is at the west edge.
 
 Both stored matches finished:
 
