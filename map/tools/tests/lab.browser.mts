@@ -183,12 +183,12 @@ try {
   // The layers are in chain order, with today's defaults on.
   const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType"];
   assert.deepEqual(first.layers.map((layer: any) => layer.id),
-    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "relinquished", "sealed", "standins", "loot", "sites", "routes", "defects", "defectSites"]);
+    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "relinquished", "sealed", "light", "standins", "loot", "sites", "routes", "defects", "defectSites"]);
   assert.deepEqual(first.layers.filter((layer: any) => layer.on).map((layer: any) => layer.id),
     ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "relinquished", "sealed", "standins", "sites", "routes", "defects", "defectSites"]);
   const ALL = first.layers.map((layer: any) => layer.id) as string[];
   assert.deepEqual(first.layers.filter((layer: any) => layer.pass === "marks").map((layer: any) => layer.id),
-    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "relinquished", "sealed", "standins", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
+    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "relinquished", "sealed", "light", "standins", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
   const layer = (id: string) => page.locator(`#layer-${id}`);
   const opacity = (id: string, percent: number) => page.locator(`#layer-${id}-opacity`).fill(String(percent));
   // Every cell field alone, as the old exclusive field select showed it.

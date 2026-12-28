@@ -21,6 +21,7 @@ import {
 } from '../public/appearance.js';
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
+import { glints, sheens } from '../public/material-light.js';
 import { NEUTRAL_LIGHT, bakeMapLight, lightColor, mapLight } from '../public/map-light.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
@@ -566,4 +567,19 @@ test('authored roof rim recovers low contrast and preserves sufficient contrast'
   const teal = resolve('teal-shopfront');
   assert.ok(contrast(original, teal.roofFill) >= 1.5);
   assert.equal(teal.roofRim, original);
+});
+
+test('glossy things throw the light back along the edges that face it, and matte things do not', () => {
+  const o = { id: 'o', kind: 'container', x: 100, y: 100, w: 96, h: 48 }, light = lightOver([{ id: 'lamp', bounds: { x: 0, y: 0, w: 400, h: 400 }, tint: 'hotOrange', intensity: 0.6, falloff: 0 }]);
+  const marks = glints(o, light);
+  assert.ok(marks.length > 0);
+  for (const { from, to } of marks) assert.ok((from.y === 103 && to.y === 103) || (from.x === 103 && to.x === 103), 'only on its top and left, inside the edge');
+  const strongest = (thing, l = light) => Math.max(0, ...glints(thing, l).map(m => m.alpha));
+  assert.ok(strongest({ ...o, kind: 'window' }) > strongest(o), 'glass throws back more than metal');
+  assert.ok(strongest({ ...o, kind: 'crate', appearance: { car: 'E' } }) > strongest(o), 'and so does car paint');
+  for (const kind of ['crate', 'ruin-wall', 'hedge', 'building']) assert.deepEqual(glints({ ...o, kind }, light), [], kind);
+  const crossed = sheens(o, light);
+  assert.ok(crossed.length > 0 && crossed.every(({ points }) => points.every(p => p.x >= 103 && p.x <= 193 && p.y >= 103 && p.y <= 145)), 'a broad surface has a sheen, inside its edges');
+  assert.deepEqual(sheens({ ...o, h: 12 }, light), [], 'a thin one has only its glint');
+  assert.deepEqual([...glints(o, () => NEUTRAL_LIGHT), ...sheens(o, () => NEUTRAL_LIGHT)], [], 'unlit metal does not shine');
 });

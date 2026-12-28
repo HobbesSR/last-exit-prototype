@@ -105,7 +105,10 @@ test('the labs know every switch dev:preview passes, and give a lone region what
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
   const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
-  assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
+  // Material light is drawn by the game's client over a finished map, so no lab builds with it.
+  const { materialLight, ...buildable } = flags;
+  assert.equal(materialLight, 'on');
+  assert.deepEqual(PREVIEW_EXPERIMENTS, buildable);
   const { cellClasses } = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
   for (const [name, { regionType, params }] of Object.entries(cellClasses))
     assert.deepEqual({ ...experimentParameters(regionType, PREVIEW_EXPERIMENTS), ...CHAIN_LIBRARY.cellClasses[name].params }, params, name);

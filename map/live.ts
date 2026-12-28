@@ -71,6 +71,8 @@ export interface LiveRegionParams {
   buildingStyles?: string | undefined;
   /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
   regionLight?: boolean | undefined;
+  /** Glossy things throw the light back (29.4.2 "Materials"). Drawing only: the regions and the recipe stay the same. */
+  materialLight?: 'on' | undefined;
   /** Builders draw their own light (29.4.2 "Drawn light"). Drawing only, but the regions carry it. */
   moodLights?: 'on' | undefined;
 }
@@ -104,6 +106,10 @@ export function generateLiveMap(
   addMacroLight(map, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.moodLights) map.generator += '-mood-lights';
+  if (regionParams.materialLight) {
+    ((map.appearance ??= {}).lighting ??= {}).gloss = true;
+    map.generator += '-material-light';
+  }
   if (regionParams.regionLight) {
     const lighting = ((map.appearance ??= {}).lighting ??= {});
     lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];

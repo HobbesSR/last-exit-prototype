@@ -174,7 +174,7 @@ export function makeArenaScene(api) {
       const light = this.view.light = mapLight(fields, lit), baked = bakeMapLight(light, map);
       this.tileCache.setLight(baked, fields.some(f => f.indoor) ? bakeMapLight(mapLight(fields, { ...lit, roof: true }), map) : baked);
       this.labels.forEach(l => l.destroy()); this.labels = [];
-      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art },
+      const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art, light },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;

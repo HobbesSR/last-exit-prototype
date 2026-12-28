@@ -3,6 +3,7 @@ import { insideMap, playableAreaRects, voidBoxes, voidEdges } from '/shared/play
 import { roofGroups, buildingRoofBorders, roofCellBorders, ROOF_OVERHANG, crownReach } from '/shared/view.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds, clipPolygonToRect } from '/shared/shape.ts';
+import { recordGlints } from './material-light.js';
 import { salvageRecipes } from './salvage-recipes.js';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
@@ -733,6 +734,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     const vent = showVent(building.id) ? buildingRoofVentBox(building, ventSize) : null;
     recordRoofDetails(key, resolved, vent);
   }
+  if (style.light && lighting && map.appearance?.lighting?.gloss) recordGlints(cache, map.obstacles, style.light);
   for (const gap of map.gaps) {
     g = cache.record(gap.x - 30, gap.y - 10, gap.x - 15, gap.y + 10);
     g.lineStyle(2, 0xd1f4cd); g.lineBetween(gap.x - 27, gap.y - 8, gap.x - 18, gap.y); g.lineBetween(gap.x - 18, gap.y, gap.x - 27, gap.y + 8);

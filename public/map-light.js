@@ -50,6 +50,12 @@ export function lightColor(color, light) {
   return pack(r * lr / 255, g * lg / 255, b * lb / 255);
 }
 
+/** The pure hue in a light, and how strong the light is from 0 to 1: white light has none. */
+export function lightHue(light) {
+  const rgb = channels(light), strength = 1 - Math.min(...rgb) / 255;
+  return { color: strength ? pack(...rgb.map(v => 255 - (255 - v) / strength)) : NEUTRAL_LIGHT, strength };
+}
+
 /** A hue as light: its brightest channel passes whole, so a light tints rather than only darkening. */
 function lightOf(tint, intensity) {
   const rgb = channels(tint), top = Math.max(...rgb, 1);
@@ -68,13 +74,13 @@ function fromOutline(x, y, points) {
   return nearest;
 }
 /**
- * A lamp's oval, ready to sample: the brightest point `hot`, the sharpness of its rim, and a ring of points round it.
+ * A lamp's oval, ready to sample: the brightest point `hot`, and a ring of points round it.
  * No cone is cast and nothing blocks it. A builder keeps it off whatever would throw a big shadow.
  */
 function ovalOf({ x, y, rx, ry, angle, hot, core = 0 }) {
   const cos = Math.cos(angle), sin = Math.sin(angle), h = Math.max(-0.95, Math.min(0.95, hot)), c = Math.max(0, Math.min(0.99, core));
   const ring = Array.from({ length: 32 }, (_, i) => { const u = rx * Math.cos(i * Math.PI / 16), v = ry * Math.sin(i * Math.PI / 16); return { x: x + u * cos - v * sin, y: y + u * sin + v * cos }; });
-  return { x, y, cos, sin, rx, ry, hot: h, core: c, ring, fade: (1 - c) * Math.min(ry, rx * (1 - Math.abs(h))) };
+  return { x, y, cos, sin, rx, ry, hot: h, core: c, ring };
 }
 /** Light on an oval: full out to `core` of the way from the brightest point to the rim, then easing to nothing. */
 function ovalCover(o, x, y) {
@@ -187,12 +193,13 @@ export function bakeMapLight(light, { width, height }) {
     }
   }
   for (const a of light.areas ?? []) {
-    if ((a.oval ? a.oval.fade : a.falloff) >= 2 * size) continue;
+    if (!a.oval && a.falloff >= 2 * size) continue;
     // Blending between texels reaches one past the edge's own, and a texel's corner is 0.71 of one from its centre.
     const reach = a.falloff + 1.75 * size, corners = a.oval?.ring ?? a.points ?? [{ x: a.left, y: a.top }, { x: a.right, y: a.top }, { x: a.right, y: a.bottom }, { x: a.left, y: a.bottom }];
     for (let row = Math.max(0, Math.floor((a.top - reach) / size)); row < rows && row * size < a.bottom + reach; row++)
       for (let col = Math.max(0, Math.floor((a.left - reach) / size)); col < cols && col * size < a.right + reach; col++)
-        if (fromOutline((col + 0.5) * size, (row + 0.5) * size, corners) < reach) fine.add(row * cols + col);
+        // Texels this far apart show as bands in a lamp's gradient, so all of it is sampled.
+        if (a.oval || fromOutline((col + 0.5) * size, (row + 0.5) * size, corners) < reach) fine.add(row * cols + col);
   }
   return { size, cols, rows, data, neutral, bright, fine, texel };
 }

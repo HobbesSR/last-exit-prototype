@@ -597,6 +597,8 @@ export interface LightingFieldAppearance {
 export interface LightingAppearance {
   /** The light wherever no area reaches. Neutral when absent. */
   ambient?: { tint: ColourName; intensity: number } | undefined;
+  /** Glass, metal and car paint throw the light back (`public/material-light.js`). An experiment. */
+  gloss?: boolean | undefined;
   fields?: LightingFieldAppearance[] | undefined;
 }
 

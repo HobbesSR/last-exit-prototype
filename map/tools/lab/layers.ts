@@ -8,7 +8,7 @@ import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "..
 // @ts-expect-error The browser serves public modules at the web root.
 import { paintRelinquishedCell } from "/relinquished-cell-paint.js";
 // @ts-expect-error The browser serves public modules at the web root.
-import { NEUTRAL_LIGHT, ambientLight, lightingFields, mapLight } from "/map-light.js";
+import { NEUTRAL_LIGHT, ambientLight, lightHue, lightingFields, mapLight } from "/map-light.js";
 import { addMacroLight, macroLighting } from "../../macro-light.ts";
 import { stampBuiltMap } from "../../micro/adapter.ts";
 import { createGenerationContext } from "../../../shared/map/context.ts";
@@ -207,10 +207,8 @@ function lightPicture(map: ToolMap, { built }: Views) {
   for (const cell of cells) for (let sy = 0; sy < LIGHT_SAMPLES; sy++) for (let sx = 0; sx < LIGHT_SAMPLES; sx++) {
     const c = light((cell.x * LIGHT_SAMPLES + sx + 0.5) * step, (cell.y * LIGHT_SAMPLES + sy + 0.5) * step);
     if (c === NEUTRAL_LIGHT) continue;
-    const rgb = [c >> 16 & 255, c >> 8 & 255, c & 255], at = 4 * (((cell.y - y) * LIGHT_SAMPLES + sy) * canvas.width + (cell.x - x) * LIGHT_SAMPLES + sx);
-    // Unmixing the light from white gives its pure hue, and how much of it there is.
-    const strength = 1 - Math.min(...rgb) / 255;
-    rgb.forEach((value, i) => { image.data[at + i] = 255 - (255 - value) / strength; });
+    const { color: hue, strength }: { color: number; strength: number } = lightHue(c), at = 4 * (((cell.y - y) * LIGHT_SAMPLES + sy) * canvas.width + (cell.x - x) * LIGHT_SAMPLES + sx);
+    [hue >> 16, hue >> 8, hue].forEach((value, i) => { image.data[at + i] = value & 255; });
     image.data[at + 3] = strength * 200;
   }
   g.putImageData(image, 0, 0);
