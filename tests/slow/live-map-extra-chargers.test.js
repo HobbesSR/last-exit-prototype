@@ -3,17 +3,15 @@ import assert from 'node:assert/strict';
 import { liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
 import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
-import { buildRegion } from '../../map/micro/region-types.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 import { disposePhysics, setInput, step } from '../../shared/simulation.ts';
 import { identifyItems } from '../helpers/item-identity.js';
 import { now, stagePhysics } from '../helpers/scenario.js';
 
 // Chargers a plant sites besides the map's dedicated ones (#1834, 54.2), through the live adapter and a match, on
-// seed 1's map with its plants rebuilt as works. Seed 1 has four, so their order and ids matter.
+// seed 1's map with its plants. Seed 1 has several, so their order and ids matter.
 
-const results = generate('1', liveChainParams()).results.map(result => result.brief.type === 'plant'
-  ? buildRegion({ ...result.brief, parameters: { ...result.brief.parameters, extraChargers: 1 } }) : result);
+const results = generate('1', liveChainParams()).results;
 const plants = results.filter(result => result.brief.type === 'plant').map(result => result.brief.id);
 const without = kind => composeRegions(results.map(result => ({ ...result, coreElements: result.coreElements.filter(site => site.kind !== kind) })));
 const works = liveMapFromBuilt(1, composeRegions(results)), dedicated = liveMapFromBuilt(1, without('extra-charger'));
@@ -52,8 +50,9 @@ test('a gladiator transits out and back by station id on a map with extra charge
 test('a contestant bot charges at a plant, and a hunter bot goes to look', async t => {
   const map = structuredClone(works), at = extra[1];
   map.items = []; map.containers = [];
+  // The bot leaves eastward once it has charged. From that side the hunter meets it first and never sees the station.
   const { s, players: [c, g] } = await stagePhysics(map, { content: defaultContent(), actors: [
-    { role: 'contestant', x: at.x, y: at.y }, { role: 'gladiator', x: at.x + 1500, y: at.y }] });
+    { role: 'contestant', x: at.x, y: at.y }, { role: 'gladiator', x: at.x - 1500, y: at.y }] });
   t.after(() => disposePhysics(s));
   s.traps = [];
   c.shield = 1000000;

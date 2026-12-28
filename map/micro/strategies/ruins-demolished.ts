@@ -280,7 +280,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
         });
         element.template.appearance = { ...element.template.appearance, surfaces: [{ bounds: { x: 0, y: 0, w: room.w * size, h: room.h * size }, material: 'coolConcrete', weathered: true, curb: false, alpha: 0.55 }] };
       }
-      else element.template.roofs = element.template.roofs?.map(r => ({ ...r, appearance: tornRoof(r.cells, room, plainLook) }));
+      else if (element.template.roofs) element.template.roofs = element.template.roofs.map(r => ({ ...r, appearance: tornRoof(r.cells, room, plainLook) }));
       if (piece.template.decals) element.template.decals = piece.template.decals.filter(d => into((ox + d.x + d.w / 2) / size, (oy + d.y + d.h / 2) / size) > 1);
       element.template.appearance = { ...element.template.appearance, building: plainLook };
       elements.push(element); pieces.push({ element, room });
@@ -317,7 +317,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
 
     // A roof also opens at a crack or a fallen wall on its edge, as it does at a doorway, once someone is outside it there.
     const roofed = new Set(pieces.flatMap(({ element, room }) => (element.template.roofs ?? []).flatMap(r => r.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y })))));
-    for (const { element, room } of pieces) element.template.roofs = element.template.roofs?.map(roof => {
+    for (const { element, room } of pieces) if (element.template.roofs) element.template.roofs = element.template.roofs.map(roof => {
       const own = new Set(roof.cells.map(c => cellKey({ x: c.x + room.x, y: c.y + room.y }))), opens = new Map((roof.thresholds ?? []).map(c => [cellKey(c), c]));
       // One surviving roof cell cannot hold both a case and the person
       // opening it. A stand across the torn edge is under a different roof.

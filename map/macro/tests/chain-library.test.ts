@@ -5,6 +5,7 @@ import { CHAIN_LIBRARY_VERSION, resolveLibrary, validateLibrary } from "../src/c
 import type { ChainLibrary } from "../src/chain/library.ts";
 import { AUTHORED_CHAIN_LIBRARIES, CHAIN_LIBRARIES } from "../src/chain/bundled-library.ts";
 import { checkpointEndsLibrary } from "../src/chain/checkpoint-ends.ts";
+import { withIrregularDistricts } from "../src/chain/irregular-districts.ts";
 import { setPieceSeamProblems } from "../src/chain/placement.ts";
 
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/chain-library.json", import.meta.url), "utf8")) as ChainLibrary;
@@ -27,15 +28,15 @@ test("fixture is valid and the chain has its own version", () => {
 test("bundled checkpoint lanes hint both long sides and keep the authored fill catalogue (#1664, #1656)", () => {
   assert.equal(checkpointEndsLibrary(FIXTURE), FIXTURE);
   for (const [n, library] of AUTHORED_CHAIN_LIBRARIES.entries()) {
-    const experiment = CHAIN_LIBRARIES[n]!;
-    assert.deepEqual(experiment, checkpointEndsLibrary(library), "the bundled library is the authored one with lane ends");
+    const experiment = checkpointEndsLibrary(library);
+    assert.deepEqual(CHAIN_LIBRARIES[n], withIrregularDistricts(experiment), "the bundled library is the authored one with lane ends and irregular districts");
     assert.equal(experiment.name, library.name);
     const lane = experiment.setPieces.find(piece => piece.id === "checkpoint-lane")!;
     const originalLane = library.setPieces.find(piece => piece.id === lane.id)!;
     const byTile = new Map(experiment.tiles.map(tile => [tile.id, tile]));
     const bySet = new Map(experiment.tileSets.map(set => [set.id, set]));
     assert.equal(checkpointEndsLibrary(experiment), experiment);
-    assert.deepEqual(setPieceSeamProblems(experiment), []);
+    assert.deepEqual(setPieceSeamProblems(CHAIN_LIBRARIES[n]!), []);
     assert.equal(originalLane.tiles[0]!.tileSetId, "checkpoint-ground-inward-es-tiles");
     assert.deepEqual(experiment.tiles.filter(tile => tile.fillable !== false), library.tiles.filter(tile => tile.fillable !== false));
     for (const slot of lane.tiles) {
