@@ -6,6 +6,7 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
+import { addMacroLight, macroLighting } from './macro-light.ts';
 import { regionTypeLightFields } from './micro/lighting.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
@@ -100,6 +101,7 @@ export function generateLiveMap(
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content);
+  addMacroLight(map, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.moodLights) map.generator += '-mood-lights';
   if (regionParams.regionLight) {

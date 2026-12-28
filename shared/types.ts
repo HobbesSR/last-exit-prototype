@@ -595,6 +595,8 @@ export interface LightingFieldAppearance {
 }
 
 export interface LightingAppearance {
+  /** The light wherever no area reaches. Neutral when absent. */
+  ambient?: { tint: ColourName; intensity: number } | undefined;
   fields?: LightingFieldAppearance[] | undefined;
 }
 

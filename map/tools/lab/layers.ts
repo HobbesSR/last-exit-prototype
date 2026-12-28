@@ -7,6 +7,12 @@ import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.t
 import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "../../kernel/contract.ts";
 // @ts-expect-error The browser serves public modules at the web root.
 import { paintRelinquishedCell } from "/relinquished-cell-paint.js";
+// @ts-expect-error The browser serves public modules at the web root.
+import { NEUTRAL_LIGHT, ambientLight, lightingFields, mapLight } from "/map-light.js";
+import { addMacroLight, macroLighting } from "../../macro-light.ts";
+import { stampBuiltMap } from "../../micro/adapter.ts";
+import { createGenerationContext } from "../../../shared/map/context.ts";
+import type { MapAppearance } from "../../../shared/types.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import type { RegionNotablePoint } from "../../micro/sdk.ts";
@@ -178,6 +184,39 @@ function routePath(points: Array<{ x: number; y: number }>): Path2D {
   const path = new Path2D();
   points.forEach((p, i) => (i ? path.lineTo(p.x, p.y) : path.moveTo(p.x, p.y)));
   return path;
+}
+
+/** Samples of light a side of a cell. */
+const LIGHT_SAMPLES = 6;
+const lightPictures = new WeakMap<object, { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
+/** The map's light, resolved as the game resolves it: each point its light's colour, and as solid as that light is strong. */
+function lightPicture(map: ToolMap, { built }: Views) {
+  let picture = lightPictures.get(built);
+  if (picture) return picture;
+  const context = createGenerationContext(1), origin = { x: 0, y: 0 };
+  stampBuiltMap(context, built, origin);
+  addMacroLight(context.map, macroLighting(map, origin));
+  const appearance: MapAppearance | undefined = context.map.appearance;
+  const light: (x: number, y: number) => number = mapLight(lightingFields(appearance), { ambient: ambientLight(appearance) });
+  const cells = built.regions.flatMap((region) => region.brief.cells), xs = cells.map((c) => c.x), ys = cells.map((c) => c.y);
+  const x = xs.reduce((a, b) => Math.min(a, b)), y = ys.reduce((a, b) => Math.min(a, b));
+  const w = xs.reduce((a, b) => Math.max(a, b)) + 1 - x, h = ys.reduce((a, b) => Math.max(a, b)) + 1 - y;
+  const canvas = document.createElement("canvas"), step = built.cellSize / LIGHT_SAMPLES;
+  canvas.width = w * LIGHT_SAMPLES; canvas.height = h * LIGHT_SAMPLES;
+  const g = canvas.getContext("2d")!, image = g.createImageData(canvas.width, canvas.height);
+  for (const cell of cells) for (let sy = 0; sy < LIGHT_SAMPLES; sy++) for (let sx = 0; sx < LIGHT_SAMPLES; sx++) {
+    const c = light((cell.x * LIGHT_SAMPLES + sx + 0.5) * step, (cell.y * LIGHT_SAMPLES + sy + 0.5) * step);
+    if (c === NEUTRAL_LIGHT) continue;
+    const rgb = [c >> 16 & 255, c >> 8 & 255, c & 255], at = 4 * (((cell.y - y) * LIGHT_SAMPLES + sy) * canvas.width + (cell.x - x) * LIGHT_SAMPLES + sx);
+    // Unmixing the light from white gives its pure hue, and how much of it there is.
+    const strength = 1 - Math.min(...rgb) / 255;
+    rgb.forEach((value, i) => { image.data[at + i] = 255 - (255 - value) / strength; });
+    image.data[at + 3] = strength * 200;
+  }
+  g.putImageData(image, 0, 0);
+  picture = { canvas, x, y, w, h };
+  lightPictures.set(built, picture);
+  return picture;
 }
 
 /** Build one registry reading current app state through the supplied getters. */
@@ -585,6 +624,24 @@ export function createLayers(state: LayerContext): Layer[] {
       },
       inspect: (_, { built, x, y }) => built?.sealed?.some((cell) => cell.x === x && cell.y === y)
         ? ["Sealed: the map's outside. No floor, and nothing sees, shoots or walks across it."] : [],
+    },
+    {
+      id: "light", pass: "marks", label: "Light: macro and drawn", stage: "built", on: false, opacity: 1,
+      legend: () => [["each point in its light's colour; clear where unlit", "#1a5cff"]],
+      paint: (g, v) => {
+        if (!state.map) return;
+        const { canvas, x, y, w, h } = lightPicture(state.map, v);
+        g.drawImage(canvas, x, y, w, h);
+      },
+      inspect: (v, { built }) => {
+        if (!built || !state.map) return [];
+        const drawn = built.elements.flatMap((element) => element.template.appearance?.lighting?.fields ?? []);
+        const chosen = macroLighting(state.map, { x: 0, y: 0 }), said = (l: { tint?: string | undefined; intensity?: number | undefined }) => `${l.tint} ${l.intensity}`;
+        return [
+          `Light: ${drawn.length} drawn here${drawn.length ? `: ${drawn.map((f) => `${f.oval ? "lamp " : ""}${said(f)}`).join(", ")}` : ""}`,
+          `  under it: ${chosen.fields ? `${new Set(chosen.fields.map((f) => f.id.split("#")[0])).size} areas the library asks for, ` : ""}districts, ambient ${chosen.ambient ? said(chosen.ambient) : "neutral"}`,
+        ];
+      },
     },
     {
       // The micro lab's stand-in drawing (#1705, #1695 E4): outline records as paths with direction,

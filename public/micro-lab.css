@@ -60,7 +60,7 @@ body.region-builder-page{display:flex;flex-direction:column;min-height:100dvh}
 .region-builder .author-meta{margin:0;color:var(--ui-text-muted);font-size:.73rem;line-height:1.35}
 .region-builder .author-params{display:grid;gap:8px}
 .region-builder .author-button-row{display:grid;grid-template-columns:1fr auto;gap:6px}
-.region-builder button.danger{border-color:var(--ui-danger);color:var(--ui-danger);background:var(--ui-danger)}
+.region-builder button.danger{border-color:var(--ui-danger);color:var(--ui-bg);background:var(--ui-danger)}
 .region-builder button.danger:hover:not(:disabled){border-color:var(--ui-danger);background:var(--ui-danger)}
 .region-builder .author-items{list-style:none;padding:0;margin:0;display:grid;gap:5px}
 .region-builder .author-items button{width:100%;text-align:left;white-space:normal;font-size:.73rem;padding:6px 8px;display:grid;gap:2px}

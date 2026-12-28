@@ -11,7 +11,7 @@ import { EYE_SLACK, easeEye } from './eye.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
 import { contestantLook, hunterTint } from './appearance.js';
-import { bakeMapLight, lightingFields, mapLight } from './map-light.js';
+import { ambientLight, bakeMapLight, lightingFields, mapLight } from './map-light.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
@@ -170,7 +170,7 @@ export function makeArenaScene(api) {
      */
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
-      const fields = lightingFields(map.appearance, { overrides: this.overrides }), lit = { lighting: this.lighting, overrides: this.overrides };
+      const fields = lightingFields(map.appearance, { overrides: this.overrides }), lit = { lighting: this.lighting, overrides: this.overrides, ambient: ambientLight(map.appearance, { overrides: this.overrides }) };
       const light = this.view.light = mapLight(fields, lit), baked = bakeMapLight(light, map);
       this.tileCache.setLight(baked, fields.some(f => f.indoor) ? bakeMapLight(mapLight(fields, { ...lit, roof: true }), map) : baked);
       this.labels.forEach(l => l.destroy()); this.labels = [];

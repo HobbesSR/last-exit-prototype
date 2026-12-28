@@ -15,6 +15,7 @@ const optional = (value: unknown, check: (entry: unknown) => boolean): boolean =
   value === undefined || check(value);
 const valuesOf = (value: unknown, check: (entry: unknown) => boolean): boolean =>
   record(value) && Object.values(value).every(check);
+const light = (value: unknown): boolean => record(value) && optional(value.tint, string) && optional(value.intensity, finite) && optional(value.brightness, finite) && optional(value.edge, finite);
 const counts = (value: unknown): boolean => valuesOf(value, (v) => string(v) || finite(v));
 
 export function renderableDraft(raw: unknown): raw is ChainLibrary {
@@ -29,7 +30,7 @@ export function renderableDraft(raw: unknown): raw is ChainLibrary {
         !optional(tile.eligibleTiers, (v) => arrayOf(v, finite)) ||
         !optional(tile.eligibleBonus, (v) => arrayOf(v, finite)) ||
         !optional(tile.labels, (v) => arrayOf(v, string)) ||
-        !optional(tile.weight, finite) ||
+        !optional(tile.weight, finite) || !optional(tile.light, light) ||
         !optional(tile.legend, (v) => valuesOf(v, string))) return false;
       // orientDesign dereferences every non-default mark; do not let a broken
       // grid/legend reach thumbnails (which are rendered outside the preview catch).
@@ -46,7 +47,7 @@ export function renderableDraft(raw: unknown): raw is ChainLibrary {
     arrayOf(raw.setPieces, (piece) => record(piece) && string(piece.id) &&
       arrayOf(piece.tiles, (slot) => record(slot) && finite(slot.dx) &&
         finite(slot.dy) && string(slot.tileSetId) && optional(slot.orientation, finite)) &&
-      optional(piece.eligibleTiers, (v) => arrayOf(v, finite)) && optional(piece.primaryRegionClass, string)) &&
+      optional(piece.eligibleTiers, (v) => arrayOf(v, finite)) && optional(piece.primaryRegionClass, string) && optional(piece.light, light)) &&
     arrayOf(raw.setPieceClasses, (group) => record(group) && string(group.id) &&
       string(group.placementRule) && finite(group.quota) && arrayOf(group.setPieces, string) &&
       optional(group.coreElements, counts));

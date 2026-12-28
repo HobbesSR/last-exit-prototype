@@ -27,9 +27,16 @@ export function lightingFields(mapAppearance, options = {}) {
   return options.overrides?.lighting?.fields ?? mapAppearance?.lighting?.fields ?? [];
 }
 
-// Maps carry no layer name yet: `map/micro/lighting.ts` emits macro areas and region types' defaults under these prefixes.
-const DRAWN = 2;
-const layerOf = id => id.startsWith('district-light-') ? 0 : id.startsWith('region-type-light:') ? 1 : DRAWN;
+/** The map's ambient light as a colour: neutral unless the map states one. */
+export function ambientLight(mapAppearance, { overrides } = {}) {
+  const ambient = (overrides?.lighting ?? mapAppearance?.lighting)?.ambient;
+  return ambient ? lightOf(resolveSwatch(ambient.tint, T.cobaltBlue, overrides), Number(ambient.intensity ?? 0.35)) : NEUTRAL_LIGHT;
+}
+
+// The generators name each layer by its ids' prefix: districts and region types in `map/micro/lighting.ts`, and what the
+// tile library asks for in `map/macro-light.ts`.
+const LAYERS = ['district-light-', 'macro-light:', 'region-type-light:'], DRAWN = LAYERS.length;
+const layerOf = id => { const i = LAYERS.findIndex(prefix => id.startsWith(prefix)); return i < 0 ? DRAWN : i; };
 /** Boxes of a region type's light whose ids differ only after a `#` are one area, such as the cells of an uneven region. */
 const areaOf = id => id.split('#')[0];
 
@@ -101,7 +108,7 @@ function coverOf(a, x, y) {
 
 /**
  * The light at a point, as a function `(x, y) => colour`. Each layer replaces the one beneath it by its coverage: the
- * `ambient` light, macro areas, region types' defaults, then the areas builders drew. Overlapping areas of the first
+ * `ambient` light, macro's districts, the areas its library asks for, region types' defaults, then the areas builders drew. Overlapping areas of the first
  * layers share a point by coverage. Drawn areas paint in order, each over the ones before it, so a builder lights a
  * room and then a lamp in it. `roof` gives the light on top of buildings, which leaves out `indoor` areas.
  *

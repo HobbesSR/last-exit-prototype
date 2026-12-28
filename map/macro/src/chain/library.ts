@@ -52,6 +52,18 @@ export interface ChainCellClass {
   coreElements?: Partial<Record<CoreElementKind, CoreElementCount>>;
 }
 
+/** Light macro gives an area (29.4.2 "Macro light"). Presentation only: placement, regions and briefs never read it. */
+export interface ChainLight {
+  /** A colour name (`shared/appearance-names.ts`). */
+  tint: string;
+  /** 0 to 1: how much of the other colours it removes. */
+  intensity: number;
+  /** 1 to 2. Absent is 1, which only colours. */
+  brightness?: number;
+  /** How far it fades past its slots, in cells. */
+  edge?: number;
+}
+
 export interface ChainTileDesign {
   id: string;
   defaultCellClass: string;
@@ -68,6 +80,8 @@ export interface ChainTileDesign {
   weight?: number;
   /** Whether the fill may place this design; true when absent. `false` leaves it to set pieces (17.2.2). */
   fillable?: boolean;
+  /** Light over every slot this design fills, unless its set piece states one. */
+  light?: ChainLight;
 }
 
 export interface ChainTileSet {
@@ -88,6 +102,8 @@ export interface ChainSetPiece {
   eligibleTiers?: number[];
   /** Editor hint only; placement does not read it. */
   primaryRegionClass?: string;
+  /** Light over all the piece's slots, as one area. */
+  light?: ChainLight;
 }
 
 export interface ChainSetPieceClass {
@@ -119,6 +135,8 @@ export interface ChainLibrary {
   fitPlacedSetPieces: true;
   /** Experimental (#883): forced-open spanning tree over slots. */
   connectivitySkeleton?: boolean | ConnectivitySkeletonConfig;
+  /** The light wherever nothing else on the map gives any. Neutral when absent. */
+  ambientLight?: Pick<ChainLight, "tint" | "intensity">;
 }
 
 export interface LibraryValidation {
@@ -156,7 +174,7 @@ export function resolveLibrary(top: unknown, registry: Readonly<Record<string, u
   const lists = ["tiles", "tileSets", "setPieces"] as const;
   function consume(raw: Record<string, unknown>, source: string, isTop: boolean): void {
     const allowed = isTop
-      ? ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "includes", "cellClasses", ...lists, "setPieceClasses"]
+      ? ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "ambientLight", "includes", "cellClasses", ...lists, "setPieceClasses"]
       : ["schema", "name", "version", "includes", "cellClasses", ...lists];
     for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new Error(`${source}: unknown field ${key}`);
     if (raw.cellClasses !== undefined && !object(raw.cellClasses)) throw new Error(`${source}: cellClasses must be an object`);
@@ -184,6 +202,7 @@ export function resolveLibrary(top: unknown, registry: Readonly<Record<string, u
           throw new Error(`${source}: connectivitySkeleton must be a boolean or object`);
         resolved.connectivitySkeleton = structuredClone(raw.connectivitySkeleton) as boolean | ConnectivitySkeletonConfig;
       }
+      if (raw.ambientLight !== undefined) resolved.ambientLight = structuredClone(raw.ambientLight) as ChainLight;
     }
   }
   function visit(raw: Record<string, unknown>, source: string, isTop: boolean): void {
@@ -215,6 +234,17 @@ export function resolveLibrary(top: unknown, registry: Readonly<Record<string, u
 function unknownFields(value: Record<string, unknown>, allowed: readonly string[], path: string, errors: string[]): void {
   for (const field of Object.keys(value))
     if (!allowed.includes(field)) errors.push(`${path}: unknown field ${field}`);
+}
+
+function lightErrors(value: unknown, path: string, errors: string[], fields: readonly string[] = ["tint", "intensity", "brightness", "edge"]): void {
+  if (value === undefined) return;
+  if (!object(value)) { errors.push(`${path} must be an object`); return; }
+  unknownFields(value, fields, path, errors);
+  const within = (v: unknown, low: number, high: number) => typeof v === "number" && v >= low && v <= high;
+  if (!name(value.tint)) errors.push(`${path}: missing tint`);
+  if (!within(value.intensity, 0, 1)) errors.push(`${path}: intensity must be from 0 to 1`);
+  if (value.brightness !== undefined && !within(value.brightness, 1, 2)) errors.push(`${path}: brightness must be from 1 to 2`);
+  if (value.edge !== undefined && !within(value.edge, 0, 24)) errors.push(`${path}: edge must be from 0 to 24 cells`);
 }
 
 function coreElementErrors(value: unknown, path: string, errors: string[]): void {
@@ -310,7 +340,7 @@ export function validateLibrary(
 ): LibraryValidation {
   const errors: string[] = [];
   if (!object(library)) return { valid: false, errors: ["library: must be an object"] };
-  unknownFields(library, ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "cellClasses", "tiles", "tileSets", "setPieces", "setPieceClasses", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton"], "library", errors);
+  unknownFields(library, ["name", "version", "zonePlan", "zoneWidth", "zoneHeight", "cellClasses", "tiles", "tileSets", "setPieces", "setPieceClasses", "passabilityRules", "fitPlacedSetPieces", "connectivitySkeleton", "ambientLight"], "library", errors);
   if (library.connectivitySkeleton !== undefined) {
     if (typeof library.connectivitySkeleton !== "boolean" && !object(library.connectivitySkeleton)) {
       errors.push("library: connectivitySkeleton must be a boolean or object");
@@ -326,6 +356,7 @@ export function validateLibrary(
         errors.push("library: connectivitySkeleton shortcutPriority must be a boolean");
     }
   }
+  lightErrors(library.ambientLight, "library: ambientLight", errors, ["tint", "intensity"]);
   const retired = retiredRuleProblem(library);
   if (retired) errors.push(`library: ${retired}`);
   if (library.version !== CHAIN_LIBRARY_VERSION) errors.push(`library: unsupported version ${String(library.version)}`);
@@ -354,7 +385,8 @@ export function validateLibrary(
   if (Array.isArray(library.tiles)) for (const [i, raw] of library.tiles.entries()) {
     if (!object(raw)) continue;
     const path = `tile ${name(raw.id) ? raw.id : i}`;
-    unknownFields(raw, ["id", "defaultCellClass", "cells", "legend", "segments", "orientations", "eligibleTiers", "eligibleBonus", "labels", "weight", "fillable"], path, errors);
+    unknownFields(raw, ["id", "defaultCellClass", "cells", "legend", "segments", "orientations", "eligibleTiers", "eligibleBonus", "labels", "weight", "fillable", "light"], path, errors);
+    lightErrors(raw.light, `${path} light`, errors);
     tileClasses(raw, declared, path, errors);
     if (!Array.isArray(raw.orientations) || raw.orientations.length === 0 ||
       !raw.orientations.every((v) => ORIENTATIONS.has(v)) || new Set(raw.orientations).size !== raw.orientations.length)
@@ -406,7 +438,8 @@ export function validateLibrary(
   const setPieceIds = uniqueIds(library.setPieces, "setPieces", errors);
   if (Array.isArray(library.setPieces)) for (const raw of library.setPieces) if (object(raw)) {
     const path = `set piece ${String(raw.id)}`;
-    unknownFields(raw, ["id", "tiles", "eligibleTiers", "primaryRegionClass"], path, errors);
+    unknownFields(raw, ["id", "tiles", "eligibleTiers", "primaryRegionClass", "light"], path, errors);
+    lightErrors(raw.light, `${path} light`, errors);
     if (raw.primaryRegionClass !== undefined && !(name(raw.primaryRegionClass) && declared.has(raw.primaryRegionClass)))
       errors.push(`${path}: primaryRegionClass is not declared`);
     if (!Array.isArray(raw.tiles) || raw.tiles.length === 0) errors.push(`${path}: missing tile slots`);

@@ -4,7 +4,7 @@ import { FEATURES } from "../drawing.ts";
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { ChainTileDesign, PassabilityPrescription, SegmentPrescription } from "../../macro/src/chain/library.ts";
 import {
-  state, $, section, current, field, choice, heading, paragraph, csv, numberList,
+  state, $, section, current, field, choice, heading, lightFields, paragraph, csv, numberList,
   changed, edited, closePopup, showPopup, dismissPopupOutside, tileMatches, render,
   type PaintTool, type SegmentBrush,
 } from "./chain-author-shared.ts";
@@ -463,6 +463,7 @@ export function renderTiles(properties: HTMLElement, root: HTMLElement): void {
       },
       "number",
     ),
+    ...lightFields(tile),
   );
   // `fillable: false` leaves the tile to set pieces; absent means fillable (17.2.2, #849).
   const fillable = document.createElement("label");

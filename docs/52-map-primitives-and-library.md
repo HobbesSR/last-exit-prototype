@@ -40,7 +40,7 @@ style (#584):
 - **Competition damage:** the type, amount and age of damage from earlier
   bouts, uneven across the map.
 - **Lighting identity:** a region's or block's color treatment, chosen apart
-  from its materials ([29.4](29.4-drawing.md)).
+  from its materials. A builder draws it, or a tile or set piece states it ([29.4](29.4-drawing.md)).
 
 Step 3 (#584) defines the minimal optional appearance descriptor for these dimensions
 in `shared/types.ts` (`BuildingAppearance`, `ObstacleAppearance`, `ElementAppearance`,
