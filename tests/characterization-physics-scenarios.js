@@ -196,7 +196,8 @@ export async function scriptedTrace(arena, observe = () => {}, prepareMap = map 
     advance(400);
     assert.equal(now(g).status, 'active');
     capture('respawn');
-    { const a = now(p); warp(hunter, { x: a.x - 150, y: a.y }, at => at.x < now(p).x - 100); }
+    // The hook comes from the east: this arena's first spawn is at the west edge.
+    { const a = now(p); warp(hunter, { x: a.x + 150, y: a.y }, at => at.x > now(p).x + 100); }
     { const [a, b] = [now(hunter), now(p)]; press(hunter, { skill: true, aim: atan2(b.y - a.y, b.x - a.x) }); }
     for (let i = 0; i < 20 && !match.snapshot().state.hooks.some(h => h.value.phase.kind === 'pulling'); i++) stepGame(s);
     assert.ok(match.snapshot().state.hooks.some(h => h.value.phase.kind === 'pulling'));
