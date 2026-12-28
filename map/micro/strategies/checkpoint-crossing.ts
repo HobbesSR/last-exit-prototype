@@ -1,6 +1,7 @@
-import { moodLights } from '../mood.ts';
+import { clearLamp, lamp, moodLights } from '../mood.ts';
 import { hypot } from '../../../shared/math.ts';
 import { bounds, rect } from '../../../shared/shape.ts';
+import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { Shape } from '../../../shared/shape.ts';
 import type { Box, BuildingAppearance, ObstacleAppearance, ObstacleKind, Vec2 } from '../../../shared/types.ts';
 import {
@@ -18,8 +19,8 @@ type Cut = { axis: Axis; at: number; low: number; high: number; centre: number; 
 const HALF_GATE = 1.25;
 const HALF_LINE = 0.375;
 const LANE_REACH = 2;
-/** How far a searchlight at the gate reaches, in cells. */
-const BEAM = 7;
+/** How far a searchlight at the gate reaches and how wide it falls, in cells. */
+const BEAM = { reach: 11, wide: 6 };
 const RAIL: ObstacleAppearance = { material: 'coolConcrete', weathered: true };
 const GATE_MARKER: ObstacleAppearance = { material: 'dirtyCream', focalRim: { side: 'N', color: 'sodiumAmber' } };
 const NO_CROSSING = { crossingGate: 0, crossingNeck: 0, barriers: 0 };
@@ -160,11 +161,12 @@ export function buildCheckpointCrossing(brief: RegionBrief, appearance: Building
     // Keep supplies grouped by the crossing rather than scattering cover across both yards.
     const supplies = centre + (post.low ? 3.25 : -4.75);
     addDressing('checkpoint-crossing-supplies', boxAt(axis, at - 2.5, supplies, 1, 1.5), 'crate', { material: 'oxidizedMetal' });
-    // Two searchlights cross at the gate, one colour to each side of the line, and the post's lamp is on.
-    const beam = (out: -1 | 1): Vec2[] => [[0, -HALF_GATE], [0, HALF_GATE], [BEAM * out, HALF_GATE + 2.5], [BEAM * out, -HALF_GATE - 2.5]].map(([u, v]) => point(axis, at + u!, centre + v!));
+    // Two searchlights on the gate throw one colour to each side of the line, and the post's lamp is on.
+    const gate = point(axis, at, centre), beam = (out: 'before' | 'after', tint: ColourName) => clearLamp(brief, elements, { tint, intensity: 0.45, brightness: 1.8,
+      shape: lamp(gate.x, gate.y, axis === 'x' ? out === 'before' ? 'W' : 'E' : out === 'before' ? 'N' : 'S', BEAM.reach, BEAM.wide, 0.25) });
     elements.push(...moodLights(brief, () => {
       const booth = post.footprint[0] && bounds(post.footprint[0]);
-      return [{ shape: beam(-1), tint: 'signalCyan', intensity: 0.4, brightness: 1.4, edge: 0.15 }, { shape: beam(1), tint: 'sodiumAmber', intensity: 0.45, brightness: 1.4, edge: 0.15 },
+      return [...beam('before', 'signalCyan'), ...beam('after', 'sodiumAmber'),
         ...(booth ? [{ shape: { x: booth.x / size, y: booth.y / size, w: booth.w / size, h: booth.h / size }, tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : [])];
     }));
     return { elements, keepClear: reserved, manifest: { crossingGate: 1, crossingNeck: Number(cut.neck), barriers: rails.length, posts: 1 } };

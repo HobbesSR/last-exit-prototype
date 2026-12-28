@@ -238,6 +238,10 @@ function rotateObstacle(part, shape, turns) {
   return { ...next, appearance };
 }
 
+function rotateOval(oval, point) {
+  const from = point(oval.x, oval.y), to = point(oval.x + Math.cos(oval.angle), oval.y + Math.sin(oval.angle));
+  return { ...oval, ...from, angle: Math.atan2(to.y - from.y, to.x - from.x) };
+}
 function rotateAppearance(appearance, box, point, turns) {
   const next = structuredClone(appearance);
   for (const key of ['surfaces', 'commercial', 'wear', 'scars', 'fields']) {
@@ -247,6 +251,7 @@ function rotateAppearance(appearance, box, point, turns) {
   }
   if (next.lighting?.fields) next.lighting.fields = next.lighting.fields.map(field => ({
     ...field, bounds: box(field.bounds.x, field.bounds.y, field.bounds.w, field.bounds.h),
+    ...(field.oval ? { oval: rotateOval(field.oval, point) } : {}),
     ...(field.points ? { points: field.points.map(p => point(p.x, p.y)) } : {}),
     ...(field.focalEdge ? { focalEdge: {
       ...field.focalEdge,

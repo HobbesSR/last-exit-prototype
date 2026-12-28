@@ -1,4 +1,4 @@
-import { moodLights, pool } from '../mood.ts';
+import { clearLamp, lamp, moodLights } from '../mood.ts';
 import { atan2, cos, hypot, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { cellKey } from '../../kernel/cell.ts';
@@ -9,7 +9,7 @@ import {
   findRegionRoute, frontStarts, portalSetback, hintsOfStrength, type CellBox, rankParcelFits,
   type ParcelFit, hunterClearance, portalStands, createProspectiveParcels, type ProspectiveParcels,
   draw, builtRegion, createSketch, sketchBandShapes, spareGround, type BuiltRegion, type Cell,
-  type RegionBrief, fraction, portalApproaches, unfilledRegion,
+  type RegionBrief, type RegionElement, fraction, portalApproaches, unfilledRegion,
 } from '../sdk.ts';
 import { salvageAt } from '../placeables/salvage.ts';
 import { fenceYard, siteCars, siteMounds } from './junkyard-floor.ts';
@@ -189,15 +189,22 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   if (!yard.elements.length) return buildRefuse(brief);
   handOffLobes(brief, yard, arms);
   const retained = context.brief, elements = [...yard.elements], loot = placeSalvageLoot(retained, elements), size = brief.cellSize;
-  // A work lamp on the crane and one in the office. The banks of scrap between them stay dark.
+  // A work lamp at the foot of the crane's boom lights the aisle under it, and there is one in the office. The banks of scrap between them stay dark.
   const lit = moodLights(retained, () => {
     const crane = elements.find(e => e.label.startsWith('yard-crane')), office = elements.find(e => e.label.startsWith('yard-office'));
     return [
-      ...(crane ? [{ shape: pool((crane.x + crane.template.w / 2) / size, (crane.y + crane.template.h / 2) / size, 3), tint: 'hotOrange', intensity: 0.45, brightness: 1.8, edge: 2.5 } as const] : []),
+      ...(crane ? craneLamp(retained, elements, crane) : []),
       ...(office ? [{ shape: { x: office.x / size, y: office.y / size, w: office.template.w / size, h: office.template.h / size }, tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : []),
     ];
   });
   return context.attest(builtRegion(retained, [...elements, ...lit], loot));
+}
+
+function craneLamp(brief: RegionBrief, elements: readonly RegionElement[], { x, y, template }: RegionElement) {
+  const [base] = template.parts, boom = base?.part === 'obstacle' ? base.appearance?.crane : undefined, size = brief.cellSize;
+  if (!boom) return [];
+  const { w, h } = template, foot = { E: [x + w, y + h / 2], W: [x, y + h / 2], S: [x + w / 2, y + h], N: [x + w / 2, y] }[boom] as [number, number];
+  return clearLamp(brief, elements, { shape: lamp(foot[0] / size, foot[1] / size, boom, 9, 5.5), tint: 'hotOrange', intensity: 0.45, brightness: 2 });
 }
 
 export const JUNKYARD_REGISTRY: ExecutionRegistry = Object.freeze({

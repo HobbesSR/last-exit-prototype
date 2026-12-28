@@ -60,10 +60,31 @@ function fromOutline(x, y, points) {
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) nearest = Math.min(nearest, fromSegment(x, y, points[j], points[i]));
   return nearest;
 }
+/**
+ * A lamp's oval, ready to sample: the brightest point `hot`, the sharpness of its rim, and a ring of points round it.
+ * No cone is cast and nothing blocks it. A builder keeps it off whatever would throw a big shadow.
+ */
+function ovalOf({ x, y, rx, ry, angle, hot, core = 0 }) {
+  const cos = Math.cos(angle), sin = Math.sin(angle), h = Math.max(-0.95, Math.min(0.95, hot)), c = Math.max(0, Math.min(0.99, core));
+  const ring = Array.from({ length: 32 }, (_, i) => { const u = rx * Math.cos(i * Math.PI / 16), v = ry * Math.sin(i * Math.PI / 16); return { x: x + u * cos - v * sin, y: y + u * sin + v * cos }; });
+  return { x, y, cos, sin, rx, ry, hot: h, core: c, ring, fade: (1 - c) * Math.min(ry, rx * (1 - Math.abs(h))) };
+}
+/** Light on an oval: full out to `core` of the way from the brightest point to the rim, then easing to nothing. */
+function ovalCover(o, x, y) {
+  const dx = x - o.x, dy = y - o.y, u = (dx * o.cos + dy * o.sin) / o.rx - o.hot, v = (dy * o.cos - dx * o.sin) / o.ry;
+  const a = u * u + v * v;
+  if (!a) return 1;
+  // How far along the ray from the brightest point, through here, to the rim.
+  const b = o.hot * u, way = a / (Math.sqrt(b * b + a * (1 - o.hot * o.hot)) - b);
+  if (way >= 1) return 0;
+  const t = Math.max(0, (way - o.core) / (1 - o.core));
+  return (1 - t * t) ** 2;
+}
 /** How much of an area's light reaches a point: all of it inside, fading to none over its `falloff` outside. */
 function coverOf(a, x, y) {
   const dx = Math.max(a.left - x, x - a.right, 0), dy = Math.max(a.top - y, y - a.bottom, 0);
   if (dx > a.falloff || dy > a.falloff) return 0;
+  if (a.oval) return ovalCover(a.oval, x, y);
   let distance = dx || dy ? Math.hypot(dx, dy) : 0;
   if (a.points) {
     let inside = false;
@@ -96,7 +117,7 @@ export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL
     layer: layerOf(f.id), area: areaOf(f.id), order,
     rgb: channels(lightOf(resolveSwatch(f.tint, T.cobaltBlue, overrides), Number(f.intensity ?? 0.35))).map(v => v * Math.max(0, Math.min(MAP_LIGHT.maxBrightness, f.brightness ?? 1))),
     left: f.bounds.x, top: f.bounds.y, right: f.bounds.x + f.bounds.w, bottom: f.bounds.y + f.bounds.h,
-    points: f.points?.length > 2 ? f.points : null, falloff: f.falloff ?? MAP_LIGHT.falloff,
+    points: f.points?.length > 2 ? f.points : null, oval: f.oval ? ovalOf(f.oval) : null, falloff: f.oval ? 0 : f.falloff ?? MAP_LIGHT.falloff,
   })).sort((a, b) => a.layer - b.layer || (a.layer === DRAWN ? a.order - b.order : a.area < b.area ? -1 : a.area > b.area ? 1 : 0));
   for (const a of areas) {
     const x1 = Math.floor((a.right + a.falloff) / bucket), y1 = Math.floor((a.bottom + a.falloff) / bucket);
@@ -159,9 +180,9 @@ export function bakeMapLight(light, { width, height }) {
     }
   }
   for (const a of light.areas ?? []) {
-    if (a.falloff >= 2 * size) continue;
+    if ((a.oval ? a.oval.fade : a.falloff) >= 2 * size) continue;
     // Blending between texels reaches one past the edge's own, and a texel's corner is 0.71 of one from its centre.
-    const reach = a.falloff + 1.75 * size, corners = a.points ?? [{ x: a.left, y: a.top }, { x: a.right, y: a.top }, { x: a.right, y: a.bottom }, { x: a.left, y: a.bottom }];
+    const reach = a.falloff + 1.75 * size, corners = a.oval?.ring ?? a.points ?? [{ x: a.left, y: a.top }, { x: a.right, y: a.top }, { x: a.right, y: a.bottom }, { x: a.left, y: a.bottom }];
     for (let row = Math.max(0, Math.floor((a.top - reach) / size)); row < rows && row * size < a.bottom + reach; row++)
       for (let col = Math.max(0, Math.floor((a.left - reach) / size)); col < cols && col * size < a.right + reach; col++)
         if (fromOutline((col + 0.5) * size, (row + 0.5) * size, corners) < reach) fine.add(row * cols + col);

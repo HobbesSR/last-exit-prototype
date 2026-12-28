@@ -245,15 +245,31 @@ function drawParts() {
     if (roofs) { ctx.globalAlpha = 0.6; ctx.fillStyle = PART_FILL.roofs; ctx.fill(roofPath); }
   });
 }
+function drawOval({ x, y, rx, ry, angle, hot, core = 0 }, { tint, intensity = 0.35 }, px) {
+  const colour = `#${resolveSwatch(tint, 0x1a5cff).toString(16).padStart(6, '0')}`;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+  ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.5; ctx.strokeStyle = colour; ctx.lineWidth = px; ctx.setLineDash([5 * px, 4 * px]); ctx.stroke();
+  ctx.scale(rx, ry);
+  const gradient = ctx.createRadialGradient(hot, 0, 0, 0, 0, 1);
+  gradient.addColorStop(core, colour); gradient.addColorStop(1, `${colour}00`);
+  ctx.globalAlpha = Math.min(0.8, intensity * 1.5); ctx.fillStyle = gradient; ctx.fill();
+  ctx.restore();
+}
 /** The light the region's elements draw, as tinted shapes. The lab's geometry is flat colour, so this shows where light is, not how the game looks. */
 function drawLight() {
   const fields = result.elements.flatMap(({ x, y, template }) => (template.appearance?.lighting?.fields ?? []).map(field => ({ field, x, y })));
   inWorldDraw(px => {
     for (const { field, x, y } of fields) {
-      const { bounds: b, points, falloff = 0 } = field;
+      const { bounds: b, points, oval, falloff = 0 } = field;
       const path = new Path2D();
       if (points) { points.forEach((p, i) => i ? path.lineTo(x + p.x, y + p.y) : path.moveTo(x + p.x, y + p.y)); path.closePath(); }
       else path.rect(x + b.x, y + b.y, b.w, b.h);
+      if (oval) {
+        // Its own gradient, with the brightest point where the lamp stands.
+        drawOval({ ...oval, x: x + oval.x, y: y + oval.y }, field, px);
+        continue;
+      }
       ctx.fillStyle = ctx.strokeStyle = `#${resolveSwatch(field.tint, 0x1a5cff).toString(16).padStart(6, '0')}`;
       ctx.globalAlpha = Math.min(0.6, field.intensity ?? 0.35); ctx.fill(path);
       ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5 * px; ctx.setLineDash([]); ctx.stroke(path);

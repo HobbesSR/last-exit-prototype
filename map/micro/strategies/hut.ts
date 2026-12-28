@@ -1,4 +1,4 @@
-import { moodLights, type MoodLight } from '../mood.ts';
+import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
 import {
   attestPortalConnectivity, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
   portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints, placedElements,
@@ -216,7 +216,11 @@ function buildRetainedHut(brief: RegionBrief, context: ExecutionContext, observe
   const lamps = rng(brief.seed, `${brief.id}:hut-lamps`);
   const lit = moodLights(brief, () => sites.flatMap(({ x, y, house }, i): MoodLight[] => i && lamps.next() < 0.35 ? [] : [
     { shape: { x, y, w: house.demand.body.w, h: house.demand.body.h }, tint: 'prizeGold', intensity: 0.42, edge: 0, indoor: true },
-    ...house.demand.clear.map((step): MoodLight => ({ shape: { x: x + step.x, y: y + step.y, w: step.w, h: step.h }, tint: 'sodiumAmber', intensity: 0.45, brightness: 1.8, edge: 0.6 })),
+    // A lamp over the door, thrown out across the step.
+    ...house.demand.clear.slice(0, 1).flatMap(step => {
+      const { w, h } = house.demand.body, side = step.y < 0 ? 'N' : step.y >= h ? 'S' : step.x < 0 ? 'W' : 'E', mx = x + step.x + step.w / 2, my = y + step.y + step.h / 2;
+      return clearLamp(brief, elements, { shape: lamp(side === 'W' ? x : side === 'E' ? x + w : mx, side === 'N' ? y : side === 'S' ? y + h : my, side, 6, 5), tint: 'sodiumAmber', intensity: 0.45, brightness: 2 });
+    }),
   ]));
   return context.attest(builtRegion(brief, [...elements, ...lit], loot));
 }

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
-import { moodLights, spill } from '../map/micro/mood.ts';
+import { rect } from '../shared/shape.ts';
+import { clearLamp, lamp, moodLights, spill } from '../map/micro/mood.ts';
 
 const LIT = ['hall', 'depot', 'compound', 'block', 'hut', 'plant', 'checkpoint', 'park', 'junkyard', 'shipyard', 'landmark', 'ruins'];
 const brief = type => regionExample({ type, seed: 3, shape: 'rectangle', width: 30, height: 30, tier: 2, northPortal: false });
@@ -20,6 +21,19 @@ test('each lit region type draws light inside its own ground, and nothing else a
     const side = 30 * given.cellSize, left = Math.min(...given.cells.map(c => c.x)) * given.cellSize, top = Math.min(...given.cells.map(c => c.y)) * given.cellSize;
     for (const f of fields) assert.ok(f.x >= left && f.y >= top && f.x + f.bounds.w <= left + side && f.y + f.bounds.h <= top + side, `${type}'s ${f.id} stays in the region`);
   }
+});
+
+test('a lamp gives way to what would throw a big shadow, and lights across what would not', () => {
+  const given = { ...brief('open'), parameters: { moodLights: 'on' } }, size = given.cellSize, xs = given.cells.map(c => c.x), ys = given.cells.map(c => c.y);
+  const x = Math.min(...xs) + 10, y = Math.min(...ys) + 10, light = { shape: lamp(x, y, 'E', 8, 4), tint: 'hotOrange', intensity: 0.5 };
+  const piece = (kind, at) => [{ label: kind, x: at * size, y: (y - 2) * size, template: { w: size, h: 4 * size, parts: [{ part: 'obstacle', kind, shape: rect(0, 0, size, 4 * size) }] } }];
+  const [open] = clearLamp(given, [], light);
+  assert.deepEqual(open.shape, light.shape);
+  assert.deepEqual(clearLamp(given, piece('crate', x + 5), light)[0].shape, light.shape);
+  const [short] = clearLamp(given, piece('ruin-wall', x + 5), light);
+  assert.ok(short.shape.rx < open.shape.rx && Math.abs(short.shape.x - short.shape.rx - x) < 1e-9, 'it shortens toward its foot');
+  assert.deepEqual(clearLamp(given, piece('building', x + 1), light), [], 'and gives none where nothing fits');
+  assert.deepEqual(clearLamp(given, [], { ...light, shape: lamp(Math.min(...xs), y, 'W', 8, 4) }), [], 'nor off its own ground');
 });
 
 test('a drawn light keeps its polygon, its edge and its order, and spreads out of an opening', () => {

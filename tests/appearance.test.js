@@ -111,6 +111,19 @@ test('a lit polygon keeps to its outline, and a sharp edge is sampled finely (29
   assert.equal(bakeMapLight(lightOver([{ ...shape, falloff: 100 }]), { width: 640, height: 640 }).fine.size, 0, 'the plain bake holds a wide fade');
 });
 
+test("a lamp's oval is brightest near its lamp and fades to its rim", () => {
+  const oval = { x: 300, y: 200, rx: 200, ry: 80, angle: 0, hot: -0.5 }, red = c => c >> 16;
+  const thrown = o => lightOver([{ id: 'lamp', bounds: { x: 100, y: 0, w: 400, h: 400 }, oval: { ...oval, ...o }, tint: 'cobaltBlue', intensity: 0.5 }]);
+  const light = thrown({}), along = [200, 300, 400, 480].map(x => red(light(x, 200)));
+  assert.deepEqual(along, [...along].sort((a, b) => a - b), 'less light the farther out');
+  assert.ok(red(light(150, 200)) > along[0] && red(light(200, 240)) > along[0]);
+  assert.deepEqual([light(501, 200), light(99, 200), light(490, 260)], Array(3).fill(NEUTRAL_LIGHT));
+  assert.equal(thrown({ core: 0.8 })(300, 200), light(200, 200), 'a core is lit as fully as the brightest point');
+  const turned = thrown({ angle: Math.PI / 2 });
+  assert.equal(turned(300, 100), light(200, 200), 'the bright end turns with it');
+  assert.equal(turned(480, 200), NEUTRAL_LIGHT);
+});
+
 test('a bright light passes white on tiles, tints objects by its hue, and indoor light stays off roofs', () => {
   const lamp = brightness => area('lamp', 0, 'hotOrange', { intensity: 0.5, brightness });
   const plain = lightOver([lamp(1)]), bright = lightOver([lamp(2)]), channels = c => [16, 8, 0].map(s => c >> s & 255);
