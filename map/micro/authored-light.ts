@@ -1,6 +1,6 @@
 /** Light drawn in the Region Editor (29.4.2 "Drawn light", #1743): one area each, in the reference's world units. */
 import { isAppearanceName, type ColourName } from '../../shared/appearance-names.ts';
-import { hypot } from '../../shared/math.ts';
+import { atan2, cos, hypot, sin } from '../../shared/math.ts';
 import type { LightingFieldAppearance, LightingOval, Vec2 } from '../../shared/types.ts';
 import { ovalRing } from './mood.ts';
 import type { RegionElement } from './types.ts';
@@ -85,7 +85,7 @@ export function liftLights(element: RegionElement, name: (index: number) => stri
 /** Where a light can be dragged: an area's corners, or a lamp's foot, far end and side. */
 export function lightHandles({ points, oval }: Pick<AuthoredLight, 'points' | 'oval'>): Vec2[] {
   if (!oval) return points ?? [];
-  const along = { x: Math.cos(oval.angle), y: Math.sin(oval.angle) }, at = (u: number, v: number) => ({ x: oval.x + u * along.x - v * along.y, y: oval.y + u * along.y + v * along.x });
+  const along = { x: cos(oval.angle), y: sin(oval.angle) }, at = (u: number, v: number) => ({ x: oval.x + u * along.x - v * along.y, y: oval.y + u * along.y + v * along.x });
   return [at(-oval.rx, 0), at(oval.rx, 0), at(0, oval.ry)];
 }
 
@@ -93,7 +93,7 @@ export function lightHandles({ points, oval }: Pick<AuthoredLight, 'points' | 'o
 export function moveLightHandle<T extends Pick<AuthoredLight, 'points' | 'oval'>>(light: T, index: number, p: Vec2): T {
   const { oval } = light;
   if (!oval) return { ...light, points: light.points!.map((q, i) => i === index ? p : q) };
-  if (index === 2) return { ...light, oval: { ...oval, ry: Math.max(MIN_HALF, Math.abs((p.y - oval.y) * Math.cos(oval.angle) - (p.x - oval.x) * Math.sin(oval.angle))) } };
+  if (index === 2) return { ...light, oval: { ...oval, ry: Math.max(MIN_HALF, Math.abs((p.y - oval.y) * cos(oval.angle) - (p.x - oval.x) * sin(oval.angle))) } };
   const ends = lightHandles(light);
   return { ...light, oval: ovalBetween(index ? ends[0]! : p, index ? p : ends[1]!, oval) };
 }
@@ -102,7 +102,7 @@ const MIN_HALF = 8;
 /** An oval from a lamp's foot to the far end of its light, with the width and gradient of `like`. */
 export function ovalBetween(foot: Vec2, tip: Vec2, like: Pick<LightingOval, 'ry' | 'hot' | 'core'>): LightingOval {
   return { x: (foot.x + tip.x) / 2, y: (foot.y + tip.y) / 2, rx: Math.max(MIN_HALF, hypot(tip.x - foot.x, tip.y - foot.y) / 2), ry: like.ry,
-    angle: Math.atan2(tip.y - foot.y, tip.x - foot.x), hot: like.hot, ...(like.core === undefined ? {} : { core: like.core }) };
+    angle: atan2(tip.y - foot.y, tip.x - foot.x), hot: like.hot, ...(like.core === undefined ? {} : { core: like.core }) };
 }
 
 /** The light's outline, for drawing and picking it. */
@@ -115,7 +115,7 @@ export function moveLight<T extends Pick<AuthoredLight, 'points' | 'oval'>>(ligh
 
 /** A quarter turn clockwise about the middle of its box. */
 export function turnLight<T extends Pick<AuthoredLight, 'points' | 'oval'>>(light: T): T {
-  if (light.oval) return { ...light, oval: { ...light.oval, angle: Math.atan2(Math.cos(light.oval.angle), -Math.sin(light.oval.angle)) } };
+  if (light.oval) return { ...light, oval: { ...light.oval, angle: atan2(cos(light.oval.angle), -sin(light.oval.angle)) } };
   const { x, y, w, h } = boxOf(light.points!), cx = x + w / 2, cy = y + h / 2;
   return { ...light, points: light.points!.map(p => ({ x: cx - (p.y - cy), y: cy + (p.x - cx) })) };
 }
