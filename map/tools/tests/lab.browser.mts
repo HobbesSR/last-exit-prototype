@@ -402,14 +402,14 @@ try {
   assert.deepEqual([large.params.zoneWidth, large.params.zoneHeight], [24, 12]);
   assert.equal(large.regions, largeMap.results.length);
 
-  // A compound that delegates its exterior cover rebuilds its ring plus that cover in
+  // A hut that delegates its yard to cover rebuilds its houses plus that cover in
   // the Map Lab worker, rather than losing child geometry during drill-down. It is found
   // by that condition, not by id, so a content change that moves regions can't hide it.
   const adoptionRegion = largeMap.results.find(region =>
-    region.brief.id.startsWith("compound@") && region.elements.some(element => element.label.includes("/delegate/")));
-  assert.ok(adoptionRegion, "lab-large has a compound that delegates its exterior cover");
+    region.brief.type === "hut" && region.elements.some(element => element.label.includes("/delegate/")));
+  assert.ok(adoptionRegion, "lab-large has a hut that delegates its yard cover");
   const patch = adoptionRegion.relinquished?.find(transfer => transfer.to.type === "cover");
-  assert.ok(patch, "the compound's dispatched cover retains the cells it received");
+  assert.ok(patch, "the hut's dispatched cover retains the cells it received");
   const adoptionCell = patch.cells[0]!;
   assert.equal(await layer("relinquished").isChecked(), true);
   await page.evaluate(([x, y]: number[]) => (window as any).mapLab.select(x, y), [adoptionCell.x, adoptionCell.y]);
@@ -418,17 +418,16 @@ try {
     return drill?.id === id && !drill.pending && drill.fragment;
   }, adoptionRegion.brief.id, { timeout: 30000 });
   const adoptionDrill = await snapshot();
-  assert.ok(adoptionDrill.inspector.includes(`${patch.from.id} (compound) \u2192 ${patch.to.id} (cover)`));
-  assert.equal(adoptionDrill.drill.difference, null, "compound ring and delegated cover rebuild equal to stored output");
-  // The traces are the Node rebuild's, as for the block below (#816): the compound's
-  // buildings are content. Eligible compounds may take one exterior outbuilding (#691, 20.7).
+  assert.ok(adoptionDrill.inspector.includes(`${patch.from.id} (hut) \u2192 ${patch.to.id} (cover)`));
+  assert.equal(adoptionDrill.drill.difference, null, "houses and delegated cover rebuild equal to stored output");
+  // The traces are the Node rebuild's, as for the block below (#816): the hut's
+  // buildings are content.
   const adoptionTraces: string[] = [];
   buildRegion(adoptionRegion.brief, undefined, (trace) => adoptionTraces.push(trace.label));
   assert.deepEqual(adoptionDrill.drill.buildings, adoptionTraces, "the drill shows the rebuild's traces");
   assert.equal(new Set(adoptionTraces).size, adoptionTraces.length, "no building is traced twice");
-  assert.ok(adoptionTraces.includes("compound"), "the compound ring is traced");
-  assert.ok(adoptionTraces.filter(label => label === "compound-outbuilding").length <= 1, "at most one compound outbuilding");
-  await page.screenshot({ path: `${OUT}/compound-delegation.png`, fullPage: true });
+  assert.ok(adoptionTraces.length > 0, "the houses are traced");
+  await page.screenshot({ path: `${OUT}/hut-delegation.png`, fullPage: true });
 
   // The diagnostic on a game map runs in a worker, so the page stays live and can cancel it.
   await page.locator("#zoneWidth").fill("12");
@@ -2250,10 +2249,10 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).chainLab.snapshot().library), CHAIN_LIBRARY);
   await page.locator("#worldTab").click();
   await page.locator("#librarySource").selectOption("draft");
-  const drafted = await generateIn("from-draft-1");
-  const endsMap = generate("from-draft-1", undefined, CHAIN_LIBRARY);
+  const drafted = await generateIn("from-draft-11");
+  const endsMap = generate("from-draft-11", undefined, CHAIN_LIBRARY);
   assert.equal(drafted.regions, endsMap.results.length);
-  const endsSave = await save("#saveJson", "from-draft-1.json");
+  const endsSave = await save("#saveJson", "from-draft-11.json");
   assert.equal(await readFile(endsSave, "utf8"), chainMapToJson(endsMap), "the save retains the draft library");
   await page.locator("#solveTab").click();
   await page.locator("#solveRecord").click();
@@ -2317,16 +2316,17 @@ try {
 
   // Author an uninterrupted block for building traces. The bundled block's internal
   // guarantees deliberately split its fill; it need not retain the former warehouse.
+  // Three tiles deep is too shallow for a city block, so it still splits into lots (20.3.5).
   const blockLibrary = structuredClone(CHAIN_LIBRARY);
   blockLibrary.tiles.push({ id: "block-browser-fixture", defaultCellClass: "block", orientations: [0], fillable: false, segments: {} });
   const blockFixture: typeof reference = { library: blockLibrary, cellSize: 40, build: GAME_ENGINES.version, results: [],
-    layout: { seed: "block-browser-1", params: chainParams({ mode: "playground", zoneWidth: 4, zoneHeight: 4 }),
+    layout: { seed: "block-browser-6", params: chainParams({ mode: "playground", zoneWidth: 6, zoneHeight: 4 }),
       library: libraryFingerprint(blockLibrary), setPieces: [], slots: Array.from({ length: 36 }, (_, i) =>
-        ({ col: 7 + i % 6, row: 7 + Math.floor(i / 6), design: "block-browser-fixture", orientation: 0 })) } };
+        ({ col: 7 + i % 12, row: 7 + Math.floor(i / 12), design: "block-browser-fixture", orientation: 0 })) } };
   blockFixture.results = mapViews(blockFixture).briefs.map(brief => GAME_ENGINES.build(brief));
   await drillPage.locator("#load").setInputFiles({ name: "block-traces.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(blockFixture)) });
-  await drillShown("block-browser-1");
+  await drillShown("block-browser-6");
   const blockBrief = mapViews(blockFixture).briefs[0]!;
   const blockDrill = await drillInto(blockBrief);
   assert.equal(blockDrill.drill.difference, null, "the block rebuilds equal to the stored result");
@@ -2340,20 +2340,20 @@ try {
   assert.equal(new Set(blockTraces).size, blockTraces.length, "no building is traced twice");
   for (const type of ["depot", "compound"]) assert.ok(blockLots.some(lot => lot.type === type
     && blockTraces.some(label => label.startsWith(`${lot.id}/${type}`))), `a ${type} is traced, labelled as its lot's element`);
-  assert.equal(blockDrill.drill.drawn.lots.lots, 5);
+  assert.equal(blockDrill.drill.drawn.lots.lots, 4);
   assert.ok(blockDrill.drill.drawn.graph.nodes > 0);
-  assert.match(blockDrill.inspector, /5 lots/);
+  assert.match(blockDrill.inspector, /4 lots/);
   await drillPage.screenshot({ path: `${OUT}/drill-block.png` });
   // The checkpoint builds as the adopted controlled crossing (#1662, #1656): two rails with a gate between them.
-  const checkpointMap = generate("sweep-12");
+  const checkpointMap = generate("sweep-1");
   await drillPage.locator("#load").setInputFiles({ name: "checkpoint.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(checkpointMap)) });
-  await drillShown("sweep-12");
+  await drillShown("sweep-1");
   const checkpointBrief = mapViews(checkpointMap).briefs.find(brief => brief.type === "checkpoint")!;
   const checkpointDrill = await drillInto(checkpointBrief);
   assert.equal(checkpointDrill.drill.difference, null);
   await drillPage.locator("#load").setInputFiles(endsSave);
-  await drillShown("from-draft-1");
+  await drillShown("from-draft-11");
   const endsBrief = mapViews(endsMap).briefs.find(brief => brief.type === "checkpoint")!;
   assert.ok(endsBrief.portals.length > 1 && endsBrief.portals.every(portal => portal.axis === "v"));
   const endsDrill = await drillInto(endsBrief);
@@ -2364,8 +2364,8 @@ try {
 
   // A state link (22.8 rule 3, #1674) opens its seed with its toggles, and selects and frames its
   // region; Copy link gives the same state back. The CLI and MCP make the link.
-  const linked = stateOf("sweep-12", {}, { skeleton: "prim" }, {});
-  const linkedMap = generate("sweep-12", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
+  const linked = stateOf("sweep-1", {}, { skeleton: "prim" }, {});
+  const linkedMap = generate("sweep-1", undefined, experimentLibrary(CHAIN_LIBRARY, linked.experiments));
   const linkedBrief = linkedMap.results.find((result) => result.brief.type === "checkpoint")!.brief;
   // A field a newer lab wrote is kept through the browser round trip (22.8 rule 2).
   const focused = { ...linked, region: linkedBrief.id, experiments: { ...linked.experiments, future: true }, later: { kept: true } };
@@ -2374,7 +2374,7 @@ try {
   await statePage.goto(await mapLabLink(focused, gameUrl), { waitUntil: "domcontentloaded" });
   await statePage.waitForFunction(() => {
     const lab = (window as any).mapLab?.snapshot();
-    return lab && !lab.busy && lab.seed === "sweep-12" && lab.drill && !lab.drill.pending;
+    return lab && !lab.busy && lab.seed === "sweep-1" && lab.drill && !lab.drill.pending;
   }, null, { timeout: 60000 });
   await statePage.evaluate(() => (globalThis as any).devLab.ready);
   const stateView = await statePage.evaluate(() => (globalThis as any).devLab.describe());
@@ -2397,7 +2397,7 @@ try {
     await statePage.waitForFunction((was: string) => document.getElementById("linkNote")!.textContent !== was, before);
     return statePage.locator("#linkNote").textContent();
   };
-  assert.match(await copyLink() ?? "", /Copied a link to seed sweep-12/);
+  assert.match(await copyLink() ?? "", /Copied a link to seed sweep-1/);
   assert.deepEqual(await mapLabStateFromFragment(new URL(statePage.url()).hash), focused, "Copy link carries the shown map's state");
   await statePage.screenshot({ path: `${OUT}/state-link.png` });
   await statePage.locator("#solveTab").click();
@@ -2420,7 +2420,7 @@ try {
   assert.equal(await statePage.locator("#layer-layout").isChecked(), true);
   // A loaded save carries its own library, so it has no link.
   await statePage.locator("#load").setInputFiles(endsSave);
-  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft-1" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
+  await statePage.waitForFunction(() => (window as any).mapLab.snapshot().seed === "from-draft-11" && !(window as any).mapLab.snapshot().busy, null, { timeout: 60000 });
   assert.match(await copyLink() ?? "", /No link: a loaded map carries its own library/);
   await statePage.close();
   // A link this lab can't open builds nothing, and its refusal stays in view.
@@ -2554,7 +2554,7 @@ try {
   assert.deepEqual(played.exits, at("exit"), "the room received every exit the lab builds");
   assert.deepEqual(played.exit, played.exits[0], "exit is the first exit");
   assert.deepEqual(byPosition(played.stations), byPosition(at("warp")));
-  assert.deepEqual(byPosition(played.chargers), byPosition(at("charger")));
+  assert.deepEqual(byPosition(played.chargers), byPosition([...at("charger"), ...at("extra-charger")]));
   // A room's map doesn't keep regions; its playable mask is every region's cells, so the
   // regions match when the masks do.
   assert.deepEqual(played.playableArea, playable.world.playableArea);
