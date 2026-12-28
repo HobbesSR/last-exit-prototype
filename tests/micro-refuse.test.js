@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRefuse } from '../map/micro/strategies/refuse.ts';
+import { placeSalvageLoot } from '../map/micro/strategies/salvage-loot.ts';
+import { rect } from '../shared/shape.ts';
 import { createAccessMask, elementShapes } from '../map/micro/geometry.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
@@ -9,6 +11,18 @@ import { briefOf, MASKS, SMALL_MASKS, SIZE } from './helpers/region-masks.js';
 import { lootReachable, lootRoofMap } from './helpers/loot-shape.js';
 
 const brief = briefOf('refuse');
+
+test('salvage keeps the first find for a reachable corner when the preferred one is cut off', () => {
+  const west = { id: 'west', axis: 'v', x: 0, y: 2, length: 3 };
+  const input = { ...brief('scrap', 1, cellsOf(10, 8), [west]), cellSize: 64 };
+  // The thin divider fits between the field's samples at x = 256 and 288.
+  // Seed 1 asks for one find and ranks the far right corner first.
+  const divider = { part: 'obstacle', kind: 'low-rubble', shape: rect(271, 0, 2, 8 * input.cellSize) };
+  const sites = placeSalvageLoot(input, [{ x: 0, y: 0, template: { parts: [divider] } }]);
+  assert.equal(sites.length, 1);
+  assert.ok(sites[0].x < 271);
+  assert.equal(sites[0].id, 'scrap:salvage-1');
+});
 
 test('refuse is deterministic and keeps portal routes on varied masks', () => {
   let finds = 0;
