@@ -373,6 +373,8 @@ test('content-bleed-3 moves direct damage into a slower bleed, at every tier and
   const { id: _, bleed, kits, weaponDamageShift, ...rest } = after;
   const { id: _a, bleed: oldBleed, kits: oldKits, ...twentyTwo } = before;
   assert.deepEqual(rest, twentyTwo, 'nothing else moves');
+  assert.deepEqual([bleed.share, bleed.floor], [0.025, 0.5]);
+  assert.ok(bleed.share < oldBleed.share && bleed.floor < oldBleed.floor, 'it drains more slowly');
   const total = content => itemCatalogue(content).filter(item => item.kind === 'weapon')
     .map(item => [item.id, item.spec.damage + content.bleed.weapons[item.weaponType]]);
   assert.deepEqual(total(after), total(before), 'each projectile deals what it did in all');
@@ -381,5 +383,6 @@ test('content-bleed-3 moves direct damage into a slower bleed, at every tier and
     assert.equal(bleed.weapons[type], 1.5 * oldBleed.weapons[type]);
   }
   for (const [kit, spec] of Object.entries(oldKits)) assert.deepEqual(kits[kit], { ...spec, damage: spec.damage + oldBleed.melee - bleed.melee });
-  assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { smg: -100 } }), /damage/);
+  for (const smg of [-100, NaN, Infinity]) assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { smg } }), /damage/);
+  assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { pistl: -3 } }), /unknown weapon pistl/);
 });
