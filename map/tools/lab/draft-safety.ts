@@ -20,7 +20,7 @@ const counts = (value: unknown): boolean => valuesOf(value, (v) => string(v) || 
 
 export function renderableDraft(raw: unknown): raw is ChainLibrary {
   if (!record(raw) || raw.version !== CHAIN_LIBRARY_VERSION ||
-    !string(raw.name) || !string(raw.zonePlan) || !finite(raw.zoneWidth) || !finite(raw.zoneHeight)) return false;
+    !string(raw.name) || !string(raw.zonePlan) || !finite(raw.zoneWidth) || !finite(raw.zoneHeight) || !optional(raw.ambientLight, light)) return false;
   return valuesOf(raw.cellClasses, (entry) => record(entry) && string(entry.regionType) &&
       optional(entry.params, (v) => valuesOf(v, (p) => string(p) || finite(p) || typeof p === "boolean")) &&
       optional(entry.coreElements, counts)) &&

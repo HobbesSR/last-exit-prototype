@@ -102,6 +102,7 @@ export class TileCache {
     /** Frames the zoom has held, and whether the last `update` left every tile it wants drawn for its exact zoom. */
     this.stillFrames = 0; this.zoom = 0; this.settled = false;
     this.setLight(null);
+    if (this.fineImage) { this.fineImage.destroy(); this.scene.textures.remove(FINE_TEXTURE); this.fineImage = null; }
     this.drawings = []; this.drawingsByCell = new Map(); this.layerOf = [];
     this.shadows = []; this.shadowsByCell = new Map(); this.shadowTier = [];
     this.overheadDrawings = []; this.overheadByCell = new Map(); this.groups.clear();
@@ -115,13 +116,19 @@ export class TileCache {
     for (const light of new Set([this.light, this.roofLight])) if (light) { light.image.destroy(); textures.remove(light.key); }
     const load = (light, key) => {
       if (!light || light.neutral) return null;
-      const texture = textures.createCanvas(key, light.cols, light.rows);
+      const texture = this.canvasTexture(key, light.cols, light.rows);
       texture.getContext().putImageData(new ImageData(light.data, light.cols, light.rows), 0, 0);
       texture.refresh();
       return { ...light, key, texture, blocks: new Map(), blend: light.bright ? this.brightBlend() : 'MULTIPLY', image: this.scene.make.image({ key, add: false }).setOrigin(0, 0) };
     };
     this.light = load(baked, LIGHT_TEXTURE);
     this.roofLight = roof === baked ? this.light : load(roof, `${LIGHT_TEXTURE}-roof`);
+  }
+  /** A fresh canvas texture. Textures belong to the whole game, so one a torn-down scene left behind is dropped first. */
+  canvasTexture(key, width, height) {
+    const { textures } = this.scene;
+    if (textures.exists(key)) textures.remove(key);
+    return textures.createCanvas(key, width, height);
   }
   /** Multiply by twice the texel, keeping the alpha beneath: how light past white is drawn. */
   brightBlend() {
@@ -138,7 +145,7 @@ export class TileCache {
     }
     if (!near.length) { texture.batchDraw(light.image.setBlendMode(light.blend).setScale(size * resolution), -left * resolution, -top * resolution); return; }
     const { textures } = this.scene;
-    this.fineImage ??= (textures.createCanvas(FINE_TEXTURE, FINE_SIZE, FINE_SIZE), this.scene.make.image({ key: FINE_TEXTURE, add: false }).setOrigin(0, 0));
+    this.fineImage ??= (this.canvasTexture(FINE_TEXTURE, FINE_SIZE, FINE_SIZE), this.scene.make.image({ key: FINE_TEXTURE, add: false }).setOrigin(0, 0));
     const canvas = textures.get(FINE_TEXTURE), ctx = canvas.getContext(), n = Math.ceil(size / FINE_STEP);
     // Aligned to the baked texels, so each fine one is a whole square of the canvas.
     const x0 = Math.floor(left / size) * size, y0 = Math.floor(top / size) * size;

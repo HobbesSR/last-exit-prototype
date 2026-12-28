@@ -82,12 +82,15 @@ export function clearLamp(brief: RegionBrief, standing: readonly RegionElement[]
   const size = brief.cellSize, owned = new Set(brief.cells.map(c => `${c.x},${c.y}`)), { shape } = light;
   const tall: Shape[] = standing.flatMap(e => elementShapes({ ...e, template: { ...e.template, parts: e.template.parts.filter(p => p.part !== 'obstacle' || TALL.has(p.kind)) } }));
   const foot = { x: shape.x - cos(shape.angle) * shape.rx, y: shape.y - sin(shape.angle) * shape.rx };
+  const xs = brief.cells.map(c => c.x), ys = brief.cells.map(c => c.y), left = Math.min(...xs), top = Math.min(...ys), right = Math.max(...xs) + 1, bottom = Math.max(...ys) + 1;
+  // `moodLights` stops a shape at the region's extent, which would cut a faint straight line through a rim beyond it.
+  const whole = (oval: LightingOval) => ovalRing(oval).every(p => p.x >= left && p.x <= right && p.y >= top && p.y <= bottom);
   // The largest that fits.
   for (const { scale, narrow } of FITS) {
     const oval = { ...shape, rx: shape.rx * scale, ry: shape.ry * narrow, x: foot.x + cos(shape.angle) * shape.rx * scale, y: foot.y + sin(shape.angle) * shape.rx * scale };
     // The rim is all but dark, so what counts is the part of it anyone can see is lit.
     const ring = ovalRing({ ...oval, rx: oval.rx * SEEN, ry: oval.ry * SEEN }), body = polygon(0, 0, ring.map(p => ({ x: p.x * size, y: p.y * size })));
-    if (ring.every(p => owned.has(`${Math.floor(p.x)},${Math.floor(p.y)}`)) && !tall.some(s => shapesOverlap(s, body))) return [{ ...light, shape: oval }];
+    if (whole(oval) && ring.every(p => owned.has(`${Math.floor(p.x)},${Math.floor(p.y)}`)) && !tall.some(s => shapesOverlap(s, body))) return [{ ...light, shape: oval }];
   }
   return [];
 }

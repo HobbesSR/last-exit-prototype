@@ -32,6 +32,7 @@ test('the gate keeps incomplete work but refuses broken containers', () => {
     ['null segment', (draft) => { draft.tiles[0].segments = { 'v:3,2': null }; }],
     ['malformed segment key', (draft) => { draft.tiles[0].segments = { oops: {} }; }],
     ['unknown cell mark', (draft) => { draft.tiles[0].cells = Array(6).fill('X.....'); draft.tiles[0].legend = {}; }],
+    ['malformed ambient light', (draft) => { draft.ambientLight = { tint: 4 }; }],
     ['null slot', (draft) => { draft.setPieces[0].tiles = [null]; }],
   ]) assert.equal(renderableDraft(variant(edit)), false, name);
 });

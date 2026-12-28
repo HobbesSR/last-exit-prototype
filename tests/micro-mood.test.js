@@ -34,6 +34,9 @@ test('a lamp gives way to what would throw a big shadow, and lights across what 
   assert.ok(short.shape.rx < open.shape.rx && Math.abs(short.shape.x - short.shape.rx - x) < 1e-9, 'it shortens toward its foot');
   assert.deepEqual(clearLamp(given, piece('building', x + 1), light), [], 'and gives none where nothing fits');
   assert.deepEqual(clearLamp(given, [], { ...light, shape: lamp(Math.min(...xs), y, 'W', 8, 4) }), [], 'nor off its own ground');
+  // Its rim would cross the region's edge by less than anyone sees, and still be cut there.
+  const [near] = clearLamp(given, [], { ...light, shape: lamp(x, Math.min(...ys) + 1.8, 'E', 8, 4) });
+  assert.ok(near.shape.ry < 2 && near.shape.y - near.shape.ry >= Math.min(...ys) - 1e-9, 'it narrows until its whole rim is on the region');
 });
 
 test('a drawn light keeps its polygon, its edge and its order, and spreads out of an opening', () => {

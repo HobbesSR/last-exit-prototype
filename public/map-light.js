@@ -36,6 +36,7 @@ export function ambientLight(mapAppearance, { overrides } = {}) {
 // The generators name each layer by its ids' prefix: districts and region types in `map/micro/lighting.ts`, and what the
 // tile library asks for in `map/macro-light.ts`.
 const LAYERS = ['district-light-', 'macro-light:', 'region-type-light:'], DRAWN = LAYERS.length;
+const LAYER_NAMES = ['district', 'library', 'region type', 'drawn'];
 const layerOf = id => { const i = LAYERS.findIndex(prefix => id.startsWith(prefix)); return i < 0 ? DRAWN : i; };
 /** Boxes of a region type's light whose ids differ only after a `#` are one area, such as the cells of an uneven region. */
 const areaOf = id => id.split('#')[0];
@@ -173,6 +174,28 @@ export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL
   light.areas = areas; light.bright = bright;
   light.texel = bright ? (x, y) => resolve(x, y, true) : light;
   return light;
+}
+
+/**
+ * What lights a point, as `mapLight` mixes it: each area's `share` of the colour there, largest first. The shares add up
+ * to 1, with what the areas leave going to `ambient`.
+ */
+export function lightShares(light, x, y) {
+  let shares = [{ layer: 'ambient', id: null, share: 1 }];
+  const over = (layer, added, sum) => {
+    const scale = Math.max(1, sum), under = 1 - sum / scale;
+    shares = [...shares.map(s => ({ ...s, share: s.share * under })), ...added.map(a => ({ layer, id: a.id, share: a.cover / scale }))];
+  };
+  const areas = light.areas ?? [];
+  for (let i = 0; i < areas.length;) {
+    const { layer } = areas[i], covers = new Map();
+    // Drawn areas paint one at a time. The rest of a layer's areas share the point.
+    do { const { area } = areas[i]; covers.set(area, Math.max(covers.get(area) ?? 0, coverOf(areas[i], x, y))); i++; }
+    while (layer !== DRAWN && i < areas.length && areas[i].layer === layer);
+    const added = [...covers].map(([id, cover]) => ({ id, cover })).filter(a => a.cover > 0);
+    if (added.length) over(LAYER_NAMES[layer], added, added.reduce((n, a) => n + a.cover, 0));
+  }
+  return shares.filter(s => s.share > 0.005).sort((a, b) => b.share - a.share);
 }
 
 /**

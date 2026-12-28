@@ -22,7 +22,7 @@ import {
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
 import { glints, sheens } from '../public/material-light.js';
-import { NEUTRAL_LIGHT, bakeMapLight, lightColor, mapLight } from '../public/map-light.js';
+import { NEUTRAL_LIGHT, bakeMapLight, lightColor, lightShares, mapLight } from '../public/map-light.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -567,6 +567,29 @@ test('authored roof rim recovers low contrast and preserves sufficient contrast'
   const teal = resolve('teal-shopfront');
   assert.ok(contrast(original, teal.roofFill) >= 1.5);
   assert.equal(teal.roofRim, original);
+});
+
+test('a point says which lights it takes its colour from', () => {
+  const box = (id, x, w, falloff = 0) => ({ id, bounds: { x, y: 0, w, h: 100 }, tint: 'hotOrange', intensity: 0.5, falloff });
+  const light = lightOver([box('district-light-1', 0, 300), box('macro-light:a#0', 100, 100), box('macro-light:a#1', 100, 100), box('hut:mood-1', 150, 50), box('hut:mood-2', 250, 10, 100)]);
+  const at = x => lightShares(light, x, 50).map(s => [s.layer, s.id, +s.share.toFixed(2)]);
+  assert.deepEqual(at(50), [['district', 'district-light-1', 1]]);
+  assert.deepEqual(at(120), [['library', 'macro-light:a', 1]], 'boxes of one area count once');
+  assert.deepEqual(at(210), [['drawn', 'hut:mood-2', 0.6], ['district', 'district-light-1', 0.4]], 'a fade shares the point');
+  assert.deepEqual(at(600), [['ambient', null, 1]]);
+});
+
+test('a concave metal outline glints inside its own edges and has no sheen', () => {
+  const light = lightOver([{ id: 'lamp', bounds: { x: 0, y: 0, w: 400, h: 400 }, tint: 'hotOrange', intensity: 0.6, falloff: 0 }]);
+  // An L whose vertex centroid falls on the wrong side of the edges at its notch.
+  const points = [{ x: 0, y: 0 }, { x: 40, y: 0 }, { x: 40, y: 160 }, { x: 200, y: 160 }, { x: 200, y: 200 }, { x: 0, y: 200 }];
+  const inside = ({ x, y }) => x > 0 && y > 0 && x < 200 && y < 200 && (x < 40 || y > 160);
+  for (const outline of [points, [...points].reverse()]) {
+    const o = { id: 'l', kind: 'container', x: 0, y: 0, w: 200, h: 200, points: outline }, marks = glints(o, light);
+    assert.ok(marks.some(m => m.from.x > 40 && m.to.x > 40), 'the notch\'s top edge glints');
+    for (const { from, to } of marks) assert.ok(inside(from) && inside(to), JSON.stringify([from, to]));
+    assert.deepEqual(sheens(o, light), []);
+  }
 });
 
 test('glossy things throw the light back along the edges that face it, and matte things do not', () => {

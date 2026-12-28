@@ -227,15 +227,15 @@ export function drawOpenedTrunks(g, points, opened, view, openBoots = new Map())
       ? view.nearView(boot.bounds.x + boot.bounds.w / 2, boot.bounds.y + boot.bounds.h / 2, Math.max(boot.bounds.w, boot.bounds.h) / 2)
       : view.nearView(point.x, point.y, 20);
     if (!seen) continue;
+    const light = view.light(point.x, point.y);
     if (boot) {
-      const light = view.light(point.x, point.y);
       drawShapes(g, boot.items, { color: role => lightColor(boot.color(role), light) }); continue;
     }
     const { x, y, normal } = point;
     const tx = -normal.y * OPEN_HATCH.halfWidth, ty = normal.x * OPEN_HATCH.halfWidth;
     for (const { offset, width, colour } of OPEN_HATCH.strokes) {
       const cx = x + normal.x * offset, cy = y + normal.y * offset;
-      g.lineStyle(width, colour, OPEN_HATCH.alpha);
+      g.lineStyle(width, lightColor(colour, light), OPEN_HATCH.alpha);
       g.lineBetween(cx - tx, cy - ty, cx + tx, cy + ty);
     }
   }

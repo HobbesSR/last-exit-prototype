@@ -26,18 +26,25 @@ export function glossOf(o) {
   return o.kind === 'container' || o.kind === 'pipe' || material === 'metal' ? GLOSS.metal : null;
 }
 
+const cross = (a, b) => a.x * b.y - b.x * a.y;
+/** Whether an outline never turns back on itself. */
+function convex(points) {
+  const turns = points.map((a, i) => { const b = points[(i + 1) % points.length], c = points[(i + 2) % points.length]; return cross({ x: b.x - a.x, y: b.y - a.y }, { x: c.x - b.x, y: c.y - b.y }); });
+  return turns.every(t => t >= -1e-6) || turns.every(t => t <= 1e-6);
+}
+
 /** The glints one obstacle shows under `light`: short strokes just inside its lit edges, each as strong as the light there. */
 export function glints(o, light) {
   const gloss = glossOf(o);
   if (!gloss) return [];
   const points = outline(shapeOf(o)), marks = [], INSET = gloss.inset ?? 3;
-  const middle = { x: points.reduce((n, p) => n + p.x, 0) / points.length, y: points.reduce((n, p) => n + p.y, 0) / points.length };
+  // Which way round the outline runs says which side of an edge is out, on a concave outline too.
+  const turn = Math.sign(points.reduce((n, p, i) => n + cross(p, points[(i + 1) % points.length]), 0));
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length], length = Math.hypot(b.x - a.x, b.y - a.y);
     if (length < 2 * INSET + 1) return;
     const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
-    let out = { x: along.y, y: -along.x };
-    if ((a.x - middle.x) * out.x + (a.y - middle.y) * out.y < 0) out = { x: -out.x, y: -out.y };
+    const out = { x: along.y * turn, y: -along.x * turn };
     const facing = out.x * FROM.x + out.y * FROM.y;
     if (facing <= 0.2) return;
     const at = d => ({ x: a.x + along.x * d - out.x * INSET, y: a.y + along.y * d - out.y * INSET });
@@ -66,12 +73,12 @@ function band(points, from, to) {
   return points;
 }
 
-/** The slanted sheen across a broad glossy surface: polygons, each in the colour of the light on it. */
+/** The slanted sheen across a broad glossy surface: polygons, each in the colour of the light on it. A concave one has only its glints. */
 export function sheens(o, light) {
   const gloss = glossOf(o);
   if (!gloss) return [];
   const { x, y, w, h } = bounds(shapeOf(o)), inset = gloss.inset ?? 3;
-  if (Math.min(w, h) < SHEEN.broad) return [];
+  if (Math.min(w, h) < SHEEN.broad || !convex(outline(shapeOf(o)))) return [];
   const cx = x + w / 2, cy = y + h / 2;
   const points = outline(shapeOf(o)).map(p => ({ x: cx + (p.x - cx) * (1 - 2 * inset / w), y: cy + (p.y - cy) * (1 - 2 * inset / h) }));
   const along = points.map(p => (p.x + p.y) * Math.SQRT1_2), low = Math.min(...along), length = Math.max(...along) - low, marks = [];

@@ -278,7 +278,7 @@ test('the map light covers ground and objects, and a sign is drawn over it (29.4
   const cache = new TileCache({
     make: { graphics: () => graphics, image: () => image }, add: { renderTexture: () => texture },
     renderer: { gl: {}, setBlendMode: mode => order.push(mode), addBlendMode: () => 'BRIGHT' },
-    textures: { createCanvas: () => ({ getContext: () => ({ putImageData() {} }), refresh() {} }), remove() {} },
+    textures: { exists: () => false, createCanvas: () => ({ getContext: () => ({ putImageData() {} }), refresh() {} }), remove() {} },
   }, { addAt() {} }, {});
   cache.recordSign(0, 0, 10, 10).fillRect('sign');
   cache.record(0, 0, 10, 10).fillRect('object');
@@ -291,4 +291,22 @@ test('the map light covers ground and objects, and a sign is drawn over it (29.4
   assert.deepEqual(draw(), ['ground', 'object', 'BRIGHT', 0, 'sign', 'copy']);
   cache.setLight({ neutral: true });
   assert.deepEqual(draw(), ['ground', 'object', 'sign', 'copy']);
+});
+
+test('light textures replace what a torn-down scene left, and go when the cache resets', () => {
+  const live = new Map(), blank = { getContext: () => ({ putImageData() {} }), refresh() {} };
+  // Phaser's manager belongs to the game: it answers null for a key that is taken.
+  const textures = { exists: key => live.has(key), get: key => live.get(key), remove: key => live.delete(key), createCanvas: key => live.has(key) ? null : (live.set(key, blank), blank) };
+  const image = { setOrigin() { return this; }, destroy() {} };
+  const baked = { cols: 1, rows: 1, size: 32, data: new Uint8ClampedArray(4), neutral: false, bright: false };
+  const had = globalThis.ImageData; globalThis.ImageData = class {};
+  try {
+    const open = () => { const cache = new TileCache({ textures, make: { graphics: () => ({}), image: () => image } }, null, {}); cache.setLight(baked, { ...baked }); return cache; };
+    open();
+    const cache = open();
+    assert.equal(live.size, 2);
+    cache.fineImage = (cache.canvasTexture('tile-cache-light-fine', 1, 1), image);
+    cache.reset();
+    assert.deepEqual([live.size, cache.fineImage], [0, null]);
+  } finally { globalThis.ImageData = had; }
 });

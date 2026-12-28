@@ -8,7 +8,7 @@ import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "..
 // @ts-expect-error The browser serves public modules at the web root.
 import { paintRelinquishedCell } from "/relinquished-cell-paint.js";
 // @ts-expect-error The browser serves public modules at the web root.
-import { NEUTRAL_LIGHT, ambientLight, lightHue, lightingFields, mapLight } from "/map-light.js";
+import { NEUTRAL_LIGHT, ambientLight, lightHue, lightShares, lightingFields, mapLight } from "/map-light.js";
 import { addMacroLight, macroLighting } from "../../macro-light.ts";
 import { stampBuiltMap } from "../../micro/adapter.ts";
 import { createGenerationContext } from "../../../shared/map/context.ts";
@@ -188,7 +188,8 @@ function routePath(points: Array<{ x: number; y: number }>): Path2D {
 
 /** Samples of light a side of a cell. */
 const LIGHT_SAMPLES = 6;
-const lightPictures = new WeakMap<object, { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }>();
+type MapLight = (x: number, y: number) => number;
+const lightPictures = new WeakMap<object, { canvas: HTMLCanvasElement; light: MapLight; x: number; y: number; w: number; h: number }>();
 /** The map's light, resolved as the game resolves it: each point its light's colour, and as solid as that light is strong. */
 function lightPicture(map: ToolMap, { built }: Views) {
   let picture = lightPictures.get(built);
@@ -197,7 +198,7 @@ function lightPicture(map: ToolMap, { built }: Views) {
   stampBuiltMap(context, built, origin);
   addMacroLight(context.map, macroLighting(map, origin));
   const appearance: MapAppearance | undefined = context.map.appearance;
-  const light: (x: number, y: number) => number = mapLight(lightingFields(appearance), { ambient: ambientLight(appearance) });
+  const light: MapLight = mapLight(lightingFields(appearance), { ambient: ambientLight(appearance) });
   const cells = built.regions.flatMap((region) => region.brief.cells), xs = cells.map((c) => c.x), ys = cells.map((c) => c.y);
   const x = xs.reduce((a, b) => Math.min(a, b)), y = ys.reduce((a, b) => Math.min(a, b));
   const w = xs.reduce((a, b) => Math.max(a, b)) + 1 - x, h = ys.reduce((a, b) => Math.max(a, b)) + 1 - y;
@@ -212,7 +213,7 @@ function lightPicture(map: ToolMap, { built }: Views) {
     image.data[at + 3] = strength * 200;
   }
   g.putImageData(image, 0, 0);
-  picture = { canvas, x, y, w, h };
+  picture = { canvas, light, x, y, w, h };
   lightPictures.set(built, picture);
   return picture;
 }
@@ -631,12 +632,14 @@ export function createLayers(state: LayerContext): Layer[] {
         const { canvas, x, y, w, h } = lightPicture(state.map, v);
         g.drawImage(canvas, x, y, w, h);
       },
-      inspect: (v, { built }) => {
+      inspect: (v, { x, y, built }) => {
         if (!built || !state.map) return [];
+        const { cellSize } = v.built, shares: { layer: string; id: string | null; share: number }[] = lightShares(lightPicture(state.map, v).light, (x + 0.5) * cellSize, (y + 0.5) * cellSize);
         const drawn = built.elements.flatMap((element) => element.template.appearance?.lighting?.fields ?? []);
         const chosen = macroLighting(state.map, { x: 0, y: 0 }), said = (l: { tint?: string | undefined; intensity?: number | undefined }) => `${l.tint} ${l.intensity}`;
         return [
-          `Light: ${drawn.length} drawn here${drawn.length ? `: ${drawn.map((f) => `${f.oval ? "lamp " : ""}${said(f)}`).join(", ")}` : ""}`,
+          `Light at this cell's middle: ${shares.map((s) => `${s.layer}${s.id ? ` ${s.id}` : ""} ${Math.round(s.share * 100)}%`).join(", ")}`,
+          `  in this region: ${drawn.length} drawn${drawn.length ? `: ${drawn.map((f) => `${f.oval ? "lamp " : ""}${said(f)}`).join(", ")}` : ""}`,
           `  under it: ${chosen.fields ? `${new Set(chosen.fields.map((f) => f.id.split("#")[0])).size} areas the library asks for, ` : ""}districts, ambient ${chosen.ambient ? said(chosen.ambient) : "neutral"}`,
         ];
       },

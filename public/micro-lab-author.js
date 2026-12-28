@@ -1210,13 +1210,12 @@ export function createAuthorController(host) {
       return false;
     }
     const id = nextId('light'), points = draftPolygon.map(p => ({ ...p }));
-    if (edit(() => {
+    if (!edit(() => {
       (fill().lights ??= []).push({ id, ...draftedLight(points), tint: $('author-light-tint').value, intensity: 0.45, brightness: 1.5 });
       selectedIds = [id];
-    }, 'Added light.')) {
-      draftPolygon = [];
-      host.draw();
-    }
+    }, 'Added light.')) return false;
+    draftPolygon = [];
+    host.draw();
     return true;
   }
 
@@ -1845,7 +1844,8 @@ export function createAuthorController(host) {
         const prev = draftPolygon[draftPolygon.length - 1];
         if (!prev || vertex.x !== prev.x || vertex.y !== prev.y) {
           draftPolygon.push(vertex);
-          if (tool === 'light' && $('author-light-shape').value !== 'area' && draftPolygon.length === 2 && commitLight()) draftPolygon = [];
+          // Two points are the whole of a box or a lamp, so a refused one starts again.
+          if (tool === 'light' && $('author-light-shape').value !== 'area' && draftPolygon.length === 2 && !commitLight()) draftPolygon = [];
           host.draw();
         }
         return true;
