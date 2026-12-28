@@ -6,6 +6,7 @@ import { DEFAULT_CELL_SIZE, GAME_ENGINES } from './engines.ts';
 import { composeRegions } from './micro/compose.ts';
 import { standingClearance } from './micro/metrics.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
+import { regionTypeLightFields } from './micro/lighting.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -67,6 +68,8 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
 export interface LiveRegionParams {
   /** Styles by building class (56). */
   buildingStyles?: string | undefined;
+  /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
+  regionLight?: boolean | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), and the content's bodies. */
@@ -92,8 +95,13 @@ export function generateLiveMap(
   const params = liveChainParams(content, size);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const map = liveMapFromBuilt(seed, composeRegions(chain.results), content);
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content);
   if (regionParams.buildingStyles) map.generator += '-styles';
+  if (regionParams.regionLight) {
+    const lighting = ((map.appearance ??= {}).lighting ??= {});
+    lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];
+    map.generator += '-region-light';
+  }
   return map;
 }
 
