@@ -4,7 +4,7 @@ import { buildRegion } from '../../map/micro/region-types.ts';
 import { elementShapes } from '../../map/micro/geometry.ts';
 import { validateFillConstraints } from '../../map/micro/margins.ts';
 import { validatePortalReach } from '../../map/micro/portals.ts';
-import { chainBrief, chainFixtures, reorderedBrief } from './chain-briefs.js';
+import { chainBrief, chainFixtures, reorderedBrief, SIZE } from './chain-briefs.js';
 import { MASKS } from './plant-fixtures.js';
 
 /**
@@ -59,6 +59,15 @@ const CORE = {
   charging: { charger: 1 },
   transit: { warp: 1 },
 };
+
+/**
+ * A curve for the `edge` type to stand its wall along (#2225), which only a rounded map's briefs carry: two panels
+ * over the fixture's north side, with a turn between them.
+ */
+function outlineOver(cells) {
+  const xs = cells.map(c => c.x), top = Math.min(...cells.map(c => c.y)), left = Math.min(...xs), right = Math.max(...xs) + 1;
+  return [[[left - 2, top + 2], [(left + right) / 2, top], [right + 2, top + 2]].map(([x, y]) => ({ x: x * SIZE, y: y * SIZE }))];
+}
 
 /** Types that build no geometry by design: `open` is empty ground and offers no loot (20.6). */
 const BUILDS_NOTHING = new Set(['open']);
@@ -120,6 +129,7 @@ export function contractTests(types, seeds = fastSeeds) {
       let cases = 0;
       for (const fixture of chainFixtures()) for (const seed of seeds) {
         const brief = chainBrief({ ...fixture, id: `${type}-${fixture.name}`, seed, type, parameters: FORCED[type], coreElements: CORE[type] });
+        if (type === 'edge') brief.outline = outlineOver(brief.cells);
         const checked = checkBrief(brief);
         for (const problem of checked.found) found.push(`${fixture.name}, seed ${seed}: ${problem}`);
         if (checked.result?.elements.length) built.add(fixture.name);

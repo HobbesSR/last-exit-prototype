@@ -88,6 +88,12 @@ export interface RegionBrief {
    * hand-built fixtures).
    */
   hints?: Hint[];
+  /**
+   * The curve the map's outside edge follows near the region (55 "Rounded edge", #2225), as lines of straight panels in
+   * world units, each running with the map on its right (y down). It may pass outside the region's cells. Only an `edge`
+   * region of a map with a rounded edge has one.
+   */
+  outline?: Site[][];
 }
 
 /** Each role's body radius in world units, as a content set states it (`shared/config/body.ts`). */

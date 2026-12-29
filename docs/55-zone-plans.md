@@ -93,9 +93,11 @@ tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unch
 - **Added tiles** take the tier and bonus of their place in the zone grid, and a tip carries on its end zone's. A cell of one whose centre
   lies beyond the curve is outside the map, exactly as the ground past any map edge is, so no
   region, portal or brief ever holds it.
-- **The band.** Added tiles that touch the outside, by a side or a corner, are locked to the
-  `arena-edge` tile before the solve. Its class, `edge`, is plain `open` ground until #2225
-  gives it tiles and a builder of its own.
+- **The band.** Added tiles with the outside within four cells, corners included, are locked to the
+  `arena-edge` tile before the solve. That leaves room for a wall and a way past it. Its class, `edge`, has its own
+  region type, which builds [the arena's outer wall](54.1-ground-and-friction.md#edge). A tile family is still to come (#2225).
+- **The wall's line** is the curve as straight panels about six cells long, mirrored from one quarter. Each edge region's
+  brief carries the panels near it (`edgeNear`).
 - **Behind the band** the fill places ordinary tiles, and only `small` set pieces may stand there.
   Quotas are unchanged, so set pieces are spread thinner.
 
