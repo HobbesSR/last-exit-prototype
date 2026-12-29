@@ -133,22 +133,42 @@ test("a spur's whole end leaves a doorway to a stepped inner side", () => {
   assert.ok(turned, 'some ends turn');
 });
 
+/** Whether every point along a heap's front, its corners and between, has two cells of the region's own ground around it on the open side. */
+function heapsLeaveDoorways(result, line, about) {
+  const owned = new Set(result.brief.cells.map(c => `${c.x},${c.y}`)), heaps = result.elements.filter(e => e.label.endsWith('-heap'));
+  for (const heap of heaps) for (const shape of elementShapes(heap)) {
+    const turn = Number(heap.label.split('-').at(-2)), [a, b] = line.slice(turn, turn + 2), length = Math.hypot(b.x - a.x, b.y - a.y);
+    const out = [(a.y - b.y) / length, (b.x - a.x) / length], from = p => p.x * out[0] + p.y * out[1];
+    const corners = shape.points.map(p => ({ x: (shape.x + p.x) / SIZE, y: (shape.y + p.y) / SIZE })), foot = Math.min(...corners.map(from)) + .1;
+    corners.forEach((p, i) => {
+      const q = corners[(i + 1) % corners.length];
+      if (from(p) < foot || from(q) < foot) return;
+      for (let t = 0; t <= 1; t += .05) for (let angle = -80; angle <= 80; angle += 20) for (let d = 1.99; d > 0; d -= .1) {
+        const s = Math.sin(angle * Math.PI / 180), k = Math.cos(angle * Math.PI / 180);
+        const x = p.x + (q.x - p.x) * t + d * (out[0] * k - out[1] * s), y = p.y + (q.y - p.y) * t + d * (out[1] * k + out[0] * s);
+        assert.ok(owned.has(`${Math.floor(x)},${Math.floor(y)}`), `${about}, ${heap.label}: ${d.toFixed(1)} cells from its front is outside the region`);
+      }
+    });
+  }
+  return heaps.length;
+}
+
 test('fallen slab leaves a doorway where the ground is narrow', () => {
-  const narrow = longCells.filter(c => deep(c.x + .5, c.y + .5) < 4.6), owned = new Set(narrow.map(c => `${c.x},${c.y}`));
+  const narrow = longCells.filter(c => deep(c.x + .5, c.y + .5) < 4.6);
   const foot = x => 1 + Math.max(...narrow.filter(c => c.x === x).map(c => c.y));
   const portals = [4, 48].map(x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 }));
   let heaps = 0;
   for (let seed = 1; seed <= 4; seed++) {
     const result = buildRegion({ ...longBrief(seed), ...chainBrief({ id: 'edge', seed, type: 'edge', cells: narrow, portals }) });
     assert.deepEqual(diagnoseRegion(result), []);
-    for (const heap of result.elements.filter(e => e.label.endsWith('-heap'))) for (const shape of elementShapes(heap)) {
-      heaps++;
-      const turn = Number(heap.label.split('-').at(-2)), [a, b] = LONG.slice(turn, turn + 2), length = Math.hypot(b.x - a.x, b.y - a.y);
-      for (const p of shape.points) for (let d = .1; d < 2; d += .1) {
-        const x = (shape.x + p.x) / SIZE - (b.y - a.y) / length * d, y = (shape.y + p.y) / SIZE + (b.x - a.x) / length * d;
-        assert.ok(owned.has(`${Math.floor(x)},${Math.floor(y)}`), `seed ${seed}, ${heap.label}: ${d.toFixed(1)} cells ahead of it is outside the region`);
-      }
-    }
+    heaps += heapsLeaveDoorways(result, LONG, `seed ${seed}`);
   }
   assert.ok(heaps, 'some still stand');
+  // One step of the inner side can reach between two corners of a heap that are both far enough from it (review 1970).
+  const step = cellsOf(36, 36, (x, y) => x + y >= 32 && (x < 20 || y < 20)), line = [[6.37, 26.56], [10.37, 22.56], [14.37, 18.56], [18.37, 14.56]].map(([x, y]) => ({ x, y }));
+  const south = [4, 12].map(x => ({ id: `p${x}`, axis: 'h', x, y: 36, length: 2 }));
+  let beside = 0;
+  for (let seed = 1; seed <= 8; seed++) beside += heapsLeaveDoorways(buildRegion({ ...chainBrief({ id: 'edge', seed, type: 'edge', cells: step, portals: south }),
+    outline: [line.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] }), line, `one step, seed ${seed}`);
+  assert.ok(beside, 'some stand beside the step');
 });

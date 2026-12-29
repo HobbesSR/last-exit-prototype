@@ -88,12 +88,23 @@ function spur(face: PierFace, length: number, form: Form, random: RegionRandom, 
 /** The half of a circle ahead of a point, as an outline just outside it: distances out and to the right, in its radius. */
 const AHEAD = ([[0, -1], [0.5, -0.866], [0.866, -0.5], [1, 0], [0.866, 0.5], [0.5, 0.866], [0, 1]] as const).map(([d, s]) => [d * 1.036, s * 1.036] as const);
 
-/** Fallen slab against the wall: broad at its foot, and falling away unevenly. `ways` is the ground within a doorway ahead of it. */
+/** The convex outline round points given as distances out and to the right, its corners running the way a frame's do. */
+function hull(points: readonly (readonly [number, number])[]): (readonly [number, number])[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const side = (from: typeof sorted) => from.reduce<typeof sorted>((line, p) => {
+    for (let a, b; (a = line.at(-2)) && (b = line.at(-1)) && (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) <= 0;) line.pop();
+    return [...line, p];
+  }, []).slice(0, -1);
+  return [...side(sorted), ...side(sorted.reverse())];
+}
+
+/** Fallen slab against the wall: broad at its foot, and falling away unevenly. `ways` is the ground within a doorway ahead of
+ * it, one shape along each side of its front: a step can reach between two corners that are both clear of it. */
 function heap(face: WallFace, along: number, out: number, random: RegionRandom, size: number): { built: CanvasAssembly; ways: Shape[] } {
   const { point } = frame(face, size), half = along / 2, slant = (random.next() - 0.5) * half * 0.6, share = () => 0.45 + 0.25 * random.next();
   const front = [[out * share(), -half * 0.9], [out, slant - half * 0.4], [out, slant + half * 0.35], [out * share(), half * 0.9]] as const, gap = 0.02;
   return { built: piece(`${face.name}-heap`, [{ rubble: true, points: [point(gap, half), point(gap, -half), ...front.map(([d, s]) => point(d, s))] }]),
-    ways: front.map(([d, s]) => polygon(0, 0, AHEAD.map(([ahead, right]) => point(d + ahead * WAY, s + right * WAY)))) };
+    ways: front.slice(1).map((end, i) => polygon(0, 0, hull([front[i]!, end].flatMap(([d, s]) => AHEAD.map(([ahead, right]) => [d + ahead * WAY, s + right * WAY] as const))).map(([d, s]) => point(d, s)))) };
 }
 
 /**
@@ -105,10 +116,15 @@ export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], 
   const room = (assembly: CanvasAssembly): boolean => assembly.extents!.every(shape => cord.fits(shape));
   /** What stands or is about to be offered. */
   const stood: Shape[] = [];
-  /** Whether every corner of a spur clear of the wall leaves a way to what stands already, so two never shut a pocket. */
-  const apartFromOthers = (assembly: CanvasAssembly, { at, out }: WallFace): boolean => assembly.extents!.every(shape => shape.kind !== 'polygon'
-    || shape.points.every(p => { const x = shape.x + p.x, y = shape.y + p.y;
-      return (x - at.x) * out.x + (y - at.y) * out.y < WAY * size || !stood.some(other => shapesOverlap(circle(x, y, WAY * size), other)); }));
+  /** Whether a spur leaves a way, clear of the wall, to what stands already, so two never shut a pocket. The nearest point of
+   * either may lie between corners, so the corners of each are measured against the other. */
+  const apartFromOthers = (assembly: CanvasAssembly, { at, out }: WallFace): boolean => {
+    const near = (shapes: readonly Shape[], others: readonly Shape[]): boolean => shapes.some(shape => shape.kind === 'polygon' && shape.points.some(p => {
+      const x = shape.x + p.x, y = shape.y + p.y;
+      return (x - at.x) * out.x + (y - at.y) * out.y >= WAY * size && others.some(other => shapesOverlap(circle(x, y, WAY * size), other));
+    }));
+    return !near(assembly.extents!, stood) && !near(stood, assembly.extents!);
+  };
   /**
    * Whether all the ground within a doorway of a spur's end is the region's own. The inner side is stepped, so a turned
    * end or the block on it can come to a step long before the shaft does.
