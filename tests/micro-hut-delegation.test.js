@@ -77,7 +77,7 @@ test('a small yard retains its house without forcing a cover patch', () => {
   const node = buildHutGeneration(original), flat = flattenDelegationResult(node);
   assert.ok(house(flat));
   assert.equal(node.children?.length ?? 0, 0);
-  assert.equal(flat.elements.length, 1);
+  assert.equal(flat.elements.filter(e => e.template.parts.length).length, 1, 'its light stands on nothing');
   assertGeometry(flat);
 });
 
@@ -120,7 +120,7 @@ test('depth zero keeps the hut and records cover requests as terminal empty chil
   }
   const flat = flattenDelegationResult(node);
   assert.deepEqual(flat.elements, node.retained.elements);
-  assert.ok(flat.elements.every(element => element.template.encloses));
+  assert.ok(flat.elements.every(({ template }) => template.encloses || !template.parts.length));
   assert.deepEqual(validateBriefPartition(node.input, executionLeaves(node).map(leaf => leaf.brief)), []);
   assertGeometry(flat);
 });

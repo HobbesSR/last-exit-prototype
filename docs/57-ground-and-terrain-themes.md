@@ -9,6 +9,11 @@ a map-level layer formed after aggregate regions exist ([51.5](51.5-regions.md))
 governs both what the ground looks like and which thematic variants of generic props
 micro builders place.
 
+**Macro light goes with it.** Corey, 2026-12-28: "I think we may think of the macro light as a system that works in tandem
+with the proposed macro ground system. For the time being the macro light is a full map default gradient." So Pass 1 should
+also say what light an area takes, by terrain theme. Until then one gradient covers every map
+([29.4.2](29.4.2-appearance-and-lighting.md#macro-light)). The join is not designed yet.
+
 ## 1. Ownership and boundaries
 
 One globally owned **Ground System** (`map/ground/`) owns both baseline terrain synthesis
@@ -174,7 +179,7 @@ A pure registry (`map/micro/terrain-themes.ts`) supports two tiers of variation:
   - **Chain saves / wire form (`CHAIN_WIRE_VERSION` 8):** Following 53's rule that
     derivable views are dropped and rebuilt on read, Pass 2's `map.appearance.terrain` is
     **not stored** in chain saves — it is rebuilt deterministically at Composition from the
-    `Layout` and `RegionResult[]`, just like regional lighting (`district-light-1`).
+    `Layout` and `RegionResult[]`, just like macro's light ([29.4.2](29.4.2-appearance-and-lighting.md#macro-light)).
   - **Derived briefs (`MACRO_VERSION`):** `RegionBrief.terrain` changes derived briefs
     recomputed from a `Layout` on read. Enabling Pass 1 moves `MACRO_VERSION` (or adds a
     dedicated ground-algorithm version tracked in [53](53-map-artifacts-and-tools.md)).

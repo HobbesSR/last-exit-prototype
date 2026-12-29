@@ -269,7 +269,7 @@ test('ground the backdrop already shows stays opaque when the new set takes it o
   assert.ok(covered && cache.settled);
 });
 
-test('the map light covers ground and objects, and a sign is drawn over it (29.4.2)', () => {
+test('the map light covers ground and objects, what shines is drawn over it, and a sign over both (29.4.2)', () => {
   const order = [], graphics = { clear() { return this; }, setScale() { return this; }, fillRect(name) { order.push(name); return this; } };
   const image = { setOrigin() { return this; }, setBlendMode(mode) { this.mode = mode; return this; }, setScale() { return this; }, destroy() {} };
   const texture = { clear() { return this; }, setScale() { return this; }, setOrigin() { return this; }, destroy() {},
@@ -281,16 +281,17 @@ test('the map light covers ground and objects, and a sign is drawn over it (29.4
     textures: { exists: () => false, createCanvas: () => ({ getContext: () => ({ putImageData() {} }), refresh() {} }), remove() {} },
   }, { addAt() {} }, {});
   cache.recordSign(0, 0, 10, 10).fillRect('sign');
+  cache.recordShine(0, 0, 10, 10).fillRect('shine');
   cache.record(0, 0, 10, 10).fillRect('object');
   cache.recordGround(0, 0, 10, 10).fillRect('ground');
   const draw = () => { order.length = 0; cache.rasterise({ level: 0, tx: 0, ty: 0, group: null }, 1, {}); return [...order]; };
   cache.ground = () => [texture];
   cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false });
-  assert.deepEqual(draw(), ['ground', 'object', 'MULTIPLY', 0, 'sign', 'copy'], 'and the copy to the tile is a plain blend');
+  assert.deepEqual(draw(), ['ground', 'object', 'MULTIPLY', 0, 'shine', 'sign', 'copy'], 'and the copy to the tile is a plain blend');
   cache.setLight({ size: 24, cols: 1, rows: 1, data: new Uint8ClampedArray(4), neutral: false, bright: true });
-  assert.deepEqual(draw(), ['ground', 'object', 'BRIGHT', 0, 'sign', 'copy']);
+  assert.deepEqual(draw(), ['ground', 'object', 'BRIGHT', 0, 'shine', 'sign', 'copy']);
   cache.setLight({ neutral: true });
-  assert.deepEqual(draw(), ['ground', 'object', 'sign', 'copy']);
+  assert.deepEqual(draw(), ['ground', 'object', 'shine', 'sign', 'copy']);
 });
 
 test('light textures replace what a torn-down scene left, and go when the cache resets', () => {

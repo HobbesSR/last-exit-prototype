@@ -34,12 +34,15 @@ test('generated regions import as independent editable elements and compile loss
   assert.deepEqual(authoredReferenceErrors(doc), []);
   const restored = JSON.parse(JSON.stringify(doc));
   const compiled = compileAuthoredReference(restored).result;
-  assert.deepEqual(compiled.elements, result.elements);
+  // Drawn light becomes the document's own lights (tests/micro-authored-light), so it is no element of the fill.
+  const standing = elements => elements.filter(e => e.template.parts.length);
+  assert.ok(doc.fills[0].lights.length > 0 && standing(result.elements).length > 0);
+  assert.deepEqual(standing(compiled.elements), standing(result.elements));
   assert.deepEqual(compiled.loot, result.loot);
   assert.deepEqual(compiled.coreElements, result.coreElements);
   assert.deepEqual(compiled.brief, coveredBrief(result.brief), 'the brief, its unstated perimeter covered by weak hints');
   assert.equal(importBuiltRegion(compiled).bodyProfile, 'cell');
-  assert.equal(new Set(doc.fills[0].elements.map(item => item.id)).size, result.elements.length);
+  assert.equal(new Set(doc.fills[0].elements.map(item => item.id)).size, standing(result.elements).length);
   if (doc.fills[0].elements.length) {
     doc.fills[0].elements[0].element.x += 10;
     assert.notEqual(doc.fills[0].elements[0].element.x, result.elements[0].x);

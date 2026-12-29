@@ -3,7 +3,7 @@ import { THEMES, SWATCHES, DEFAULT_THEME, resolveColorExpression, themeColors } 
 import { normalizeArtState } from './art-state.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from './readability.js';
 import { resolveBuildingAppearance, resolveObstacleAppearance, resolveGroundAppearance, MATERIAL_SWATCH } from './appearance.js';
-import { lightColor, lightingFields, mapLight } from './map-light.js';
+import { baseLight, lightColor, lightingFields, mapLight } from './map-light.js';
 import { stateFragment } from '../map/tools/tool-state.ts';
 
 export const MAX_ART_ROWS = 4096;
@@ -57,9 +57,9 @@ function contrastResult(args, state) {
   } else substrate = color(args.substrate ?? args.b, state);
   const point = args.point ?? { x: 0, y: 0 };
   object(point, 'point'); finite(point.x, 'point.x'); finite(point.y, 'point.y');
-  const fields = lightingFields(null, artOptions(state));
+  const options = artOptions(state), fields = lightingFields(null, options);
   if (fields.length > 32) throw new Error('At most 32 lighting fields are allowed');
-  const light = mapLight(fields, artOptions(state))(point.x, point.y);
+  const light = mapLight(fields, { ...options, base: baseLight(null, options) })(point.x, point.y);
   const colors = { fill: lightColor(fill, light), substrate: lightColor(substrate, light),
     ...(stroke === undefined ? {} : { stroke: lightColor(stroke, light) }) };
   if (args.role !== undefined && !Object.hasOwn(ROLE_TIERS, args.role)) throw new Error(`Unknown readability role ${args.role}`);

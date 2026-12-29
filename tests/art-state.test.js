@@ -84,10 +84,10 @@ test('staged lighting replaces fields for static and moving objects without chan
 
 test('patch export names palette and authored lighting source targets and reports unresolved provenance', () => {
   const field = id => ({ id, bounds: { x: 0, y: 0, w: 100, h: 100 }, tint: 'cobaltBlue', intensity: 0.4 });
-  const result = exportOverrides({ overrides: { swatches: { nightAsphalt: '#000000' }, themes: { signature: { wall: '#ffffff' } }, lighting: { fields: [field('region:arrival-wash'), field('district-light-1:0:0'), field('staged')] } } });
+  const result = exportOverrides({ overrides: { swatches: { nightAsphalt: '#000000' }, themes: { signature: { wall: '#ffffff' } }, lighting: { fields: [field('region:arrival-wash'), field('region-type-light:open@0,0'), field('staged')] } } });
   assert.deepEqual(result.changes.map(change => change.file), ['public/palette.js', 'public/palette.js', 'map/micro/strategies/arrival.ts', 'map/micro/lighting.ts']);
   assert.equal(result.changes[0].constant, 'SWATCHES.urban.nightAsphalt');
-  assert.deepEqual(result.lighting.replaceFields, ['region:arrival-wash', 'district-light-1:0:0', 'staged']);
+  assert.deepEqual(result.lighting.replaceFields, ['region:arrival-wash', 'region-type-light:open@0,0', 'staged']);
   const cleared = exportOverrides({ overrides: { lighting: { fields: [] } } });
   assert.deepEqual(cleared.lighting, { scene: 'witness', replaceFields: [] });
   assert.equal(result.notes.length, 1); assert.match(result.notes[0], /staged/);

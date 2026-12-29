@@ -4,8 +4,9 @@
 import { bounds, outline, shapeOf } from '../shared/shape.ts';
 import { mix } from './palette.js';
 import { lightHue } from './map-light.js';
+import { finishOf } from './art-catalog.js';
 
-/** How much of the light each glossy thing throws back, and how wide its glint is in world units. Matte things have no entry. */
+/** How much of the light each glossy finish throws back, and how wide its glint is in world units. `finishOf` says what has which. */
 export const GLOSS = Object.freeze({
   glass: { share: 1, width: 3 }, paint: { share: 0.9, width: 4, inset: 7 }, metal: { share: 0.7, width: 3 },
 });
@@ -18,14 +19,6 @@ const STEP = 32, FAINTEST = 0.06;
 // A sheen is a wide and a narrow slanted band, this far apart along the slant, on a surface at least this broad.
 const SHEEN = Object.freeze({ every: 170, bands: [[0, 26], [34, 8]], broad: 30, alpha: 0.5 });
 
-/** What an obstacle's surface is to light, or null for a matte one. */
-export function glossOf(o) {
-  const { car, material } = o.appearance ?? {};
-  if (car) return GLOSS.paint;
-  if (o.kind === 'window') return GLOSS.glass;
-  return o.kind === 'container' || o.kind === 'pipe' || material === 'metal' ? GLOSS.metal : null;
-}
-
 const cross = (a, b) => a.x * b.y - b.x * a.y;
 /** Whether an outline never turns back on itself. */
 function convex(points) {
@@ -35,7 +28,7 @@ function convex(points) {
 
 /** The glints one obstacle shows under `light`: short strokes just inside its lit edges, each as strong as the light there. */
 export function glints(o, light) {
-  const gloss = glossOf(o);
+  const gloss = GLOSS[finishOf(o)];
   if (!gloss) return [];
   const points = outline(shapeOf(o)), marks = [], INSET = gloss.inset ?? 3;
   // Which way round the outline runs says which side of an edge is out, on a concave outline too.
@@ -75,7 +68,7 @@ function band(points, from, to) {
 
 /** The slanted sheen across a broad glossy surface: polygons, each in the colour of the light on it. A concave one has only its glints. */
 export function sheens(o, light) {
-  const gloss = glossOf(o);
+  const gloss = GLOSS[finishOf(o)];
   if (!gloss) return [];
   const { x, y, w, h } = bounds(shapeOf(o)), inset = gloss.inset ?? 3;
   if (Math.min(w, h) < SHEEN.broad || !convex(outline(shapeOf(o)))) return [];
@@ -93,14 +86,13 @@ export function sheens(o, light) {
   return marks;
 }
 
-/** Record every glint and sheen over the lit tiles. */
-export function recordGlints(cache, obstacles, light) {
-  for (const o of obstacles) for (const { points, color, alpha } of sheens(o, light)) {
-    const { x, y, w, h } = bounds({ kind: 'polygon', x: 0, y: 0, points }), g = cache.recordSign(x, y, x + w, y + h);
-    g.fillStyle(color, alpha); g.fillPoints(points, true);
-  }
-  for (const o of obstacles) for (const { from, to, color, alpha, width } of glints(o, light)) {
-    const g = cache.recordSign(Math.min(from.x, to.x) - width, Math.min(from.y, to.y) - width, Math.max(from.x, to.x) + width, Math.max(from.y, to.y) + width);
-    g.lineStyle(width, color, alpha); g.lineBetween(from.x, from.y, to.x, to.y);
+/** Record every glossy obstacle's sheens and glints, one drawing each, over the lit tiles and under the signs. */
+export function recordShine(cache, obstacles, light) {
+  for (const o of obstacles) {
+    const bands = sheens(o, light), edges = glints(o, light);
+    if (!bands.length && !edges.length) continue;
+    const { x, y, w, h } = bounds(shapeOf(o)), g = cache.recordShine(x, y, x + w, y + h);
+    for (const { points, color, alpha } of bands) { g.fillStyle(color, alpha); g.fillPoints(points, true); }
+    for (const { from, to, color, alpha, width } of edges) { g.lineStyle(width, color, alpha); g.lineBetween(from.x, from.y, to.x, to.y); }
   }
 }

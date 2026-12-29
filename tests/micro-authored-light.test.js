@@ -25,7 +25,7 @@ test('a fill draws its lights as one element, in paint order, and they survive a
 
 test("a builder's drawn light opens as lights to edit, and compiles to the same light", () => {
   const brief = regionExample({ type: 'depot', width: 32, height: 28, seed: 3 });
-  const built = buildRegion({ ...brief, parameters: { ...brief.parameters, moodLights: 'on' } });
+  const built = buildRegion(brief);
   const drawn = built.elements.find(e => e.label === 'depot-light'), doc = importBuiltRegion(built);
   assert.deepEqual(authoredReferenceErrors(doc), []);
   assert.equal(doc.fills[0].lights.length, drawn.template.appearance.lighting.fields.length);

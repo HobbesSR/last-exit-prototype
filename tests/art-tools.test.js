@@ -39,6 +39,8 @@ test('contrast samples color expressions and staged spatial lighting', async () 
   assert.notEqual(response.result.colors.fill, 0xffffff);
   assert.equal(response.result.colors.fill, response.result.light, 'white shows the light itself');
   assert.equal(response.result.colors.substrate, 0, 'light cannot brighten black');
+  const ambient = await executeArtCommand('contrast', { fill: '#ffffff', substrate: '#000000', overrides: { lighting: { ambient: { tint: 'hotOrange', intensity: 0.4 } } } });
+  assert.notEqual(ambient.result.light, 0xffffff, 'a staged ambient light reaches the sample');
 });
 
 test('matrix is failures-first, supports candidates and bounds its Cartesian product', async () => {

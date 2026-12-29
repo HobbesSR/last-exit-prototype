@@ -61,7 +61,7 @@ test('thin rectangular depot keeps a hunter aisle between opposite sides', () =>
   const input = brief('thin', 7, cells, portals);
   const result = buildRegion(input);
   assert.deepEqual(validatePortalReach({ ...input, blockers: blockers(result) }).errors, []);
-  for (const element of result.elements) {
+  for (const element of result.elements.filter(e => e.template.parts.length)) {
     const x = element.x / SIZE, width = element.template.w / SIZE;
     assert.ok(x >= 2 || 10 - x - width >= 2, `${element.label} leaves an aisle on one side`);
   }

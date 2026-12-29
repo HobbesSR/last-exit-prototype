@@ -108,7 +108,7 @@ test('a thin field missed by the cluster lattice gets spaced interior infill at 
 });
 
 test('only the low piles carry a rubble skin', () => {
-  const parts = buildRegion(brief(3, true, { density: 1 })).elements.map(e => e.template.parts[0]), low = parts.filter(p => p.kind === 'low-rubble');
+  const parts = buildRegion(brief(3, true, { density: 1 })).elements.flatMap(e => e.template.parts.slice(0, 1)), low = parts.filter(p => p.kind === 'low-rubble');
   assert.ok(low.length && low.length < parts.length);
   assert.ok(parts.every(p => (p.kind === 'low-rubble') === (p.appearance?.rubble === 'mixed')));
 });

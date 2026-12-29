@@ -8,7 +8,7 @@ import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "..
 // @ts-expect-error The browser serves public modules at the web root.
 import { paintRelinquishedCell } from "/relinquished-cell-paint.js";
 // @ts-expect-error The browser serves public modules at the web root.
-import { NEUTRAL_LIGHT, ambientLight, lightHue, lightShares, lightingFields, mapLight } from "/map-light.js";
+import { NEUTRAL_LIGHT, baseLight, lightHue, lightShares, lightingFields, mapLight } from "/map-light.js";
 import { addMacroLight, macroLighting } from "../../macro-light.ts";
 import { stampBuiltMap } from "../../micro/adapter.ts";
 import { createGenerationContext } from "../../../shared/map/context.ts";
@@ -196,13 +196,13 @@ function lightPicture(map: ToolMap, { built }: Views) {
   if (picture) return picture;
   const context = createGenerationContext(1), origin = { x: 0, y: 0 };
   stampBuiltMap(context, built, origin);
-  addMacroLight(context.map, macroLighting(map, origin));
-  const appearance: MapAppearance | undefined = context.map.appearance;
-  const light: MapLight = mapLight(lightingFields(appearance), { ambient: ambientLight(appearance) });
   const cells = built.regions.flatMap((region) => region.brief.cells), xs = cells.map((c) => c.x), ys = cells.map((c) => c.y);
   const x = xs.reduce((a, b) => Math.min(a, b)), y = ys.reduce((a, b) => Math.min(a, b));
-  const w = xs.reduce((a, b) => Math.max(a, b)) + 1 - x, h = ys.reduce((a, b) => Math.max(a, b)) + 1 - y;
-  const canvas = document.createElement("canvas"), step = built.cellSize / LIGHT_SAMPLES;
+  const w = xs.reduce((a, b) => Math.max(a, b)) + 1 - x, h = ys.reduce((a, b) => Math.max(a, b)) + 1 - y, { cellSize } = built;
+  addMacroLight(context.map, macroLighting(map, origin), { x: x * cellSize, y: y * cellSize, w: w * cellSize, h: h * cellSize });
+  const appearance: MapAppearance | undefined = context.map.appearance;
+  const light: MapLight = mapLight(lightingFields(appearance), { base: baseLight(appearance) });
+  const canvas = document.createElement("canvas"), step = cellSize / LIGHT_SAMPLES;
   canvas.width = w * LIGHT_SAMPLES; canvas.height = h * LIGHT_SAMPLES;
   const g = canvas.getContext("2d")!, image = g.createImageData(canvas.width, canvas.height);
   for (const cell of cells) for (let sy = 0; sy < LIGHT_SAMPLES; sy++) for (let sx = 0; sx < LIGHT_SAMPLES; sx++) {
@@ -640,7 +640,7 @@ export function createLayers(state: LayerContext): Layer[] {
         return [
           `Light at this cell's middle: ${shares.map((s) => `${s.layer}${s.id ? ` ${s.id}` : ""} ${Math.round(s.share * 100)}%`).join(", ")}`,
           `  in this region: ${drawn.length} drawn${drawn.length ? `: ${drawn.map((f) => `${f.oval ? "lamp " : ""}${said(f)}`).join(", ")}` : ""}`,
-          `  under it: ${chosen.fields ? `${new Set(chosen.fields.map((f) => f.id.split("#")[0])).size} areas the library asks for, ` : ""}districts, ambient ${chosen.ambient ? said(chosen.ambient) : "neutral"}`,
+          `  under it: ${chosen.fields ? `${new Set(chosen.fields.map((f) => f.id.split("#")[0])).size} areas the library asks for, ` : ""}${chosen.ambient ? `ambient ${said(chosen.ambient)}` : "macro's default gradient"}`,
         ];
       },
     },

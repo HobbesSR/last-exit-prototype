@@ -2,7 +2,6 @@ import { openCells } from '../kernel/sealed.ts';
 import { playableAreaFromCells } from '../../shared/playable-area.ts';
 import { placeElement } from '../../shared/map/element.ts';
 import { createGenerationContext } from '../../shared/map/context.ts';
-import { regionalLightingFields } from './lighting.ts';
 import type { BaseGenerationContext } from '../../shared/map/context.ts';
 import type { CollisionMap, NodeId, PlayableArea, Roof, Vec2 } from '../../shared/types.ts';
 import type { BuiltMap, RegionElement } from './types.ts';
@@ -42,11 +41,6 @@ function stamp(context: BaseGenerationContext, elements: readonly RegionElement[
  */
 export function stampBuiltMap(context: BaseGenerationContext, map: BuiltMap<RegionElement>, origin: Vec2): void {
   for (const region of map.regions) stamp(context, region.elements, region.loot, origin, region.brief.id as NodeId);
-  const fields = regionalLightingFields(map, origin);
-  if (fields.length) {
-    const appearance = (context.map.appearance ??= {}), lighting = (appearance.lighting ??= {});
-    lighting.fields = [...(lighting.fields ?? []), ...fields];
-  }
 }
 
 /**

@@ -594,11 +594,16 @@ export interface LightingFieldAppearance {
   indoor?: boolean | undefined;
 }
 
+export interface LightGradient {
+  from: Vec2 & { tint: ColourName; intensity: number };
+  to: Vec2 & { tint: ColourName; intensity: number };
+}
+
 export interface LightingAppearance {
-  /** The light wherever no area reaches. Neutral when absent. */
+  /** One light wherever no area reaches. */
   ambient?: { tint: ColourName; intensity: number } | undefined;
-  /** Glass, metal and car paint throw the light back (`public/material-light.js`). An experiment. */
-  gloss?: boolean | undefined;
+  /** Without an `ambient`, a light that turns from one colour to another between two points, and holds past each. Neutral when both are absent. */
+  gradient?: LightGradient | undefined;
   fields?: LightingFieldAppearance[] | undefined;
 }
 

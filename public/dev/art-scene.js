@@ -9,6 +9,7 @@ import { placeElement } from '../../shared/map/element.ts';
 import { buildRegion as buildLightingRegion } from '../../map/micro/region-types.ts';
 import { composeRegions as composeLightingRegions } from '../../map/micro/compose.ts';
 import { stampBuiltMap as stampLightingMap } from '../../map/micro/adapter.ts';
+import { addMacroLight } from '../../map/macro-light.ts';
 import { LANDMARK_SITE } from '../../map/micro/placeables/landmark-site.ts';
 import { classAppearance, styledAppearance } from '../../map/micro/building/styles.ts';
 import {
@@ -527,6 +528,7 @@ export function createLightingScene() {
   }
   const lightingContext = createGenerationContext(771);
   stampLightingMap(lightingContext, composeLightingRegions(lightingRegions), { x: 0, y: 0 });
+  addMacroLight(lightingContext.map, {}, { x: 0, y: 0, w: 1200, h: 800 });
   const { map: proceduralMap } = arena({ cols: 30, rows: 20, cellSize: 40, seed: 771,
     obstacles: lightingContext.map.obstacles, gates: lightingContext.map.gates,
     buildings: lightingContext.map.buildings, roofs: lightingContext.map.roofs, appearance: lightingContext.map.appearance });

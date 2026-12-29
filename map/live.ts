@@ -25,10 +25,10 @@ import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
-import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
+import type { ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-15';
+const LIVE_MAP_VERSION = 'chain-live-16';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -71,10 +71,6 @@ export interface LiveRegionParams {
   buildingStyles?: string | undefined;
   /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
   regionLight?: boolean | undefined;
-  /** Glossy things throw the light back (29.4.2 "Materials"). Drawing only: the regions and the recipe stay the same. */
-  materialLight?: 'on' | undefined;
-  /** Builders draw their own light (29.4.2 "Drawn light"). Drawing only, but the regions carry it. */
-  moodLights?: 'on' | undefined;
 }
 
 /** The chain params a room generates with: three exits, each a single slot (F-03), and the content's bodies. */
@@ -88,9 +84,7 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
 
 /** The bundled library with a server's region parameters applied, or undefined when none is given. */
 export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  const { buildingStyles, moodLights } = regionParams;
-  return buildingStyles || moodLights
-    ? withRegionParams(bundledLibrary(params), { ...(buildingStyles ? { buildingStyles } : {}), ...(moodLights ? { moodLights } : {}) }) : undefined;
+  return regionParams.buildingStyles ? withRegionParams(bundledLibrary(params), { buildingStyles: regionParams.buildingStyles }) : undefined;
 }
 
 export function generateLiveMap(
@@ -102,14 +96,8 @@ export function generateLiveMap(
   const params = liveChainParams(content, size);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content);
-  addMacroLight(map, macroLighting(chain, builtMapFrame(built).origin));
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
-  if (regionParams.moodLights) map.generator += '-mood-lights';
-  if (regionParams.materialLight) {
-    ((map.appearance ??= {}).lighting ??= {}).gloss = true;
-    map.generator += '-material-light';
-  }
   if (regionParams.regionLight) {
     const lighting = ((map.appearance ??= {}).lighting ??= {});
     lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];
@@ -171,13 +159,14 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   return differs ? [`the map isn't the one its seed generates (${differs.replace(' rebuilt, ', ' from the seed, ').replace(/ stored$/, ' here')})`] : [];
 }
 
-/** Accept completed region results; keep their geometry and site coordinates authoritative. */
-export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent()): GameMap {
+/** Accept completed region results; keep their geometry and site coordinates authoritative. `light` is what macro's library chose (`macroLighting`). */
+export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), light: LightingAppearance = {}): GameMap {
   const context = createGenerationContext(seed), { map } = context;
   const { width, height, origin } = builtMapFrame(built);
   map.width = width; map.height = height; map.generator = LIVE_MAP_VERSION;
   map.playableArea = builtPlayableArea(built, origin);
   stampBuiltMap(context, built, origin);
+  addMacroLight(map, light, { x: 0, y: 0, w: width, h: height });
   // Navigation's top level, derived here and never saved (22.6).
   attachPortalGraph(map, buildPortalGraph(built, origin));
   const world = (p: Vec2): Vec2 => ({ x: p.x + origin.x, y: p.y + origin.y });

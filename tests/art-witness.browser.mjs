@@ -1544,16 +1544,15 @@ try {
     const unlit = samples();
     await f.settle(view);
     const rebuilt = samples();
-    return { lit, unlit, rebuilt, fields: demoMap.appearance.lighting.fields };
+    return { lit, unlit, rebuilt, gradient: demoMap.appearance.lighting.gradient };
   }, proceduralMap);
   await writeFile(path.join(outDir, 'procedural-lighting.json'), JSON.stringify(proceduralEvidence, null, 2));
-  assert.equal(proceduralEvidence.fields.length, 6);
-  assert.equal(new Set(proceduralEvidence.fields.map(f => f.tint)).size, 3);
-  assert.deepEqual(proceduralEvidence.rebuilt, proceduralEvidence.lit, 'generated field pixels survive tile invalidation/rebuild');
-  assert.ok(proceduralEvidence.lit.some((hex, i) => hex !== proceduralEvidence.unlit[i]), 'generated fields visibly light the map');
+  assert.notEqual(proceduralEvidence.gradient.from.tint, proceduralEvidence.gradient.to.tint);
+  assert.deepEqual(proceduralEvidence.rebuilt, proceduralEvidence.lit, 'generated light survives tile invalidation/rebuild');
+  assert.ok(proceduralEvidence.lit.every((hex, i) => hex !== proceduralEvidence.unlit[i]), 'the gradient lights the whole map');
   await page.screenshot({ path: path.join(outDir, 'procedural-regional-lighting.png') });
   captures.push({ id: 'procedural-regional-lighting', file: 'procedural-regional-lighting.png', theme: 'signature',
-    fog: false, zoom: 0.9, view: 'six emitted district fields across open, park and rubble regions (#771)' });
+    fog: false, zoom: 0.9, view: 'macro\'s default gradient across open, park and rubble regions (#771, #1743)' });
   await page.evaluate(async () => {
     const f = window.witness, prior = window.__proceduralLightingPrior;
     f.map = prior.map; f.state.players = prior.players; f.state.bodies = prior.bodies;
