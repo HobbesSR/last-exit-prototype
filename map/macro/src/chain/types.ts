@@ -52,7 +52,15 @@ export interface ChainParams {
    */
   contestantBody?: number;
   hunterBody?: number;
+  /**
+   * Experimental (#2225): a rounded edge adds the ground between the plan's stepped zones and the arena
+   * curve (55). Absent or `stepped` leaves the zones as the whole map.
+   */
+  arenaEdge?: ArenaEdgeName;
 }
+
+/** `inscribed` fits the arena curve in the map; `enclosing` scales it up until it holds every zone, cut off at the map's bounds. */
+export type ArenaEdgeName = "stepped" | "inscribed" | "enclosing";
 
 export type Orientation = 0 | 90 | 180 | 270;
 /** A slot in the tile grid, in tile units. */

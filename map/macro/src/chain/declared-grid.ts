@@ -3,6 +3,7 @@
  * declared class, and each segment's prescriptions from the design on each side, kept
  * separate, never merged. It also checks placement's validity over that view.
  */
+import { arenaEdge } from "./arena-edge.ts";
 import { CHAIN_TILE_SIZE } from "./library.ts";
 import type { ChainLibrary, ChainTileDesign, SegmentPrescription } from "./library.ts";
 import type { ChainParams, DeclaredGrid, DeclaredSegment, MacroStages, Orientation, SegmentKey } from "./types.ts";
@@ -105,6 +106,8 @@ export const declaredGrid: MacroStages["declaredGrid"] = (layout, library) => {
       if (line !== S) entry.upper = prescription;
     }
   }
+  // An added tile's cells beyond the arena curve are outside the map (55).
+  for (const cell of arenaEdge(layout.params)?.beyond ?? []) cells[cell] = "";
   return { width, height, cells, segments };
 };
 

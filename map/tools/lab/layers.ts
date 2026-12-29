@@ -2,6 +2,7 @@ import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
 import type { MapViews } from "../../macro/src/chain/map.ts";
+import { arenaOutline } from "../../macro/src/chain/arena-edge.ts";
 import { CHAIN_TILE_SIZE } from "../../macro/src/chain/library.ts";
 import type { PlacedSlot, SetPieceInstance } from "../../macro/src/chain/types.ts";
 import { containerFootprint, type RegionBrief, type RelinquishedPatch } from "../../kernel/contract.ts";
@@ -280,6 +281,7 @@ export function createLayers(state: LayerContext): Layer[] {
   const slotOf = (x: number, y: number) => state.slotAt.get(`${Math.floor(x / CHAIN_TILE_SIZE)},${Math.floor(y / CHAIN_TILE_SIZE)}`);
   const TILE_LINE = FEATURES.tile.color;
   const LOT_LINE = FEATURES.lot.color;
+  const CURVE_LINE = hsl(0.89, 0.9, 0.62);
   const pieceColour = (setPieceClass: string) => css(colour(setPieceClass, 75, 62));
   /** Labels are drawn once a tile is this many screen pixels across. */
   const LABEL_TILE_PX = 72;
@@ -356,6 +358,19 @@ export function createLayers(state: LayerContext): Layer[] {
           { label: `Edit tile design ${slot.design}`, open: () => openChainEntry(from.library, "tiles", slot.design), chain: true },
           ...(piece ? [{ label: `Edit set piece ${piece.setPiece}`, open: () => openChainEntry(from.library, "setPieces", piece.setPiece), chain: true }] : []),
         ];
+      },
+    },
+    {
+      id: "arenaCurve", pass: "marks", label: "Arena curve", stage: "layout", on: true, opacity: 1,
+      legend: () => state.map && arenaOutline(state.map.layout.params) ? [["the curve a rounded edge follows", css(CURVE_LINE)]] : [],
+      paint: (g, _, px) => {
+        const outline = state.map && arenaOutline(state.map.layout.params);
+        if (!outline) return;
+        const path = routePath(outline);
+        path.closePath();
+        g.strokeStyle = css(CURVE_LINE);
+        g.lineWidth = 2 * px;
+        g.stroke(path);
       },
     },
     {

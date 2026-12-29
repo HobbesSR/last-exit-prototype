@@ -24,7 +24,7 @@ import { mapLabState, mapStateLibrary, mapExperiments, stateExperiments, stateOf
 import { libraryPreviewResult, libraryRequestState } from './library-mcp.mts';
 import { labLink } from './dev-origin.mts';
 
-const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N] [--starter-tools N]';
+const PARAM_FLAGS = '[--mode game|playground] [--zone-width N --zone-height N] [--exits N --contestants N --hunters N] [--starter-tools N] [--arena-edge stepped|inscribed|enclosing]';
 const HELP = `last-exit-map: maps from the generation chain (51), built by the game's region types
 
 Commands:
@@ -46,7 +46,7 @@ Commands:
 Without --library, a map uses the bundled library authored for its zone size: ${CHAIN_LIBRARIES.map((l) => `${l.zoneWidth} x ${l.zoneHeight}`).join(', ')}.
 --diagnose runs the game's per-region portal check beside the report. It takes about a minute on a game map.`;
 
-const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters', 'starterTools'];
+const PARAMS = ['mode', 'zoneWidth', 'zoneHeight', 'exits', 'contestants', 'hunters', 'starterTools', 'arenaEdge'];
 
 /** Flags as `--name value` or `--name=value`. */
 function options(args: string[]): Record<string, string> {

@@ -138,11 +138,14 @@ function fillParams(params: ChainParams): void {
   recipeBase = params;
   select("mode").value = params.mode ?? "game";
   for (const name of NUMERIC) input(name).value = String(params[name] ?? "");
+  select("arenaEdge").value = params.arenaEdge ?? "stepped";
   showSize();
 }
 
 function recipeParams(): ChainParams {
-  const raw: Record<string, unknown> = { ...recipeBase, mode: select("mode").value };
+  const raw: Record<string, unknown> = { ...recipeBase, mode: select("mode").value,
+    // Off is absent, so a stepped recipe and its links read as they always have.
+    arenaEdge: select("arenaEdge").value === "stepped" ? undefined : select("arenaEdge").value };
   for (const name of NUMERIC) raw[name] = input(name).value === "" ? undefined : Number(input(name).value);
   return chainParams(raw);
 }

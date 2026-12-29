@@ -84,6 +84,13 @@
             <label data-tip="Starter tools the region holding the first spawn sites near it (#1659); empty asks for none"
               >Starter tools<input id="starterToolCount" type="number" min="0" step="1" placeholder="none"
             /></label>
+            <label data-tip="Experimental (#2225): a rounded edge fills the ground between the stepped zones and the arena curve, which the Arena curve layer draws. Inscribed fits the curve in the map, so the four end zones stand past it. Enclosing scales it up to hold every zone."
+              >Arena edge<select id="arenaEdge">
+                <option value="stepped" selected>Stepped diamond</option>
+                <option value="inscribed">Rounded, inscribed</option>
+                <option value="enclosing">Rounded, enclosing</option>
+              </select></label
+            >
             <label
               >Library<select id="librarySource">
                 <option value="bundled">Bundled library for the size</option>
