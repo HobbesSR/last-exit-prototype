@@ -21,7 +21,7 @@ import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawShapes } from './svg-art.js';
 import { drawFlameField, flameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB } from './effect-recipes.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, SNARE_REACH } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -467,7 +467,7 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
 
 /** Draw visible warnings first, then only the admitted active fields. */
 export function drawTraps(webG, flameG, images, traps, view, shadow, ink, contentId) {
-  const { nearView, lit, lowLod } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
+  const { nearView, lit } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
   // Measure the painted hulls, excluding legs and transparent rotation margins.
   const pen = span => lod === 'low' ? undefined : cachedPenWidth(zoom, span);
   let field, active;
@@ -479,22 +479,28 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
       if (!nearView(trap.x, trap.y, 20)) continue;
       images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, drawOpts);
     } else if (trap.kind === 'spider') {
-      // A roaming spider body can chase up to leash (360) from its home ring (240 radius).
-      const ringInView = nearView(trap.homeX, trap.homeY, 240);
+      // Only show the web while visibly away from the nest. The spider stops within
+      // 20 units on its way home (tick/hazards.rs). Target identity is private.
+      const roaming = (trap.x - trap.homeX) ** 2 + (trap.y - trap.homeY) ** 2 > 20 ** 2;
+      const ringInView = roaming && nearView(trap.homeX, trap.homeY, 240);
       const spiderInView = nearView(trap.x, trap.y, 30);
       if (!ringInView && !spiderInView) continue;
       if (ringInView) {
-        drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, lowLod });
+        drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, zoom, lowLod: lod !== 'high' });
       }
       if (spiderInView) {
-        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(26) }, shadow, drawOpts);
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, alert: roaming, rimWidth: pen(26) }, shadow, drawOpts);
       }
     } else {
       if (trap.kind === 'flame') field ??= flameField(contentId);
       if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
-      images.draw(ART_BINDINGS['trap.turret.base'], null, null, trap.x, trap.y, 0, { ink, trapKind: trap.kind, rimWidth: pen(38) }, shadow, drawOpts);
-      if (lod !== 'low') images.draw(ART_BINDINGS['trap.turret.barrel'], null, null, trap.x, trap.y, heading, { ink, rimWidth: pen(14) }, shadow, drawOpts);
-      if (trap.kind === 'flame' && (trap.warning || trap.firing)) {
+      const flame = trap.kind === 'flame';
+      const alert = flame ? trap.warning || trap.firing : trap.aiming;
+      images.draw(ART_BINDINGS[flame ? 'trap.flame.base' : 'trap.turret.base'], null, null, trap.x, trap.y, 0,
+        { ink, alert, trapKind: trap.kind, rimWidth: pen(38) }, shadow, drawOpts);
+      if (lod !== 'low') images.draw(ART_BINDINGS[flame ? 'trap.flame.nozzle' : 'trap.turret.barrel'], null, null, trap.x, trap.y, heading,
+        { ink, alert, trapKind: trap.kind, rimWidth: pen(flame ? 24 : 14) }, shadow, drawOpts);
+      if (flame && alert) {
         if (trap.firing) (active ??= []).push(trap);
         else drawFlameField(flameG, trap, field, zoom);
       }
@@ -526,7 +532,8 @@ export function drawShots(g, shots, view) {
 }
 
 function visibleEffect(e, view) {
-  return view.lit(e.x, e.y) && (!view.nearView || view.nearView(e.x, e.y, e.radius + 3));
+  const extent = e.kind === 'grapple' ? e.radius * SNARE_REACH : e.radius;
+  return view.lit(e.x, e.y) && (!view.nearView || view.nearView(e.x, e.y, extent + 3));
 }
 
 // Events are appended in creation order. Find the newest visible accents

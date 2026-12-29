@@ -514,7 +514,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       shadows.set(o, { tier: binding.shadow?.tier ?? null, footprint: true });
       continue;
     }
-    if (o.appearance?.car || furnitureBinding(o)) {
+    if (o.appearance?.car || furnitureBinding(o) || o.kind === 'concrete-barrier') {
       // The fitted point art casts its own shadow: a car's inset wheel wells, a desk's chair.
       shadows.set(o, { tier: null });
       continue;
@@ -570,6 +570,16 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       else if (boot && o.interaction?.kind === 'trunk') {
         openBoots.set(String(o.id), { ...fitPoint(art.get(boot.asset).art, box, { angle }), color: role => resolveArtRole(role, context) });
       }
+      continue;
+    }
+    if (o.kind === 'concrete-barrier') {
+      const barrier = ART_BINDINGS['obstacle.concrete-barrier'];
+      const resolved = resolveObstacleAppearance(o, map.appearance, artOpts);
+      const surface = { fill: resolved.fill, outline: resolved.outline, accent: mix(resolved.fill, resolved.outline, 0.3) };
+      const vertical = o.h > o.w;
+      const box = vertical ? { x: o.x + (o.w - o.h) / 2, y: o.y + (o.h - o.w) / 2, w: o.h, h: o.w } : o;
+      recordPoint(cache, art.get(barrier.asset), barrier, o, { ink, surface }, box, null,
+        { angle: vertical ? Math.PI / 2 : 0, cameraPen: true });
       continue;
     }
     const furniture = furnitureBinding(o);
@@ -745,7 +755,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     g.lineStyle(3, TRANSIT_ART.edge); g.strokeRoundedRect(st.x - 36, st.y - 29, 72, 58, 7);
     g.lineStyle(3, TRANSIT_ART.edge); g.lineBetween(st.x - 12, st.y - 16, st.x - 12, st.y + 16); g.lineBetween(st.x + 12, st.y - 16, st.x + 12, st.y + 16);
     for (let y = -12; y <= 12; y += 12) g.lineBetween(st.x - 12, st.y + y, st.x + 12, st.y + y);
-    label(st.x, st.y + 48, 'TRANSIT', '#24483e', 10);
+    label(st.x, st.y + 48, 'TRANSIT', '#9bd6e6', 10);
   }
   // The charger's pad is a Point picture on the ground (#1698 pilot; 29.4.1 "SVG art").
   for (const st of map.chargers || []) {

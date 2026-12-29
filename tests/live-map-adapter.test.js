@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveLibrary, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { bundledLibrary, generateMacro } from '../map/chain.ts';
+import { experimentLibrary, PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 
@@ -27,6 +28,10 @@ test('a room refuses a map whose library is not the one it serves', () => {
   assert.deepEqual(liveRecipeMismatch(styled, undefined, params), []);
   assert.deepEqual(liveRecipeMismatch(styled), ["the library isn't the bundled one"]);
   assert.equal(liveRecipeMismatch(plain, undefined, params).length, 1);
+  const preview = { ...plain, library: experimentLibrary(plain.library, PREVIEW_EXPERIMENTS) };
+  assert.deepEqual(liveRecipeMismatch(preview, undefined, PREVIEW_EXPERIMENTS), []);
+  assert.equal(liveRecipeMismatch(plain, undefined, PREVIEW_EXPERIMENTS).length, 1);
+  assert.equal(liveRecipeMismatch(preview).length, 1);
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

@@ -87,13 +87,14 @@ export function portalEntranceBlocks({ axis, x, y, length }: Portal): Cell[] {
 /**
  * A strip over every portal's stands and its threshold crossing: the fixed access anchors
  * (20.10) that stay clear while cords move. One portal carries no route obligation, so it
- * protects nothing. `type` names the calling region type; no portal can be too short to hold a
+ * protects nothing unless the caller also reserves dead-end entrances for safety. `type`
+ * names the calling region type; no portal can be too short to hold a
  * hunter's stand (#2004), so nothing here throws on it.
  */
-export function portalApproaches(brief: PortalRegion | RegionBrief, _type: string): Shape[] {
+export function portalApproaches(brief: PortalRegion | RegionBrief, _type: string, { includeSingle = false } = {}): Shape[] {
   const radius = hunterClearance(brief.cellSize), stands = portalStands(brief);
   const kept: Shape[] = [];
-  if (stands.length < 2) return kept;
+  if (!includeSingle && stands.length < 2) return kept;
   for (const { portal } of stands) {
     // One strip covers every stand and its threshold crossing, without a
     // protection shape per half-cell sample on a long portal.

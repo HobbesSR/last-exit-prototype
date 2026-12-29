@@ -6,6 +6,7 @@ import {
   hunterClearance, portalStands, type Side, type ProspectiveParcels, type RegionBrief,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
+import { FURNITURE_PIECES, FURNITURE_VARIANTS, furnitureAt } from '../placeables/furniture.ts';
 import { HOUSE } from '../placeables/house.ts';
 import { SCRAP_CRANE } from '../placeables/scrap-crane.ts';
 
@@ -75,7 +76,18 @@ export function siteOffice(brief: RegionBrief, yard: ProspectiveParcels, arms: C
     if (!route) continue;
     const access = route.slice(1).flatMap((p, i) => capsule(route[i]!, p, radius));
     access.push(front);
-    if (yard.commit({ elements: placedElements(plan, 'yard-office', x, y, size), access })) return;
+    const elements = placedElements(plan, 'yard-office', x, y, size);
+    if (brief.parameters?.regionYards === 'on') {
+      // Set the weigh clerk's desk against the short wall farther from the door.
+      // The full middle of the room stays clear for a hunter to turn in.
+      const west = target.x >= (x + 2) * size;
+      const { long, deep } = FURNITURE_PIECES.desk;
+      const left = x + (west ? 0.4 : 4 - deep - 0.4);
+      elements.push(furnitureAt('yard-desk', 'desk', seed % FURNITURE_VARIANTS, west ? 'E' : 'W',
+        Math.round(left * size), Math.round((y + (3 - long) / 2) * size), size));
+    }
+    // The office already claims the desk's floor.
+    if (yard.commit({ elements, areas: [body], access })) return;
   }
 }
 

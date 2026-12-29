@@ -1,6 +1,6 @@
 import { stockroomSearch, toolCase } from './search-loot.ts';
 import {
-  attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask,
+  attestPortalConnectivity, type Side, largestRectangle, draw, rng, createAccessMask, createFillMask, placeHazardSites,
   createRegionMask, boxesAgainstHints, portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard,
   type BuildingObserver, expectPlaced, placedElements, type BuiltRegion, type RegionBrief, type RegionElement,
   type PatchOffer, delegateYardCandidates, yardDiagnostics, type YardDiagnostics, createBuilderCanvas,
@@ -299,7 +299,8 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const indoor = (point: { underRoof: boolean }) => point.underRoof;
   const floor = W * H - (W - 2 * DEPTH) * (H - 2 * DEPTH);
   const loot = placeExplicitLoot(brief, elements, [toolCase, ...stockroomSearch(brief, floor)].map(request => ({ ...request, accepts: indoor })), { liveAccess: true });
-  return context.attest(builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length }));
+  const result = builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
+  return context.attest(placeHazardSites(result, () => ({ anchors: [{ box: site, kind: 'turret' }] })));
 }
 
 /** Try a capped number of yard boxes, allowing the coordinator to move yard cords. */

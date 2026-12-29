@@ -37,6 +37,7 @@ export const OBSTACLE_TYPES: Readonly<Record<ObstacleKind, ObstacleType>> = Obje
   'hedge': type('low', 'pass', 'pass', 'pass'),
   // Mesh: eyes and bullets pass, grenades bounce (#1715).
   'chain-link': type('high', 'pass', 'pass', 'block'),
+  'concrete-barrier': type('low', 'pass', 'pass', 'pass'),
   // Furniture a contestant fights across (#1835). Lockers and shelves stand tall, as `container`s.
   'bed': type('low', 'pass', 'pass', 'pass'),
   'desk': type('low', 'pass', 'pass', 'pass'),

@@ -7,7 +7,8 @@ import { BUILDING_STYLES } from '../../../shared/building-styles.ts';
 import { sealedCells } from '../../kernel/sealed.ts';
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import {
-  OUTSIDE, builtRegion, expectPlaced, placedElements, createBuilderCanvas, createFillMask, reachableRoofGroups, realizeBuilding, rng, splitBuilding,
+  OUTSIDE, builtRegion, expectPlaced, placedElements, createBuilderCanvas, createFillMask, largestRectangle, reachableRoofGroups,
+  realizeBuilding, rng, splitBuilding, placeHazardSites, vacantGround,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
 import { classStyles, createTieredBuildingAppearance } from '../building/appearance.ts';
@@ -19,6 +20,7 @@ import { JOIN, blockGrid, planCityBlock, BLOCK, STREET, type CityBlock, type Cit
 import { depths } from './compound-complex.ts';
 import { dressOutside, furnishRooms, lootFloor, openingGround, placeRoomLoot, type Job } from './compound-dressing.ts';
 import { bays, cellsOf, shared, type CellBox, type Random } from './compound-plan.ts';
+import { searchedVehicle } from './roadside.ts';
 
 /*
  * The city `block` (#1835, 54.3, 20.3.5 "City blocks"): square buildings of one standard size in a grid of streets. Shops,
@@ -199,6 +201,21 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   const furniture = furnishRooms(rooms, room => JOBS[room.use], [...kept, ...loot.map(site => lootFloor(site, size))], random, size, 'block', []);
   const cars = parkCars(boxes, fill.has, [...kept, ...canopies], random, size);
   const outside = dressOutside(brief, (x, y) => fill.has(x, y) && !shut.has(`${x},${y}`), [...kept, ...glass, ...canopies, ...cars.map(c => c.box)], random, { label: 'block', per: 48, barrels: 1 });
+  if (brief.parameters?.regionYards === 'on') {
+    // A loading court beyond the grid. Leave the second bay empty and keep
+    // half a street clear on each side of the pair, including at the rear.
+    const paving = vacantGround(fill, [...outside, ...cars.map(c => c.element)], c => !shut.has(cellKey(c)));
+    const pair = 2 * CAR_BODY.wide;
+    const court = largestRectangle(paving, pair + STREET);
+    if (court) {
+      const flat = court.w >= court.h, ahead = random.next() < 0.5;
+      const x = court.x + Math.floor((court.w - (flat ? CAR_BODY.long : pair)) / 2);
+      const y = court.y + Math.floor((court.h - (flat ? pair : CAR_BODY.long)) / 2);
+      const facing = flat ? ahead ? 'E' : 'W' : ahead ? 'S' : 'N';
+      const van = searchedVehicle('block-delivery', x, y, size, facing, 'van', random.int(0, CAR_PAINTS.length - 1), 2);
+      cars.push({ element: van.element, box: van.space[0]! });
+    }
+  }
   // Cobalt over each crossing of the streets. The stretches between crossings stay dark for the shopfronts.
   const crossings = boxes.filter(b => boxes.some(o => o.x === b.x + BLOCK + STREET && o.y === b.y + BLOCK + STREET))
     .map((b): MoodLight => ({ shape: { x: b.x + BLOCK, y: b.y + BLOCK, w: STREET, h: STREET }, tint: 'cobaltBlue', intensity: 0.45, brightness: 1.6, edge: 2 }));
@@ -206,6 +223,7 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   // A room's area already covers its furniture.
   const areas = [...building, ...cars.map(c => c.element), ...outside].map(e => rect(e.x, e.y, e.template.w, e.template.h));
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('City blocks left their fill.');
-  return { ...builtRegion(brief, [...elements, ...lit], loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
+  const result = { ...builtRegion(brief, [...elements, ...lit], loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
     ways, brokenWindows: broken, awnings: canopies.length, cars: cars.length, unreachableRooms: rooms.filter(r => !depth.has(r.id)).length, missedOpenings: missed, furniture: furniture.length, outside: outside.length }), sealed };
+  return placeHazardSites(result, () => ({ anchors: cars.map(({ box }) => ({ box, kind: 'spider' })) }));
 }

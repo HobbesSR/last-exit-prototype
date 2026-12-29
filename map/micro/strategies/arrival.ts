@@ -1,4 +1,6 @@
 import { coverAround } from './cover.ts';
+import { functionalCourt, terminalPieces } from './functional-court.ts';
+import { lamp } from '../mood.ts';
 import {
   attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
   standingClearance, type BuiltRegion, type RegionBrief, builtRegion, placeExplicitLoot, siteStarterTools,
@@ -35,7 +37,7 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     minimumSpacing: Math.max(radius * 2, (spacing ?? 0) * size), ...(root ? { anchor: root } : {}) }).points;
   const coreElements = points.map(point => ({ kind: 'spawn' as const, ...point }));
   const firstSpawn = points[0];
-  const firstElementAppearance = firstSpawn ? (piece: { x: number; y: number }): ElementAppearance => {
+  const firstElementAppearance = firstSpawn && brief.parameters?.sceneLighting !== 'on' ? (piece: { x: number; y: number }): ElementAppearance => {
     const bounds = {
       x: Math.round(firstSpawn.x - size * 1.5 - piece.x),
       y: Math.round(firstSpawn.y - size * 1.5 - piece.y),
@@ -71,6 +73,7 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
   // guarantees, so cover keeps their ground and their walk from the spawn clear (#2004).
   const tools = siteStarterTools(brief, firstSpawn, starterToolCount(brief), { coreElements });
   const { elements } = coverAround(brief, points.map(point => ({ ...point, radius, reach })), root, {
+    pieces: terminalPieces(brief),
     pieceAppearance: () => ARRIVAL_COVER_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
     keepClear: starterToolRoom(brief, firstSpawn, tools),
@@ -80,5 +83,21 @@ export function buildArrival(brief: RegionBrief): BuiltRegion {
     { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
   ], { coreElements: sited });
 
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, sited));
+  const court = functionalCourt(brief, elements, ({ w, h }) => ({
+    ground: {
+      surfaces: [
+        { id: `${brief.id}:forecourt`, bounds: { x: 1, y: 1, w: w - 2, h: h - 2 }, material: 'slatePaving', alpha: 0.48, split: true },
+        { id: `${brief.id}:boarding-apron`, bounds: { x: 1, y: 1, w: 2, h: h - 2 }, material: 'coolConcrete', weathered: true, alpha: 0.32 },
+      ],
+      commercial: [{ id: `${brief.id}:old-coach-bays`, kind: 'parking-stripes',
+        bounds: { x: 3.5, y: 1.5, w: Math.min(6, w - 4.5), h: 3 }, color: 'storefrontTeal', count: 2, head: 'N' }],
+      wear: [
+        { id: `${brief.id}:forecourt-repair`, kind: 'patch-repair', bounds: { x: w - 4, y: h * 0.6, w: 2.5, h: 1.5 }, color: 'nightAsphalt', seamColor: 'slateShadow' },
+        { id: `${brief.id}:apron-crack`, kind: 'pavement-crack', bounds: { x: 1.2, y: h - 4, w: 1.6, h: 2 } },
+      ],
+    },
+    light: { shape: lamp(w - 1, h * 0.68, 'W', w - 2, Math.min(9, h - 2)), tint: 'cobaltBlue', intensity: 0.47, brightness: 1.7 },
+    accent: { shape: lamp(1, h * 0.24, 0.32, w * 0.48, 4), tint: 'sodiumAmber', intensity: 0.42, brightness: 1.7 },
+  }));
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...court], loot, sited));
 }

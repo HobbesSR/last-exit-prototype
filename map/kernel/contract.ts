@@ -115,6 +115,8 @@ export const bodiesOf = (parent: Pick<RegionBrief, 'bodies'>): Pick<RegionBrief,
 
 /** A point in world units, in the frame where cell (x, y) spans [x, x + 1) × [y, y + 1) times `cellSize`. */
 export interface Site { x: number; y: number }
+/** A region-global hazard candidate, with heading in radians for directed hazards. */
+export type HazardSite = Site & ({ kind: 'explosive-barrel' } | { kind: 'mine' | 'turret' | 'flame' | 'spider'; heading: number });
 /**
  * What a guarantee site can be: a core element a class rule asks for, a starter tool, or a region's extra
  * charger. The last two are asked for by brief parameter rather than by class rule (#1659, 20.3; #1834).
@@ -187,6 +189,7 @@ export interface RegionResult<Element = unknown> {
   elements: Element[];
   coreElements: CoreElementSite[];
   loot: LootSite[];
+  hazardSites?: HazardSite[];
   manifest: Record<string, number>;
   /**
    * Owned cells that are the map's outside, in row order (20.1 "Sealed cells", #1835). Absent when there are none.

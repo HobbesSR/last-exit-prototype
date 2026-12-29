@@ -90,10 +90,16 @@ export function buildBlockLots(brief: RegionBrief, observe?: BuildingObserver, o
   // an exhausted search into an apparently successful open block.
   if (plan.fallbackWork?.budgetExhausted) throw new WorkBudgetExceededError(plan.fallbackWork.limit, plan.fallbackWork.used);
   if (!plan.lots.length) return buildOpen(brief);
-  // Lots inherit the block's building styles (#2013). They go
-  // on the lot briefs before dispatch, so each child attests the brief the delegation retains.
-  const buildingStyles = brief.parameters?.buildingStyles;
-  const lots = typeof buildingStyles === 'string' ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, buildingStyles } })) : plan.lots;
+  // Give experiments and styles to the individual builders before they attest the lot briefs.
+  const { buildingStyles, regionYards, hazardSites, sceneLighting } = brief.parameters ?? {};
+  const inherited = {
+    ...(typeof buildingStyles === 'string' ? { buildingStyles } : {}),
+    ...(regionYards === 'on' ? { regionYards } : {}),
+    ...(hazardSites === 'on' ? { hazardSites } : {}),
+    ...(sceneLighting === 'on' ? { sceneLighting } : {}),
+  };
+  const lots = Object.keys(inherited).length
+    ? plan.lots.map(lot => ({ ...lot, parameters: { ...lot.parameters, ...inherited } })) : plan.lots;
   const registry = Object.fromEntries(LOT_TYPES.map(({ type, build }) => [type,
     { version: 'block-child-1', build: (child: RegionBrief, _context: unknown, childObserve?: BuildingObserver) => build(child, childObserve) }]));
   registry.open = { version: 'block-child-1', build: (child: RegionBrief) => buildOpen(child) };

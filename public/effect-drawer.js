@@ -25,6 +25,15 @@ export function sampleColour(track, age) {
 const fragments = [0, 0.34, 0.73, 1.09, 1.96, 2.31, 2.67, 3.75, 4.13, 4.47, 4.83, 5.18]
   .map(angle => ({ x: Math.cos(angle), y: Math.sin(angle) }));
 
+// Eight knots meet the spokes. The thread bows towards the centre between knots.
+// Use the same silhouette on the nest and on the brief snare at the hit position.
+const strand = Array.from({ length: 32 }, (_, i) => {
+  const angle = i * Math.PI / 16;
+  const radius = [1, 0.86, 0.82, 0.86][i % 4];
+  return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+});
+const thread = strand.map(() => ({ x: 0, y: 0 }));
+
 // Layers are local to the supplied anchor. A line ends there and starts at the
 // authorized source, or trails along the projected velocity. No retained clock.
 export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, pen, now } = {}) {
@@ -70,6 +79,20 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
           if (i === 4 || i === 7) continue;
           const a = fragments[i - 1], b = fragments[i];
           g.lineBetween(x + a.x * size, y + a.y * size, x + b.x * size, y + b.y * size);
+        }
+        break;
+      case 'strand':
+        for (let i = 0; i < strand.length; i++) {
+          thread[i].x = x + strand[i].x * size;
+          thread[i].y = y + strand[i].y * size;
+        }
+        g.strokePoints(thread, true);
+        if (layer.ends) {
+          // Pull from the four diagonal knots, clear of the name and health bar.
+          const outer = radius * layer.ends;
+          for (let i = 4; i < strand.length; i += 8) {
+            g.lineBetween(thread[i].x, thread[i].y, x + strand[i].x * outer, y + strand[i].y * outer);
+          }
         }
         break;
       case 'spokes': {

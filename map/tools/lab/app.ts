@@ -15,13 +15,14 @@ import type { ChainParams, PlacedSlot, SetPieceInstance } from "../../macro/src/
 import type { RegionBrief } from "../../kernel/contract.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import type { BrokenPromise } from "../../micro/diagnose.ts";
+import { firstDifference } from "../../micro/difference.ts";
 import { installDevLab } from "/dev/dev-lab.js";
 import { briefFragment } from "../../micro/brief-link.ts";
 import { stateFromFragment, validateLabState } from "../tool-state.ts";
 import { regionNotablePoints } from "../../micro/sdk.ts";
 import type { RegionNotablePoint } from "../../micro/sdk.ts";
 import type { RouteMeasure, RouteMethod } from "../routes.ts";
-import { liveChainParams, liveSeed } from "../../live.ts";
+import { liveChainParams, liveLibrary, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
 import { MAX_ARENA_SEED } from "../../../shared/simulation/rules.ts";
 import { captureLibrary, chainDraft, describeLibrary, getLibraryState, setLibraryState, renderChainLibrary } from "./chain-author.ts";
@@ -31,8 +32,9 @@ import { PARTS, addElementParts, partPaths } from "./parts.ts";
 import type { Part } from "./parts.ts";
 import { mountPlacementView } from "./placement-view.ts";
 import type { ChainLibrary } from "../../macro/src/chain/library.ts";
-import { MAP_LAB_STATE_VERSION, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, stateExperiments } from "../lab-state.ts";
+import { MAP_LAB_STATE_VERSION, REGION_EXPERIMENTS, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapStateLibrary, stateExperiments } from "../lab-state.ts";
 import type { MapExperiments, MapLabState } from "../lab-state.ts";
+import { serverExperiments } from "./server-experiments.ts";
 
 import { colour, createLayers, css } from "./layers.ts";
 import type { BuiltParts, Drill, Layer, Probe, Rgb, Rgba, Views } from "./layers.ts";
@@ -156,6 +158,9 @@ function chosenExperiments(): MapExperiments {
   return mapExperiments({
     skeleton,
     ...(skeleton !== "off" ? { skeletonExtraOpen: Number(select("skeletonExtraOpen").value) } : {}),
+    regionYards: select("regionYards").value,
+    hazardSites: select("hazardSites").value,
+    sceneLighting: select("sceneLighting").value,
   });
 }
 
@@ -166,26 +171,52 @@ function fillExperiments(experiments: MapExperiments): void {
   // The menu's values are written as authored ("0.30"), so match by number.
   const share = [...select("skeletonExtraOpen").options].find((option) => Number(option.value) === (experiments.skeletonExtraOpen ?? 0.15));
   if (share) select("skeletonExtraOpen").value = share.value;
+  for (const name of REGION_EXPERIMENTS) select(name).value = experiments[name] ?? "off";
 }
 
-/**
- * The library World and Placement both use: the chosen source, then the experiment toggles, applied
- * as the CLI and MCP apply them (`experimentLibrary`). A skeleton "off" also clears one a Chain
- * Library draft authored (review 721).
- */
-function chosenLibrary(): unknown {
-  if (select("librarySource").value === "bundled") return experimentLibrary(bundledLibrary(recipeParams()), chosenExperiments());
-  const draft = chainDraft();
-  const checked = validateLibrary(draft);
-  if (!checked.valid) throw new Error(`the Chain Library tab's draft isn't valid for the game: ${checked.errors.join("; ")}`);
-  return experimentLibrary(draft as ChainLibrary, chosenExperiments());
+/** A shared view must carry any departure from the bundled library,
+ * including classes styled by a particular server. */
+function libraryOverride(params: ChainParams, source: string): ChainLibrary | undefined {
+  if (source === "draft") return chainDraft();
+  if (source === "room") return liveLibrary(params, { buildingStyles: roomExperiments.buildingStyles });
+  return undefined;
+}
+
+/** A save embeds a library, including any class overrides. Restore the
+ * switches for Generate only if they reproduce the entire library. */
+function restoreRegionExperiments({ library, layout }: ToolMap): void {
+  if (select("librarySource").value === "draft") return;
+  if (select("zoneSize").value === "custom" && layout.params.mode !== "playground") return;
+  const controls = chosenExperiments();
+  const classes = Object.values(library.cellClasses);
+  for (const name of REGION_EXPERIMENTS) {
+    if (classes.every(entry => entry.params?.[name] === "on")) controls[name] = "on";
+    else delete controls[name];
+  }
+  for (const source of roomExperiments.buildingStyles ? ["room", "bundled"] : ["bundled"]) {
+    const base = libraryOverride(layout.params, source) ?? bundledLibrary(layout.params);
+    const candidate = experimentLibrary(base, controls);
+    if (firstDifference(library, candidate)) continue;
+    select("librarySource").value = source;
+    fillExperiments(controls);
+    break;
+  }
+}
+
+/** World and Placement build the same recipe a shared link, the CLI and MCP read. */
+function chosenLibrary(recipe: MapLabState): ChainLibrary {
+  if (recipe.library) {
+    const checked = validateLibrary(recipe.library);
+    if (!checked.valid) throw new Error(`the Chain Library tab's draft isn't valid for the game: ${checked.errors.join("; ")}`);
+  }
+  return mapStateLibrary(recipe);
 }
 
 function recipeState(): MapLabState {
+  const params = recipeParams(), library = libraryOverride(params, select("librarySource").value);
   return mapLabState({
     tool: "map", version: MAP_LAB_STATE_VERSION, seed: input("seed").value,
-    params: recipeParams(), experiments: chosenExperiments(),
-    ...(select("librarySource").value === "draft" ? { library: structuredClone(chainDraft()) } : {}),
+    params, experiments: chosenExperiments(), ...(library && { library }),
   });
 }
 
@@ -193,8 +224,9 @@ let solveWorker: Worker | null = null;
 let placementRecipe: MapLabState | undefined;
 const solveView = mountPlacementView($("solveView"), () => {
   try {
-    const seed = input("seed").value, params = recipeParams(), library = chosenLibrary() as ChainLibrary;
-    placementRecipe = recipeState();
+    const recipe = recipeState();
+    const { seed, params } = recipe, library = chosenLibrary(recipe);
+    placementRecipe = recipe;
     const skeletonAlgo = select("skeleton").value;
     solveView.pending(`Seed ${seed} · ${params.mode} · ${params.zoneWidth} × ${params.zoneHeight} · ${library.name} · source ${select("librarySource").value} · largest first${skeletonAlgo !== 'off' ? ` · skeleton ${skeletonAlgo} (+${Math.round((Number(select("skeletonExtraOpen").value) || 0) * 100)}% open)` : ''}`);
     solveWorker = ask(solveWorker, { kind: "placement", seed, params, library }, reply => {
@@ -247,8 +279,8 @@ $("solveRandom").onclick = () => {
 /** Set the recipe to a room's (53 "Play in the game"), with a room seed, and generate. */
 function useRoomRecipe(): void {
   fillParams(liveChainParams());
-  select("librarySource").value = "bundled";
-  fillExperiments({});
+  select("librarySource").value = roomSource;
+  fillExperiments(roomExperiments);
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -278,9 +310,9 @@ function setStatus(text: string, bad = false): void {
 function generateMap(opened: Partial<MapLabState> = {}): void {
   let request: LabRequest, state: Shared;
   try {
-    request = { kind: "generate", seed: input("seed").value, params: recipeParams(), library: chosenLibrary() };
     const { region: _region, ...kept } = opened;
     const recipe = recipeState();
+    request = { kind: "generate", seed: recipe.seed, params: recipe.params, library: chosenLibrary(recipe), roomExperiments };
     state = { state: { ...kept, ...recipe, experiments: stateExperiments(kept.experiments, recipe.experiments) } };
   } catch (failure) {
     return fail(failure);
@@ -333,6 +365,7 @@ function show(next: ToolMap): void {
   routesWorker = null;
   routes = null;
   fillParams(map.layout.params);
+  if ("why" in shared) restoreRegionExperiments(map);
   input("seed").value = map.layout.seed;
   const { width, height } = views.resolved;
   regionAt = new Int32Array(width * height).fill(-1);
@@ -835,7 +868,10 @@ function renderInspector(): void {
 /** The shared tooltip follows the pointer over the inspector's current cell. */
 function showTooltip(event: PointerEvent): void {
   const at = cellAt(event);
-  canvas.dataset.tip = at ? inspection(at).filter(Boolean).slice(0, 5).join("\n") : "";
+  const lines = at ? inspection(at).filter(Boolean) : [];
+  const hazards = LAYERS.find((layer) => layer.id === "hazards");
+  const shown = hazards?.on ? [...lines.filter((line) => line.startsWith("Hazard:")), ...lines.filter((line) => !line.startsWith("Hazard:"))] : lines;
+  canvas.dataset.tip = shown.slice(0, 5).join("\n");
 }
 
 // ── Saving and loading ──────────────────────────────────────────────────────
@@ -852,7 +888,7 @@ input("load").onchange = async () => {
   busy = true;
   setStatus(`Reading ${file.name}…`);
   // A saved map carries its own library and cell size, which a link doesn't; the map itself is what to share.
-  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()) },
+  mapWorker = ask(mapWorker, { kind: "read", saved: new Uint8Array(await file.arrayBuffer()), roomExperiments },
     (reply) => received(reply, { why: "a loaded map carries its own library, which a link doesn't; share the saved map instead" }));
 };
 
@@ -1168,6 +1204,15 @@ async function applyView(raw: { tool: string }) {
 }
 
 fillParams(DEFAULT_CHAIN_PARAMS);
+// Before any link is opened, since a link states its own.
+const roomExperiments = await serverExperiments();
+const roomSource = roomExperiments.buildingStyles ? "room" : "bundled";
+if (roomExperiments.buildingStyles) {
+  const source = select("librarySource");
+  source.add(new Option("Bundled with room styles", "room"), 1);
+  source.value = roomSource;
+}
+fillExperiments(roomExperiments);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
   tools: ["map", "library"],

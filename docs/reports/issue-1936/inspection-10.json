@@ -1,0 +1,20 @@
+[
+  { "name": "checkpoint", "x": 6024, "y": 2160, "zoom": 1.12, "actor": { "x": 5994, "y": 2076 }, "tick": 2 },
+  { "name": "checkpoint-gray", "x": 6024, "y": 2160, "zoom": 1.12, "gray": true, "actor": { "x": 5994, "y": 2076 }, "tick": 2 },
+  { "name": "checkpoint-z50", "x": 6024, "y": 2160, "zoom": 0.5, "actor": { "x": 5994, "y": 2076 }, "tick": 2 },
+  { "name": "checkpoint-z28", "x": 6024, "y": 2160, "zoom": 0.28, "actor": { "x": 5994, "y": 2076 }, "tick": 2 },
+  { "name": "checkpoint-z20", "x": 6024, "y": 2160, "zoom": 0.2, "actor": { "x": 5994, "y": 2076 }, "tick": 2 },
+  { "name": "inside", "x": 5896, "y": 2284, "zoom": 1.12, "actor": { "x": 5832, "y": 2274 }, "tick": 2 },
+  { "name": "inside-gray", "x": 5896, "y": 2284, "zoom": 1.12, "gray": true, "actor": { "x": 5832, "y": 2274 }, "tick": 2 },
+  { "name": "inspection", "x": 5730, "y": 2148, "zoom": 1.12, "actor": { "x": 5788, "y": 2144 }, "tick": 2 },
+  { "name": "fog-approach", "x": 5788, "y": 2144, "zoom": 1.12, "actor": { "x": 5788, "y": 2144 }, "tick": 2, "fog": true },
+  { "name": "fog-lane", "x": 5994, "y": 2076, "zoom": 1.12, "actor": { "x": 5994, "y": 2076 }, "tick": 2, "fog": true },
+  { "name": "fog-post", "x": 5832, "y": 2274, "zoom": 1.288, "actor": { "x": 5832, "y": 2274 }, "tick": 2, "fog": true },
+  { "name": "fog-stand", "x": 6184, "y": 2160, "zoom": 1.12, "actor": { "x": 6184, "y": 2160 }, "tick": 2, "fog": true },
+  { "name": "power", "x": 13520, "y": 4320, "zoom": 1.12, "actor": { "x": 13540, "y": 4259 }, "tick": 1 },
+  { "name": "power-gray", "x": 13520, "y": 4320, "zoom": 1.12, "gray": true, "actor": { "x": 13540, "y": 4259 }, "tick": 1 },
+  { "name": "power-z50", "x": 13520, "y": 4320, "zoom": 0.5, "actor": { "x": 13540, "y": 4259 }, "tick": 1 },
+  { "name": "platform", "x": 14388, "y": 4020, "zoom": 1.12, "actor": { "x": 14360, "y": 4076 }, "tick": 1 },
+  { "name": "platform-gray", "x": 14388, "y": 4020, "zoom": 1.12, "gray": true, "actor": { "x": 14360, "y": 4076 }, "tick": 1 },
+  { "name": "platform-z50", "x": 14388, "y": 4020, "zoom": 0.5, "actor": { "x": 14360, "y": 4076 }, "tick": 1 }
+]

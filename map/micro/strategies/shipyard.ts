@@ -1,14 +1,16 @@
-import { moodLights, type MoodLight } from '../mood.ts';
-import { rect } from '../../../shared/shape.ts';
+import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
+import { bounds, rect } from '../../../shared/shape.ts';
+import type { Box } from '../../../shared/types.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
-  attestPortalConnectivity,
-  connectedBays, largestRectangle, createFillMask, createLootField, expectPlaced, placedElements,
-  reachPerimeter, draw, rng, builtRegion, type BuiltRegion, type LootPlacementRequest, type RegionBrief, type RegionElement,
+  attestPortalConnectivity, placeHazardSites,
+  cellKey, connectedBays, rectangularBays, largestRectangle, createLootField, expectPlaced, placedElements, spareGround, vacantGround,
+  reachPerimeter, draw, rng, builtRegion, type BuiltRegion, type Cell, type LootPlacementRequest, type RegionBrief, type RegionElement,
   liveCord, hintsOfStrength, portalApproaches, unfilledRegion,
 } from '../sdk.ts';
 import { OPEN_FREIGHT, type OpenFreightParams } from '../placeables/open-freight.ts';
 import { SHIPPING_CONTAINER_WIDTH as WIDTH } from '../placeables/shipping-container.ts';
+import { layLot, stockSpareGround } from './laydown.ts';
 
 const EDGE = CELL_SCALE.doorway;
 const AISLE = EDGE + 1;
@@ -26,13 +28,8 @@ interface Load {
 
 /** Fit each arm on its own axis. Group short loads in pairs facing a shared apron.
  * Long loads are always traversable and never span the cross-aisle between pairs. */
-function* freightRows(brief: RegionBrief): Generator<Load> {
-  const mask = createFillMask(brief);
-  if (!mask.cells.length) return;
-  const minimum = WIDTH + 2 * EDGE;
-  const primary = largestRectangle(mask, minimum, SHORT + 2 * EDGE);
-  if (!primary) return;
-  for (const bay of connectedBays(mask, primary, minimum, SHORT + 2 * EDGE)) {
+function* freightRows(brief: RegionBrief, bays: readonly Box[]): Generator<Load> {
+  for (const bay of bays) {
     const alongX = bay.w > bay.h || (bay.w === bay.h && draw(brief.seed, bay.x, bay.y, 1) < 0.5);
     const span = Math.max(bay.w, bay.h) - 2 * EDGE;
     const depth = Math.min(bay.w, bay.h) - 2 * EDGE;
@@ -95,10 +92,22 @@ function freightLoot(brief: RegionBrief, elements: RegionElement[], loads: Load[
 }
 
 /** Two floodlights over each yard, cobalt from one corner and amber from the opposite one, with a dark band where neither reaches. */
-function floodlights(brief: RegionBrief): MoodLight[] {
-  const minimum = WIDTH + 2 * EDGE, mask = createFillMask(brief), primary = largestRectangle(mask, minimum, SHORT + 2 * EDGE);
-  if (!primary) return [];
-  return [...connectedBays(mask, primary, minimum, SHORT + 2 * EDGE)].flatMap(({ x, y, w, h }): MoodLight[] => {
+function floodlights(brief: RegionBrief, elements: readonly RegionElement[], bays: readonly Box[]): MoodLight[] {
+  if (brief.parameters?.sceneLighting === 'on') {
+    // Working lights skim opposite outer aisles. Freight interrupts their reach and the middle of the yard stays dark.
+    return [...bays]
+      .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 3).flatMap(({ x, y, w, h }): MoodLight[] => {
+        const alongX = w >= h, flip = draw(brief.seed, x, y, 40) < 0.5;
+        const reach = Math.min(18, (alongX ? w : h) * 0.44), wide = Math.min(6, (alongX ? h : w) * 0.4);
+        const low = alongX ? lamp(x + 1, y + 1.5, 'E', reach, wide) : lamp(x + 1.5, y + 1, 'S', reach, wide);
+        const high = alongX ? lamp(x + w - 1, y + h - 1.5, 'W', reach, wide) : lamp(x + w - 1.5, y + h - 1, 'N', reach, wide);
+        return [
+          ...clearLamp(brief, elements, { shape: flip ? high : low, tint: 'cobaltBlue', intensity: 0.48, brightness: 1.8 }),
+          ...clearLamp(brief, elements, { shape: flip ? low : high, tint: 'sodiumAmber', intensity: 0.4, brightness: 1.65 }),
+        ];
+      });
+  }
+  return bays.flatMap(({ x, y, w, h }): MoodLight[] => {
     const reach = 0.82, flip = draw(brief.seed, x, y, 40) < 0.5, right = x + w, bottom = y + h;
     const [a, b] = flip ? [[{ x: right, y }, { x: right - w * reach, y }, { x: right, y: y + h * reach }], [{ x, y: bottom }, { x: x + w * reach, y: bottom }, { x, y: bottom - h * reach }]]
       : [[{ x, y }, { x: x + w * reach, y }, { x, y: y + h * reach }], [{ x: right, y: bottom }, { x: right - w * reach, y: bottom }, { x: right, y: bottom - h * reach }]];
@@ -112,8 +121,15 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   const size = brief.cellSize, runs = hintsOfStrength(brief, 'strong').hints ?? [];
   const coordinator = liveCord(brief, 'Shipyard');
   const stage = coordinator.stage();
+  const expanded = brief.parameters?.regionYards === 'on';
+  const mask = stage.canvas.fill, minimum = WIDTH + 2 * EDGE;
+  const primary = mask.cells.length ? largestRectangle(mask, minimum, SHORT + 2 * EDGE) : undefined;
+  // A freight bay in a second arm needn't touch the first rectangle. The same live
+  // cord proves the routes through the neck between them and around both banks.
+  const fit = expanded ? rectangularBays : connectedBays;
+  const bays = primary ? fit(mask, primary, minimum, SHORT + 2 * EDGE) : [];
   const offered: Load[] = [];
-  for (const load of freightRows(brief)) {
+  for (const load of freightRows(brief, bays)) {
     const { x, y, alongX, opening } = load;
     const length = load.length === LONG ? '20' : '10';
     const placed = expectPlaced(OPEN_FREIGHT.build({ length, alongX, opening }, size));
@@ -134,7 +150,8 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
   }
   const kept = stage.flush();
   const loads = offered.filter((_, i) => kept[i]);
-  if (!loads.length) return unfilledRegion(brief);
+  if (!loads.length) return expanded && mask.cells.length && largestRectangle(mask, 6)
+    ? layLot(brief, 'freight') : unfilledRegion(brief);
   // Keep a full bypass even where the hinted fence would intrude into a tight bay.
   const bypass = loads.map(({ x, y, alongX, length }) => rect((x - EDGE) * size, (y - EDGE) * size,
     ((alongX ? length : WIDTH) + 2 * EDGE) * size, ((alongX ? WIDTH : length) + 2 * EDGE) * size));
@@ -143,12 +160,39 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
     kind: 'chain-link', thickness: 0.125, minLength: 2, label: 'yard-edge-wall',
     avoid: [...portalApproaches(brief, 'Shipyard'), ...bypass],
   });
+  // An undersized offcut can still hold a pallet bank. Keep narrow tails empty.
+  // Laydown measures its two-cell clearance from each load's full shell, including open ends.
+  let stocked = 0;
+  if (expanded) {
+    const lanes = bypass.map(bounds);
+    const reserved = new Set(mask.cells.filter(c => lanes.some(b => c.x * size >= b.x && c.x * size < b.x + b.w
+      && c.y * size >= b.y && c.y * size < b.y + b.h)).map(cellKey));
+    const spare = new Set(spareGround(mask.cells, reserved, 6).flatMap(parcel => parcel.cells.map(cellKey)));
+    if (spare.size) {
+      const within = (c: Cell) => spare.has(cellKey(c));
+      stocked = stockSpareGround(brief, coordinator, 'freight', { within });
+      // A busy waterfront can spend the whole stock allowance at the edges.
+      // Try one more group in a square as broad as a short load, off the bypass.
+      const pad = largestRectangle(vacantGround(mask, coordinator.elements, within), SHORT);
+      if (pad) {
+        const x = pad.x + Math.floor(pad.w / 2), y = pad.y + Math.floor(pad.h / 2);
+        stocked += stockSpareGround(brief, coordinator, 'freight', { within: c => c.x === x && c.y === y });
+      }
+    }
+  }
   const elements = [...coordinator.elements];
-  return attestPortalConnectivity(
-    builtRegion(brief, [...elements, ...moodLights(brief, () => floodlights(brief))], freightLoot(brief, elements, loads), [], {
-      fences: fence.elements.length, loads: loads.length, sealed: loads.filter(l => l.opening === 'sealed').length,
-      through: loads.filter(l => l.opening === 'both').length,
-      long: loads.filter(l => l.length === LONG).length,
-    }),
-  );
+  const result = builtRegion(brief, [...elements, ...moodLights(brief, () => floodlights(brief, elements, bays))], freightLoot(brief, elements, loads), [], {
+    ...(stocked ? { stocked } : {}),
+    fences: fence.elements.length, loads: loads.length, sealed: loads.filter(l => l.opening === 'sealed').length,
+    through: loads.filter(l => l.opening === 'both').length,
+    long: loads.filter(l => l.length === LONG).length,
+  });
+  // Never in a mouth. Sealed loads watch the cross-aisle, the sides of open loads carry mines.
+  return attestPortalConnectivity(placeHazardSites(result, () => ({
+    witness: coordinator.witness,
+    anchors: loads.map(({ x, y, alongX, length, opening }) => ({
+      box: { x, y, w: alongX ? length : WIDTH, h: alongX ? WIDTH : length },
+      kind: opening === 'sealed' ? 'turret' : 'mine', faces: alongX ? ['N', 'S'] : ['E', 'W'],
+    })),
+  })));
 }
