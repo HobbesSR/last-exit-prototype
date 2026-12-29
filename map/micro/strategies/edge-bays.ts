@@ -1,6 +1,6 @@
 import { bounds, circle, polygon, type Shape } from '../../../shared/shape.ts';
 import type { Vec2 } from '../../../shared/types.ts';
-import { elementShapes, rng, shapesOverlap, type CanvasAssembly, type ProspectiveParcels, type RegionElement, type RegionMask, type RegionRandom } from '../sdk.ts';
+import { commitEach, elementShapes, rng, shapesOverlap, type CanvasAssembly, type ProspectiveParcels, type RegionElement, type RegionMask, type RegionRandom } from '../sdk.ts';
 import { apart } from './laydown.ts';
 
 /*
@@ -25,7 +25,7 @@ const HALF = 0.25, END = 0.45;
 const WAY = 2;
 /** The shortest spur worth standing, and the longest, in cells. */
 const SHORTEST = 1.75, LONGEST = 9;
-/** How much shorter each new try is when the cord refuses a spur, and how many there are. */
+/** How much shorter a refused spur is offered again, in cells, and how often one is offered. */
 const SHORTER = 1, TRIES = 3;
 /** Cells a turned end reaches past the spur's side, and the length of a fallen middle. */
 const TURNED = 2, FALLEN = 1.5;
@@ -97,8 +97,8 @@ function heap(face: WallFace, along: number, out: number, random: RegionRandom, 
 export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], ground: RegionMask, seed: number): void {
   const size = ground.cellSize, random = rng(seed, 'edge-bays');
   const room = (assembly: CanvasAssembly): boolean => assembly.extents!.every(shape => cord.fits(shape));
+  /** What stands or is about to be offered. */
   const stood: Shape[] = [];
-  const take = (assembly: CanvasAssembly): boolean => cord.commit(assembly) && stood.push(...assembly.extents!) > 0;
   /** Whether every corner of a spur clear of the wall leaves a way to what stands already, so two never shut a pocket. */
   const apartFromOthers = (assembly: CanvasAssembly, { at, out }: WallFace): boolean => assembly.extents!.every(shape => shape.kind !== 'polygon'
     || shape.points.every(p => { const x = shape.x + p.x, y = shape.y + p.y;
@@ -110,31 +110,44 @@ export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], 
     for (; d < 30; d += STEP) { const p = point(d, 0); if (!ground.has(Math.floor(p.x / size), Math.floor(p.y / size))) break; }
     return d - STEP;
   };
-  const standSpur = (face: PierFace): boolean => {
+  // Each accepted spur may bend every cord, which is most of the cost on a large region (20.10). So pieces are chosen first
+  // and offered together, and only a refused spur is offered again, shorter.
+  const offer = <T extends { built: CanvasAssembly }>(chosen: readonly T[]): T[] => {
+    const kept = commitEach(cord, chosen.map(({ built }) => built)), refused = chosen.filter((_, i) => !kept[i]);
+    for (const { built } of refused) for (const shape of built.extents!) stood.splice(stood.indexOf(shape), 1);
+    return refused;
+  };
+  const choose = (built: CanvasAssembly | undefined): CanvasAssembly | undefined => { if (built) stood.push(...built.extents!); return built; };
+  /** The longest spur up to `longest` that has room, in its own form or plain. */
+  const spurAt = (face: PierFace, longest: number): { face: PierFace; length: number; built: CanvasAssembly } | undefined => {
     const form = FORMS[random.int(0, FORMS.length - 1)]!;
-    let refused = 0;
-    for (let length = Math.min(LONGEST, reach(face) - WAY); length >= SHORTEST && refused < TRIES;) {
-      const built = [spur(face, length, form, random, size), spur(face, length, 'plain', random, size)].find(built => room(built) && apartFromOthers(built, face));
-      if (!built) { length -= STEP; continue; }
-      if (take(built)) return true;
-      refused++; length -= SHORTER;
+    for (let length = longest; length >= SHORTEST; length -= STEP) {
+      const built = choose([form, 'plain' as const].map(f => spur(face, length, f, random, size)).find(b => room(b) && apartFromOthers(b, face)));
+      if (built) return { face, length, built };
     }
-    return false;
+    return undefined;
   };
-  const standHeap = (face: WallFace): boolean => {
+  const heapAt = (face: WallFace): CanvasAssembly | undefined => {
     const roll = { along: random.next(), out: random.next() };
-    for (const share of [1, 0.75]) {
-      const built = heap(face, (HEAP.along[0] + HEAP.along[1] * roll.along) * share, (HEAP.out[0] + HEAP.out[1] * roll.out) * share, random, size);
-      if (room(built) && take(built)) return true;
-    }
-    return false;
+    return choose([1, 0.75].map(share => heap(face, (HEAP.along[0] + HEAP.along[1] * roll.along) * share, (HEAP.out[0] + HEAP.out[1] * roll.out) * share, random, size))
+      .find(b => room(b) && !b.extents!.some(shape => stood.some(other => shapesOverlap(shape, other)))));
   };
-  let spurNext = true;
+  // Every other pier, or the next that has room.
+  const spurs: NonNullable<ReturnType<typeof spurAt>>[] = [], bare: number[] = [];
+  let due = true;
   piers.forEach((pier, i) => {
-    if (spurNext && standSpur(pier)) { spurNext = false; return; }
-    const sides = [piers[i - 1]?.next, pier.next].filter(side => side !== undefined);
-    if (random.next() < 0.5) sides.reverse();
-    sides.some(standHeap);
-    spurNext = true;
+    const planned = due ? spurAt(pier, Math.min(LONGEST, reach(pier) - WAY)) : undefined;
+    if (planned) spurs.push(planned); else bare.push(i);
+    due = !planned;
   });
+  let refused = offer(spurs);
+  for (let tries = 1; tries < TRIES && refused.length; tries++)
+    refused = offer(refused.map(({ face, length }) => spurAt(face, length - SHORTER)).filter(planned => planned !== undefined));
+  const heaps = bare.flatMap(i => {
+    const sides = [piers[i - 1]?.next, piers[i]!.next].filter(side => side !== undefined);
+    if (random.next() < 0.5) sides.reverse();
+    for (const side of sides) { const built = heapAt(side); if (built) return [{ built }]; }
+    return [];
+  });
+  offer(heaps);
 }
