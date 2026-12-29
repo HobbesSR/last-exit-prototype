@@ -79,10 +79,15 @@ export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): Spr
   if (!count) return { points: [], requested: count, shortfall: 0, minimumSpacing: null };
 
   const candidates: Vec2[] = [];
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const point = { x: mask.bounds.x + (x + .5) * step, y: mask.bounds.y + (y + .5) * step };
-    const disc = circle(point.x, point.y, radius);
-    if (mask.contains(disc) && !exclusions.some(shape => shapesOverlap(disc, shape))) candidates.push(point);
+  // Only owned cells are visited, so the work follows the region and not its box. Each row of cells is passed twice,
+  // its upper half and then its lower, which keeps the lattice's row-major order.
+  for (let from = 0, to = 0; from < mask.cells.length; from = to) {
+    while (to < mask.cells.length && mask.cells[to]!.y === mask.cells[from]!.y) to++;
+    for (const below of [.5, 1.5]) for (let i = from; i < to; i++) for (const right of [.5, 1.5]) {
+      const cell = mask.cells[i]!, point = { x: cell.x * mask.cellSize + right * step, y: cell.y * mask.cellSize + below * step };
+      const disc = circle(point.x, point.y, radius);
+      if (mask.contains(disc) && !exclusions.some(shape => shapesOverlap(disc, shape))) candidates.push(point);
+    }
   }
 
   const centre = options.anchor || mask.cells.reduce((sum, cell) => ({

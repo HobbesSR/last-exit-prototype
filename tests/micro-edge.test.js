@@ -54,10 +54,21 @@ test('without an outline an edge region is open ground, and a malformed outline 
   assert.deepEqual(buildRegion(brief(SOUTH, {})).elements, []);
   for (const bad of [[[{ x: 0, y: 0 }]], [[{ x: 0, y: 0 }, { x: 0, y: 0 }]], [[{ x: 0, y: 0 }, { x: NaN, y: 1 }]], 'curve'])
     assert.match(briefShapeErrors(brief(SOUTH, { outline: bad })).join(' '), /outline/);
+  // A file or link may carry any outline, and the builder walks all of it, so a small region refuses a long one.
+  const small = outline => ({ ...chainBrief({ id: 'edge', seed: 5, type: 'edge', cells: cellsOf(4, 4), portals: [] }), outline });
+  const line = (count, length) => [Array.from({ length: count + 1 }, (_, i) => ({ x: i * length * SIZE, y: 0 }))];
+  assert.doesNotMatch(briefShapeErrors(small(line(5, 6))).join(' '), /outline/);
+  for (const long of [line(1, 1e9), line(1000, .01)]) {
+    assert.match(briefShapeErrors(small(long)).join(' '), /outline is too long/);
+    assert.throws(() => buildRegion(small(long)), /outline is too long/);
+  }
 });
 
 test('a long thin region is weighed by its cells, not its box, when points are spread in it', () => {
   // A diagonal two cells thick: its box holds far more half-cell points than one call may weigh.
   const thin = cellsOf(200, 200, (x, y) => x === y || x === y + 1);
-  assert.equal(spreadPoints(createRegionMask({ cells: thin, cellSize: SIZE }), { count: 3, radius: 10 }).points.length, 3);
+  const mask = createRegionMask({ cells: thin, cellSize: SIZE });
+  let visited = 0;
+  assert.equal(spreadPoints({ ...mask, contains: shape => { visited++; return mask.contains(shape); } }, { count: 3, radius: 10 }).points.length, 3);
+  assert.equal(visited, thin.length * 4, 'and only its own half-cells are visited');
 });
