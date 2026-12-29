@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import curve from "../content/arena-curve.json" with { type: "json" };
-import { arenaEdge, arenaOutline, EDGE_CLASS, EDGE_TILE, mapTiles } from "../src/chain/arena-edge.ts";
+import { arenaEdge, arenaOutline, EDGE_CLASSES, EDGE_TILE, mapTiles } from "../src/chain/arena-edge.ts";
 import { bundledLibrary } from "../src/chain/bundled-library.ts";
 import { declaredGrid, gridSize, layoutViolations } from "../src/chain/declared-grid.ts";
 import { CHAIN_TILE_SIZE } from "../src/chain/library.ts";
@@ -81,18 +81,55 @@ test("a rounded edge keeps every core tile and adds a symmetric, joined ring of 
   }
 });
 
-test("rounded layouts pass the proof's gate, with the band joined up and only small set pieces behind it", () => {
-  for (const [name, seed] of [["inscribed", "arena-1"], ["enclosing", "arena-2"]] as const) {
+test("the band is cut into sections, and no two that meet are one region or have a portal between them", () => {
+  for (const [w, h] of SIZES) for (const name of ROUNDED) {
+    const { added, designs } = arenaEdge(at(w, h, name))!, label = `${w}x${h} ${name}`, tiles = new Map(bundledLibrary(at(w, h, name)).tiles.map((tile) => [tile.id, tile]));
+    assert.deepEqual([...designs.keys()].sort(), [...added].filter(([, kind]) => kind === "edge").map(([tile]) => tile).sort(), label);
+    let cuts = 0;
+    for (const [tile, id] of designs) {
+      const [x, y] = tile.split(",").map(Number) as [number, number], design = tiles.get(id)!;
+      for (const [next, mine, theirs] of [[`${x + 1},${y}`, "v:6,", "v:0,"], [`${x},${y + 1}`, "h:6,", "h:0,"]] as const) {
+        const other = tiles.get(designs.get(next) ?? "");
+        if (!other) continue;
+        const cut = other.defaultCellClass !== design.defaultCellClass;
+        if (cut) cuts++;
+        for (let k = 0; k < CHAIN_TILE_SIZE; k++) for (const [side, key] of [[design, mine], [other, theirs]] as const)
+          assert.equal(side.segments?.[`${key}${k}`]?.passability, cut ? "not-passable-hint" : undefined, `${label} ${tile} ${next}`);
+      }
+    }
+    assert.ok(cuts > 0, label);
+    // Every section has a way out: some side on the ground behind it that is not closed.
+    const slots = new Set(layoutSlots(at(w, h, name)).map(({ x, y }) => `${x},${y}`)), seen = new Set<string>();
+    for (const first of designs.keys()) {
+      if (seen.has(first)) continue;
+      const section = [first], own = (tile: string) => tiles.get(designs.get(tile) ?? "")?.defaultCellClass;
+      let ways = 0;
+      seen.add(first);
+      for (const tile of section) {
+        const [x, y] = tile.split(",").map(Number) as [number, number];
+        for (const [next, line] of [[`${x},${y - 1}`, "h:0,"], [`${x + 1},${y}`, "v:6,"], [`${x},${y + 1}`, "h:6,"], [`${x - 1},${y}`, "v:0,"]] as const) {
+          if (designs.has(next)) { if (own(next) === own(tile) && !seen.has(next)) { seen.add(next); section.push(next); } }
+          else if (slots.has(next) && !tiles.get(designs.get(tile)!)!.segments?.[`${line}0`]) ways++;
+        }
+      }
+      assert.ok(ways >= 1, `${label}: the section at ${first} has no way out`);
+    }
+  }
+});
+
+test("rounded layouts pass the proof's gate, with the band in sections and only small set pieces behind it", () => {
+  for (const [name, seed, sections] of [["inscribed", "arena-1", 16], ["enclosing", "arena-2", 28]] as const) {
     const params = at(12, 6, name), library = bundledLibrary(params), label = `${name} ${seed}`;
     const layout = placement(seed, params, library), arena = arenaEdge(params)!;
     const resolved = resolution(layout, library), found = regions(resolved, seed);
     assert.deepEqual([...layoutViolations(declaredGrid(layout, library)), ...proofViolations(proof(found), found, library)], [], label);
     for (const cell of arena.beyond) assert.equal(resolved.cells[cell], "", label);
     for (const slot of layout.slots)
-      assert.equal(slot.design === EDGE_TILE, arena.added.get(`${slot.col},${slot.row}`) === "edge", `${label} ${slot.col},${slot.row}`);
-    // Inscribed, the core's middle corners part each quadrant's two notches. Enclosing, the band passes outside
-    // them, and each of the curve's four tips holds one more piece, parted from the rest by the end zones' corners.
-    assert.equal(found.regions.filter((region) => region.class === EDGE_CLASS).length, 8, label);
+      assert.equal(slot.design.startsWith(`${EDGE_TILE}/`), arena.added.get(`${slot.col},${slot.row}`) === "edge", `${label} ${slot.col},${slot.row}`);
+    // The core's corners part the band into eight pieces either way, and each is cut into sections of about 30 cells.
+    const band = new Set(found.regions.filter((region) => (EDGE_CLASSES as readonly string[]).includes(region.class)).map((region) => region.id));
+    assert.equal(band.size, sections, label);
+    assert.deepEqual(found.portals.filter(({ a, b }) => band.has(a) && band.has(b)), [], `${label}: the way from one section to the next is through the regions behind`);
     // Every edge region's brief carries the curve, and no other does.
     for (const brief of mapViews({ layout, library, cellSize: 48, build: "", results: [] }).briefs) {
       assert.equal(brief.outline !== undefined, brief.type === "edge", `${label} ${brief.id}`);

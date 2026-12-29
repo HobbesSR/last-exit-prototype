@@ -10,7 +10,7 @@ import type { PlacementTraceDetail, PlacementTraceEvent } from "./placement-trac
 import { libraryFingerprint } from "../coding.ts";
 import { solveWfc, wfcIterationCap } from "../wfc.ts";
 import type { TileOption, WfcAccept, WfcCompatibility, WfcGrid } from "../wfc.ts";
-import { arenaEdge, EDGE_TILE, mapTiles } from "./arena-edge.ts";
+import { arenaEdge, EDGE_CLASSES, EDGE_TILE, mapTiles } from "./arena-edge.ts";
 import { orientedDesigns } from "./declared-grid.ts";
 import { openFaceRule } from "./open-face.ts";
 import type { OrientedDesign } from "./declared-grid.ts";
@@ -333,7 +333,8 @@ function sample(
   // The band along the curve is settled before anything is drawn. Behind it, only small pieces may stand (#2225).
   const added = arena?.added;
   if (added) mask.forEach(({ x, y }, j) => {
-    if (added.get(`${x},${y}`) === "edge") assigned[j] = { design: EDGE_TILE, orientation: 0 };
+    const design = arena.designs.get(`${x},${y}`);
+    if (design) assigned[j] = { design, orientation: 0 };
   });
 
   const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, own.columns, own.rows, random) : [];
@@ -508,7 +509,7 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
   const zones = new Map(makeZones(params, plan).map((zone) => [zone.id, zone]));
   const mask = layoutSlots(params, plan);
 
-  if (arenaEdge(params) && !library.tiles.some((tile) => tile.id === EDGE_TILE))
+  if (arenaEdge(params) && !EDGE_CLASSES.every((cellClass) => library.cellClasses[cellClass]))
     throw new Error(`library ${library.name} has no ${EDGE_TILE} tile, which a rounded arena edge needs; use the bundled library`);
 
   // A core element class is painted only inside its owning set pieces (51.11, "Core elements"), so

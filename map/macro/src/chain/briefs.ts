@@ -15,7 +15,7 @@ import type { CoreElementKind, Hint, HintStrength, Portal, RegionBrief, ZoneCont
 import type { Run } from "../../../kernel/run.ts";
 import { applyClearConstraints, clearFootprint } from "../../../kernel/margins.ts";
 import { isCellSize } from "../../../kernel/scale.ts";
-import { EDGE_CLASS, edgeNear } from "./arena-edge.ts";
+import { edgeNear } from "./arena-edge.ts";
 import { gridSize } from "./declared-grid.ts";
 import { countParamsProblem, resolveCount } from "./library.ts";
 import type { ChainParams, LayoutPortal, MacroStages, ResolvedLayout, SegmentKey, Zone } from "./types.ts";
@@ -175,7 +175,7 @@ export const briefs: MacroStages["briefs"] = (layout, resolved, layoutRegions, z
     };
     const hints = hintedRuns(cells, resolved, owners, self);
     if (hints.length) brief.hints = hints;
-    if (region.class === EDGE_CLASS) {
+    if (rule.regionType === "edge") {
       const world = (n: number) => Math.round(n * cellSize * 1000) / 1000;
       const outline = edgeNear(layout.params, cells).map((line) => line.map(({ x, y }) => ({ x: world(x), y: world(y) })));
       if (outline.length) brief.outline = outline;
