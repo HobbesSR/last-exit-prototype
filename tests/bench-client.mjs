@@ -30,6 +30,7 @@ const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').sp
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const seed = args.get('seed') ?? 4217;
+const regionParams = args.has('preview') ? (await import('../map/tools/lab-state.ts')).PREVIEW_EXPERIMENTS : undefined;
 
 // Isolate steady-state rendering from long lobby waits on large maps. Use the same
 // worker and packed representation as the room directory, before any client joins.
@@ -37,7 +38,7 @@ async function prebuildMap() {
   const size = roomSize({ size: args.get('size') });
   if (!size || !Number.isSafeInteger(Number(seed))) throw new Error('Prebuild needs an authored size and integer seed');
   const content = contentById(contentId);
-  const generator = createMapGenerator(content);
+  const generator = createMapGenerator(content, regionParams);
   try {
     const packed = await generator.generate(Number(seed), size);
     return (requestedSeed, requestedSize) => {
@@ -58,7 +59,7 @@ const generateMap = args.has('prebuild') ? await prebuildMap().catch(error => {
   lock.release();
   throw error;
 }) : undefined;
-const server = await createArenaServer({ generateMap,
+const server = await createArenaServer({ generateMap, regionParams,
   replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
   content: () => contentById(contentId),
   ...(args.has('server-profile') ? { profile: true, profileSummary: false } : {}) });
@@ -67,8 +68,20 @@ const edge = await spawnEdge(server);
 const browser = await chromium.launch({ channel: 'chrome', headless: !args.has('headed'), args: args.has('software-gl') ? ['--disable-gpu'] : [] });
 try {
   const page = await browser.newPage({ viewport: { width: viewportWidth, height: viewportHeight }, deviceScaleFactor });
-  await page.goto(`${base}/?profile=1&seed=${seed}${args.has('size') ? `&size=${args.get('size')}` : ''}`);
   const spectator = args.has('spectator') || args.get('mode') === 'spectator';
+  const effectsRun = args.get('location') === 'effects' && !spectator;
+  // The room now projects straight to wire bytes. Expose the real buffer in this
+  // benchmark page so we can decorate decoded frames before interpolation.
+  if (effectsRun) await page.route('**/snapshot-buffer.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `import { createSnapshotBuffer as create } from '/snapshot-buffer.js?original';
+      export let buffer;
+      export function createSnapshotBuffer(options) {
+        buffer = create(options);
+        return buffer;
+      }`,
+  }));
+  await page.goto(`${base}/?profile=1&seed=${seed}${args.has('size') ? `&size=${args.get('size')}` : ''}`);
   // Install before the match starts so the initial tiles are included even when frame profiling resets.
   const tileBuild = args.has('tile-build') ? await page.evaluateHandle(async () => {
     const { TileCache } = await import('/tile-cache.js');
@@ -94,24 +107,23 @@ try {
     const { info, game } = await builtMatch();
     workload = arrangeCrowd(game, info.me.id, { location: args.get('location'), ai: args.get('actors') !== 'idle' });
   }
-  if (args.get('location') === 'effects' && !spectator) {
-    const { info, game } = await builtMatch();
-    const player = game.players.find(p => p.id === info.me.id);
-    const match = server.rooms.get(info.room).match;
-    const project = match.project.bind(match);
+  if (effectsRun) {
+    const { info } = await builtMatch();
     const kinds = ['explosion', 'dash', 'flash', 'concussion', 'stun-pulse', 'scan'];
     workload = { location: 'effects', count: 36, kinds };
-    // Decorate only the benchmark player's outgoing view. The core's admission
-    // list would filter synthetic effects added before projection.
-    match.project = (frame, id) => {
-      const view = project(frame, id);
-      if (id !== info.me.id) return view;
-      const effects = Array.from({ length: workload.count }, (_, i) => ({
-        id: 1000000 + i, kind: kinds[i % kinds.length], life: EFFECT_LIFE - (frame.tick + i) % EFFECT_LIFE,
-        x: player.x + (i % 6 - 2.5) * 24, y: player.y + (Math.floor(i / 6) - 2.5) * 24, radius: 42,
-      }));
-      return { ...view, effects };
-    };
+    await page.evaluate(async ({ playerId, count, kinds, life }) => {
+      const { buffer } = await import('/snapshot-buffer.js');
+      const push = buffer.push.bind(buffer);
+      buffer.push = frame => {
+        const player = frame.players.find(p => p.id === playerId);
+        if (!player) return push(frame);
+        const effects = Array.from({ length: count }, (_, i) => ({
+          id: 1000000 + i, kind: kinds[i % kinds.length], life: life - (frame.tick + i) % life,
+          x: player.x + (i % 6 - 2.5) * 24, y: player.y + (Math.floor(i / 6) - 2.5) * 24, radius: 42,
+        }));
+        push({ ...frame, effects });
+      };
+    }, { playerId: info.me.id, count: workload.count, kinds, life: EFFECT_LIFE });
   }
   if (args.get('location') === 'dense' && !spectator) {
     const { info, game } = await builtMatch();
@@ -164,7 +176,7 @@ try {
     await mkdir(path.dirname(path.resolve(args.get('diagnostics'))), { recursive: true });
     await (await download).saveAs(path.resolve(args.get('diagnostics')));
   }
-  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, tiles, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
+  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, tiles, regionParams, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
   else {
     const benchmarkLabel = spectator ? 'spectator (whole arena)' : args.get('location') || 'entry';
     console.log(`Last Exit client benchmark — ${benchmarkLabel}, ${elapsedSeconds.toFixed(2)}s (Node process CPU ${cpuMs.toFixed(0)} ms${contention.contended ? `, CONTENDED ${(contention.otherBusyShare * 100).toFixed(1)}%` : ''}), ${frames} rendered frames (${(frames / elapsedSeconds).toFixed(1)} fps average)`);
@@ -174,6 +186,7 @@ try {
     console.log(format(series.filter(s => s !== delta && s !== gap && s !== bytes)));
     console.log('\nrender.frame is inclusive: camera, vision, cover, world and actors are counted inside it.');
     console.log('Headless Chrome may fall back to software GL, so treat GPU-bound draw cost as a ceiling.');
+    if (regionParams) console.log('Room preview:', regionParams);
     if (physics) console.log('Physics workload:', JSON.stringify({ content: contentId, ...physics }));
     if (workload) console.log(workload.location === 'effects' ? 'Effects workload:' : 'Crowd workload:', JSON.stringify({ ...workload, ...crowd }));
     if (tiles) console.log('Tile builds:', JSON.stringify(tiles));

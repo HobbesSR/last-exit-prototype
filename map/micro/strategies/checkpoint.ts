@@ -1,12 +1,17 @@
 import {
   attestPortalConnectivity, type BuildingObserver, elementShapes, validatePortalReach, createBuilderCanvas,
   type BuiltRegion, type RegionBrief, type RegionElement, builtRegion, placeExplicitLoot,
+  cellKey, createFillMask, executeDelegation, flattenDelegationResult, largestRectangle, ownedOf, placeHazardSites,
+  spareGround, stretchesOf,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
 import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
 import { rect } from '../../../shared/shape.ts';
 import type { ObstacleAppearance } from '../../../shared/types.ts';
-import { buildCheckpointCrossing } from './checkpoint-crossing.ts';
+import { buildCheckpointCrossing, checkpointCuts } from './checkpoint-crossing.ts';
+import { across } from './checkpoint-lane.ts';
+import { buildLaydown } from './laydown.ts';
+import { previewedCoverExecution } from './cover.ts';
 import { CHECKPOINT_POST_MARKS } from '../building/wear-geometry.ts';
 
 /** The deleted chicane's barrier finish (#1656), kept as the art witness's checkpoint barrier sample. */
@@ -19,23 +24,68 @@ export const CHECKPOINT_BARRIER_APPEARANCE: ObstacleAppearance = Object.freeze<O
 /** Per-cell draw channel for the barrel pass. */
 const BARREL_CHANNEL = 11;
 
-/**
- * The `checkpoint` region type (54): a military choke. Since #1656 adopted the controlled
- * crossing (#1662, 42.91), it is `buildCheckpointCrossing`: a line of rails across the region's
- * narrowest full cut, with a single gate in it and the post beside the gate. A region with no
- * cut that every path must cross keeps only the post, nearest the middle. The earlier chicane
- * and its sketch variant (#1631) were retired by the same adoption.
- *
- * After the layout, up to two explosive barrels stand in the yards (#1847, adopted in #1656),
- * a cell clear of the gate lane, the post's doorstep, the portal thresholds and every placed
- * piece. Each is kept only if every portal still reaches every other (validatePortalReach).
- *
- * Loot rolls as before, wherever a loot disc stands clear of every piece. A checkpoint sites no
- * core elements; any the brief lists are left for the report. `observe`, when given, sees the
- * post's design as `depot` reports its warehouses.
- */
+/** Where the whole region has no cut, keep a pad round the post in its largest bay. */
+function postPad(brief: RegionBrief) {
+  const bay = largestRectangle(createFillMask(brief), 5);
+  if (!bay) return;
+  const axis = bay.w >= bay.h ? 'x' : 'y';
+  return { axis, at: bay[axis] + Math.max(bay.w, bay.h) / 2,
+    centre: bay[across(axis)] + Math.min(bay.w, bay.h) / 2 } as const;
+}
+
+/** Keep the inspection lane, narrowing to just the fence and its clearance beyond
+ * the vehicle bays. A child cannot straddle the cut. A lone post needs only a pad. */
 export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver): BuiltRegion {
-  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, classAppearance(brief, 'post', CHECKPOINT_POST_MARKS[0]), observe);
+  if (brief.parameters?.regionYards !== 'on') return buildGate(brief, observe);
+  const cuts = checkpointCuts(brief), focus = cuts[0] ?? postPad(brief);
+  if (!focus) return buildGate(brief, observe);
+  const transverse = across(focus.axis);
+  const reserved = new Set(brief.cells.filter(c => {
+    const along = Math.abs(c[focus.axis] + 0.5 - focus.at);
+    const side = Math.abs(c[transverse] + 0.5 - focus.centre);
+    return cuts.length ? along <= 2 || (along <= 11 && side <= 9) : along <= 6 && side <= 6;
+  }).map(cellKey));
+  // A single split entrance rejects an entire approach. Keep all the cells of
+  // a straddling portal with the lane, including runs meeting at a corner.
+  const owned = ownedOf(brief);
+  const entrances = brief.portals.map(p => stretchesOf(p, owned).map(s => cellKey(s.cell)));
+  let previous;
+  do {
+    previous = reserved.size;
+    for (const keys of entrances) {
+      if (keys.some(k => reserved.has(k))) for (const key of keys) reserved.add(key);
+    }
+  } while (reserved.size !== previous);
+  const offers = spareGround(brief.cells, reserved, 6).map(({ cells, box }) => {
+    const incoming = box[focus.axis] < focus.at;
+    return {
+      key: `approach-${box.x}-${box.y}`, cells,
+      type: incoming ? 'laydown' : 'cover',
+      ...(!incoming && { parameters: { density: 0.8 } }),
+    };
+  });
+  if (!offers.length) return buildGate(brief, observe);
+  const node = executeDelegation(brief, {
+    checkpoint: {
+      version: 'inspection-1',
+      build: (_, context, trace) => {
+        context.delegate(offers, { externalPortals: 'whole-child' });
+        return buildGate(context.brief, trace, cuts);
+      },
+    },
+    laydown: { version: 'laydown-1', build: buildLaydown },
+    cover: previewedCoverExecution(),
+  }, observe ? { observe } : {});
+  const flat = flattenDelegationResult(node);
+  // A checkpoint's only supplies are in the post, including when the yards normally roll loose loot.
+  const { loot, manifest } = node.retained;
+  return attestPortalConnectivity({ ...flat, brief, loot,
+    manifest: { ...manifest, ...flat.manifest, loot: loot.length } });
+}
+
+function buildGate(brief: RegionBrief, observe?: BuildingObserver, cuts?: ReturnType<typeof checkpointCuts>): BuiltRegion {
+  const appearance = classAppearance(brief, 'post', CHECKPOINT_POST_MARKS[0]);
+  const { elements, keepClear, manifest } = buildCheckpointCrossing(brief, appearance, observe, cuts);
   if (!elements.length) return attestPortalConnectivity(builtRegion(brief, [], [], [], manifest));
   const size = brief.cellSize;
   const layout = elements.flatMap(element => elementShapes(element));
@@ -58,10 +108,10 @@ export function buildCheckpoint(brief: RegionBrief, observe?: BuildingObserver):
     commitError: label => `Checkpoint placement ${label} failed its canvas commit.`,
   });
   const placed = [...elements, ...canvas.elements];
-  return attestPortalConnectivity(
-    builtRegion(brief, placed, checkpointLoot(brief, placed), [], { ...manifest,
-      ...(explosiveBarrels ? { explosiveBarrels } : {}) }),
-  );
+  const result = builtRegion(brief, placed, checkpointLoot(brief, placed), [], { ...manifest,
+    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
+  // Only the pull-offs can take a barrel. Keep the mandatory crossing free of traps.
+  return attestPortalConnectivity(placeHazardSites(result));
 }
 
 function checkpointLoot(brief: RegionBrief, placed: RegionElement[]) {

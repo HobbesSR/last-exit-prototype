@@ -1,0 +1,8 @@
+[
+  { "name": "strip", "x": 30240, "y": 9360, "zoom": 0.14 },
+  { "name": "gate", "x": 28872, "y": 9360, "zoom": 0.5 },
+  { "name": "lane", "x": 28872, "y": 9360, "zoom": 1.12 },
+  { "name": "bend", "x": 23880, "y": 18312, "zoom": 0.55 },
+  { "name": "approach", "x": 33312, "y": 7584, "zoom": 0.55 },
+  { "name": "approach-near", "x": 33312, "y": 7584, "zoom": 1.12 }
+]

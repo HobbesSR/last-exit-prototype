@@ -109,13 +109,13 @@ test('the catalog: assets hold geometry, roles and origin; bindings hold drawer,
     else assert.ok(binding.shadow === null || SHADOW_TIERS.includes(binding.shadow?.tier), `${id}: a ground object's shadow is null or a named height tier`);
   }
   // #1721 family defaults: open doors, mines, barrel overlay and badged pickups cast nothing; walls/ruins use `wall`; props/containers/traps/sensors use `prop`.
-  for (const id of ['gate.door.open', 'trap.mine', 'trap.turret.barrel', 'pickup.badge', 'pickup.pistol']) {
+  for (const id of ['gate.door.open', 'trap.mine', 'trap.turret.barrel', 'trap.flame.nozzle', 'pickup.badge', 'pickup.pistol']) {
     assert.equal(ART_BINDINGS[id].shadow, null, `${id}: casts no ground shadow`);
   }
   for (const id of ['wall.building', 'wall.ruin', 'run.ruin']) {
     assert.equal(ART_BINDINGS[id].shadow?.tier, 'wall', `${id}: wall tier`);
   }
-  for (const id of ['container.closed', 'prop.circle', 'prop.box', 'trap.spider', 'trap.turret.base', 'sensor.node', 'run.plain', 'run.depot', 'run.hedge', 'run.pipe', 'polygon.plain', 'rubble.low']) {
+  for (const id of ['container.closed', 'prop.circle', 'prop.box', 'trap.spider', 'trap.turret.base', 'trap.flame.base', 'sensor.node', 'run.plain', 'run.depot', 'run.hedge', 'run.pipe', 'polygon.plain', 'rubble.low']) {
     assert.equal(ART_BINDINGS[id].shadow?.tier, 'prop', `${id}: prop tier`);
   }
   for (const variant of ['gun-case', 'starred-case', 'ammo-canister']) for (const opened of [false, true]) assert.ok(containerBinding(variant, opened), `${variant} ${opened}`);

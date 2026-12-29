@@ -32,6 +32,37 @@ export const CHAIN_LIBRARIES: readonly ChainLibrary[] = Object.freeze(AUTHORED_C
 export const CHAIN_LIBRARY: ChainLibrary = CHAIN_LIBRARIES[0]!;
 
 /**
+ * The L-shaped car park has a three-by-three block of field tiles in the crook of its wings.
+ * Give the outer four to a breaker's yard and leave a full tile of open street along both
+ * frontages. Copy the field's permissive edges so the same neighbours can still fit.
+ */
+export function withImpoundYard(library: ChainLibrary): ChainLibrary {
+  const hall = library.setPieces.find(piece => piece.id === 'pillar-hall-winged');
+  const field = library.tiles.find(tile => tile.id === 'field');
+  const fields = library.tileSets.find(set => set.id === 'fields');
+  const { open, junkyard: yard } = library.cellClasses;
+  if (!hall || field?.defaultCellClass !== 'open' || field.cells ||
+      fields?.members.length !== 1 || fields.members[0] !== field.id) return library;
+  if (open?.regionType !== 'open' || open.coreElements || open.params?.regionYards !== 'on' ||
+      yard?.regionType !== 'junkyard' || yard.coreElements || yard.params?.regionYards !== 'on') return library;
+  // A draft may have repurposed these slots or already define a tile under this name.
+  const id = 'hall-impound';
+  if (library.cellClasses[id] || library.tiles.some(tile => tile.id === id) || library.tileSets.some(set => set.id === id)) return library;
+  const corner = hall.tiles.filter(slot => slot.tileSetId === 'fields' &&
+    (slot.dx === 4 || slot.dx === 5) && (slot.dy === 3 || slot.dy === 4));
+  if (corner.length !== 4) return library;
+  const slots = hall.tiles.map(slot => corner.includes(slot) ? { ...slot, tileSetId: id } : slot);
+  return {
+    ...library,
+    // This lot owns its own layout even where it abuts a large salvage district.
+    cellClasses: { ...library.cellClasses, [id]: yard },
+    tiles: [...library.tiles, { ...field, id, defaultCellClass: id, fillable: false }],
+    tileSets: [...library.tileSets, { id, members: [id] }],
+    setPieces: library.setPieces.map(piece => piece === hall ? { ...piece, tiles: slots } : piece),
+  };
+}
+
+/**
  * The bundled library authored for a zone size. Game mode accepts only authored sizes;
  * playground mode accepts any, and takes the default library where none is authored (51).
  */

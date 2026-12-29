@@ -4,7 +4,7 @@ import {
   capsule, elementShapes, findRegionRoute, shapesShareArea, hintStrength, ownedOf, stretchesOf,
   type CellBox, perimeterRuns, perimeterWalls, reachPerimeter, demandShapes, expectPlaced,
   placedElements, hunterClearance, portalStands, type ProspectiveParcels, draw, rng,
-  type RegionBrief, portalApproaches,
+  type RegionBrief, type RegionRandom, type SitingCanvas, type AddressedArea, largestRectangle, portalApproaches,
 } from '../sdk.ts';
 import { CAR_FORMS, CAR_PAINTS, DERELICT_CAR } from '../placeables/derelict-car.ts';
 import { salvageAt } from '../placeables/salvage.ts';
@@ -92,24 +92,46 @@ export function siteMounds(brief: RegionBrief, yard: ProspectiveParcels) {
     const area = rect(x * size, y * size, 4.5 * size, 4.5 * size);
     if (!yard.fits(area) || !yard.spaced(area)) continue;
     const centre = { x: (x + 2.25) * size, y: (y + 2.25) * size };
-    const angle = random.next() * Math.PI, label = 'mound-' + kept;
-    const elements = [salvageAt(label, 'tall', 2, centre, angle, 1.85 * size)];
-    const areas = elementShapes(elements[0]!);
-    // Approach from random bearings until the skirt hugs the stack.
-    for (let i = 0; i < 14 && elements.length < 9; i++) {
-      const a = angle + random.next() * Math.PI * 2;
-      const span = (.58 + random.next() * .63) * size;
-      const variant = random.int(0, 2);
-      for (const d of [.9, 1.04, 1.18, 1.32, 1.46, 1.6]) {
-        const at = { x: centre.x + cos(a) * d * size, y: centre.y + sin(a) * d * size };
-        const heap = salvageAt(label + '-' + i, 'heap', variant, at, a, span);
-        const shape = elementShapes(heap)[0]!;
-        if (areas.some(p => shapesShareArea(p, shape))) continue;
-        elements.push(heap);
-        areas.push(shape);
-        break;
-      }
-    }
-    if (elements.length >= 4 && yard.commit({ elements, areas, extents: areas }) && ++kept >= count) break;
+    const stack = scrapStack(centre, size, random, 'mound-' + kept);
+    if (stack.elements.length >= 4 && yard.commit(stack) && ++kept >= count) break;
   }
+}
+
+/** A broad gap between finished runs can take a stack and turning room.
+ * Many portal paths can fan across an empty wing. Keep the drive clear,
+ * then let flush prove a way around this last assembly as a whole. */
+export function siteOffcuts(brief: RegionBrief, canvas: SitingCanvas & { addressed: AddressedArea }) {
+  const { fill, addressed } = canvas, size = brief.cellSize;
+  const box = largestRectangle({ cellSize: size, bounds: fill.bounds,
+    has: (x, y) => fill.has(x, y) && !addressed.addressed(x, y) }, 9);
+  if (!box) return;
+  const random = rng(brief.seed, brief.id + ':offcuts');
+  for (const v of [.5, .3, .7]) for (const u of [.5, .3, .7]) {
+    const centre = { x: (box.x + box.w * u) * size, y: (box.y + box.h * v) * size };
+    const stack = scrapStack(centre, size, random, 'offcuts');
+    if (stack.elements.length < 4 || !stack.areas.every(shape => canvas.fits(shape))) continue;
+    if (canvas.commit(stack)) return;
+  }
+}
+
+function scrapStack(centre: { x: number; y: number }, size: number, random: RegionRandom, label: string) {
+  const angle = random.next() * Math.PI;
+  const elements = [salvageAt(label, 'tall', 2, centre, angle, 1.85 * size)];
+  const areas = elementShapes(elements[0]!);
+  // Approach from random bearings until the skirt hugs the stack.
+  for (let i = 0; i < 14 && elements.length < 9; i++) {
+    const a = angle + random.next() * Math.PI * 2;
+    const span = (.58 + random.next() * .63) * size;
+    const variant = random.int(0, 2);
+    for (const d of [.9, 1.04, 1.18, 1.32, 1.46, 1.6]) {
+      const at = { x: centre.x + cos(a) * d * size, y: centre.y + sin(a) * d * size };
+      const heap = salvageAt(label + '-' + i, 'heap', variant, at, a, span);
+      const shape = elementShapes(heap)[0]!;
+      if (areas.some(p => shapesShareArea(p, shape))) continue;
+      elements.push(heap);
+      areas.push(shape);
+      break;
+    }
+  }
+  return { elements, areas, extents: areas };
 }

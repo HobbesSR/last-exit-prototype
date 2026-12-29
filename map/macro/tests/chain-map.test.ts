@@ -56,6 +56,28 @@ test("a decoded map equals the generated one, in JSON and in BSON", () => {
   }
 });
 
+test("hazard sites survive full saves and reject invalid or sealed positions", () => {
+  const params = { ...GAME, mode: "playground" as const, zoneWidth: 1, zoneHeight: 1 };
+  const base = generateChainMap("hazard-save", params, LIBRARY, CELL_SIZE, STUB_ENGINES);
+  const { x, y } = base.results[0]!.brief.cells[0]!;
+  const sites = [
+    { kind: "explosive-barrel" as const, x: x * CELL_SIZE, y: y * CELL_SIZE },
+    { kind: "turret" as const, x: x * CELL_SIZE + 1, y: y * CELL_SIZE + 1, heading: 0.5 },
+  ];
+  const map = { ...base, results: base.results.map((result, i) => i === 0 ? { ...result, hazardSites: sites } : result) };
+  assert.deepEqual(decodeChainMap(encode(map), LIBRARY), map);
+  assert.deepEqual(readChainMap(chainMapToBson(map), LIBRARY), map);
+  const wire = encode(base);
+  wire.build.results[0].hazardSites = [];
+  assert.deepEqual(decodeChainMap(wire, LIBRARY).results[0]!.hazardSites, []);
+  for (const invalid of [null, {}, [{ ...sites[0], kind: "unknown" }], [{ ...sites[1], heading: null }],
+    [{ ...sites[0], x: 1e9 }]]) {
+    wire.build.results[0].hazardSites = invalid;
+    assert.throws(() => decodeChainMap(wire, LIBRARY), /invalid hazard sites/);
+  }
+  assert.match(sealProblems({ ...base.results[0]!, sealed: [{ x, y }], hazardSites: sites }).join(" "), /on sealed cells/);
+});
+
 test("derived fill, clear access, and internal guarantees survive saved-map loading", () => {
   const expected = mapViews(MAP).briefs.map(({ fillCells, clearCells, internalGuaranteed }) =>
     ({ fillCells, clearCells, internalGuaranteed }));

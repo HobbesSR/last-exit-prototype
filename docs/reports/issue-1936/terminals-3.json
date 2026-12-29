@@ -1,0 +1,8 @@
+[
+  { "name": "end", "x": 16992, "y": 4464, "zoom": 1.12, "actor": { "x": 16900, "y": 4390 }, "tick": 2 },
+  { "name": "end-gray", "x": 16992, "y": 4464, "zoom": 1.12, "gray": true, "actor": { "x": 16900, "y": 4390 }, "tick": 2 },
+  { "name": "end-z76", "x": 16992, "y": 4464, "zoom": 0.76, "actor": { "x": 16900, "y": 4390 }, "tick": 2 },
+  { "name": "start", "x": 288, "y": 4464, "zoom": 1.12, "actor": { "x": 348, "y": 4452 }, "tick": 2 },
+  { "name": "start-gray", "x": 288, "y": 4464, "zoom": 1.12, "gray": true, "actor": { "x": 348, "y": 4452 }, "tick": 2 },
+  { "name": "start-z76", "x": 288, "y": 4464, "zoom": 0.76, "actor": { "x": 348, "y": 4452 }, "tick": 2 }
+]

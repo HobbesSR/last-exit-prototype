@@ -9,6 +9,7 @@ import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
 import { bundledLibrary, chainParams } from './core.ts';
+import { withRegionParams } from '../chain.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
 /** Where the game's dev server serves the Map Lab (53.1). */
@@ -25,7 +26,13 @@ export interface MapExperiments {
   skeleton?: SkeletonAlgorithm;
   /** With `skeleton`, the share of other seams also forced open. */
   skeletonExtraOpen?: number;
+  regionYards?: 'on';
+  hazardSites?: 'on';
+  sceneLighting?: 'on';
 }
+
+export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = { regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' };
+export const REGION_EXPERIMENTS = ['regionYards', 'hazardSites', 'sceneLighting'] as const;
 
 /**
  * Toggles older links may carry, whose behavior became the bundled library's or the builders' own (#1656, #1965, #2163, #1743).
@@ -56,7 +63,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 /** Checked experiment toggles; anything unknown or out of range is refused with a reason. */
 export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const toggles = live(value), known = ['skeleton', 'skeletonExtraOpen'];
+  const toggles = live(value), known = ['skeleton', 'skeletonExtraOpen', ...REGION_EXPERIMENTS];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
   const { skeleton, skeletonExtraOpen } = toggles;
@@ -70,6 +77,13 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
     if (!SKELETON_EXTRA_OPEN.includes(skeletonExtraOpen as never)) throw new Error(`experiments.skeletonExtraOpen must be one of ${SKELETON_EXTRA_OPEN.join(', ')}`);
     result.skeletonExtraOpen = skeletonExtraOpen as number;
   } else if (result.skeleton !== undefined) result.skeletonExtraOpen = DEFAULT_EXTRA_OPEN;
+  for (const name of REGION_EXPERIMENTS) {
+    const value = toggles[name];
+    if (value !== undefined && value !== 'off') {
+      if (value !== 'on') throw new Error(`experiments.${name} must be off or on`);
+      result[name] = value;
+    }
+  }
   return result;
 }
 
@@ -78,10 +92,16 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  * source. Without a skeleton the library's own is cleared, since "off" is stated (review 721).
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
+  const params = experimentParameters(experiments);
   return {
-    ...library,
+    ...(Object.keys(params).length ? withRegionParams(library, params) : library),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
+}
+
+export function experimentParameters(experiments: MapExperiments): Record<string, string> {
+  const { regionYards, hazardSites, sceneLighting } = experiments;
+  return Object.fromEntries(Object.entries({ regionYards, hazardSites, sceneLighting }).filter(([, value]) => value !== undefined)) as Record<string, string>;
 }
 
 /** The browser and both text faces apply experiment switches to the same source draft. */
@@ -95,8 +115,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, ...extras } = live(value);
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen }) };
+  const { skeleton, skeletonExtraOpen, regionYards, hazardSites, sceneLighting, ...extras } = live(value);
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, regionYards, hazardSites, sceneLighting }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

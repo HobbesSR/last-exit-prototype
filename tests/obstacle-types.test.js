@@ -11,6 +11,7 @@ test('each obstacle type keeps what its kind implied, and its query group follow
     ['bed', 'pass', 'pass', 'pass', 'seeThrough'],
     ['building', 'block', 'block', 'block', 'obstacle'],
     ['chain-link', 'pass', 'pass', 'block', 'chainLink'],
+    ['concrete-barrier', 'pass', 'pass', 'pass', 'seeThrough'],
     ['container', 'block', 'block', 'block', 'obstacle'],
     ['crate', 'block', 'block', 'block', 'obstacle'],
     ['desk', 'pass', 'pass', 'pass', 'seeThrough'],
@@ -41,8 +42,8 @@ test('a name the table lacks is solid, and shots blocked with throws passing has
 test('sight crosses exactly the see-through types, stated here rather than read from the table', () => {
   // A line across a thin obstacle of each type through the sight index (`sight.ts`), which the table feeds.
   const crosses = kind => lineClear({ obstacles: [{ id: 'o', kind, x: 100, y: 0, w: 10, h: 100 }], gates: [] }, { x: 50, y: 50 }, { x: 160, y: 50 });
-  assert.deepEqual(Object.fromEntries(['building', 'ruin-wall', 'tree', 'container', 'crate', 'window', 'pipe', 'low-rubble', 'hedge', 'chain-link', 'bed', 'desk', 'table', 'wall'].map(k => [k, crosses(k)])), {
+  assert.deepEqual(Object.fromEntries(['building', 'ruin-wall', 'tree', 'container', 'crate', 'window', 'pipe', 'low-rubble', 'hedge', 'chain-link', 'concrete-barrier', 'bed', 'desk', 'table', 'wall'].map(k => [k, crosses(k)])), {
     building: false, 'ruin-wall': false, tree: false, container: false, crate: false,
-    window: true, pipe: true, 'low-rubble': true, hedge: true, 'chain-link': true, bed: true, desk: true, table: true, wall: false,
+    window: true, pipe: true, 'low-rubble': true, hedge: true, 'chain-link': true, 'concrete-barrier': true, bed: true, desk: true, table: true, wall: false,
   });
 });

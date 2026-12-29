@@ -66,11 +66,13 @@ const TALL: ReadonlySet<ObstacleKind> = new Set(['ruin-wall', 'building', 'conta
 const SEEN = 0.8, SCALES = [1, 0.85, 0.7, 0.55, 0.4, 0.3];
 const FITS = SCALES.flatMap(scale => SCALES.map(narrow => ({ scale, narrow }))).sort((a, b) => b.scale * b.narrow - a.scale * a.narrow || b.scale - a.scale);
 
+export type MoodLamp = Omit<MoodLight, 'shape'> & { shape: LightingOval };
+
 /**
  * The lamp's light where nothing tall stands in it, or none. The engine casts no shadows from drawn light, so a builder gives
  * its lamps through this: each narrows and shrinks toward its foot until it is clear of `standing` and inside the region's own ground.
  */
-export function clearLamp(brief: RegionBrief, standing: readonly RegionElement[], light: Omit<MoodLight, 'shape'> & { shape: LightingOval }): MoodLight[] {
+export function clearLamp(brief: RegionBrief, standing: readonly RegionElement[], light: MoodLamp): MoodLamp[] {
   const size = brief.cellSize, owned = new Set(brief.cells.map(c => `${c.x},${c.y}`)), { shape } = light;
   const tall: Shape[] = standing.flatMap(e => elementShapes({ ...e, template: { ...e.template, parts: e.template.parts.filter(p => p.part !== 'obstacle' || TALL.has(p.kind)) } }));
   const foot = { x: shape.x - cos(shape.angle) * shape.rx, y: shape.y - sin(shape.angle) * shape.rx };

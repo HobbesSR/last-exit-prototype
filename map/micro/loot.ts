@@ -135,7 +135,7 @@ function padRect(shape: Shape, pad: number): Shape {
   return rect(b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad);
 }
 
-function roofCellSet(elements: readonly RegionElement[], size: number): Set<string> {
+export function roofCellSet(elements: readonly RegionElement[], size: number): Set<string> {
   const roofed = new Set<string>();
   for (const element of elements) {
     const roofs = element.template.roofs;

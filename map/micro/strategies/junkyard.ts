@@ -1,9 +1,9 @@
-import { clearLamp, lamp, moodLights } from '../mood.ts';
+import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
 import { atan2, cos, hypot, sin } from '../../../shared/math.ts';
 import { rect } from '../../../shared/shape.ts';
 import { cellKey } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity,
+  attestPortalConnectivity, hazardBeside, placeHazardSites,
   largestRectangle, SCATTER_CORD_BUDGET, executeDelegation, flattenDelegationResult,
   type ExecutionContext, type ExecutionRegistry, capsule, createFillMask, elementShapes,
   findRegionRoute, frontStarts, portalSetback, hintsOfStrength, type CellBox, rankParcelFits,
@@ -12,9 +12,9 @@ import {
   type RegionBrief, type RegionElement, fraction, portalApproaches, unfilledRegion,
 } from '../sdk.ts';
 import { salvageAt } from '../placeables/salvage.ts';
-import { fenceYard, siteCars, siteMounds } from './junkyard-floor.ts';
+import { fenceYard, siteCars, siteMounds, siteOffcuts } from './junkyard-floor.ts';
 import { siteCrane, siteOffice } from './junkyard-sites.ts';
-import { buildRefuse, growScrap } from './refuse.ts';
+import { buildRefuse, growScrap, MIN_WINDROW } from './refuse.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 
 const inside = (b: CellBox, c: Cell) =>
@@ -151,7 +151,15 @@ function handOffLobes(brief: RegionBrief, yard: ProspectiveParcels, arms: CellBo
   // The final spill can be proved together. Rebuilding a free-space mesh
   // for each discard dominates the cost of the larger set pieces.
   const spill = yard.stage();
-  growScrap(brief, spill.canvas, fraction(brief, 'Junkyard', 'density', .8) / 7, yard.clearsCord);
+  // On a small floor a frozen crossing can take the only working arm.
+  // Let flush bend it when an office and its apron already take a corner
+  // or the banks fell short of even one windrow.
+  const dress = brief.parameters?.regionYards === 'on';
+  const flexible = dress && yard.fill.cells.length < 140 && (spill.canvas.elements.some(e => e.label === 'yard-office')
+    || spill.canvas.elements.filter(e => e.label.startsWith('bank-')).length < MIN_WINDROW);
+  const density = fraction(brief, 'Junkyard', 'density', .8);
+  growScrap(brief, spill.canvas, density / 7, flexible ? undefined : yard.clearsCord);
+  if (dress && density >= .8 && yard.fill.cells.length >= 140) siteOffcuts(brief, spill.canvas);
   spill.flush();
   if (accepted && !yard.executeHandoffs().ok) throw new Error(`Junkyard ${brief.id} lost its verified handoff.`);
 }
@@ -193,11 +201,56 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   const lit = moodLights(retained, () => {
     const crane = elements.find(e => e.label.startsWith('yard-crane')), office = elements.find(e => e.label.startsWith('yard-office'));
     return [
+      ...(brief.parameters?.sceneLighting === 'on' ? sortingLights(retained, elements) : []),
       ...(crane ? craneLamp(retained, elements, crane) : []),
       ...(office ? [{ shape: { x: office.x / size, y: office.y / size, w: office.template.w / size, h: office.template.h / size }, tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : []),
+      ...(brief.parameters?.sceneLighting === 'on' && office ? officeLamp(retained, elements, office) : []),
     ];
   });
-  return context.attest(builtRegion(retained, [...elements, ...lit], loot));
+  const result = builtRegion(retained, [...elements, ...lit], loot);
+  return context.attest(placeHazardSites(result, () => ({
+    witness: yard.witness,
+    anchors: elements.filter(e => e.label.startsWith('bank-') || e.label.startsWith('bay-'))
+      .map(e => hazardBeside(e, size, 'spider')),
+  })));
+}
+
+/** Two cold work pools, leaving long unlit intervals between the work stations. */
+function sortingLights(brief: RegionBrief, elements: readonly RegionElement[]): MoodLight[] {
+  const size = brief.cellSize, lights: MoodLight[] = [], lit: Cell[] = [];
+  const banks = elements.filter(e => e.label.startsWith('bank-') || e.label.startsWith('bay-'));
+  const offcuts = elements.find(e => e.label === 'offcuts');
+  if (offcuts) banks.unshift(offcuts);
+  let attempts = 0;
+  for (const { x, y, template } of banks) {
+    const base = template.parts[0], scrap = base?.part === 'obstacle' ? base.appearance?.salvage : undefined;
+    if (!scrap) continue;
+    const cx = (x + template.w / 2) / size, cy = (y + template.h / 2) / size;
+    if (lit.some(p => hypot(p.x - cx, p.y - cy) < 12)) continue;
+    if (++attempts > 16) break;
+    for (const side of [1, -1]) {
+      const angle = (scrap.angle ?? 0) + side * Math.PI / 2;
+      const found = clearLamp(brief, elements, { shape: lamp(cx, cy, angle, 8, 6), tint: 'electricTurquoise', intensity: 0.35, brightness: 1.55 });
+      if (!found.length) continue;
+      lights.push(...found);
+      lit.push({ x: cx, y: cy });
+      break;
+    }
+    if (lights.length === 2) break;
+  }
+  return lights;
+}
+
+/** The office's actual door determines the warm apron, including on narrow or rotated working arms. */
+function officeLamp(brief: RegionBrief, elements: readonly RegionElement[], office: RegionElement): MoodLight[] {
+  const door = office.template.decals?.find(d => d.marks === 'door');
+  if (!door?.side) return [];
+  const { side } = door, size = brief.cellSize, { x, y, template } = office;
+  return clearLamp(brief, elements, {
+    shape: lamp((x + (side === 'W' ? 0 : side === 'E' ? template.w : door.x + door.w / 2)) / size,
+      (y + (side === 'N' ? 0 : side === 'S' ? template.h : door.y + door.h / 2)) / size, side, 5, 4),
+    tint: 'sodiumAmber', intensity: 0.35, brightness: 1.65,
+  });
 }
 
 function craneLamp(brief: RegionBrief, elements: readonly RegionElement[], { x, y, template }: RegionElement) {

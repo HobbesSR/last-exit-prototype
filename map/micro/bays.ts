@@ -1,11 +1,25 @@
+import { cellKey, type Cell } from '../kernel/cell.ts';
 import { CELL_SCALE } from '../kernel/scale.ts';
 import { createRegionMask } from './geometry.ts';
-import type { RegionMask } from './types.ts';
+import type { RegionElement, RegionMask } from './types.ts';
 
 type Box = { x: number; y: number; w: number; h: number };
 
-/** Split usable ground into disjoint bays joined by at least a doorway. Leave narrow tails clear. */
-export function connectedBays(mask: RegionMask, primary: Box, minimumSide: number, longSide = minimumSide): Box[] {
+/** Whole cells left between the footprints of the standing pieces. Count the
+ * full template, including the empty space inside an open load or a car's bay. */
+export function vacantGround(fill: RegionMask, standing: readonly RegionElement[], within: (cell: Cell) => boolean) {
+  const size = fill.cellSize;
+  const open = new Set(fill.cells.filter(within).map(cellKey));
+  for (const { x, y, template } of standing) {
+    for (let row = Math.floor(y / size); row < (y + template.h) / size; row++) {
+      for (let col = Math.floor(x / size); col < (x + template.w) / size; col++) open.delete(cellKey({ x: col, y: row }));
+    }
+  }
+  return { cellSize: size, bounds: fill.bounds, open, has: (x: number, y: number) => open.has(cellKey({ x, y })) };
+}
+
+/** Fit disjoint rectangles largest first. A narrow passage between two bays is left clear. */
+export function rectangularBays(mask: RegionMask, primary: Box, minimumSide: number, longSide = minimumSide): Box[] {
   const inside = (c: { x: number; y: number }, b: Box) => c.x >= b.x && c.x < b.x + b.w && c.y >= b.y && c.y < b.y + b.h;
   let remaining = mask.cells.filter(c => !inside(c, primary));
   const pending: Box[] = [];
@@ -15,6 +29,12 @@ export function connectedBays(mask: RegionMask, primary: Box, minimumSide: numbe
     pending.push(next);
     remaining = remaining.filter(c => !inside(c, next));
   }
+  return [primary, ...pending];
+}
+
+/** Keep only bays joined by at least a doorway. Leave narrow tails clear. */
+export function connectedBays(mask: RegionMask, primary: Box, minimumSide: number, longSide = minimumSide): Box[] {
+  const pending = rectangularBays(mask, primary, minimumSide, longSide).slice(1);
   const connected = (a: Box, b: Box) =>
     ((a.x + a.w === b.x || b.x + b.w === a.x) && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) >= CELL_SCALE.doorway)
     || ((a.y + a.h === b.y || b.y + b.h === a.y) && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) >= CELL_SCALE.doorway);

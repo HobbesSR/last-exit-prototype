@@ -460,6 +460,7 @@ export function resolveObstacleAppearance(obstacle, mapAppearance, options = {})
     : obstacle.kind === 'pipe' ? ink.pipe
     : obstacle.kind === 'hedge' ? ink.hedge
     : obstacle.kind === 'low-rubble' ? ink.rockMid
+    : obstacle.kind === 'concrete-barrier' ? L.dirtyCream
     : obstacle.kind === 'ruin-wall' ? ink.ruin
     : obstacle.kind === 'tree' ? ink.trunk
     : obstacle.kind === 'rock' ? ink.rock
@@ -530,6 +531,14 @@ export function resolveGroundAppearance(mapAppearance, options = {}) {
 
     const fillOps = [{ op: 'fillRect', x: b.x, y: b.y, w: b.w, h: b.h, color: weathered, alpha: surf.alpha ?? 1 }];
     const seamColor = mix(fillOps[0].color, U.dirtySidewalk, 0.22);
+    if (surf.split) {
+      // Cast slab joints stay below the road paint and break under a patch.
+      // Leave the outside edge flush so it doesn't read as a wall.
+      const pitch = Number.isFinite(surf.segmentSpan) && surf.segmentSpan >= 48 ? surf.segmentSpan : 96;
+      const joint = { op: 'fillRect', color: U.structuralVoid, alpha: 0.16 };
+      for (let dx = pitch; dx < b.w - 1; dx += pitch) fillOps.push({ ...joint, x: b.x + dx - 1, y: b.y, w: 2, h: b.h });
+      for (let dy = pitch; dy < b.h - 1; dy += pitch) fillOps.push({ ...joint, x: b.x, y: b.y + dy - 1, w: b.w, h: 2 });
+    }
 
     items.push({
       layer: 'paving',
@@ -765,6 +774,7 @@ export const PICKUP_KIND_COLOURS = Object.freeze({
 });
 
 /** Roles with a fixed meaning. Gameplay colours are not themed yet (29.4 "Palettes"); #1527 decides the charger's. */
+const WARNING = 0xffd36c, FIRE = 0xff873e, FLASH = 0xfff8d6;
 const FIXED_ROLES = Object.freeze({
   'transit.edge': () => TRANSIT_ART.edge,
   'minimap.self': () => 0xffffff,
@@ -776,10 +786,10 @@ const FIXED_ROLES = Object.freeze({
   'effect.tracer': () => 0xffffd8,
   'effect.star': () => 0xd8f8ff,
   'effect.shell': () => 0x232c33,
-  'effect.blast': () => 0xff873e,
+  'effect.blast': () => FIRE,
   'effect.impact': () => 0xff777e,
   'effect.spark': () => 0xffe08a,
-  'effect.flash': () => 0xfff8d6,
+  'effect.flash': () => FLASH,
   'effect.flare': () => 0xffe98a,
   'effect.pulse': () => 0xe4bdff,
   'effect.wave': () => 0x96dcf4,
@@ -789,7 +799,7 @@ const FIXED_ROLES = Object.freeze({
   'effect.smoke': () => 0xeaf4de,
   'effect.heard': () => 0xffba62,
   'effect.web': () => 0xc5aecf,
-  'effect.warning': () => 0xffd36c,
+  'effect.warning': () => WARNING,
   'effect.reach': () => 0xf2df82,
   'effect.beam': () => 0xe6d174,
   'effect.fresh': () => 0xbd173f,
@@ -872,17 +882,17 @@ const FIXED_ROLES = Object.freeze({
   // Traps and sensors (#1699).
   'trap.hull': () => 0x454d55,
   'trap.outline': () => 0x273138,
-  'trap.metal': () => 0x939b97,
-  'trap.metal.light': () => 0xaab3ad,
+  'trap.metal': c => c.alert ? WARNING : 0x939b97,
+  'trap.metal.light': c => c.alert ? FLASH : 0xaab3ad,
   'trap.metal.dark': () => 0x505c62,
   'trap.mine.ring': () => 0x586462,
   'trap.mine.core': () => 0x303c44,
-  'trap.spider.body': () => 0x51505c,
+  'trap.spider.body': c => c.alert ? FIRE : 0x51505c,
   'trap.spider.leg': () => 0x84808a,
-  'trap.spider.eye': () => 0xc68574,
+  'trap.spider.eye': c => c.alert ? FLASH : 0xc68574,
   'trap.turret.well': () => 0x30383d,
-  'trap.turret.ring': c => c.trapKind === 'flame' ? 0xb09870 : 0x927772,
-  'trap.turret.strut': c => c.trapKind === 'flame' ? 0x857458 : 0x6d7885,
+  'trap.turret.ring': c => c.alert ? WARNING : c.trapKind === 'flame' ? 0xb09870 : 0x927772,
+  'trap.turret.strut': c => c.alert ? FIRE : c.trapKind === 'flame' ? 0x857458 : 0x6d7885,
   'sensor.body': () => 0x355749,
   'sensor.ring': () => 0xe6d174,
   'sensor.core': () => 0xffeaa0,

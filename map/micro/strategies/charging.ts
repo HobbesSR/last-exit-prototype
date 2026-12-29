@@ -1,4 +1,6 @@
 import { coverAround, coverNear } from './cover.ts';
+import { functionalCourt, stationPieces } from './functional-court.ts';
+import { lamp } from '../mood.ts';
 import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
   type RegionBrief, builtRegion, placeExplicitLoot, standingRoom, type NearCover, draw,
@@ -50,7 +52,7 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
 
   const sites = chargers.map(point => ({ ...point, radius: Math.max(standing * size, radius), reach: radius }));
   const firstCharger = chargers[0];
-  const rigPadAppearance = firstCharger ? (piece: { x: number; y: number }): ElementAppearance => {
+  const rigPadAppearance = firstCharger && brief.parameters?.sceneLighting !== 'on' ? (piece: { x: number; y: number }): ElementAppearance => {
     const bounds = {
       x: Math.round(firstCharger.x - size * 1.5 - piece.x),
       y: Math.round(firstCharger.y - size * 1.5 - piece.y),
@@ -88,6 +90,7 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
     };
   } : undefined;
   let cover: NearCover = coverAround(brief, sites, root, {
+    pieces: stationPieces(brief),
     pieceAppearance: () => CHARGING_COVER_APPEARANCE,
     ...(rigPadAppearance ? { firstElementAppearance: rigPadAppearance } : {}),
   });
@@ -103,7 +106,23 @@ export function buildCharging(brief: RegionBrief): BuiltRegion {
       : { id: 'common', table: 'common', labels: ['common'], spots: ['alcove', 'cover'] },
   ], { coreElements, avoid: standingRoom(sites) });
 
+  const court = functionalCourt(brief, elements, ({ w, h }) => ({
+    ground: {
+      surfaces: [
+        { id: `${brief.id}:service-apron`, bounds: { x: 1, y: h * 0.25, w: w - 2, h: h * 0.5 }, material: 'coolConcrete', weathered: true, alpha: 0.42, split: true },
+        { id: `${brief.id}:asphalt-inset`, bounds: { x: w * 0.65, y: h * 0.25, w: w * 0.2, h: h * 0.5 }, material: 'nightAsphalt', alpha: 0.6 },
+        { id: `${brief.id}:service-stripe`, bounds: { x: w * 0.66, y: h * 0.39, w: w * 0.22, h: 0.08 }, material: 'awningsYellow', alpha: 0.48 },
+        { id: `${brief.id}:service-stripe-end`, bounds: { x: w * 0.72, y: h * 0.61, w: w * 0.16, h: 0.08 }, material: 'awningsYellow', alpha: 0.36 },
+      ],
+      wear: [
+        { id: `${brief.id}:service-repair`, kind: 'patch-repair', bounds: { x: 1.5, y: h * 0.55, w: 2.5, h: 1.4 }, color: 'nightAsphalt', seamColor: 'slateShadow' },
+        { id: `${brief.id}:old-service-paint`, kind: 'faded-panel', bounds: { x: 1.3, y: h * 0.39, w: 2.1, h: 0.15 }, color: 'awningsYellow' },
+        { id: `${brief.id}:cable-crack`, kind: 'pavement-crack', bounds: { x: w * 0.64, y: h * 0.5, w: 1.7, h: 1.6 } },
+      ],
+    },
+    light: { shape: lamp(1, h * 0.5, 'E', w - 2, h * 0.72), tint: 'electricTurquoise', intensity: 0.32, brightness: 1.6 },
+  }));
   return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
+    builtRegion(brief, [...elements, ...court], loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
   );
 }

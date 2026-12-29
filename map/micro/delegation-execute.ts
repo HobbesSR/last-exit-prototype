@@ -263,12 +263,18 @@ export function flattenDelegationPartition(partition: DelegationPartitionExecuti
 function flattenExecution(input: RegionBrief, roots: readonly { node: DelegationExecutionNode; prefix: string }[]): BuiltRegion {
   const elements: BuiltRegion['elements'] = [], coreElements: BuiltRegion['coreElements'] = [], loot: BuiltRegion['loot'] = [];
   const relinquished: NonNullable<BuiltRegion['relinquished']> = [], sealed: Cell[] = [];
+  const hazardSites: NonNullable<BuiltRegion['hazardSites']> = [];
+  let hasHazardSites = false;
   const additive = ['structures', 'obstacles', 'gates', 'attempted', 'rejected'];
   const counts: Record<string, number> = Object.fromEntries(additive.map(k => [k, 0]));
   function gather(at: DelegationExecutionNode, prefix: string): void {
     for (const element of at.retained.elements) elements.push({ ...structuredClone(element), label: prefixed(element.label, prefix) });
     coreElements.push(...structuredClone(at.retained.coreElements));
     loot.push(...structuredClone(at.retained.loot));
+    if (at.retained.hazardSites !== undefined) {
+      hasHazardSites = true;
+      hazardSites.push(...structuredClone(at.retained.hazardSites));
+    }
     for (const key of additive) if (Number.isFinite(at.retained.manifest[key])) counts[key]! += at.retained.manifest[key]!;
     const from = { id: at.input.id, type: at.requestedBuilder };
     if (at.actualBuilder === 'empty') {
@@ -292,6 +298,7 @@ function flattenExecution(input: RegionBrief, roots: readonly { node: Delegation
   for (const { node, prefix } of roots) gather(node, prefix);
   return { version: 'region-2', brief: structuredClone(input), elements, coreElements, loot,
     ...(relinquished.length ? { relinquished } : {}),
+    ...(hasHazardSites ? { hazardSites } : {}),
     ...(sealed.length ? { sealed: sealedCells(sealed) } : {}),
     manifest: { cells: input.cells.length, structures: counts.structures!, obstacles: counts.obstacles!,
       gates: counts.gates!, loot: loot.length, coreElements: coreElements.length,
