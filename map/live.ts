@@ -25,7 +25,7 @@ import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
-import type { ChargerId, Container, ContainerId, GameMap, ItemKind, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
+import type { ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
 const LIVE_MAP_VERSION = 'chain-live-16';
@@ -96,8 +96,7 @@ export function generateLiveMap(
   const params = liveChainParams(content, size);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content);
-  addMacroLight(map, macroLighting(chain, builtMapFrame(built).origin), { x: 0, y: 0, w: map.width, h: map.height });
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.regionLight) {
     const lighting = ((map.appearance ??= {}).lighting ??= {});
@@ -160,13 +159,14 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   return differs ? [`the map isn't the one its seed generates (${differs.replace(' rebuilt, ', ' from the seed, ').replace(/ stored$/, ' here')})`] : [];
 }
 
-/** Accept completed region results; keep their geometry and site coordinates authoritative. */
-export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent()): GameMap {
+/** Accept completed region results; keep their geometry and site coordinates authoritative. `light` is what macro's library chose (`macroLighting`). */
+export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), light: LightingAppearance = {}): GameMap {
   const context = createGenerationContext(seed), { map } = context;
   const { width, height, origin } = builtMapFrame(built);
   map.width = width; map.height = height; map.generator = LIVE_MAP_VERSION;
   map.playableArea = builtPlayableArea(built, origin);
   stampBuiltMap(context, built, origin);
+  addMacroLight(map, light, { x: 0, y: 0, w: width, h: height });
   // Navigation's top level, derived here and never saved (22.6).
   attachPortalGraph(map, buildPortalGraph(built, origin));
   const world = (p: Vec2): Vec2 => ({ x: p.x + origin.x, y: p.y + origin.y });
