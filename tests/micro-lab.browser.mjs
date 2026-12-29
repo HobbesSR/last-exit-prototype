@@ -293,7 +293,9 @@ try {
   assert.deepEqual(hut.promise, [], 'the hut keeps its portal promise');
   assert.ok(hut.buildings.length > 1, 'the roomy example composes several houses');
   assert.equal(hut.buildings.length, hut.result.elements.filter(e => e.template.encloses).length);
-  const expected = { allocation: { cells: 0 }, lights: 0, spans: { spans: 0 }, openings: { openings: 0 }, graph: { nodes: 0, edges: 0, warnings: 0 } };
+  const drawnLights = hut.result.elements.reduce((n, e) => n + (e.template.appearance?.lighting?.fields?.length ?? 0), 0);
+  assert.ok(drawnLights > 0, 'the hut draws its own light');
+  const expected = { allocation: { cells: 0 }, lights: drawnLights, spans: { spans: 0 }, openings: { openings: 0 }, graph: { nodes: 0, edges: 0, warnings: 0 } };
   for (const trace of hut.buildings) {
     const building = hut.result.elements.find(element => element.label === trace.label);
     assert.ok(building, 'each trace names an element of the result');
@@ -467,7 +469,10 @@ try {
   await page.waitForURL('**/dev/micro/editor');
   await page.waitForFunction(() => window.microLabDebug?.().authored);
   const handedOff = await page.evaluate(() => window.microLabDebug());
-  assert.deepEqual(handedOff.result.elements, generated.elements);
+  // The light it draws becomes the document's own lights, to edit; everything that stands is unchanged.
+  const standing = elements => elements.filter(e => e.template.parts.length);
+  assert.deepEqual(standing(handedOff.result.elements), standing(generated.elements));
+  assert.ok(handedOff.authored.fill.lights.length > 0);
   assert.deepEqual(handedOff.result.loot, generated.loot);
   assert.deepEqual(handedOff.result.coreElements, generated.coreElements);
 
@@ -508,9 +513,9 @@ try {
   const importedElement = handedOff.authored.fill.elements[0];
   await page.locator('#author-items button').getByText(importedElement.element.label, { exact: true }).last().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
-  assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements.length, generated.elements.length + 1);
+  assert.equal((await page.evaluate(() => window.microLabDebug())).result.elements.length, handedOff.result.elements.length + 1);
   await panAfterControl('Undo');
-  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result.elements, generated.elements);
+  assert.deepEqual((await page.evaluate(() => window.microLabDebug())).result.elements, handedOff.result.elements);
   await page.getByRole('button', { name: 'Fit', exact: true }).click();
   await page.locator('#author-sel-generated-x').fill(String(importedElement.element.x + 20));
   await page.locator('#preview').click({ position: { x: 4, y: 4 } });
@@ -524,16 +529,17 @@ try {
     + (allSelected.fill.coreElements?.length ?? 0)
     + allSelected.fill.placeables.length
     + allSelected.fill.polygons.length
+    + (allSelected.fill.lights?.length ?? 0)
     + (allSelected.fill.runs?.length ?? 0);
   assert.ok(expectedTotal > 1, 'imported checkpoint has multiple objects');
   assert.equal(allSelected.selectedIds.length, expectedTotal, 'Ctrl+A selects every object when the canvas has focus');
   await page.keyboard.press('Delete');
   await page.waitForFunction(() => {
     const ref = window.microLabDebug().authored?.fill;
-    return ref && !(ref.elements?.length || ref.loot?.length || ref.coreElements?.length || ref.placeables.length || ref.polygons.length || ref.runs?.length);
+    return ref && !(ref.elements?.length || ref.loot?.length || ref.coreElements?.length || ref.placeables.length || ref.polygons.length || ref.runs?.length || ref.lights?.length);
   });
   await page.keyboard.press('Control+z');
-  await page.waitForFunction(count => window.microLabDebug().result.elements.length === count, generated.elements.length);
+  await page.waitForFunction(count => window.microLabDebug().result.elements.length === count, handedOff.result.elements.length);
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Delete');
   await page.waitForFunction(() => window.microLabDebug().result.elements.length === 0);
