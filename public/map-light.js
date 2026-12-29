@@ -27,16 +27,23 @@ export function lightingFields(mapAppearance, options = {}) {
   return options.overrides?.lighting?.fields ?? mapAppearance?.lighting?.fields ?? [];
 }
 
-/** The map's ambient light as a colour: neutral unless the map states one. */
-export function ambientLight(mapAppearance, { overrides } = {}) {
-  const ambient = (overrides?.lighting ?? mapAppearance?.lighting)?.ambient;
-  return ambient ? lightOf(resolveSwatch(ambient.tint, T.cobaltBlue, overrides), Number(ambient.intensity ?? 0.35)) : NEUTRAL_LIGHT;
+/**
+ * The light under every area: the map's ambient light as a colour, or its gradient as a function `(x, y) => colour`.
+ * Neutral when it states neither. Staged lighting replaces only what it names.
+ */
+export function baseLight(mapAppearance, { overrides } = {}) {
+  const colour = ({ tint, intensity = 0.35 }) => lightOf(resolveSwatch(tint, T.cobaltBlue, overrides), Number(intensity));
+  const { ambient, gradient } = { ...mapAppearance?.lighting, ...overrides?.lighting };
+  if (ambient) return colour(ambient);
+  if (!gradient) return NEUTRAL_LIGHT;
+  const { from, to } = gradient, start = colour(from), end = colour(to), dx = to.x - from.x, dy = to.y - from.y, length = dx * dx + dy * dy || 1;
+  return (x, y) => mix(start, end, Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / length)));
 }
 
-// The generators name each layer by its ids' prefix: districts and region types in `map/micro/lighting.ts`, and what the
-// tile library asks for in `map/macro-light.ts`.
-const LAYERS = ['district-light-', 'macro-light:', 'region-type-light:'], DRAWN = LAYERS.length;
-const LAYER_NAMES = ['district', 'library', 'region type', 'drawn'];
+// The generators name each layer by its ids' prefix: what the tile library asks for in `map/macro-light.ts`, and region
+// types in `map/micro/lighting.ts`.
+const LAYERS = ['macro-light:', 'region-type-light:'], DRAWN = LAYERS.length;
+const LAYER_NAMES = ['library', 'region type', 'drawn'];
 const layerOf = id => { const i = LAYERS.findIndex(prefix => id.startsWith(prefix)); return i < 0 ? DRAWN : i; };
 /** Boxes of a region type's light whose ids differ only after a `#` are one area, such as the cells of an uneven region. */
 const areaOf = id => id.split('#')[0];
@@ -115,16 +122,16 @@ function coverOf(a, x, y) {
 
 /**
  * The light at a point, as a function `(x, y) => colour`. Each layer replaces the one beneath it by its coverage: the
- * `ambient` light, macro's districts, the areas its library asks for, region types' defaults, then the areas builders drew. Overlapping areas of the first
- * layers share a point by coverage. Drawn areas paint in order, each over the ones before it, so a builder lights a
+ * `base` light (`baseLight`), the areas macro's library asks for, region types' defaults, then the areas builders drew.
+ * Overlapping areas of the first layers share a point by coverage. Drawn areas paint in order, each over the ones before it, so a builder lights a
  * room and then a lamp in it. `roof` gives the light on top of buildings, which leaves out `indoor` areas.
  *
  * A moving object's tint can't brighten it, so the colour given is no brighter than white and keeps its hue. `texel`
  * gives a tile's colour: the same, or half the full light when `bright` says an area goes past white.
  */
-export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL_LIGHT, roof = false } = {}) {
-  const usable = lighting === false ? [] : (fields ?? []).filter(f => f?.bounds && typeof f.id === 'string' && !(roof && f.indoor));
-  if (lighting === false || !usable.length) return () => lighting === false ? NEUTRAL_LIGHT : ambient;
+export function mapLight(fields, { lighting = true, overrides, base = NEUTRAL_LIGHT, roof = false } = {}) {
+  if (lighting === false) return () => NEUTRAL_LIGHT;
+  const usable = (fields ?? []).filter(f => f?.bounds && typeof f.id === 'string' && !(roof && f.indoor));
   const { bucket } = MAP_LIGHT, buckets = new Map();
   // Sorted, so a region type's boxes are met together and the order undrawn areas arrive in can't matter.
   const areas = usable.map((f, order) => ({
@@ -140,14 +147,15 @@ export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL
       if (buckets.has(key)) buckets.get(key).push(a); else buckets.set(key, [a]);
     }
   }
-  const [ar, ag, ab] = channels(ambient);
+  const under = typeof base === 'function' ? base : () => base;
   const bright = usable.some(f => f.brightness > 1);
   let lastX, lastY, near;
   const resolve = (x, y, texel) => {
     const bx = Math.floor(x / bucket), by = Math.floor(y / bucket);
     if (bx !== lastX || by !== lastY) { near = buckets.get(`${bx},${by}`); lastX = bx; lastY = by; }
-    if (!near && !texel) return ambient;
-    let r = ar, g = ag, b = ab, i = 0;
+    const beneath = under(x, y);
+    if (!near && !texel) return beneath;
+    let [r, g, b] = channels(beneath), i = 0;
     while (near && i < near.length && near[i].layer !== DRAWN) {
       const { layer } = near[i];
       let sum = 0, lr = 0, lg = 0, lb = 0;
@@ -159,8 +167,8 @@ export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL
         sum += cover; lr += rgb[0] * cover; lg += rgb[1] * cover; lb += rgb[2] * cover;
       }
       if (!sum) continue;
-      const share = Math.max(1, sum), under = 1 - sum / share;
-      r = r * under + lr / share; g = g * under + lg / share; b = b * under + lb / share;
+      const share = Math.max(1, sum), left = 1 - sum / share;
+      r = r * left + lr / share; g = g * left + lg / share; b = b * left + lb / share;
     }
     for (; near && i < near.length; i++) {
       const cover = coverOf(near[i], x, y), { rgb } = near[i];
@@ -171,17 +179,17 @@ export function mapLight(fields, { lighting = true, overrides, ambient = NEUTRAL
     return pack(r / over, g / over, b / over);
   };
   const light = (x, y) => resolve(x, y, false);
-  light.areas = areas; light.bright = bright;
+  light.areas = areas; light.bright = bright; light.base = under === base ? 'gradient' : 'ambient';
   light.texel = bright ? (x, y) => resolve(x, y, true) : light;
   return light;
 }
 
 /**
  * What lights a point, as `mapLight` mixes it: each area's `share` of the colour there, largest first. The shares add up
- * to 1, with what the areas leave going to `ambient`.
+ * to 1, with what the areas leave going to the `gradient` or `ambient` light under them.
  */
 export function lightShares(light, x, y) {
-  let shares = [{ layer: 'ambient', id: null, share: 1 }];
+  let shares = [{ layer: light.base ?? 'ambient', id: null, share: 1 }];
   const over = (layer, added, sum) => {
     const scale = Math.max(1, sum), under = 1 - sum / scale;
     shares = [...shares.map(s => ({ ...s, share: s.share * under })), ...added.map(a => ({ layer, id: a.id, share: a.cover / scale }))];

@@ -1,6 +1,6 @@
 /**
- * Light a builder draws for mood and theme (29.4.2 "Drawn light"). Behind the `moodLights` brief parameter while it is
- * an experiment. Presentation only: it stands on nothing, and it takes no number from a layout's random streams.
+ * Light a builder draws for mood and theme (29.4.2 "Drawn light"). Presentation only: it stands on nothing, and it takes no
+ * number from a layout's random streams.
  */
 import { cos, hypot, sin } from '../../shared/math.ts';
 import type { ColourName } from '../../shared/appearance-names.ts';
@@ -26,16 +26,8 @@ export interface MoodLight {
   indoor?: boolean;
 }
 
-/** Whether the brief asks its builder for drawn light. */
-export function moodAsked(brief: RegionBrief): boolean {
-  const value = brief.parameters?.moodLights;
-  if (value !== undefined && value !== 'on') throw new Error(`moodLights must be on, not ${JSON.stringify(value)}.`);
-  return value === 'on';
-}
-
 /** The element that carries a region's drawn light, or none. A builder adds it after everything that stands. */
 export function moodLights(brief: RegionBrief, lights: () => readonly MoodLight[]): RegionElement[] {
-  if (!moodAsked(brief)) return [];
   const size = brief.cellSize, left = Math.min(...brief.cells.map(c => c.x)), top = Math.min(...brief.cells.map(c => c.y));
   const right = Math.max(...brief.cells.map(c => c.x)) + 1, bottom = Math.max(...brief.cells.map(c => c.y)) + 1;
   // A shape stops at the region's extent. Only its fade reaches a neighbour.

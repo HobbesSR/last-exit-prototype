@@ -1,11 +1,19 @@
-/** The light macro chooses (29.4.2 "Macro light"): what the library states for a set piece, a tile or the whole map, as world areas. */
+/** The light macro chooses (29.4.2 "Macro light"): what the library states for a set piece, a tile or the whole map, as world areas, and a gradient under them. */
 import { CHAIN_TILE_SIZE, type ChainLight } from './macro/src/chain/library.ts';
 import type { ChainMap } from './macro/src/chain/types.ts';
 import type { ColourName } from '../shared/appearance-names.ts';
-import type { LightingAppearance, LightingFieldAppearance, Vec2 } from '../shared/types.ts';
+import type { Box, LightGradient, LightingAppearance, LightingFieldAppearance, Vec2 } from '../shared/types.ts';
 
 /** How far a macro light fades past its slots where it doesn't say, in cells: half a tile. */
 const EDGE_CELLS = CHAIN_TILE_SIZE / 2;
+
+/**
+ * Macro's light until the ground system can choose one for each place (#1864): cold at every map's west end, warm at its east.
+ * The authored maps are diamonds wider than they are tall, so play reaches both ends but not a corner.
+ */
+export const MACRO_GRADIENT = {
+  from: { tint: 'cobaltBlue', intensity: 0.27 }, to: { tint: 'hotOrange', intensity: 0.27 },
+} as const satisfies Record<keyof LightGradient, { tint: ColourName; intensity: number }>;
 
 /** The areas and the ambient light `chain`'s library asks for. Empty where it asks for none, as the bundled ones do. */
 export function macroLighting({ layout, library, cellSize }: Pick<ChainMap, 'layout' | 'library' | 'cellSize'>, origin: Vec2): LightingAppearance {
@@ -29,10 +37,10 @@ export function macroLighting({ layout, library, cellSize }: Pick<ChainMap, 'lay
   return { ...(fields.length ? { fields } : {}), ...(ambient ? { ambient: { tint: ambient.tint as ColourName, intensity: ambient.intensity } } : {}) };
 }
 
-/** Add the macro's light to a stamped map's. */
-export function addMacroLight(map: { appearance?: { lighting?: LightingAppearance | undefined } | undefined }, chosen: LightingAppearance): void {
-  if (!chosen.fields && !chosen.ambient) return;
+/** Add macro's light to a stamped map that fills `box`: what its library chose, and the default gradient unless that set an ambient light. */
+export function addMacroLight(map: { appearance?: { lighting?: LightingAppearance | undefined } | undefined }, chosen: LightingAppearance, { x, y, w, h }: Box): void {
   const lighting = ((map.appearance ??= {}).lighting ??= {});
   if (chosen.fields) lighting.fields = [...(lighting.fields ?? []), ...chosen.fields];
   if (chosen.ambient) lighting.ambient = chosen.ambient;
+  else lighting.gradient = { from: { x, y, ...MACRO_GRADIENT.from }, to: { x: x + w, y, ...MACRO_GRADIENT.to } };
 }

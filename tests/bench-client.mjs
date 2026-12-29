@@ -30,8 +30,6 @@ const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').sp
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const seed = args.get('seed') ?? 4217;
-// The light experiments (29.4.2), as the server's own flags name them.
-const regionParams = { moodLights: args.get('mood-lights'), materialLight: args.get('material-light') };
 
 // Isolate steady-state rendering from long lobby waits on large maps. Use the same
 // worker and packed representation as the room directory, before any client joins.
@@ -39,7 +37,7 @@ async function prebuildMap() {
   const size = roomSize({ size: args.get('size') });
   if (!size || !Number.isSafeInteger(Number(seed))) throw new Error('Prebuild needs an authored size and integer seed');
   const content = contentById(contentId);
-  const generator = createMapGenerator(content, regionParams);
+  const generator = createMapGenerator(content);
   try {
     const packed = await generator.generate(Number(seed), size);
     return (requestedSeed, requestedSize) => {
@@ -60,7 +58,7 @@ const generateMap = args.has('prebuild') ? await prebuildMap().catch(error => {
   lock.release();
   throw error;
 }) : undefined;
-const server = await createArenaServer({ generateMap, regionParams,
+const server = await createArenaServer({ generateMap,
   replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
   content: () => contentById(contentId),
   ...(args.has('server-profile') ? { profile: true, profileSummary: false } : {}) });

@@ -9,7 +9,6 @@ import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
 import { bundledLibrary, chainParams } from './core.ts';
-import { withRegionParams } from '../chain.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
 /** Where the game's dev server serves the Map Lab (53.1). */
@@ -26,18 +25,13 @@ export interface MapExperiments {
   skeleton?: SkeletonAlgorithm;
   /** With `skeleton`, the share of other seams also forced open. */
   skeletonExtraOpen?: number;
-  /** Builders draw their own light (29.4.2). */
-  moodLights?: 'on';
 }
 
-/** Every region switch `npm run dev:preview` passes that a lab can build with (22.3). */
-export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = { moodLights: 'on' };
-
 /**
- * Toggles older links may carry, whose behavior became the bundled library's or the builders' own (#1656, #1965, #2163).
+ * Toggles older links may carry, whose behavior became the bundled library's or the builders' own (#1656, #1965, #2163, #1743).
  * They are dropped, so such a link opens the map as it is now.
  */
-const ADOPTED = ['checkpointEnds', 'regionPilots', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'districtLayout', 'lootProfile', 'rubbleSkins', 'vehicles'];
+const ADOPTED = ['checkpointEnds', 'regionPilots', 'shipyardFences', 'plantLayout', 'spareGround', 'depotLayout', 'hallLayout', 'compoundLayout', 'ruinsLayout', 'blockLayout', 'districtLayout', 'lootProfile', 'rubbleSkins', 'vehicles', 'moodLights'];
 const live = (value: Record<string, unknown>) => Object.fromEntries(Object.entries(value).filter(([key]) => !ADOPTED.includes(key)));
 
 export interface MapLabState {
@@ -62,10 +56,10 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 /** Checked experiment toggles; anything unknown or out of range is refused with a reason. */
 export function mapExperiments(value: unknown = {}): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const toggles = live(value), known = ['skeleton', 'skeletonExtraOpen', 'moodLights'];
+  const toggles = live(value), known = ['skeleton', 'skeletonExtraOpen'];
   const unknown = Object.keys(toggles).filter((key) => !known.includes(key));
   if (unknown.length) throw new Error(`unknown experiment ${unknown.join(', ')}; the World tab's are ${known.join(', ')}`);
-  const { skeleton, skeletonExtraOpen, moodLights } = toggles;
+  const { skeleton, skeletonExtraOpen } = toggles;
   const result: MapExperiments = {};
   if (skeleton !== undefined && skeleton !== 'off') {
     if (!SKELETON_ALGORITHMS.includes(skeleton as SkeletonAlgorithm)) throw new Error(`experiments.skeleton must be off or one of ${SKELETON_ALGORITHMS.join(', ')}`);
@@ -76,10 +70,6 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
     if (!SKELETON_EXTRA_OPEN.includes(skeletonExtraOpen as never)) throw new Error(`experiments.skeletonExtraOpen must be one of ${SKELETON_EXTRA_OPEN.join(', ')}`);
     result.skeletonExtraOpen = skeletonExtraOpen as number;
   } else if (result.skeleton !== undefined) result.skeletonExtraOpen = DEFAULT_EXTRA_OPEN;
-  if (moodLights !== undefined && moodLights !== 'off') {
-    if (moodLights !== 'on') throw new Error('experiments.moodLights must be off or on');
-    result.moodLights = moodLights;
-  }
   return result;
 }
 
@@ -89,15 +79,9 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
  */
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
   return {
-    ...(experiments.moodLights ? withRegionParams(library, { moodLights: experiments.moodLights }) : library),
+    ...library,
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
-}
-
-/** The brief parameters `experiments` give a region of `type`, read off a one-class library so a lone region gets what a map's does. */
-export function experimentParameters(type: string, experiments: MapExperiments): Record<string, unknown> {
-  const library = { cellClasses: { region: { regionType: type } } } as unknown as ChainLibrary;
-  return { ...experimentLibrary(library, experiments).cellClasses.region!.params };
 }
 
 /** The browser and both text faces apply experiment switches to the same source draft. */
@@ -111,8 +95,8 @@ export function mapStateLibrary(state: Pick<MapLabState, 'params' | 'library' | 
  */
 export function stateExperiments(value: unknown = {}, controls?: MapExperiments): MapExperiments {
   if (!isObject(value)) throw new Error('experiments must be an object');
-  const { skeleton, skeletonExtraOpen, moodLights, ...extras } = live(value);
-  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen, moodLights }) };
+  const { skeleton, skeletonExtraOpen, ...extras } = live(value);
+  return { ...extras, ...mapExperiments(controls ?? { skeleton, skeletonExtraOpen }) };
 }
 
 /** A checked state document. An unsupported tool or version is refused with a reason. */

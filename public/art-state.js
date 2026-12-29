@@ -128,7 +128,6 @@ export function exportOverrides(input) {
     const suffix = Object.keys(strategies).find(suffix => field.id.endsWith(`:${suffix}`));
     if (suffix) changes.push({ file: `map/micro/strategies/${strategies[suffix]}.ts`, constant: `appearance.lighting.fields (${suffix})`, value: field });
     else if (field.id.startsWith('region-type-light:')) changes.push({ file: 'map/micro/lighting.ts', constant: 'REGION_TYPE_LIGHTS', value: field });
-    else if (field.id.startsWith('district-light-')) changes.push({ file: 'map/micro/lighting.ts', constant: 'regionalLightingFields', value: field });
     else if (['cobalt-intersection', 'amber-focal-edge', 'magenta-transit-wash', 'sf-wash'].includes(field.id)) {
       changes.push({ file: 'public/dev/art-scene.js', constant: `appearance.lighting.fields (${field.id})`, value: field });
     } else notes.push(`Lighting field ${field.id} needs an authored source target before applying it.`);

@@ -2,7 +2,6 @@ import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Region Builder Explorer acceptance: node tests/region-explorer.browser.mjs
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
-import { PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
 import { assertDevNavFits, collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 import { REGION_TYPES, buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -252,28 +251,11 @@ try {
   await page.waitForFunction(() => window.microLabDebug().result?.brief.type === 'open');
   assert.equal((await debug()).imported, null);
   await page.getByLabel('Region shape', { exact: true }).selectOption('rect');
-  // Preview experiments: off on a plain server, and rebuilt as soon as it is ticked. The Light overlay shows what is drawn.
-  const preview = page.getByLabel('Preview experiments', { exact: true }), light = page.getByLabel('Light', { exact: true });
+  const light = page.getByLabel('Light', { exact: true });
   await selectBuilder('hut');
-  assert.equal(await preview.isChecked(), false);
-  assert.equal((await debug()).drawn.lights, 0);
-  await preview.check();
-  assert.ok((await debug()).drawn.lights > 0, 'the hut draws its light');
+  assert.ok((await debug()).drawn.lights > 0, 'the Light overlay shows the light the hut draws');
   await light.uncheck();
   assert.equal((await debug()).drawn.lights, undefined);
-  // A server playing the experiments opens both labs with them on.
-  const played = await serveDevWithBrowser({ regionParams: PREVIEW_EXPERIMENTS });
-  try {
-    const explorer = await played.browser.newPage();
-    await explorer.goto(`${played.base}/dev/micro`);
-    await explorer.waitForFunction(() => window.microLabDebug?.().result);
-    assert.equal(await explorer.getByLabel('Preview experiments', { exact: true }).isChecked(), true);
-    assert.equal((await explorer.evaluate(() => window.microLabDebug())).result.brief.parameters.moodLights, 'on');
-    const mapLab = await played.browser.newPage();
-    await mapLab.goto(`${played.base}/dev/map`);
-    await mapLab.waitForFunction(() => window.mapLab?.snapshot().seed);
-    for (const [name, value] of Object.entries(PREVIEW_EXPERIMENTS)) assert.equal(await mapLab.locator(`#${name}`).inputValue(), value, name);
-  } finally { await played.close(); }
   await page.setViewportSize({ width: 390, height: 844 });
   await assertDevNavFits(page, 'Micro Map', 'Region Builder Explorer');
   await page.getByLabel('Seed', { exact: true }).focus();

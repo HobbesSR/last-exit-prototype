@@ -27,8 +27,6 @@ test('a room refuses a map whose library is not the one it serves', () => {
   assert.deepEqual(liveRecipeMismatch(styled, undefined, params), []);
   assert.deepEqual(liveRecipeMismatch(styled), ["the library isn't the bundled one"]);
   assert.equal(liveRecipeMismatch(plain, undefined, params).length, 1);
-  const mood = { moodLights: 'on' };
-  assert.deepEqual(liveRecipeMismatch({ ...plain, library: liveLibrary(liveChainParams(), mood) }, undefined, mood), []);
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

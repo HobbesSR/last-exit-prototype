@@ -74,14 +74,14 @@ const area = (id, x, tint, more = {}) => ({ id, bounds: { x, y: 0, w: 100, h: 10
 const lightOver = (fields, options) => mapLight(fields, options);
 
 test('the map light falls back from region areas to macro areas to the ambient light', () => {
-  const macro = area('district-light-1:0:0', 0, 'sodiumAmber', { bounds: { x: 0, y: 0, w: 300, h: 100 } });
-  const region = area('region@1:wash', 0, 'cobaltBlue'), ambient = 0xe0e0ff;
-  const light = lightOver([macro, region], { ambient });
-  assert.equal(light(50, 50), lightOver([region], { ambient })(50, 50), 'a region area replaces the macro light, with none of it left');
-  assert.equal(light(200, 50), lightOver([macro], { ambient })(200, 50), 'macro light holds where no region reaches');
-  assert.equal(light(900, 50), ambient, 'ambient light holds where nothing reaches');
+  const macro = area('macro-light:a#0', 0, 'sodiumAmber', { bounds: { x: 0, y: 0, w: 300, h: 100 } });
+  const region = area('region@1:wash', 0, 'cobaltBlue'), base = 0xe0e0ff;
+  const light = lightOver([macro, region], { base });
+  assert.equal(light(50, 50), lightOver([region], { base })(50, 50), 'a region area replaces the macro light, with none of it left');
+  assert.equal(light(200, 50), lightOver([macro], { base })(200, 50), 'macro light holds where no region reaches');
+  assert.equal(light(900, 50), base, 'ambient light holds where nothing reaches');
   assert.equal(new Set([light(50, 50), light(200, 50), light(900, 50)]).size, 3);
-  assert.equal(lightOver([macro, region], { ambient, lighting: false })(50, 50), NEUTRAL_LIGHT, 'the lighting switch turns all three off');
+  assert.equal(lightOver([macro, region], { base, lighting: false })(50, 50), NEUTRAL_LIGHT, 'the lighting switch turns all three off');
   assert.equal(lightOver([])(5, 5), NEUTRAL_LIGHT);
 });
 
@@ -89,10 +89,10 @@ test('light areas fade over their falloff, macro areas share an overlap, and dra
   const soft = lightOver([area('a', 0, 'cobaltBlue', { falloff: 50 })]), red = c => c >> 16;
   assert.ok(red(soft(100, 50)) < red(soft(125, 50)) && red(soft(125, 50)) < red(soft(149, 50)), 'the light eases out');
   assert.equal(soft(150, 50), NEUTRAL_LIGHT);
-  const pair = [area('district-light-a', 0, 'cobaltBlue'), area('district-light-b', 50, 'showtimeMagenta')];
+  const pair = [area('macro-light:a', 0, 'cobaltBlue'), area('macro-light:b', 50, 'showtimeMagenta')];
   assert.equal(lightOver(pair)(75, 50), lightOver([...pair].reverse())(75, 50));
   assert.ok(![lightOver([pair[0]])(75, 50), lightOver([pair[1]])(75, 50)].includes(lightOver(pair)(75, 50)), 'an overlap blends both');
-  const [room, lamp] = pair.map(({ id, ...f }) => ({ ...f, id: id.slice('district-light-'.length) }));
+  const [room, lamp] = pair.map(({ id, ...f }) => ({ ...f, id: id.slice('macro-light:'.length) }));
   assert.equal(lightOver([room, lamp])(75, 50), lightOver([lamp])(75, 50), 'the later drawn light covers the earlier');
   assert.equal(lightOver([lamp, room])(75, 50), lightOver([room])(75, 50));
 });
@@ -151,7 +151,7 @@ test('hunter kits stay apart from each other and their ground under every light 
 });
 
 test('a light is clear on a white surface at the weakest authored strength, and bakes as it samples', () => {
-  const light = lightOver([area('district-light-1:0:0', 0, 'cobaltBlue', { intensity: 0.24 })]);
+  const light = lightOver([area('macro-light:a', 0, 'cobaltBlue', { intensity: 0.24 })]);
   const lit = lightColor(0xffffff, light(50, 50));
   assert.ok((lit & 255) - (lit >> 16) >= 40, `white turns visibly blue (${lit.toString(16)})`);
   const baked = bakeMapLight(light, { width: 160, height: 64 });
@@ -338,13 +338,13 @@ test('hunter kits and contestant headwear meet Tier 1 contrast and role separati
   }
 });
 
-test('the charging wash separates all lit contestant crowns and the box from concrete in each district (#1882)', () => {
+test('the charging wash separates all lit contestant crowns and the box from concrete under each macro light (#1882)', () => {
   const bounds = { x: 0, y: 0, w: 144, h: 144 };
   for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan']) {
-    // The pad's own light replaces the district's, at the district's strongest.
+    // The pad's own light replaces macro's.
     const light = mapLight([
       { id: 'charging', bounds, tint: 'electricTurquoise', intensity: 0.5 },
-      { id: 'district-light-1:0:0', bounds, tint, intensity: 0.30 },
+      { id: 'macro-light:a', bounds, tint, intensity: 0.30 },
     ])(50, 50);
     const ground = lightColor(resolveSwatch('coolConcrete', 0), light);
     const flash = eventLightAt([{
@@ -571,12 +571,13 @@ test('authored roof rim recovers low contrast and preserves sufficient contrast'
 
 test('a point says which lights it takes its colour from', () => {
   const box = (id, x, w, falloff = 0) => ({ id, bounds: { x, y: 0, w, h: 100 }, tint: 'hotOrange', intensity: 0.5, falloff });
-  const light = lightOver([box('district-light-1', 0, 300), box('macro-light:a#0', 100, 100), box('macro-light:a#1', 100, 100), box('hut:mood-1', 150, 50), box('hut:mood-2', 250, 10, 100)]);
+  const light = lightOver([box('macro-light:a#0', 0, 300), box('macro-light:a#1', 0, 300), box('region-type-light:r', 100, 100), box('hut:mood-1', 150, 50), box('hut:mood-2', 250, 10, 100)]);
   const at = x => lightShares(light, x, 50).map(s => [s.layer, s.id, +s.share.toFixed(2)]);
-  assert.deepEqual(at(50), [['district', 'district-light-1', 1]]);
-  assert.deepEqual(at(120), [['library', 'macro-light:a', 1]], 'boxes of one area count once');
-  assert.deepEqual(at(210), [['drawn', 'hut:mood-2', 0.6], ['district', 'district-light-1', 0.4]], 'a fade shares the point');
+  assert.deepEqual(at(50), [['library', 'macro-light:a', 1]], 'boxes of one area count once');
+  assert.deepEqual(at(120), [['region type', 'region-type-light:r', 1]]);
+  assert.deepEqual(at(210), [['drawn', 'hut:mood-2', 0.6], ['library', 'macro-light:a', 0.4]], 'a fade shares the point');
   assert.deepEqual(at(600), [['ambient', null, 1]]);
+  assert.deepEqual(lightShares(lightOver([], { base: () => 0x8080ff }), 5, 5), [{ layer: 'gradient', id: null, share: 1 }]);
 });
 
 test('a concave metal outline glints inside its own edges and has no sheen', () => {

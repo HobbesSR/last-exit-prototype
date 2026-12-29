@@ -289,6 +289,14 @@ export function runBinding(kind, theme) {
 }
 
 
+// What throws light back rather than only taking it (29.4.2 "Materials"), by obstacle kind and by the material its record names.
+const KIND_FINISH = Object.freeze({ window: 'glass', container: 'metal', pipe: 'metal' }), MATERIAL_FINISH = Object.freeze({ metal: 'metal' });
+
+/** An obstacle's glossy finish, `glass`, `paint` or `metal`, or null when it is matte. */
+export function finishOf({ kind, appearance }) {
+  return appearance?.car ? 'paint' : KIND_FINISH[kind] ?? MATERIAL_FINISH[appearance?.material] ?? null;
+}
+
 export const runAccent = kind => runFamily(kind).accent ?? 'wallLine';
 
 /** The binding for a loot container's look: its variant's own, else the shared one for its state. */

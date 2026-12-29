@@ -35,8 +35,9 @@ const SEAM = 1 / MIN_RESOLUTION;
 const STATIC_DRAWS = ['fillStyle', 'lineStyle', 'fillPoints', 'strokePoints', 'fillRect', 'strokeRect', 'fillRoundedRect', 'strokeRoundedRect', 'lineBetween', 'fillCircle', 'fillEllipse', 'fillTriangle', 'beginPath', 'arc', 'strokePath'];
 // The base plane is drawn in three layers: ground, then the ground-sitting shadows, then the objects standing
 // on it (29.4 "Drawing planes"). Within a layer drawings replay in the order they were recorded.
-// Signs come last, over the map's light, so a symbol a player reads keeps its colours (29.4.2 "Map light").
-const GROUND = 0, OBJECT = 1, SIGN = 2;
+// Two more come over the map's light (29.4.2): what glossy things throw back, then signs, so nothing covers a symbol a
+// player reads and it keeps its colours.
+const GROUND = 0, OBJECT = 1, SHINE = 2, SIGN = 3;
 // Floor eraser marker for building shadows: erases every building's interior floor from the `roof` tier (#1695 B3, #1721).
 export const SHADOW_FLOOR = 'floor';
 const SHADOW_TEXTURE = 'tile-cache-shadow', LIGHT_TEXTURE = 'tile-cache-light', FINE_TEXTURE = 'tile-cache-light-fine';
@@ -197,6 +198,11 @@ export class TileCache {
     this.layerOf[this.drawings.length] = GROUND;
     return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
   }
+  /** A recorder for the light a glossy thing throws back: over the lit objects, and under every sign. */
+  recordShine(left, top, right, bottom) {
+    this.layerOf[this.drawings.length] = SHINE;
+    return this.index(this.drawings, this.drawingsByCell, left, top, right, bottom, null);
+  }
   /** A recorder for a gameplay symbol: above the ground and objects, and never lit. */
   recordSign(left, top, right, bottom) {
     this.layerOf[this.drawings.length] = SIGN;
@@ -335,7 +341,7 @@ export class TileCache {
       // The copy at the end uses whichever blend is current, and must not multiply.
       this.scene.renderer.setBlendMode(0);
     }
-    if (!overhead) paint(sorted.filter(id => this.layerOf[id] === SIGN));
+    if (!overhead) paint([SHINE, SIGN].flatMap(layer => sorted.filter(id => this.layerOf[id] === layer)));
     tile.texture.endDraw();
     count('work.tileRasterise');
   }
