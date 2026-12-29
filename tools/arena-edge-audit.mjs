@@ -14,7 +14,7 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { layoutSlots } from '../map/macro/src/chain/zones.ts';
 import { generate, generateMacro } from '../map/tools/core.ts';
-import { circle } from '../shared/shape.ts';
+import { bounds, circle } from '../shared/shape.ts';
 import { cliArgs } from '../tests/helpers/args.js';
 import { withMapViews } from './lib/map-views.mjs';
 
@@ -22,6 +22,9 @@ const args = cliArgs(), capture = args.has('capture'), edge = args.get('edge') ?
 const [zoneWidth, zoneHeight] = (args.get('size') ?? '12x6').split('x').map(Number);
 const seeds = (args.get('seeds') ?? (capture ? '7' : '1,2,3')).split(',').map(Number);
 const paramsFor = arenaEdge => ({ ...liveChainParams(undefined, { zoneWidth, zoneHeight }), arenaEdge });
+
+/** Depths inside the curve, in cells, at which a straight run is measured; a contestant's radius in world units; and a doorway in cells. */
+const LANES = [1.75, 3, 4, 5, 7], BODY = 12, DOORWAY = 2;
 
 /** What the band's builder made: how much of the curve inside each region has the wall along it, and what it cost. */
 function wallOf(band) {
@@ -41,9 +44,45 @@ function wallOf(band) {
     }
     return walled / inside;
   });
+  // How a contestant fares beside the wall: straight runs at fixed depths inside the curve, and the way left past each spur.
+  const runs = Object.fromEntries(LANES.map(lane => [lane, 0]));
+  let spurs = 0, tight = 0;
+  for (const { brief, elements } of built) {
+    const { cellSize: S, outline } = brief, owned = new Set(brief.cells.map(cell => `${cell.x},${cell.y}`));
+    const has = (x, y) => owned.has(`${Math.floor(x / S)},${Math.floor(y / S)}`);
+    const solids = elements.flatMap(element => elementShapes(element).map(shape => ({ shape, box: bounds(shape) })));
+    const blocked = (x, y) => solids.some(({ shape, box }) => x > box.x - BODY && x < box.x + box.w + BODY && y > box.y - BODY && y < box.y + box.h + BODY && shapesOverlap(shape, circle(x, y, BODY)));
+    for (const lane of LANES) for (const line of outline) {
+      let run = 0;
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], length = Math.hypot(b.x - a.x, b.y - a.y), steps = Math.ceil(length / S * 4);
+        for (let k = 0; k < steps; k++) {
+          const x = a.x + (b.x - a.x) * k / steps - (b.y - a.y) / length * lane * S, y = a.y + (b.y - a.y) * k / steps + (b.x - a.x) / length * lane * S;
+          run = has(x, y) && !blocked(x, y) ? run + length / steps / S : 0;
+          runs[lane] = Math.max(runs[lane], run);
+        }
+      }
+    }
+    // Each corner of a spur's end, followed straight out: the cells before it leaves the region.
+    for (const element of elements.filter(({ label }) => label.endsWith('-spur'))) {
+      const [, line, turn] = element.label.match(/edge-wall-(\d+)-(\d+)-spur/).map(Number), [a, b, c] = outline[line].slice(turn - 1, turn + 2);
+      const into = (p, q) => { const length = Math.hypot(q.x - p.x, q.y - p.y); return [(p.y - q.y) / length, (q.x - p.x) / length]; };
+      const u = into(a, b), v = into(b, c), length = Math.hypot(u[0] + v[0], u[1] + v[1]), out = [(u[0] + v[0]) / length, (u[1] + v[1]) / length];
+      const corners = elementShapes(element).flatMap(shape => shape.points.map(p => ({ x: shape.x + p.x, y: shape.y + p.y })));
+      const far = Math.max(...corners.map(p => p.x * out[0] + p.y * out[1]));
+      const least = Math.min(...corners.filter(p => p.x * out[0] + p.y * out[1] > far - 0.75 * S).map(p => {
+        let d = 0;
+        while (d < DOORWAY && has(p.x + out[0] * d * S, p.y + out[1] * d * S)) d += 0.01;
+        return d;
+      }));
+      spurs++;
+      if (least < DOORWAY) tight++;
+    }
+  }
   const percent = share => Math.round(share * 1000) / 10;
   return { 'wall % of curve': percent(shares.reduce((sum, share) => sum + share, 0) / shares.length), 'least walled %': percent(Math.min(...shares)),
-    pieces: built.reduce((sum, region) => sum + region.elements.length, 0), failures: built.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), 'build ms': Math.round(ms) };
+    pieces: built.reduce((sum, region) => sum + region.elements.length, 0), failures: built.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), 'build ms': Math.round(ms), spurs, 'spurs short of a doorway': tight,
+    ...Object.fromEntries(LANES.map(lane => [`run at ${lane}`, Math.round(runs[lane] * 4) / 4])) };
 }
 
 if (capture) {
