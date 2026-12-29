@@ -9,10 +9,13 @@ For live play, `npm run dev:preview` enables the three region switches in
 filename. The [measurements](../../42.100-region-playtests.md) cover the
 larger arenas too.
 
-Open `region-views.zip`
-to compare the same camera in `off` and `preview`. Each folder includes
-the exact views in `capture.json`. The four [additional
-locations](#scattered-seeds) are in `region-range.zip`. Extract
+Open `region-views.zip` for the original cameras at `a662cc58`.
+Each folder includes the exact views in `capture.json`. A fixed camera
+can see two different layouts on [36 × 18 seed 3](#larger-arenas).
+Use **`region-review.zip`** for the same gate on 36 × 18 seed 1, the
+[TRANSIT label](#transit-label) and the [tile comparison](#checking-the-tile-plan).
+The four [additional locations](#scattered-seeds) are in `region-range.zip`.
+Extract
 `region-checks.zip` into `test-results` for the map records in
 `region-proof/audit`, `region-proof/extra` and `region-proof/range`,
 the other measurements in `region-proof/results` and the scripts for
@@ -63,9 +66,29 @@ node tools/region-street-capture.mjs --seed=34 --views=docs/reports/issue-1936/d
   and the catch at ticks 35 and 39. The 0.5× frames show what survives
   at directed zoom. `turret` and `barrel` show separate approaches.
 
+### TRANSIT label
+
+Compare `base/transit-10` and `off/transit-10` in `region-review.zip`.
+Both use the default map and a contestant standing clear of the
+lettering. The renderer changed the label on every map. Check the
+word below the ladder at 1.12× in colour and gray, then at 0.5×.
+
+```sh
+node tools/region-street-capture.mjs --seed=10 --views=docs/reports/issue-1936/transit-10.json --out=test-results/region-pass/off/transit-10
+```
+
+For `base`, use a separate checkout of `74852ecf` set up as above.
+Copy the [capture tool](../../../tools/region-street-capture.mjs) and
+[camera file](transit-10.json) to the same paths there. That revision
+predates the switches. Replace the tool's `PREVIEW_EXPERIMENTS` import
+with `const PREVIEW_EXPERIMENTS = {};` and run the same command with
+`--out=test-results/region-pass/base/transit-10`.
+
 ## Larger arenas
 
 ```sh
+node tools/region-street-capture.mjs --seed=1 --size=36x18 --views=docs/reports/issue-1936/long-36x18-1.json --out=test-results/region-pass/off/long-36x18-1
+node tools/region-street-capture.mjs --seed=1 --size=36x18 --views=docs/reports/issue-1936/long-36x18-1.json --out=test-results/region-pass/preview/long-36x18-1 --preview
 node tools/region-street-capture.mjs --seed=3 --size=24x12 --views=docs/reports/issue-1936/sorting-24x12-3.json --out=test-results/region-pass/off/sorting-24x12-3
 node tools/region-street-capture.mjs --seed=3 --size=24x12 --views=docs/reports/issue-1936/sorting-24x12-3.json --out=test-results/region-pass/preview/sorting-24x12-3 --preview
 node tools/region-street-capture.mjs --seed=3 --size=36x18 --views=docs/reports/issue-1936/crossings-36x18-3.json --out=test-results/region-pass/off/crossings-36x18-3
@@ -74,13 +97,21 @@ node tools/region-street-capture.mjs --seed=4 --size=36x18 --views=docs/reports/
 node tools/region-street-capture.mjs --seed=4 --size=36x18 --views=docs/reports/issue-1936/ruins-36x18-4.json --out=test-results/region-pass/preview/ruins-36x18-4 --preview
 ```
 
-- [Seed 3, sorting yard](sorting-24x12-3.json). The camera centres on
+- [36 × 18 seed 1, same gate](long-36x18-1.json). Use this pair for
+  the long checkpoint comparison. Both plans put the gate at
+  (532.5, 93) cells in `checkpoint@456,84`. The 0.14× `strip` frame
+  fits the whole 156-cell strip. Compare the pull-outs and post
+  in `gate` at 0.5× and `lane` at 1.12×.
+- [24 × 12 seed 3, sorting yard](sorting-24x12-3.json). The camera centres on
   the offcuts in the yard with 119 entrances. Trace the drive past the
   lit stack and into the darker wing.
-- [Seed 3, long checkpoint](crossings-36x18-3.json). The 0.14× frame
-  fits the 156-cell strip. Follow the retained lane through the two yards
-  at 0.5× and 1.12×. `bend` shows the two-portal salvage yard. The
-  `approach` views show the two overlapping clear squares.
+- [36 × 18 seed 3, different layouts](crossings-36x18-3.json).
+  Images 15 and 16 on #1936 are the two `strip` frames. The gate moves
+  from just right of centre to the left as the entrances change.
+  Both `gate` and `lane` centre on the preview gate at x = 28,872.
+  With the switches off they show empty approach ground because the
+  original gate is east at x = 30,600. In the preview, `bend` shows the
+  two-portal salvage yard and `approach` the two overlapping clear squares.
 - [Seed 4, ruined crossing](ruins-36x18-4.json). Look for the new
   corner buildings and the way through between their exposed rooms.
 
@@ -102,6 +133,10 @@ neighbour.
 
 ## Matched map checks
 
+Match by **room seed and size**. The 28 pairs use 12 × 6 seeds 1–24
+and seeds 1–2 at each larger size. The `extra` and `range` records count
+only toward the wider preview sample.
+
 ```sh
 node tools/region-pass.mjs --out=test-results/region-pass/audit 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
 node tools/region-pass.mjs --size=24x12 --out=test-results/region-pass/audit 1 2
@@ -121,6 +156,25 @@ coordinates. Multiply its centre by 48 to aim a camera in world units.
 `clearViews` counts overlapping 12 × 12 windows across ownership
 boundaries. `types.*.clear12` counts regions with at least one such
 square entirely their own. Check both when tracing a gap.
+
+### Checking the tile plan
+
+Extract both `region-review.zip` and `region-checks.zip` into `test-results`.
+Run the comparison from the checkout root.
+
+```sh
+node test-results/review-views/compare-plans.mjs
+```
+
+The script rebuilds macro for the 28 pairs and four additional camera
+seeds (12 × 6 seed 34, 24 × 12 seed 3 and 36 × 18 seeds 3 and 4).
+It checks set-piece positions and compares tile design and rotation
+at each slot, treating `hall-impound` as `field`. On each changed plan
+it also checks which switches reproduce the slots and portal lists.
+`regionYards` alone reproduced both changes. The script sums the audit's
+`clearViews` and `types.*.clear12` with and without 12 × 6 seed 15,
+the one changed plan in the 28 pairs. See the
+[counts and gate positions](../../42.100-region-playtests.md#comparing-the-maps).
 
 ## Scattered seeds
 
