@@ -76,6 +76,7 @@ try {
     const evidence = {};
     async function capture(name, options) {
       evidence[name] = await page.evaluate(options => window.trapWitness.sample(options), options);
+      await page.waitForFunction(() => window.trapWitness.scene.tileCache.settled);
       return page.screenshot({ path: out + '/' + name + '.png', animations: 'disabled' });
     }
     const idle = await capture('idle', { phase: 'idle', zoom: 1.12 });
@@ -86,6 +87,9 @@ try {
     await capture('warning', { phase: 'warning', zoom: 1.12 });
     const active = await capture('active', { phase: 'active', zoom: 1.12 });
     const reversed = await capture('active-reversed', { phase: 'active', zoom: 1.12, reverse: true });
+    await capture('active-gray', { phase: 'active', zoom: 1.12, gray: true });
+    await capture('active-medium', { phase: 'active', zoom: 0.5 });
+    await capture('active-compact', { phase: 'active', zoom: 0.2 });
     const returned = await capture('returned', { phase: 'idle', zoom: 1.12 });
     evidence.activeOrderChangedPixels = await page.evaluate(async ([first, second]) => {
       const canvas = document.createElement('canvas');

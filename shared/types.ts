@@ -126,7 +126,8 @@ export type AmmoFamily = 'pistol' | 'automatic' | 'shotgun';
 export type StackKind = 'med';
 export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** See 29 for the sight, reach and collision rules of see-through obstacles. */
-export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble' | 'tree' | 'hedge' | 'chain-link' | 'bed' | 'desk' | 'table';
+export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble'
+  | 'tree' | 'hedge' | 'chain-link' | 'concrete-barrier' | 'bed' | 'desk' | 'table';
 export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion';
 export type SlotIndex = number;
 
@@ -391,7 +392,9 @@ export interface SurfaceAppearance {
   weathered?: boolean | undefined;
   curb?: boolean | undefined;
   alpha?: number | undefined;
+  /** Slab joint pitch in world units when split is on. */
   segmentSpan?: number | undefined;
+  /** Opt into flat, inset slab joints. A plain apron carries no joint pattern. */
   split?: boolean | undefined;
 }
 

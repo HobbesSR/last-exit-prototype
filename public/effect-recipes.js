@@ -13,16 +13,20 @@ function colour(name) {
 const disc = (role, alpha, scale = 1) => ({ shape: 'disc', colour: colour(role), alpha, scale });
 const ring = (role, width, alpha, scale = 1) => ({ shape: 'ring', colour: colour(role), width, alpha, scale });
 const line = (role, width, alpha) => ({ shape: 'line', colour: colour(role), width, alpha });
+const strand = (width, alpha, scale) => ({ shape: 'strand', colour: colour('web'), width, alpha, scale });
 const cone = (role, alpha, spread) => ({ shape: 'cone', colour: colour(role), alpha, spread });
 const fade = [1, 0];
 const impact = [{ ...ring('impact', 3, fade, [0.3, 1]), pen: true }];
 const wave = [{ ...ring('wave', 3, fade, [0.3, 1]), pen: true }];
 const signal = [{ ...ring('signal', 3, fade, [0.3, 1]), pen: true }];
+// The web pulls tight between four loose ends outside the director's role ring.
+export const SNARE_REACH = 2.2;
 
 export const EFFECTS = {
   __proto__: null,
   shock: impact, slash: impact, scan: wave, rail: wave,
-  loot: signal, upgrade: signal, charge: signal, grapple: signal,
+  loot: signal, upgrade: signal, charge: signal,
+  grapple: [{ ...strand(3, fade, [1.6, 0.72]), pen: true, ends: SNARE_REACH }],
   smoke: [...signal, disc('smoke', [0.45, 0], [0.4, 1])],
   'stun-pulse': [disc('pulse', [0.19, 0]), { ...ring('pulse', 3, fade), pen: true }],
   dash: [disc('wave', [0.16, 0], [0.65, 1]), { ...ring('wave', 3, fade, [0.65, 1]), pen: true }],
@@ -55,8 +59,10 @@ export const SENSOR = [
   { shape: 'spokes', colour: colour('beam'), alpha: 0.5, width: 2, count: 1, scale: 174, msPerRadian: 1200 },
 ];
 export const WEB = [
-  ring('web', 1, 0.15),
-  { shape: 'spokes', colour: colour('web'), alpha: 0.12, width: 1, count: 8, detail: true },
+  ring('web', 1.5, 0.29),
+  { shape: 'spokes', colour: colour('web'), alpha: 0.22, width: 1, count: 8, detail: true },
+  { ...strand(1, 0.26, 0.82), detail: true },
+  { ...strand(1.5, 0.36, 0.46), detail: true },
 ];
 
 export const BLOOD_STOPS = Object.freeze(colour([

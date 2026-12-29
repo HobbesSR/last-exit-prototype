@@ -121,9 +121,10 @@ const unionBox = (a, b) => {
  * `context` is what its roles resolve against (`ink`, `material`, `variant`). A ground pad goes on the ground
  * layer; an overhead group (`options.group`) records into that group; a ground object also records its centred
  * shadow (A4). `options.angle` rotates the fitted art about `target`'s centre. An optional `clip` filters fitted art before recording.
+ * `options.cameraPen` records the #rim with the tile cache's shared camera pen.
  * Returns the record bound (A7), or null when clipped away.
  */
-export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0, clip = null, sign = false } = {}) {
+export function recordPoint(cache, entry, binding, at, context, box = null, params = null, { group = null, angle = 0, clip = null, sign = false, cameraPen = false } = {}) {
   // A footprint-fitted point is drawn at its binding's footprint size (the hybrid), else the SVG's.
   const F = pointSize(entry, params);
   const target = box ?? { x: at.x - F.w / 2, y: at.y - F.h / 2, w: F.w, h: F.h };
@@ -133,13 +134,19 @@ export function recordPoint(cache, entry, binding, at, context, box = null, para
   if (clip && !items.length) return null;
   const color = role => resolveArtRole(role, context);
   const pad = 1;
-  const g = group !== null
-    ? cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad, group)
-    : sign ? cache.recordSign(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
-    : binding.plane === 'ground'
-      ? cache.recordGround(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
-      : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
-  drawShapes(g, items, { color });
+  if (cameraPen) {
+    const rim = items.find(item => item.node.id === 'rim')?.shape.stroke;
+    cache.recordWall(bounds, Infinity, (g, width) => drawShapes(g, items,
+      { color, strokeWidth: stroke => stroke === rim ? width : stroke.width }), group);
+  } else {
+    const g = group !== null
+      ? cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad, group)
+      : sign ? cache.recordSign(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
+      : binding.plane === 'ground'
+        ? cache.recordGround(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad)
+        : cache.record(bounds.x - pad, bounds.y - pad, bounds.x + bounds.w + pad, bounds.y + bounds.h + pad);
+    drawShapes(g, items, { color });
+  }
   if (group !== null || binding.plane !== 'ground-object' || !binding.shadow) return bounds;
   const tier = binding.shadow.tier;
   const spad = shadowPad(cache.shadowTiers?.[tier]);
