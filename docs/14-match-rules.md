@@ -300,7 +300,7 @@ the rule, and bots use the same limits as the core. All values are placeholders.
 
 ## Power cells
 
-Each cell occupies one ordinary equipment slot and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (one, two or three charges in the default catalogue, [14.1](14.1-equipment-and-loot.md), #1585). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The live chain places no traps. When chain trap authoring returns, traps keep at least 850 units from chargers, so required stationary charging is not automatically covered by a trap; implementing spacing across regions is deferred with chain trap authoring ([16](16-deferred.md), [17.2.6](17.2.6-catalogue-questions.md) M22).
+Each cell occupies one ordinary equipment slot and never stacks; carrying several costs several slots. Keys remain separate. A battery holds whole charges, up to its capacity (one, two or three charges in the default catalogue, [14.1](14.1-equipment-and-loot.md), #1585). Charging and escaping are channels (F-22, #1538): press E in reach, then hold still for `channelTicks` (60, three seconds). Moving, including being pushed, leaving reach or a stun interrupts a channel and loses its progress; damage does not. A completed channel at a charger adds one charge. One at an exit spends one charge, from the carried battery with the fewest charges, and escapes. A channel at an exit stops as soon as another contestant spends that exit's slot. E picks the nearest exit in reach with a free slot. Stations can charge multiple contestants. Elimination drops the battery with its charges. The [hazard experiment](#authored-hazards-1936) protects the channel at every charger, including extra ones.
 
 ## Equipment and inventory
 
@@ -404,7 +404,7 @@ The existing west-to-east wall scales its progress to the actual map width.
 A 0.625-cell squeeze (30 units, 52) passes the contestant's 22.6-unit movement body
 and holds the hunter's 32.5 ([#2004](/corey/astra_test/issues/2004), [17.3](17.3-product-gameplay.md) item 28).
 
-Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier schedule and labels. The game resolves `general` by position and uses fixed rows for `starter` and `common` (#2064). Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. Traps, sensors and locked-door authoring remain deferred for the chain (16), so this library emits none of them. Their existing simulation mechanics still apply to stored legacy maps.
+Every loot value here is a placeholder, so that there is loot to play with: none is a requirement, and none is tuned or asserted by tests (Corey, 2026-11-05, archived as history in [17.2.11](archive/2026-12-10-settled-captures/17.2.11-navigation-structure-direction.md#loot-placement-is-a-placeholder)). Builders place loot containers and naked spawn points explicitly through `placeExplicitLoot` (`map/micro/loot.ts`). Each site names a tier schedule and labels. The game resolves `general` by position and uses fixed rows for `starter` and `common` (#2064). Builders' area quotas are scaled by `LOOT_DENSITY` (2, half of slice 3's 4× since `types-70`, #1531), a stand-in until #1483 sets an area-based rule of thumb ([17.8](17.8-loot-rework.md#slice-3-adoption-answers-1468-2026-12-01)). A naked spawn point is resolved to a ground item at generation by `rollLoot` (`shared/simulation/loot-tables.ts`), which `map/live.ts` calls; a rolled bandage lies as a bandage (`chain-live-6`, #1558). Cells start uncharged. A weapon roll sets its equipment quality from the selected definition's tier. The default chain still places barrels directly. Traps run on stored maps and in the preview below. Sensor and locked-door authoring are deferred ([16](16-deferred.md)).
 
 Contestants start unarmed: `chain-live-8` retired the starter pistol that earlier
 versions placed beside every start ([17.8](17.8-loot-rework.md#starter-pistols-retired-starter-tools-move-to-builders-corey-2026-12-07-1659), #1677).
@@ -414,6 +414,35 @@ rolls include the normal stack for a throwable. A recipe can explicitly
 request the old kit ([20.3](20.3-builders-decomposition.md#starter-tools)).
 The [search rules](17.8-loot-rework.md#searching-for-equipment-2211) say where
 builders put them (#2211).
+
+### Authored hazards (#1936)
+
+`hazardSites` is an experiment, off by default ([22.3](22.3-server.md#region-playtests),
+[batch #2228](/corey/astra_test/issues/2228)). Builders propose barrels, mines,
+flame jets, turrets and spiders on ground they know. They keep a hunter route
+between entrances and reserve room for each proposed body, mine trigger or
+timed jet off that route. A turret can shoot across an aisle and a spider
+can chase a player along it. [20.8](20.8-placeables.md#hazard-sites-1936)
+describes local siting.
+
+The whole map resolves offers in seeded order ([M22](17.2.6-catalogue-questions.md)).
+These are **initial placement** rules in world units.
+
+- Keep at least **850** from every charger, including a plant's, every exit,
+  hunter start and transit station. Increase that distance for longer attacks
+  plus the possible 96-unit landing offset. Leave at least **2,500** around
+  contestant starts. The match still checks respawn candidates against live
+  contestants and danger.
+- Give loot, searchable trunks' spill points and movable props 72 units from
+  a barrel or 120 from a trap. Separate pairs by 192 if either is a barrel,
+  otherwise by 800 for a turret or 530 for other traps.
+- Use the [loot position selector](14.1-equipment-and-loot.md) with independent
+  rolls. Higher mixes raise each chance and favour sustained fire and mines.
+  These curves and separations are provisional. The number and kind of
+  available sites depend on the neighbourhood.
+
+[Map Lab](53.1.1-map-lab.md) shows why a position was admitted or rejected.
+The props and four traps use the existing match mechanics.
 
 ## Hook profile (#446)
 

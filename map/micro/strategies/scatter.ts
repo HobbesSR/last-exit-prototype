@@ -5,7 +5,7 @@ import { createProspectiveParcels, type ProspectiveParcels } from '../prospectiv
 import { SCATTER_CORD_BUDGET } from '../cord-witness.ts';
 import { portalApproaches } from '../portals.ts';
 import { microMetrics } from '../metrics.ts';
-import type { BuiltRegion, RegionBrief, RegionRandom } from '../types.ts';
+import type { BuiltRegion, RegionBrief, RegionElement, RegionRandom } from '../types.ts';
 import { mergeAssemblies, type SitingCanvas } from '../canvas.ts';
 import { placedElements } from '../placeables/placeable.ts';
 import type { Placed } from '../placeables/placeable.ts';
@@ -43,9 +43,9 @@ export function sitePiecesPerCell(canvas: SitingCanvas,random: RegionRandom, den
   return canvas.elements.length - before;
 }
 
-/** A themed fill too fragmented for structures can still offer zone loot in its usable patches. */
-export function unfilledRegion(brief: RegionBrief): BuiltRegion {
-  return attestPortalConnectivity(builtRegion(brief, [], commonGroundLoot(brief, [], { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE })));
+/** Clear ground may have paint and loose supplies. The paint has no geometry or effect on the loot roll. */
+export function unfilledRegion(brief: RegionBrief, paint: RegionElement[] = []): BuiltRegion {
+  return attestPortalConnectivity(builtRegion(brief, paint, commonGroundLoot(brief, [], { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE })));
 }
 
 /*

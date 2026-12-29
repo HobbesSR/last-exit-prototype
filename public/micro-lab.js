@@ -3,7 +3,7 @@ import { openMicroTab, tabElements } from './dev/micro-tabs.js';
 import { chrome } from '/interface/chrome.js';
 import { createAuthorController, drawLootSite } from './micro-lab-author.js';
 import { drawStandIns } from '/map/tools/standins.ts';
-import { FEATURES, SITE_COLOURS, PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
+import { FEATURES, SITE_COLOURS, HAZARD_COLOURS, PART_FILL, elementPartOutlines } from '/map/tools/drawing.ts';
 import { bindNewRegionDialog } from './region-editor-new.js';
 import { FAILED_PORTAL } from './region-editor-boundary.js';
 import { authoredReferenceErrors, compileAuthoredReference, createAuthoredReference, importBuiltRegion, isAuthoredReference } from '/map/micro/authored-reference.ts';
@@ -12,6 +12,8 @@ import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
 import { drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from '/map/micro/building/draw.ts';
 import { briefFromFragment } from '/map/micro/brief-link.ts';
+import { PREVIEW_EXPERIMENTS, experimentParameters } from '/map/tools/lab-state.ts';
+import { serverExperiments } from '/map/tools/lab/server-experiments.ts';
 import { resolveSwatch } from './appearance.js';
 import { firstDifference } from '/map/micro/difference.ts';
 import { canOccupy } from '/shared/movement.ts';
@@ -56,8 +58,9 @@ const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getB
 
 /** The lab's example region as a brief: its cells, its ports as portals, and one zone. */
 function briefFromControls() {
-  return regionExample({ type: regionType(), seed: Number($('seed').value), shape: $('region-shape').value === 'rect' ? 'rectangle' : $('region-shape').value,
+  const brief = regionExample({ type: regionType(), seed: Number($('seed').value), shape: $('region-shape').value === 'rect' ? 'rectangle' : $('region-shape').value,
     width: Number($('region-width').value), height: Number($('region-height').value), tier: Number($('loot-tier').value), northPortal: $('north-port').checked });
+  return $('preview-layouts').checked ? { ...brief, parameters: { ...experimentParameters(PREVIEW_EXPERIMENTS), ...brief.parameters } } : brief;
 }
 function local(point) { return { x: point.x - origin.x, y: point.y - origin.y }; }
 function resetAvatar() {
@@ -137,6 +140,16 @@ function diagnostics(warnings = author?.getWarnings() ?? []) {
   values.push(['Buildings from designs', traces.length], ['Portal promise', promise.length ? 'broken' : 'kept']);
   for (const kind of new Set(result.coreElements.map(site => site.kind))) values.push([title(kind) + ' sites', result.coreElements.filter(site => site.kind === kind).length]);
   $('diagnostics').replaceChildren(...values.flatMap(([name, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = name; dd.textContent = value; return [dt, dd]; }));
+  if (result.hazardSites?.length) {
+    $('scale-note').textContent += ' Rings mark proposed hazards. Map Lab resolves them with the surrounding regions.';
+    for (const [kind, sites] of Map.groupBy(result.hazardSites, site => site.kind)) {
+      const name = document.createElement('dt'), count = document.createElement('dd');
+      name.textContent = '○ ' + title(kind);
+      name.style.color = HAZARD_COLOURS[kind];
+      count.textContent = sites.length;
+      $('diagnostics').append(name, count);
+    }
+  }
   const item = (text, className) => { const li = document.createElement('li'); li.textContent = text; if (className) li.className = className; return li; };
   $('ports').replaceChildren(...result.brief.portals.map(p => item(`${p.id}: portal ${p.axis === 'h' ? 'across' : 'down'} from (${p.x}, ${p.y}), ${p.length} cells`)));
   // The portal promise is the one requirement; unmet connections are guidance (17.2.8 M29).
@@ -182,6 +195,18 @@ function draw() {
   for (const gate of collision.gates) { const p = project(local(gate)); ctx.fillStyle = gate.open ? FEATURES['open-door'].color : PART_FILL.doors; ctx.fillRect(p.x - gate.w * scale / 2, p.y - gate.h * scale / 2, gate.w * scale, gate.h * scale); }
   if (!editing) for (const loot of result.loot) drawLootSite(ctx, loot, project);
   else if (editPaused()) author.drawLoot(ctx);
+  for (const site of result.hazardSites ?? []) {
+    const { x, y } = project(site);
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    if (site.kind !== 'explosive-barrel') {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(site.heading) * 12, y + Math.sin(site.heading) * 12);
+    }
+    ctx.strokeStyle = HAZARD_COLOURS[site.kind];
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   for (const site of result.coreElements) { const p = project(site); ctx.strokeStyle = SITE_COLOURS[site.kind] ?? FEATURES.core.color; ctx.lineWidth = 2; ctx.strokeRect(p.x - 7, p.y - 7, 14, 14); ctx.fillStyle = chrome('text'); ctx.font = `12px ${chrome('font')}`; ctx.textAlign = 'center'; ctx.fillText(site.kind, p.x, p.y - 11); }
   const failing = new Set(promiseFailures.map(failure => failure.portal));
   for (const portal of result.brief.portals) line(gridPoint(portal.x, portal.y, cellSize), gridPoint(portal.x + (portal.axis === 'h' ? portal.length : 0), portal.y + (portal.axis === 'v' ? portal.length : 0), cellSize), failing.has(portal.id) ? FAILED_PORTAL : FEATURES.portal.color, failing.has(portal.id) ? 6 : 4);
@@ -443,7 +468,7 @@ $('generate')?.addEventListener('click', generate);
 $('reset')?.addEventListener('click', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 $('role')?.addEventListener('change', () => { if (result) { resetAvatar(); draw(); if (editorWalk) canvas.focus(); } });
 for (const id of ['roofs', 'light', 'routes', 'design-graph', 'allocation', 'spans', 'openings', 'standins']) $(id)?.addEventListener('change', draw);
-for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port']) $(id)?.addEventListener('change', generate);
+for (const id of ['builder', 'region-shape', 'region-width', 'region-height', 'seed', 'loot-tier', 'north-port', 'preview-layouts']) $(id)?.addEventListener('change', generate);
 
 function saveDocument() {
   const payload = author?.getDownloadPayload();
@@ -566,7 +591,7 @@ function currentView() {
   return {
     ...extra, tool, version: 1, ...source,
     ...(editing ? { walk: editorWalk, fill: Number($('author-fill-select').value) } : {
-      example: { ...extra.example, ...Object.fromEntries(['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier'].map(id => [id, $(id).value])), 'north-port': $('north-port').checked },
+      example: { ...extra.example, ...Object.fromEntries(['builder', 'seed', 'region-shape', 'region-width', 'region-height', 'loot-tier'].map(id => [id, $(id).value])), 'north-port': $('north-port').checked, 'preview-layouts': $('preview-layouts').checked },
     }),
     role: $('role').value, bodyProfile: result ? specOf(result).bodyProfile ?? 'live' : 'live',
     overlays: { ...extra.overlays, ...Object.fromEntries(overlayIds.map(id => [id, $(id).checked])) },
@@ -618,6 +643,7 @@ function applyView(state) {
     }
     // A state saved before a box existed was built with it off, whatever this server ticks.
     $('north-port').checked = state.example['north-port'] === true;
+    $('preview-layouts').checked = state.example['preview-layouts'] === true;
   }
   viewerBodyProfile = bodyProfile === 'cell' || bodyProfile === 'live' ? bodyProfile : null;
   $('role').value = role;
@@ -636,6 +662,11 @@ function applyView(state) {
   draw();
 }
 
+if (!editing) {
+  // Ticked when this server plays every preview experiment, as `npm run dev:preview` does.
+  const served = await serverExperiments();
+  $('preview-layouts').checked = Object.entries(PREVIEW_EXPERIMENTS).every(([name, value]) => served[name] === value);
+}
 installDevLab({
   tool, tools: editing ? [tool] : [tool, 'region-workshop'], ownsState: true,
   activate: () => { window.microLabDebug = debugView; },

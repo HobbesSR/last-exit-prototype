@@ -1,12 +1,12 @@
-import { clearLamp, lamp, moodLights } from '../mood.ts';
+import { clearLamp, lamp, moodLights, type MoodLamp, type MoodLight } from '../mood.ts';
 import { depotSearch } from './search-loot.ts';
 import { rect, type Shape } from '../../../shared/shape.ts';
 import type { Box } from '../../../shared/types.ts';
 import { cellKey } from '../../kernel/cell.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
-  attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, demandShapes, expectPlaced,
-  largestRectangle, liveCord, placedElements, placeExplicitLoot, portalEntranceBlocks, rng, type BuildingObserver, type BuiltRegion, type Placed,
+  attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, demandShapes, expectPlaced, hazardBeside, placeHazardSites,
+  largestRectangle, liveCord, placedElements, placeExplicitLoot, portalEntranceBlocks, rng, vacantGround, type BuildingObserver, type BuiltRegion, type Placed,
   type ProspectiveParcels, type RegionBrief, type RegionElement, type RegionRandom, type Side,
 } from '../sdk.ts';
 import { classAppearance } from '../building/appearance.ts';
@@ -18,6 +18,7 @@ import { SHIPPING_CONTAINER_WIDTH, SHIPPING_LENGTHS } from '../placeables/shippi
 import { WAREHOUSE } from '../placeables/warehouse.ts';
 import { areaBarrelCount, placeExplosiveBarrels } from './infill.ts';
 import { layLot, stockSpareGround } from './laydown.ts';
+import { searchedVehicle } from './roadside.ts';
 
 /** Clear cells round every building and outside the fence: a doorway (52), so a hunter can always walk round. */
 const WAY = CELL_SCALE.doorway;
@@ -49,6 +50,32 @@ const facing = (frame: Frame, side: 'front' | 'back' | 'low' | 'high'): Side => 
   return side === 'front' ? frame.front : side === 'back' ? SIDES[(SIDES.indexOf(frame.front) + 2) % 4]!
     : side === 'low' ? flat ? 'W' : 'N' : flat ? 'E' : 'S';
 };
+
+/** Paint up to the real dock, leaving the landing unmarked. At the back the long repair
+ * breaks the slab rhythm of the warehouse, on the three cells kept for the service loop. */
+function receivingBay(brief: RegionBrief, frame: Frame, warehouse: RegionElement, drive: number, yard: number,
+  rear: number, fenced: boolean): void {
+  const { cellSize: size, id } = brief;
+  const local = (u: number, v: number, w: number, d: number) => {
+    const b = onMap(frame, u, v, w, d);
+    return { x: b.x * size - warehouse.x, y: b.y * size - warehouse.y, w: b.w * size, h: b.h * size };
+  };
+  const ground = warehouse.template.appearance ??= {};
+  const run = Math.min(yard, 7);
+  (ground.surfaces ??= []).push({ id: `${id}:dock`, bounds: local(drive, yard - run, GATE, run),
+    material: 'dirtySidewalk', weathered: true, alpha: 0.36 });
+  if (run >= 3) (ground.commercial ??= []).push({ id: `${id}:loading-bay`, kind: 'parking-stripes', count: 1,
+    bounds: local(drive + 0.2, yard - run + 0.5, GATE - 0.4, run - 1.35), head: facing(frame, 'back'), color: 'awningsYellow' });
+  const wear = ground.wear ??= [];
+  wear.push({ id: `${id}:dock-crack`, kind: 'pavement-crack', bounds: local(drive + 2.25, yard - run, 1.55, Math.min(run, 2)) });
+  if (!fenced) return;
+  const centre = frame.across / 2;
+  wear.push(
+    { id: `${id}:service-repair`, kind: 'patch-repair', color: 'nightAsphalt', seamColor: 'slateShadow',
+      bounds: local(centre - 1, rear + 0.25, 4.5, 2.25) },
+    { id: `${id}:washout`, kind: 'drain-stain', bounds: local(centre - 5, rear + 0.45, 2, 1.4) },
+  );
+}
 
 /** The largest site with a hunter's way all round it, whose first ring of cells also takes the fence. */
 function siteOf(brief: RegionBrief): Box | undefined {
@@ -90,6 +117,40 @@ function runs(length: number, gaps: readonly { at: number; wide: number }[]): { 
   for (const { at, wide } of [...gaps].sort((a, b) => a.at - b.at)) { if (at > from) out.push({ from, to: at }); from = Math.max(from, at + wide); }
   if (from < length) out.push({ from, to: length });
   return out;
+}
+
+/** In an outsized wing the stock can all end up against the fence. Park a searched
+ * delivery vehicle in the middle of each remaining court, its tailgate still open. */
+function overflowParking(brief: RegionBrief, cord: ProspectiveParcels, outside: (x: number, y: number) => boolean) {
+  const size = brief.cellSize, random = rng(brief.seed, `${brief.id}:overflow`);
+  const mask = vacantGround(cord.fill, cord.elements, c => outside(c.x, c.y));
+  const parked: MoodLamp[][] = [];
+  // Three tiles of pavement can run down a narrow flank and join the street beyond it.
+  const minimumArea = 3 * 6 * 6;
+  if (mask.open.size < minimumArea) return parked;
+  for (let n = 0; n < 4; n++) {
+    const pair = largestRectangle(mask, 11);
+    const bay = pair ?? largestRectangle(mask, 6);
+    if (!bay || bay.w * bay.h < minimumArea) break;
+    const cx = bay.x + Math.floor(bay.w / 2), cy = bay.y + Math.floor(bay.h / 2);
+    for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 5; x <= cx + 5; x++) mask.open.delete(cellKey({ x, y }));
+    const alongX = bay.w >= bay.h, forward = random.next() < 0.5;
+    const facing = alongX ? forward ? 'E' : 'W' : forward ? 'S' : 'N';
+    const x = cx - Math.floor((alongX ? CAR_BODY.long : CAR_BODY.wide) / 2);
+    const y = cy - Math.floor((alongX ? CAR_BODY.wide : CAR_BODY.long) / 2);
+    const { element, space } = searchedVehicle(`depot-overflow-${n + 1}`, x, y, size, facing,
+      random.next() < 0.5 ? 'van' : 'pickup', random.int(0, CAR_PAINTS.length - 2), pair ? 2 : 1);
+    const [body, ...access] = space.map(b => rect(b.x * size, b.y * size, b.w * size, b.h * size));
+    if (!cord.spaced(body!, WAY * size) || !cord.commit({ elements: [element], access })) continue;
+    const nose = (forward ? 1 : -1) * (CAR_BODY.long / 2 - 0.45);
+    // A short beam and a long one, rooted in the two corners of the grille.
+    parked.push([-0.72, 0.72].map(side => ({
+      shape: lamp(cx + 0.5 + (alongX ? nose : side), cy + 0.5 + (alongX ? side : nose), facing,
+        side < 0 ? 6.5 : 4.5, 2.2, 0.14),
+      tint: 'sodiumAmber', brightness: 1.86, intensity: 0.42,
+    })));
+  }
+  return parked;
 }
 
 /**
@@ -146,6 +207,8 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
     // Without a fence only the apron before the dock is paved.
     surfaces: [...fenced ? [{ id: `${brief.id}:compound-ground`, bounds: local(onMap(frame, 0, yard, across, deep - yard)), material: 'slatePaving' as const, weathered: true, segmentSpan: 240 }] : [],
       { id: `${brief.id}:loading-yard`, bounds: local(fenced ? onMap(frame, 0, 0, across, yard) : onMap(frame, left, 0, wide, yard)), material: 'coolConcrete', weathered: true, segmentSpan: 160 }] };
+  const workingLights = brief.parameters?.sceneLighting === 'on';
+  if (workingLights && yard > 0 && dock) receivingBay(brief, frame, first, drive, yard, yard + long, fenced);
   if (!cord.commit({ elements: hallElements, access: [...demandShapes(hall.demand, body.x, body.y, size).slice(1), ...clear] })) return layLot(brief, 'freight');
   { const { design, allocation, realization, rejected } = hall.details;
     observe?.({ label: 'depot-warehouse-1', origin: { x: body.x * size, y: body.y * size }, cellSize: size, design, allocation, realization, ...rejected.length ? { rejected } : {} }); }
@@ -228,6 +291,7 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const inside = (x: number, y: number) => x >= site.x && x < site.x + site.w && y >= site.y && y < site.y + site.h;
   const stocked = stockSpareGround(brief, cord, 'freight', { within: c => inside(c.x, c.y), density: 0.16 })
     + stockSpareGround(brief, cord, 'freight', { within: c => !inside(c.x, c.y), density: 0.08 });
+  const parking = brief.parameters?.regionYards === 'on' ? overflowParking(brief, cord, (x, y) => !inside(x, y)) : [];
   const stage = cord.stage();
   placeExplosiveBarrels({ brief, canvas: stage.canvas, channel: 11, label: 'depot-explosive-barrel', maxCount: areaBarrelCount(brief.cells.length, 250, 1, 4),
     site: cell => { const box = world({ ...cell, w: 1, h: 1 });
@@ -240,17 +304,39 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   const inHall = (p: { x: number; y: number }) => p.x > body.x * size && p.x < (body.x + body.w) * size && p.y > body.y * size && p.y < (body.y + body.h) * size;
   const inYard = (p: { x: number; y: number; underRoof: boolean }) => !p.underRoof && inside(p.x / size, p.y / size);
   const loot = placeExplicitLoot(brief, elements, depotSearch(brief, body.w * body.h, { inHall, inYard }), { liveAccess: true });
-  // A dim amber loading yard with a hot lamp over each dock door and a turquoise one at the gate, a cold dark warehouse, and one office with its lamp on.
+  // Let the gate lamp rake the yard sideways so its cold pool falls clear of the hot dock.
+  // Pick up the back of the building in one more strip, with dark stretches either side.
   const lit = moodLights(brief, () => {
     const office = elements.find(e => e.label.startsWith('depot-shed-')), inCells = (e: RegionElement): Box => ({ x: e.x / size, y: e.y / size, w: e.template.w / size, h: e.template.h / size });
+    const gate: MoodLight[] = [];
+    if (fenced && workingLights) {
+      const toward = drive + GATE / 2 <= across / 2 ? 'high' : 'low';
+      const post = toward === 'high' ? drive + GATE : drive;
+      gate.push(...clearLamp(brief, elements, { shape: lamp(...middleOf(onMap(frame, post, 1.6, 0, 0)),
+        facing(frame, toward), 11, 3.2), tint: 'electricTurquoise', intensity: 0.34, brightness: 1.55 }));
+      gate.push(...clearLamp(brief, elements, { shape: lamp(...middleOf(onMap(frame, left + wide * 0.25, yard + long + LOOP / 2, 0, 0)),
+        facing(frame, 'high'), Math.min(wide, 14), LOOP), tint: 'cobaltBlue', intensity: 0.42, brightness: 1.6 }));
+    } else if (fenced) gate.push(...clearLamp(brief, elements, { shape: lamp(...middleOf(onMap(frame, drive, 0, GATE, 0)), facing(frame, 'back'), 6, 5), tint: 'electricTurquoise', intensity: 0.45, brightness: 1.9 }));
     return [
-      ...(yard > 0 ? [{ shape: fenced ? onMap(frame, 0, 0, across, yard) : onMap(frame, left, 0, wide, yard), tint: 'sodiumAmber', intensity: 0.35, edge: 0.3 } as const] : []),
-      ...(yard > 0 ? doors.flatMap(d => clearLamp(brief, elements, { shape: lamp(...middleOf(onMap(frame, d.u, yard, d.w, 0)), facing(frame, 'front'), 8, 5), tint: 'hotOrange', intensity: 0.4, brightness: 2 })) : []),
-      ...(fenced ? clearLamp(brief, elements, { shape: lamp(...middleOf(onMap(frame, drive, 0, GATE, 0)), facing(frame, 'back'), 6, 5), tint: 'electricTurquoise', intensity: 0.45, brightness: 1.9 }) : []),
+      ...(yard > 0 ? [{ shape: fenced ? onMap(frame, 0, 0, across, yard) : onMap(frame, left, 0, wide, yard), tint: 'sodiumAmber', intensity: workingLights ? 0.17 : 0.35, edge: 0.3 } as const] : []),
+      ...(yard > 0 ? doors.flatMap(d => clearLamp(brief, elements, {
+        shape: lamp(...middleOf(onMap(frame, d.u, yard, d.w, 0)), front, workingLights ? clamp(yard * 0.8, 3, 7) : 8, 5),
+        tint: 'hotOrange', intensity: 0.4, brightness: workingLights ? 1.7 : 2,
+      })) : []),
+      ...gate,
+      ...(workingLights && parking[0] ? parking[0].flatMap(light => clearLamp(brief, elements, light)) : []),
       { shape: body, tint: 'deepStageBlue', intensity: 0.4, edge: 0, indoor: true },
       ...(office ? [{ shape: inCells(office), tint: 'prizeGold', intensity: 0.4, brightness: 1.3, edge: 0, indoor: true } as const] : []),
     ];
   });
-  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, [], {
-    warehouses: 1, sheds, fences, loads, vehicles, laydown: stocked, ...(explosiveBarrels ? { explosiveBarrels } : {}) }));
+  const result = builtRegion(brief, [...elements, ...lit], loot, [], {
+    warehouses: 1, sheds, fences, loads, vehicles, laydown: stocked, ...(parking.length ? { overflow: parking.length } : {}),
+    ...(explosiveBarrels ? { explosiveBarrels } : {}) });
+  return attestPortalConnectivity(placeHazardSites(result, () => ({
+    witness: cord.witness,
+    anchors: [
+      { box: body, kind: 'turret', faces: [front, facing(frame, 'low'), facing(frame, 'high')] },
+      ...elements.filter(e => e.label.startsWith('depot-shed-')).map(e => hazardBeside(e, size, 'mine')),
+    ],
+  })));
 }

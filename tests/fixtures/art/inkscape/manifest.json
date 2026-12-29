@@ -290,6 +290,33 @@
       ]
     },
     {
+      "asset": "trap-flame-base",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "trap-flame-base--resave--inkscape.svg",
+        "trap-flame-base--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "trap-flame-nozzle",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "trap-flame-nozzle--resave--inkscape.svg",
+        "trap-flame-nozzle--resave--plain.svg"
+      ]
+    },
+    {
+      "asset": "concrete-barrier",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "concrete-barrier--resave--inkscape.svg",
+        "concrete-barrier--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "sensor-node",
       "edit": "grow-core",
       "actions": [

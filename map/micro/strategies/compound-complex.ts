@@ -4,7 +4,7 @@ import { rect } from '../../../shared/shape.ts';
 import type { BuildingAppearance } from '../../../shared/types.ts';
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import {
-  OUTSIDE, builtRegion, createBuilderCanvas, createFillMask, realizeBuilding, reachableRoofGroups, rng, splitBuilding,
+  OUTSIDE, builtRegion, createBuilderCanvas, createFillMask, realizeBuilding, reachableRoofGroups, rng, splitBuilding, placeHazardSites,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
 import { JOBS, dressOutside, furnishRooms, lootFloor, openingGround, placeRoomLoot, type Room } from './compound-dressing.ts';
@@ -239,7 +239,8 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
     ...all.filter(s => s.hall).map((shape): MoodLight => ({ shape: { x: shape.x, y: shape.y, w: shape.w, h: shape.h }, tint: 'ultraviolet', intensity: 0.42, edge: 0, indoor: true })),
     ...realization.openings.filter(o => o.connectionId.startsWith('way')).map((o): MoodLight => ({ shape: openingSpill(o, all.find(s => s.id === o.a || s.id === o.b)!, 2.5), tint: 'ultraviolet', intensity: 0.4, brightness: 1.6, edge: 0.4 })),
   ]);
-  return builtRegion(brief, [...elements, ...lit], loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
+  const result = builtRegion(brief, [...elements, ...lit], loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
     compoundGates: ways, sealed: all.filter(s => !depth.has(s.id)).length, missedOpenings: realization.misses.length, largestRoom: Math.max(...rooms.map(s => s.w * s.h)),
     furniture: furniture.length, outside: outside.length });
+  return placeHazardSites(result, () => ({ anchors: sites.map(box => ({ box, kind: 'turret' })) }));
 }

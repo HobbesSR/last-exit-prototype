@@ -1,0 +1,5 @@
+[
+  { "name": "transit", "x": 14388, "y": 4020, "zoom": 1.12, "actor": { "x": 14480, "y": 4098 }, "tick": 1 },
+  { "name": "transit-gray", "x": 14388, "y": 4020, "zoom": 1.12, "gray": true, "actor": { "x": 14480, "y": 4098 }, "tick": 1 },
+  { "name": "transit-z50", "x": 14388, "y": 4020, "zoom": 0.5, "actor": { "x": 14480, "y": 4098 }, "tick": 1 }
+]

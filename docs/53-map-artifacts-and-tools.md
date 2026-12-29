@@ -47,6 +47,13 @@ saves still load. The current reader accepts results with or without that field.
 reject saves carrying handoffs because they refuse unknown result-level fields. Supporting earlier
 readers is optional under [26](26-recording-contract.md#versioning-and-compatibility).
 
+The same wire-8 rule covers optional [`hazardSites`](20.8-placeables.md#hazard-sites-1936)
+on results in the #1936 preview. Save the proposals, including trap headings.
+The reader checks the kind, finite coordinates and heading where required,
+ownership and sealed cells. Absent sites produce no offers. Earlier readers
+reject a result carrying this new field. A live map stores the resolved
+traps and props in their existing fields.
+
 Tile rasterisation cache identity is governed separately by client-only
 `APPEARANCE_RECIPE_VERSION` ([29.4](29.4-drawing.md), [52](52-map-primitives-and-library.md)).
 

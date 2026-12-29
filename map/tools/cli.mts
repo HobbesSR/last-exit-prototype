@@ -30,7 +30,7 @@ const HELP = `last-exit-map: maps from the generation chain (51), built by the g
 Commands:
   generate --seed SEED ${PARAM_FLAGS} [--cell-size N] [--library FILE] [--layout-only true] [--out FILE] [--format json|bson]
            [--png FILE] [--svg FILE] [--region ID]   (a picture of the built map, or of one region and its surroundings)
-           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]]   (the Map Lab's experiment toggles)
+           [--skeleton kruskal|wilson|prim [--skeleton-extra-open 0|0.15|0.3]] [--region-yards on|off] [--hazard-sites on|off] [--scene-lighting on|off]   (the Map Lab's experiment toggles)
            A link that opens the map in the Map Lab goes to stderr, or with a picture and no --out, into its facts.
   validate FILE [--library FILE] [--diagnose true]   (a saved map, read with the library it was made from; or a library)
   navigation FILE [--out FILE]   (measure navigation structure in a saved map)
@@ -140,15 +140,19 @@ try {
     if (imported !== undefined) {
       if (o.library !== undefined || o.cellSize !== undefined) throw new Error('--state cannot be combined with --library or --cell-size');
       o.seed ??= imported.seed;
+      for (const name of ['regionYards', 'hazardSites', 'sceneLighting'] as const) {
+        if (imported.experiments[name] !== undefined) o[name] ??= imported.experiments[name];
+      }
       if (imported.experiments.skeleton !== undefined) o.skeleton ??= imported.experiments.skeleton;
       if (o.skeleton !== 'off' && imported.experiments.skeletonExtraOpen !== undefined) o.skeletonExtraOpen ??= String(imported.experiments.skeletonExtraOpen);
     }
     if (o.seed === undefined) throw new Error('generate requires --seed');
     const cellSize = o.cellSize === undefined ? undefined : Number(o.cellSize);
     if (o.region !== undefined && o.png === undefined && o.svg === undefined) throw new Error('--region chooses what --png or --svg draws');
-    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined;
+    const toggled = o.skeleton !== undefined || o.skeletonExtraOpen !== undefined || ['regionYards', 'hazardSites', 'sceneLighting'].some(name => o[name] !== undefined);
     if (toggled && o.library !== undefined) throw new Error('the experiment toggles apply to the bundled library; drop --library or the toggles');
     const experiments = mapExperiments({
+      ...Object.fromEntries(['regionYards', 'hazardSites', 'sceneLighting'].filter(name => o[name] !== undefined).map(name => [name, o[name]])),
       ...(o.skeleton !== undefined ? { skeleton: o.skeleton } : {}),
       ...(o.skeletonExtraOpen !== undefined ? { skeletonExtraOpen: Number(o.skeletonExtraOpen) } : {}),
     });

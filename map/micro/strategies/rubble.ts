@@ -1,7 +1,7 @@
 import { moodLights, pool, type MoodLight } from '../mood.ts';
 import { CELL_SCALE } from '../../kernel/scale.ts';
 import {
-  attestPortalConnectivity,
+  attestPortalConnectivity, hazardBeside, placeHazardSites,
   latticeSlots, boxesAgainstHints, ownedOf, stretchesOf, type SitingCanvas, lowPile, pileHull, skinPiles,
   unfilledRegion, fraction, portalApproaches, draw, rng, createFillMask, createRegionMask,
   commitPerimeterWalls, perimeterWalls, createProspectiveParcels, SCATTER_CORD_BUDGET,
@@ -74,9 +74,12 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
   const walls = commitPerimeterWalls(canvas, perimeterWalls(brief, { label: 'hint-wall', kind: 'ruin-wall', avoid: [...approaches, ...debris], appearance: RUBBLE_DEBRIS_WEATHERED }), { passOver: true });
   const elements = [...canvas.elements];
   const loot = commonGroundLoot(brief, elements, { cellsPerSite: 180, requireApproach: true });
-  return attestPortalConnectivity(
-    builtRegion(brief, [...skinPiles(elements, 'mixed'), ...moodLights(brief, () => embers(brief, debris))], loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length }),
-  );
+  const result = builtRegion(brief, [...skinPiles(elements, 'mixed'), ...moodLights(brief, () => embers(brief, debris))], loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length });
+  if (brief.cells.length < 96) return attestPortalConnectivity(result);
+  return attestPortalConnectivity(placeHazardSites(result, () => ({
+    witness: canvas.witness,
+    anchors: elements.slice(0, debris.length).map(e => hazardBeside(e, brief.cellSize, 'mine')),
+  })));
 }
 
 /** Something still burns in some larger rubble fields: one glow on its heaviest pile. The rest are the dark between lit places. */

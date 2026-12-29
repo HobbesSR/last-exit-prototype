@@ -78,9 +78,9 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   M23 and M25, 2026-10-02):
   - reworking authoring, and specially recognized region types (M18)
   - squeezes required from macro (M21)
-  - elements with mechanics other than core elements, such as traps, sensors
-    and turrets, and how builders incorporate them, including spacing rules
-    that reach across regions (M22)
+  - sensor authoring and final tuning of cross-region hazard spacing (M22).
+    [#1936](14-match-rules.md#authored-hazards-1936) trials builder sites and
+    map-wide spacing for the existing traps and explosive barrels.
   - how to reason about locked doors (M23)
   - what an `open` region may hold. For now it is pure open cells (M25)
 - **The connectivity skeleton** (#883, [42.42](42.42-connectivity-skeleton-experiment.md)):

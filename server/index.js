@@ -19,6 +19,11 @@ import { NOTICES_URL, serveSharedModules, VENDOR_DIRECTORIES, VENDOR_MODULES } f
 import { devToolsPolicy } from './protocol.js';
 export { EMPTY_ROOM_GRACE_MS } from './room-service.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const regionFlags = {
+  '--region-yards=on': 'regionYards',
+  '--hazard-sites=on': 'hazardSites',
+  '--scene-lighting=on': 'sceneLighting',
+};
 
 function lanUrls(port) {
   const urls = [];
@@ -103,6 +108,9 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
+    const experiments = Object.fromEntries(Object.values(regionFlags).filter(name => regionParams?.[name] === 'on').map(name => [name, 'on']));
+    if (regionParams?.buildingStyles) experiments.buildingStyles = regionParams.buildingStyles;
+    app.get('/dev/experiments.json', (req, res) => res.json(experiments));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
     app.get('/dev/micro', (req, res) => res.sendFile('public/micro-lab.html', { root: ROOT }));
     app.get('/dev/micro/editor', (req, res) => res.sendFile('public/region-editor.html', { root: ROOT }));
@@ -159,13 +167,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const contentId = process.env.LAST_EXIT_CONTENT || undefined;
   const stylePrefix = '--building-styles=', lightFlag = '--region-light=types';
   const args = process.argv.slice(2);
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !arg.startsWith(stylePrefix));
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, or ${lightFlag} to light regions by type.`);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !Object.hasOwn(regionFlags, arg) && !arg.startsWith(stylePrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, or ${lightFlag} to light regions by type. Preview flags are ${Object.keys(regionFlags).join(', ')}.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
   if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams: { buildingStyles, regionLight: args.includes(lightFlag) } });
+  const regionParams = { buildingStyles, regionLight: args.includes(lightFlag) };
+  for (const [flag, name] of Object.entries(regionFlags)) if (args.includes(flag)) regionParams[name] = 'on';
+  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

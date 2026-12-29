@@ -55,6 +55,7 @@ export interface RegionRun {
   manifest?: BuiltRegion['manifest'];
   elements?: number;
   coreElements?: Record<string, number>;
+  hazardSites?: Record<string, number>;
   loot?: Record<string, number>;
   picture?: ReturnType<typeof pictureFacts>;
 }
@@ -209,8 +210,8 @@ export function regionToolState(value: unknown): ToolState {
 function regionRequestFromState(state: ToolState): RegionBuildRequest {
   if (state.tool === 'map') {
     if (typeof state.region !== 'string') throw new Error('--state needs a Map Lab state with a region, as Copy link or MCP map_generate gives one.');
-    const { skeleton, skeletonExtraOpen } = state.experiments as MapExperiments;
-    return { map: { seed: state.seed as string, params: state.params as object, experiments: { skeleton, skeletonExtraOpen }, ...(state.library === undefined ? {} : { library: state.library as ChainLibrary }) }, region: state.region };
+    const { skeleton, skeletonExtraOpen, regionYards, hazardSites, sceneLighting } = state.experiments as MapExperiments;
+    return { map: { seed: state.seed as string, params: state.params as object, experiments: { skeleton, skeletonExtraOpen, regionYards, hazardSites, sceneLighting }, ...(state.library === undefined ? {} : { library: state.library as ChainLibrary }) }, region: state.region };
   }
   return { brief: state.brief as RegionBrief };
 }

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-30 -30 60 60"
+   width="60"
+   height="60"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="trap-flame-nozzle.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- A broad heat shield and recessed burner mouth face +x. Same rotation envelope as the gun barrel. -->
+  <rect
+     id="footprint"
+     x="-28"
+     y="-28"
+     width="56"
+     height="56"
+     fill="none" />
+  <path
+     id="rim"
+     data-role="trap.metal.dark"
+     data-stroke-role="trap.outline"
+     d="M-10-8H5L19-12H28V12H19L5 8H-10Z"
+     fill="#505c62"
+     stroke="#273138"
+     stroke-width="2"
+     stroke-linejoin="round" />
+  <path
+     id="heat-shield"
+     data-role="trap.turret.strut"
+     d="M-6-5H5L19-9H21V9H19L5 5H-6Z"
+     fill="#857458" />
+  <path
+     id="throat"
+     data-role="trap.turret.well"
+     d="M-4-2H13L19-5V5L13 2H-4Z"
+     fill="#30383d" />
+  <path
+     id="mouth"
+     data-role="trap.metal"
+     d="M21-10H26V10H21V6H23V-6H21Z"
+     fill="#939b97" />
+  <path
+     id="scuff"
+     data-role="trap.metal"
+     d="M8-6L14-8H17L12-5Z"
+     fill="#939b97" />
+</svg>

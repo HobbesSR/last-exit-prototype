@@ -81,6 +81,23 @@ test('executes prepared children and flattens original ownership, labels and add
   assert.deepEqual(observed, flat.elements.map(e => e.label));
 });
 
+test('flattening preserves participating hazard sites and omits absent fields', () => {
+  const registry = {
+    parent: entry((_input, context) => {
+      context.delegate([offer('edge', cells(10, 0, 2, 6))]);
+      return attestPortalConnectivity({ ...built(context.brief), hazardSites: [] });
+    }),
+    child: entry(input => attestPortalConnectivity({ ...built(input), hazardSites: [{ kind: 'mine', x: 410, y: 10, heading: 1 }] })),
+  };
+  const root = executeDelegation(brief(), registry);
+  assert.deepEqual(flattenDelegationResult(root).hazardSites, [{ kind: 'mine', x: 410, y: 10, heading: 1 }]);
+  root.children[0].retained.hazardSites = [];
+  assert.deepEqual(flattenDelegationResult(root).hazardSites, []);
+  delete root.retained.hazardSites;
+  delete root.children[0].retained.hazardSites;
+  assert.equal(flattenDelegationResult(root).hazardSites, undefined);
+});
+
 test('nested element and observer labels use each absolute child ID exactly once', () => {
   const observed = [];
   const trace = label => ({ label, origin: { x: 0, y: 0 }, cellSize: 40,
