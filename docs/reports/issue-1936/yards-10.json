@@ -1,0 +1,7 @@
+[
+  { "name": "approaches", "x": 6048, "y": 2160, "zoom": 0.28 },
+  { "name": "crossing", "x": 6024, "y": 2160, "zoom": 0.5 },
+  { "name": "quay", "x": 9912, "y": 4200, "zoom": 0.5 },
+  { "name": "impound", "x": 6048, "y": 5184, "zoom": 0.65 },
+  { "name": "facilities", "x": 13950, "y": 4200, "zoom": 0.5 }
+]

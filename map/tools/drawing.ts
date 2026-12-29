@@ -1,6 +1,6 @@
 import { elementShapes } from "../micro/geometry.ts";
 import type { RegionElement } from "../micro/types.ts";
-import type { LootContainerKind } from "../kernel/contract.ts";
+import type { HazardSite, LootContainerKind } from "../kernel/contract.ts";
 import { circle, outline } from "../../shared/shape.ts";
 import { EXPLOSIVE_BARREL_BODY } from "../../shared/physics/types.ts";
 import { ROOF_CELL_SIZE } from "../../shared/map/element.ts";
@@ -55,7 +55,7 @@ export const FEATURES = {
   "ammo-canister": feature("ammo canister", "#e2c58a"),
   walls: feature("building wall or chain-link fence", "#c3ccc7"),
   ruins: feature("ruin wall", "#9b8a72"),
-  cover: feature("container, crate, tree or hedge", "#6e9a72"),
+  cover: feature("container, crate, concrete barrier, tree or hedge", "#6e9a72"),
   windows: feature("window", "#6fc8ff"),
   pipes: feature("pipe run", "#c79a5b"),
   doors: feature("door, closed", "#d66955"),
@@ -112,13 +112,17 @@ export const PART_FILL = colours(PARTS);
 export const PORTAL_LINE = FEATURES.portal.color;
 export const SITES = ["spawn", "hunter-spawn", "exit", "charger", "warp", "starter-tool", "extra-charger"] as const;
 export const SITE_COLOURS: Record<string, string> = colours(SITES);
+export const HAZARD_COLOURS: Record<HazardSite["kind"], string> = {
+  "explosive-barrel": "#e79e29", turret: "#e34e4e", mine: "#b35cdb", spider: "#35bad0", flame: "#ef7135",
+};
 export const NAKED_LOOT = FEATURES.loot.color;
 export const CONTAINER_COLOURS: Record<LootContainerKind, string> = colours(["gun-case", "starred-case", "ammo-canister"]);
 export const PIECE_COLOURS = [FEATURES.piece.color, "#6f9de0", "#d884a8", "#d7a65d", "#a18ada", "#72b777", "#dc7d66", "#70b9d8"];
 export const CHILD_COLOURS = [FEATURES.owned.color, "#6d6a93", "#8a7553", "#486f5d", "#805969", "#5d7892"];
 /** Every obstacle kind's part, so a new kind can't be drawn as nothing. */
 export const OBSTACLE_PART: Record<ObstacleKind, Part> = {
-  building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes", bed: "cover", desk: "cover", table: "cover",
+  building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover",
+  "chain-link": "walls", "concrete-barrier": "cover", window: "windows", pipe: "pipes", bed: "cover", desk: "cover", table: "cover",
 };
 
 /** The map's backdrop, also the outline drawn round marks. */

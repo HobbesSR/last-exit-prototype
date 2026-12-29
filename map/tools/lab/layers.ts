@@ -1,3 +1,4 @@
+import { resolveHazards, type HazardDecision } from "../../hazards.ts";
 import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
@@ -24,7 +25,7 @@ import { download } from "/interface/download.js";
 import { PARTS, PART_FILL } from "./parts.ts";
 import { STAND_IN_COLOURS, drawStandIns, outlineNameIssues, outlineRecords, standInShadowAnchors } from "../standins.ts";
 import { isAppearanceName } from "../../../shared/appearance-names.ts";
-import { FEATURES, SITES, legendEntry, classColour, rgb, CONTAINER_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
+import { FEATURES, SITES, legendEntry, classColour, rgb, CONTAINER_COLOURS, HAZARD_COLOURS, INK, NAKED_LOOT, PORTAL_LINE, SITE_COLOURS, colour, css, hsl, type Rgb } from "../drawing.ts";
 import type { Part } from "./parts.ts";
 type Context = CanvasRenderingContext2D;
 export type Views = MapViews<RegionElement>;
@@ -189,6 +190,16 @@ function routePath(points: Array<{ x: number; y: number }>): Path2D {
 /** Samples of light a side of a cell. */
 const LIGHT_SAMPLES = 6;
 type MapLight = (x: number, y: number) => number;
+const hazardPictures = new WeakMap<object, HazardDecision[]>();
+function hazardDecisions(map: ToolMap, built: Views["built"]): HazardDecision[] {
+  let decisions = hazardPictures.get(built);
+  if (!decisions) {
+    decisions = resolveHazards(map.layout.seed, built);
+    hazardPictures.set(built, decisions);
+  }
+  return decisions;
+}
+
 const lightPictures = new WeakMap<object, { canvas: HTMLCanvasElement; light: MapLight; x: number; y: number; w: number; h: number }>();
 /** The map's light, resolved as the game resolves it: each point its light's colour, and as solid as that light is strong. */
 function lightPicture(map: ToolMap, { built }: Views) {
@@ -676,6 +687,52 @@ export function createLayers(state: LayerContext): Layer[] {
           `Stand-ins: ${records.length} outline${records.length === 1 ? "" : "s"}, ${records.reduce((n, { outline }) => n + (outline.gaps?.length ?? 0), 0)} gaps, ${pieces.length} pieces`,
           ...(unknown.length ? [`Unknown names: ${unknown.join("; ")}`] : []),
         ];
+      },
+    },
+    {
+      id: "hazards", pass: "marks", label: "Hazards", stage: "built", on: false, opacity: 1,
+      legend: () => [
+        ...Object.entries(HAZARD_COLOURS).map(([kind, color]): [string, string] => [kind, color]),
+        ["dot = placed, cross = skipped, line = facing", "#ffffff"],
+      ],
+      paint: (g, v, px) => {
+        if (!state.map) return;
+        const size = v.built.cellSize;
+        for (const { site, outcome } of hazardDecisions(state.map, v.built)) {
+          const x = site.x / size, y = site.y / size;
+          const colour = HAZARD_COLOURS[site.kind];
+          if (outcome !== "placed") {
+            const arm = Math.max(0.12, 2.75 * px);
+            g.strokeStyle = colour;
+            g.lineWidth = 1.5 * px;
+            g.beginPath();
+            g.moveTo(x - arm, y - arm); g.lineTo(x + arm, y + arm);
+            g.moveTo(x + arm, y - arm); g.lineTo(x - arm, y + arm);
+            g.stroke();
+            continue;
+          }
+          // The actual placements must stand out over the class colours even at Fit.
+          const radius = Math.max(0.16, 4.5 * px);
+          if (site.kind !== "explosive-barrel") {
+            g.beginPath(); g.moveTo(x, y);
+            g.lineTo(x + Math.cos(site.heading) * radius * 2, y + Math.sin(site.heading) * radius * 2);
+            g.strokeStyle = INK; g.lineWidth = 4 * px; g.stroke();
+            g.strokeStyle = colour; g.lineWidth = 2 * px; g.stroke();
+          }
+          dot(g, x, y, radius);
+          g.fillStyle = colour;
+          g.fill();
+          g.strokeStyle = INK;
+          g.lineWidth = 1.5 * px;
+          g.stroke();
+        }
+      },
+      inspect: (v, { built, x, y }) => {
+        if (!built || !state.map) return [];
+        const size = v.built.cellSize;
+        return hazardDecisions(state.map, v.built)
+          .filter(({ region, site }) => region === built.brief.id && Math.floor(site.x / size) === x && Math.floor(site.y / size) === y)
+          .map(({ site, mix, outcome }) => `Hazard: ${site.kind}, mix ${mix.toFixed(2)}, ${outcome}`);
       },
     },
     {

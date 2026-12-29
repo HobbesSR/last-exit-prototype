@@ -82,7 +82,7 @@ try {
   // Each built part is drawn by its own layer: one shape per obstacle or gate, by kind, and a
   // roof per declared roof (or enclosing fallback), counted from the built map itself.
   const expectedParts = { walls: 0, ruins: 0, cover: 0, windows: 0, pipes: 0, doors: 0, roofs: 0 };
-  const obstaclePart = { building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", window: "windows", pipe: "pipes", bed: "cover", desk: "cover", table: "cover" } as const;
+  const obstaclePart = { building: "walls", "ruin-wall": "ruins", "low-rubble": "ruins", container: "cover", crate: "cover", tree: "cover", hedge: "cover", "chain-link": "walls", "concrete-barrier": "cover", window: "windows", pipe: "pipes", bed: "cover", desk: "cover", table: "cover" } as const;
   for (const region of mapViews(reference, GAME_ENGINES.compose).built.regions)
     for (const element of region.elements) {
       expectedParts.roofs += element.template.roofs?.length || (element.template.encloses ? 1 : 0);
@@ -177,19 +177,19 @@ try {
   await page.screenshot({ path: `${OUT}/workspace-760x900.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator("#zoomReset").click();
+  const layer = (id: string) => page.locator(`#layer-${id}`);
   await generateIn("last-exit-001");
   assert.equal((await snapshot()).selected, null, "workspace checks leave no selection over the layer pixels");
 
   // The layers are in chain order, with today's defaults on.
   const FIELDS = ["declared", "resolved", "regions", "proof", "zones", "bonus", "regionType"];
   assert.deepEqual(first.layers.map((layer: any) => layer.id),
-    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "relinquished", "sealed", "light", "standins", "loot", "sites", "routes", "defects", "defectSites"]);
+    ["layout", "declared", "resolved", "regions", "portals", "proof", "zones", "bonus", "regionType", "reducedFill", "internalGuaranteed", "briefs", "notablePoints", "lots", "allocation", "spans", "openings", "graph", "walls", "ruins", "cover", "windows", "pipes", "doors", "roofs", "relinquished", "sealed", "light", "standins", "hazards", "loot", "sites", "routes", "defects", "defectSites"]);
   assert.deepEqual(first.layers.filter((layer: any) => layer.on).map((layer: any) => layer.id),
     ["regions", "portals", "lots", "allocation", "openings", "walls", "ruins", "cover", "windows", "pipes", "doors", "relinquished", "sealed", "standins", "sites", "routes", "defects", "defectSites"]);
   const ALL = first.layers.map((layer: any) => layer.id) as string[];
   assert.deepEqual(first.layers.filter((layer: any) => layer.pass === "marks").map((layer: any) => layer.id),
-    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "relinquished", "sealed", "light", "standins", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
-  const layer = (id: string) => page.locator(`#layer-${id}`);
+    ["layout", "portals", "internalGuaranteed", "briefs", "notablePoints", "lots", "spans", "openings", "graph", "relinquished", "sealed", "light", "standins", "hazards", "loot", "sites", "routes", "defectSites"], "each layer draws in one pass, the rest with the areas");
   const opacity = (id: string, percent: number) => page.locator(`#layer-${id}-opacity`).fill(String(percent));
   // Every cell field alone, as the old exclusive field select showed it.
   for (const field of FIELDS) {
@@ -331,10 +331,19 @@ try {
 
   // Reading back: the Layout alone is rebuilt by the game's strategies, and BSON reads as JSON does.
   // A loaded map has no link (its save is what to share), so its state differs from the generated map's on purpose.
+  const previewMap = generate("small-preview", small.params,
+    experimentLibrary(smallReference.library, { regionYards: "on", sceneLighting: "on" }));
+  await page.locator("#hazardSites").selectOption("on");
+  await page.locator("#load").setInputFiles({ name: "small-preview.json", mimeType: "application/json",
+    buffer: Buffer.from(chainMapToJson(previewMap)) });
+  await shown("small-preview");
+  const switches = () => Promise.all(["regionYards", "hazardSites", "sceneLighting"].map(id => page.locator(`#${id}`).inputValue()));
+  assert.deepEqual(await switches(), ["on", "off", "on"], "the next Generate uses the saved bundled experiments");
   const comparable = ({ diagnosis, diagnosing, inspector, zoom, layers, state, ...rest }: any) => rest;
   for (const path of [layout, bson, json]) {
     await page.locator("#load").setInputFiles(path);
     const loaded = await shown("last-exit-001");
+    assert.deepEqual(await switches(), ["off", "off", "off"]);
     assert.deepEqual(comparable(loaded), comparable(first), `${path} reads back as the map it saved`);
     assert.equal(loaded.diagnosis, null, "a diagnosis belongs to the map it ran on");
     await generateIn("lab-small");
@@ -349,6 +358,11 @@ try {
     template: { w: pipeFixture.cellSize, h: pipeFixture.cellSize, parts: [{ part: "obstacle", kind: "pipe",
       shape: { kind: "rect", x: 4, y: 16, w: 32, h: 8 } }] } });
   pipeOwner.manifest.obstacles = (pipeOwner.manifest.obstacles ?? 0) + 1;
+  // Exercise a saved proposal independently of the provisional tuning curves.
+  const hazardOwner = pipeFixture.results.find(r => r.brief.type === "open" && !r.sealed?.length)!;
+  const cell = hazardOwner.brief.cells[0]!;
+  hazardOwner.hazardSites = [{ kind: "turret", x: (cell.x + 0.5) * pipeFixture.cellSize,
+    y: (cell.y + 0.5) * pipeFixture.cellSize, heading: Math.PI / 2 }];
   await page.locator("#load").setInputFiles({ name: "pipe-rendering.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(pipeFixture)) });
   const pipeShown = await shown("last-exit-001");
@@ -356,6 +370,12 @@ try {
   assert.ok(Object.values(pipeShown.parts as Record<string, number>).every(n => n > 0), "all built part kinds have browser coverage");
   for (const id of ALL) await layer(id).setChecked(id === "pipes");
   assert.ok(await alpha() > 0, "the pipe layer paints the fixture collider");
+  await layer("pipes").uncheck();
+  await layer("hazards").check();
+  assert.ok(await alpha() > 0, "the hazards layer paints the saved proposal");
+  await page.evaluate(([x, y]: number[]) => (window as any).mapLab.select(x, y), [cell.x, cell.y]);
+  assert.match((await snapshot()).inspector, /Hazard: turret, mix [0-9]+\.\d\d, (placed|reserve|frequency|spacing)/);
+  await page.evaluate(() => (window as any).mapLab.select(-100, -100));
   for (const id of ALL) await layer(id).setChecked(first.layers.find((l: any) => l.id === id).on);
 
   // Stand-ins (#1705): the #1697 proof region's fence run, as an outline record in a stored
@@ -2628,8 +2648,12 @@ try {
 
   await page.setViewportSize({ width: 560, height: 900 });
   await page.locator("#librarySource").selectOption("bundled");
+  await page.locator("#hazardSites").selectOption("on");
+  await layer("hazards").check();
   await generateIn("lab-mobile");
   await page.screenshot({ path: `${OUT}/mobile.png`, fullPage: true });
+  await layer("hazards").uncheck();
+  await page.locator("#hazardSites").selectOption("off");
 
   // Container and naked-spawn placement is the only loot mode (#1468): a default playground map draws its sites.
   await page.locator("#mode").selectOption("playground");
