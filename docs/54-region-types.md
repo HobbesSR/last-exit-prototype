@@ -132,6 +132,7 @@ counts.
 | Type | Family | Role in play | Core elements |
 | --- | --- | --- | --- |
 | [`open`](54.1-ground-and-friction.md#open) | ground | circulation: the clear ground everything else sits in | — |
+| [`edge`](54.1-ground-and-friction.md#edge) | ground | the arena's outer wall and the ground in front of it, on a map with a [rounded edge](55-zone-plans.md#rounded-edge) only (experimental) | — |
 | [`cover`](54.1-ground-and-friction.md#cover) | friction | scattered cover on open ground, for fights and sightlines | — |
 | [`rubble`](54.1-ground-and-friction.md#rubble) | friction | clusters of low and upright masonry with occasional narrow gaps | — |
 | [`ruins`](54.1-ground-and-friction.md#ruins) | friction | broken walls and part-buildings: maze-like friction and partial sight | — |

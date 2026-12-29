@@ -5,7 +5,8 @@ import { findRegionRoute, shapesOverlap, validShape } from './geometry.ts';
 import type { RegionMask } from './types.ts';
 
 const EPS = 1e-7;
-const MAX_CANDIDATES = 16_641;
+/** Half-cell points one call may weigh, four to a cell. A thin region's box can be far larger than the region, so the cells are counted, not the box. */
+const MAX_CANDIDATES = 65_536;
 
 export interface SpreadPointOptions {
   count: number;
@@ -68,7 +69,7 @@ export function spreadPoints(mask: RegionMask, options: SpreadPointOptions): Spr
 
   const step = mask.cellSize / 2;
   const width = Math.round(mask.bounds.w / step), height = Math.round(mask.bounds.h / step);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || width * height > MAX_CANDIDATES) throw new RangeError('region mask exceeds the bounded placement grid');
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1 || mask.cells.length * 4 > MAX_CANDIDATES) throw new RangeError('region mask exceeds the bounded placement grid');
 
   const exclusions = [...blockers, ...reservations];
   if (options.anchor) {

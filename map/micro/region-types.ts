@@ -1,6 +1,7 @@
 import { briefShapeErrors } from './brief-validation.ts';
 import { withBuilderInvocation } from './attestation.ts';
 import { buildCover } from './strategies/cover.ts';
+import { buildEdge } from './strategies/edge.ts';
 import { buildHut } from './strategies/hut.ts';
 import { buildOpen } from './strategies/open.ts';
 import { buildRubble } from './strategies/rubble.ts';
@@ -38,6 +39,7 @@ export type RegionTypeRegistry = Readonly<Record<RegionTypeId, RegionStrategy>>;
  */
 export const REGION_TYPES: RegionTypeRegistry = Object.freeze({
   open: buildOpen,
+  edge: buildEdge,
   rubble: buildRubble,
   ruins: buildRuins,
   hall: buildHall,

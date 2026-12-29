@@ -60,6 +60,9 @@ export function briefShapeErrors(brief: RegionBrief, checkedCells = false): stri
   }
   if (zoned.size !== cells.size) errors.push('Every brief cell needs exactly one zone.');
   errors.push(...hintErrors(brief));
+  if (brief.outline !== undefined && (!Array.isArray(brief.outline) || brief.outline.some(line => !Array.isArray(line) || line.length < 2
+    || line.some((p, i) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y) || i > 0 && p.x === line[i - 1]!.x && p.y === line[i - 1]!.y))))
+    errors.push('An outline needs lines of at least two distinct finite points.');
   for (const [kind, count] of Object.entries(brief.coreElements ?? {})) {
     if (!CORE_ELEMENT_KINDS.includes(kind as never)) errors.push(`Unknown core element ${kind}.`);
     if (!Number.isSafeInteger(count) || count! < 0) errors.push(`Core element ${kind} needs a whole count.`);

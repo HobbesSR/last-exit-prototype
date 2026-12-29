@@ -9,6 +9,7 @@ import { arenaEdge, arenaOutline, EDGE_CLASS, EDGE_TILE, mapTiles } from "../src
 import { bundledLibrary } from "../src/chain/bundled-library.ts";
 import { declaredGrid, gridSize, layoutViolations } from "../src/chain/declared-grid.ts";
 import { CHAIN_TILE_SIZE } from "../src/chain/library.ts";
+import { mapViews } from "../src/chain/map.ts";
 import { chainParams } from "../src/chain/params.ts";
 import { placement } from "../src/chain/placement.ts";
 import { proof, proofViolations } from "../src/chain/proof.ts";
@@ -85,6 +86,10 @@ test("rounded layouts pass the proof's gate, with the band joined up and only sm
     // Inscribed, the core's middle corners part each quadrant's two notches. Enclosing, the band passes outside
     // them, and each of the curve's four tips holds one more piece, parted from the rest by the end zones' corners.
     assert.equal(found.regions.filter((region) => region.class === EDGE_CLASS).length, 8, label);
+    // Every edge region's brief carries the curve, and no other does.
+    for (const brief of mapViews({ layout, library, cellSize: 48, build: "", results: [] }).briefs) {
+      assert.equal(brief.outline !== undefined, brief.type === "edge", `${label} ${brief.id}`);
+    }
     const { marginX, marginY } = mapTiles(params);
     const small = new Set(library.setPieceClasses.filter((c) => c.placementRule === "small").map((c) => c.id));
     for (const piece of layout.setPieces)

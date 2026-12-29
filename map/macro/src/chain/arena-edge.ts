@@ -19,6 +19,10 @@ import type { ZonePlan } from "./zone-plan.ts";
 const S = CHAIN_TILE_SIZE;
 export const EDGE_CLASS = "edge";
 export const EDGE_TILE = "arena-edge";
+/** About how long one straight panel of the edge is, in cells, and how near a region it must pass to be in its brief. */
+const PANEL = 6, NEAR = 3;
+/** The fewest cells between the map's outside and the added tiles behind the edge band. */
+const BAND = 4;
 
 export type ArenaEdgeParams = Pick<ChainParams, "zoneWidth" | "zoneHeight" | "arenaEdge">;
 
@@ -83,14 +87,18 @@ export function arenaEdge(params: ArenaEdgeParams): ArenaEdge | undefined {
       if (!inside(cx, cy)) out.push(cy * width + cx);
     if (out.length < S * S) cut.set(`${x},${y}`, out);
   }
-  // The band is every added tile that touches the map's outside, by a side or a corner. Taking corners
-  // keeps it joined side to side where the curve steps diagonally from one tile to the next.
-  const onMap = (x: number, y: number) => x >= 0 && y >= 0 && x < columns && y < rows && (core(x, y) || cut.has(`${x},${y}`));
+  // The band is every added tile with the map's outside within `BAND` cells, corners included. That keeps it joined
+  // side to side where the curve steps diagonally from one tile to the next, with room for the wall and a way past it.
+  const outside = (cx: number, cy: number) => {
+    const x = Math.floor(cx / S), y = Math.floor(cy / S);
+    return x < 0 || y < 0 || x >= columns || y >= rows || !core(x, y) && (!cut.has(`${x},${y}`) || !inside(cx, cy));
+  };
   const added = new Map<string, "edge" | "fill">(), beyond = new Set<number>();
   for (const [tile, out] of cut) {
     const [x, y] = tile.split(",").map(Number) as [number, number];
     let edge = out.length > 0;
-    for (let dy = -1; dy <= 1 && !edge; dy++) for (let dx = -1; dx <= 1 && !edge; dx++) edge = !onMap(x + dx, y + dy);
+    for (let cy = y * S - BAND; cy < (y + 1) * S + BAND && !edge; cy++)
+      for (let cx = x * S - BAND; cx < (x + 1) * S + BAND && !edge; cx++) edge = outside(cx, cy);
     added.set(tile, edge ? "edge" : "fill");
     for (const cell of out) beyond.add(cell);
   }
@@ -108,14 +116,65 @@ export function arenaOutline(params: ArenaEdgeParams): { x: number; y: number }[
     points.slice(0, -1).map(([u, v]) => ({ x: x + sx * u * a, y: y + sy * v * b })));
 }
 
+const knownPanels = new Map<string, { x: number; y: number }[]>();
+
+/** The curve as a closed ring of straight panels of about equal length, in cells, turning clockwise (y down). */
+function arenaPanels(params: ArenaEdgeParams): { x: number; y: number }[] {
+  const key = `${params.arenaEdge}:${params.zoneWidth}x${params.zoneHeight}`;
+  let ring = knownPanels.get(key);
+  if (ring) return ring;
+  // Lay out the first quarter, which starts at the east tip, and mirror it, so the edge is symmetric.
+  const outline = arenaOutline(params)!, quarter = outline.slice(0, curve.points.length);
+  const lengths = quarter.slice(1).map((p, i) => Math.sqrt((p.x - quarter[i]!.x) * (p.x - quarter[i]!.x) + (p.y - quarter[i]!.y) * (p.y - quarter[i]!.y)));
+  const total = lengths.reduce((sum, length) => sum + length, 0), count = Math.round(total / PANEL), points = [quarter[0]!];
+  let walked = 0;
+  lengths.forEach((length, i) => {
+    while (points.length < count && points.length * total / count <= walked + length) {
+      const t = (points.length * total / count - walked) / length, a = quarter[i]!, b = quarter[i + 1]!;
+      points.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    }
+    walked += length;
+  });
+  points.push(quarter.at(-1)!);
+  const { columns, rows } = mapTiles(params), flip = (list: typeof points, x: boolean, y: boolean) =>
+    list.map((p) => ({ x: x ? columns * S - p.x : p.x, y: y ? rows * S - p.y : p.y }));
+  const back = [...points].reverse();
+  ring = [points, flip(back, true, false), flip(points, true, true), flip(back, false, true)].flatMap((part) => part.slice(0, -1));
+  knownPanels.set(key, ring);
+  return ring;
+}
+
 /**
- * `library` with the edge's class and tile. For now an edge region is plain open ground: its own tile
- * family and builder are #2225's next slices. The tile states nothing, so it meets any neighbour.
+ * The stretches of the edge near `cells`, as lines of points in cells, for an edge region's brief: every panel that
+ * passes within `NEAR` cells of one, and one more at each end so that its turn is known.
+ */
+export function edgeNear(params: ArenaEdgeParams, cells: readonly { x: number; y: number }[]): { x: number; y: number }[][] {
+  if (!rounded(params)) return [];
+  const ring = arenaPanels(params), n = ring.length, point = (i: number) => ring[(i + n) % n]!;
+  const near = ring.map((a, i) => {
+    const b = point(i + 1), dx = b.x - a.x, dy = b.y - a.y, squared = dx * dx + dy * dy;
+    return cells.some((c) => {
+      const x = c.x + 0.5 - a.x, y = c.y + 0.5 - a.y, t = Math.max(0, Math.min(1, (x * dx + y * dy) / squared));
+      return (x - dx * t) * (x - dx * t) + (y - dy * t) * (y - dy * t) <= NEAR * NEAR;
+    });
+  });
+  const lines: { x: number; y: number }[][] = [];
+  for (let i = 0; i < n; i++) if (near[i] && !near[(i + n - 1) % n]) {
+    let last = i;
+    while (near[(last + 1) % n] && last < i + n) last++;
+    lines.push(Array.from({ length: last - i + 4 }, (_, k) => ({ ...point(i - 1 + k) })));
+  }
+  return lines;
+}
+
+/**
+ * `library` with the edge's class and tile. An edge region is the `edge` type's, which builds the arena's outer wall;
+ * its own tile family is still to come (#2225). The tile states nothing, so it meets any neighbour.
  */
 export function withArenaEdge(library: ChainLibrary): ChainLibrary {
   return {
     ...library,
-    cellClasses: { ...library.cellClasses, [EDGE_CLASS]: { regionType: "open" } },
+    cellClasses: { ...library.cellClasses, [EDGE_CLASS]: { regionType: "edge" } },
     tiles: [...library.tiles, { id: EDGE_TILE, defaultCellClass: EDGE_CLASS, orientations: [0], fillable: false }],
   };
 }
