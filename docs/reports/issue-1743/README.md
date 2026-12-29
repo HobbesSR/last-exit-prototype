@@ -9,7 +9,7 @@ car paint.
 ## Regenerate
 
 ```sh
-node tools/light-capture.mjs --seed 9
+node tools/light-capture.mjs --seed=9
 ```
 
 It writes `light-seed-9.png` and `light-seed-9.json` to `test-results/light-capture/`. The JSON gives the generator, the

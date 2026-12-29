@@ -1,6 +1,6 @@
 // Captures a live map's light (29.4.2): the whole map, then its west end, middle and east end at play height, as one sheet.
 //
-//   node tools/light-capture.mjs [--seed 9] [--out test-results/light-capture]
+//   node tools/light-capture.mjs [--seed=9] [--out=test-results/light-capture]
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { generateLiveMap } from '../map/live.ts';
