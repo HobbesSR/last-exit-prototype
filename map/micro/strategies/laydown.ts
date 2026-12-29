@@ -88,8 +88,8 @@ function pieces(group: Group, count: number, size: number, random: RegionRandom)
   }
 }
 
-/** The shapes that share no area with an earlier one: what a group claims, since a stack's goods lie on its pallet. */
-const apart = (shapes: readonly Shape[]) => shapes.reduce<Shape[]>((kept, s) => kept.some(k => shapesShareArea(k, s)) ? kept : [...kept, s], []);
+/** The shapes that share no area with an earlier one: what a piece of overlapping solids claims, as a stack's goods lie on its pallet. */
+export const apart = (shapes: readonly Shape[]) => shapes.reduce<Shape[]>((kept, s) => kept.some(k => shapesShareArea(k, s)) ? kept : [...kept, s], []);
 
 /**
  * Lay stock out over `canvas`'s open ground, in groups that keep `GAP` clear cells from each other and from whatever

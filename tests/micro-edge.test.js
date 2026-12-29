@@ -72,3 +72,103 @@ test('a long thin region is weighed by its cells, not its box, when points are s
   assert.equal(spreadPoints({ ...mask, contains: shape => { visited++; return mask.contains(shape); } }, { count: 3, radius: 10 }).points.length, 3);
   assert.equal(visited, thin.length * 4, 'and only its own half-cells are visited');
 });
+
+// A long stretch of the curve, turning a little at every sixth cell. Its inner side is stepped, as a map's tiles leave it:
+// ten cells of ground, and seven in every other three columns.
+const LONG = Array.from({ length: 12 }, (_, i) => ({ x: -6 + 6 * i, y: 1 + (i - 5.5) ** 2 * .3 }));
+const deep = (x, y) => Math.min(...LONG.slice(1).map((b, i) => {
+  const a = LONG[i], dx = b.x - a.x, dy = b.y - a.y;
+  return ((y - a.y) * dx - (x - a.x) * dy) / Math.hypot(dx, dy);
+}));
+const longCells = cellsOf(54, 24, (x, y) => deep(x + .5, y + .5) > 0 && deep(x + .5, y + .5) < (Math.floor(x / 3) % 2 ? 7 : 10));
+const longBrief = seed => {
+  const foot = x => 1 + Math.max(...longCells.filter(c => c.x === x).map(c => c.y));
+  const portal = x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 });
+  return { ...chainBrief({ id: 'edge', seed, type: 'edge', cells: longCells, portals: [portal(12), portal(40)] }), outline: [LONG.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] };
+};
+
+test('spurs and heaps come out of the wall, so nobody runs far beside it', () => {
+  for (const seed of [1, 2, 3]) {
+    const result = buildRegion(longBrief(seed)), blockers = solid(result);
+    assert.deepEqual(diagnoseRegion(result), []);
+    for (const kind of ['spur', 'heap']) assert.ok(result.elements.filter(e => e.label.endsWith(kind)).length >= 2, `seed ${seed}: ${kind}s`);
+    // Overlap tests miss a solid whose corners run the wrong way round, and then nothing collides with it.
+    for (const shape of blockers) if (shape.kind === 'polygon') {
+      const mean = key => shape[key] + shape.points.reduce((sum, p) => sum + p[key], 0) / shape.points.length;
+      assert.ok(shapesOverlap(shape, circle(mean('x'), mean('y'), 1)), `seed ${seed}: a body meets every solid`);
+    }
+    // A contestant's straight run at a fixed depth inside the curve, in cells. The bare wall would allow the whole 54.
+    for (const [lane, most] of [[1.75, 8], [3, 16]]) {
+      let run = 0, longest = 0;
+      for (let x = 1; x < 53; x += .25) {
+        let y = 0;
+        while (deep(x, y) < lane) y += .05;
+        run = blockers.some(shape => shapesOverlap(shape, circle(x * SIZE, y * SIZE, 12))) ? 0 : run + .25;
+        longest = Math.max(longest, run);
+      }
+      assert.ok(longest <= most, `seed ${seed}: ${longest} cells clear at depth ${lane}`);
+    }
+  }
+});
+
+test("a spur's whole end leaves a doorway to a stepped inner side", () => {
+  const owned = new Set(longCells.map(c => `${c.x},${c.y}`)), has = (x, y) => owned.has(`${Math.floor(x)},${Math.floor(y)}`);
+  const unit = (x, y) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
+  let turned = 0;
+  for (let seed = 1; seed <= 6; seed++) for (const spur of buildRegion(longBrief(seed)).elements.filter(e => e.label.endsWith('-spur'))) {
+    // Out from the wall at the spur's turn, halfway between the panels that meet there.
+    const turn = Number(spur.label.split('-').at(-2)), [a, b, c] = LONG.slice(turn - 1, turn + 2);
+    const u = unit(a.y - b.y, b.x - a.x), v = unit(b.y - c.y, c.x - b.x), out = unit(u[0] + v[0], u[1] + v[1]);
+    const along = p => p.x * out[0] + p.y * out[1];
+    const corners = elementShapes(spur).flatMap(shape => shape.points.map(p => ({ x: (shape.x + p.x) / SIZE, y: (shape.y + p.y) / SIZE })));
+    const far = Math.max(...corners.map(along)), end = corners.filter(p => along(p) > far - .75);
+    if (end.length > 6) turned++;
+    // Ahead of every corner of the end, arms and block alike, and out to its sides, two cells of the region's own ground.
+    for (const p of end) for (let angle = -80; angle <= 80; angle += 20) for (let d = .1; d < 2; d += .1) {
+      const s = Math.sin(angle * Math.PI / 180), k = Math.cos(angle * Math.PI / 180);
+      const x = p.x + d * (out[0] * k - out[1] * s), y = p.y + d * (out[1] * k + out[0] * s);
+      assert.ok(has(x, y), `seed ${seed}, ${spur.label}: ${d.toFixed(1)} cells from its end is outside the region`);
+    }
+  }
+  assert.ok(turned, 'some ends turn');
+});
+
+/** Whether every point along a heap's front, its corners and between, has two cells of the region's own ground around it on the open side. */
+function heapsLeaveDoorways(result, line, about) {
+  const owned = new Set(result.brief.cells.map(c => `${c.x},${c.y}`)), heaps = result.elements.filter(e => e.label.endsWith('-heap'));
+  for (const heap of heaps) for (const shape of elementShapes(heap)) {
+    const turn = Number(heap.label.split('-').at(-2)), [a, b] = line.slice(turn, turn + 2), length = Math.hypot(b.x - a.x, b.y - a.y);
+    const out = [(a.y - b.y) / length, (b.x - a.x) / length], from = p => p.x * out[0] + p.y * out[1];
+    const corners = shape.points.map(p => ({ x: (shape.x + p.x) / SIZE, y: (shape.y + p.y) / SIZE })), foot = Math.min(...corners.map(from)) + .1;
+    corners.forEach((p, i) => {
+      const q = corners[(i + 1) % corners.length];
+      if (from(p) < foot || from(q) < foot) return;
+      for (let t = 0; t <= 1; t += .05) for (let angle = -80; angle <= 80; angle += 20) for (let d = 1.99; d > 0; d -= .1) {
+        const s = Math.sin(angle * Math.PI / 180), k = Math.cos(angle * Math.PI / 180);
+        const x = p.x + (q.x - p.x) * t + d * (out[0] * k - out[1] * s), y = p.y + (q.y - p.y) * t + d * (out[1] * k + out[0] * s);
+        assert.ok(owned.has(`${Math.floor(x)},${Math.floor(y)}`), `${about}, ${heap.label}: ${d.toFixed(1)} cells from its front is outside the region`);
+      }
+    });
+  }
+  return heaps.length;
+}
+
+test('fallen slab leaves a doorway where the ground is narrow', () => {
+  const narrow = longCells.filter(c => deep(c.x + .5, c.y + .5) < 4.6);
+  const foot = x => 1 + Math.max(...narrow.filter(c => c.x === x).map(c => c.y));
+  const portals = [4, 48].map(x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 }));
+  let heaps = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const result = buildRegion({ ...longBrief(seed), ...chainBrief({ id: 'edge', seed, type: 'edge', cells: narrow, portals }) });
+    assert.deepEqual(diagnoseRegion(result), []);
+    heaps += heapsLeaveDoorways(result, LONG, `seed ${seed}`);
+  }
+  assert.ok(heaps, 'some still stand');
+  // One step of the inner side can reach between two corners of a heap that are both far enough from it (review 1970).
+  const step = cellsOf(36, 36, (x, y) => x + y >= 32 && (x < 20 || y < 20)), line = [[6.37, 26.56], [10.37, 22.56], [14.37, 18.56], [18.37, 14.56]].map(([x, y]) => ({ x, y }));
+  const south = [4, 12].map(x => ({ id: `p${x}`, axis: 'h', x, y: 36, length: 2 }));
+  let beside = 0;
+  for (let seed = 1; seed <= 8; seed++) beside += heapsLeaveDoorways(buildRegion({ ...chainBrief({ id: 'edge', seed, type: 'edge', cells: step, portals: south }),
+    outline: [line.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] }), line, `one step, seed ${seed}`);
+  assert.ok(beside, 'some stand beside the step');
+});

@@ -3,7 +3,7 @@ import {
   connectedComponents, elementShapes, shapesOverlap, rng, boundaryBoxFilter,
   boxesAgainstHints, hintedCells, ROUTED_PORTAL_LIMIT, liveCord,
   withPerimeterWalls, expectPlaced, placedElements, type BuiltRegion, type Cell, type RegionBrief,
-  type RegionElement, type ExecutionBuilder, createBuilderCanvas,
+  type RegionElement, type RegionRandom, type ExecutionBuilder, createBuilderCanvas,
   type SitingCanvas, builtRegion, commonGroundLoot, keepSitesClear, guardNear, type ClearSite, type NearCover,
 } from '../sdk.ts';
 import { compareCells } from '../../kernel/cell.ts';
@@ -138,13 +138,26 @@ function pocketLoot(brief: RegionBrief, elements: readonly RegionElement[], pock
 
 /** Sparse, coordinated pockets that leave broad lanes between neighbouring arrangements. */
 function ambientCover(brief: RegionBrief): BuiltRegion {
-  const size = brief.cellSize, density = densityOf(brief);
+  const density = densityOf(brief);
   const random = rng(brief.seed, `${brief.id}:ambient-cover`);
   const routed = brief.portals.length <= ROUTED_PORTAL_LIMIT;
   const boundary = boundaryBoxFilter(brief, AISLE);
   const coordinator = routed ? liveCord(brief, 'Cover') : undefined;
   const staged = coordinator?.stage();
   const canvas: SitingCanvas = staged?.canvas ?? createBuilderCanvas(brief);
+  coverPockets(canvas, random, density, { allows: box => routed || boundary.fits(box),
+    spread: brief.parameters?.regionYards === 'on' && brief.parameters.density === undefined });
+  staged?.flush();
+  return builtRegion(brief, [...(coordinator ?? canvas).elements], []);
+}
+
+/**
+ * Site cover's pockets over a canvas's open ground, an aisle apart from each other and from whatever already stands.
+ * `allows` may refuse a piece's box of cells, and `spread` keeps pockets apart while there is room. For any builder whose ground should carry on its neighbours' cover.
+ */
+export function coverPockets(canvas: SitingCanvas, random: RegionRandom, density: number,
+  { allows = () => true, spread = false }: { allows?: (box: { x: number; y: number; w: number; h: number }) => boolean; spread?: boolean } = {}): void {
+  const size = canvas.fill.cellSize;
   const layouts: readonly (readonly { piece: CoverPieceName; x: number; y: number; turned: boolean }[])[] = [
     [{ piece: 'container', x: 0, y: 0, turned: false }, { piece: 'crate', x: 3, y: 2, turned: false }],
     [{ piece: 'barrier', x: 0, y: 0, turned: false }, { piece: 'barrier', x: 3, y: 2, turned: true }],
@@ -156,7 +169,6 @@ function ambientCover(brief: RegionBrief): BuiltRegion {
     const target = Math.ceil(island.length * density / 23);
     const anchors: Cell[] = [];
     const slots = random.shuffle(island);
-    const spread = brief.parameters?.regionYards === 'on' && brief.parameters.density === undefined;
     for (let i = 0; i < slots.length && anchors.length < target; i++) {
       const slot = slots[i]!;
       // Give each arm a chance before a cluster takes a second pocket. Revisit
@@ -179,7 +191,7 @@ function ambientCover(brief: RegionBrief): BuiltRegion {
         const y = slot.y + dy * (rotate ? part.x : part.y);
         const { w, h } = placed.demand.body;
         const box = rect(x * size, y * size, w * size, h * size);
-        if ((!routed && !boundary.fits({ x, y, w, h })) || !canvas.fits(box) || !canvas.spaced(box, AISLE * size)) break;
+        if (!allows({ x, y, w, h }) || !canvas.fits(box) || !canvas.spaced(box, AISLE * size)) break;
         const elements = placedElements(placed, `ambient-${part.piece}-${canvas.elements.length + 1}`, x, y, size);
         if (!canvas.commit({ elements })) break;
         started = true;
@@ -187,8 +199,6 @@ function ambientCover(brief: RegionBrief): BuiltRegion {
       if (started) anchors.push(slot);
     }
   }
-  staged?.flush();
-  return builtRegion(brief, [...(coordinator ?? canvas).elements], []);
 }
 
 /**
