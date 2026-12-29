@@ -2,16 +2,19 @@ import { polygon, bounds, type Shape } from '../../../shared/shape.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { Vec2 } from '../../../shared/types.ts';
 import {
-  attestPortalConnectivity, builtRegion, commitEach, commonGroundLoot, createFillMask, elementShapes, OPEN_GROUND_CELLS_PER_SITE,
+  attestPortalConnectivity, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
   type BuiltRegion, type CanvasAssembly, type Cell, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
+import { buildBays, type PierFace } from './edge-bays.ts';
+import { coverPockets } from './cover.ts';
 import { liveCord, unfilledRegion } from './scatter.ts';
 
 /*
  * The `edge` region type (54.1, #2225): the arena's outer wall. The brief's `outline` is the stretch of the map's curve
  * near the region, as straight panels. The wall stands along it, just far enough inside to pass clear of the cells the
  * curve cuts away, with a pier at each turn and dark backing over the ground behind it, so the map's stepped outside is
- * out of reach and the wall reads as the face of the solid beyond. Without an outline there is nothing to follow, and
+ * out of reach and the wall reads as the face of the solid beyond. Spurs and heaps come out of it (`edge-bays.ts`), and
+ * `cover`'s pockets stand in front. Without an outline there is nothing to follow, and
  * the region is open ground.
  *
  * The outside is solid wherever the wall gives way, so the wall never has to be complete. It leaves out what would stand
@@ -26,6 +29,8 @@ const THICK = 0.5, PIER_OUT = 0.4;
 const PIER_HALF = 0.5;
 /** Loot stays this far inside the curve, clear of the wall and its piers. */
 const LOOT_INSIDE = 2;
+/** How densely cover's pockets stand on the ground the spurs leave, as `cover`'s own `density`. */
+const COVER = 0.8;
 /** World units between a pier or the backing and the wall. Corners are rounded to thousandths, and separate pieces may not share ground. */
 const JOINT = 0.01;
 /** The wall is laid in slices this long, in cells, and a stretch shorter than a cell is left out. */
@@ -63,13 +68,14 @@ function solid(label: string, corners: readonly Vec2[], material: ColourName = '
   const points = corners.map(rounded), box = bounds(polygon(0, 0, points));
   const element: RegionElement = { label, x: box.x, y: box.y, template: { w: box.w, h: box.h, parts: [{ part: 'obstacle', kind: 'building',
     shape: polygon(0, 0, points.map(p => rounded({ x: p.x - box.x, y: p.y - box.y }))), appearance: { material } }] } };
-  return { elements: [element], areas: elementShapes(element) };
+  const shapes = elementShapes(element);
+  return { elements: [element], areas: shapes, extents: shapes };
 }
 
 /** The wall along one line: each panel's stretches that stand wholly on fill, and the pier at each turn. */
-function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number, name: string, stands: (shape: Shape) => boolean): { runs: CanvasAssembly[]; piers: CanvasAssembly[] } {
+function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number, name: string, stands: (shape: Shape) => boolean): { runs: CanvasAssembly[]; piers: { pier: CanvasAssembly; face: PierFace }[] } {
   const outer = inset(line, panels, SETBACK * size), inner = inset(line, panels, (SETBACK + THICK) * size);
-  const runs: CanvasAssembly[] = [], piers: CanvasAssembly[] = [];
+  const runs: CanvasAssembly[] = [], piers: { pier: CanvasAssembly; face: PierFace }[] = [];
   const fits = (corners: Vec2[]) => stands(polygon(0, 0, corners.map(rounded)));
   panels.forEach(({ length }, i) => {
     const piece = (s: number, t: number) => [between(outer[i]!, outer[i + 1]!, s), between(outer[i]!, outer[i + 1]!, t),
@@ -89,7 +95,10 @@ function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number
     // The faces fall back from the turn on both sides, so a square base set at the turn stands clear of them.
     const corner = (side: number, depth: number) => ({ x: inner[i]!.x + out.x * depth - out.y * side, y: inner[i]!.y + out.y * depth + out.x * side });
     const rise = half * Math.sqrt(Math.max(0, 1 - (length / 2) * (length / 2))) / (length / 2) + JOINT;
-    piers.push(solid(`${name}-pier-${i}`, [corner(half, rise), corner(-half, rise), corner(-half, rise + PIER_OUT * size), corner(half, rise + PIER_OUT * size)]));
+    const far = rise + PIER_OUT * size;
+    piers.push({ pier: solid(`${name}-pier-${i}`, [corner(half, rise), corner(-half, rise), corner(-half, far), corner(half, far)]),
+      face: { name: `${name}-${i}`, at: corner(0, far + JOINT), out,
+        next: { name: `${name}-${i}`, at: between(inner[i]!, inner[i + 1]!, 0.5), out: v } } });
   }
   return { runs, piers };
 }
@@ -133,11 +142,18 @@ export function buildEdge(brief: RegionBrief): BuiltRegion {
   const size = brief.cellSize, fill = createFillMask(brief), cord = liveCord(brief, 'Edge');
   const walls = lines.map(({ line, panels }, i) => wallAlong(line, panels, size, `edge-wall-${i}`, shape => cord.fits(shape)));
   // A refused batch is searched again in halves, so what can't stand on its own ground is dropped before the cord sees it.
-  const stand = (pieces: CanvasAssembly[]) => commitEach(cord, pieces.filter(({ areas }) => areas!.every(area => cord.fits(area))));
+  const stand = (pieces: CanvasAssembly[]) => {
+    const fit = pieces.filter(({ areas }) => areas!.every(area => cord.fits(area))), kept = commitEach(cord, fit);
+    return new Set(fit.filter((_, i) => kept[i]));
+  };
   stand(walls.flatMap(wall => wall.runs));
   stand(lines.flatMap(({ line, panels }, i) => backing(line, panels, fill.cells, size, `edge-wall-${i}`)));
-  stand(walls.flatMap(wall => wall.piers));
+  const piers = walls.flatMap(wall => wall.piers), stood = stand(piers.map(({ pier }) => pier));
+  buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), createRegionMask(brief), brief.seed);
+  const staged = cord.stage();
+  coverPockets(staged.canvas, rng(brief.seed, 'edge-cover'), COVER);
+  staged.flush();
   const elements = [...cord.elements], depth = (p: Vec2) => Math.min(...lines.map(({ panels }) => depthAt(panels, p.x, p.y)));
-  const loot = commonGroundLoot(brief, elements, { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE, accepts: p => depth(p) >= LOOT_INSIDE * size });
+  const loot = commonGroundLoot(brief, elements, { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE, accepts: p => depth(p) >= LOOT_INSIDE * size, requireApproach: true });
   return attestPortalConnectivity(builtRegion(brief, elements, loot));
 }

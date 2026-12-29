@@ -61,3 +61,40 @@ test('a long thin region is weighed by its cells, not its box, when points are s
   const thin = cellsOf(200, 200, (x, y) => x === y || x === y + 1);
   assert.equal(spreadPoints(createRegionMask({ cells: thin, cellSize: SIZE }), { count: 3, radius: 10 }).points.length, 3);
 });
+
+// A long stretch of the curve, turning a little at every sixth cell, with ten cells of ground below it.
+const LONG = Array.from({ length: 12 }, (_, i) => ({ x: -6 + 6 * i, y: 1 + (i - 5.5) ** 2 * .3 }));
+const deep = (x, y) => Math.min(...LONG.slice(1).map((b, i) => {
+  const a = LONG[i], dx = b.x - a.x, dy = b.y - a.y;
+  return ((y - a.y) * dx - (x - a.x) * dy) / Math.hypot(dx, dy);
+}));
+const longCells = cellsOf(54, 24, (x, y) => deep(x + .5, y + .5) > 0 && deep(x + .5, y + .5) < 10);
+const longBrief = seed => {
+  const foot = x => 1 + Math.max(...longCells.filter(c => c.x === x).map(c => c.y));
+  const portal = x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 });
+  return { ...chainBrief({ id: 'edge', seed, type: 'edge', cells: longCells, portals: [portal(12), portal(40)] }), outline: [LONG.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] };
+};
+
+test('spurs and heaps come out of the wall, so nobody runs far beside it', () => {
+  for (const seed of [1, 2, 3]) {
+    const result = buildRegion(longBrief(seed)), blockers = solid(result);
+    assert.deepEqual(diagnoseRegion(result), []);
+    for (const kind of ['spur', 'heap']) assert.ok(result.elements.filter(e => e.label.endsWith(kind)).length >= 2, `seed ${seed}: ${kind}s`);
+    // Overlap tests miss a solid whose corners run the wrong way round, and then nothing collides with it.
+    for (const shape of blockers) if (shape.kind === 'polygon') {
+      const mean = key => shape[key] + shape.points.reduce((sum, p) => sum + p[key], 0) / shape.points.length;
+      assert.ok(shapesOverlap(shape, circle(mean('x'), mean('y'), 1)), `seed ${seed}: a body meets every solid`);
+    }
+    // A contestant's straight run at a fixed depth inside the curve, in cells. The bare wall would allow the whole 54.
+    for (const [lane, most] of [[1.75, 8], [3, 16]]) {
+      let run = 0, longest = 0;
+      for (let x = 1; x < 53; x += .25) {
+        let y = 0;
+        while (deep(x, y) < lane) y += .05;
+        run = blockers.some(shape => shapesOverlap(shape, circle(x * SIZE, y * SIZE, 12))) ? 0 : run + .25;
+        longest = Math.max(longest, run);
+      }
+      assert.ok(longest <= most, `seed ${seed}: ${longest} cells clear at depth ${lane}`);
+    }
+  }
+});

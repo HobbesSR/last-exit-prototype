@@ -82,7 +82,7 @@ tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unch
   ([53](53-map-artifacts-and-tools.md#one-seed-decides-the-whole-map)), so `map/tools/bake-arena-curve.mts` bakes it
   into the points of `map/macro/content/arena-curve.json`. Those points, joined by straight
   lines, are its one definition. To try another exponent, bake again.
-- **Two sizes to compare.** Corey hasn't chosen between them.
+- **Two sizes.** Corey chose `enclosing` (2026-12-29). `inscribed` stays behind the param until a rounded map is adopted.
   - `inscribed` fits the curve in the map's bounds, as he first described it. It passes a little inside the
     core, so the four end zones stand past it as stubs. It adds 23% more ground.
   - `enclosing` scales it up 9% to pass through the end zones' corners, and nothing stands past
