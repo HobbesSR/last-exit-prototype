@@ -101,7 +101,7 @@ tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unch
 - **Behind the band** the fill places ordinary tiles, and only `small` set pieces may stand there.
   Quotas are unchanged, so set pieces are spread thinner.
 
-`map/macro/src/chain/arena-edge.ts` owns all of this.
+`map/macro/src/chain/arena-edge.ts` owns all of this. [42.101](42.101-curved-arena-edge.md) measures it.
 
 ### Where placement rules anchor
 

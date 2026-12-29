@@ -5,6 +5,22 @@ import { CORE_ELEMENT_KINDS, briefBodiesProblem } from '../kernel/contract.ts';
 import type { RegionBrief } from './types.ts';
 
 /**
+ * Whether an outline asks for more wall than its region could stand. Its builder walks every panel, so a file or link may
+ * not carry one without end. A joined region is never longer than its cells, and the flat allowance covers a tiny region's nearby
+ * panels with the extra one at each end. Real maps use at most 0.28 cells of outline for each of a region's (#2225).
+ */
+const OUTLINE_CELLS = 48, OUTLINE_PANELS = 12;
+function outlineTooLarge({ outline = [], cells, cellSize }: RegionBrief): boolean {
+  let length = 0, panels = 0;
+  for (const line of outline) for (let i = 1; i < line.length; i++) {
+    const x = line[i]!.x - line[i - 1]!.x, y = line[i]!.y - line[i - 1]!.y;
+    length += Math.sqrt(x * x + y * y) / cellSize;
+    panels++;
+  }
+  return !(length <= cells.length + OUTLINE_CELLS && panels <= cells.length / 4 + OUTLINE_PANELS);
+}
+
+/**
  * Pure checks shared by direct dispatch and delegation (20.1). Never sorts or derives
  * margins. Only explicit fill and clear lists assert disjointness; callers own defaults.
  * `checkedCells` is only for the internal preparation path whose cells were just checked.
@@ -63,6 +79,7 @@ export function briefShapeErrors(brief: RegionBrief, checkedCells = false): stri
   if (brief.outline !== undefined && (!Array.isArray(brief.outline) || brief.outline.some(line => !Array.isArray(line) || line.length < 2
     || line.some((p, i) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y) || i > 0 && p.x === line[i - 1]!.x && p.y === line[i - 1]!.y))))
     errors.push('An outline needs lines of at least two distinct finite points.');
+  else if (brief.outline && outlineTooLarge(brief)) errors.push('The outline is too long for its region.');
   for (const [kind, count] of Object.entries(brief.coreElements ?? {})) {
     if (!CORE_ELEMENT_KINDS.includes(kind as never)) errors.push(`Unknown core element ${kind}.`);
     if (!Number.isSafeInteger(count) || count! < 0) errors.push(`Core element ${kind} needs a whole count.`);
