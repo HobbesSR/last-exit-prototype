@@ -45,8 +45,8 @@ function reachAt(v: number): number {
 
 /** The map's grid in tiles, and the margin round the plan's own grid, which only an enclosing curve needs. */
 export interface MapTiles { columns: number; rows: number; marginX: number; marginY: number }
-export function mapTiles(params: ArenaEdgeParams): MapTiles {
-  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params), past = (scaleOf(params, plan) - 1) / 2;
+export function mapTiles(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(params)): MapTiles {
+  const { columns, rows } = planTiles(plan, params), past = (scaleOf(params, plan) - 1) / 2;
   const marginX = Math.ceil(past * columns), marginY = Math.ceil(past * rows);
   return { columns: columns + 2 * marginX, rows: rows + 2 * marginY, marginX, marginY };
 }
@@ -64,15 +64,17 @@ function scaleOf({ arenaEdge }: ArenaEdgeParams, plan: ZonePlan): number {
   return 1 / (u0 + (u1 - u0) * before / (before + after));
 }
 
-const known = new Map<string, ArenaEdge>();
+const known = new WeakMap<ZonePlan, Map<string, ArenaEdge>>();
 
 /** What the curve adds to the map these params give, or undefined when its edge is stepped. */
-export function arenaEdge(params: ArenaEdgeParams): ArenaEdge | undefined {
+export function arenaEdge(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(params)): ArenaEdge | undefined {
   if (!rounded(params)) return undefined;
-  const plan = zonePlan(params), { zoneWidth, zoneHeight } = params, key = `${plan.id}:${params.arenaEdge}:${zoneWidth}x${zoneHeight}`;
-  let found = known.get(key);
+  const { zoneWidth, zoneHeight } = params, key = `${params.arenaEdge}:${zoneWidth}x${zoneHeight}`;
+  let ofPlan = known.get(plan);
+  if (!ofPlan) known.set(plan, ofPlan = new Map());
+  const found = ofPlan.get(key);
   if (found) return found;
-  const { columns, rows, marginX, marginY } = mapTiles(params), width = columns * S, height = rows * S;
+  const { columns, rows, marginX, marginY } = mapTiles(params, plan), width = columns * S, height = rows * S;
   // The curve's own extents are the plan's grid scaled, about the same centre as the map's.
   const own = planTiles(plan, params), scale = scaleOf(params, plan), across = own.columns * S * scale, down = own.rows * S * scale;
   const reach = Array.from({ length: height }, (_, y) => reachAt(Math.abs(2 * y + 1 - height) / down) * across);
@@ -102,14 +104,15 @@ export function arenaEdge(params: ArenaEdgeParams): ArenaEdge | undefined {
     added.set(tile, edge ? "edge" : "fill");
     for (const cell of out) beyond.add(cell);
   }
-  known.set(key, found = { added, beyond });
-  return found;
+  const made = { added, beyond };
+  ofPlan.set(key, made);
+  return made;
 }
 
 /** The curve itself, in cells, as a closed outline for tools to draw. Undefined when the edge is stepped. */
-export function arenaOutline(params: ArenaEdgeParams): { x: number; y: number }[] | undefined {
+export function arenaOutline(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(params)): { x: number; y: number }[] | undefined {
   if (!rounded(params)) return undefined;
-  const plan = zonePlan(params), map = mapTiles(params), own = planTiles(plan, params), scale = scaleOf(params, plan);
+  const map = mapTiles(params, plan), own = planTiles(plan, params), scale = scaleOf(params, plan);
   const x = map.columns * S / 2, y = map.rows * S / 2, a = own.columns * S / 2 * scale, b = own.rows * S / 2 * scale;
   const quarter = curve.points as [number, number][], back = [...quarter].reverse();
   return ([[1, 1, quarter], [-1, 1, back], [-1, -1, quarter], [1, -1, back]] as const).flatMap(([sx, sy, points]) =>

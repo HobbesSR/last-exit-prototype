@@ -48,8 +48,8 @@ export type ZoneParams = Pick<ChainParams, "zoneWidth" | "zoneHeight" | "arenaEd
 /** Every zone holding a tile of the map, with its whole extent in both tiles and cells. */
 export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[] {
   const zones: MapZone[] = [];
-  const { columns, rows, marginX, marginY } = mapTiles(p);
-  const reached = new Set([...arenaEdge(p)?.added.keys() ?? []].map((tile) => {
+  const { columns, rows, marginX, marginY } = mapTiles(p, plan);
+  const reached = new Set([...arenaEdge(p, plan)?.added.keys() ?? []].map((tile) => {
     const [x, y] = tile.split(",").map(Number) as [number, number];
     return `${Math.floor((x - marginX) / p.zoneWidth)},${Math.floor((y - marginY) / p.zoneHeight)}`;
   }));
@@ -79,7 +79,7 @@ export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[
  * order, so a slot's position is never stored.
  */
 export function layoutSlots(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MaskCell[] {
-  const cells: MaskCell[] = [], added = arenaEdge(p)?.added, { marginX, marginY } = mapTiles(p);
+  const cells: MaskCell[] = [], added = arenaEdge(p, plan)?.added, { marginX, marginY } = mapTiles(p, plan);
   const core = (x: number, y: number) => plan.occupied(Math.floor((x - marginX) / p.zoneWidth), Math.floor((y - marginY) / p.zoneHeight));
   for (const zone of makeZones(p, plan)) {
     const [x0, y0, x1, y1] = zone.tiles;
