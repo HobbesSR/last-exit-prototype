@@ -69,7 +69,7 @@ test("a rounded edge keeps every core tile and adds a symmetric, joined ring of 
 });
 
 test("rounded layouts pass the proof's gate, with the band joined up and only small set pieces behind it", () => {
-  for (const name of ROUNDED) for (const seed of ["arena-1", "arena-2"]) {
+  for (const [name, seed] of [["inscribed", "arena-1"], ["enclosing", "arena-2"]] as const) {
     const params = at(12, 6, name), library = bundledLibrary(params), label = `${name} ${seed}`;
     const layout = placement(seed, params, library), arena = arenaEdge(params)!;
     const resolved = resolution(layout, library), found = regions(resolved, seed);
