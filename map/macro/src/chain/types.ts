@@ -59,7 +59,7 @@ export interface ChainParams {
   arenaEdge?: ArenaEdgeName;
 }
 
-/** `inscribed` fits the arena curve in the map; `enclosing` scales it up until it holds every zone, cut off at the map's bounds. */
+/** `inscribed` fits the arena curve in the map; `enclosing` scales it up until it holds every zone, and the map grows to hold its tips. */
 export type ArenaEdgeName = "stepped" | "inscribed" | "enclosing";
 
 export type Orientation = 0 | 90 | 180 | 270;

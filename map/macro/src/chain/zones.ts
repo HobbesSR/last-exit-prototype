@@ -4,7 +4,7 @@
  */
 import { CHAIN_TILE_SIZE } from "./library.ts";
 import type { ChainParams } from "./types.ts";
-import { arenaEdge } from "./arena-edge.ts";
+import { arenaEdge, mapTiles } from "./arena-edge.ts";
 import { zonePlan } from "./zone-plan.ts";
 import type { ZonePlan } from "./zone-plan.ts";
 
@@ -15,7 +15,8 @@ export type Box = [number, number, number, number];
  * A tier zone: a macro area with its own extent, carrying the progression
  * parameters for everything inside it. Occupied zones tile the map exactly, so its
  * boundary is their stair-stepped union, unless the params ask for a rounded edge (`arena-edge.ts`):
- * then a zone the curve reaches joins them, holding only the tiles inside it.
+ * then a zone the curve reaches joins them, holding only the tiles inside it,
+ * and an end zone reaches on into the curve's tip.
  */
 export interface MapZone {
   id: string;
@@ -47,15 +48,18 @@ export type ZoneParams = Pick<ChainParams, "zoneWidth" | "zoneHeight" | "arenaEd
 /** Every zone holding a tile of the map, with its whole extent in both tiles and cells. */
 export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[] {
   const zones: MapZone[] = [];
+  const { columns, rows, marginX, marginY } = mapTiles(p);
   const reached = new Set([...arenaEdge(p)?.added.keys() ?? []].map((tile) => {
     const [x, y] = tile.split(",").map(Number) as [number, number];
-    return `${Math.floor(x / p.zoneWidth)},${Math.floor(y / p.zoneHeight)}`;
+    return `${Math.floor((x - marginX) / p.zoneWidth)},${Math.floor((y - marginY) / p.zoneHeight)}`;
   }));
   for (let row = 0; row < plan.rows; row++)
     for (let col = 0; col < plan.columns; col++) {
       if (!plan.occupied(col, row) && !reached.has(`${col},${row}`)) continue;
-      const x0 = col * p.zoneWidth, y0 = row * p.zoneHeight;
-      const x1 = x0 + p.zoneWidth - 1, y1 = y0 + p.zoneHeight - 1;
+      // A zone on the plan's rim takes the margin beside it, so the curve's tips carry on its tier and bonus.
+      const x0 = col === 0 ? 0 : marginX + col * p.zoneWidth, y0 = row === 0 ? 0 : marginY + row * p.zoneHeight;
+      const x1 = col === plan.columns - 1 ? columns - 1 : marginX + (col + 1) * p.zoneWidth - 1;
+      const y1 = row === plan.rows - 1 ? rows - 1 : marginY + (row + 1) * p.zoneHeight - 1;
       const tier = plan.tier(col, row);
       zones.push({
         id: `z-${col}-${row}`,
@@ -75,12 +79,13 @@ export function makeZones(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MapZone[
  * order, so a slot's position is never stored.
  */
 export function layoutSlots(p: ZoneParams, plan: ZonePlan = zonePlan(p)): MaskCell[] {
-  const cells: MaskCell[] = [], added = arenaEdge(p)?.added;
+  const cells: MaskCell[] = [], added = arenaEdge(p)?.added, { marginX, marginY } = mapTiles(p);
+  const core = (x: number, y: number) => plan.occupied(Math.floor((x - marginX) / p.zoneWidth), Math.floor((y - marginY) / p.zoneHeight));
   for (const zone of makeZones(p, plan)) {
     const [x0, y0, x1, y1] = zone.tiles;
     for (let col = x0; col <= x1; col++)
       for (let row = y0; row <= y1; row++)
-        if (plan.occupied(zone.col, zone.row) || added?.has(`${col},${row}`)) cells.push({ x: col, y: row, col, row, zoneId: zone.id });
+        if (core(col, row) || added?.has(`${col},${row}`)) cells.push({ x: col, y: row, col, row, zoneId: zone.id });
   }
   return cells;
 }

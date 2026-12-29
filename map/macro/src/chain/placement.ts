@@ -10,7 +10,7 @@ import type { PlacementTraceDetail, PlacementTraceEvent } from "./placement-trac
 import { libraryFingerprint } from "../coding.ts";
 import { solveWfc, wfcIterationCap } from "../wfc.ts";
 import type { TileOption, WfcAccept, WfcCompatibility, WfcGrid } from "../wfc.ts";
-import { arenaEdge, EDGE_TILE } from "./arena-edge.ts";
+import { arenaEdge, EDGE_TILE, mapTiles } from "./arena-edge.ts";
 import { orientedDesigns } from "./declared-grid.ts";
 import { openFaceRule } from "./open-face.ts";
 import type { OrientedDesign } from "./declared-grid.ts";
@@ -299,7 +299,8 @@ function sample(
   mask: MaskCell[], zones: Map<string, MapZone>, fill: (zone: MapZone) => ChainTileDesign[],
   random: Stream, openFace: boolean, refused: (reason: string) => void, attempt?: PlacementAttempt, lookahead?: number, trace?: (event: PlacementTraceDetail) => void,
 ): Layout | Failure {
-  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params);
+  // Placement rules anchor in the plan's own grid, inside any margin the arena curve adds round it (55).
+  const plan = zonePlan(params), own = planTiles(plan, params), { columns, rows, marginX, marginY } = mapTiles(params);
   const designs = new Map(library.tiles.map((tile) => [tile.id, tile]));
   const tileSets = new Map(library.tileSets.map((set) => [set.id, set]));
   const pieces = new Map(library.setPieces.map((piece) => [piece.id, piece]));
@@ -335,7 +336,7 @@ function sample(
     if (added.get(`${x},${y}`) === "edge") assigned[j] = { design: EDGE_TILE, orientation: 0 };
   });
 
-  const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, columns, rows, random) : [];
+  const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, own.columns, own.rows, random) : [];
   const turnsFor = (piece: ChainSetPiece, k: number, design: ChainTileDesign): readonly Orientation[] => {
     const fixed = piece.tiles[k]!.orientation;
     return (fixed === undefined ? design.orientations : [fixed]) as readonly Orientation[];
@@ -353,7 +354,7 @@ function sample(
       turnsFor(piece, k, design).some((turn) => fitsPlacedNeighbours(j, design.id, turn)));
     const anchors: number[][] = [];
     for (const anchor of mask) {
-      if (!filter(anchor, width)) continue;
+      if (!filter({ x: anchor.x - marginX, y: anchor.y - marginY }, width)) continue;
       const covered = piece.tiles.map((s) => slotAt.get(`${anchor.x + s.dx},${anchor.y + s.dy}`));
       if (covered.every((j, k) => j !== undefined &&
         (setPieceClass.placementRule === "small" || !added?.has(`${mask[j]!.x},${mask[j]!.y}`)) &&

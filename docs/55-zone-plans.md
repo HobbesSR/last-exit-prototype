@@ -85,10 +85,12 @@ tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unch
 - **Two sizes to compare.** Corey hasn't chosen between them.
   - `inscribed` fits the curve in the map's bounds, as he first described it. It passes a little inside the
     core, so the four end zones stand past it as stubs. It adds 23% more ground.
-  - `enclosing` scales it up 9% to pass through the end zones' corners, and the bounds cut off
-    its tips. It adds about 39% more ground, and nothing stands past it.
-- **The core stays whole** either way, so the map's size, the landing and the evac don't move.
-- **Added tiles** take the tier and bonus of their place in the zone grid. A cell of one whose centre
+  - `enclosing` scales it up 9% to pass through the end zones' corners, and nothing stands past
+    it. It adds about 44% more ground. The map grows by a margin that holds the curve's tips: at 12 × 6,
+    three tiles west and east and two north and south (`mapTiles`).
+- **The core stays whole** either way. Placement rules anchor in the plan's own grid, so the landing and the
+  evac stay on the core's western and eastern edges, with a tip of the enclosing curve beyond each.
+- **Added tiles** take the tier and bonus of their place in the zone grid, and a tip carries on its end zone's. A cell of one whose centre
   lies beyond the curve is outside the map, exactly as the ground past any map edge is, so no
   region, portal or brief ever holds it.
 - **The band.** Added tiles that touch the outside, by a side or a corner, are locked to the

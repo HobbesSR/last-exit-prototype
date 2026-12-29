@@ -7,7 +7,7 @@
  * The curve is the baked points of `content/arena-curve.json` joined by straight lines, stretched to the
  * map's half-extents. That is its one definition: nothing evaluates the superellipse it came from.
  * `inscribed` leaves it there, so the end zones' corners stand past it. `enclosing` scales it up to pass
- * through those corners, and the map's bounds cut off its tips.
+ * through those corners, and the map's grid grows by a margin that holds its tips.
  */
 import curve from "../../content/arena-curve.json" with { type: "json" };
 import { CHAIN_TILE_SIZE } from "./library.ts";
@@ -39,6 +39,14 @@ function reachAt(v: number): number {
   return u0 + (u1 - u0) * (v - v0) / (v1 - v0);
 }
 
+/** The map's grid in tiles, and the margin round the plan's own grid, which only an enclosing curve needs. */
+export interface MapTiles { columns: number; rows: number; marginX: number; marginY: number }
+export function mapTiles(params: ArenaEdgeParams): MapTiles {
+  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params), past = (scaleOf(params, plan) - 1) / 2;
+  const marginX = Math.ceil(past * columns), marginY = Math.ceil(past * rows);
+  return { columns: columns + 2 * marginX, rows: rows + 2 * marginY, marginX, marginY };
+}
+
 const rounded = (params: ArenaEdgeParams): boolean => (params.arenaEdge ?? "stepped") !== "stepped";
 
 /** The curve's size in half-extents: 1 inscribed, or what takes it through the end zones' outer corners. */
@@ -60,11 +68,12 @@ export function arenaEdge(params: ArenaEdgeParams): ArenaEdge | undefined {
   const plan = zonePlan(params), { zoneWidth, zoneHeight } = params, key = `${plan.id}:${params.arenaEdge}:${zoneWidth}x${zoneHeight}`;
   let found = known.get(key);
   if (found) return found;
-  const { columns, rows } = planTiles(plan, params), width = columns * S, height = rows * S;
-  const scale = scaleOf(params, plan);
-  const reach = Array.from({ length: height }, (_, y) => reachAt(Math.abs(2 * y + 1 - height) / height / scale) * scale * width);
+  const { columns, rows, marginX, marginY } = mapTiles(params), width = columns * S, height = rows * S;
+  // The curve's own extents are the plan's grid scaled, about the same centre as the map's.
+  const own = planTiles(plan, params), scale = scaleOf(params, plan), across = own.columns * S * scale, down = own.rows * S * scale;
+  const reach = Array.from({ length: height }, (_, y) => reachAt(Math.abs(2 * y + 1 - height) / down) * across);
   const inside = (x: number, y: number) => Math.abs(2 * x + 1 - width) <= reach[y]!;
-  const core = (x: number, y: number) => plan.occupied(Math.floor(x / zoneWidth), Math.floor(y / zoneHeight));
+  const core = (x: number, y: number) => plan.occupied(Math.floor((x - marginX) / zoneWidth), Math.floor((y - marginY) / zoneHeight));
 
   const cut = new Map<string, number[]>();
   for (let y = 0; y < rows; y++) for (let x = 0; x < columns; x++) {
@@ -92,11 +101,11 @@ export function arenaEdge(params: ArenaEdgeParams): ArenaEdge | undefined {
 /** The curve itself, in cells, as a closed outline for tools to draw. Undefined when the edge is stepped. */
 export function arenaOutline(params: ArenaEdgeParams): { x: number; y: number }[] | undefined {
   if (!rounded(params)) return undefined;
-  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params), scale = scaleOf(params, plan);
-  const a = columns * S / 2, b = rows * S / 2;
+  const plan = zonePlan(params), map = mapTiles(params), own = planTiles(plan, params), scale = scaleOf(params, plan);
+  const x = map.columns * S / 2, y = map.rows * S / 2, a = own.columns * S / 2 * scale, b = own.rows * S / 2 * scale;
   const quarter = curve.points as [number, number][], back = [...quarter].reverse();
   return ([[1, 1, quarter], [-1, 1, back], [-1, -1, quarter], [1, -1, back]] as const).flatMap(([sx, sy, points]) =>
-    points.slice(0, -1).map(([u, v]) => ({ x: a + sx * u * a * scale, y: b + sy * v * b * scale })));
+    points.slice(0, -1).map(([u, v]) => ({ x: x + sx * u * a, y: y + sy * v * b })));
 }
 
 /**
