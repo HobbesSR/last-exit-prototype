@@ -45,6 +45,13 @@ test("a stepped edge is the map as it was, stated or absent", () => {
   assert.throws(() => chainParams({ arenaEdge: "round" }), /arenaEdge must be one of/);
 });
 
+test("zones and slots follow the plan they are given, not the params' own", () => {
+  const plan = { ...DIAMOND, id: "pair", columns: 2, rows: 1, occupied: () => true }, params = chainParams({ zoneWidth: 2, zoneHeight: 1 });
+  assert.deepEqual(makeZones(params, plan).map((zone) => zone.tiles), [[0, 0, 1, 0], [2, 0, 3, 0]]);
+  const round = { ...params, arenaEdge: "enclosing" as const }, { columns, rows } = mapTiles(round, plan), slots = layoutSlots(round, plan);
+  assert.ok(slots.length > 4 && slots.every(({ x, y }) => x >= 0 && y >= 0 && x < columns && y < rows));
+});
+
 test("a rounded edge keeps every core tile and adds a symmetric, joined ring of ground around them", () => {
   for (const [w, h] of SIZES) for (const name of ROUNDED) {
     const params = at(w, h, name), arena = arenaEdge(params)!, { width, height } = gridSize(params), label = `${w}x${h} ${name}`, { marginX, marginY } = mapTiles(params);
