@@ -73,13 +73,14 @@ test('a long thin region is weighed by its cells, not its box, when points are s
   assert.equal(visited, thin.length * 4, 'and only its own half-cells are visited');
 });
 
-// A long stretch of the curve, turning a little at every sixth cell, with ten cells of ground below it.
+// A long stretch of the curve, turning a little at every sixth cell. Its inner side is stepped, as a map's tiles leave it:
+// ten cells of ground, and seven in every other three columns.
 const LONG = Array.from({ length: 12 }, (_, i) => ({ x: -6 + 6 * i, y: 1 + (i - 5.5) ** 2 * .3 }));
 const deep = (x, y) => Math.min(...LONG.slice(1).map((b, i) => {
   const a = LONG[i], dx = b.x - a.x, dy = b.y - a.y;
   return ((y - a.y) * dx - (x - a.x) * dy) / Math.hypot(dx, dy);
 }));
-const longCells = cellsOf(54, 24, (x, y) => deep(x + .5, y + .5) > 0 && deep(x + .5, y + .5) < 10);
+const longCells = cellsOf(54, 24, (x, y) => deep(x + .5, y + .5) > 0 && deep(x + .5, y + .5) < (Math.floor(x / 3) % 2 ? 7 : 10));
 const longBrief = seed => {
   const foot = x => 1 + Math.max(...longCells.filter(c => c.x === x).map(c => c.y));
   const portal = x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 });
@@ -108,4 +109,46 @@ test('spurs and heaps come out of the wall, so nobody runs far beside it', () =>
       assert.ok(longest <= most, `seed ${seed}: ${longest} cells clear at depth ${lane}`);
     }
   }
+});
+
+test("a spur's whole end leaves a doorway to a stepped inner side", () => {
+  const owned = new Set(longCells.map(c => `${c.x},${c.y}`)), has = (x, y) => owned.has(`${Math.floor(x)},${Math.floor(y)}`);
+  const unit = (x, y) => [x / Math.hypot(x, y), y / Math.hypot(x, y)];
+  let turned = 0;
+  for (let seed = 1; seed <= 6; seed++) for (const spur of buildRegion(longBrief(seed)).elements.filter(e => e.label.endsWith('-spur'))) {
+    // Out from the wall at the spur's turn, halfway between the panels that meet there.
+    const turn = Number(spur.label.split('-').at(-2)), [a, b, c] = LONG.slice(turn - 1, turn + 2);
+    const u = unit(a.y - b.y, b.x - a.x), v = unit(b.y - c.y, c.x - b.x), out = unit(u[0] + v[0], u[1] + v[1]);
+    const along = p => p.x * out[0] + p.y * out[1];
+    const corners = elementShapes(spur).flatMap(shape => shape.points.map(p => ({ x: (shape.x + p.x) / SIZE, y: (shape.y + p.y) / SIZE })));
+    const far = Math.max(...corners.map(along)), end = corners.filter(p => along(p) > far - .75);
+    if (end.length > 6) turned++;
+    // Ahead of every corner of the end, arms and block alike, and out to its sides, two cells of the region's own ground.
+    for (const p of end) for (let angle = -80; angle <= 80; angle += 20) for (let d = .1; d < 2; d += .1) {
+      const s = Math.sin(angle * Math.PI / 180), k = Math.cos(angle * Math.PI / 180);
+      const x = p.x + d * (out[0] * k - out[1] * s), y = p.y + d * (out[1] * k + out[0] * s);
+      assert.ok(has(x, y), `seed ${seed}, ${spur.label}: ${d.toFixed(1)} cells from its end is outside the region`);
+    }
+  }
+  assert.ok(turned, 'some ends turn');
+});
+
+test('fallen slab leaves a doorway where the ground is narrow', () => {
+  const narrow = longCells.filter(c => deep(c.x + .5, c.y + .5) < 4.6), owned = new Set(narrow.map(c => `${c.x},${c.y}`));
+  const foot = x => 1 + Math.max(...narrow.filter(c => c.x === x).map(c => c.y));
+  const portals = [4, 48].map(x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 }));
+  let heaps = 0;
+  for (let seed = 1; seed <= 4; seed++) {
+    const result = buildRegion({ ...longBrief(seed), ...chainBrief({ id: 'edge', seed, type: 'edge', cells: narrow, portals }) });
+    assert.deepEqual(diagnoseRegion(result), []);
+    for (const heap of result.elements.filter(e => e.label.endsWith('-heap'))) for (const shape of elementShapes(heap)) {
+      heaps++;
+      const turn = Number(heap.label.split('-').at(-2)), [a, b] = LONG.slice(turn, turn + 2), length = Math.hypot(b.x - a.x, b.y - a.y);
+      for (const p of shape.points) for (let d = .1; d < 2; d += .1) {
+        const x = (shape.x + p.x) / SIZE - (b.y - a.y) / length * d, y = (shape.y + p.y) / SIZE + (b.x - a.x) / length * d;
+        assert.ok(owned.has(`${Math.floor(x)},${Math.floor(y)}`), `seed ${seed}, ${heap.label}: ${d.toFixed(1)} cells ahead of it is outside the region`);
+      }
+    }
+  }
+  assert.ok(heaps, 'some still stand');
 });

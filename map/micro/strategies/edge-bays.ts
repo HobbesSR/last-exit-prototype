@@ -25,6 +25,8 @@ const HALF = 0.25, END = 0.45;
 const WAY = 2;
 /** The shortest spur worth standing, and the longest, in cells. */
 const SHORTEST = 1.75, LONGEST = 9;
+/** A spur shorter than this, in cells, leaves the next pier due one too. */
+const SHORT = 3;
 /** How much shorter a refused spur is offered again, in cells, and how often one is offered. */
 const SHORTER = 1, TRIES = 3;
 /** Cells a turned end reaches past the spur's side, and the length of a fallen middle. */
@@ -83,11 +85,15 @@ function spur(face: PierFace, length: number, form: Form, random: RegionRandom, 
   return piece(`${face.name}-spur`, solids);
 }
 
-/** Fallen slab against the wall: broad at its foot, and falling away unevenly. */
-function heap(face: WallFace, along: number, out: number, random: RegionRandom, size: number): CanvasAssembly {
+/** The half of a circle ahead of a point, as an outline just outside it: distances out and to the right, in its radius. */
+const AHEAD = ([[0, -1], [0.5, -0.866], [0.866, -0.5], [1, 0], [0.866, 0.5], [0.5, 0.866], [0, 1]] as const).map(([d, s]) => [d * 1.036, s * 1.036] as const);
+
+/** Fallen slab against the wall: broad at its foot, and falling away unevenly. `ways` is the ground within a doorway ahead of it. */
+function heap(face: WallFace, along: number, out: number, random: RegionRandom, size: number): { built: CanvasAssembly; ways: Shape[] } {
   const { point } = frame(face, size), half = along / 2, slant = (random.next() - 0.5) * half * 0.6, share = () => 0.45 + 0.25 * random.next();
-  const gap = 0.02, points = [point(gap, half), point(gap, -half), point(out * share(), -half * 0.9), point(out, slant - half * 0.4), point(out, slant + half * 0.35), point(out * share(), half * 0.9)];
-  return piece(`${face.name}-heap`, [{ rubble: true, points }]);
+  const front = [[out * share(), -half * 0.9], [out, slant - half * 0.4], [out, slant + half * 0.35], [out * share(), half * 0.9]] as const, gap = 0.02;
+  return { built: piece(`${face.name}-heap`, [{ rubble: true, points: [point(gap, half), point(gap, -half), ...front.map(([d, s]) => point(d, s))] }]),
+    ways: front.map(([d, s]) => polygon(0, 0, AHEAD.map(([ahead, right]) => point(d + ahead * WAY, s + right * WAY)))) };
 }
 
 /**
@@ -103,7 +109,20 @@ export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], 
   const apartFromOthers = (assembly: CanvasAssembly, { at, out }: WallFace): boolean => assembly.extents!.every(shape => shape.kind !== 'polygon'
     || shape.points.every(p => { const x = shape.x + p.x, y = shape.y + p.y;
       return (x - at.x) * out.x + (y - at.y) * out.y < WAY * size || !stood.some(other => shapesOverlap(circle(x, y, WAY * size), other)); }));
-  /** Cells from the wall's face to the region's inner side. */
+  /**
+   * Whether all the ground within a doorway of a spur's end is the region's own. The inner side is stepped, so a turned
+   * end or the block on it can come to a step long before the shaft does.
+   */
+  const endClear = (face: PierFace, length: number, form: Form): boolean => {
+    const { box, point } = frame(face, size), arm = HALF + TURNED;
+    const right = form === 'left' || form === 'both' ? arm : END, left = form === 'right' || form === 'both' ? arm : END;
+    // The block on the end stands out past any arms.
+    const solids: [number, number, number][] = [[length - HALF + END, -END, END], [length, -left, right]];
+    return solids.every(([d, s0, s1]) => ground.contains(polygon(0, 0, box(length - 2 * HALF, d + WAY, s0, s1)))
+      && ground.contains(polygon(0, 0, box(length - 2 * HALF, d, s0 - WAY, s1 + WAY)))
+      && [s0, s1].every(s => { const p = point(d, s); return ground.contains(circle(p.x, p.y, WAY * size)); }));
+  };
+  /** Cells from the wall's face to the region's inner side, straight out: no spur is longer, and most are shorter. */
   const reach = (face: WallFace): number => {
     const { point } = frame(face, size);
     let d = STEP;
@@ -122,27 +141,39 @@ export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], 
   const spurAt = (face: PierFace, longest: number): { face: PierFace; length: number; built: CanvasAssembly } | undefined => {
     const form = FORMS[random.int(0, FORMS.length - 1)]!;
     for (let length = longest; length >= SHORTEST; length -= STEP) {
-      const built = choose([form, 'plain' as const].map(f => spur(face, length, f, random, size)).find(b => room(b) && apartFromOthers(b, face)));
+      const built = choose([form, 'plain' as const].filter(f => endClear(face, length, f))
+        .map(f => spur(face, length, f, random, size)).find(b => room(b) && apartFromOthers(b, face)));
       if (built) return { face, length, built };
     }
     return undefined;
   };
+  /** The arms and blocks on the spurs' ends. A heap may lie against a spur's shaft, but not close the way round its end. */
+  const ends: Shape[] = [];
   const heapAt = (face: WallFace): CanvasAssembly | undefined => {
     const roll = { along: random.next(), out: random.next() };
     return choose([1, 0.75].map(share => heap(face, (HEAP.along[0] + HEAP.along[1] * roll.along) * share, (HEAP.out[0] + HEAP.out[1] * roll.out) * share, random, size))
-      .find(b => room(b) && !b.extents!.some(shape => stood.some(other => shapesOverlap(shape, other)))));
+      .find(({ built, ways }) => room(built) && ways.every(way => ground.contains(way) && !ends.some(end => shapesOverlap(way, end)))
+        && !built.extents!.some(shape => stood.some(other => shapesOverlap(shape, other))))?.built);
   };
-  // Every other pier, or the next that has room.
+  // Every other pier, or the next that has room. One too short to turn anybody aside doesn't excuse its neighbour.
   const spurs: NonNullable<ReturnType<typeof spurAt>>[] = [], bare: number[] = [];
   let due = true;
   piers.forEach((pier, i) => {
-    const planned = due ? spurAt(pier, Math.min(LONGEST, reach(pier) - WAY)) : undefined;
-    if (planned) spurs.push(planned); else bare.push(i);
-    due = !planned;
+    const chosen = due ? spurAt(pier, Math.min(LONGEST, reach(pier) - WAY)) : undefined;
+    if (chosen) spurs.push(chosen); else bare.push(i);
+    due = !chosen || chosen.length < SHORT;
   });
+  const planned = new Map(spurs.map(spur => [spur.face, spur.built]));
   let refused = offer(spurs);
-  for (let tries = 1; tries < TRIES && refused.length; tries++)
-    refused = offer(refused.map(({ face, length }) => spurAt(face, length - SHORTER)).filter(planned => planned !== undefined));
+  for (let tries = 1; tries < TRIES && refused.length; tries++) {
+    for (const { face } of refused) planned.delete(face);
+    const again = refused.map(({ face, length }) => spurAt(face, length - SHORTER)).filter(spur => spur !== undefined);
+    for (const { face, built } of again) planned.set(face, built);
+    refused = offer(again);
+  }
+  for (const { face } of refused) planned.delete(face);
+  for (const [{ at, out }, { extents }] of planned) ends.push(...extents!.filter(shape => shape.kind === 'polygon'
+    && shape.points.every(p => (shape.x + p.x - at.x) * out.x + (shape.y + p.y - at.y) * out.y > size / 2)));
   const heaps = bare.flatMap(i => {
     const sides = [piers[i - 1]?.next, piers[i]!.next].filter(side => side !== undefined);
     if (random.next() < 0.5) sides.reverse();
