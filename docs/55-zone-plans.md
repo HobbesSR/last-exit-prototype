@@ -58,7 +58,8 @@ X X 5 X X
   by tier (52, "Tier zones and the mask").
 - **Size:** every zone is `zoneWidth × zoneHeight` tiles, so the map's grid is
   `5 × zoneWidth` by `5 × zoneHeight` tiles. The map is exactly the tiles the
-  occupied zones cover, and its boundary stair-steps.
+  occupied zones cover, and its boundary stair-steps, unless a recipe asks for a
+  [rounded edge](#rounded-edge).
   - The authored sizes are 12 × 6, the default, 24 × 12 and 36 × 18 (#171),
     each with its own library (52). At 6 cells a tile and 48 world units a
     cell, the live map is 17,280 by 8,640 (14).
@@ -67,6 +68,38 @@ X X 5 X X
     at each size is in 42: 36 × 18 exceeds the tick budget at p95 for a
     single room. The larger sizes are also in generation, the Map Lab, CLI,
     MCP and tests.
+
+<a id="rounded-edge"></a>
+
+### Rounded edge (experimental, off by default)
+
+Corey, 2026-12-28: the stepped diamond is "a core structure", and around it goes "a rounded
+diamond", with "geometry that generally follows the curve". [#2225](/corey/astra_test/issues/2225)
+tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unchanged.
+
+- **The curve** is a superellipse with exponent 1.3 (Corey's number), stretched to the map's
+  proportions. Generation may not raise to a fractional power
+  ([53](53-map-artifacts-and-tools.md#one-seed-decides-the-whole-map)), so `map/tools/bake-arena-curve.mts` bakes it
+  into the points of `map/macro/content/arena-curve.json`. Those points, joined by straight
+  lines, are its one definition. To try another exponent, bake again.
+- **Two sizes to compare.** Corey hasn't chosen between them.
+  - `inscribed` fits the curve in the map's bounds, as he first described it. It passes a little inside the
+    core, so the four end zones stand past it as stubs. It adds 23% more ground.
+  - `enclosing` scales it up 9% to pass through the end zones' corners, and nothing stands past
+    it. It adds about 44% more ground. The map grows by a margin that holds the curve's tips: at 12 × 6,
+    three tiles west and east and two north and south (`mapTiles`).
+- **The core stays whole** either way. Placement rules anchor in the plan's own grid, so the landing and the
+  evac stay on the core's western and eastern edges, with a tip of the enclosing curve beyond each.
+- **Added tiles** take the tier and bonus of their place in the zone grid, and a tip carries on its end zone's. A cell of one whose centre
+  lies beyond the curve is outside the map, exactly as the ground past any map edge is, so no
+  region, portal or brief ever holds it.
+- **The band.** Added tiles that touch the outside, by a side or a corner, are locked to the
+  `arena-edge` tile before the solve. Its class, `edge`, is plain `open` ground until #2225
+  gives it tiles and a builder of its own.
+- **Behind the band** the fill places ordinary tiles, and only `small` set pieces may stand there.
+  Quotas are unchanged, so set pieces are spread thinner.
+
+`map/macro/src/chain/arena-edge.ts` owns all of this. [42.101](42.101-curved-arena-edge.md) measures it.
 
 ### Where placement rules anchor
 

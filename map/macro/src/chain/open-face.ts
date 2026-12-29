@@ -37,7 +37,7 @@ import { DEFAULT_RESOLVED_CLASS, guaranteesPassability, resolveSettledClass } fr
 import type { Orientation } from "./types.ts";
 
 const S = CHAIN_TILE_SIZE;
-/** No slot of the map: off it, or outside its mask. */
+/** No cell of the map: off it, outside its mask, or beyond the arena curve (55). */
 const OUTSIDE = "";
 /** A cell whose class isn't settled: its slot is unplaced, or it is an `any` cell nothing has asked yet. */
 const UNSETTLED = "?";
@@ -58,14 +58,29 @@ export const LOOKAHEAD_SLOTS = 8;
 
 /**
  * The rule for one solve over `grid`, a map `columns` by `rows` slots. `refused` hears
- * why each refused branch was refused.
+ * why each refused branch was refused. `beyond` holds the cells outside the map in slots
+ * that are placed before the solve (`arenaEdge`).
  */
 export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: number, rows: number,
-  refused: (reason: string) => void = () => {}, lookahead = LOOKAHEAD_CELLS, trace?: (event: RefusalTraceEvent) => void): WfcAccept {
+  refused: (reason: string) => void = () => {}, lookahead = LOOKAHEAD_CELLS, trace?: (event: RefusalTraceEvent) => void,
+  beyond: ReadonlySet<number> = new Set()): WfcAccept {
   const width = columns * S, height = rows * S;
   const slotAt = new Int32Array(columns * rows).fill(-1);
   grid.forEach((slot, i) => { slotAt[slot.y * columns + slot.x] = i; });
   const oriented = orientedDesigns(library);
+  const mapCells = grid.length * S * S - beyond.size;
+  // The slots the arena curve cuts, each with its design less the cells beyond it.
+  const cutSlots = new Set([...beyond].map((cell) => slotAt[Math.floor(cell / width / S) * columns + Math.floor((cell % width) / S)]!));
+  const cutDesigns = new Map<number, OrientedDesign>();
+  const cutDesign = (slot: number, whole: OrientedDesign): OrientedDesign => {
+    let found = cutDesigns.get(slot);
+    if (!found) {
+      const { x: col, y: row } = grid[slot]!;
+      cutDesigns.set(slot, found = { segments: whole.segments, cells: whole.cells.map((cell, local) =>
+        beyond.has((row * S + Math.floor(local / S)) * width + col * S + (local % S)) ? OUTSIDE : cell) });
+    }
+    return found;
+  };
   // Each option's design, turned once.
   const designs = new Map<TileOption, OrientedDesign>();
   /** A design's segment prescriptions by number: `h:x,y` at `y * S + x`, then `v:x,y` at `x * S + y`. */
@@ -97,7 +112,8 @@ export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: numb
     };
     const design = (slot: number): OrientedDesign | undefined => {
       const domain = solving[slot]!.domain;
-      return domain.length === 1 ? turned(domain[0]!) : undefined;
+      if (domain.length !== 1) return undefined;
+      return cutSlots.has(slot) ? cutDesign(slot, turned(domain[0]!)) : turned(domain[0]!);
     };
     const slotOf = (x: number, y: number): number =>
       x < 0 || y < 0 || x >= width || y >= height ? -1 : slotAt[Math.floor(y / S) * columns + Math.floor(x / S)]!;
@@ -252,6 +268,7 @@ export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: numb
       if (slot < 0) return -1;
       const placedDesign = design(slot);
       if (!placedDesign) return cellCount + slot;
+      if (placedDesign.cells[(y % S) * S + (x % S)] === OUTSIDE) return -1;
       const found = partAt(x, y, placedDesign);
       if (!found) return y * width + x;
       const first = found.part.cells[0]!;
@@ -366,7 +383,7 @@ export function openFaceRule(library: ChainLibrary, grid: WfcGrid, columns: numb
             return false;
           });
         }
-        if (open || size === grid.length * S * S) continue;
+        if (open || size === mapCells) continue;
         const cut = new Set<number>();
         // Unsettled cells' slots the area faces, but that have no option left to join it.
         const closed = new Set<number>();

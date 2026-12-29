@@ -1,7 +1,8 @@
 /**
  * A design's fixed parts: its cells that join inside it whatever lies around it, the same
  * class or a guaranteed segment between them, both stated by the design alone. An `any`
- * cell's class depends on its neighbours, so it is in no part. The open-face rule's floods
+ * cell's class depends on its neighbours, so it is in no part, and nor is a cell outside the
+ * map, which the arena curve cuts from a tile (55). The open-face rule's floods
  * take a part as one node and leave it only by its exits; the skeleton's part filter asks
  * which part carries each forced crossing. Both read parts here, so they agree.
  */
@@ -15,7 +16,7 @@ const S = CHAIN_TILE_SIZE;
 export const SIDES = [[-1, 0], [1, 0], [0, -1], [0, 1]] as const;
 /** Cells of one part, by local index, and its exits, the faces from its cells to cells outside it, `local * 4 + side`. */
 export interface Part { cells: number[]; exits: number[] }
-/** Each cell's part, by local index (-1 for `any`), and the parts in order of their first cell. */
+/** Each cell's part, by local index (-1 for `any` and for a cell outside the map), and the parts in order of their first cell. */
 export interface Parts { of: Int16Array; parts: Part[] }
 
 // Designs are immutable once oriented, so parts are kept by design object.
@@ -31,13 +32,13 @@ export function partsOf(design: OrientedDesign): Parts {
     const x = local % S, y = (local - x) / S, [dx, dy] = SIDES[k]!, nx = x + dx, ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= S || ny >= S) return -1;
     const next = ny * S + nx;
-    if (cells[next] === "any") return -1;
+    if (cells[next] === "any" || cells[next] === "") return -1;
     if (cells[next] === cells[local]) return next;
     const segment = design.segments.get((dx ? `v:${x + Math.max(dx, 0)},${y}` : `h:${x},${y + Math.max(dy, 0)}`) as SegmentKey);
     return guaranteesPassability(segment?.passability, segment?.passability) ? next : -1;
   };
   for (let first = 0; first < S * S; first++) {
-    if (cells[first] === "any" || of[first]! >= 0) continue;
+    if (cells[first] === "any" || cells[first] === "" || of[first]! >= 0) continue;
     const part: Part = { cells: [first], exits: [] };
     of[first] = parts.length;
     for (let i = 0; i < part.cells.length; i++) for (let k = 0; k < SIDES.length; k++) {

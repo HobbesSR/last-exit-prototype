@@ -10,6 +10,7 @@ import type { PlacementTraceDetail, PlacementTraceEvent } from "./placement-trac
 import { libraryFingerprint } from "../coding.ts";
 import { solveWfc, wfcIterationCap } from "../wfc.ts";
 import type { TileOption, WfcAccept, WfcCompatibility, WfcGrid } from "../wfc.ts";
+import { arenaEdge, EDGE_TILE, mapTiles } from "./arena-edge.ts";
 import { orientedDesigns } from "./declared-grid.ts";
 import { openFaceRule } from "./open-face.ts";
 import type { OrientedDesign } from "./declared-grid.ts";
@@ -125,12 +126,14 @@ function fitsOn(side: Side, a: OrientedDesign, b: OrientedDesign): boolean {
   }
   return true;
 }
+const WHOLE_SIDE: readonly number[] = Array.from({ length: S }, (_, k) => k);
 /**
  * Whether `design` fits the map's outside on `side`: the outside acts like a non-passable
  * side, so an outward `passable` segment is refused just like `passable` against a hint (#1752).
+ * `at` names the positions along the side that face it, all of them by default.
  */
-export function fitsOutsideSide(design: OrientedDesign, side: Side): boolean {
-  for (let k = 0; k < S; k++) {
+export function fitsOutsideSide(design: OrientedDesign, side: Side, at: readonly number[] = WHOLE_SIDE): boolean {
+  for (const k of at) {
     if (!passabilityFits(design.segments.get(BORDER[side](k).segMine)?.passability, "not-passable-hint")) return false;
   }
   return true;
@@ -296,7 +299,8 @@ function sample(
   mask: MaskCell[], zones: Map<string, MapZone>, fill: (zone: MapZone) => ChainTileDesign[],
   random: Stream, openFace: boolean, refused: (reason: string) => void, attempt?: PlacementAttempt, lookahead?: number, trace?: (event: PlacementTraceDetail) => void,
 ): Layout | Failure {
-  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params);
+  // Placement rules anchor in the plan's own grid, inside any margin the arena curve adds round it (55).
+  const plan = zonePlan(params), own = planTiles(plan, params), { columns, rows, marginX, marginY } = mapTiles(params);
   const designs = new Map(library.tiles.map((tile) => [tile.id, tile]));
   const tileSets = new Map(library.tileSets.map((set) => [set.id, set]));
   const pieces = new Map(library.setPieces.map((piece) => [piece.id, piece]));
@@ -307,8 +311,15 @@ function sample(
   const oriented = orientedDesigns(library);
   const sideSteps: readonly (readonly [Side, number, number])[] = [["E", 1, 0], ["W", -1, 0], ["S", 0, 1], ["N", 0, -1]];
   const adjacent = mask.map(({ x, y }) => sideSteps.map(([side, dx, dy]) => ({ side, slot: slotAt.get(`${x + dx},${y + dy}`) })));
-  const outsideSides = adjacent.map((sides) => sides.filter(({ slot }) => slot === undefined).map(({ side }) => side));
-  const fitsMaskEdge = (j: number, design: OrientedDesign): boolean => outsideSides[j]!.every((side) => fitsOutsideSide(design, side));
+  // Where each slot faces the outside: a side with no slot across, or the cells across that the arena curve cuts (55).
+  const arena = arenaEdge(params), width = columns * S;
+  const cutAcross = (slot: number, side: Side): number[] => !arena ? [] : WHOLE_SIDE.filter((k) => {
+    const local = BORDER[side](k).theirs, { x, y } = mask[slot]!;
+    return arena.beyond.has((y * S + Math.floor(local / S)) * width + x * S + (local % S));
+  });
+  const outsideSides = adjacent.map((sides) => sides.map(({ side, slot }) => ({ side, at: slot === undefined ? WHOLE_SIDE : cutAcross(slot, side) }))
+    .filter(({ at }) => at.length > 0));
+  const fitsMaskEdge = (j: number, design: OrientedDesign): boolean => outsideSides[j]!.every(({ side, at }) => fitsOutsideSide(design, side, at));
   const fitsPlacedNeighbours = (j: number, id: string, orientation: Orientation): boolean => {
     const here = oriented(id, orientation);
     if (!fitsMaskEdge(j, here)) return false;
@@ -319,7 +330,13 @@ function sample(
     return true;
   };
 
-  const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, columns, rows, random) : [];
+  // The band along the curve is settled before anything is drawn. Behind it, only small pieces may stand (#2225).
+  const added = arena?.added;
+  if (added) mask.forEach(({ x, y }, j) => {
+    if (added.get(`${x},${y}`) === "edge") assigned[j] = { design: EDGE_TILE, orientation: 0 };
+  });
+
+  const picks = (params.mode ?? "game") === "game" ? pickSetPieces(library, pieces, plan, own.columns, own.rows, random) : [];
   const turnsFor = (piece: ChainSetPiece, k: number, design: ChainTileDesign): readonly Orientation[] => {
     const fixed = piece.tiles[k]!.orientation;
     return (fixed === undefined ? design.orientations : [fixed]) as readonly Orientation[];
@@ -337,9 +354,10 @@ function sample(
       turnsFor(piece, k, design).some((turn) => fitsPlacedNeighbours(j, design.id, turn)));
     const anchors: number[][] = [];
     for (const anchor of mask) {
-      if (!filter(anchor, width)) continue;
+      if (!filter({ x: anchor.x - marginX, y: anchor.y - marginY }, width)) continue;
       const covered = piece.tiles.map((s) => slotAt.get(`${anchor.x + s.dx},${anchor.y + s.dy}`));
       if (covered.every((j, k) => j !== undefined &&
+        (setPieceClass.placementRule === "small" || !added?.has(`${mask[j]!.x},${mask[j]!.y}`)) &&
         (!piece.eligibleTiers || piece.eligibleTiers.includes(zones.get(mask[j]!.zoneId)!.tier)) &&
         fitsSlot(k, j)))
         anchors.push(covered as number[]);
@@ -454,7 +472,7 @@ function sample(
   const solved = solveWfc(grid, adjacencyCompatibility(library), () => random.next(),
     {
       ...(() => {
-        const face = openFace ? openFaceRule(library, grid, columns, rows, counted, lookahead, trace) : undefined;
+        const face = openFace ? openFaceRule(library, grid, columns, rows, counted, lookahead, trace, arena?.beyond) : undefined;
         const accept = partRule ? bothRules(partRule, face) : face;
         return accept ? { accept } : {};
       })(),
@@ -489,6 +507,9 @@ export const placer = ({ openFace, attempts, lookahead, trace }: {
   if (countError) throw new Error(countError);
   const zones = new Map(makeZones(params, plan).map((zone) => [zone.id, zone]));
   const mask = layoutSlots(params, plan);
+
+  if (arenaEdge(params) && !library.tiles.some((tile) => tile.id === EDGE_TILE))
+    throw new Error(`library ${library.name} has no ${EDGE_TILE} tile, which a rounded arena edge needs; use the bundled library`);
 
   // A core element class is painted only inside its owning set pieces (51.11, "Core elements"), so
   // the fill never places a design that paints one. Nor one stating `fillable: false`, which only set pieces place (52).

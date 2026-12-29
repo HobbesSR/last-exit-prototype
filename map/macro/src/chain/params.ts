@@ -1,15 +1,17 @@
 /** Caller overrides for macro's default game parameters (51.3). */
 import { DEFAULT_CHAIN_PARAMS } from './placement.ts';
-import type { ChainParams } from './types.ts';
+import type { ArenaEdgeName, ChainParams } from './types.ts';
 
 function assertParamsObject(value: unknown): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('params must be an object');
 }
 
-type NumericParam = Exclude<keyof ChainParams, 'mode'>;
+type NumericParam = Exclude<keyof ChainParams, 'mode' | 'arenaEdge'>;
 const INTEGRAL: readonly NumericParam[] = ['zoneWidth', 'zoneHeight', 'exitCount', 'contestantCount', 'hunterCount', 'starterToolCount'];
 /** Body radii in world units (#1982): positive, and not necessarily whole. */
 const RADII: readonly NumericParam[] = ['contestantBody', 'hunterBody'];
+/** The map edges a recipe can ask for (55); the first is the default. */
+export const ARENA_EDGES: readonly ArenaEdgeName[] = ['stepped', 'inscribed', 'enclosing'];
 /** Shorter names the CLI has always taken. */
 const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants: 'contestantCount', hunters: 'hunterCount', starterTools: 'starterToolCount' };
 
@@ -18,7 +20,7 @@ const ALIASES: Record<string, NumericParam> = { exits: 'exitCount', contestants:
  * every recipe made before it, so a reader that compares recipes compares {@link paramValue}s,
  * and absent and off are the same recipe (#1678).
  */
-const OFF: Partial<Record<keyof ChainParams, ChainParams[keyof ChainParams]>> = { starterToolCount: 0 };
+const OFF: Partial<Record<keyof ChainParams, ChainParams[keyof ChainParams]>> = { starterToolCount: 0, arenaEdge: 'stepped' };
 /** A param as stated, or its off value when it is optional and absent. */
 export const paramValue = (params: Partial<ChainParams>, key: keyof ChainParams): ChainParams[keyof ChainParams] =>
   params[key] ?? OFF[key];
@@ -38,6 +40,11 @@ export function chainParams(input: object = {}): ChainParams {
     if (key === 'mode') {
       if (value !== 'game' && value !== 'playground') throw new Error('params.mode must be game or playground');
       params.mode = value;
+      continue;
+    }
+    if (key === 'arenaEdge') {
+      if (!ARENA_EDGES.includes(value as ArenaEdgeName)) throw new Error(`params.arenaEdge must be one of ${ARENA_EDGES.join(', ')}`);
+      params.arenaEdge = value as ArenaEdgeName;
       continue;
     }
     const target = ALIASES[key] ?? (key as NumericParam);
