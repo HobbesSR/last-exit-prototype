@@ -10,6 +10,8 @@ import {
 import { salvageAt } from '../placeables/salvage.ts';
 import { placeSalvageLoot } from './salvage-loot.ts';
 
+export const MIN_WINDROW = 5;
+
 export function buildRefuse(brief: RegionBrief): BuiltRegion {
   if (!createFillMask(brief).cells.length) return unfilledRegion(brief);
   const canvas = liveCord(brief, 'Refuse');
@@ -72,7 +74,7 @@ export function growScrap(brief: RegionBrief, canvas: SitingCanvas, piecesPerCel
     let heading = inward ? atan2(inward.y, inward.x) + (random.next() - .5) * 1.5 : random.next() * Math.PI * 2;
     let tip = { x: (root.x + .35 + random.next() * .3) * size, y: (root.y + .35 + random.next() * .3) * size };
     let previous = 0;
-    const length = random.int(5, 12), kink = random.int(2, 5);
+    const length = random.int(MIN_WINDROW, 12), kink = random.int(2, 5);
     for (let step = 0; step < length && piles < target; step++) {
       if (step === kink) heading += (random.next() < .5 ? -1 : 1) * (.6 + random.next() * .7);
       const piece = random.next() < .095 ? 'tall' : step && cells.length >= 36 && random.next() < .18 ? 'large-heap' : 'heap';

@@ -1,6 +1,6 @@
 import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
 import {
-  attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, createRegionMask, draw, elementShapes,
+  attestPortalConnectivity, builtRegion, createAccessMask, createFillMask, createProspectiveParcels, createRegionMask, draw, elementShapes, placeHazardSites,
   expectPlaced, largestRectangle, placedElements, placeExplicitLoot, portalApproaches, portalEntranceBlocks,
   reachPerimeter, SCATTER_CORD_BUDGET, shapesOverlap, standingRoom, type BuiltRegion, type Cell, type LootCandidate,
   type LootPlacementRequest, type RegionBrief, type RegionElement,
@@ -482,14 +482,39 @@ export function buildPlant(brief: RegionBrief): BuiltRegion {
       const { x, y } = way[at]!, dx = way[at + 1]!.x - x, dy = way[at + 1]!.y - y;
       return clearLamp(brief, elements, { shape: lamp(x + 1, y + 1, dx > 0 ? 'E' : dx < 0 ? 'W' : dy > 0 ? 'S' : 'N', 9, 5), tint: 'sodiumAmber', intensity: 0.45, brightness: 1.9 });
     }),
-    ...[...new Set(machines.values())].filter(m => m.form === 'press').slice(0, 3).map(({ x, y, w, h }): MoodLight => ({ shape: { x, y, w, h }, tint: 'hotOrange', intensity: 0.55, brightness: 1.6, edge: 1.5 })),
+    ...(brief.parameters?.sceneLighting === 'on'
+      ? pressLights([...new Set(machines.values())].filter(m => m.form === 'press'))
+      : [...new Set(machines.values())].filter(m => m.form === 'press').slice(0, 3).map(({ x, y, w, h }): MoodLight => ({ shape: { x, y, w, h }, tint: 'hotOrange', intensity: 0.55, brightness: 1.6, edge: 1.5 }))),
     { shape: court, tint: 'electricTurquoise', intensity: 0.5, edge: 0.15 },
   ]);
-  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, coreElements, {
+  const result = builtRegion(brief, [...elements, ...lit], loot, coreElements, {
     machines: new Set(machines.values()).size, pipes: offered.filter((o, i) => closed[i] && !o.bridge).length, bridges: offered.filter((o, i) => closed[i] && o.bridge).length,
     roads: served.length, fences: fence.elements.length, blind: blind.size, deepest: Math.max(0, ...blind.values()),
     ...(explosiveBarrels ? { explosiveBarrels } : {}), ...stocked,
-  }));
+  });
+  // Burners vent from press beds and tanks. A long service building can watch a lane.
+  return attestPortalConnectivity(placeHazardSites(result, () => ({
+    witness: canvas.witness,
+    anchors: [...new Set(machines.values())].map(box => ({
+      box, kind: box.form === 'press' || box.form === 'tank' ? 'flame' : 'turret',
+    })),
+  })));
+}
+
+/** Heat belongs to a press's working bed and middle body. Separate hot machines with cold service lanes. */
+function pressLights(presses: readonly Box[]): MoodLight[] {
+  const selected: Box[] = [];
+  for (const press of presses) {
+    const { x, y, w, h } = press;
+    if (selected.some(p => hypot(p.x + p.w / 2 - x - w / 2, p.y + p.h / 2 - y - h / 2) < 9)) continue;
+    selected.push(press);
+    if (selected.length === 3) break;
+  }
+  return selected.flatMap(({ x, y, w, h }): MoodLight[] => [
+    { shape: { x: x + 0.3, y: y + 0.3, w: w - 0.6, h: h - 0.6 }, tint: 'sodiumAmber', intensity: 0.28, brightness: 1.25, edge: 0.8 },
+    { shape: w >= h ? { x: x + w / 4, y: y + 0.25, w: w / 2, h: h - 0.5 } : { x: x + 0.25, y: y + h / 4, w: w - 0.5, h: h / 2 },
+      tint: 'hotOrange', intensity: 0.5, brightness: 1.65, edge: 0.35 },
+  ]);
 }
 
 /** The row or column across the middle of a lane, which closes it. */

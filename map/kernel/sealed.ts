@@ -23,8 +23,8 @@ export const sealedCells = (cells: Iterable<Cell>): Cell[] =>
  * Why a result's seal can't stand, or nothing when it can. The geometry in it is the game's to check
  * (`map/micro/sealed.ts`). A region with no portals may seal all of itself (#1612); any other keeps its ground in one piece.
  */
-export function sealProblems(result: Sealable & Pick<RegionResult, 'loot' | 'coreElements'>): string[] {
-  const { brief, sealed, loot, coreElements } = result;
+export function sealProblems(result: Sealable & Pick<RegionResult, 'loot' | 'coreElements' | 'hazardSites'>): string[] {
+  const { brief, sealed, loot, coreElements, hazardSites } = result;
   if (sealed === undefined) return [];
   if (!Array.isArray(sealed) || !sealed.length || sealed.some(c => !Number.isSafeInteger(c?.x) || !Number.isSafeInteger(c?.y)))
     return ['A seal must list whole cells.'];
@@ -58,5 +58,6 @@ export function sealProblems(result: Sealable & Pick<RegionResult, 'loot' | 'cor
     if (over(site.x, site.y, body?.hx, body?.hy)) problems.push(`Loot at ${site.x},${site.y} is on sealed cells.`);
   }
   for (const site of coreElements) if (over(site.x, site.y)) problems.push(`A ${site.kind} at ${site.x},${site.y} is on sealed cells.`);
+  for (const site of hazardSites ?? []) if (over(site.x, site.y)) problems.push(`A ${site.kind} at ${site.x},${site.y} is on sealed cells.`);
   return problems;
 }

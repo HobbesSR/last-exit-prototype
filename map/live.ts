@@ -8,6 +8,7 @@ import { standingClearance } from './micro/metrics.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter.ts';
 import { addMacroLight, macroLighting } from './macro-light.ts';
 import { regionTypeLightFields } from './micro/lighting.ts';
+import { placeLiveHazards } from './hazards.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -67,6 +68,10 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
 
 /** Builder parameters a server can hand to every region of its live maps. */
 export interface LiveRegionParams {
+  /** Independent region playtests (22.3, #2228). */
+  regionYards?: 'on' | undefined;
+  hazardSites?: 'on' | undefined;
+  sceneLighting?: 'on' | undefined;
   /** Styles by building class (56). */
   buildingStyles?: string | undefined;
   /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
@@ -84,7 +89,14 @@ export function liveChainParams(content: MatchContent = defaultContent(), size: 
 
 /** The bundled library with a server's region parameters applied, or undefined when none is given. */
 export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  return regionParams.buildingStyles ? withRegionParams(bundledLibrary(params), { buildingStyles: regionParams.buildingStyles }) : undefined;
+  const { buildingStyles, regionYards, hazardSites, sceneLighting } = regionParams;
+  if (!buildingStyles && !regionYards && !hazardSites && !sceneLighting) return undefined;
+  return withRegionParams(bundledLibrary(params), {
+    ...(buildingStyles && { buildingStyles }),
+    ...(regionYards && { regionYards }),
+    ...(hazardSites && { hazardSites }),
+    ...(sceneLighting && { sceneLighting }),
+  });
 }
 
 export function generateLiveMap(
@@ -98,6 +110,9 @@ export function generateLiveMap(
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
   if (regionParams.buildingStyles) map.generator += '-styles';
+  if (regionParams.regionYards) map.generator += '-yards';
+  if (regionParams.hazardSites) map.generator += '-hazards';
+  if (regionParams.sceneLighting) map.generator += '-scenes';
   if (regionParams.regionLight) {
     const lighting = ((map.appearance ??= {}).lighting ??= {});
     lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];
@@ -267,5 +282,6 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     if (!context.place(x, y, 'tool', { tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}), nodeId }, 0))
       throw new Error(`Live starter tool ${id} is refused at ${x},${y}.`);
   }
+  placeLiveHazards(context, built, origin, content);
   return map as GameMap;
 }

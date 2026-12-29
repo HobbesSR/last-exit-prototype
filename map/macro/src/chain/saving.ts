@@ -39,7 +39,7 @@ interface WireLayout {
 /** A region result less its brief, which is a view. One per brief, in the briefs' order. */
 type WireResult = Omit<RegionResult, "version" | "brief">;
 /** What a saved result holds, and nothing else: its version is the build's, and its brief is derived. */
-const RESULT_FIELDS = ["elements", "coreElements", "loot", "manifest", "sealed", "relinquished"] as const satisfies readonly (keyof WireResult)[];
+const RESULT_FIELDS = ["elements", "coreElements", "loot", "manifest", "sealed", "relinquished", "hazardSites"] as const satisfies readonly (keyof WireResult)[];
 interface WireBuild {
   /** The `MapEngines` version that built the results, or that must rebuild them. */
   version: string;
@@ -180,12 +180,12 @@ export function encodeChainMap(map: ChainMap, options: SaveOptions = {}): WireCh
   if (options.results !== false) {
     const briefs = mapViews(map).briefs;
     if (map.results.length !== briefs.length) throw new Error(`the map holds ${map.results.length} results, but its layout gives ${briefs.length} briefs`);
-    build.results = map.results.map(({ version, brief, elements, coreElements, loot, manifest, sealed, relinquished }, i) => {
+    build.results = map.results.map(({ version, brief, elements, coreElements, loot, manifest, sealed, relinquished, hazardSites }, i) => {
       if (version !== "region-2") throw new Error(`region ${brief.id}'s result is ${version}, not region-2`);
       // Compared by content, not key order: a strategy may build an equal brief in its own order.
       if (canonicalJson(brief) !== canonicalJson(briefs[i]))
         throw new Error(`region ${brief.id}'s result doesn't hold the brief its layout gives (${briefs[i]!.id})`);
-      return { elements, coreElements, loot, manifest, ...(sealed !== undefined ? { sealed } : {}), ...(relinquished !== undefined ? { relinquished } : {}) };
+      return { elements, coreElements, loot, manifest, ...(sealed !== undefined ? { sealed } : {}), ...(relinquished !== undefined ? { relinquished } : {}), ...(hazardSites !== undefined ? { hazardSites } : {}) };
     });
   }
   return { format: "last-exit-map", wire: CHAIN_WIRE_VERSION, library: structuredClone(library), strings: strings.table, layout, build };
@@ -249,7 +249,7 @@ export function decodeChainMap<Element = unknown>(input: unknown, expectedLibrar
       // A saved result holds no version or brief of its own, so nothing can override the derived ones.
       const stray = Object.keys(saved).filter((key) => !(RESULT_FIELDS as readonly string[]).includes(key));
       if (stray.length) throw new Error(`region ${briefs[i]!.id}'s saved result holds ${stray.join(", ")}, which a save never holds`);
-      const { elements, coreElements, loot, manifest, sealed, relinquished } = saved;
+      const { elements, coreElements, loot, manifest, sealed, relinquished, hazardSites } = saved;
       const brief = briefs[i]!;
       if (relinquished !== undefined) {
         const owned = new Set(brief.cells.map(({ x, y }) => `${x},${y}`));
@@ -260,10 +260,20 @@ export function decodeChainMap<Element = unknown>(input: unknown, expectedLibrar
             !Number.isInteger(cell?.x) || !Number.isInteger(cell?.y) || !owned.has(`${cell.x},${cell.y}`))))
           throw new Error(`region ${brief.id}'s saved result has invalid relinquished cells`);
       }
-      const [seal] = sealed === undefined ? [] : sealProblems({ brief, sealed, loot, coreElements });
+      if (hazardSites !== undefined) {
+        const owned = new Set(brief.cells.map(({ x, y }) => `${x},${y}`));
+        const directed = ["mine", "turret", "flame", "spider"];
+        if (!Array.isArray(hazardSites) || hazardSites.some(site =>
+          (!site || typeof site !== "object") || !Number.isFinite(site.x) || !Number.isFinite(site.y) ||
+          ("heading" in site && !Number.isFinite(site.heading)) ||
+          !owned.has(`${Math.floor(site.x / cellSize)},${Math.floor(site.y / cellSize)}`) ||
+          (site.kind !== "explosive-barrel" && (!directed.includes(site.kind) || !Number.isFinite(site.heading)))))
+          throw new Error(`region ${brief.id}'s saved result has invalid hazard sites`);
+      }
+      const [seal] = sealed === undefined ? [] : sealProblems({ brief, sealed, loot, coreElements, hazardSites });
       if (seal) throw new Error(`region ${brief.id}'s saved result: ${seal}`);
       return { version: "region-2", brief, elements, coreElements, loot, manifest, ...(sealed !== undefined ? { sealed } : {}),
-        ...(relinquished !== undefined ? { relinquished } : {}) } as RegionResult<Element>;
+        ...(relinquished !== undefined ? { relinquished } : {}), ...(hazardSites !== undefined ? { hazardSites } : {}) } as RegionResult<Element>;
     });
   } else {
     if (!engines) throw new Error("this save holds the Layout alone; rebuilding its results needs the game's engines");

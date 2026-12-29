@@ -9,6 +9,8 @@ export { spreadPoints } from '../placement.ts';
 export type { SpreadPointOptions, SpreadPointResult } from '../placement.ts';
 export { areaLootCount, createLootField, placeExplicitLoot, LOOT_DENSITY } from '../loot.ts';
 export type { LootCandidate, LootField, LootFieldOptions, LootPlacementRequest, LootSpotKind } from '../loot.ts';
+export { hazardBeside, placeHazardSites } from '../hazards.ts';
+export type { HazardAnchor } from '../hazards.ts';
 export { commonGroundLoot, OPEN_GROUND_CELLS_PER_SITE, type CommonGroundOptions } from '../common-ground.ts';
 export { siteStarterTools, starterToolCount, starterToolRoom } from '../starter-tools.ts';
 export type { StarterToolOptions } from '../starter-tools.ts';

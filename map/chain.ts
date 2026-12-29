@@ -7,7 +7,7 @@ import type { ChainMap } from './macro/src/chain/types.ts';
 import type { RegionElement } from './micro/types.ts';
 import { DEFAULT_CELL_SIZE, GAME_ENGINES, GAME_REGION_TYPES } from './engines.ts';
 import { isCellSize } from './kernel/scale.ts';
-import { CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
+import { CHAIN_LIBRARY, bundledLibrary, withImpoundYard } from './macro/src/chain/bundled-library.ts';
 import { chainParams } from './macro/src/chain/params.ts';
 export { CHAIN_LIBRARIES, CHAIN_LIBRARY, bundledLibrary } from './macro/src/chain/bundled-library.ts';
 export { chainParams, paramValue, withoutOffParams } from './macro/src/chain/params.ts';
@@ -49,7 +49,8 @@ export function generate(seed: unknown, params: object = {}, library?: unknown, 
 export function withRegionParams(library: ChainLibrary, params: Record<string, string>): ChainLibrary {
   const cellClasses = Object.fromEntries(Object.entries(library.cellClasses)
     .map(([name, cls]) => [name, { ...cls, params: { ...params, ...cls.params } }]));
-  return { ...library, cellClasses };
+  const configured = { ...library, cellClasses };
+  return params.regionYards === 'on' ? withImpoundYard(configured) : configured;
 }
 
 /**

@@ -1,4 +1,6 @@
 import { coverAround, coverNear } from './cover.ts';
+import { functionalCourt, stationPieces } from './functional-court.ts';
+import { lamp } from '../mood.ts';
 import {
   attestPortalConnectivity, createRegionMask, microMetrics, spreadPoints, portalStands, type BuiltRegion,
   type RegionBrief, builtRegion, placeExplicitLoot, standingRoom, type NearCover,
@@ -36,7 +38,7 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
 
   const sites = warps.map(point => ({ ...point, radius: Math.max(standing * size, radius), reach: radius }));
   const firstWarp = warps[0];
-  const transitPlatformAppearance = firstWarp ? (piece: { x: number; y: number }): ElementAppearance => {
+  const transitPlatformAppearance = firstWarp && brief.parameters?.sceneLighting !== 'on' ? (piece: { x: number; y: number }): ElementAppearance => {
     const bounds = {
       x: Math.round(firstWarp.x - size * 1.5 - piece.x),
       y: Math.round(firstWarp.y - size * 1.5 - piece.y),
@@ -74,6 +76,7 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
     };
   } : undefined;
   let cover: NearCover = coverAround(brief, sites, root, {
+    pieces: stationPieces(brief),
     pieceAppearance: () => TRANSIT_CIVIC_COVER_APPEARANCE,
     ...(transitPlatformAppearance ? { firstElementAppearance: transitPlatformAppearance } : {}),
   });
@@ -91,7 +94,22 @@ export function buildTransit(brief: RegionBrief): BuiltRegion {
       ], { coreElements, avoid: standingRoom(sites) })
     : [];
 
+  const court = functionalCourt(brief, elements, ({ w, h }) => ({
+    ground: {
+      surfaces: [
+        { id: `${brief.id}:civic-platform`, bounds: { x: w * 0.25, y: 1, w: w * 0.5, h: h - 2 }, material: 'slatePaving', weathered: true, alpha: 0.64, split: true },
+        { id: `${brief.id}:platform-repair`, bounds: { x: w * 0.25, y: h * 0.65, w: w * 0.5, h: 1.5 }, material: 'coolConcrete', alpha: 0.22 },
+        { id: `${brief.id}:platform-edge`, bounds: { x: w * 0.32, y: 1.5, w: 0.09, h: h * 0.33 }, material: 'fadedMint', alpha: 0.34 },
+        { id: `${brief.id}:platform-return`, bounds: { x: w * 0.68, y: h * 0.6, w: 0.09, h: h * 0.27 }, material: 'fadedMint', alpha: 0.34 },
+      ],
+      wear: [
+        { id: `${brief.id}:platform-paint`, kind: 'faded-panel', bounds: { x: w * 0.25 + 0.3, y: 1.5, w: w * 0.5 - 0.6, h: 0.6 }, color: 'oldAdvertBlue' },
+        { id: `${brief.id}:platform-crack`, kind: 'pavement-crack', bounds: { x: w * 0.55, y: h - 3, w: 1.6, h: 1.5 } },
+      ],
+    },
+    light: { shape: lamp(w - 1, h * 0.65, 'W', w - 2, h * 0.5), tint: 'ultraviolet', intensity: 0.42, brightness: 1.7 },
+  }));
   return attestPortalConnectivity(
-    builtRegion(brief, elements, loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
+    builtRegion(brief, [...elements, ...court], loot, coreElements, cover.guardsSkipped ? { coverGuardsSkipped: cover.guardsSkipped } : {}),
   );
 }

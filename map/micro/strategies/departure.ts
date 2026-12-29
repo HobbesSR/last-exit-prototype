@@ -1,5 +1,7 @@
 import { circle } from '../../../shared/shape.ts';
 import { coverAround } from './cover.ts';
+import { functionalCourt, terminalPieces } from './functional-court.ts';
+import { lamp } from '../mood.ts';
 import {
   attestPortalConnectivity, createAccessMask, createRegionMask, microMetrics, spreadPoints, portalStands,
   standingClearance, type BuiltRegion, type RegionBrief, builtRegion, placeExplicitLoot,
@@ -65,7 +67,7 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
   ];
   const firstExit = exits[0];
   const firstHunter = hunters[0];
-  const firstElementAppearance = (firstExit || firstHunter) ? (piece: { x: number; y: number }): ElementAppearance => {
+  const firstElementAppearance = (firstExit || firstHunter) && brief.parameters?.sceneLighting !== 'on' ? (piece: { x: number; y: number }): ElementAppearance => {
     const exitBounds = firstExit ? {
       x: Math.round(firstExit.x - size * 1.5 - piece.x),
       y: Math.round(firstExit.y - size * 1.5 - piece.y),
@@ -116,6 +118,7 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     ...exits.map(point => ({ ...point, radius: exitRadius, reach: clearance.contestant })),
     ...hunters.map(point => ({ ...point, radius: standing.hunter, reach: clearance.hunter })),
   ], root, {
+    pieces: terminalPieces(brief),
     pieceAppearance: (_piece, index) => index % 2 === 0 ? DEPARTURE_CIVIC_COVER_APPEARANCE : DEPARTURE_HUNTER_RIG_APPEARANCE,
     ...(firstElementAppearance ? { firstElementAppearance } : {}),
   });
@@ -124,5 +127,22 @@ export function buildDeparture(brief: RegionBrief): BuiltRegion {
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['alcove', 'cover'] },
   ], { coreElements });
 
-  return attestPortalConnectivity(builtRegion(brief, elements, loot, coreElements));
+  const court = functionalCourt(brief, elements, ({ w, h }) => ({
+    ground: {
+      surfaces: [
+        { id: `${brief.id}:exit-concourse`, bounds: { x: w * 0.6, y: 1, w: w * 0.4 - 0.5, h: h - 2 }, material: 'coolConcrete', weathered: true, alpha: 0.34, split: true },
+        { id: `${brief.id}:launch-apron`, bounds: { x: 0.5, y: h * 0.55, w: w * 0.6 - 0.5, h: h * 0.4 }, material: 'slatePaving', alpha: 0.4 },
+        { id: `${brief.id}:apron-edge`, bounds: { x: 1.5, y: h * 0.55, w: w * 0.18, h: 0.09 }, material: 'dirtyCream', alpha: 0.2 },
+        { id: `${brief.id}:apron-remnant`, bounds: { x: 1.5 + w * 0.26, y: h * 0.55, w: w * 0.08, h: 0.09 }, material: 'dirtyCream', alpha: 0.16 },
+      ],
+      wear: [
+        { id: `${brief.id}:concourse-drain`, kind: 'drain-stain', bounds: { x: w - 1.8, y: h * 0.4, w: 1.1, h: 2.2 } },
+        { id: `${brief.id}:launch-repair`, kind: 'patch-repair', bounds: { x: 1.5, y: h * 0.7, w: 2.5, h: 1.4 }, color: 'nightAsphalt', seamColor: 'slateShadow' },
+        { id: `${brief.id}:concourse-crack`, kind: 'pavement-crack', bounds: { x: w * 0.58, y: h * 0.23, w: 1.7, h: 2.3 } },
+      ],
+    },
+    light: { shape: lamp(w - 1, h * 0.7, 'W', w - 2, Math.min(8, h * 0.5)), tint: 'sodiumAmber', intensity: 0.4, brightness: 1.7 },
+    accent: { shape: lamp(0.75, h * 0.33, -0.28, w * 0.56, 5), tint: 'cobaltBlue', intensity: 0.56, brightness: 1.65 },
+  }));
+  return attestPortalConnectivity(builtRegion(brief, [...elements, ...court], loot, coreElements));
 }
