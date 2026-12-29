@@ -1,6 +1,7 @@
 // Measures maps with a rounded arena edge against the stepped map of the same seed (#2225, 42.101), and captures one.
 //
 //   node tools/arena-edge-audit.mjs [--edge=enclosing] [--size=12x6] [--seeds=1,2,3]
+//   node tools/arena-edge-audit.mjs --detours [--edge=enclosing] [--size=12x6] [--seeds=1,2,3]
 //   node tools/arena-edge-audit.mjs --capture [--edge=enclosing] [--size=12x6] [--seeds=7] [--out=test-results/arena-edge]
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import { composeRegions } from '../map/micro/compose.ts';
 import { diagnoseRegion } from '../map/micro/diagnose.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { arenaOutline } from '../map/macro/src/chain/arena-edge.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { layoutSlots } from '../map/macro/src/chain/zones.ts';
 import { generate, generateMacro } from '../map/tools/core.ts';
@@ -25,11 +27,91 @@ const paramsFor = arenaEdge => ({ ...liveChainParams(undefined, { zoneWidth, zon
 
 /** Depths inside the curve, in cells, at which a run along the wall is sampled; a contestant's radius in world units; and a doorway in cells. */
 const LANES = [1.75, 3, 4, 5, 7], BODY = 12, DOORWAY = 2;
+/** For walking: a contestant's clearance in world units, and grid points to a cell. */
+const WALKER = 13.7, GRID = 3;
 /** Directions within 80 degrees of straight out, as cosine and sine. */
 const FAN = [-80, -60, -40, -20, 0, 20, 40, 60, 80].map(angle => [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)]);
 
+/** Whether a contestant's body has room at a point, in cells, among the built regions: on their ground, clear of what stands there. */
+function roomIn(built) {
+  const S = 48, owned = new Set(), near = new Map(), known = new Map();
+  for (const { brief, elements } of built) {
+    for (const { x, y } of brief.cells) owned.add(`${x},${y}`);
+    for (const shape of elements.flatMap(element => elementShapes(element))) {
+      const box = bounds(shape);
+      for (let x = Math.floor((box.x - WALKER) / S); x <= (box.x + box.w + WALKER) / S; x++) for (let y = Math.floor((box.y - WALKER) / S); y <= (box.y + box.h + WALKER) / S; y++) {
+        const key = `${x},${y}`;
+        near.has(key) ? near.get(key).push(shape) : near.set(key, [shape]);
+      }
+    }
+  }
+  // Points of a grid three to a cell, by whole numbers.
+  return (i, j) => {
+    const key = `${i},${j}`;
+    if (!known.has(key)) {
+      const x = (i + 0.5) / GRID, y = (j + 0.5) / GRID, cell = `${Math.floor(x)},${Math.floor(y)}`;
+      known.set(key, owned.has(cell) && !(near.get(cell) ?? []).some(shape => shapesOverlap(shape, circle(x * S, y * S, WALKER))));
+    }
+    return known.get(key);
+  };
+}
+
+/** The most of the curve, in cells, that a contestant can walk along without leaving the band. */
+function longestWalk(built, outline) {
+  const room = roomIn(built), sides = outline.map((a, i) => ({ a, b: outline[(i + 1) % outline.length] }));
+  let round = 0;
+  for (const side of sides) { side.at = round; side.length = Math.hypot(side.b.x - side.a.x, side.b.y - side.a.y); round += side.length; }
+  const along = (x, y) => sides.reduce((best, { a, b, at, length }) => {
+    const t = Math.max(0, Math.min(1, ((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / (length * length)));
+    const off = Math.hypot(x - a.x - (b.x - a.x) * t, y - a.y - (b.y - a.y) * t);
+    return off < best.off ? { off, at: at + t * length } : best;
+  }, { off: Infinity, at: 0 }).at;
+  const seen = new Set();
+  let most = 0;
+  for (const { brief } of built) for (const cell of brief.cells) for (let k = 0; k < GRID * GRID; k++) {
+    const start = [cell.x * GRID + k % GRID, cell.y * GRID + Math.floor(k / GRID)];
+    if (seen.has(start.join()) || !room(...start)) continue;
+    const todo = [start], stretches = new Set();
+    seen.add(start.join());
+    while (todo.length) {
+      const [i, j] = todo.pop();
+      if (i % GRID === 1 && j % GRID === 1) stretches.add(Math.floor(along(i / GRID, j / GRID) / 2));
+      for (const next of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (!seen.has(next.join()) && room(...next)) { seen.add(next.join()); todo.push(next); }
+    }
+    most = Math.max(most, stretches.size * 2);
+  }
+  return most;
+}
+
+/** The shortest way round each wall that crosses the band, in cells, through the whole built map, from one side of its foot to the other. */
+function waysRound(built) {
+  const S = 48, room = roomIn(built), ways = [];
+  for (const wall of built.flatMap(({ elements }) => elements.filter(({ label }) => label.endsWith('-cross')))) {
+    const [shape] = elementShapes(wall), points = shape.points.map(p => ({ x: (shape.x + p.x) / S, y: (shape.y + p.y) / S }));
+    const mid = (p, q) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }), foot = mid(points[0], points[1]), end = mid(points[2], points[3]);
+    const length = Math.hypot(end.x - foot.x, end.y - foot.y), out = [(end.x - foot.x) / length, (end.y - foot.y) / length];
+    // Beside the wall, about two cells out from the curve's: where somebody hugging that is stopped.
+    const beside = side => [2, 2.5, 1.5, 3, 3.5, 4].flatMap(d => [1, 1.4, 1.8, 2.2].map(s => [Math.floor((foot.x + out[0] * d - out[1] * s * side) * GRID), Math.floor((foot.y + out[1] * d + out[0] * s * side) * GRID)])).find(p => room(...p));
+    const from = beside(1), to = beside(-1);
+    if (!from || !to) { ways.push(Infinity); continue; }
+    const best = new Map([[from.join(), 0]]), rings = [[[0, ...from]]];
+    let found = Infinity;
+    for (let ring = 0; ring < rings.length && found === Infinity; ring++) for (const [cost, i, j] of rings[ring] ?? []) {
+      if (cost > best.get(`${i},${j}`)) continue;
+      if (i === to[0] && j === to[1]) { found = cost; break; }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        if (!room(i + di, j + dj) || di && dj && !(room(i + di, j) && room(i, j + dj))) continue;
+        const next = cost + Math.hypot(di, dj), key = `${i + di},${j + dj}`;
+        if (next < (best.get(key) ?? Infinity) - 1e-9) { best.set(key, next); (rings[Math.floor(next)] ??= []).push([next, i + di, j + dj]); }
+      }
+    }
+    ways.push(found / GRID);
+  }
+  return ways.sort((a, b) => a - b);
+}
+
 /** What the band's builder made: how much of the curve inside each region has the wall along it, and what it cost. */
-function wallOf(band) {
+function wallOf(band, outline) {
   const started = performance.now(), built = band.map(brief => buildRegion(brief)), ms = performance.now() - started;
   const shares = built.map(({ brief, elements }) => {
     const { cellSize: S, outline } = brief, owned = new Set(brief.cells.map(cell => `${cell.x},${cell.y}`)), solids = elements.flatMap(element => elementShapes(element));
@@ -91,7 +173,8 @@ function wallOf(band) {
   }
   const percent = share => Math.round(share * 1000) / 10;
   return { 'wall % of curve': percent(shares.reduce((sum, share) => sum + share, 0) / shares.length), 'least walled %': percent(Math.min(...shares)),
-    pieces: built.reduce((sum, region) => sum + region.elements.length, 0), failures: built.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), 'build ms': Math.round(ms), spurs: stand.spur, heaps: stand.heap, 'spurs short of a doorway': tight.spur, 'heaps short of a doorway': tight.heap,
+    pieces: built.reduce((sum, region) => sum + region.elements.length, 0), failures: built.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), 'build ms': Math.round(ms), crossings: built.flatMap(region => region.elements).filter(({ label }) => label.endsWith('-cross')).length, 'longest walk in the band': longestWalk(built, outline),
+    spurs: stand.spur, heaps: stand.heap, 'spurs short of a doorway': tight.spur, 'heaps short of a doorway': tight.heap,
     ...Object.fromEntries(LANES.map(lane => [`run at ${lane}`, Math.round(runs[lane] * 4) / 4])) };
 }
 
@@ -110,14 +193,19 @@ if (capture) {
     await writeFile(path.join(out, `${edge}-${seed}.json`), `${JSON.stringify(meta, null, 2)}\n`);
     console.log(JSON.stringify(meta));
   }
+} else if (args.has('detours')) {
+  console.table(seeds.map(seed => {
+    const { results } = generate(seed, paramsFor(edge), undefined, 48), ways = waysRound(results), at = share => Math.round(ways[Math.floor((ways.length - 1) * share)]);
+    return { seed, regions: results.length, failures: results.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), crossings: ways.length, 'shortest way round': at(0), median: at(0.5), longest: at(1), 'under 10 cells': ways.filter(way => way < 10).length };
+  }));
 } else {
   const rows = [], walls = [], cellsOf = briefs => briefs.reduce((sum, brief) => sum + brief.cells.length, 0);
   for (const seed of seeds) {
     const [stepped, round] = ['stepped', edge].map(kind => mapViews(generateMacro(String(seed), paramsFor(kind))).briefs);
-    const band = round.filter(brief => brief.id.startsWith('edge@'));
+    const band = round.filter(brief => brief.type === 'edge');
     rows.push({ seed, 'added cells %': Math.round((cellsOf(round) / cellsOf(stepped) - 1) * 1000) / 10, regions: `${stepped.length} -> ${round.length}`, 'edge regions': band.length,
       'most edge cells': Math.max(...band.map(brief => brief.cells.length)), 'most edge portals': Math.max(...band.map(brief => brief.portals.length)) });
-    walls.push({ seed, ...wallOf(band) });
+    walls.push({ seed, ...wallOf(band, arenaOutline(paramsFor(edge))) });
   }
   // Times are this machine's, one build after another in one process.
   console.log(`${edge} ${zoneWidth}x${zoneHeight}: ${layoutSlots(paramsFor('stepped')).length} -> ${layoutSlots(paramsFor(edge)).length} tiles`);

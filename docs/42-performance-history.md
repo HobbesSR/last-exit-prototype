@@ -104,7 +104,7 @@ are below.
 | --- | --- |
 | [42.100](42.100-region-playtests.md) | Checkpoint approaches, unused ground, hazard admission and scene lighting (#1936, #2228) |
 | [42.99](42.99-region-pilots.md) | Open and cover, shipyards, hut yards, Park replacement and loot pacing (#1837) |
-| [42.101](42.101-curved-arena-edge.md) | The rounded arena edge (#2225): the ground, regions and portals it adds, its wall's cover and cost, and how far one can run beside it |
+| [42.101](42.101-curved-arena-edge.md) | The rounded arena edge (#2225): the ground, regions and portals it adds, its wall's cover and cost, how far one can go round it, and what its sections cost placement |
 | [42.98](42.98-region-geometry.md) | Region silhouettes, rubble, ruins, freight and combined crossing checks (#1890) |
 | [42.35](42.35-seam-pitch-probe.md) | Macro-only portal-pitch and hinted cap clipping probe: connectivity and hunter turning limits (#761) |
 | [42.42](42.42-connectivity-skeleton-experiment.md) | Pre-fill connectivity skeleton: spanning trees, sealed pocket prevention, built detour (#883) |
