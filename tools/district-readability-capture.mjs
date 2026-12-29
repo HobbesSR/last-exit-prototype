@@ -157,7 +157,7 @@ async function street(page) {
   await writeFile(output + '/street-pan.json', JSON.stringify(samples, null, 2));
 }
 
-// Keep the district light on throughout. A projected explosion adds its own
+// Keep the map's light on throughout. A projected explosion adds its own
 // short-lived glow, independently of the baked scorch and painted stripes.
 async function crossing(page, name) {
   const [x, y] = positions.bright;

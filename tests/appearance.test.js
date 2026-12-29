@@ -21,6 +21,7 @@ import {
 } from '../public/appearance.js';
 import { SWATCHES, THEMES, contrast, mix, U, L, T, G } from '../public/palette.js';
 import { READABILITY_TIERS, ROLE_TIERS, assessContrast, appearanceMatrix } from '../public/readability.js';
+import { finishOf } from '../public/art-catalog.js';
 import { glints, sheens } from '../public/material-light.js';
 import { NEUTRAL_LIGHT, bakeMapLight, lightColor, lightShares, mapLight } from '../public/map-light.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
@@ -148,6 +149,12 @@ test('hunter kits stay apart from each other and their ground under every light 
       }
     }
   }
+});
+
+test('glass, metal and car paint are glossy, and everything else is matte', () => {
+  const finishes = [{ kind: 'window' }, { kind: 'crate', appearance: { car: 'sedan' } }, { kind: 'container' }, { kind: 'pipe' }, { kind: 'wall', appearance: { material: 'metal' } }].map(finishOf);
+  assert.deepEqual(finishes, ['glass', 'paint', 'metal', 'metal', 'metal']);
+  for (const matte of [{ kind: 'wall' }, { kind: 'wall', appearance: { material: 'brick' } }, { kind: 'constructor', appearance: { material: 'toString' } }]) assert.equal(finishOf(matte), null);
 });
 
 test('a light is clear on a white surface at the weakest authored strength, and bakes as it samples', () => {

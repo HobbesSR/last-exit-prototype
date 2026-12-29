@@ -294,7 +294,9 @@ const KIND_FINISH = Object.freeze({ window: 'glass', container: 'metal', pipe: '
 
 /** An obstacle's glossy finish, `glass`, `paint` or `metal`, or null when it is matte. */
 export function finishOf({ kind, appearance }) {
-  return appearance?.car ? 'paint' : KIND_FINISH[kind] ?? MATERIAL_FINISH[appearance?.material] ?? null;
+  if (appearance?.car) return 'paint';
+  if (Object.hasOwn(KIND_FINISH, kind)) return KIND_FINISH[kind];
+  return Object.hasOwn(MATERIAL_FINISH, appearance?.material) ? MATERIAL_FINISH[appearance.material] : null;
 }
 
 export const runAccent = kind => runFamily(kind).accent ?? 'wallLine';
