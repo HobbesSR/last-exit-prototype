@@ -8,7 +8,7 @@ import type { BuildingAppearance, ObstacleAppearance } from '../../../shared/typ
 import { cellKey, type Cell } from '../../kernel/cell.ts';
 import { containerFootprint, type LootContainerKind, type QuarterTurn } from '../../kernel/contract.ts';
 import {
-  OUTSIDE, builtRegion, commitPerimeterWalls, createLootField, createFillMask, elementShapes, liveCord, lowPile, perimeterWalls,
+  OUTSIDE, builtRegion, commitPerimeterWalls, createLootField, createFillMask, elementShapes, liveCord, lowPile, perimeterWalls, placeHazardSites,
   pileHull, portalApproaches, realizeBuilding, rng, shapesOverlap, skinPiles, splitBuilding, validatePortalReach,
   type BuildingConnection, type BuildingObserver, type BuiltRegion, type LootPlacementRequest, type RegionBrief, type RegionElement, type Side,
 } from '../sdk.ts';
@@ -148,7 +148,10 @@ function collapseOf(box: CellBox, state: RuinState, random: Random): Pick<Site, 
 }
 
 export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: number, seed: number) => BuildingAppearance, observe?: BuildingObserver): BuiltRegion | undefined {
-  const random = rng(brief.seed, 'ruins-demolished'), size = brief.cellSize, ground = bays(brief, NARROWEST);
+  const random = rng(brief.seed, 'ruins-demolished'), size = brief.cellSize;
+  // Follow every arm until the remaining plots are too narrow for a building
+  // and the surrounding lanes. Even the last plot can be a full street wide.
+  const ground = bays(brief, NARROWEST, brief.parameters?.regionYards === 'on' ? Infinity : 4);
   if (!ground.length) return undefined;
   const boxes = ground.flatMap(g => plots(g, random)).map(b => { // fronts don't line up
     const dw = random.int(0, Math.max(0, Math.min(2, b.w - BUILDING))), dh = random.int(0, Math.max(0, Math.min(2, b.h - BUILDING)));
@@ -430,6 +433,7 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
   const lit = moodLights(brief, () => sites.flatMap(({ box, fall }, i): MoodLight[] => !fall ? [] : [{
     shape: pool(fall.x, fall.y, fall.r).map(p => ({ x: Math.max(box.x, Math.min(box.x + box.w, p.x)), y: Math.max(box.y, Math.min(box.y + box.h, p.y)) })),
     tint: i ? 'ultraviolet' : 'hotPink', intensity: 0.42, brightness: 1.2, edge: 1 }]));
-  return builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk, ...lit], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
+  const result = builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk, ...lit], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
     piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
+  return placeHazardSites(result, () => ({ anchors: pileBoxes.map(box => ({ box, kind: 'mine' })) }));
 }

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="-22 -22 44 44"
+   width="44"
+   height="44"
+   version="1.1"
+   id="svg1"
+   sodipodi:docname="trap-flame-base.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs1" />
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1" />
+  <!-- Paired fuel reservoirs on a low saddle. The rotating burner sits across their waist. -->
+  <rect
+     id="footprint"
+     x="-19"
+     y="-19"
+     width="38"
+     height="38"
+     fill="none" />
+  <path
+     id="rim"
+     data-role="trap.hull"
+     data-stroke-role="trap.outline"
+     d="M-14-19H14L19-14V-10L14-6H8V6H14L19 10V14L14 19H-14L-19 14V10L-14 6H-8V-6H-14L-19-10V-14Z"
+     fill="#454d55"
+     stroke="#273138"
+     stroke-width="2"
+     stroke-linejoin="round" />
+  <path
+     id="reservoirs"
+     data-role="trap.turret.strut"
+     d="M-13-16H13L15-14V-11L12-9H-13L-16-12V-13Z M-13 9H13L16 12V13L13 16H-9L-10 14H-15V11Z"
+     fill="#857458" />
+  <path
+     id="straps"
+     data-role="trap.hull"
+     d="M-7-17H-3V-8H-7Z M5-17H9V-8H5Z M-7 8H-3V17H-7Z M5 8H9V17H5Z"
+     fill="#454d55" />
+  <circle
+     id="swivel"
+     data-role="trap.turret.well"
+     cx="0"
+     cy="0"
+     r="8"
+     fill="#30383d" />
+</svg>

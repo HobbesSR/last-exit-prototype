@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-75 -18 150 36" width="150" height="36">
+  <!-- Low precast traffic divider. Edge fitting keeps the chamfers and shoulder width at different lengths. -->
+  <rect id="footprint" x="-72" y="-14.4" width="144" height="28.8" fill="none"/>
+  <path id="rim" data-fit="edges" data-role="surface.accent" data-stroke-role="surface.outline" d="M-68-14.4H68L72-10.4V10.4L68 14.4H-68L-72 10.4V-10.4Z" fill="#858780" stroke="#29353b" stroke-width="2" stroke-linejoin="round"/>
+  <path id="crown" data-fit="edges" data-role="surface" d="M-64-8.8H64L67-5.8V5.8L64 8.8H-64L-67 5.8V-5.8Z" fill="#bcb8a5"/>
+  <path id="paint-west" data-fit="pin" data-role="surface.outline" d="M-48-12H-34L-31-9L-35-8L-26 12H-40L-40 9L-43 8Z" fill="#29353b" fill-opacity="0.64"/>
+  <path id="paint-east" data-fit="pin" data-role="surface.outline" d="M28-12H42L41-8L44-6L50 12H36L34 6L32 6Z" fill="#29353b" fill-opacity="0.64"/>
+  <path id="aggregate" data-fit="edges" data-role="surface.accent" d="M-58-5H-51L-53-2H-59Z M51 3H58L60 6H55Z M-8 3H-2L-3 5H-7Z" fill="#858780"/>
+  <path id="west-chip" data-fit="pin" data-role="surface" d="M-40-6H-35L-34-3H-39Z" fill="#bcb8a5"/>
+  <path id="east-chip" data-fit="pin" data-role="surface" d="M36 3H41L42 6H38Z" fill="#bcb8a5"/>
+</svg>

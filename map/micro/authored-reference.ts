@@ -38,6 +38,7 @@ export const AUTHORED_OBSTACLE_KINDS: readonly ObstacleKind[] = Object.freeze([
   'tree',
   'hedge',
   'chain-link',
+  'concrete-barrier',
   'bed',
   'desk',
   'table',

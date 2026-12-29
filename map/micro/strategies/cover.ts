@@ -1,8 +1,8 @@
 import {
-  attestPortalConnectivity,
+  attestPortalConnectivity, hazardBeside, placeHazardSites,
   connectedComponents, elementShapes, shapesOverlap, rng, boundaryBoxFilter,
   boxesAgainstHints, hintedCells, ROUTED_PORTAL_LIMIT, liveCord,
-  withPerimeterWalls, expectPlaced, placedElements, type BuiltRegion, type RegionBrief,
+  withPerimeterWalls, expectPlaced, placedElements, type BuiltRegion, type Cell, type RegionBrief,
   type RegionElement, type RegionRandom, type ExecutionBuilder, createBuilderCanvas,
   type SitingCanvas, builtRegion, commonGroundLoot, keepSitesClear, guardNear, type ClearSite, type NearCover,
 } from '../sdk.ts';
@@ -118,7 +118,12 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   const pockets = ambientCover(brief);
   const result = withPerimeterWalls(brief, pockets, 'Cover');
   const loot = pocketLoot(brief, result.elements, pockets.elements);
-  return attestPortalConnectivity({ ...result, loot, manifest: { ...result.manifest, loot: loot.length } });
+  const filled = { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
+  if (brief.cells.length < 120) return attestPortalConnectivity(filled);
+  return attestPortalConnectivity(placeHazardSites(filled, () => ({
+    anchors: pockets.elements.filter(e => e.label.startsWith('ambient-container-'))
+      .map(e => hazardBeside(e, brief.cellSize, 'turret')),
+  })));
 }
 
 /** Common supplies anchored on the pockets: twice open ground's spread, and none without a pocket. */
@@ -140,16 +145,18 @@ function ambientCover(brief: RegionBrief): BuiltRegion {
   const coordinator = routed ? liveCord(brief, 'Cover') : undefined;
   const staged = coordinator?.stage();
   const canvas: SitingCanvas = staged?.canvas ?? createBuilderCanvas(brief);
-  coverPockets(canvas, random, density, box => routed || boundary.fits(box));
+  coverPockets(canvas, random, density, { allows: box => routed || boundary.fits(box),
+    spread: brief.parameters?.regionYards === 'on' && brief.parameters.density === undefined });
   staged?.flush();
   return builtRegion(brief, [...(coordinator ?? canvas).elements], []);
 }
 
 /**
  * Site cover's pockets over a canvas's open ground, an aisle apart from each other and from whatever already stands.
- * `allows` may refuse a piece's box of cells. For any builder whose ground should carry on its neighbours' cover.
+ * `allows` may refuse a piece's box of cells, and `spread` keeps pockets apart while there is room. For any builder whose ground should carry on its neighbours' cover.
  */
-export function coverPockets(canvas: SitingCanvas, random: RegionRandom, density: number, allows: (box: { x: number; y: number; w: number; h: number }) => boolean = () => true): void {
+export function coverPockets(canvas: SitingCanvas, random: RegionRandom, density: number,
+  { allows = () => true, spread = false }: { allows?: (box: { x: number; y: number; w: number; h: number }) => boolean; spread?: boolean } = {}): void {
   const size = canvas.fill.cellSize;
   const layouts: readonly (readonly { piece: CoverPieceName; x: number; y: number; turned: boolean }[])[] = [
     [{ piece: 'container', x: 0, y: 0, turned: false }, { piece: 'crate', x: 3, y: 2, turned: false }],
@@ -160,9 +167,16 @@ export function coverPockets(canvas: SitingCanvas, random: RegionRandom, density
   // the small L-shaped scraps between buildings or on either side of a clear run.
   for (const island of connectedComponents(canvas.fill.cells)) {
     const target = Math.ceil(island.length * density / 23);
-    let pockets = 0;
-    for (const slot of random.shuffle(island)) {
-      if (pockets >= target) break;
+    const anchors: Cell[] = [];
+    const slots = random.shuffle(island);
+    for (let i = 0; i < slots.length && anchors.length < target; i++) {
+      const slot = slots[i]!;
+      // Give each arm a chance before a cluster takes a second pocket. Revisit
+      // skipped cells once if the more distant anchors don't fit.
+      if (spread && i < island.length && anchors.some(p => Math.abs(p.x - slot.x) < PERIOD && Math.abs(p.y - slot.y) < PERIOD)) {
+        slots.push(slot);
+        continue;
+      }
       const layout = layouts[random.int(0, layouts.length - 1)]!;
       const rotate = random.next() < 0.5;
       const dx = random.next() < 0.5 ? -1 : 1;
@@ -182,7 +196,7 @@ export function coverPockets(canvas: SitingCanvas, random: RegionRandom, density
         if (!canvas.commit({ elements })) break;
         started = true;
       }
-      if (started) pockets++;
+      if (started) anchors.push(slot);
     }
   }
 }
@@ -242,6 +256,8 @@ export function sitedCover(brief: RegionBrief): { region: BuiltRegion } {
 }
 
 export interface CoverFacilityOptions {
+  /** Facility-authored cover already sited on its cord, in place of the lattice. */
+  pieces?: readonly RegionElement[] | undefined;
   pieceAppearance?: ((piece: RegionElement, index: number) => ObstacleAppearance | undefined) | undefined;
   firstElementAppearance?: ((piece: RegionElement) => ElementAppearance | undefined) | undefined;
   guardAppearance?: ObstacleAppearance | undefined;
@@ -256,10 +272,10 @@ export interface CoverFacilityOptions {
  */
 export function coverAround(brief: RegionBrief, sites: readonly ClearSite[], root?: { x: number; y: number },
   facility?: CoverFacilityOptions): Pick<BuiltRegion, 'elements'> {
-  const { region: cover } = sitedCover(brief);
-  const kept = keepSitesClear(brief, cover.elements, sites, { root, keepClear: facility?.keepClear ?? [], type: 'Cover' });
+  const pieces = facility?.pieces ?? sitedCover(brief).region.elements;
+  const kept = keepSitesClear(brief, pieces, sites, { root, keepClear: facility?.keepClear ?? [], type: 'Cover' });
   const elements = kept.map((element, index) => {
-    const obsApp = facility?.pieceAppearance?.(element, index);
+    const obsApp = facility?.pieces ? undefined : facility?.pieceAppearance?.(element, index);
     const elemApp = index === 0 ? facility?.firstElementAppearance?.(element) : undefined;
     if (!obsApp && !elemApp) return element;
     return {

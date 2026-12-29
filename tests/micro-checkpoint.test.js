@@ -4,6 +4,10 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { validatePortalReach } from '../map/micro/portals.ts';
 import { validateFillConstraints } from '../map/micro/sdk.ts';
+import { builtMapCollision } from '../map/micro/adapter.ts';
+import { canOccupy, sweptClear } from '../shared/movement.ts';
+import { lineClear } from '../shared/sight.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { bounds, rect } from '../shared/shape.ts';
 import { cellsOf } from './helpers/cells.js';
 
@@ -91,6 +95,61 @@ test('the checkpoint makes a continuous gated line across a rectangular region',
   const reversed = buildRegion({ ...input, cells: [...cells].reverse() });
   assert.deepEqual(reversed.elements, result.elements);
   assert.deepEqual(reversed.manifest, result.manifest);
+});
+
+test('an inspection lane keeps straddling entrances whole and gives a runner a gap by the divider', () => {
+  const size = 48;
+  const input = { ...brief('inspection', 2, cellsOf(39, 18), [
+    { id: 'west', axis: 'v', x: 0, y: 6, length: 3 },
+    { id: 'east', axis: 'v', x: 39, y: 6, length: 3 },
+    // Each would split between the central lane and a yard on the old straight cut.
+    { id: 'north', axis: 'h', x: 6, y: 0, length: 4 },
+    { id: 'south', axis: 'h', x: 30, y: 18, length: 3 },
+  ]), cellSize: size, parameters: { regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' } };
+  const result = buildRegion(input);
+  assert.deepEqual(result.relinquished.map(r => r.to.type).sort(), ['cover', 'laydown']);
+  const yards = result.relinquished.flatMap(r => r.cells);
+  assert.ok(yards.length >= 15 * 18);
+  assert.ok(!yards.some(c => (c.y === 0 && c.x >= 6 && c.x < 10) || (c.y === 17 && c.x >= 30 && c.x < 33)));
+  const geometry = blockers(result);
+  assert.deepEqual(validateFillConstraints(input, geometry), []);
+  assert.deepEqual(validatePortalReach({ ...input, blockers: geometry }).errors, []);
+
+  const map = builtMapCollision({ cellSize: size, regions: [result] });
+  const [a, b] = result.elements.filter(e => e.label.startsWith('checkpoint-jamb-')).map(e => bounds(elementShapes(e)[0]));
+  const gap = rect(a.x, a.y + a.h, a.w, b.y - a.y - a.h);
+  assert.equal(gap.h, 2.5 * size);
+  assert.equal(validatePortalReach({ ...input, blockers: [...geometry, gap] }).valid, false);
+  assert.equal(map.obstacles.filter(o => o.kind === 'chain-link').length, 2);
+  assert.equal(map.obstacles.filter(o => o.kind === 'desk').length, 1);
+  assert.equal(map.obstacles.filter(o => o.appearance?.carEmptied && !o.interaction).length, 2);
+
+  const [post] = posts(result), mid = { x: a.x + a.w / 2, y: gap.y + gap.h / 2 };
+  const dx = Math.sign(post.x - mid.x), dy = Math.sign(post.y - mid.y);
+  const eye = { x: post.x + post.template.w / 2 + dx * size * 0.75, y: mid.y + dy * size * 1.75 };
+  assert.ok(canOccupy(map, eye.x, eye.y) && lineClear(map, eye, mid), 'view through the booth window');
+  assert.ok(result.loot.length && result.loot.every(p => p.x > post.x && p.x < post.x + post.template.w
+    && p.y > post.y && p.y < post.y + post.template.h), 'the only supplies are inside the booth');
+
+  const name = `checkpoint-${dx < 0 ? 'in' : 'out'}-${dy > 0 ? 'left' : 'right'}`;
+  const divider = result.elements.find(e => e.label === name);
+  const x = dx < 0 ? (divider.x + divider.template.w + a.x) / 2 : (divider.x + a.x + a.w) / 2;
+  const from = { x, y: mid.y - 3 * size * dy }, to = { x, y: mid.y };
+  const { contestant, gladiator } = defaultContent().actorPhysics.geometry;
+  assert.equal(sweptClear(map, from, to, contestant.headRadius), true);
+  assert.equal(sweptClear(map, from, to, gladiator.bodyRadius), false);
+});
+
+test('a lone inspection post gives back the ground on every side and lights its room', () => {
+  const input = { ...brief('outpost', 3, cellsOf(26, 26), [
+    { id: 'west', axis: 'v', x: 0, y: 7, length: 3 },
+  ]), parameters: { regionYards: 'on', sceneLighting: 'on' } };
+  const result = buildRegion(input);
+  assert.equal(result.manifest.crossingGate, 0);
+  assert.equal(posts(result).length, 1);
+  assert.ok(result.relinquished.flatMap(r => r.cells).length >= 26 * 26 - 13 * 13);
+  assert.ok(result.elements.some(e => e.template.appearance?.lighting?.fields.some(f => f.indoor)));
+  assert.deepEqual(validateFillConstraints(input, blockers(result)), []);
 });
 
 test('the checkpoint puts the gate line through an offset neck', () => {

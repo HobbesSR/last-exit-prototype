@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from "node:zlib";
 import { containerFootprint } from "../kernel/contract.ts";
 import type { BuiltRegion } from "../micro/types.ts";
-import { FEATURES, CONTAINER_COLOURS, INK, NAKED_LOOT, PARTS, PART_FILL, PORTAL_LINE, SITE_COLOURS, colour, elementPartOutlines, hex, rgb, type Part, type Rgb } from "./drawing.ts";
+import { FEATURES, CONTAINER_COLOURS, HAZARD_COLOURS, INK, NAKED_LOOT, PARTS, PART_FILL, PORTAL_LINE, SITE_COLOURS, colour, elementPartOutlines, hex, rgb, type Part, type Rgb } from "./drawing.ts";
 
 /**
  * Pictures for text agents (22.8 rule 5, #1673): a map's region results, or one region's, drawn as
@@ -30,7 +30,7 @@ export interface Picture {
   /** What each colour means, in drawing order. */
   legend: Array<{ label: string; colour: string }>;
   /** What the picture shows (with `region`, what that region alone holds: `regions` is then 1), so a reader without the image still learns it. */
-  summary: { regions: number; region?: string; elements: number; coreElements: Record<string, number>; loot: Record<string, number> };
+  summary: { regions: number; region?: string } & ReturnType<typeof siteCounts>;
 }
 
 const MAX_SCALE = 24;
@@ -121,6 +121,13 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
       key(add(rgb(NAKED_LOOT), [circle(cx, cy, Math.max(0.15, 2 * px))]), FEATURES.loot.label, NAKED_LOOT);
     }
   }
+  // A region on its own can show offers, but needs a map's reservations to resolve them.
+  for (const result of results) for (const site of result.hazardSites ?? []) {
+    const cx = site.x / cellSize, cy = site.y / cellSize, r = Math.max(0.3, 4 * px);
+    const color = HAZARD_COLOURS[site.kind];
+    key(add(rgb(color), [circle(cx, cy, r)]), `proposed ${site.kind}`, color);
+    add(rgb(INK), [circle(cx, cy, r * 0.55)]);
+  }
   // Core element sites on top, as dots outlined in ink.
   for (const result of results) for (const site of result.coreElements) {
     const cx = site.x / cellSize, cy = site.y / cellSize, r = Math.max(0.6, 5 * px), fill = SITE_COLOURS[site.kind] ?? "#ffffff";
@@ -138,16 +145,17 @@ export function picture(results: readonly BuiltRegion[], options: PictureOptions
   };
 }
 
-/** What region results hold, counted: elements, core element sites by kind, and loot sites by container kind ("naked" for none). */
-export function siteCounts(results: readonly BuiltRegion[]): { elements: number; coreElements: Record<string, number>; loot: Record<string, number> } {
+/** Count the builder's sites by kind. Keep the optional hazard counts distinct from final placements. */
+export function siteCounts(results: readonly BuiltRegion[]) {
   let elements = 0;
-  const coreElements: Record<string, number> = {}, loot: Record<string, number> = {};
+  const coreElements: Record<string, number> = {}, loot: Record<string, number> = {}, hazardSites: Record<string, number> = {};
   for (const result of results) {
     elements += result.elements.length;
     for (const site of result.coreElements) coreElements[site.kind] = (coreElements[site.kind] ?? 0) + 1;
+    for (const site of result.hazardSites ?? []) hazardSites[site.kind] = (hazardSites[site.kind] ?? 0) + 1;
     for (const site of result.loot) loot[site.kind ?? "naked"] = (loot[site.kind ?? "naked"] ?? 0) + 1;
   }
-  return { elements, coreElements, loot };
+  return { elements, coreElements, loot, ...(Object.keys(hazardSites).length ? { hazardSites } : {}) };
 }
 
 /** The bounds of cells (each spanning `size`), or of points with `size` 0. */

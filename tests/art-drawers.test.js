@@ -121,19 +121,20 @@ test('flame sectors reach the axis, rotate and keep active fire over warnings', 
   const images = { begin() {}, draw() {}, end() {} };
   const view = { zoom: 0.5, light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
   const capture = traps => {
-    const fields = [];
+    const fields = [], strokes = [];
     const g = {
-      fillStyle(color, alpha) { fields.push({ color, alpha }); },
-      fillPoints(points) { fields.at(-1).points = structuredClone(points); },
-      lineStyle(width) { assert.equal(width * view.zoom, 2); },
+      fillStyle(color, alpha) { this.fill = { color, alpha }; },
+      fillPoints(points) { fields.push({ ...this.fill, points: structuredClone(points) }); },
+      lineStyle(width) { strokes.push(width); },
       strokePoints() {},
     };
     drawTraps(g, g, images, traps, view);
+    if (view.zoom === 0.5) assert.deepEqual(strokes, [4, 5, 4, 5], 'shared outside pen and inset stripe');
     return fields;
   };
   const fields = capture([active, warning, { ...active, x: 1 }, { ...active, x: 300 }, { ...warning, spent: true }]);
   assert.deepEqual(fields, capture([warning, active]));
-  assert.equal(fields.length, 2);
+  assert.equal(fields.length, 4);
   assert.ok(fields[0].alpha < fields[1].alpha);
   const coords = p => [Math.round(p.x), Math.round(p.y)];
   const arc = fields[0].points.slice(1);
@@ -141,6 +142,10 @@ test('flame sectors reach the axis, rotate and keep active fire over warnings', 
   assert.deepEqual(coords(arc.at(-1)), [192, 144]);
   assert.deepEqual(coords(arc[(arc.length - 1) / 2]), [240, 0]);
   assert.ok(fields[1].points.some(p => Math.abs(p.x - 100) < 1e-6 && p.y === 240));
+  assert.ok(fields.slice(2).every(f => f.alpha === 1 && f.points.every(p => p.y > 0 && p.y < 140)), 'short opaque jet');
+  view.zoom = 1.12;
+  assert.equal(capture([warning]).filter(f => f.points.length === 3).length, 5);
+  assert.deepEqual(capture([{ ...warning, warning: false }]), []);
 });
 
 test('trap hardware uses the cached view pen and low LOD omits it', async () => {
@@ -148,26 +153,64 @@ test('trap hardware uses the cached view pen and low LOD omits it', async () => 
   const { cachedPenWidth } = await import('../public/silhouette-pen.js');
   const calls = [];
   const images = { begin() {}, end() {}, draw(...args) { calls.push(args); } };
-  const g = recorder().g;
+  const { g, calls: effects } = recorder();
   const traps = [
     { kind: 'mine', x: 0, y: 0 },
     { kind: 'spider', x: 0, y: 0, homeX: 0, homeY: 0 },
     { kind: 'turret', x: 0, y: 0 },
-    { kind: 'flame', x: 0, y: 0 },
+    { kind: 'flame', x: 0, y: 0, heading: Math.PI / 3 },
   ];
   const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
   drawTraps(g, g, images, traps, view);
   assert.equal(calls.length, 6);
   assert.deepEqual(calls.map(call => call[6].rimWidth),
-    [28, 26, 38, 14, 38, 14].map(span => cachedPenWidth(view.zoom, span)));
+    [28, 26, 38, 14, 38, 24].map(span => cachedPenWidth(view.zoom, span)));
+  assert.equal(calls[4][0].asset, 'trap-flame-base');
+  assert.equal(calls[5][0].asset, 'trap-flame-nozzle');
+  assert.equal(calls[5][5], Math.PI / 3);
+  assert.equal(calls[5][6].trapKind, 'flame');
+  assert.deepEqual(effects, [], 'a resting spider and idle mounts give no warning');
+  calls.length = 0;
+  drawTraps(g, g, images, [{ ...traps[1], x: 25 }, { ...traps[2], aiming: true }, { ...traps[3], warning: true }], view);
+  assert.ok(calls.length === 5 && calls.every(call => call[6].alert), 'roaming, aiming and warning light their hardware');
+  assert.ok(effects.some(([op]) => op === 'strokeCircle'), 'the web shows once the spider leaves home');
+  const threads = () => effects.filter(([op]) => op === 'strokePoints');
+  effects.length = 0;
+  const roaming = [{ ...traps[1], x: 25 }];
+  drawTraps(g, g, images, roaming, view);
+  assert.equal(threads().length, 0, 'at distance the web keeps only the range ring');
+  drawTraps(g, g, images, roaming, { ...view, zoom: 1.12, medLod: false });
+  assert.equal(threads().length, 2);
   calls.length = 0;
   drawTraps(g, g, images, traps, { ...view, lowLod: true });
   assert.equal(calls.length, 4);
+  assert.ok(calls.every(call => !call[6].alert), 'returning to an idle frame restores the resting art');
   for (const call of calls) assert.equal(call[6].rimWidth, undefined);
-  for (const name of ['trap-mine', 'trap-spider', 'trap-turret-base', 'trap-turret-barrel']) {
+  for (const name of ['trap-mine', 'trap-spider', 'trap-turret-base', 'trap-turret-barrel', 'trap-flame-base', 'trap-flame-nozzle']) {
     const layout = fitPoint(asset(name), { x: -20, y: -20, w: 40, h: 40 }, { rimWidth: 4 });
     assert.equal(layout.items.find(item => item.node.id === 'rim').shape.stroke.width, 4);
   }
+});
+
+test('the snare closes on the projected hit and ends with it', () => {
+  const { g, calls } = recorder();
+  const hit = { kind: 'grapple', x: 10, y: 20, radius: 35 };
+  const view = { alpha: 0, lit: () => true, nearView: (_x, _y, pad) => pad > 70 };
+  const grip = life => {
+    calls.length = 0;
+    drawEffects(g, [{ ...hit, life }], view);
+    const [, [points]] = calls.find(([op]) => op === 'strokePoints');
+    const ends = calls.filter(([op]) => op === 'lineBetween');
+    assert.equal(ends.length, 4);
+    for (const [, [, , x, y]] of ends) assert.ok(Math.hypot(x - hit.x, y - hit.y) > 70);
+    return points[0].x - hit.x;
+  };
+  assert.ok(grip(12) > hit.radius);
+  assert.ok(grip(2) < hit.radius);
+  calls.length = 0;
+  drawEffects(g, [{ ...hit, life: 0 }], view);
+  drawEffects(g, [{ ...hit, life: 12 }], { ...view, lit: () => false });
+  assert.deepEqual(calls, []);
 });
 
 test('Effect redraws a sought frame from its lifetime and omits hidden sources and anchors', () => {
@@ -1031,6 +1074,30 @@ test('each furniture drawing is authored at its body size, and draws on that bod
       recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, wear: false, art: fullCatalog }, new Map(), () => {});
       const calls = cache.shadows[0], points = calls.filter((_, i) => calls[i - 1] === 'fillPoints').flatMap(([polygon]) => polygon);
       assert.ok(points.length > 4 && points.every(p => p.x >= 160 - 12 && p.x <= 160 + size.w + 12 && p.y >= 160 - 12 && p.y <= 160 + size.h + 12), `${binding} turned ${turn}`);
+    }
+  }
+});
+
+test('concrete barriers fit both axes, cast one contact shadow and share the camera pen', () => {
+  for (const length of [96, 132, 216]) for (const vertical of [false, true]) {
+    const obstacle = { id: 'divider', kind: 'concrete-barrier', x: 160, y: 160,
+      w: vertical ? 28.8 : length, h: vertical ? length : 28.8,
+      appearance: { material: 'dirtyCream', weathered: true } };
+    const { map } = arena({ cols: 12, rows: 12, obstacles: [obstacle] });
+    const cache = new TileCache({ make: { graphics: () => ({}) } }, null, {});
+    recordStatic(cache, map, { ink: themeColors('signature'), palette: 'signature', lighting: false, art: fullCatalog }, new Map(), () => {});
+    const walls = cache.drawings.filter(drawing => drawing.wall);
+    assert.equal(walls.length, 1);
+    assert.equal(cache.shadows.length, 1);
+    for (const width of [3 / 1.12, 2 / 0.5, 1 / 0.2]) {
+      const { g, calls } = recorder();
+      walls[0].wall.draw(g, width);
+      assert.deepEqual(calls.filter(([method]) => method === 'lineStyle').map(([, args]) => args[0]), [width]);
+      const rim = calls.find(([method]) => method === 'strokePoints')[1][0];
+      const xs = rim.map(p => p.x), ys = rim.map(p => p.y);
+      assert.ok(near(Math.min(...xs), obstacle.x) && near(Math.max(...xs), obstacle.x + obstacle.w));
+      assert.ok(near(Math.min(...ys), obstacle.y) && near(Math.max(...ys), obstacle.y + obstacle.h));
+      assert.equal(rim.length, 8);
     }
   }
 });

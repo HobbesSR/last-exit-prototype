@@ -244,6 +244,33 @@
         }
       }
     },
+    "trap-flame-base": {
+      "svg": "/assets/art/trap-flame-base.svg",
+      "params": {
+        "point": {
+          "footprint.width": 38,
+          "footprint.height": 38
+        }
+      }
+    },
+    "trap-flame-nozzle": {
+      "svg": "/assets/art/trap-flame-nozzle.svg",
+      "params": {
+        "point": {
+          "footprint.width": 56,
+          "footprint.height": 56
+        }
+      }
+    },
+    "concrete-barrier": {
+      "svg": "/assets/art/concrete-barrier.svg",
+      "params": {
+        "point": {
+          "footprint.width": 144,
+          "footprint.height": 28.8
+        }
+      }
+    },
     "sensor-node": {
       "svg": "/assets/art/sensor-node.svg",
       "params": {
@@ -1045,6 +1072,33 @@
       "params": {
         "footprint.width": 56,
         "footprint.height": 56
+      }
+    },
+    "trap.flame.base": {
+      "asset": "trap-flame-base",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 38,
+        "footprint.height": 38
+      }
+    },
+    "trap.flame.nozzle": {
+      "asset": "trap-flame-nozzle",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 56,
+        "footprint.height": 56
+      }
+    },
+    "obstacle.concrete-barrier": {
+      "asset": "concrete-barrier",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 144,
+        "footprint.height": 28.8
       }
     },
     "sensor.node": {

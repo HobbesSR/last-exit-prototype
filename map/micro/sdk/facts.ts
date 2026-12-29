@@ -11,7 +11,7 @@ export { createRegionMask, createFillMask, createAccessMask, boxesOverlap, capsu
   findRegionRoute, findRegionRoutes, shapesOverlap, shapesShareArea, travelClear, validShape } from '../geometry.ts';
 export { microMetrics, standingClearance } from '../metrics.ts';
 export { regionNotablePoints, type RegionNotablePoint } from '../notable-points.ts';
-export { largestRectangle, connectedBays } from '../bays.ts';
+export { largestRectangle, connectedBays, rectangularBays, vacantGround } from '../bays.ts';
 export { hunterClearance, portalApproaches, portalEntranceBlocks, portalStands } from '../portals.ts';
 export type { PortalJoin, PortalStands } from '../portals.ts';
 export { boundaryBoxFilter, boxesAgainstHints, clipHints, hintedCells, hintsOfStrength, hintStrength, ownedOf, stretchesOf,

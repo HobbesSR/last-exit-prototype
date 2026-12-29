@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
-import { CONTAINER_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { experimentLibrary, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
+import { PREVIEW_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -66,10 +66,14 @@ test('a picture draws every builder loot and container site, focuses on a region
     const sites = results.flatMap(result => result.loot);
     assert.ok(sites.length > Object.keys(CONTAINER_COLOURS).length);
     Object.keys(CONTAINER_COLOURS).forEach((kind, index) => { sites[index].kind = kind; });
+    const yard = results[0], { cellSize, cells } = yard.brief;
+    yard.hazardSites = [{ kind: 'mine', x: (cells[0].x + 0.5) * cellSize, y: (cells[0].y + 0.5) * cellSize, heading: 0 }];
     return results;
   };
   const results = sample(), sites = results.flatMap(result => result.loot);
   const whole = picture(results), colour = hex => whole.shapes.filter(shape => shape.fill.join() === rgb(hex).join()).length;
+  assert.equal(colour(HAZARD_COLOURS.mine), 1);
+  assert.deepEqual(whole.summary.hazardSites, { mine: 1 });
   // One fill per container; one dot per naked point and one on each starred case.
   for (const kind of Object.keys(CONTAINER_COLOURS)) assert.equal(colour(CONTAINER_COLOURS[kind]), sites.filter(site => site.kind === kind).length, kind);
   assert.equal(colour(NAKED_LOOT), sites.filter(site => site.kind === undefined || site.kind === 'starred-case').length);
@@ -99,6 +103,40 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
   assert.ok(fills.includes(colour('row').join()), 'the neighbour is tinted');
   assert.equal(focused.shapes.filter(shape => shape.alpha < 1).length, 1, 'and dimmed');
   assert.equal(focused.summary.regions, 1);
+});
+
+test('preview switches match dev:preview and pass through map and region state', async () => {
+  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
+  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+    .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
+  assert.deepEqual(experimentParameters(PREVIEW_EXPERIMENTS), flags);
+  const library = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
+  const hall = library.setPieces.find(p => p.id === 'pillar-hall-winged');
+  assert.equal(hall.tiles.filter(t => t.tileSetId === 'hall-impound').length, 4);
+  const lot = library.tiles.find(t => t.id === 'hall-impound').defaultCellClass;
+  assert.notEqual(lot, 'junkyard', 'a neighboring district cannot absorb the lot');
+  assert.deepEqual(library.cellClasses[lot], library.cellClasses.junkyard);
+  assert.equal(CHAIN_LIBRARY.tiles.some(t => t.id === 'hall-impound'), false);
+  const draft = { ...CHAIN_LIBRARY, tileSets: library.tileSets };
+  assert.deepEqual(experimentLibrary(draft, PREVIEW_EXPERIMENTS).setPieces, draft.setPieces, 'a draft already using this name owns it');
+  for (const open of [{ regionType: 'cover' }, { regionType: 'open', params: { regionYards: 'off' } }]) {
+    const local = { ...CHAIN_LIBRARY, cellClasses: { ...CHAIN_LIBRARY.cellClasses, open } };
+    assert.deepEqual(experimentLibrary(local, PREVIEW_EXPERIMENTS).setPieces, local.setPieces, 'the draft owns repurposed fields');
+  }
+  for (const [name, cls] of Object.entries(CHAIN_LIBRARY.cellClasses)) {
+    assert.deepEqual(library.cellClasses[name].params, { ...flags, ...cls.params }, name);
+  }
+  const state = stateOf('preview', SMALL, PREVIEW_EXPERIMENTS);
+  assert.deepEqual((await mapLabStateFromFragment(await mapLabFragment(state))).experiments, flags);
+  const map = generate('preview', SMALL, library);
+  const region = map.results[0];
+  const request = { ...state, region: region.brief.id };
+  const built = regionBuild({ state: request });
+  assert.deepEqual(built.state.experiments, flags);
+  assert.deepEqual(built.runs[0].manifest, region.manifest);
+  assert.deepEqual(mapExperiments({ regionYards: 'off', hazardSites: 'on' }), { hazardSites: 'on' });
+  assert.throws(() => mapExperiments({ sceneLighting: true }), /sceneLighting must be off or on/);
 });
 
 test('a Map Lab state round-trips through its link, keeps what it does not know, and refuses what it cannot open', async () => {

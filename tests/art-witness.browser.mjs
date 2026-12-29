@@ -447,7 +447,11 @@ try {
   for (let step = 0; step < 3; step++) {
     const frameInfo = await page.evaluate(async ({ step, playZoom, fixedNow }) => {
       const f = window.witness, s = f.scene;
+      const spider = f.state.traps.find(t => t.id === 'trap-spider');
+      if (!spider) throw new Error('witness missing trap-spider');
       if (step === 0) {
+        // Warm the roaming eye before measuring motion. Waking up changes the texture.
+        spider.x = spider.homeX + 24;
         await f.settle({
           palette: 'signature',
           directed: true,
@@ -464,8 +468,7 @@ try {
         const ally = f.state.players.find(p => p.id === 'ally');
         const warden = f.state.players.find(p => p.id === 'warden');
         const turret = f.state.traps.find(t => t.id === 'trap-turret');
-        const spider = f.state.traps.find(t => t.id === 'trap-spider');
-        if (!turret || !spider) throw new Error('witness missing trap-turret or trap-spider');
+        if (!turret) throw new Error('witness missing trap-turret');
         if (step === 1) f.trapKeysBefore = f.scene.trapImages.keys.size;
         ally.x += 24; ally.y += 18;
         warden.x -= 22; warden.y += 16;
