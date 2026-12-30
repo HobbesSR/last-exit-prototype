@@ -10,7 +10,7 @@ import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
 import type { Box, MatchContent, TrapId, Vec2 } from '../shared/types.ts';
 import type { BuiltMap, HazardSite } from './kernel/contract.ts';
 import { builtMapFrame } from './micro/adapter.ts';
-import { FLAME_RESERVE, MINE_RESERVE } from './micro/hazards.ts';
+import { FLAME_RESERVE, lootSpace, MINE_RESERVE, TRAP_SPACING } from './micro/hazards.ts';
 import type { RegionElement } from './micro/types.ts';
 
 export interface HazardDecision {
@@ -25,17 +25,17 @@ export interface HazardDecision {
 function frequency(kind: HazardSite['kind'], mix: number): number {
   switch (kind) {
     case 'explosive-barrel': return 0.55 + 0.08 * mix;
-    case 'turret': return 0.02 + 0.10 * mix;
-    case 'mine': return 0.09 + 0.12 * mix;
-    case 'spider': return 0.23 + 0.07 * mix;
-    case 'flame': return 0.24 + 0.12 * mix;
+    case 'turret': return 0.40 + 0.12 * mix;
+    case 'mine': return 0.40 + 0.12 * mix;
+    case 'spider': return 0.30 + 0.07 * mix;
+    case 'flame': return 0.40 + 0.12 * mix;
   }
 }
 
 function separation(a: HazardSite, b: HazardSite): number {
   if (a.kind === 'explosive-barrel' || b.kind === 'explosive-barrel') return 192;
-  if (a.kind === 'turret' || b.kind === 'turret') return 800;
-  return 530;
+  if (a.kind === 'turret' && b.kind === 'turret') return 800;
+  return TRAP_SPACING;
 }
 
 /** A room can tune reach and bodies independently of the builders. A larger trigger,
@@ -89,7 +89,7 @@ export function resolveHazards(seed: number | string, built: BuiltMap<RegionElem
     const minimum = distances[site.kind];
     const reserved = minimum === undefined
       || protectedSites.some(p => distance(p) < (p.kind === 'spawn' ? Math.max(2500, minimum) : minimum))
-      || loot.some(p => distance(p) < (site.kind === 'explosive-barrel' ? 72 : 120));
+      || loot.some(p => distance(p) < lootSpace(site.kind));
     const outcome = reserved ? 'reserve' : roll >= frequency(site.kind, mix) ? 'frequency'
       : placed.some(p => distance(p) < separation(site, p)) ? 'spacing' : 'placed';
     if (outcome === 'placed') placed.push(site);

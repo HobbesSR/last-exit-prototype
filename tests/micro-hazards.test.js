@@ -85,6 +85,30 @@ test('custom room tuning must still fit the local reserve and the outer respawn 
   for (const kind of ['mine', 'flame', 'turret']) assert.equal(verdict(kind, tuned), 'reserve');
 });
 
+test('a builder sites its traps clear of its own loot and of each other', () => {
+  const yard = region('yard', cellsOf(30, 20)), witness = { edges: [{ from: { x: 0, y: 18 * size }, to: { x: 30 * size, y: 18 * size } }] };
+  const box = { x: 14, y: 6, w: 4, h: 4 }, plan = (...boxes) => () => ({ anchors: boxes.map(b => ({ kind: 'spider', box: b })), witness });
+  const [open] = placeHazardSites(yard, plan(box)).hazardSites;
+  yard.loot = [{ x: open.x + 100, y: open.y }];
+  const [moved] = placeHazardSites(yard, plan(box)).hazardSites;
+  assert.ok(Math.hypot(moved.x - open.x - 100, moved.y - open.y) >= 120, 'it takes another side of the same feature');
+  yard.loot = [];
+  const near = placeHazardSites(yard, plan(box, { ...box, x: 8 }, { ...box, x: 1 }, { ...box, x: 24 })).hazardSites;
+  assert.ok(near.length >= 2);
+  for (const [i, a] of near.entries()) for (const b of near.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 530);
+});
+
+test('only another turret keeps the wide distance from a turret', () => {
+  const yard = region('yard', cellsOf(40, 20)), map = { cellSize: size, regions: [yard] };
+  const placed = kind => {
+    yard.hazardSites = [{ kind: 'turret', x: 300, y: 300, heading: 0 }, { kind, x: 950, y: 300, heading: 0 }];
+    // Mix 5 everywhere, where both kinds always pass their roll.
+    return resolveHazards(1, map, defaultContent(), { x: -1e6, y: 0, w: 1e6, h: 960 }).map(d => d.outcome).sort();
+  };
+  assert.deepEqual(placed('mine'), ['placed', 'placed']);
+  assert.deepEqual(placed('turret'), ['placed', 'spacing']);
+});
+
 test('danger reads the smooth tier field where the map has one', () => {
   const yard = region('yard', cellsOf(40, 1)), map = { cellSize: size, regions: [yard] };
   // The field starts away from the briefs' origin, as inside a rounded map's margin.

@@ -2,7 +2,7 @@ import { polygon, bounds, type Shape } from '../../../shared/shape.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { Vec2 } from '../../../shared/types.ts';
 import {
-  attestPortalConnectivity, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
+  attestPortalConnectivity, hazardBeside, placeHazardSites, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
   type BuiltRegion, type CanvasAssembly, type Cell, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { ownedOf, stretchesOf } from '../hints.ts';
@@ -193,10 +193,13 @@ export function buildEdge(brief: RegionBrief): BuiltRegion {
   stand(lines.flatMap(({ line, panels }, i) => backing(line, panels, fill.cells, size, `edge-wall-${i}`)));
   const piers = walls.flatMap(wall => wall.piers), stood = stand(piers.map(({ pier }) => pier));
   buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), ground, brief.seed, brief.parameters?.crossing === true ? crossingOf(brief) : undefined);
-  const staged = cord.stage();
+  const staged = cord.stage(), structures = cord.elements.length;
   coverPockets(staged.canvas, rng(brief.seed, 'edge-cover'), COVER);
   staged.flush();
   const elements = [...cord.elements], depth = (p: Vec2) => Math.min(...lines.map(({ panels }) => depthAt(panels, p.x, p.y)));
   const loot = commonGroundLoot(brief, elements, { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE, accepts: p => depth(p) >= LOOT_INSIDE * size, requireApproach: true });
-  return attestPortalConnectivity(builtRegion(brief, elements, loot));
+  return attestPortalConnectivity(placeHazardSites(builtRegion(brief, elements, loot), () => ({
+    witness: cord.witness,
+    anchors: elements.slice(structures).flatMap(e => (['turret', 'mine', 'spider'] as const).map(kind => hazardBeside(e, size, kind))),
+  })));
 }

@@ -75,10 +75,10 @@ export function buildRubble(brief: RegionBrief): BuiltRegion {
   const elements = [...canvas.elements];
   const loot = commonGroundLoot(brief, elements, { cellsPerSite: 180, requireApproach: true });
   const result = builtRegion(brief, [...skinPiles(elements, 'mixed'), ...moodLights(brief, () => embers(brief, debris))], loot, [], { rubblePiles: debris.length, hintWalls: walls.shapes.length });
-  if (brief.cells.length < 96) return attestPortalConnectivity(result);
   return attestPortalConnectivity(placeHazardSites(result, () => ({
     witness: canvas.witness,
-    anchors: elements.slice(0, debris.length).map(e => hazardBeside(e, brief.cellSize, 'mine')),
+    // A mine's trigger must stay on the region's own ground, which a narrow field seldom has room for; a spider's need not.
+    anchors: elements.slice(0, debris.length).flatMap(e => (['mine', 'spider'] as const).map(kind => hazardBeside(e, brief.cellSize, kind))),
   })));
 }
 
