@@ -1,5 +1,5 @@
 import { HZ } from './simulation/rules.ts';
-import { MAX_INPUT_LEAD_TICKS } from './wire-schema.generated.ts';
+import { INPUT_LEAD_BASE_TICKS, INPUT_LEAD_ROUND_TRIPS, MAX_INPUT_LEAD_TICKS } from './wire-schema.generated.ts';
 
 /**
  * The client's half of tick-stamped input (#1096, 24): which server tick each input is for, and when
@@ -18,6 +18,10 @@ import { MAX_INPUT_LEAD_TICKS } from './wire-schema.generated.ts';
  * clock jumps forward; running further ahead of it than any server would buffer means a different
  * clock, so it steps back, and the server lets the newer input supersede what it buffered.
  *
+ * It also steps back once the server is refusing everything it sends as too far ahead. A server that
+ * stalls drops the ticks it can't catch up on, which leaves the clock ahead by as many, and easing off
+ * would take a second for each: 24 ticks dropped cost 21 s of movement that never happened (42.48).
+ *
  * Pure: every call takes the time, so a test or model runs the same code.
  */
 
@@ -32,10 +36,14 @@ const WINDOW = 20, RECENT = 3;
 const SYNC_FRAMES = 20;
 /**
  * How far ahead of the estimate the clock may run before it steps back: more than the server buffers for
- * anyone, so only a different clock (a new map's ticks) trips it. Being merely too far ahead is the
- * dilation's to correct, because the estimate is optimistic and a jittery link needs the margin.
+ * anyone, so only a different clock (a new map's ticks) trips it. The estimate is optimistic and a jittery
+ * link needs the margin, so being a little ahead of it is the dilation's to correct. Margins, which are
+ * measured, say when it is too far (`refused`).
  */
 const AHEAD_TICKS = MAX_INPUT_LEAD_TICKS;
+/** The most ticks early the server takes an input, from the round trip it measured: `lead_from` in `receive.rs`. */
+export const inputLead = (roundTripMs: number | null | undefined): number => roundTripMs === null || roundTripMs === undefined
+  ? MAX_INPUT_LEAD_TICKS : Math.min(MAX_INPUT_LEAD_TICKS, INPUT_LEAD_BASE_TICKS + INPUT_LEAD_ROUND_TRIPS * Math.ceil(roundTripMs / TICK_MS));
 /** A send this late against its schedule (a throttled tab) restarts the schedule from now. */
 const LATE_SEND_MS = TICK_MS * 2;
 
@@ -60,6 +68,9 @@ export function createInputClock({ target = DEFAULT_TARGET_MARGIN }: { target?: 
     const ticks = Math.max(...offsets) + now / TICK_MS;
     return Math.ceil(ticks + Math.max(0, roundTripMs ?? 0) / TICK_MS) + target;
   };
+  /** Whether the server refused all that reached it in the last few ticks as too early. A margin is a tick's worst, so its least. */
+  const refused = (roundTripMs: number | null | undefined) =>
+    margins.length >= RECENT && Math.min(...margins.slice(-RECENT)) > inputLead(roundTripMs);
   const steer = () => {
     if (!margins.length) return TICK_MS;
     const least = Math.min(...margins);
@@ -76,11 +87,14 @@ export function createInputClock({ target = DEFAULT_TARGET_MARGIN }: { target?: 
       if (margins.length > WINDOW) margins.shift();
     },
     stamp(now, roundTripMs) {
+      // Frames from before the server dropped ticks place it too far on, so only the newest say where it is.
+      const early = refused(roundTripMs);
+      if (early) offsets = offsets.slice(-RECENT);
       const expected = estimate(now, roundTripMs);
       if (expected === null) return null;
       // Behind arrival is certain loss; far ahead is needless delay. Either way, start again from the
       // estimate, and steer by margins of the new stamps only.
-      if (next === null || next < expected - target || next > expected + AHEAD_TICKS) { next = expected; margins = []; }
+      if (next === null || early || next < expected - target || next > expected + AHEAD_TICKS) { next = expected; margins = []; }
       period = steer();
       sendAt = sendAt === null || now - sendAt > LATE_SEND_MS ? now + period : sendAt + period;
       return next++;

@@ -71,7 +71,8 @@ export function createInputPrediction({ getMap, getPlayerId, getState, directed,
     },
     /** An input just sent, under the frame it was sent against. */
     apply(input, frame) {
-      pending.push(input); pending = pending.slice(-20);
+      // One whose clock stepped back replaces what waits for its tick or later, as it does on the server.
+      pending = [...pending.filter(i => i.tick < input.tick), input].slice(-20);
       if (frame.physicsProfile) predicted = physics?.input(input) || predicted;
     },
   };

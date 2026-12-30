@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInputClock, DEFAULT_TARGET_MARGIN } from '../shared/input-clock.ts';
+import { createInputClock, DEFAULT_TARGET_MARGIN, inputLead } from '../shared/input-clock.ts';
+import { initRoom } from '../shared/core.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 
@@ -51,6 +52,27 @@ test('a clock behind the server jumps forward and one far ahead steps back, neve
   const restarted = clock.stamp(later + 20 * TICK + 20, 40);
   assert.ok(rejoined - restarted > MAX_INPUT_LEAD_TICKS - 20, 'the old stamps are far ahead of the new clock');
   assert.equal(restarted, 21 + DEFAULT_TARGET_MARGIN, 'it steps back to the new clock');
+});
+
+test('the clock knows the lead the server grants', async () => {
+  const { room_lead_from: granted } = await initRoom();
+  for (const roundTrip of [0, 1, 49.9, 50, 50.1, 120, 399, 400, 5000]) assert.equal(inputLead(roundTrip), granted(roundTrip), `${roundTrip} ms`);
+  assert.equal(inputLead(null), MAX_INPUT_LEAD_TICKS, 'unmeasured');
+});
+
+test('a server that stalls and drops ticks takes input again within a few ticks', () => {
+  const clock = createInputClock(), lead = inputLead(1), refusedAfter = [];
+  let tick = 0, worst, nextTick = 0, nextSend = 0;
+  // One millisecond a turn, on one machine. At 5 s the server stops for 1.45 s, runs the five ticks it may and drops 24.
+  for (let t = 0, back = 5000 + 29 * TICK; t < 30000; t++) {
+    if (t === 5000) nextTick = back;
+    if (t >= nextTick) { tick += t === back ? 5 : 1; clock.observe(tick, t, worst); worst = undefined; nextTick = t + TICK; }
+    if (t < nextSend) continue;
+    const margin = clock.stamp(t, 1) - tick - 1;
+    nextSend = t + clock.delay(t); worst = Math.min(worst ?? margin, margin);
+    if (t > back && (margin < 0 || margin > lead)) refusedAfter.push(t - back);
+  }
+  assert.ok(refusedAfter.length <= 4, `${refusedAfter.length} refused, the last ${refusedAfter.at(-1)} ms after it woke`);
 });
 
 test('a late timer restarts the send schedule instead of bursting to catch up', () => {
