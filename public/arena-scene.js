@@ -7,7 +7,7 @@ import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRad
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
-import { EYE_SLACK, easeEye } from './eye.js';
+import { EYE_SLACK, easeEye, journeyPosition } from './eye.js';
 import { reloadProgress } from './ui.js';
 import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js';
 import { contestantLook, hunterTint } from './appearance.js';
@@ -19,7 +19,8 @@ import { ART_ASSETS, compileCatalog } from './art-catalog.js';
 import { PointImages } from './point-drawer.js';
 import { coverFrame, fadeCovers, roofReveal } from './covers.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-drawing.js';
-import { actorCostume, actorPenTier, loadActorArt, registerActorFrames } from './actor-art.js';
+import { actorCostume, actorPenTier, actorWeapon, loadActorArt, registerActorFrames } from './actor-art.js';
+import { drawContactMarks, drawHunterAttack, drawRoute, hunterPose } from './hunter-motion.js';
 import {
   FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
@@ -80,11 +81,12 @@ export function makeArenaScene(api) {
         this.gateImages, this.sensorImages, this.trapImages,
       ];
       this.foreground = this.add.graphics();
+      this.attacks = this.add.graphics();
       this.actorRoles = this.add.graphics();
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.actorRoles]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.attacks, this.actorRoles]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.covers = []; this.roofCovers = new Map(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -97,7 +99,9 @@ export function makeArenaScene(api) {
       this.shadeMask = this.vision.createGeometryMask();
       this.shadeMask.invertAlpha = true;
       this.shade.setMask(this.shadeMask);
-      this.crosshair = this.add.graphics();
+      this.attackMask = this.vision.createGeometryMask();
+      // A broadcast overlay above roofs. The passenger has no sight underneath.
+      this.route = this.add.graphics().setVisible(false);
       this.input.on('pointerdown', p => {
         if (!p.leftButtonDown()) return;
         if (!api.directed()) { api.onFire(true); return; }
@@ -143,6 +147,7 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
+      this.attackMap = { ...map };
       this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
       for (const pool of this.pointPools) pool.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
@@ -191,17 +196,22 @@ export function makeArenaScene(api) {
       const identity = look ? layer(look.headwear.design)
         : this.add.image(0, 0, `actor-${costume}-identity`).setDisplaySize(size, size);
       const visor = this.add.image(0, 0, `actor-${costume}-face`).setDisplaySize(size, size);
+      const mount = actorWeapon(p);
+      const weapon = mount?.mount === 'held' ? this.add.image(0, 0, mount.texture, tier)
+        .setOrigin(mount.originX, mount.originY).setDisplaySize(mount.width, mount.height) : null;
+      const hand = mount?.mount === 'forearm' ? mount.texture : 'actor-forearm';
       const arms = p.role === 'gladiator' ? [-1, 1].map(side => ({ side,
         sleeve: this.add.image(0, 0, 'actor-sleeve', tier).setOrigin(7 / 24, .5).setDisplaySize(24, 16),
-        forearm: this.add.image(0, 0, 'actor-forearm', tier).setOrigin(6 / 24, .5).setDisplaySize(24, 16),
+        forearm: this.add.image(0, 0, hand, tier).setOrigin(6 / 24, .5).setDisplaySize(24, 16),
       })) : [];
       const ring = this.add.graphics(), bar = this.add.graphics(), geometry = this.add.graphics().setVisible(false);
       const name = this.add.text(0, -35, p.id === api.playerId() && !api.replay() ? 'YOU' : p.name, { fontFamily: 'Arial', fontSize: LABEL_FONT_PX, fontStyle: 'bold', color: '#f8fce9', stroke: '#294a3e', strokeThickness: 8 }).setOrigin(0.5).setScale(this.nameScale);
-      const layers = back ? [sprite, back] : [...arms.flatMap(arm => [arm.sleeve, arm.forearm]), sprite];
+      const layers = back ? [sprite, back] : [...arms.flatMap(arm => [arm.sleeve, arm.forearm]), ...(weapon ? [weapon] : []), sprite];
+      if (mount) { bar.y = 9; name.y = -44; }
       const container = this.add.container(p.x, p.y, [ring, ...layers, identity, visor, bar, name, geometry]);
       this.world.add(container);
       this.world.bringToTop(this.overheadLayer);
-      const actor = { sprite, back, look, identity, visor, arms, ring, bar, name, geometry, container,
+      const actor = { sprite, back, look, identity, visor, arms, mount, weapon, ring, bar, name, geometry, container,
         size, costume, role: p.role, tier, lastX: p.x, lastY: p.y, stride: 0 };
       this.actors.set(p.id, actor);
       return actor;
@@ -332,13 +342,19 @@ export function makeArenaScene(api) {
       const followedId = directed ? api.follow()?.id : null;
       const tier = actorPenTier(this.cameras.main.zoom, this.marker);
       const actorGeometry = api.geometryOverlay?.();
+      const rules = api.rules?.(), tick = state.tick + this.view.alpha;
+      if (rules?.gladiators) {
+        if (fogged) this.attacks.setMask(this.attackMask);
+        else this.attacks.clearMask();
+        this.attackMap.gates = fogged ? this.sightGates('attacks', this.rememberedGates) : api.map().gates;
+      }
       const ids = new Set();
       for (const rawPlayer of state.players) {
         const body = actorBodies.byActor(rawPlayer.playerIdx ?? rawPlayer.id);
         const p = body ? { ...rawPlayer, x: body.x, y: body.y } : rawPlayer;
         ids.add(p.id);
         let actor = this.actors.get(p.id);
-        if (actor && actor.role !== p.role) {
+        if (actor && (actor.role !== p.role || actor.mount !== actorWeapon(p))) {
           actor.container.destroy();
           actor = null;
         }
@@ -356,7 +372,7 @@ export function makeArenaScene(api) {
         // it a second time would only add back the lag the buffer exists to remove.
         if (controlled && eye) { actor.container.x = eye.x; actor.container.y = eye.y; }
         else { actor.container.x = p.x; actor.container.y = p.y; }
-        const rot = controlled ? api.aim() : p.heading;
+        const rot = controlled ? api.self()?.steering ?? api.aim() : p.heading;
         const alpha = p.cloak ? 0.45 : 1;
         const costume = actorCostume(p);
         if (costume !== actor.costume) {
@@ -368,6 +384,7 @@ export function makeArenaScene(api) {
         if (tier !== actor.tier) {
           actor.tier = tier;
           actor.sprite.setFrame(tier);
+          actor.weapon?.setFrame(tier);
           if (actor.back) {
             actor.back.setFrame(tier);
             actor.identity.setFrame(tier);
@@ -385,7 +402,9 @@ export function makeArenaScene(api) {
         actor.lastX = p.x; actor.lastY = p.y;
         if (distance < 40) actor.stride += distance / 18;
         const swing = Math.sin(actor.stride) * 17.5;
-        for (const arm of actor.arms) {
+        if (actor.mount && rules?.gladiators) {
+          hunterPose(actor, p, rot, swing, tick, alpha, rules);
+        } else for (const arm of actor.arms) {
           const side = arm.side;
           const upper = rot + side * (32.5 + side * swing) * Math.PI / 180;
           const elbow = upper - side * (54.5 + side * swing) * Math.PI / 180;
@@ -407,7 +426,11 @@ export function makeArenaScene(api) {
           } else {
             actor.identity.setTint(shine(hunterTint(p, api.kits?.())));
             actor.sprite.setTint(light);
+            actor.weapon?.setTint(light);
             for (const arm of actor.arms) { arm.sleeve.setTint(light); arm.forearm.setTint(light); }
+            if (actor.mount && rules?.gladiators) {
+              drawHunterAttack(this.attacks, this.attackMap, this.view, actor.container, p, rot, tick, rules);
+            }
           }
         }
         // Markers hold their apparent size as the camera pulls back; names hold a fixed pixel height
@@ -423,6 +446,7 @@ export function makeArenaScene(api) {
           actor.geometry.lineStyle(2, 0xff6d9a, 0.9); actor.geometry.strokeCircle(0, 0, hurtRadius);
         } else if (actor.geometry.visible) { actor.geometry.clear(); actor.geometry.setVisible(false); }
         actor.ring.clear(); actor.bar.clear();
+        if (p.frost || p.slamAt) drawContactMarks(actor.ring, p, tick, viewer);
         if (own) { actor.ring.lineStyle(2, 0xf8ffd0, 0.8); actor.ring.strokeCircle(0, 0, p.role === 'gladiator' ? 34 : 25); }
         // Role rings sit behind the whole roster so a neighbour's ring cannot cut across a costume.
         if (directed && actor.container.visible) {
@@ -474,10 +498,21 @@ export function makeArenaScene(api) {
       }
       for (const [id, actor] of this.actors) if (!ids.has(id)) { actor.container.destroy(); this.actors.delete(id); }
     }
+    /** Underground travel gets a camera but no eye. Clear live pools even on the
+     * first frame, while the interpolation buffer still holds the departure fight. */
+    drawJourney(journey) {
+      for (const actor of this.actors.values()) actor.container.setVisible(false);
+      for (const pool of this.pointPools) { pool.begin(); pool.end(); }
+      this.eventLight.setVisible(false);
+      this.bloodDecals.layer.setVisible(false);
+      this.actorRoles.clear();
+      drawRoute(this.route, this.eye, journey, this.view.zoom);
+    }
     update(now, delta) {
       const rawDelta = noteFrame();
       start('render.frame'); if (rawDelta !== null) observe('render.delta', rawDelta);
       api.onFrame(delta);
+      if (this.route.visible) this.route.clear().setVisible(false);
       const state = api.state(), map = api.map(), rawSelf = api.self();
       if (!state || !map) {
         this.actorRoles.clear();
@@ -488,7 +523,12 @@ export function makeArenaScene(api) {
       const itemBodies = { get: actorBodies.byItem };
       const selfBody = rawSelf && actorBodies.byActor(rawSelf.playerIdx ?? rawSelf.id);
       const self = selfBody && !api.localPhysics?.() ? { ...rawSelf, x: selfBody.x, y: selfBody.y } : rawSelf;
-      const eye = this.stepEye(state, map, actorBodies, self, selfBody, rawDelta, delta);
+      const journey = !api.directed() && self?.journey;
+      const eye = journey ? null : this.stepEye(state, map, actorBodies, self, selfBody, rawDelta, delta);
+      if (journey) {
+        this.eye = { ...journeyPosition(journey, state.tick + api.frameAlpha()), lag: { x: 0, y: 0 } };
+        this.eyeBodyKey = null;
+      }
       // Whose sight the view is cut to: the player's own, a followed player's in a fogged directed
       // view, or nobody's, which is the unfogged directed view.
       const fogged = !api.directed() || api.director.fog() && !!api.director.followId();
@@ -534,7 +574,7 @@ export function makeArenaScene(api) {
       this.spentExits = fogged ? observeExits(exits, state.exitSlots, view.lit, this.exitMemory) : exits.map((_, i) => state.exitSlots?.[i] === 0);
       // Which blood decals this view knows of: a fogged view those it has seen, kept until they leave; an unfogged view all
       // that have landed. Each is drawn in its colour at the current tick (17.8 "Blood colour and age").
-      const knownBlood = fogged ? observeBlood(state.blood, state.tick, view.lit, this.bloodMemoryFor(rawViewer, state.tick))
+      const knownBlood = journey ? [] : fogged ? observeBlood(state.blood, state.tick, view.lit, this.bloodMemoryFor(rawViewer, state.tick))
         : (state.blood ?? []).filter(drop => bloodLanded(drop, state.tick));
       this.insideBlend = !directed && roof ? indoor : outdoor;
       if (!directed) { start('render.camera'); this.updateCamera(); stop('render.camera'); }
@@ -548,6 +588,13 @@ export function makeArenaScene(api) {
       const g = this.dynamic; g.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
+      this.attacks.clear().setVisible(false);
+      if (journey) {
+        this.drawJourney(journey);
+        stop('render.frame');
+        endProfileFrame();
+        return;
+      }
       start('render.world');
       // Event light (#594): only sources that pass the same `lit` rule as the shots and effects drawn
       // below may light anything. Props drawn above the layer take the same lift as the ground beneath.

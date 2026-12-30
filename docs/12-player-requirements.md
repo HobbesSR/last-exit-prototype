@@ -14,8 +14,8 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 | P-05 | Contestants collect environmental items that affect the current match. | Weapons, batteries, tools and healing items are generated in regions and collected authoritatively. | Implemented |
 | P-06 | Access charges open optional barriers without making keys mandatory for escape. | Legacy locked-door mechanics remain supported; chain doors are currently unlocked (14). | Mechanics implemented; chain authoring pending |
 | P-07 | There are few escape places. | Three single-use exits each take one battery charge (F-03). | Implemented |
-| P-08 | Gladiators have distinct kits. Each contestant death earns every gladiator a card choice at a station. | Current kills grant personal level, health, damage and recovery. [12.1](12.1-gladiator-kits.md) describes the replacement. | Current kits playable. F-26 and F-27 accepted |
-| P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented. F-28 changes station use |
+| P-08 | Gladiators have distinct kits. Each contestant death earns every gladiator a card choice at a station. | [12.1](12.1-gladiator-kits.md) describes the design. The default still uses personal kill growth. | F-26 and F-27 playable in [14.2](14.2-gladiator-overhaul.md) |
+| P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented. F-28 playable in [14.2](14.2-gladiator-overhaul.md#recovery-travel-and-return) |
 | P-10 | Stealth and detection are legible. | Gladiator scan reveals contestants; sensor/sneak mechanics remain supported in legacy maps, with chain sensor authoring pending (14). | Partial in live chain |
 | P-11 | Solid obstacles block vision and projectile travel. | Solid walls and closed doors occlude; windows pass sight and shots but block bodies and item interactions. | Implemented |
 | P-12 | Desktop controls separate movement and aim. | WASD/arrow movement and pointer aim; left mouse fires. | Implemented |
@@ -29,7 +29,8 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 [12.1](12.1-gladiator-kits.md) owns the pre-alpha kit designs, how a hunter builds
 power at stations and the intended matchups. See [17.9](17.9-gladiator-kits.md)
 for Corey's answers and [13](13-accepted-features.md) F-26 through F-29 for status.
-The prototype below describes what a player can do today.
+Play the four new kits under [14.2](14.2-gladiator-overhaul.md). The table
+below describes the default roster.
 
 ## Roles in the current prototype
 
@@ -66,6 +67,10 @@ opportunities between transit points.
 <a id="transit-route-selection"></a>
 
 ### Transit route selection (#692)
+
+In the [overhaul](14.2-gladiator-overhaul.md#recovery-travel-and-return), E
+opens the station panel. Players select and confirm a destination there.
+The following describes the earlier controls used by the default set.
 
 Corey, 2026-10-30, on #683: the destination is **"Make it selectable"**. Built under `content-10`
 ([14](14-match-rules.md#transit)):

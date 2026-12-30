@@ -18,6 +18,7 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 | Child | Load for |
 | --- | --- |
 | [14.1](14.1-equipment-and-loot.md) | Items and loot: the contestant tools (grappling hook, shield projector, stun pulse, dash, throwables), inventory drag and drop, item instances, weapon quality and tiers, bleed and healing loot, loot tables, containers and reloading |
+| [14.2](14.2-gladiator-overhaul.md) | Select `content-gladiators-1` for four kits, death drafts, station actions, variable respawn, wall impacts and hunter hazard rules (#2223 and #1973). |
 
 ## Capacities and the objective
 
@@ -108,7 +109,8 @@ instant, and `content-10` sets both to 0. Above zero the gladiator has `status: 
 the world, unhittable and unable to act. It lands at the start of its arrival tick, waiting a tick at a time while
 its landing can't be placed, and the cooldown starts there (17.3 #26). The wall is checked on departure only: a
 gladiator whose destination the wall passes during the trip still lands there, inside the hazard (an
-assumption to revisit before tuning a travel time above zero).
+assumption for the [timed experiment](14.2-gladiator-overhaul.md#recovery-travel-and-return),
+which requires the player to choose and confirm).
 
 <a id="gladiator-bots"></a>
 
@@ -322,6 +324,9 @@ Tools, inventory controls, item instances, weapon quality, bleed and healing loo
 - <a id="reloading-l2-444-default-since-content-14-1487--1463-content-ammo-1-retired-1427"></a><a id="reloading"></a>[Reloading (L2, #444; default since `content-14`, #1487 / #1463; `content-ammo-1` retired #1427)](14.1-equipment-and-loot.md#reloading-l2-444-default-since-content-14-1487--1463-content-ammo-1-retired-1427)
 
 ## Traps
+
+For the hunter exclusions in `content-gladiators-1`, see
+[14.2](14.2-gladiator-overhaul.md#contact-and-hazards).
 
 Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5 units triggers it once. Turrets target either role within 650 units and fire 12-damage shots on a 35-tick cooldown. Flame cycles last 160 ticks, warn for 40, then fire for 40; cone reach is 240 with wall checks. Spider webs acquire within 240, release targets beyond 360 from home, and grapple within 150 for 10 damage plus 30 ticks of movement slowdown on a 50-tick cooldown. All are prototype balance values.
 

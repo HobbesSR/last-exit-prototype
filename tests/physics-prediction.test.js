@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysicsPrediction } from '../public/physics-prediction.js';
 import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
-import { arena, openArea } from './helpers/arena.js';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { arena, openArea, openField } from './helpers/arena.js';
+import { now, stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
 import { renderedPlayerView } from './helpers/relational.js';
 
@@ -158,3 +159,37 @@ test('a press with a drop dashes unless the drop takes the Dash, as in the match
   assert.deepEqual(await alongside(at5({ slot: 4 })), { dashed: false, gun: true, tool: false }, 'the Dash, by its slot');
   assert.deepEqual(await alongside(i => i === 4 ? { slot: 4 } : at5()(i)), { dashed: false, gun: true, tool: false }, 'the Dash, selected by an input not yet spent');
 });
+
+for (const [kit, action, ticks] of [['pyromaniac', 'skill', 24], ['pyromaniac', 'ultimate', 100], ['brawler', null, 20]]) {
+  test(`${kit} ${action ?? 'walking'} prediction follows the match through turns`, async () => {
+    const { map: field } = openField(6000);
+    const { s, players: [hunter] } = await stagePhysics(field, {
+      content: contentById('content-gladiators-1'),
+      actors: [{ role: 'gladiator', kit, bot: false, x: 3500, y: 576 },
+        { role: 'contestant', bot: false, x: 5000, y: 576 }],
+    });
+    const p = await createPhysicsPrediction(s.map, hunter.id, 'content-gladiators-1');
+    try {
+      step(s);
+      p.correct(renderedPlayerView(s, hunter.id));
+      const lead = 3, start = s.tick, guesses = new Map();
+      for (let i = 1; i <= ticks + lead; i++) {
+        const input = { seq: i, tick: start + i, x: i < 10 ? -1 : 0, y: i < 10 ? 0 : 1,
+          aim: i < 4 ? Math.PI - 0.1 : -Math.PI + 0.8, ...(i === 1 && action ? { [action]: true } : {}) };
+        setInput(s, hunter.id, input);
+        const { x, y } = p.input(input);
+        guesses.set(input.tick, { x, y });
+        if (i <= lead) continue;
+        step(s);
+        const actual = now(s, hunter), guess = guesses.get(s.tick);
+        assert.ok(Math.hypot(actual.x - guess.x, actual.y - guess.y) < 1e-6,
+          `tick ${s.tick}: ${JSON.stringify({ guess, actual: { x: actual.x, y: actual.y } })}`);
+        const before = p.value();
+        const corrected = p.correct(renderedPlayerView(s, hunter.id));
+        assert.ok(Math.hypot(before.x - corrected.x, before.y - corrected.y) < 1e-6,
+          `correction at tick ${s.tick}: ${JSON.stringify({ before, corrected })}`);
+      }
+
+    } finally { p.dispose(); disposePhysics(s); }
+  });
+}

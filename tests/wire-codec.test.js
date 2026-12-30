@@ -322,9 +322,30 @@ test('effect wire enum retains its published byte ordinals', () => {
   }
 });
 
+test('gladiator presentation and private build cross the wire', async () => {
+  const message = structuredClone((await liveTraffic()).find(m => m.state.phase === 'live' && m.state.self));
+  const hunter = { attackAt: 12, attackKind: 2, leftHand: true, skillAt: 14, ultimateAt: 15, ultimateUntil: 16,
+    boostUntil: 17, boostAim: -0.7654321, chargeAt: 18, lunges: 2, firing: true, waveX: 1.23456789,
+    waveY: -9.25, waveAim: 0.123456789, attackAim: -1.23456789, reach: 271.4567, spread: 0.105,
+    halo: 105.625, lungeUntil: 40 };
+  const build = { banked: 3, cards: [1, 4], offer: [2, 3, 5], ultimateCd: 21, ultimateTotal: 200,
+    skillTotal: 50, attackTotal: 7, frosted: [{ playerIdx: 1, marks: 2 }], followUntil: 22,
+    primed: true, triggerDown: true, heat: 0.123456789, lockedUntil: 23, ammo: 2,
+    reloadUntil: 25, recoverAt: 26, recoverUntil: 27, deaths: 1 };
+  const journey = { x: 10.125, y: -3.25, toX: 200.333333, toY: 44.25, started: 28, until: 40 };
+  Object.assign(message.state.self, { hunter, frost: 3, launchUntil: 42, build, journey });
+  message.state.players = [{ playerIdx: 1, heading: 0, status: 'active', hp: 100, maxHp: 100,
+    shield: 0, weapon: 0, cloak: 0, revealed: 0, x: 10, y: 20, hunter, frost: 2, slamAt: 11 }];
+  assert.deepEqual(roundTrip(message), message);
+  for (const name of ['build', 'journey']) {
+    assert.ok(fieldNames('Own').includes(name));
+    assert.ok(!fieldNames('Observed').includes(name));
+  }
+});
+
 test('an opponent is sent exactly these fields', () => {
   // Written out, not read from the schema: every field declared there reaches each opponent in range, so one that
   // belongs here is added on purpose.
-  const sent = ['playerIdx', 'heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed', 'x', 'y'];
+  const sent = ['playerIdx', 'heading', 'status', 'hp', 'maxHp', 'shield', 'weapon', 'cloak', 'revealed', 'x', 'y', 'hunter', 'frost', 'slamAt'];
   assert.deepEqual(WIRE_RECORDS.Observed.fields.map(f => f.name).sort(), sent.toSorted());
 });

@@ -94,6 +94,11 @@ pub struct ClientInput {
     pub interact: bool,
     pub drop: bool,
     pub reload: bool,
+    #[layout(optional)]
+    pub ultimate: bool,
+    #[layout(optional)]
+    pub recover: bool,
+    pub draft: Option<u32>,
     pub slot: Option<u8>,
     pub move_slot: Option<[u8; 2]>,
     pub drop_ammo: Option<DropAmmo>,
@@ -198,6 +203,9 @@ mod tests {
             interact: false,
             drop: false,
             reload: false,
+            ultimate: false,
+            recover: false,
+            draft: None,
             slot: None,
             move_slot: None,
             drop_ammo: None,

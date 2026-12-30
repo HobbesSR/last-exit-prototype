@@ -91,7 +91,7 @@ const coversEvery = (ids, names) => assert.deepEqual(Object.keys(ids).sort(), na
 
 test('kits and saved join names agree in both directions', () => {
   const ids = { playerOfActor: new Map([[0, 'g']]), actorOfPlayer: new Map([['g', 0]]) };
-  const kits = ['warden', 'specter', 'striker', 'hook'];
+  const kits = ['warden', 'specter', 'striker', 'hook', 'pyromaniac', 'frost', 'brawler'];
   coversEvery(KitId, kits);
   for (const name of kits) {
     const id = KitId[name];

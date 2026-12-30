@@ -1,0 +1,227 @@
+# Gladiator playtest and visual review
+
+Use the revision of the [#2223](/corey/astra_test/issues/2223) capture
+comment, the commit introducing this report. The target set is
+[`content-gladiators-1`](../../14.2-gladiator-overhaul.md). Run from the
+repository root with the current core built. Put local output in
+`test-results/issue-2223-kit-art/`. The issue carries the captures.
+
+## In the client
+
+```powershell
+npm.cmd run core:build
+$env:GLADIATOR_HUD_CAPTURE = '1'
+npm.cmd run brief -- test:set client:gladiator-hud --browser
+node tools/gladiator-art-capture.mjs
+```
+
+- `kit-preview`, `station`, `travel`, `live-upgrades`, `flamethrower`,
+  `afterburner` and `respawn` use a 1440 × 900 Chromium page in a real
+  room. Use the stored seed 9 arena with its eight contestant spawns and
+  three hunters. The witness controls the positions, shooter and match timing.
+  The room ID and exact presented tick can vary.
+- `upgrades` and `combo` use a 900 × 700 page with deterministic station
+  data. The second hand follows Second pass. Expand that pick to see its
+  effect alongside two matching offers. The same page shrinks to
+  568 × 320 for `station-landscape` after selecting a destination.
+- For `live-large`, use [14.2's launch steps](../../14.2-gladiator-overhaul.md#play-a-match)
+  with the 24 × 12 seed 9 layout at 1440 × 900. Take the first hunter seat
+  as Brawler, start with bots, aim east and press Q, R and fire. Capture
+  the first lunge when Hammer run shows two remaining charges. This uses
+  the generated map and the full roster. The server runs the room in a worker.
+- `kits-<tick>-<zoom>-<vision>` uses a 1120 × 620 WebGL scene with names
+  hidden. Seed 4217, four hunters, eight contestants, two walls and cool
+  lighting over the right half. Read Pyromaniac and Ice hunter across the
+  top, Hook and Brawler below. Compare tick 1 at rest, 2 opening fire,
+  5 and 11 in pursuit, 16 during overlap, 20 at impact and 149 after
+  expiry. The outside camera uses 1.12. Check 1.288 inside, 0.5 directed,
+  0.2 distant in grayscale and the 1.12 red-green deficiency simulation.
+  The later frames include ordinary motion and casualties from the staged
+  encounter.
+
+## Headless games
+
+[31.2](../../31.2-benchmarks-and-timing-tools.md#gladiator-playtest-2223)
+describes the driver and fields. The matches step at 20 game ticks per
+second, independent of wall time. These results measure the chosen matchups
+and bot policies.
+
+```powershell
+$results = 'test-results/issue-2223-kit-art'
+$seeds = '9,4217,87,122,203,1,2,3,4,5'
+node tools/gladiator-playtest.mjs duels $seeds "$results/close.json" 200 12
+node tools/gladiator-playtest.mjs duels $seeds "$results/far.json" 420 12
+node tools/gladiator-playtest.mjs duels $seeds "$results/mid.json" 200 6
+$tools = @{
+  stars = 'throwing-star'
+  flash = 'flashbang'
+  grenade = 'explosive-grenade'
+}
+foreach ($name in $tools.Keys) {
+  node tools/gladiator-playtest.mjs duels $seeds "$results/${name}-close.json" 200 12 $tools[$name]
+  node tools/gladiator-playtest.mjs duels $seeds "$results/${name}-far.json" 420 12 $tools[$name]
+}
+foreach ($gap in 180, 325, 420) {
+  node tools/gladiator-playtest.mjs pursuits $seeds "$results/pursuit-$gap.json" $gap
+}
+node tools/gladiator-playtest.mjs slams 9 "$results/slams.json"
+node tools/gladiator-playtest.mjs hunts 9,4217,87,122 "$results/hunts.json"
+```
+
+### Standing and fighting
+
+An unarmed contestant or a shooter with a full magazine and three magazines
+in reserve stands in the open and aims at the hunter every tick. Repeat with
+pistol, SMG, shotgun and rifle. The tier 5 stress cases add one tool. A
+projector with a three-charge battery and 25 ticks to warm up gives a 100 HP
+target 50 points of shielding. In separate trials the shooter takes five
+throwing stars, three flashbangs or three explosive grenades, throwing on
+cooldown while shooting. Cover, dodging and missed shots can change the result.
+
+The hunter closes to use fire and Q. Hold R in reserve. A second identical
+shooter enters at the same separation on the tick after the first kill. The
+hunter keeps heat, health, ammunition and cooldowns. Each fight ends after
+eight seconds or a death. A win requires a living hunter. The last column
+averages remaining HP across **all** first fights, including losses, as a
+percentage of each hunter's maximum. It excludes shield. Tick counts measure
+time to resolution, at 20 ticks per second.
+
+| Gap | Picks | Contestant | Won first | Won both | Mean first fight (ticks) | HP left |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 200 | 0 | Unarmed | 40/40 | 40/40 | 39.0 | 100% |
+| 200 | 0 | Tier 1 | 160/160 | 70/160 | 39.0 | 54.4% |
+| 200 | 0 | Tier 5 | 130/160 | 0/160 | 37.8 | 25.5% |
+| 200 | 0 | Tier 5 + projector | 0/160 | 0/160 | 53.0 | 0% |
+| 200 | 6 | Tier 5 + projector | 587/640 | 149/640 | 50.1 | 42.4% |
+| 200 | 12 | Tier 5 + projector | 640/640 | 595/640 | 33.4 | 75.4% |
+| 420 | 0 | Unarmed | 40/40 | 40/40 | 53.0 | 100% |
+| 420 | 0 | Tier 1 | 160/160 | 10/160 | 53.0 | 41.4% |
+| 420 | 0 | Tier 5 | 120/160 | 0/160 | 51.8 | 8.5% |
+| 420 | 0 | Tier 5 + projector | 0/160 | 0/160 | 56.5 | 0% |
+| 420 | 12 | Tier 5 + projector | 640/640 | 557/640 | 46.7 | 67.7% |
+
+The next table uses tier 5 weapons and full throwable stacks. Fresh and
+Twelve picks count hunters who beat the first shooter. The last three
+columns describe the twelve-pick fights.
+
+| Gap | Tool | Fresh | Twelve picks | Won both | Mean first fight (ticks) | HP left |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 200 | Throwing star | 0/160 | 640/640 | 365/640 | 19.8 | 58.5% |
+| 420 | Throwing star | 0/160 | 640/640 | 137/640 | 31.9 | 44.4% |
+| 200 | Flashbang | 90/160 | 640/640 | 608/640 | 26.1 | 79.4% |
+| 420 | Flashbang | 0/160 | 640/640 | 138/640 | 75.5 | 47.1% |
+| 200 | Explosive grenade | 130/160 | 640/640 | 640/640 | 19.8 | 84.9% |
+| 420 | Explosive grenade | 0/160 | 640/640 | 528/640 | 31.9 | 67.2% |
+
+The nine runs contain 1,160 trials each, including repeated controls.
+The table shows each control once. The ten seeds vary offers. Identical
+scripted fights can repeat across seeds. Treat the counts as coverage of
+these situations. Player win rates need human playtests.
+
+The driver earns each draft from an actual death and spends it at a station.
+It chooses the first column, the largest HP gain, the first kit card, or a
+kit-specific sequence favouring paired unlocks. At 200 units with twelve
+cards, every strategy beat all 160 first shooters. Favouring paired unlocks
+averaged 24.8 ticks for the first fight and won both 152 times. Always taking
+the largest HP gain averaged 49.9 ticks and won both 138 times. Those choices
+also change damage and sustain, so this compares builds as a whole.
+
+All 5,120 twelve-pick builds beat the first equipped shooter. Of those,
+3,568 beat the second. To isolate weak combinations, take the rows with
+12 cards where none of the [station pairs](../../../shared/gladiator-cards.ts)
+is complete. This leaves 84 trials per tool and distance, covering all four
+kits. All 672 beat the first shooter. Just 7 of the 84 unpaired builds
+facing throwing stars at 420 units beat both.
+
+Starting farther away favours the Ice hunter. With twelve picks at 420
+units it beat both shielded shooters in 158/160 trials. The Brawler managed
+88/160 in the same lane, with no wall nearby for a slam. Against throwing
+stars at that distance the Ice hunter accounted for all 137 two-shooter
+wins. A rivet can hit from the starting line. The other hunters have to
+close the gap while taking fire. Those matchups put the most weight on
+finding cover and deciding when to recover.
+
+### Catching a runner
+
+The live bot planner controls the fresh hunter, with the ultimate ready. A
+contestant runs east for up to ten seconds, either straight or on alternating
+diagonals. A diagonal leg lasts 15 to 22 ticks, depending on seed. Half the
+runners return fire with a tier 1 pistol. The other half are unarmed.
+The table counts living hunters who finished the runner, across all 40
+trials per kit and distance.
+
+| Kit | 180 units | 325 units | 420 units |
+| --- | ---: | ---: | ---: |
+| Pyromaniac | 40 | 40 | 40 |
+| Ice hunter | 40 | 40 | 40 |
+| Hook | 40 | 28 | 3 |
+| Brawler | 40 | 40 | 38 |
+
+The straight run caught a Brawler that would walk behind a faster target
+outside lunge range. It now steps across the gap and lets the dash carry
+it into range before spending a lunge. Hook estimates flight time from
+two visible positions. The long approach still gives runners a way out.
+At 325 units Hook caught all 20 straight runners and eight of 20 weaving
+runners. At 420 a sprint can carry the target beyond the end of the line.
+The open field gives the fire jet a clear path and leaves few ways to
+shake the Ice hunter once marked.
+
+### A wall as a second hit
+
+For each of 161 wall positions a fresh Brawler charges a punch 70 units
+from a stationary runner. Both aim lines hit on tick 14 for 60 damage.
+The wall is beyond the runner, perpendicular to the straight punch.
+The second aim line is 0.55 radians off centre. Each column shows the
+runner's HP after the launch and any impact.
+
+| Runner centre to wall | Straight | Off centre |
+| ---: | ---: | ---: |
+| 16 | 0 | 4.0 |
+| 60 | 0 | 20.1 |
+| 90 | 11.4 | 30.2 |
+| 120 | 23.2 | 40 |
+| 150 | 40 | 40 |
+
+Stepping the wall back one unit at a time exposed a sampling error at
+the boundary between physics substeps. The [braking rule](../../29.1-physics-design.md#hunter-contact-material-2223-1973)
+now gives a continuous run of 124 straight and 93 oblique impacts from
+the nearest wall out. A more distant wall never costs more HP in this
+sweep. The 46 lethal straight hits all credit the Brawler.
+
+### Full hunts
+
+Run four 24 × 12 maps with 15 contestants, three gladiators and three exits.
+On each seed play all four ways of leaving one kit on the bench. All seats
+use the live bot planner. The 16 games ran for 142,647 ticks in total. The
+median match lasted about 7 minutes 25 seconds of game time.
+
+| Seed | Eliminated | Escaped | Stranded | Damaging wall hits on contestants |
+| ---: | ---: | ---: | ---: | ---: |
+| 9 | 55 | 5 | 0 | 0 |
+| 4217 | 55 | 5 | 0 | 4 |
+| 87 | 53 | 7 | 0 | 2 |
+| 122 | 47 | 10 | 3 | 2 |
+| Total | 210 | 27 | 3 | 8 |
+
+Two matches used all three exits. One ended with no escapes. Of 210
+eliminations, hunters earned 167. All causes together gave the 48 hunter
+seats 630 drafts. They picked 539 cards and had 91 drafts left at match end.
+The driver checks every hunter's balance in each game. The median time to
+the first pick was 81.7 seconds and the median final build had 11 cards.
+
+| Kit, 12 games each | Kills | Deaths | Signature casts | Ultimates | Trips | Picks | Bank left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pyromaniac | 39 | 13 | 42 | 30 | 51 | 135 | 24 |
+| Ice hunter | 54 | 7 | 54 | 38 | 40 | 138 | 22 |
+| Hook | 28 | 2 | 61 | 29 | 40 | 135 | 21 |
+| Brawler | 46 | 5 | 117 | 32 | 40 | 131 | 24 |
+
+All 48 hunters picked between eight and 13 cards and completed at least
+one of the two pairs their [bot policy](../../../rust/core/src/tick/bots/gladiators.rs)
+favours. Of those, 44 got a pair in their first five picks. The Ice hunter
+led on kills and Hook secured the fewest. The Pyromaniac died most often.
+Wall impacts were rare in open play. The eight recorded hits include
+every source of launch. These are the first comparisons to revisit with
+human players. The
+[bot register](../../18-bot-intelligence.md#gladiator-kits-2223) describes
+how the pilots choose fights and what the contestants currently know.

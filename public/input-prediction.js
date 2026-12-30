@@ -3,7 +3,7 @@ import { createInputClock } from '/shared/input-clock.ts';
 // Where this player is now, ahead of the server: the input sequence, the inputs whose ticks the server
 // has not yet run, and the body they predict. Both matches and the waiting area (#975) carry a physics
 // profile and are predicted by the Rapier motor (physics-prediction.js, loaded on first need).
-export function createInputPrediction({ getMap, getPlayerId, getState, directed, now = () => performance.now() }) {
+export function createInputPrediction({ getMap, getPlayerId, getState, getContentId, directed, now = () => performance.now() }) {
   let seq = 0, pending = [], predicted;
   // Which tick each input is for, and when the next is due (#1096, 24).
   const clock = createInputClock();
@@ -15,8 +15,8 @@ export function createInputPrediction({ getMap, getPlayerId, getState, directed,
     if (physics) { predicted = physics.correct(frame) || predicted; return; }
     if (loading) return;
     loading = true;
-    const started = epoch, map = getMap(), id = getPlayerId();
-    import('/physics-prediction.js').then(m => m.createPhysicsPrediction(map, id)).then(controller => {
+    const started = epoch, map = getMap(), id = getPlayerId(), contentId = getContentId?.();
+    import('/physics-prediction.js').then(m => m.createPhysicsPrediction(map, id, contentId)).then(controller => {
       if (started !== epoch) { controller.dispose(); return; }
       physics = controller; loading = false;
       const state = getState();

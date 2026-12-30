@@ -175,6 +175,46 @@ test('resimulation reproduces each committed bot command digest through a live j
   } finally { await h.service.close(); }
 });
 
+test('experimental gladiator inputs and state survive room recording and bot replay', async () => {
+  const content = contentById('content-gladiators-1');
+  const h = roomHarness({ content: () => content, generateMap: seed => arena({
+    cols: 8, rows: 8, seed,
+    spawns: content.roster.contestants.map((_, i) => ({ x: 100 + 80 * i, y: 200 })),
+    hunterSpawns: content.roster.gladiators.map((_, i) => ({ x: 300 + 200 * i, y: 1100 })),
+  }).map });
+  const room = await h.created(5), owner = h.joined(room, { ownerKey: room.ownerKey });
+  owner.send({ type: 'start' });
+  const writer = h.writers.get(room.id);
+  try {
+    const inheritedKit = writer.frames[0].state.players.find(p => p.role === 'gladiator').kit;
+    const joined = h.joined(room, { role: 'gladiator', name: 'Hunter' });
+    const welcome = joined.messages.find(m => m.type === 'welcome');
+    const slot = welcome.state.self.playerIdx;
+    assert.equal(welcome.state.players[slot].kit, inheritedKit);
+    for (const [index, input] of [{ ultimate: true }, { draft: 1 }, { recover: true }].entries()) {
+      joined.send({ type: 'input', seq: index + 1, tick: room.match.tick + 1, ...input });
+      h.wake(50);
+    }
+    h.service.disconnect(joined.session);
+    for (let i = 0; i < 5; i++) h.wake(50);
+    owner.send({ type: 'finish' });
+    await room.finalization;
+    const archive = JSON.parse(JSON.stringify({ ...writer.header, frames: writer.frames }));
+    assert.equal(archive.setup.content.id, content.id);
+    const spent = archive.frames.flatMap(f => f.commands ?? []).filter(c => c.type === 'command' && c.id === welcome.id);
+    assert.deepEqual(spent.map(c => [c.input.ultimate, c.input.draft, c.input.recover]), [
+      [true, undefined, undefined], [undefined, 1, undefined], [undefined, undefined, true],
+    ]);
+    const activated = archive.frames.find(f => f.commands?.some(c => c.type === 'command' && c.input.ultimate));
+    assert.equal(activated.state.players[slot].kit, inheritedKit);
+    assert.ok(activated.state.players[slot].hunter.ultimateUntil > activated.state.tick);
+    assert.ok(activated.state.players[slot].build.ultimateCd > 0);
+    const committed = archive.frames.filter(f => f.botCommandDigest !== undefined);
+    assert.ok(committed.length >= 8);
+    assert.deepEqual(await verifyBotCommands(archive), { ticks: committed.length });
+  } finally { await h.service.close(); }
+});
+
 test('a refused paused teleport still publishes the terminal frame', async () => {
   const { h, room, owner, dev, writer } = await optInRoom(1);
   try {

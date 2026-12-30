@@ -127,7 +127,8 @@ export function joinGame(s: Game, id: PlayerId, role: Role = 'contestant', kit: 
   const p = slot === undefined ? s.players.find(p => p.bot && p.role === role && p.status === 'active') : s.players[slot];
   if (!p || !p.bot || p.role !== role) return null;
   p.id = id; p.name = playerName(name); p.bot = false;
-  if (hasKit(s, kit)) p.kit = kit;
+  // A live hunter handover inherits the body, kit and its drafts together.
+  if (hasKit(s, kit) && !(slot !== undefined && s.content.gladiators && role === 'gladiator')) p.kit = kit;
   indexRoster(s.players, true);
   startConnection(p); clearRoute(p);
   return p;

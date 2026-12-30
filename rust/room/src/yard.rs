@@ -287,6 +287,9 @@ fn observed(p: &Person, (x, y): Place) -> Observed {
         weapon: 0,
         cloak: 0,
         revealed: 0,
+        hunter: None,
+        frost: None,
+        slam_at: None,
         x,
         y,
     }

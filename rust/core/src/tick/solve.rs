@@ -105,6 +105,7 @@ impl BeforeSolve<'_> {
 
 #[derive(Default)]
 pub struct Solved {
+    pub wall_impacts: BTreeMap<ActorId, f64>,
     bodies: BTreeMap<BodyId, SolvedBody>,
     broken: BTreeSet<HookId>,
     pub contacts: Vec<Contact>,
@@ -355,6 +356,15 @@ impl Bodies {
             self.insert(BodyId::Actor(id), spec.clone());
         }
         self.actor_specs.insert(id, spec);
+    }
+
+    pub(super) fn actor_contacts(&mut self, tuning: super::gladiators::ImpactTuning) {
+        self.engine.actor_contacts(physics::ActorContact {
+            soft: tuning.soft_speed,
+            hard: tuning.hard_speed,
+            bounce: tuning.restitution,
+            safe: tuning.safe_speed,
+        });
     }
 
     pub(super) fn actor_spec(&self, id: ActorId) -> Option<&BodySpec> {
@@ -972,7 +982,16 @@ impl Bodies {
             .collect();
         self.stale.extend(bodies_moved(&bodies, &self.solid_props));
         self.redraw_stale();
+        let mut wall_impacts = BTreeMap::<ActorId, f64>::new();
+        for (slot, speed) in self.engine.wall_impacts() {
+            if let Some(BodyId::Actor(id)) = self.engine.id(slot) {
+                // Two faces at a seam still make one impact.
+                let hardest = wall_impacts.entry(id).or_default();
+                *hardest = hardest.max(speed);
+            }
+        }
         Solved {
+            wall_impacts,
             bodies,
             broken,
             contacts,
@@ -992,6 +1011,10 @@ pub struct AfterSolve<'a> {
 }
 
 impl<'a> AfterSolve<'a> {
+    pub(super) fn wall_impacts(&self) -> &'a BTreeMap<ActorId, f64> {
+        &self.moved.wall_impacts
+    }
+
     pub(super) fn new(moved: &'a Solved, bodies: &'a Bodies) -> Self {
         Self {
             moved,
@@ -1013,6 +1036,18 @@ impl<'a> AfterSolve<'a> {
             [at[0] - radius, at[1] - radius],
             [at[0] + radius, at[1] + radius],
         )
+    }
+
+    /// A physical strike can hit a barrel, but cannot reach through any intervening solid prop.
+    pub(super) fn prop_blocks(&self, from: Point, to: Point, target: BodyId) -> bool {
+        let min = [from[0].min(to[0]), from[1].min(to[1])];
+        let max = [from[0].max(to[0]), from[1].max(to[1])];
+        self.bodies.moving_near(min, max).into_iter().any(|id| {
+            id != target
+                && self.bodies.prop_index.get(&id).is_some_and(|&index| {
+                    crate::swept::segment_shape_distance(from, to, &self.solid_props[index]) == 0.0
+                })
+        })
     }
 
     /// How many moving bodies there are, and how many of them are items.

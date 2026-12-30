@@ -1,10 +1,17 @@
 // Family 05 vector masters. Every costume uses the same local, forward-right
 // coordinates. White masks carry the slot hues or the hunter's kit colour.
-import { CONTESTANT_SLOTS } from './appearance.js';
+import { CONTESTANT_SLOTS, hunterTint } from './appearance.js';
+import { css } from './palette.js';
 import { silhouetteWidth } from './silhouette-pen.js';
 import { actorAssets } from './actor-art-catalog.js';
 
-const costumes = ['warden', 'specter', 'striker'];
+const costumes = ['warden', 'specter', 'striker', 'pyromaniac', 'frost', 'hook', 'brawler'];
+const weapons = Object.fromEntries(['pyromaniac', 'frost', 'hook', 'brawler'].map(kit => {
+  const forearm = kit === 'brawler';
+  return [kit, Object.freeze({ texture: `actor-${kit}-weapon`, width: forearm ? 24 : 30,
+    height: 16, originX: forearm ? 6 / 24 : 5 / 30, originY: .5,
+    mount: forearm ? 'forearm' : 'held' })];
+}));
 const svg = (content, viewBox, attributes = '', pen = 2.5) =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${attributes} viewBox="${viewBox}">` +
   `<g stroke-width="${pen}" stroke-linejoin="round" stroke-linecap="round">${content}</g></svg>`;
@@ -16,7 +23,8 @@ const pens = [.75, .875, 1, 1.125, 1.25, 1.375, 1.5, 1.7, 1.9, 2.1, 2.33, 2.5, 2
 // Two texels per local unit match the gladiator body without oversampling arms.
 const contestantLayers = Object.values(CONTESTANT_SLOTS).flatMap(slot =>
   slot.designs.map(name => `contestant-${name}`));
-const sheets = [...costumes.map(name => `${name}-cloth`), 'sleeve', 'forearm', ...contestantLayers].map(name => {
+const sheets = [...costumes.map(name => `${name}-cloth`), ...Object.keys(weapons).map(name => `${name}-weapon`),
+  'sleeve', 'forearm', ...contestantLayers].map(name => {
   const [, , width, height] = actorAssets[name].viewBox.split(/\s+/).map(Number);
   return { name, width: width * 2, height: height * 2 };
 });
@@ -50,7 +58,35 @@ export function registerActorFrames(textures) {
 
 export function actorCostume(player) {
   if (player.role !== 'gladiator') return 'contestant';
+  if (player.kit === 'hook' && player.hunter == null) return 'warden';
   return costumes.includes(player.kit) ? player.kit : 'warden';
+}
+
+// Held assets face right with the grip at their origin. Piston gloves replace
+// the existing forearm image, preserving its elbow pivot and mirrored motion.
+export function actorWeapon(player) {
+  if (player.role !== 'gladiator' || player.hunter == null) return null;
+  return Object.hasOwn(weapons, player.kit) ? weapons[player.kit] : null;
+}
+
+// Reuse the arena cuts in the HUD at a fixed pose and full light.
+const portraits = new Map();
+export function hunterPortrait(player, kits) {
+  const mount = actorWeapon(player);
+  if (!mount) return null;
+  const kit = player.kit, tint = css(hunterTint(player, kits));
+  const saved = portraits.get(kit);
+  if (saved?.tint === tint) return saved.url;
+  const art = layer => actorAssets[kit + '-' + layer].content;
+  const hand = mount.mount === 'forearm' ? art('weapon') : actorAssets.forearm.content;
+  const arm = `<g transform="translate(-2 11) rotate(32)">${actorAssets.sleeve.content}
+    <g transform="translate(9 0) rotate(-54)">${hand}</g></g>`;
+  const weapon = mount.mount === 'held' ? `<g transform="translate(8 11)">${art('weapon')}</g>` : '';
+  const face = art('identity').replaceAll('fill="#fff"', `fill="${tint}"`);
+  const pose = `${arm}<g transform="scale(1 -1)">${arm}</g>${weapon}${art('cloth')}${face}${art('face')}`;
+  const url = data(svg(pose, '-25 -29 58 58', '', 3));
+  portraits.set(kit, { tint, url });
+  return url;
 }
 
 export function actorPenTier(zoom, marker) {

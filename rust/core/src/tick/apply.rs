@@ -418,6 +418,7 @@ pub struct Event {
 /// Data emitted by resolve. Claims and placement requests retain their mechanic's typed
 /// payload. Apply commits them in separate stages using the corresponding rule.
 pub struct Effects<C, P> {
+    pub kits: Vec<super::gladiators::KitEffect>,
     pub vitals: Vec<(ActorId, VitalEffect)>,
     pub statuses: Vec<(ActorId, Status, StatusEffect)>,
     pub impulses: Vec<(BodyId, Point)>,
@@ -436,6 +437,7 @@ pub struct Effects<C, P> {
 impl<C, P> Default for Effects<C, P> {
     fn default() -> Self {
         Self {
+            kits: Vec::new(),
             vitals: Vec::new(),
             statuses: Vec::new(),
             impulses: Vec::new(),
@@ -654,7 +656,12 @@ pub(super) fn credit_eliminations(
             record.kills = record.kills.saturating_add(1);
         }
         commit.facts.push(Fact::KillCredited { actor, target });
-        if actor.kind == ActorKind::Gladiator {
+        if actor.kind == ActorKind::Gladiator
+            && state
+                .actors
+                .get(&actor)
+                .is_none_or(|record| record.hunter.is_none())
+        {
             commit.carried.push(Carried::KillReward { actor });
         }
         commit
@@ -674,7 +681,9 @@ pub(super) fn reward_kills(state: &mut State, inbound: &[Inbound], facts: &mut V
         let Inbound::Carried(Carried::KillReward { actor }) = *entry else {
             continue;
         };
-        if let Some(record) = state.actors.get_mut(&actor) {
+        if let Some(record) = state.actors.get_mut(&actor)
+            && record.hunter.is_none()
+        {
             record.level = record.level.saturating_add(1).min(4);
             record.vitals.grow(20.0, 45.0);
             record.deadlines.skill_ready_at = 0;

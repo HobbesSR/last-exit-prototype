@@ -15,7 +15,7 @@ test('closed enum tables preserve the established vocabulary order', () => {
     assert.equal(Object.isFrozen(table), true);
   }
   assert.deepEqual(ROLES, ['contestant', 'gladiator']);
-  assert.deepEqual(KITS, ['warden', 'specter', 'striker', 'hook']);
+  assert.deepEqual(KITS, ['warden', 'specter', 'striker', 'hook', 'pyromaniac', 'frost', 'brawler']);
   assert.deepEqual(WEAPONS, ['pistol', 'rifle', 'shotgun', 'smg']);
   assert.deepEqual(PHASES, ['live', 'finished']);
   assert.deepEqual(AMMO_FAMILIES, ['pistol', 'automatic', 'shotgun']);

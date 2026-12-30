@@ -48,6 +48,54 @@ export const actorAssets = {
     "viewBox": "-32.5 -32.5 65 65",
     "content": "<path fill=\"#a24a39\" d=\"M-12-4H5V4H-12Z\"/><path fill=\"#ffe3a7\" d=\"M-10-7H4V-4H-12ZM-12 4H4V7H-10Z\"/><path fill=\"#202836\" d=\"M4-12Q14-9 14 0T4 12L6 0Z\"/><path fill=\"#fff0bd\" d=\"M7-9Q14-4 11 3L7 9L9 0Z\"/>"
   },
+  "pyromaniac-cloth": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#594c45\" stroke=\"#211f29\" d=\"M-15-17Q-20-15-20-9V9Q-20 15-15 17L5 15V-15Z\"/>\n<g fill=\"#8d9699\" stroke=\"#211f29\"><rect x=\"-18\" y=\"-21\" width=\"19\" height=\"11\" rx=\"5\"/><rect x=\"-18\" y=\"10\" width=\"19\" height=\"11\" rx=\"5\"/></g>\n<path fill=\"#252d35\" stroke=\"#211f29\" d=\"M-18-16H-21V-11H-18M-18 11H-21V16H-18\"/>\n<path fill=\"#c9c4ab\" d=\"M-14-21H-10V-10H-14ZM-14 10H-10V21H-14Z\"/>\n<path fill=\"#393b43\" stroke=\"#211f29\" d=\"M-11-11Q-3-17 7-10L14-4V4L7 10Q-3 17-11 11Q-17 0-11-11Z\"/>"
+  },
+  "pyromaniac-identity": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#fff\" d=\"M-10-9Q-3-14 5-9L8-6Q3-4 3 0Q3 4 8 6L5 9Q-3 14-10 9Q-14 0-10-9Z\"/>\n<path fill=\"#fff\" d=\"M-8-19H-2V-13H-8ZM-8 13H-2V19H-8Z\"/>"
+  },
+  "pyromaniac-face": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#242730\" d=\"M3-9L10-7L14-3V3L10 7L3 9L5 3V-3Z\"/>\n<path fill=\"#fff0bd\" d=\"M6-6L10-5L12-2V2L10 5L6 6L7 2V-2Z\"/>\n<path fill=\"#647580\" d=\"M9-3H15V3H9Z\"/><path fill=\"#252d35\" d=\"M11-2H15V2H11Z\"/>\n<path fill=\"#e4d5b2\" d=\"M-10-7L-6-9L-4-8L-8-6Z\"/>"
+  },
+  "frost-cloth": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#7f999f\" stroke=\"#142a38\" d=\"M-21-13L-16-19H-6L2-13V13L-6 19H-16L-21 13Z\"/>\n<path fill=\"#354e61\" d=\"M-19-10H-14V10H-19ZM-12-16H-8V16H-12ZM-6-15H-3V15H-6Z\"/>\n<path fill=\"#d1ded9\" d=\"M-19-12L-16-16H-14V-12ZM-19 12L-16 16H-14V12Z\"/>\n<path fill=\"#516777\" stroke=\"#142a38\" d=\"M-10-12L1-15L11-10L15-4V4L11 10L1 15L-10 12L-15 5V-5Z\"/>"
+  },
+  "frost-identity": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#fff\" d=\"M-9-10L0-12L7-9L4-4V4L7 9L0 12L-9 10L-12 4V-4Z\"/>\n<path fill=\"#fff\" d=\"M-18-13L-15-17H-13V-13ZM-18 13L-15 17H-13V13Z\"/>"
+  },
+  "frost-face": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#203747\" d=\"M5-10L11-7L14-3V3L11 7L5 10L7 3V-3Z\"/>\n<path fill=\"#e1ffed\" d=\"M8-7L11-4V4L8 7L9 2V-2Z\"/>\n<path fill=\"#a7cbd5\" d=\"M-10-4L-4-9L-1-8L-7-2Z\"/>\n<path fill=\"#466779\" d=\"M-9 5L-5 8L1 9L-1 11L-7 9Z\"/>"
+  },
+  "hook-cloth": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#746b57\" stroke=\"#24252b\" d=\"M-17-13H-2L6-7V14L0 20H-15L-20 15V-7Z\"/>\n<circle cx=\"-14\" cy=\"-8\" r=\"9\" fill=\"#9caaa6\" stroke=\"#24252b\"/>\n<circle cx=\"-14\" cy=\"-8\" r=\"6\" fill=\"#3c4b53\"/>\n<path fill=\"#879899\" d=\"M-19-11H-9V-9H-19ZM-20-7H-8V-5H-20Z\"/>\n<path fill=\"#b6b0a0\" d=\"M-18 10H-7V15H-18Z\"/>\n<path fill=\"#374550\" stroke=\"#24252b\" d=\"M-9-10Q0-15 9-9L14-3V4L8 11Q-2 16-11 8Q-14-1-9-10Z\"/>"
+  },
+  "hook-identity": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#fff\" d=\"M-8-8Q0-12 6-8L8-5L4-2V4L7 7Q-1 12-8 7Q-12 0-8-8Z\"/>\n<path fill=\"#fff\" d=\"M-13 16H-4L-1 13V17L-4 19H-13Z\"/>"
+  },
+  "hook-face": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#272b32\" d=\"M4-8L10-5L13-2V5L8 9L3 7L6 3V-2Z\"/>\n<path fill=\"#ffedb5\" d=\"M7-5L11-2V3L7 5L8 1Z\"/>\n<path fill=\"#adbbb4\" d=\"M7 7L11 5L12 7L8 10L3 9L3 7Z\"/>\n<circle cx=\"-14\" cy=\"-8\" r=\"2.3\" fill=\"#e3d1a6\"/>\n<path fill=\"#e3d1a6\" d=\"M-8-6L-4-8L-1-7L-6-5Z\"/>"
+  },
+  "brawler-cloth": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#726f6c\" stroke=\"#272630\" d=\"M-13-11L-9-16H2L6-11V11L2 16H-9L-13 11Z\"/>\n<path fill=\"#c1b7a2\" d=\"M-11-11L-8-14H0L2-11ZM-11 11L-8 14H0L2 11Z\"/>\n<path fill=\"#283849\" stroke=\"#272630\" d=\"M-11-8Q-6-14 2-12L10-8L14-2V4L9 10Q0 15-9 9Q-15 1-11-8Z\"/>"
+  },
+  "brawler-identity": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#fff\" d=\"M-9-7Q-5-12 2-10L7-8L4-3V4L7 7Q0 11-7 7Q-12 1-9-7Z\"/>\n<path fill=\"#fff\" d=\"M-10-13H1V-11H-10ZM-10 11H1V13H-10Z\"/>"
+  },
+  "brawler-face": {
+    "viewBox": "-32.5 -32.5 65 65",
+    "content": "<path fill=\"#2d2933\" d=\"M4-8L10-5L13-1V4L9 8L4 7L6 3V-2Z\"/>\n<path fill=\"#ffe8b4\" d=\"M7-5L10-3L11 1L8 3L7 1Z\"/>\n<path fill=\"#b8c4bf\" d=\"M5 6L10 4L11 6L7 9L3 8Z\"/>\n<path fill=\"#ddd0b1\" d=\"M-7-7L-3-9L0-8L-5-6Z\"/>"
+  },
   "sleeve": {
     "viewBox": "-7 -8 24 16",
     "content": "<rect x=\"-5\" y=\"-5.2\" width=\"18.5\" height=\"10.4\" rx=\"5.2\" fill=\"#5d7280\" stroke=\"#101a24\"/><path fill=\"#354754\" d=\"M0-4H6L3 4H0Q-7 0 0-4Z\"/>"
@@ -71,5 +119,21 @@ export const actorAssets = {
   "contestant-roll": {
     "viewBox": "-21.5 -21.5 43 43",
     "content": "<g stroke=\"#101a24\">\n  <rect x=\"-19\" y=\"-16\" width=\"10\" height=\"32\" rx=\"4\" fill=\"#fff\"/>\n  <path stroke-width=\"3\" d=\"M-19-8H-9M-19 8H-9\"/>\n</g>"
+  },
+  "pyromaniac-weapon": {
+    "viewBox": "-5 -8 30 16",
+    "content": "<path fill=\"#626e73\" stroke=\"#211f29\" d=\"M-2-3H5L11-4L22-3V3L11 4L5 3H-2Z\"/>\n<path fill=\"#d1b17a\" d=\"M5-3H10V3H5Z\"/><path fill=\"#333b44\" d=\"M12-3H15V3H12ZM18-3H22V3H18Z\"/>\n<path fill=\"#e7c28b\" d=\"M1-2H4V2H1Z\"/>\n<path fill=\"#42434a\" stroke=\"#211f29\" d=\"M-2 2L-2 5H3L5 2\"/>"
+  },
+  "frost-weapon": {
+    "viewBox": "-5 -8 30 16",
+    "content": "<path fill=\"#74909b\" stroke=\"#142a38\" d=\"M-2-4H7L10-5H22V-2H10V2H22V5H10L7 4H-2Z\"/>\n<path fill=\"#d6eee5\" d=\"M10-4H21V-3H10ZM10 3H21V4H10Z\"/>\n<path fill=\"#2d495b\" d=\"M-1-3H4V3H-1Z\"/>\n<path fill=\"#8dc9d1\" d=\"M5-3H8V3H5Z\"/>"
+  },
+  "hook-weapon": {
+    "viewBox": "-5 -8 30 16",
+    "content": "<path fill=\"#80908e\" stroke=\"#24252b\" d=\"M-2-5H7L10-4H20V4H10L7 5H-2Z\"/>\n<path fill=\"#d0bc8a\" d=\"M1-4H7V4H1Z\"/>\n<path fill=\"#374550\" d=\"M9-1H21V1H9ZM17-4H20V-1H17ZM17 1H20V4H17Z\"/>\n<path fill=\"#c5cfbf\" d=\"M9-3H15V-2H9ZM9 2H15V3H9Z\"/>"
+  },
+  "brawler-weapon": {
+    "viewBox": "-6 -8 24 16",
+    "content": "<path fill=\"#737e84\" stroke=\"#272630\" d=\"M-3-3L1-4H7L9-5H13L15-3V3L13 5H9L7 4H1L-3 3Z\"/>\n<path fill=\"#303d4c\" d=\"M0-3H3V3H0ZM7-4H9V4H7Z\"/>\n<path fill=\"#c9d4ce\" d=\"M3-2H7V0H3Z\"/>\n<path fill=\"#d9b582\" d=\"M10-4H13L14-2V2L13 4H10Z\"/>\n<path fill=\"#494b56\" d=\"M10-1H14V1H10Z\"/>"
   }
 };

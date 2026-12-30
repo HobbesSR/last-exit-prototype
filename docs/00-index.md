@@ -46,7 +46,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [11.2-art-bible.md](11.2-art-bible.md) | Last Exit art bible, shared street study and editable examples for all six families |
 | [12-player-requirements.md](12-player-requirements.md) | The non-negotiable player requirements (P-numbers), current roles and [12.1](12.1-gladiator-kits.md) pre-alpha gladiator designs |
 | [13-accepted-features.md](13-accepted-features.md) | Accepted features (F-numbers): direction and per-feature implementation status |
-| [14-match-rules.md](14-match-rules.md) | Implemented defaults: capacities, inventory, objective, traps, timings, lifecycle; the rules version (14.1 equipment, items and loot) |
+| [14-match-rules.md](14-match-rules.md) | Implemented defaults, capacities, objective, timing and rules version. [14.1](14.1-equipment-and-loot.md) covers equipment and loot, [14.2](14.2-gladiator-overhaul.md) the playable gladiator experiment. |
 | [15-information-rules.md](15-information-rules.md) | What each viewer may know: sight, projections, spectators, privacy |
 | [16-deferred.md](16-deferred.md) | Settled decisions, and requirements deliberately postponed |
 | [17-open-questions.md](17-open-questions.md) | Guide to the question records and verbatim answers (17.1–17.9, including the gladiator interview in 17.9 and the archived 17.7) |

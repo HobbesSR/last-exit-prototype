@@ -36,6 +36,9 @@ export function sanitizeInput(input: PlayerInput, seq: number): SanitizedInput {
       ? { from: input.moveSlot.from, to: input.moveSlot.to } : undefined,
     // Added only when sent, so inputs without L2 commands keep their recorded shape.
     ...(input.reload === true ? { reload: true as const } : {}),
+    ...(input.ultimate === true ? { ultimate: true } : {}),
+    ...(input.recover === true ? { recover: true } : {}),
+    ...(integer(input.draft) && input.draft > 0 && input.draft <= 65535 ? { draft: input.draft } : {}),
     ...(input.dropAmmo && isAmmoFamily(input.dropAmmo.family) && safeInteger(input.dropAmmo.count) && input.dropAmmo.count > 0 && input.dropAmmo.count <= MAX_AMMO_DROP
       ? { dropAmmo: { family: input.dropAmmo.family, count: input.dropAmmo.count } } : {}),
     // A station id is checked against the map when spent; here only its size is bounded.

@@ -41,13 +41,13 @@ export const SETS = {
   client: {
     about: 'what the browser draws and how it presents and buffers frames',
     fast: ['actor-art', 'art-state', 'art-tools', 'appearance', 'appearance-names', 'event-light', 'eye', 'camera-director', 'palette', 'snapshot-buffer', 'arena-socket', 'lab-walk', 'diagnostics-episodes', 'tile-recorder', 'blood', 'svg-art', 'svg-art-roundtrip', 'art-drawers', 'art-params', 'art-overdraw', 'dev-nav', 'interface-tokens'],
-    browser: ['art-witness', 'art-lab', 'overhead', 'dev-view', 'containers', 'blood'],
-    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts',
+    browser: ['art-witness', 'art-lab', 'overhead', 'dev-view', 'containers', 'blood', 'gladiator-hud'],
+    sources: ['public/**', 'shared/relational-frame.ts', 'shared/blood.ts', 'shared/appearance-names.ts', 'shared/gladiator-cards.ts',
       'shared/run-geometry.ts', 'shared/building-styles.ts', 'shared/runtime-tuning.ts'],
   },
   simulation: {
     about: 'game rules, items, bots, navigation, sight and projections, and the legacy generator',
-    fast: ['simulation', 'player-relations', 'boundary-core', 'tick-match', 'tick-adapter', 'tick-codec-parity', 'new-tick-match', 'characterization-physics', 'equipment', 'loot-tiers', 'loot-containers', 'explosive-barrel', 'item-*', 'ground-items', 'cache-preparation', 'traps', 'transit',
+    fast: ['simulation', 'player-relations', 'boundary-core', 'tick-match', 'tick-adapter', 'tick-codec-parity', 'new-tick-match', 'characterization-physics', 'equipment', 'loot-tiers', 'loot-containers', 'explosive-barrel', 'item-*', 'ground-items', 'cache-preparation', 'traps', 'transit', 'gladiator-*',
       'utility-use', 'hearing', 'hearing-bots', 'hunting', 'hunter-planning', 'discovery', 'visibility', 'view', 'view-items',
       'presentation', 'frame-layers', 'rewind', 'reloading', 'input-queue', 'input-clock',
       'movement-preparation', 'bot-discovery', 'bot-memory', 'navigation-knowledge', 'core-navigation', 'map-boundary', 'map-sealed', 'route', 'boundaries', 'arena', 'playability',

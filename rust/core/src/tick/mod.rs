@@ -11,6 +11,7 @@ mod combat;
 mod content;
 mod discovery;
 mod drive;
+pub mod gladiators;
 mod hazards;
 mod hearing;
 mod hook;
@@ -159,6 +160,7 @@ pub struct IntakeView<'a> {
 #[derive(Default)]
 pub struct Intake {
     pub aim: BTreeMap<ActorId, f64>,
+    pub hunters: BTreeMap<ActorId, gladiators::Hunter>,
     pub sneak: BTreeMap<ActorId, bool>,
     pub boosts: BTreeMap<ActorId, Window>,
     pub dashes: BTreeMap<ActorId, Option<Dash>>,
@@ -348,6 +350,7 @@ pub struct Scenario {
     bounds: Option<[f64; 4]>,
     sight: Option<(Arc<SightIndex>, Arc<GateSet>)>,
     floor: Option<Floor>,
+    impacts: Option<gladiators::ImpactTuning>,
     hazard_areas: Vec<[f64; 4]>,
     hazard_wall: Option<hazards::Wall>,
     discovery: Option<discovery::Sampler>,
@@ -511,6 +514,9 @@ impl Scenario {
         let ids = Ids::from_state(&self.state);
         let sites = interaction::Sites::new(&self.state, self.reaches);
         let mut bodies = Bodies::for_opening(&self.state);
+        if let Some(tuning) = self.impacts {
+            bodies.actor_contacts(tuning);
+        }
         for (id, spec) in self.body_specs {
             if let BodyId::Actor(actor) = id {
                 bodies.seed_actor(actor, spec, self.state.active(actor));
@@ -757,6 +763,9 @@ impl Match {
             bodies: &bodies,
         };
         let intents = mechanics.intake(before, &inbound, &commands, &mut writes);
+        for (id, hunter) in writes.hunters {
+            self.state.actors.get_mut(&id).expect("hunter").hunter = Some(hunter);
+        }
         for (id, aim) in writes.aim {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.aim = aim;
@@ -906,7 +915,11 @@ impl Match {
                 Observation::Join { actor, .. } | Observation::Leave { actor } => {
                     if let Some(record) = self.state.actors.get_mut(&actor) {
                         record.bot = matches!(observation, Observation::Leave { .. });
-                        if let Observation::Join { kit: Some(kit), .. } = observation {
+                        // A live draft belongs to the seat and its kit, even across handovers.
+                        if let Observation::Join { kit: Some(kit), .. } = observation
+                            && record.hunter.is_none()
+                            && !matches!(kit, Kit::Pyromaniac | Kit::Frost | Kit::Brawler)
+                        {
                             record.kit = Some(kit);
                         }
                         // A bot sees the world directly and is compensated for nothing.
@@ -1187,6 +1200,7 @@ impl Match {
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let rules = mechanics.before_merge(&mut self.state, tick);
         let (deaths, bled) = apply::merge(&mut self.state, self.seed, tick, rules, &mut effects);
+        gladiators::apply_effects(&mut self.state, tick, effects.kits);
         mechanics.after_merge(
             &mut self.state,
             ApplyStage {

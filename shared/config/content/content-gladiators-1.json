@@ -1,0 +1,182 @@
+{
+  "id": "content-gladiators-1",
+  "extends": "content-23",
+  "roster": {
+    "contestants": [
+      "Mica",
+      "Juno",
+      "Patch",
+      "Pip",
+      "Nova",
+      "Rook",
+      "Echo",
+      "Sol",
+      "Ike",
+      "Raya",
+      "Dust",
+      "Lake",
+      "Lou",
+      "Quill",
+      "Max"
+    ],
+    "gladiators": [
+      {
+        "name": "FUSE",
+        "kit": "pyromaniac"
+      },
+      {
+        "name": "RIME",
+        "kit": "frost"
+      },
+      {
+        "name": "RIVET",
+        "kit": "brawler"
+      }
+    ]
+  },
+  "kits": {
+    "pyromaniac": {
+      "name": "Pyromaniac",
+      "color": 16740405,
+      "skill": "Jet boost",
+      "damage": 9,
+      "cooldown": 65,
+      "profile": {
+        "health": 174,
+        "mass": 1.55,
+        "speed": 1,
+        "traction": 1.06,
+        "braking": 1,
+        "impactScale": 0.72,
+        "attackTicks": 3,
+        "range": 200,
+        "arcCos": 0.87,
+        "skillTicks": 7,
+        "ultimateCooldown": 620,
+        "ultimateTicks": 92
+      }
+    },
+    "frost": {
+      "name": "Ice hunter",
+      "color": 6745087,
+      "skill": "Shatter",
+      "damage": 13,
+      "cooldown": 68,
+      "profile": {
+        "health": 160,
+        "mass": 1.45,
+        "speed": 0.96,
+        "traction": 1.24,
+        "braking": 1.25,
+        "impactScale": 0.78,
+        "attackTicks": 10,
+        "range": 420,
+        "arcCos": 0.994,
+        "skillTicks": 6,
+        "ultimateCooldown": 560,
+        "ultimateTicks": 28
+      }
+    },
+    "hook": {
+      "name": "Hook",
+      "color": 15257692,
+      "skill": "Tow line",
+      "damage": 12,
+      "cooldown": 104,
+      "profile": {
+        "health": 214,
+        "mass": 2.45,
+        "speed": 0.91,
+        "traction": 0.84,
+        "braking": 1.15,
+        "impactScale": 0.58,
+        "attackTicks": 12,
+        "range": 300,
+        "arcCos": 0.96,
+        "skillTicks": 10,
+        "ultimateCooldown": 620,
+        "ultimateTicks": 140
+      }
+    },
+    "brawler": {
+      "name": "Brawler",
+      "color": 15891932,
+      "skill": "Sidestep",
+      "damage": 26,
+      "cooldown": 36,
+      "profile": {
+        "health": 195,
+        "mass": 1.9,
+        "speed": 1.06,
+        "traction": 1.32,
+        "braking": 1.42,
+        "impactScale": 0.62,
+        "attackTicks": 7,
+        "range": 83,
+        "arcCos": 0.77,
+        "skillTicks": 6,
+        "ultimateCooldown": 560,
+        "ultimateTicks": 125
+      }
+    }
+  },
+  "transitTime": {
+    "base": 16,
+    "perUnit": 0.003
+  },
+  "gladiators": {
+    "cardHealth": [11, 13, 26, 17, 17, 16, 32, 19, 13, 16],
+    "cardPower": [0.13, 0.10, 0.03, 0.06, 0.08, 0.08, 0, 0.04, 0.08, 0.07],
+    "recoverTicks": 50,
+    "respawn": {
+      "populationBands": 4,
+      "deathBands": 4,
+      "firstTicks": 200,
+      "lastTicks": 600,
+      "repeatTicks": 100,
+      "capTicks": 900
+    },
+    "impact": {
+      "softSpeed": 245,
+      "hardSpeed": 550,
+      "restitution": 0.48,
+      "safeSpeed": 340,
+      "damagePerSpeed": 0.21,
+      "maximumDamage": 72
+    },
+    "jet": {
+      "heatPerTick": 2.3,
+      "coolPerTick": 1.8,
+      "lockTicks": 36,
+      "speed": 495,
+      "turn": 0.24,
+      "ultimateSpeed": 575,
+      "ultimateTurn": 0.145,
+      "auraRadius": 105,
+      "auraDamage": 17
+    },
+    "ice": {
+      "duration": 42,
+      "decay": 12,
+      "slowPerMark": 0.14,
+      "shatter": 8,
+      "waveRange": 595,
+      "waveCos": 0.68,
+      "shield": 22,
+      "shieldDelay": 100
+    },
+    "winch": {
+      "spread": 0.105,
+      "reload": 23,
+      "reset": 10
+    },
+    "punch": {
+      "chargeTicks": 13,
+      "dashSpeed": 505,
+      "lungeTicks": 7,
+      "force": 600,
+      "chargeBonus": 34,
+      "shockRadius": 120
+    }
+  }
+}

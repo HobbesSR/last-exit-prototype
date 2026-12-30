@@ -147,6 +147,16 @@ test('wire input: L2 commands are validated and absent unless sent, so older inp
   assert.deepEqual(sanitizeInput({ dropAmmo: { family: 'shotgun', count: 6, extra: 1 } }, 9).dropAmmo, { family: 'shotgun', count: 6 });
 });
 
+test('wire input: gladiator commands are one-shot and bounded', () => {
+  const plain = sanitizeInput({}, 1);
+  for (const key of ['ultimate', 'recover', 'draft']) assert.equal(Object.hasOwn(plain, key), false);
+  const { ultimate, recover, draft } = sanitizeInput({ ultimate: true, recover: true, draft: 65535 }, 2);
+  assert.deepEqual({ ultimate, recover, draft }, { ultimate: true, recover: true, draft: 65535 });
+  for (const draft of [0, -1, 1.5, 65536, '1', NaN]) assert.equal(sanitizeInput({ draft }, 3).draft, undefined);
+  assert.equal(sanitizeInput({ ultimate: 1, recover: false }, 4).ultimate, undefined);
+  assert.equal(sanitizeInput({ ultimate: 1, recover: false }, 4).recover, undefined);
+});
+
 test('the owner sees reserves and reload progress; other players and older content do not', async t => {
   const map = arena();
   map.items.push({ id: 'shells', kind: 'ammo', family: 'shotgun', count: 4, x: 200, y: 260 });
