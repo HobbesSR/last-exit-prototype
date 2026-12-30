@@ -79,7 +79,8 @@ export async function createGame(seed: number, map: GameMap, content?: MatchCont
   Object.freeze(s.gates);
   // Seed the sight masks and pin the setup records. `setDoor` updates both. A started match keeps its own state.
   ownDoors(s);
-  for (const key of ['width', 'height', 'obstacles', 'playableArea', 'gates'] as const) Object.defineProperty(s.map, key, { writable: false, configurable: false });
+  if (s.map.tierField) Object.freeze(s.map.tierField);
+  for (const key of ['width', 'height', 'tierField', 'obstacles', 'playableArea', 'gates'] as const) Object.defineProperty(s.map, key, { writable: false, configurable: false });
   if (yieldControl) await yieldControl();
   Object.defineProperty(s, 'version', { value: PHYSICS_VERSION, enumerable: true, writable: false });
   return s;

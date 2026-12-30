@@ -1,5 +1,6 @@
 import { resolveHazards, type HazardDecision } from "../../hazards.ts";
 import { tierField } from "../../tier-field.ts";
+import { smoothMix } from "../../../shared/loot-tiers.ts";
 import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
@@ -745,10 +746,10 @@ export function createLayers(state: LayerContext): Layer[] {
       },
       inspect: (v, { built, x, y }) => {
         if (!built || !state.map) return [];
-        const size = v.built.cellSize;
+        const size = v.built.cellSize, field = tierField(state.map.layout.params, size);
         return hazardDecisions(state.map, v.built)
           .filter(({ region, site }) => region === built.brief.id && Math.floor(site.x / size) === x && Math.floor(site.y / size) === y)
-          .map(({ site, mix, outcome }) => `Hazard: ${site.kind}, mix ${mix.toFixed(2)}, ${outcome}`);
+          .map(({ site, mix, outcome }) => `Hazard: ${site.kind}, mix ${mix}${field ? ` (field ${smoothMix(field, site).toFixed(2)})` : ""}, ${outcome}`);
       },
     },
     {
