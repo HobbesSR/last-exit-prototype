@@ -21,7 +21,7 @@ import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawShapes } from './svg-art.js';
 import { drawFlameField, flameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, SNARE_REACH } from './effect-recipes.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -476,8 +476,15 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
     if (trap.spent || !lit(trap.x, trap.y)) continue;
     const heading = trap.heading || 0, drawOpts = { lod, tint: view.shine(trap.x, trap.y) };
     if (trap.kind === 'mine') {
-      if (!nearView(trap.x, trap.y, 20)) continue;
-      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, rimWidth: pen(28) }, shadow, drawOpts);
+      const burning = trap.warning === true;
+      if (burning) field ??= flameField(contentId);
+      if (!nearView(trap.x, trap.y, burning ? field.mine.blast + 3 : 20)) continue;
+      if (burning) {
+        const { blast, fuse } = field.mine;
+        drawEffect(flameG, FUSE_REACH, trap, { radius: blast, zoom });
+        drawEffect(flameG, FUSE_BURN, trap, { radius: blast * (1 - Math.min(1, trap.cooldown / fuse)), zoom });
+      }
+      images.draw(ART_BINDINGS['trap.mine'], null, null, trap.x, trap.y, 0, { ink, alert: burning, rimWidth: pen(28) }, shadow, drawOpts);
     } else if (trap.kind === 'spider') {
       // Only show the web while visibly away from the nest. The spider stops within
       // 20 units on its way home (tick/hazards.rs). Target identity is private.

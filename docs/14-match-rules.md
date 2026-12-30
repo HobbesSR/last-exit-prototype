@@ -330,6 +330,21 @@ For the hunter exclusions in `content-gladiators-1`, see
 
 Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5 units triggers it once. Turrets target either role within 650 units and fire 12-damage shots on a 35-tick cooldown. Flame cycles last 160 ticks, warn for 40, then fire for 40; cone reach is 240 with wall checks. Spider webs acquire within 240, release targets beyond 360 from home, and grapple within 150 for 10 damage plus 30 ticks of movement slowdown on a 50-tick cooldown. All are prototype balance values.
 
+<a id="mine-fuse"></a>**Mine fuse (#2228), an experiment.** Corey, 2026-12-30: "if a contestant moves over a mine across its full diameter perfectly
+at maximum default contestant speed, they should just barely miss being caught by the explosion."
+
+- **Set.** `content-mine-fuse-1` gives the mine a `fuse` of 21 ticks (1.05 s). `npm run dev:preview` plays it. In every other set the mine
+  still blows at once.
+- **Length.** The straight way across is the trigger's 65 units in and the blast's 120 out, 185 in all, at 9 units a tick without a boost.
+  A step lands anywhere in the 9 units past the trigger's edge, so 20 ticks would catch about half the runners. 21 clears them all by 4 to
+  13 units. Retune the fuse with those three numbers; `tests/mine-fuse.test.js` holds them together.
+- **Rule.** The step that would have set the mine off lights it. Nothing puts it out or resets it, and the blast takes whoever is in
+  range and sight when the fuse ends.
+- **What it asks.** Straight across is the longest way out and turning back the shortest, so a mine catches those who sneak, stop, fight, or
+  cannot run straight. Place mines where that happens.
+- **Warning.** The mine lights up, a ring shows the blast's reach, and a disc fills the ring as the fuse burns
+  ([11.2.6](11.2.6-effects.md)). It does not blink, and the game has no sound yet ([16](16-deferred.md)).
+
 ## Contestant PvP, bots, spawns and gladiator respawn
 
 Contestants can damage each other with projectiles. Bots retaliate immediately; roughly one third have an opportunistic temperament and may initiate fights after 30 seconds within 180 units, expanding to 320 units after two minutes. They avoid shooting directly through a third contestant and seek collision-clear space away from hunters within 170 units while returning fire. Starts are spread by the arrival strategy across its region. No start gets a weapon or a cell, so both take searching (#1677). The former street map's four-block, 400-unit separation is not a promise of the chain map. These distances/times are provisional balance values.

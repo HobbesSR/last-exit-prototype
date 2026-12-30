@@ -166,11 +166,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`EDGE_LINK_PORT must be a port number from 0 to 65535, not ${JSON.stringify(process.env.EDGE_LINK_PORT)}.`); process.exit(1);
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
-  const contentId = process.env.LAST_EXIT_CONTENT || undefined;
-  const stylePrefix = '--building-styles=', lightFlag = '--region-light=types';
+  // The environment wins, so `dev:preview` can run another set than the one it names.
+  const contentPrefix = '--content=', stylePrefix = '--building-styles=', lightFlag = '--region-light=types';
   const args = process.argv.slice(2);
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !Object.hasOwn(regionFlags, arg) && !arg.startsWith(stylePrefix));
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, or ${lightFlag} to light regions by type. Preview flags are ${Object.keys(regionFlags).join(', ')}.`);
+  const contentId = process.env.LAST_EXIT_CONTENT || args.findLast(arg => arg.startsWith(contentPrefix))?.slice(contentPrefix.length) || undefined;
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !Object.hasOwn(regionFlags, arg) && !arg.startsWith(stylePrefix) && !arg.startsWith(contentPrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, ${lightFlag} to light regions by type, or --content=id for a content set. Preview flags are ${Object.keys(regionFlags).join(', ')}.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);

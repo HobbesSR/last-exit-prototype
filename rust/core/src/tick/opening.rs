@@ -429,7 +429,10 @@ impl Place {
 impl MapTrap {
     fn trap(self, named: &BTreeMap<String, ActorId>) -> Trap {
         let kind = match self.kind {
-            MapTrapKind::Mine => TrapKind::Mine { spent: self.spent },
+            MapTrapKind::Mine => TrapKind::Mine {
+                spent: self.spent,
+                warning: self.warning,
+            },
             MapTrapKind::Turret => TrapKind::Turret {
                 aiming: self.aiming,
             },

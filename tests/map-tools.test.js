@@ -12,6 +12,7 @@ import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
+import { contentById } from '../shared/simulation/content.ts';
 import { serverExperiments } from '../map/tools/lab/server-experiments.ts';
 import { run } from './helpers/map-tool.js';
 import { listen } from './helpers/listen.js';
@@ -108,8 +109,9 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
 
 test('preview switches match dev:preview and pass through map and region state', async () => {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
-  const all = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+  const { content, ...all } = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  assert.equal(contentById(content).id, content, 'the match content is no part of the map');
   assert.deepEqual(PREVIEW_ROOM, all);
   // The arena's edge and the tier field are map params, so they are no library switch and no region's parameter.
   const { arenaEdge, tierField, ...flags } = all;

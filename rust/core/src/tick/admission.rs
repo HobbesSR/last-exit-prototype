@@ -509,7 +509,10 @@ mod tests {
             position: at,
             heading: 0.0,
             ready_at: 0,
-            kind: TrapKind::Mine { spent: false },
+            kind: TrapKind::Mine {
+                spent: false,
+                warning: false,
+            },
         }
     }
 

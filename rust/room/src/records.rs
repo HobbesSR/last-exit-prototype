@@ -663,7 +663,11 @@ impl Trap {
             target_id: None,
         };
         match trap.kind {
-            core::TrapKind::Mine { spent } => record.spent = spent,
+            core::TrapKind::Mine { spent, warning } => {
+                record.spent = spent;
+                // Absent until it is lit.
+                record.warning = warning.then_some(true);
+            }
             core::TrapKind::Turret { aiming } => {
                 record.kind = TrapKind::Turret;
                 record.aiming = Some(aiming);

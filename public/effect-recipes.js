@@ -58,6 +58,9 @@ export const SENSOR = [
   disc('reach', 0.08, 180), ring('beam', 1, 0.5, 180),
   { shape: 'spokes', colour: colour('beam'), alpha: 0.5, width: 2, count: 1, scale: 174, msPerRadian: 1200 },
 ];
+/** A lit mine: the blast's reach at once, and a disc that fills it as the fuse burns down. */
+export const FUSE_REACH = [disc('warning', 0.12), { ...ring('warning', 3, 1), pen: true }];
+export const FUSE_BURN = [disc('blast', 0.4)];
 export const WEB = [
   ring('web', 1.5, 0.29),
   { shape: 'spokes', colour: colour('web'), alpha: 0.22, width: 1, count: 8, detail: true },
