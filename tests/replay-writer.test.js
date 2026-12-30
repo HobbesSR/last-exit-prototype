@@ -375,4 +375,6 @@ test('the bot command words a digest covers keep the layout committed recordings
   assert.deepEqual([...words], [
     0, 2 ** 32 + 1, 1, 7, 3, 0.5, -1, 1, 1.25, 0, 1, 1, 2, 0, 1, 1, 5, 9, 1, 4, 1, 1, 5, 1, 1, 3, 1, 1, 2, 6, 1, 8,
     0, 2 ** 32 + 1, 1, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const extended = botCommandWords([command('bot', { ultimate: true, recover: true, draft: 4 })]);
+  assert.deepEqual([...extended.slice(-4)], [1, 1, 1, 4]);
 });

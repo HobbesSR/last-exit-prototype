@@ -158,7 +158,7 @@ impl Movement {
                 consumed_skill.insert(record.owner);
                 Err(HookRelease::Cancelled)
             } else {
-                hook::prepare(self.hook_tuning(record), view, record)
+                hook::prepare(&self.hook_tuning(record, state), view, record)
             };
             match change {
                 Ok(update) => {
@@ -284,7 +284,10 @@ impl Movement {
             }
             if input.skill && id.kind == ActorKind::Gladiator && !consumed_skill.contains(&id) {
                 match actor.kit {
-                    Some(Kit::Striker | Kit::Hook) if tick < actor.deadlines.skill_ready_at => {
+                    Some(Kit::Striker | Kit::Hook)
+                        if tick < actor.deadlines.skill_ready_at
+                            || actor.hunter.is_some() && stunned =>
+                    {
                         writes.facts.push(Fact::Rejected {
                             actor: id,
                             reason: Rejection::SkillCooldown,
@@ -375,10 +378,10 @@ impl Movement {
                             .tool_cooldown(ToolKind::GrapplingHook)
                             .expect("validated grappling-hook tool cooldown"),
                         // Standalone `Movement::prepare` without a catalogue uses the standalone/test default.
-                        None => self.hook_tuning(launch).cooldown,
+                        None => self.hook_tuning(launch, state).cooldown,
                     }
                 } else {
-                    self.hook_tuning(launch).cooldown
+                    self.hook_tuning(launch, state).cooldown
                 };
                 writes
                     .skill_ready_at
@@ -394,12 +397,28 @@ impl Movement {
         intents
     }
 
-    fn hook_tuning(&self, hook: Hook) -> &HookTuning {
+    fn hook_tuning(&self, hook: Hook, state: &State) -> HookTuning {
         if hook.tool().is_some() {
-            &hook::GRAPPLE
-        } else {
-            &self.hook
+            return hook::GRAPPLE;
         }
+        let mut tuning = self.hook;
+        if let Some(hunter) = state
+            .actors
+            .get(&hook.owner)
+            .and_then(|a| a.hunter.as_ref())
+        {
+            let spool = hunter.spool_scale();
+            tuning.range *= spool;
+            tuning.break_distance *= spool;
+            if spool > 1.0
+                && let HookPhase::Pulling { length, .. } = hook.phase
+                && length > self.hook.range * 0.7
+            {
+                tuning.pull_speed *= 1.7;
+                tuning.max_force *= 1.5;
+            }
+        }
+        tuning
     }
 
     pub fn resolve_into<C, P>(
@@ -414,9 +433,12 @@ impl Movement {
             .extend(view.solved.contacts.iter().copied().map(Fact::Contact));
         for (&id, &record) in &view.start.state.hooks {
             let result = match record.phase {
-                HookPhase::Flying { .. } | HookPhase::GrappleFlying { .. } => {
-                    hook::sweep(self.hook_tuning(record), view, sizes, record)
-                }
+                HookPhase::Flying { .. } | HookPhase::GrappleFlying { .. } => hook::sweep(
+                    &self.hook_tuning(record, view.start.state),
+                    view,
+                    sizes,
+                    record,
+                ),
                 HookPhase::Pulling { .. } if view.solved.tether_broke(id) => {
                     Err(HookRelease::Separation)
                 }
@@ -453,7 +475,12 @@ impl Movement {
                     effects.facts.push(Fact::HookFired {
                         owner: launch.owner,
                     });
-                    match hook::sweep(self.hook_tuning(launch), view, sizes, launch) {
+                    match hook::sweep(
+                        &self.hook_tuning(launch, view.start.state),
+                        view,
+                        sizes,
+                        launch,
+                    ) {
                         Ok(next) => {
                             effects.new_hooks.insert(launch.owner, next);
                             attached(&mut effects.facts, next);

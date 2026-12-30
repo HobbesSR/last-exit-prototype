@@ -47,6 +47,9 @@ pub fn schema() -> Schema {
     schema.constant("MAX_INPUT_LEAD_TICKS", MAX_LEAD);
     schema.constant("MAX_VIEW_LAG_TICKS", MAX_REWIND_TICKS as Tick);
     schema.constant("REPEAT_TICKS", REPEAT_TICKS);
+    for &(name, id) in last_exit_core::tick::gladiators::CARD_IDS {
+        schema.constant(name, u32::from(id));
+    }
     schema
 }
 
@@ -195,6 +198,88 @@ pub struct Own {
     pub player_idx: Option<u32>,
     /// Gunfire the viewer heard (15), only while a cue lasts.
     pub heard: Option<Vec<Heard>>,
+    pub hunter: Option<Hunter>,
+    pub frost: Option<u32>,
+    pub slam_at: Option<u32>,
+    pub launch_until: Option<u32>,
+    pub build: Option<HunterBuild>,
+    pub journey: Option<Journey>,
+    /// Recovery between hunter shots, for the FIRE meter and Hammer run prediction.
+    pub attack_cd: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, Json, Wire)]
+pub struct Hunter {
+    pub attack_at: u32,
+    pub attack_kind: u32,
+    pub left_hand: bool,
+    pub skill_at: u32,
+    pub ultimate_at: u32,
+    pub ultimate_until: u32,
+    pub boost_until: u32,
+    #[wire(raw)]
+    pub boost_aim: f64,
+    pub charge_at: u32,
+    pub lunges: u32,
+    pub firing: bool,
+    #[wire(raw)]
+    pub wave_x: f64,
+    #[wire(raw)]
+    pub wave_y: f64,
+    #[wire(raw)]
+    pub wave_aim: f64,
+    #[wire(raw)]
+    pub attack_aim: f64,
+    #[wire(raw)]
+    pub reach: f64,
+    #[wire(raw)]
+    pub spread: f64,
+    #[wire(raw)]
+    pub halo: f64,
+    pub lunge_until: u32,
+}
+
+#[derive(Clone, Debug, Json, Wire)]
+pub struct FrostMark {
+    pub player_idx: u32,
+    pub marks: u32,
+}
+
+#[derive(Clone, Debug, Json, Wire)]
+pub struct HunterBuild {
+    pub banked: u32,
+    pub cards: Vec<u32>,
+    pub offer: Vec<u32>,
+    pub ultimate_cd: u32,
+    pub ultimate_total: u32,
+    pub skill_total: u32,
+    pub attack_total: u32,
+    pub frosted: Option<Vec<FrostMark>>,
+    pub follow_until: u32,
+    pub primed: bool,
+    pub trigger_down: bool,
+    #[wire(raw)]
+    pub heat: f64,
+    pub locked_until: u32,
+    pub ammo: u32,
+    pub reload_until: u32,
+    pub recover_at: u32,
+    pub recover_until: u32,
+    pub deaths: u32,
+}
+
+#[derive(Clone, Debug, Json, Wire)]
+pub struct Journey {
+    #[wire(raw)]
+    pub x: f64,
+    #[wire(raw)]
+    pub y: f64,
+    #[wire(raw)]
+    pub to_x: f64,
+    #[wire(raw)]
+    pub to_y: f64,
+    pub started: u32,
+    pub until: u32,
 }
 
 /// `until` is the first tick without it.
@@ -267,6 +352,9 @@ pub struct Observed {
     pub x: Option<f64>,
     #[wire(grid = POSITION)]
     pub y: Option<f64>,
+    pub hunter: Option<Hunter>,
+    pub frost: Option<u32>,
+    pub slam_at: Option<u32>,
 }
 
 /// An item on the ground, carried, or in a loot table. Each field is copied when present.

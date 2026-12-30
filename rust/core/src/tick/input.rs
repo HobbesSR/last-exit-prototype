@@ -55,6 +55,11 @@ pub struct Input {
     pub move_slot: Option<[u8; 2]>,
     pub drop: Option<DropSlot>,
     pub reload: bool,
+    #[layout(optional)]
+    pub ultimate: bool,
+    #[layout(optional)]
+    pub recover: bool,
+    pub draft: Option<u32>,
     pub drop_ammo: Option<DropAmmo>,
     pub transit: Option<StationId>,
 }
@@ -67,6 +72,26 @@ impl Input {
             sneak: self.sneak,
             ..Self::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Input;
+
+    #[test]
+    fn held_input_does_not_repeat_gladiator_commands() {
+        let held = Input {
+            movement: [1.0, 0.0],
+            ultimate: true,
+            recover: true,
+            draft: Some(4),
+            ..Input::default()
+        }
+        .held();
+        assert_eq!(held.movement, [1.0, 0.0]);
+        assert!(!held.ultimate && !held.recover);
+        assert_eq!(held.draft, None);
     }
 }
 
@@ -181,8 +206,8 @@ impl InputState {
 
     pub(super) fn held(&self, actor: ActorId, tick: Tick) -> Option<Command> {
         let spent = *self.held.get(&actor)?;
+        // Keep the original stamp. A movement repeat carries no new sample of the trigger.
         (tick - spent.tick <= REPEAT_TICKS).then(|| Command {
-            tick,
             input: spent.input.held(),
             ..spent
         })

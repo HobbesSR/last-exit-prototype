@@ -14,6 +14,7 @@ use super::*;
 mod barrels;
 mod containers;
 mod dynamic;
+mod gladiators;
 mod hunting;
 mod objectives;
 mod routes;
@@ -146,6 +147,7 @@ struct Lead {
     done: bool,
 }
 
+#[derive(Clone, Copy)]
 struct LastSeen {
     actor: ActorId,
     at: Point,
@@ -747,6 +749,7 @@ fn intent(
     } else {
         None
     };
+    let previous_sighting = bot.last_seen;
     let chase = if contestant {
         None
     } else {
@@ -765,6 +768,29 @@ fn intent(
     } else {
         blood
     };
+    // Finish a pursuit around a corner before spending the reward for a different death.
+    let hunter_station = if chase.is_none() && !barrel_danger {
+        if actor
+            .hunter
+            .as_ref()
+            .is_some_and(|h| tick < h.recover_until)
+        {
+            return Input::default();
+        }
+        gladiators::station(ctx, actor, pos, lead.is_some() || trail.is_some())
+    } else {
+        None
+    };
+    if let Some(station) = hunter_station
+        && distance(pos, station) < ctx.view.reaches().of(Reach::Transit, id)
+        && ctx.line(pos, station)
+    {
+        let hunter = actor.hunter.as_ref().expect("station requires a hunter");
+        let mut input = Input::default();
+        input.draft = actor.kit.and_then(|kit| gladiators::draft(kit, hunter));
+        input.recover = input.draft.is_none() && actor.vitals.health.short();
+        return input;
+    }
     let hunt = !contestant && ctx.settings.hunting.is_some();
     let mut sweep = None;
     if hunt {
@@ -809,7 +835,12 @@ fn intent(
             target = at;
             goal_kind = GoalKind::Transit;
         }
+        if let Some(station) = hunter_station {
+            target = station;
+            goal_kind = GoalKind::Transit;
+        }
         if hunt
+            && hunter_station.is_none()
             && chase.is_none()
             && search.is_none()
             && let Some((from, to)) = hunting::transit(ctx, actor, pos, target)
@@ -927,7 +958,7 @@ fn intent(
     let mut route_status = None;
     if let Some(nav) = ctx
         .navigation
-        .filter(|_| nomination.is_none() && search.is_none())
+        .filter(|_| nomination.is_none() && (search.is_none() || hunter_station.is_some()))
     {
         let leg = if !contestant && ctx.settings.portals {
             bot.route.leg_goal(nav, pos, target)
@@ -1001,7 +1032,7 @@ fn intent(
         }
     }
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
-    let waypoint = if search.is_some()
+    let waypoint = if search.is_some() && hunter_station.is_none()
         || direct
             && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, ctx.clearance(id)))
     {
@@ -1168,7 +1199,57 @@ fn intent(
         None if dx == 0.0 && dy == 0.0 => actor.aim,
         None => atan2(dy, dx),
     });
-    if let Some((enemy, at, d)) = nearest {
+    if let (Some(roster), Some(kit), Some(hunter)) =
+        (&ctx.rules.rules.gladiators, actor.kit, &actor.hunter)
+    {
+        let seen = nearest.filter(|&(_, at, _)| {
+            ctx.line(pos, at) && (kit != Kit::Brawler || !gladiators::wall_between(ctx, pos, at))
+        });
+        let marks = seen
+            .and_then(|(enemy, _, _)| {
+                ctx.view.state.actors[&enemy]
+                    .frost
+                    .iter()
+                    .find(|f| f.source == id)
+            })
+            .map_or(0, |f| f.marks);
+        // A rivet can graze the outside of the runner's hurt disc.
+        let mut reach = roster.profile(kit).range;
+        if kit == Kit::Frost {
+            reach += ctx.rules.sizes.contestant.hurt;
+        }
+        gladiators::combat(
+            actor,
+            seen.map(|(_, _, d)| d),
+            reach,
+            tick,
+            marks,
+            &mut input,
+        );
+        if kit == Kit::Hook && input.skill {
+            let aim = seen
+                .and_then(|target| gladiators::tow_aim(ctx, id, pos, target, previous_sighting));
+            input.skill = aim.is_some();
+            if let Some(angle) = aim {
+                input.aim = Some(angle);
+                input.attack = false;
+            }
+        } else if kit == Kit::Brawler
+            && input.attack
+            && let Some((_, at, d)) = seen
+            && d <= reach
+        {
+            let thrust = input.ultimate || hunter.lunges > 0 || tick < hunter.boost_until;
+            let speed = if thrust {
+                roster.tuning.punch.dash_speed
+            } else {
+                0.0
+            };
+            input.aim = input
+                .aim
+                .map(|angle| gladiators::slam_aim(ctx, at, angle, d, speed));
+        }
+    } else if let Some((enemy, at, d)) = nearest {
         let ally_in_line = contestant && ally_in_line(ctx, id, enemy, pos, at);
         let attack_range = if contestant {
             attack_range(ctx, actor, input.slot.unwrap_or(actor.inventory.selected))
@@ -1547,6 +1628,10 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    hunter: None,
+                    frost: Vec::new(),
+                    launched_by: None,
+                    slam_at: 0,
                     projector: None,
                     dash: None,
                     fling: None,
@@ -1709,6 +1794,10 @@ mod tests {
                     bot: true,
                     aggression: None,
                     deadlines: Deadlines::default(),
+                    hunter: None,
+                    frost: Vec::new(),
+                    launched_by: None,
+                    slam_at: 0,
                     projector: None,
                     dash: None,
                     fling: None,
@@ -1870,6 +1959,10 @@ mod tests {
                 bot: true,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                hunter: None,
+                frost: Vec::new(),
+                launched_by: None,
+                slam_at: 0,
                 projector: None,
                 dash: None,
                 fling: None,
@@ -1894,6 +1987,10 @@ mod tests {
                 bot: false,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                hunter: None,
+                frost: Vec::new(),
+                launched_by: None,
+                slam_at: 0,
                 projector: None,
                 dash: None,
                 fling: None,
@@ -2013,6 +2110,10 @@ mod tests {
                 bot,
                 aggression: None,
                 deadlines: Deadlines::default(),
+                hunter: None,
+                frost: Vec::new(),
+                launched_by: None,
+                slam_at: 0,
                 projector: None,
                 dash: None,
                 fling: None,
@@ -2154,6 +2255,10 @@ mod tests {
             bot,
             aggression: None,
             deadlines: Deadlines::default(),
+            hunter: None,
+            frost: Vec::new(),
+            launched_by: None,
+            slam_at: 0,
             projector: None,
             dash: None,
             fling: None,

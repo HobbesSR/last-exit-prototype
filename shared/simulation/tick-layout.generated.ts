@@ -44,6 +44,9 @@ export const KitId = Object.freeze({
   specter: 1,
   striker: 2,
   hook: 3,
+  pyromaniac: 4,
+  frost: 5,
+  brawler: 6,
 } as const);
 export type KitId = typeof KitId[keyof typeof KitId];
 
@@ -371,6 +374,7 @@ export interface MatchRules extends ItemSwitches {
   itemInstances: ItemInstances;
   reloading?: Reloading | null | undefined;
   kits: Kits;
+  gladiators?: GladiatorTuning | null | undefined;
   traps: Traps;
   channelTicks: number;
   exitSlots: number;
@@ -463,11 +467,98 @@ export interface Kits {
   specter?: KitRules | null | undefined;
   striker?: KitRules | null | undefined;
   hook?: KitRules | null | undefined;
+  pyromaniac?: KitRules | null | undefined;
+  frost?: KitRules | null | undefined;
+  brawler?: KitRules | null | undefined;
 }
 
 export interface KitRules {
   damage: number;
   cooldown: number;
+  profile?: Profile | null | undefined;
+}
+
+export interface Profile {
+  health: number;
+  mass: number;
+  speed: number;
+  traction: number;
+  braking: number;
+  impactScale: number;
+  attackTicks: number;
+  range: number;
+  arcCos: number;
+  skillTicks: number;
+  ultimateCooldown: number;
+  ultimateTicks: number;
+}
+
+export interface GladiatorTuning {
+  cardHealth: readonly [number, number, number, number, number, number, number, number, number, number];
+  cardPower: readonly [number, number, number, number, number, number, number, number, number, number];
+  recoverTicks: number;
+  respawn: RespawnGrid;
+  impact: ImpactTuning;
+  jet: JetTuning;
+  ice: IceTuning;
+  winch: WinchTuning;
+  punch: PunchTuning;
+}
+
+export interface RespawnGrid {
+  populationBands: number;
+  deathBands: number;
+  firstTicks: number;
+  lastTicks: number;
+  repeatTicks: number;
+  capTicks: number;
+}
+
+export interface ImpactTuning {
+  softSpeed: number;
+  hardSpeed: number;
+  restitution: number;
+  safeSpeed: number;
+  damagePerSpeed: number;
+  maximumDamage: number;
+}
+
+export interface JetTuning {
+  heatPerTick: number;
+  coolPerTick: number;
+  lockTicks: number;
+  speed: number;
+  turn: number;
+  ultimateSpeed: number;
+  ultimateTurn: number;
+  auraRadius: number;
+  auraDamage: number;
+}
+
+export interface IceTuning {
+  duration: number;
+  decay: number;
+  slowPerMark: number;
+  shatter: number;
+  waveRange: number;
+  waveCos: number;
+  shield: number;
+  shieldDelay: number;
+}
+
+export interface WinchTuning {
+  spread: number;
+  reload: number;
+  reset: number;
+}
+
+export interface PunchTuning {
+  chargeTicks: number;
+  dashSpeed: number;
+  lungeTicks: number;
+  force: number;
+  chargeBonus: number;
+  shockRadius: number;
 }
 
 export interface Traps {
@@ -726,6 +817,9 @@ export interface Input {
   moveSlot: readonly [number, number] | null;
   drop: DropSlot | null;
   reload: boolean;
+  ultimate?: boolean | null | undefined;
+  recover?: boolean | null | undefined;
+  draft: number | null;
   dropAmmo: DropAmmo | null;
   transit: number | null;
 }
@@ -779,6 +873,7 @@ export interface PredictionMap {
   walls: readonly BodySpec[];
   gates: readonly BodySpec[];
   surfaces: readonly MotorSurface[];
+  impacts: ImpactTuning | null;
 }
 
 export interface PredictionFrame {
@@ -789,6 +884,9 @@ export interface PredictionFrame {
   body: PredictionBody | null;
   tethered: boolean;
   tuning: MotorTuning;
+  hunter?: PredictedHunter | null | undefined;
+  frost?: PredictedFrost | null | undefined;
+  launchUntil?: number | null | undefined;
   boost: number;
   stun: number;
   dash: PredictionDash | null;
@@ -809,6 +907,37 @@ export interface PredictionBody {
   spec: BodySpec;
 }
 
+export interface PredictedHunter {
+  drive: Pursuit;
+  skillReadyAt: number;
+  ultimateReadyAt: number;
+  weaponReadyAt: number;
+  lunges: number;
+  followUntil: number;
+  triggerDown: boolean;
+}
+
+export interface Pursuit {
+  kit: KitId;
+  profile: Profile;
+  jet: JetTuning;
+  punch: PunchTuning;
+  boostAim: number;
+  boostUntil: number;
+  ultimateUntil: number;
+  ultimateAt: number;
+  skillAt: number;
+  lungeUntil: number;
+  steeringRank: number;
+  paceRank: number;
+  brakeRank: number;
+}
+
+export interface PredictedFrost {
+  marks: number;
+  slowPerMark: number;
+}
+
 export interface PredictionDash {
   until: number;
   aim: number;
@@ -826,6 +955,8 @@ export interface PredictionInput {
   aim: number;
   sneak: boolean;
   skill: boolean;
+  ultimate?: boolean | null | undefined;
+  attack?: boolean | null | undefined;
   slot: number | null;
   drop: DropSlot | null;
 }
@@ -841,6 +972,7 @@ export interface LootDraw {
 export interface Predicted {
   tick: number;
   at: readonly [number, number];
+  steering: number | null;
   hold: PredictionHold | null;
   correction: Correction | null;
   replayed: number;
@@ -898,6 +1030,10 @@ export interface Actor {
   sneak: boolean;
   viewLag: number;
   inventory: Inventory;
+  hunter: Hunter | null;
+  frost: readonly Frost[];
+  launchedBy: Aggression | null;
+  slamAt: number;
   projector: Projector | null;
   dash: Dash | null;
   fling: Fling | null;
@@ -965,6 +1101,64 @@ export interface Reload {
   readyAt: number;
 }
 
+export interface Hunter {
+  attackAt: number;
+  attackKind: number;
+  leftHand: boolean;
+  attackAim: number;
+  reach: number;
+  spread: number;
+  halo: number;
+  firing: boolean;
+  skillAt: number;
+  ultimateAt: number;
+  ultimateUntil: number;
+  boostUntil: number;
+  chargeAt: number;
+  lunges: number;
+  waveX: number;
+  waveY: number;
+  waveAim: number;
+  banked: number;
+  cards: readonly number[];
+  offer: readonly number[];
+  ultimateReadyAt: number;
+  ultimateTotal: number;
+  skillTotal: number;
+  heat: number;
+  lockedUntil: number;
+  ammo: number;
+  reloadAt: number;
+  reloadUntil: number;
+  recoverAt: number;
+  recoverUntil: number;
+  deaths: number;
+  travelAt: number;
+  travelTo: readonly [number, number];
+  boostAim: number;
+  recoveryStation: number | null;
+  shieldAt: number;
+  waveHits: readonly number[];
+  triggerDown: boolean;
+  nextChamber: boolean;
+  boostRefund: boolean;
+  primed: boolean;
+  vented: boolean;
+  lungeUntil: number;
+  followUntil: number;
+}
+
+export interface Frost {
+  source: number;
+  marks: number;
+  expiresAt: number;
+}
+
+export interface Aggression {
+  source: number;
+  expiresAt: number;
+}
+
 export interface Projector {
   item: number;
   phase: Phase;
@@ -1005,11 +1199,6 @@ export interface Transit {
   destination: number;
   origin: readonly [number, number];
   arriveAt: number;
-}
-
-export interface Aggression {
-  source: number;
-  expiresAt: number;
 }
 
 export interface Deadlines {
@@ -1793,6 +1982,11 @@ export function putMatchRules(w: WordWriter, value: MatchRules): void {
     putReloading(w, value.reloading);
   }
   putKits(w, value.kits);
+  if (value.gladiators == null) w.flag(false);
+  else {
+    w.flag(true);
+    putGladiatorTuning(w, value.gladiators);
+  }
   putTraps(w, value.traps);
   w.u32(value.channelTicks);
   w.u32(value.exitSlots);
@@ -1938,11 +2132,120 @@ export function putKits(w: WordWriter, value: Kits): void {
     w.flag(true);
     putKitRules(w, value.hook);
   }
+  if (value.pyromaniac == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.pyromaniac);
+  }
+  if (value.frost == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.frost);
+  }
+  if (value.brawler == null) w.flag(false);
+  else {
+    w.flag(true);
+    putKitRules(w, value.brawler);
+  }
 }
 
 export function putKitRules(w: WordWriter, value: KitRules): void {
   w.finite(value.damage);
   w.u32(value.cooldown);
+  if (value.profile == null) w.flag(false);
+  else {
+    w.flag(true);
+    putProfile(w, value.profile);
+  }
+}
+
+export function putProfile(w: WordWriter, value: Profile): void {
+  w.finite(value.health);
+  w.finite(value.mass);
+  w.finite(value.speed);
+  w.finite(value.traction);
+  w.finite(value.braking);
+  w.finite(value.impactScale);
+  w.u32(value.attackTicks);
+  w.finite(value.range);
+  w.finite(value.arcCos);
+  w.u32(value.skillTicks);
+  w.u32(value.ultimateCooldown);
+  w.u32(value.ultimateTicks);
+}
+
+export function putGladiatorTuning(w: WordWriter, value: GladiatorTuning): void {
+  w.expect(value.cardHealth.length, 10);
+  for (const item0 of value.cardHealth) {
+    w.finite(item0);
+  }
+  w.expect(value.cardPower.length, 10);
+  for (const item0 of value.cardPower) {
+    w.finite(item0);
+  }
+  w.u32(value.recoverTicks);
+  putRespawnGrid(w, value.respawn);
+  putImpactTuning(w, value.impact);
+  putJetTuning(w, value.jet);
+  putIceTuning(w, value.ice);
+  putWinchTuning(w, value.winch);
+  putPunchTuning(w, value.punch);
+}
+
+export function putRespawnGrid(w: WordWriter, value: RespawnGrid): void {
+  w.u32(value.populationBands);
+  w.u32(value.deathBands);
+  w.u32(value.firstTicks);
+  w.u32(value.lastTicks);
+  w.u32(value.repeatTicks);
+  w.u32(value.capTicks);
+}
+
+export function putImpactTuning(w: WordWriter, value: ImpactTuning): void {
+  w.finite(value.softSpeed);
+  w.finite(value.hardSpeed);
+  w.finite(value.restitution);
+  w.finite(value.safeSpeed);
+  w.finite(value.damagePerSpeed);
+  w.finite(value.maximumDamage);
+}
+
+export function putJetTuning(w: WordWriter, value: JetTuning): void {
+  w.finite(value.heatPerTick);
+  w.finite(value.coolPerTick);
+  w.u32(value.lockTicks);
+  w.finite(value.speed);
+  w.finite(value.turn);
+  w.finite(value.ultimateSpeed);
+  w.finite(value.ultimateTurn);
+  w.finite(value.auraRadius);
+  w.finite(value.auraDamage);
+}
+
+export function putIceTuning(w: WordWriter, value: IceTuning): void {
+  w.u32(value.duration);
+  w.u32(value.decay);
+  w.finite(value.slowPerMark);
+  w.finite(value.shatter);
+  w.finite(value.waveRange);
+  w.finite(value.waveCos);
+  w.finite(value.shield);
+  w.u32(value.shieldDelay);
+}
+
+export function putWinchTuning(w: WordWriter, value: WinchTuning): void {
+  w.finite(value.spread);
+  w.u32(value.reload);
+  w.u32(value.reset);
+}
+
+export function putPunchTuning(w: WordWriter, value: PunchTuning): void {
+  w.u32(value.chargeTicks);
+  w.finite(value.dashSpeed);
+  w.u32(value.lungeTicks);
+  w.finite(value.force);
+  w.finite(value.chargeBonus);
+  w.finite(value.shockRadius);
 }
 
 export function putTraps(w: WordWriter, value: Traps): void {
@@ -2287,6 +2590,13 @@ export function putInput(w: WordWriter, value: Input): void {
     putDropSlot(w, value.drop);
   }
   w.flag(value.reload);
+  w.flag(value.ultimate ?? false);
+  w.flag(value.recover ?? false);
+  if (value.draft === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.draft);
+  }
   if (value.dropAmmo === null) w.flag(false);
   else {
     w.flag(true);
@@ -2363,7 +2673,7 @@ export function putObservation(w: WordWriter, value: Observation): void {
       if (value.kit === null) w.flag(false);
       else {
         w.flag(true);
-        w.below(value.kit, 4);
+        w.below(value.kit, 7);
       }
       if (value.botLabel === null) w.flag(false);
       else {
@@ -2446,6 +2756,11 @@ export function putPredictionMap(w: WordWriter, value: PredictionMap): void {
   for (const item0 of value.surfaces) {
     putMotorSurface(w, item0);
   }
+  if (value.impacts === null) w.flag(false);
+  else {
+    w.flag(true);
+    putImpactTuning(w, value.impacts);
+  }
 }
 
 export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void {
@@ -2465,6 +2780,21 @@ export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void 
   }
   w.flag(value.tethered);
   putMotorTuning(w, value.tuning);
+  if (value.hunter == null) w.flag(false);
+  else {
+    w.flag(true);
+    putPredictedHunter(w, value.hunter);
+  }
+  if (value.frost == null) w.flag(false);
+  else {
+    w.flag(true);
+    putPredictedFrost(w, value.frost);
+  }
+  if (value.launchUntil == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.launchUntil);
+  }
   w.u32(value.boost);
   w.u32(value.stun);
   if (value.dash === null) w.flag(false);
@@ -2500,6 +2830,37 @@ export function putPredictionBody(w: WordWriter, value: PredictionBody): void {
   putBodySpec(w, value.spec);
 }
 
+export function putPredictedHunter(w: WordWriter, value: PredictedHunter): void {
+  putPursuit(w, value.drive);
+  w.u32(value.skillReadyAt);
+  w.u32(value.ultimateReadyAt);
+  w.u32(value.weaponReadyAt);
+  w.u32(value.lunges);
+  w.u32(value.followUntil);
+  w.flag(value.triggerDown);
+}
+
+export function putPursuit(w: WordWriter, value: Pursuit): void {
+  w.below(value.kit, 7);
+  putProfile(w, value.profile);
+  putJetTuning(w, value.jet);
+  putPunchTuning(w, value.punch);
+  w.finite(value.boostAim);
+  w.u32(value.boostUntil);
+  w.u32(value.ultimateUntil);
+  w.u32(value.ultimateAt);
+  w.u32(value.skillAt);
+  w.u32(value.lungeUntil);
+  w.finite(value.steeringRank);
+  w.finite(value.paceRank);
+  w.finite(value.brakeRank);
+}
+
+export function putPredictedFrost(w: WordWriter, value: PredictedFrost): void {
+  w.u32(value.marks);
+  w.finite(value.slowPerMark);
+}
+
 export function putPredictionDash(w: WordWriter, value: PredictionDash): void {
   w.u32(value.until);
   w.finite(value.aim);
@@ -2519,6 +2880,8 @@ export function putPredictionInput(w: WordWriter, value: PredictionInput): void 
   w.finite(value.aim);
   w.flag(value.sneak);
   w.flag(value.skill);
+  w.flag(value.ultimate ?? false);
+  w.flag(value.attack ?? false);
   if (value.slot === null) w.flag(false);
   else {
     w.flag(true);
@@ -2633,6 +2996,9 @@ export function getInput(r: WordReader): Input {
     moveSlot: r.flag() ? [r.u32(), r.u32()] : null,
     drop: r.flag() ? getDropSlot(r) : null,
     reload: r.flag(),
+    ultimate: r.flag(),
+    recover: r.flag(),
+    draft: r.flag() ? r.u32() : null,
     dropAmmo: r.flag() ? getDropAmmo(r) : null,
     transit: r.flag() ? r.u32() : null,
   };
@@ -2669,7 +3035,7 @@ export function getObservation(r: WordReader): Observation {
   switch (r.u32()) {
     case 0: return { kind: 0, actor: r.integer(), ticks: r.u32() };
     case 1: return { kind: 1, actor: r.integer(), ticks: r.u32() };
-    case 2: return { kind: 2, actor: r.integer(), kit: r.flag() ? r.below(4) as KitId : null, botLabel: r.flag() ? getBotLabel(r) : null };
+    case 2: return { kind: 2, actor: r.integer(), kit: r.flag() ? r.below(7) as KitId : null, botLabel: r.flag() ? getBotLabel(r) : null };
     case 3: return { kind: 3, actor: r.integer() };
     case 4: return { kind: 4, body: getBodyId(r), to: [r.finite(), r.finite()] };
     case 5: return { kind: 5, actor: r.integer(), at: [r.finite(), r.finite()], aim: r.finite() };
@@ -2698,6 +3064,7 @@ export function getPredicted(r: WordReader): Predicted {
   return {
     tick: r.u32(),
     at: [r.finite(), r.finite()],
+    steering: r.flag() ? r.finite() : null,
     hold: r.flag() ? r.name(PredictionHoldNames) : null,
     correction: r.flag() ? getCorrection(r) : null,
     replayed: r.u32(),
@@ -2751,7 +3118,7 @@ export function getChanges(r: WordReader): Changes {
 export function getActor(r: WordReader): Actor {
   return {
     presence: r.below(6) as PresenceId,
-    kit: r.flag() ? r.below(4) as KitId : null,
+    kit: r.flag() ? r.below(7) as KitId : null,
     level: r.u32(),
     kills: r.u32(),
     vitals: getVitals(r),
@@ -2759,6 +3126,10 @@ export function getActor(r: WordReader): Actor {
     sneak: r.flag(),
     viewLag: r.u32(),
     inventory: getInventory(r),
+    hunter: r.flag() ? getHunter(r) : null,
+    frost: r.list(getFrost),
+    launchedBy: r.flag() ? getAggression(r) : null,
+    slamAt: r.u32(),
     projector: r.flag() ? getProjector(r) : null,
     dash: r.flag() ? getDash(r) : null,
     fling: r.flag() ? getFling(r) : null,
@@ -2842,6 +3213,70 @@ export function getReload(r: WordReader): Reload {
   };
 }
 
+export function getHunter(r: WordReader): Hunter {
+  return {
+    attackAt: r.u32(),
+    attackKind: r.u32(),
+    leftHand: r.flag(),
+    attackAim: r.finite(),
+    reach: r.finite(),
+    spread: r.finite(),
+    halo: r.finite(),
+    firing: r.flag(),
+    skillAt: r.u32(),
+    ultimateAt: r.u32(),
+    ultimateUntil: r.u32(),
+    boostUntil: r.u32(),
+    chargeAt: r.u32(),
+    lunges: r.u32(),
+    waveX: r.finite(),
+    waveY: r.finite(),
+    waveAim: r.finite(),
+    banked: r.u32(),
+    cards: r.list(r => r.u32()),
+    offer: r.list(r => r.u32()),
+    ultimateReadyAt: r.u32(),
+    ultimateTotal: r.u32(),
+    skillTotal: r.u32(),
+    heat: r.finite(),
+    lockedUntil: r.u32(),
+    ammo: r.u32(),
+    reloadAt: r.u32(),
+    reloadUntil: r.u32(),
+    recoverAt: r.u32(),
+    recoverUntil: r.u32(),
+    deaths: r.u32(),
+    travelAt: r.u32(),
+    travelTo: [r.finite(), r.finite()],
+    boostAim: r.finite(),
+    recoveryStation: r.flag() ? r.u32() : null,
+    shieldAt: r.u32(),
+    waveHits: r.list(r => r.integer()),
+    triggerDown: r.flag(),
+    nextChamber: r.flag(),
+    boostRefund: r.flag(),
+    primed: r.flag(),
+    vented: r.flag(),
+    lungeUntil: r.u32(),
+    followUntil: r.u32(),
+  };
+}
+
+export function getFrost(r: WordReader): Frost {
+  return {
+    source: r.integer(),
+    marks: r.u32(),
+    expiresAt: r.u32(),
+  };
+}
+
+export function getAggression(r: WordReader): Aggression {
+  return {
+    source: r.integer(),
+    expiresAt: r.u32(),
+  };
+}
+
 export function getProjector(r: WordReader): Projector {
   return {
     item: r.u32(),
@@ -2894,13 +3329,6 @@ export function getTransit(r: WordReader): Transit {
     destination: r.u32(),
     origin: [r.finite(), r.finite()],
     arriveAt: r.u32(),
-  };
-}
-
-export function getAggression(r: WordReader): Aggression {
-  return {
-    source: r.integer(),
-    expiresAt: r.u32(),
   };
 }
 

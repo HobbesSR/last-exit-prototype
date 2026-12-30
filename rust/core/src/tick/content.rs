@@ -49,6 +49,8 @@ pub struct Reloading {
 pub struct KitRules {
     pub damage: f64,
     pub cooldown: Tick,
+    #[layout(optional)]
+    pub profile: Option<gladiators::Profile>,
 }
 
 /// Content may leave a kit out, and then nobody plays it.
@@ -63,6 +65,12 @@ pub struct Kits {
     pub striker: Option<KitRules>,
     #[layout(optional)]
     pub hook: Option<KitRules>,
+    #[layout(optional)]
+    pub pyromaniac: Option<KitRules>,
+    #[layout(optional)]
+    pub frost: Option<KitRules>,
+    #[layout(optional)]
+    pub brawler: Option<KitRules>,
 }
 
 #[derive(Clone, Copy, Layout)]
@@ -146,6 +154,8 @@ pub struct MatchRules {
     #[layout(optional)]
     pub reloading: Option<Reloading>,
     pub kits: Kits,
+    #[layout(optional)]
+    pub gladiators: Option<gladiators::GladiatorTuning>,
     pub traps: Traps,
     /// How long a charge, an escape or a health kit must hold before it completes (17.8 LR12).
     pub channel_ticks: Tick,
@@ -235,6 +245,9 @@ impl Combat {
             per_unit: 0.0,
         });
         let rules = CombatRules {
+            gladiators: content
+                .gladiators
+                .map(|tuning| gladiators::Roster { tuning, kits }),
             melee_damage: [warden.damage, specter.damage, striker.damage, hook.damage],
             warden_cooldown: warden.cooldown,
             specter_cooldown: specter.cooldown,

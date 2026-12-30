@@ -112,6 +112,8 @@ impl Default for InteractionRules {
 pub enum InteractionIntent {
     Interact(Option<Target>),
     Rail(StationId),
+    Draft(u32),
+    Recover,
 }
 
 impl InteractionIntent {
@@ -123,6 +125,10 @@ impl InteractionIntent {
             Some(Self::Interact(input.target))
         } else if let Some(destination) = input.transit {
             Some(Self::Rail(destination))
+        } else if let Some(token) = input.draft {
+            Some(Self::Draft(token))
+        } else if input.recover {
+            Some(Self::Recover)
         } else {
             input.interact.then_some(Self::Interact(None))
         }
@@ -144,6 +150,11 @@ pub enum InteractionClaim {
         can_pay: bool,
     },
     Rail(Transit),
+    Draft(u32),
+    Recover(StationId),
+    EndRecovery {
+        completed: bool,
+    },
     Container(ContainerId),
 }
 
@@ -177,14 +188,29 @@ impl InteractionRules {
                     InteractionIntent::Interact(target) => {
                         self.select(view, &rewind, id, origin, target, items, source)
                     }
-                    InteractionIntent::Rail(to) => {
+                    station_action => {
                         let (&source, _) = state.stations.iter().find(|(_, station)| {
                             station.kind == StationKind::Transit
                                 && distance(origin, station.position)
                                     < view.start.reaches().of(Reach::Transit, id)
                                 && rewind.line_clear(origin, station.position)
                         })?;
-                        self.rail(view, id, origin, source, Some(to))
+                        let actor = &state.actors[&id];
+                        match station_action {
+                            InteractionIntent::Rail(to) => {
+                                self.rail(view, id, origin, source, Some(to))
+                            }
+                            InteractionIntent::Draft(token) => {
+                                actor.hunter.as_ref()?.choice(token)?;
+                                Some(InteractionClaim::Draft(token))
+                            }
+                            InteractionIntent::Recover
+                                if actor.hunter.is_some() && actor.vitals.health.short() =>
+                            {
+                                Some(InteractionClaim::Recover(source))
+                            }
+                            _ => None,
+                        }
                     }
                 });
             if let Some(claim) = claim {
@@ -198,6 +224,9 @@ impl InteractionRules {
                         }
                         InteractionIntent::Interact(target) => Rejection::Interaction(target),
                         InteractionIntent::Rail(to) => Rejection::Transit(to),
+                        InteractionIntent::Draft(_) | InteractionIntent::Recover => {
+                            Rejection::Interaction(None)
+                        }
                     },
                 });
             }
@@ -205,6 +234,23 @@ impl InteractionRules {
 
         let current = view.current();
         for (&id, actor) in &state.actors {
+            if let Some(hunter) = &actor.hunter
+                && let Some(station) = hunter.recovery_station
+            {
+                let at = state.stations[&station].position;
+                let valid = view
+                    .solved
+                    .position(BodyId::Actor(id))
+                    .is_some_and(|origin| {
+                        distance(origin, at) < view.start.reaches().of(Reach::Transit, id)
+                            && current.line_clear(origin, at)
+                    });
+                if !valid || view.start.tick >= hunter.recover_until {
+                    effects
+                        .claims
+                        .push((id, InteractionClaim::EndRecovery { completed: valid }));
+                }
+            }
             if id.kind != ActorKind::Contestant || actor.presence != Presence::Active {
                 continue;
             }
@@ -499,6 +545,7 @@ impl InteractionRules {
     ) -> Option<InteractionClaim> {
         let state = view.start.state;
         if actor.kind != ActorKind::Gladiator
+            || (state.actors[&actor].hunter.is_some() && nominated.is_none())
             || view.start.tick < state.actors[&actor].deadlines.transit_ready_at
         {
             return None;
@@ -532,10 +579,11 @@ impl InteractionRules {
         state: &mut State,
         stage: ClaimStage<'_>,
         claims: Vec<(ActorId, InteractionClaim)>,
-        items: &ItemRules,
+        combat: &Combat,
         placement: &mut Placement<DropRequest>,
         commit: &mut Commit,
     ) -> ChargeChanges {
+        let items = &combat.items;
         let mut extraction = Vec::new();
         let mut gates = BTreeMap::<GateId, Vec<_>>::new();
         let mut rails = Vec::new();
@@ -550,6 +598,32 @@ impl InteractionRules {
                     gates.entry(id).or_default().push((actor, open, can_pay))
                 }
                 InteractionClaim::Rail(ride) => rails.push((actor, ride)),
+                InteractionClaim::Draft(token) => {
+                    if let Some(roster) = &combat.rules.gladiators {
+                        let record = state.actors.get_mut(&actor).expect("draft claimant");
+                        roster.pick(record, actor, stage.seed, token);
+                    }
+                }
+                InteractionClaim::Recover(station) => {
+                    let record = state.actors.get_mut(&actor).expect("recovering actor");
+                    if let (Some(roster), Some(hunter)) =
+                        (&combat.rules.gladiators, &mut record.hunter)
+                    {
+                        hunter.recovery_station = Some(station);
+                        hunter.recover_at = stage.tick;
+                        hunter.recover_until =
+                            stage.tick.saturating_add(roster.tuning.recover_ticks);
+                    }
+                }
+                InteractionClaim::EndRecovery { completed } => {
+                    let record = state.actors.get_mut(&actor).expect("recovering actor");
+                    if let Some(hunter) = &mut record.hunter {
+                        hunter.stop_recovery();
+                        if completed {
+                            record.vitals.heal(record.vitals.health.max);
+                        }
+                    }
+                }
                 InteractionClaim::Container(id) => containers.entry(id).or_default().push(actor),
                 InteractionClaim::StartChannel(channel) => {
                     charging.starts.insert(actor, channel);
@@ -674,6 +748,11 @@ impl InteractionRules {
             {
                 let record = state.actors.get_mut(&actor).expect("transit claimant");
                 record.transit = Some(ride);
+                if let Some(hunter) = &mut record.hunter {
+                    hunter.travel_at = stage.tick;
+                    hunter.travel_to = state.stations[&ride.destination].position;
+                    hunter.stop_recovery();
+                }
                 depart(record, actor, Presence::Transit, commit);
                 commit.facts.push(Fact::TransitDeparted {
                     actor,

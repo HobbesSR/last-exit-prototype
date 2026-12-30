@@ -99,6 +99,9 @@ pub fn observed(p: &frame::Player) -> Observed {
         revealed: p.revealed,
         x: p.x,
         y: p.y,
+        hunter: p.hunter.clone(),
+        frost: p.frost,
+        slam_at: p.slam_at,
     }
 }
 
@@ -109,7 +112,17 @@ fn own(
     fling: Option<Fling>,
     discovered: Option<&[u32]>,
     heard: Vec<Heard>,
+    admitted: &BTreeSet<u32>,
 ) -> Own {
+    let mut build = p.build.clone();
+    if let Some(build) = &mut build
+        && let Some(targets) = &mut build.frosted
+    {
+        targets.retain(|mark| admitted.contains(&mark.player_idx));
+        if targets.is_empty() {
+            build.frosted = None;
+        }
+    }
     Own {
         x: p.x,
         y: p.y,
@@ -162,6 +175,13 @@ fn own(
         projector: p.projector.clone(),
         player_idx: Some(p.player_idx),
         heard: (!heard.is_empty()).then_some(heard),
+        hunter: p.hunter.clone(),
+        frost: p.frost,
+        slam_at: p.slam_at,
+        launch_until: p.launch_until,
+        build,
+        journey: p.journey.clone(),
+        attack_cd: (p.build.is_some() && p.attack_cd > 0).then_some(p.attack_cd),
     }
 }
 
@@ -318,7 +338,12 @@ impl Frames {
                 kept.sent(ids, whole)
             })
             .collect();
-        let mut heard = game.game().heard(actor);
+        let me = &frame.players[slot as usize];
+        let mut heard = if me.journey.is_some() {
+            Vec::new()
+        } else {
+            game.game().heard(actor)
+        };
         heard.retain(|cue| cue.until > frame.tick);
         let heard = heard.iter().map(|cue| Heard {
             x: cue.at[0],
@@ -339,7 +364,6 @@ impl Frames {
                 vx: fling.velocity[0],
                 vy: fling.velocity[1],
             });
-        let me = &frame.players[slot as usize];
         let body = self.drawn(BodyId::Actor(actor)).map(|b| b.record.id);
         let pulls = |end: u32| Some(end) == body;
         let mine = || frame.hook_flights.iter().filter(|f| f.caster_idx == slot);
@@ -383,6 +407,7 @@ impl Frames {
                 fling,
                 presented.learned(actor),
                 heard.collect(),
+                &players,
             )),
             players: (frame.players.iter())
                 .filter(|p| p.player_idx != slot && players.contains(&p.player_idx))

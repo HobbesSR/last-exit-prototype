@@ -86,3 +86,30 @@ export const EVENT_LIGHT_TINTS = Object.freeze({
 export const SHOT_LIGHT = { tint: T.hotOrange, radius: 44, strength: 0.4 };
 export const FLAME_LIGHT = { tint: T.hotOrange, radius: 130, reach: 120, strength: 0.65 };
 export const GLOW = { steps: 4, sides: 24, radiusScale: 1.5, alpha: fade };
+
+// Actor-bound feedback (#2223). The footprint and active window come from
+// simulation. Stroke widths other than the screen pen are in world units.
+export const HUNTER_FX = {
+  ink: colour('shell'), ice: colour('wave'), snow: colour('crest'), piston: colour('pulse'),
+  orange: colour('blast'), gold: colour('warning'), cream: colour('flash'),
+  pose: {
+    kick: 5, jab: 6, punchTravel: 10, tuck: 6, knock: 4, breachKnock: 7, kickTilt: .08,
+    streamKick: .55, streamPulse: .3, streamRate: 2, fistSwing: .85, gunSwing: .25,
+    shoulderX: -2, shoulderY: 11, shoulderIn: 6, upperLength: 9, upperRest: 32.5, upperFlex: 28,
+    elbowRest: 22, elbowDraw: 26, elbowReach: 18, gripX: 10, gripY: 11,
+  },
+  route: { width: 3, colour: colour('pressure'), opacity: .98, step: 33, dash: 7, count: 5, chevron: 11, gap: 14 },
+  jet: { root: -15, gap: 12, width: 8, length: 60, flare: 9, core: 39, coreWidth: 5, opacity: .98 },
+  fire: { nozzle: 25, offset: 11, spokes: 16, ringSpokes: 36, rim: 3, ventTicks: 3,
+    plume: .78, middle: .82, root: .94, field: .24, band: .73, flare: .94, edge: .8,
+    peak: .96, peakSwing: .04, trough: .8, troughSwing: .06, midLength: .65, midSwing: .13,
+    coreLength: .4, coreSwing: .08, rotation: .045, innerPeak: .87, innerTrough: .63, innerSwing: .09 },
+  wave: { count: 32, width: 5, tooth: 20, spacing: 3, swing: 6, root: 5, edge: .85, opacity: .95 },
+  volley: { ticks: 4, rivet: 3, shatter: 5, shardSpread: .075, pellet: 2, muzzle: 27,
+    pelletPairs: 2, shardPairs: 1, offset: 11, blast: 148, wake: 104, point: 6, taper: 1.6, edge: .7,
+    flash: 32, flare: 11, flashOpacity: .95, winch: 33, arc: .44, width: 5, spin: .14 },
+  punch: { radius: 36, windup: .75, ticks: 5, width: 5, heavy: 9, trail: 68, offset: 15,
+    pip: 40, gap: .45, size: 10, root: 5, arcStart: .4, secondArc: .72, edge: .8, trailOpacity: .8, pipOpacity: .95 },
+  frost: { x: -31, step: 12, size: 7, inner: .6 },
+  slam: { ticks: 7, hunter: 36, contestant: 26, growth: 3, count: 8, wide: 19, short: 11, width: 4, angle: .2 },
+};

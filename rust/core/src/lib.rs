@@ -979,7 +979,7 @@ pub unsafe extern "C" fn prediction_new(
     let words = unsafe { items(words, len) };
     layout::decode::<Vec<tick::BodySpec>>(words)
         .ok()
-        .and_then(tick::PredictionIsland::new)
+        .and_then(|specs| tick::PredictionIsland::new(specs, None))
         .map_or(std::ptr::null_mut(), |island| {
             Box::into_raw(Box::new(island))
         })

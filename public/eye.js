@@ -13,6 +13,12 @@ export const EYE_SLACK = 1;
 
 const cutTo = ({ x, y }) => ({ x, y, lag: { x: 0, y: 0 } });
 
+/** The camera and minimap follow the same underground route, independent of wall collision. */
+export function journeyPosition({ x, y, toX, toY, started, until }, tick) {
+  const progress = Math.min(1, Math.max(0, tick - started) / Math.max(1, until - started));
+  return { x: x + (toX - x) * progress, y: y + (toY - y) * progress };
+}
+
 /**
  * The next eye, eased toward `focus` or cut to it. `lag` is how much of past corrections is still hidden: the eye follows as
  * if the player had always been where they are now, and is drawn that far off, less each frame.

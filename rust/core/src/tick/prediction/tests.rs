@@ -37,6 +37,7 @@ fn on(walls: Vec<BodySpec>, gates: Vec<BodySpec>) -> Prediction {
         walls,
         gates,
         surfaces: Vec::new(),
+        impacts: None,
     })
 }
 
@@ -56,6 +57,9 @@ fn frame(tick: Tick, spent: Option<u64>, x: f64) -> PredictionFrame {
             spec: own,
         }),
         tethered: false,
+        hunter: None,
+        frost: None,
+        launch_until: None,
         tuning: MotorTuning {
             base_speed: [180.0, 160.0],
             boost: [1.45, 1.5],
@@ -84,6 +88,8 @@ fn walk(seq: u64) -> PredictionInput {
         aim: 0.0,
         sneak: false,
         skill: false,
+        ultimate: false,
+        attack: false,
         slot: None,
         drop: None,
     }
