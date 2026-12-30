@@ -27,11 +27,11 @@ pub const INTERPOLATION_DELAY: Tick = 2;
 /// Unstamped inputs held for a connection. Beyond this the sender is outrunning the tick.
 const MAX_DEPTH: usize = 4;
 /// The lead every connection gets before its round trip is added: jitter and the client's target margin.
-const BASE_LEAD: Tick = 4;
+pub const BASE_LEAD: Tick = 4;
 /// The largest round trip the server measures (`MAX_RTT_MS`, `server/latency.js`).
 const MAX_ROUND_TRIP_MS: f64 = 400.0;
 /// Round trips of lead granted on top of the base.
-const LEAD_ROUND_TRIPS: Tick = 3;
+pub const LEAD_ROUND_TRIPS: Tick = 3;
 /// The lead for a connection with no measurement yet, and the most any measurement grants (1.4 s).
 pub const MAX_LEAD: Tick = BASE_LEAD + LEAD_ROUND_TRIPS * (MAX_ROUND_TRIP_MS / TICK_MS) as Tick;
 /// The largest sequence number accepted, and the largest margin reported: what a frame carries them in. An honest client

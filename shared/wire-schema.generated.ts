@@ -18,6 +18,8 @@ export const TrapKindNames = Object.freeze(['mine', 'turret', 'flame', 'spider']
 export const WeaponNames = Object.freeze(['pistol', 'rifle', 'shotgun', 'smg'] as const);
 
 // What a client and the receive boundary agree on (rust/room/src/receive.rs, and REPEAT_TICKS in rust/core/src/tick/input.rs).
+export const INPUT_LEAD_BASE_TICKS = 4;
+export const INPUT_LEAD_ROUND_TRIPS = 3;
 export const INTERPOLATION_DELAY_TICKS = 2;
 export const MAX_INPUT_LEAD_TICKS = 28;
 export const MAX_VIEW_LAG_TICKS = 10;

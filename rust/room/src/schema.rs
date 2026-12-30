@@ -22,7 +22,7 @@ use last_exit_core::tick::{MAX_REWIND_TICKS, REPEAT_TICKS, Tick};
 
 use crate::json::Json;
 use crate::layout::Layout;
-use crate::receive::{INTERPOLATION_DELAY, MAX_LEAD};
+use crate::receive::{BASE_LEAD, INTERPOLATION_DELAY, LEAD_ROUND_TRIPS, MAX_LEAD};
 use crate::wire::{Delta, Fast, Layer, PerKind, Schema, Wire};
 
 /// 24.1's quanta: world units, radians, and world units per tick (a projectile's `dx` and `dy`).
@@ -41,6 +41,8 @@ pub fn schema() -> Schema {
     schema.message::<StateMessage>("state", STATE);
     schema.message::<FastMessage>("fast", FAST);
     schema.message::<SlowMessage>("slow", SLOW);
+    schema.constant("INPUT_LEAD_BASE_TICKS", BASE_LEAD);
+    schema.constant("INPUT_LEAD_ROUND_TRIPS", LEAD_ROUND_TRIPS);
     schema.constant("INTERPOLATION_DELAY_TICKS", INTERPOLATION_DELAY);
     schema.constant("MAX_INPUT_LEAD_TICKS", MAX_LEAD);
     schema.constant("MAX_VIEW_LAG_TICKS", MAX_REWIND_TICKS as Tick);

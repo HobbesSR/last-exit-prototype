@@ -47,6 +47,9 @@ try {
   await page.evaluate(() => {
     const f = window.fixture, s = f.scene;
     s.scene.pause();
+    // Frames are stepped by hand from here. The scene takes a hidden page's frame at the length it is given, not
+    // the real time since the last, so a busy machine can't finish a fade early.
+    Object.defineProperty(document, 'hidden', { get: () => true });
     f.textures = [...s.tileCache.groups.get('canopy:tree').textures];
     f.rasterisations = 0;
     const rasterise = s.tileCache.rasterise.bind(s.tileCache);
