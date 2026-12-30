@@ -37,6 +37,7 @@ fn on(walls: Vec<BodySpec>, gates: Vec<BodySpec>) -> Prediction {
         walls,
         gates,
         surfaces: Vec::new(),
+        impacts: None,
     })
 }
 

@@ -41,8 +41,12 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
     try { content = contentById(contentId); } catch { /* Unknown recorded content has no local kit tuning. */ }
   }
   const wall = spec => setupBody({ ...spec, mapGeometry: true });
-  const predictor = createPredictor(core, { walls: buildPhysicsGeometry(map).map(wall),
-    gates: (map.gates ?? []).map(gate => setupBody(physicsGate(gate))), surfaces: motorSurfaces(map.motorSurfaces) });
+  const predictor = createPredictor(core, {
+    walls: buildPhysicsGeometry(map).map(wall),
+    gates: (map.gates ?? []).map(gate => setupBody(physicsGate(gate))),
+    surfaces: motorSurfaces(map.motorSurfaces),
+    impacts: content?.gladiators?.impact ?? null,
+  });
   let authority, value, last = null, frames = 0, corrections = 0, error = null, replayed = 0;
   let conceal = { x: 0, y: 0 }, placed = false;
 

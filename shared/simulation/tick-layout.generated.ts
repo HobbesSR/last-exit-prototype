@@ -873,6 +873,7 @@ export interface PredictionMap {
   walls: readonly BodySpec[];
   gates: readonly BodySpec[];
   surfaces: readonly MotorSurface[];
+  impacts: ImpactTuning | null;
 }
 
 export interface PredictionFrame {
@@ -2754,6 +2755,11 @@ export function putPredictionMap(w: WordWriter, value: PredictionMap): void {
   w.u32(value.surfaces.length);
   for (const item0 of value.surfaces) {
     putMotorSurface(w, item0);
+  }
+  if (value.impacts === null) w.flag(false);
+  else {
+    w.flag(true);
+    putImpactTuning(w, value.impacts);
   }
 }
 

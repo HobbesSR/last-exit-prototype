@@ -199,6 +199,32 @@ test('Hammer run respects recovery and a gap in held fire in prediction and the 
   assert.equal(guess.steering, undefined);
 });
 
+test('gladiator prediction follows a glancing jet across a wall join', async t => {
+  const { map: field } = openField(2200, { obstacles: [
+    { id: 'top', x: 700, y: 26, w: 24, h: 474 },
+    { id: 'bottom', x: 700, y: 500, w: 24, h: 576 },
+  ] });
+  const content = contentById('content-gladiators-1');
+  const { s, players: [hunter] } = await stagePhysics(field, { content, actors: [
+    { role: 'gladiator', kit: 'pyromaniac', bot: false, x: 660, y: 200 },
+    { role: 'contestant', bot: false, x: 1500, y: 200 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const p = await createPhysicsPrediction(s.map, hunter.id, content.id);
+  t.after(() => p.dispose());
+  step(s);
+  p.correct(renderedPlayerView(s, hunter.id));
+  for (let i = 1; i <= 15; i++) {
+    const input = { seq: i, tick: s.tick + 1, aim: 70 * Math.PI / 180, ultimate: i === 1 };
+    setInput(s, hunter.id, input);
+    const predicted = p.input(input);
+    step(s);
+    const actual = now(s, hunter);
+    assert.ok(Math.hypot(predicted.x - actual.x, predicted.y - actual.y) < 1e-6, `tick ${s.tick}`);
+  }
+  assert.ok(p.value().y > 500, 'the prediction crossed the join before the next correction');
+});
+
 for (const [kit, action, ticks] of [['pyromaniac', 'skill', 24], ['pyromaniac', 'ultimate', 100], ['brawler', null, 20]]) {
   test(`${kit} ${action ?? 'walking'} prediction follows the match through turns`, async () => {
     const { map: field } = openField(6000);

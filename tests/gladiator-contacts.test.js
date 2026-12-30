@@ -57,6 +57,78 @@ test('a fast glancing jet slides safely down the wall', async t => {
   assert.equal(g.hp, start.hp);
 });
 
+const upperWall = { id: 'top', x: 700, y: 26, w: 24, h: 474 };
+const lowerWall = { id: 'bottom', x: 700, y: 500, w: 24, h: 576 };
+const slideAim = 70 * Math.PI / 180;
+
+async function jetInto(obstacles, x, y, aim, ticks) {
+  const { map } = openField(2200, { obstacles });
+  const { s, players: [hunter] } = await stagePhysics(map, { content, actors: [
+    { role: 'gladiator', kit: 'pyromaniac', bot: false, x, y },
+    { role: 'contestant', bot: false, x: 1500, y: 200 },
+  ] });
+  try {
+    const frames = [];
+    for (let i = 0; i < ticks; i++) {
+      setInput(s, hunter.id, { seq: s.tick + 1, aim, ultimate: i === 0 });
+      step(s);
+      const g = now(s, hunter);
+      frames.push({ x: g.x, y: g.y, hp: g.hp, slam: g.slamAt === s.tick });
+    }
+    return frames;
+  } finally { disposePhysics(s); }
+}
+
+test('glancing Afterburner crosses a flush wall join without a slam', async () => {
+  const joined = await jetInto([upperWall, lowerWall], 660, 200, slideAim, 18);
+  const single = await jetInto([{ ...upperWall, h: 1050 }], 660, 200, slideAim, 18);
+  assert.ok(joined.at(-1).y > 500, 'crossed the join');
+  for (const [i, g] of joined.entries()) {
+    assert.ok(g.x < 700 && !g.slam);
+    assert.equal(g.hp, joined[0].hp);
+    assert.ok(Math.hypot(g.x - single[i].x, g.y - single[i].y) < 1e-6,
+      `the join must not brake the slide on tick ${i + 1}`);
+  }
+});
+
+test('Afterburner slams into an exposed wall end', async () => {
+  // The centre misses the end face. Only the exposed vertex can stop the disk.
+  const frames = await jetInto([lowerWall], 689, 440, Math.PI / 2, 12);
+  assert.ok(frames.some(g => g.slam));
+  assert.ok(frames.at(-1).hp < frames[0].hp);
+});
+
+test('sliding Afterburner still slams into a perpendicular wall at an inside corner', async () => {
+  const frames = await jetInto([
+    upperWall,
+    { id: 'horizontal', x: 400, y: 500, w: 300, h: 24 },
+  ], 660, 200, slideAim, 18);
+  assert.equal(frames.filter(g => g.slam).length, 1);
+  assert.ok(frames.at(-1).y < 500);
+  assert.ok(frames.at(-1).hp < frames[0].hp);
+});
+
+test('a charged punch along a flush wall join costs the runner only the punch', async t => {
+  const { map } = openField(2200, { obstacles: [upperWall, lowerWall] });
+  const x = 685, y = 480;
+  const { s, players: [hunter, runner] } = await stagePhysics(map, { content, actors: [
+    { role: 'gladiator', kit: 'brawler', bot: false, x: x - 62 * Math.cos(slideAim), y: y - 62 * Math.sin(slideAim) },
+    { role: 'contestant', bot: false, x, y },
+  ] });
+  t.after(() => disposePhysics(s));
+  for (let i = 0; i <= content.gladiators.punch.chargeTicks; i++) {
+    setInput(s, hunter.id, { seq: s.tick + 1, aim: slideAim, attack: true });
+    step(s);
+  }
+  const punched = now(s, runner);
+  assert.ok(punched.hp > 0 && punched.hp < runner.hp && punched.y < 500);
+  for (let i = 0; i < 5; i++) step(s);
+  const slid = now(s, runner);
+  assert.ok(slid.y > 500);
+  assert.equal(slid.hp, punched.hp);
+  assert.ok(!slid.slamAt);
+});
+
 for (const steps of [2, 13]) {
   test(`leaving the wall for ${steps} walking ticks and dashing back makes a new impact`, async t => {
     const { s, drive } = await atWall('brawler', 1200);

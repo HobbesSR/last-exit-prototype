@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 
 use super::Kit;
 use super::drive::{Carry, drive, drops_tool, uses_tool};
-use super::gladiators::{Pursuit, launch, slow};
+use super::gladiators::{ImpactTuning, Pursuit, launch, slow};
 use super::motor::{MotorInput, surface_order};
 use super::solve::extent;
 use super::{
@@ -29,12 +29,13 @@ const TICK_RATE: f64 = 20.0;
 /// Reach past the farthest a body can travel in the horizon: contacts are found this far ahead.
 const CONTACT_MARGIN: f64 = 48.0;
 
-/// What never changes on a map: its walls, each gate as closed, and its floors.
+/// Fixed geometry, floors and contact material for this match.
 #[derive(Clone, Layout)]
 pub struct PredictionMap {
     pub walls: Vec<BodySpec>,
     pub gates: Vec<BodySpec>,
     pub surfaces: Vec<MotorSurface>,
+    pub impacts: Option<ImpactTuning>,
 }
 
 /// An input as sent, stamped with the tick it is for.
@@ -199,6 +200,7 @@ pub struct Prediction {
     gates: Vec<BodySpec>,
     /// In [`surface_order`].
     surfaces: Vec<MotorSurface>,
+    impacts: Option<ImpactTuning>,
     /// By tick, with those already spent kept to learn what the server is repeating.
     inputs: VecDeque<PredictionInput>,
     frame: Option<PredictionFrame>,
@@ -241,6 +243,7 @@ impl Prediction {
             walls: map.walls,
             gates: map.gates,
             surfaces,
+            impacts: map.impacts,
             inputs: VecDeque::new(),
             frame: None,
             spent: None,
@@ -399,7 +402,7 @@ impl Prediction {
             .chain([own])
             .cloned()
             .collect();
-        PredictionIsland::new(bodies).expect("one actor among fixed bodies")
+        PredictionIsland::new(bodies, self.impacts).expect("one actor among fixed bodies")
     }
 
     /// Steps to the newest input's tick, or as far as the horizon.

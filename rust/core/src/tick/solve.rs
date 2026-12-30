@@ -1101,8 +1101,14 @@ pub struct PredictionIsland {
 }
 
 impl PredictionIsland {
-    pub(crate) fn new(specs: Vec<BodySpec>) -> Option<Self> {
+    pub(crate) fn new(
+        specs: Vec<BodySpec>,
+        impacts: Option<super::gladiators::ImpactTuning>,
+    ) -> Option<Self> {
         let mut bodies = Bodies::default();
+        if let Some(tuning) = impacts {
+            bodies.actor_contacts(tuning);
+        }
         let mut actor = None;
         for (index, spec) in specs.into_iter().enumerate() {
             // Prediction has no match identities. Ordinals preserve the host's footprint order.

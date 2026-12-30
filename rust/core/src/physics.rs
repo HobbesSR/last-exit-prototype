@@ -159,7 +159,7 @@ pub(crate) struct ActorContact {
 }
 
 #[derive(Default)]
-struct ContactLaw {
+struct ContactState {
     material: Option<ActorContact>,
     /// Nonzero stamp shared by all CCD passes in one native step.
     substep: u32,
@@ -167,9 +167,56 @@ struct ContactLaw {
     wall: Mutex<Vec<(u32, f64)>>,
 }
 
-impl PhysicsHooks for ContactLaw {
+struct ContactLaw<'a> {
+    state: &'a ContactState,
+    bvh: &'a Bvh,
+}
+
+impl ContactLaw<'_> {
+    // A ball on a continuous wall can also meet the next piece's corner.
+    // Its diagonal normal brakes the slide and turns tangential speed into
+    // a slam. Keep the nearer face, including a tie at a head-on join.
+    fn covered_corner(&self, ctx: &ContactModificationContext, first_is_wall: bool) -> bool {
+        let Some(point) = ctx.rigid().and_then(|c| c.manifold.points.first()) else {
+            return false;
+        };
+        let (wall, actor, feature, local) = if first_is_wall {
+            (ctx.collider1, ctx.collider2, point.fid1, point.local_p1)
+        } else {
+            (ctx.collider2, ctx.collider1, point.fid2, point.local_p2)
+        };
+        if !feature.is_vertex() {
+            return false;
+        }
+        let actor = &ctx.colliders[actor];
+        let corner = ctx.colliders[wall].position().transform_point(local);
+        let distance = (actor.translation() - corner).length();
+        let scene = QueryPipeline {
+            dispatcher: &query::DefaultQueryDispatcher,
+            bvh: self.bvh,
+            bodies: ctx.bodies,
+            colliders: ctx.colliders,
+            filter: QueryFilter::only_fixed()
+                .groups(actor.collision_groups())
+                .exclude_collider(wall),
+        };
+        // Only allow for roundoff in the two shapes' world coordinates.
+        const EPS: f64 = 1e-9;
+        scene
+            .intersect_shape(Pose::from_translation(corner), &Ball::new(EPS))
+            .any(|(_, other)| {
+                other
+                    .shape()
+                    .distance_to_point(other.position(), actor.translation(), true)
+                    + EPS
+                    < distance
+            })
+    }
+}
+
+impl PhysicsHooks for ContactLaw<'_> {
     fn modify_solver_contacts(&self, ctx: &mut ContactModificationContext) {
-        let Some(material) = self.material else {
+        let Some(material) = self.state.material else {
             return;
         };
         let (Some(a), Some(b)) = (ctx.rigid_body1, ctx.rigid_body2) else {
@@ -188,6 +235,7 @@ impl PhysicsHooks for ContactLaw {
         if !pair && !wall {
             return;
         }
+        let covered = wall && self.covered_corner(ctx, first.is_fixed());
         let relative = first.linvel() - second.linvel();
         let slot = if actor(one) {
             one.user_data
@@ -197,6 +245,9 @@ impl PhysicsHooks for ContactLaw {
         let Some(contact) = ctx.rigid_mut() else {
             return;
         };
+        if covered {
+            contact.solver_contacts.clear();
+        }
         let closing = relative.dot(*contact.normal) * SCALE;
         if pair {
             let fraction =
@@ -206,12 +257,13 @@ impl PhysicsHooks for ContactLaw {
         }
         // CCD can revisit a hit at zero speed after braking in this same substep.
         let last = *contact.user_data;
-        if last == self.substep {
+        let substep = self.state.substep;
+        if last == substep {
             return;
         }
         // A manifold can outlive contact by the entire prediction distance. Keep
         // the latch only across consecutive approaches, until separation or a slide.
-        let continuing = last != 0 && last == self.substep - 1;
+        let continuing = last != 0 && last == substep - 1;
         let threshold = if continuing {
             material.safe * 0.5
         } else {
@@ -226,9 +278,13 @@ impl PhysicsHooks for ContactLaw {
             *contact.user_data = 0;
             return;
         }
-        *contact.user_data = self.substep;
+        *contact.user_data = substep;
         if !continuing {
-            self.wall.lock().expect("one thread").push((slot, closing));
+            self.state
+                .wall
+                .lock()
+                .expect("one thread")
+                .push((slot, closing));
         }
     }
 }
@@ -307,7 +363,7 @@ pub struct World<K = ()> {
     soft: SoftBodySet,
     ccd: CCDSolver,
     events: Events,
-    contacts: ContactLaw,
+    contacts: ContactState,
     /// The one fixed body every map-geometry collider hangs off, made with the first.
     geometry: Option<RigidBodyHandle>,
     slots: Vec<Option<Slot<K>>>,
@@ -439,7 +495,7 @@ impl<K: Copy> World<K> {
             soft: SoftBodySet::new(),
             ccd: CCDSolver::new(),
             events: Events::default(),
-            contacts: ContactLaw::default(),
+            contacts: ContactState::default(),
             geometry: None,
             slots: Vec::new(),
             free_slots: Vec::new(),
@@ -864,6 +920,12 @@ impl<K: Copy> World<K> {
 
     fn native_step(&mut self) {
         self.contacts.substep = self.contacts.substep.wrapping_add(1).max(1);
+        // Fixed colliders stay put throughout the solve. Use the existing
+        // scene index because Rapier is mutating its own broad phase here.
+        let scene = self.query_bvh.get_mut();
+        if self.contacts.material.is_some() {
+            scene.sync(&self.colliders);
+        }
         self.pipeline.step(
             Vector::ZERO,
             &self.parameters,
@@ -876,7 +938,10 @@ impl<K: Copy> World<K> {
             &mut self.multibody,
             &mut self.soft,
             &mut self.ccd,
-            &self.contacts,
+            &ContactLaw {
+                state: &self.contacts,
+                bvh: &scene.bvh,
+            },
             &self.events,
         );
     }

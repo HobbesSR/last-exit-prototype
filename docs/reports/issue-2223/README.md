@@ -52,7 +52,9 @@ node tools/gladiator-art-capture.mjs
 [31.2](../../31.2-benchmarks-and-timing-tools.md#gladiator-playtest-2223)
 describes the driver and fields. The matches step at 20 game ticks per
 second, independent of wall time. These results measure the chosen matchups
-and bot policies.
+and bot policies. The open-field duels are from `da98757c`. After the
+[wall join fix](#sliding-past-a-join), all 480 pursuits, 322 wall placements
+and seven repeat launches matched their `da98757c` results byte for byte.
 
 ```powershell
 $results = 'test-results/issue-2223-kit-art'
@@ -230,40 +232,106 @@ contact position. Damage includes the 60-point punch.
 | 28.4 | 107.5 | 107.5 | 107.5 |
 | 37.8 | 102.8 | 102.8 | 102.8 |
 
+### Sliding past a join
+
+The test field uses seed 9 and a wall at x = 700 from y = 26 to 1076. Start at
+(660, 200) and hold aim at the angle shown from the wall normal. Compare
+one wall with two pieces meeting at y = 500 and then with 100-unit pieces
+starting at y = 26. Afterburner runs until y exceeds 1050 or 60 ticks
+elapse. Hammer run gets a press every seven ticks for 25 ticks. The table
+shows HP lost. The first three columns use `da98757c`.
+
+| Move and aim | One piece | Two pieces | 100-unit pieces | Fixed, all three layouts |
+| --- | ---: | ---: | ---: | ---: |
+| Afterburner 50° | 4.48 | 8.03 | 23.57 | 4.48 |
+| Afterburner 60° | 0 | 12.01 | 86.05 | 0 |
+| Afterburner 70° | 0 | 18.46 | 143.04 | 0 |
+| Afterburner 80° | 0 | 11.63 | 97.20 | 0 |
+| Hammer run 70° | 0 | 11.51 | 42.53 | 0 |
+
+Across both moves and all four angles, final positions on the three
+layouts differed by at most 0.049 world units, on Hammer run at 50°.
+
+The [solver](../../29.1-physics-design.md#hunter-contact-material-2223-1973)
+drops a covered corner before its diagonal normal can brake motion along
+the wall. Moving the first approach across the join at 22 angles gave 814
+jet trials. A second sweep varied the position of a contestant launched
+by a full punch at eight angles. On `da98757c`, the slam count or damage
+differed from a single wall in 375 of 814 jet trials and 81 of 360 launches.
+Thirteen runners died on the split wall alone. Both sweeps now match
+the single wall in every trial.
+
+On the generated 24 × 12 seed 9 map, 1,039 pairs of boxes have 1,997 flush
+faces with both pieces at least 40 units long. Copy each pair into an
+empty field and approach its shared face at 70°, starting 20 units off
+the face and 30 units before the join. The first sample of 25 horizontal
+and 25 vertical joins went from 50 slams to zero. For the full set, run
+each distinct combination of orientation, side, lengths and thicknesses
+once. All 487 layouts crossed the join with the same positions and HP as
+the continuous controls over three ticks. This isolates the two pieces.
+The full hunts below include the rest of the city.
+
+In a separate field a contestant switched a door on tick three. Closing
+it completed the face and let the hunter slide. Opening it exposed the
+next wall end and caused one slam. Both paths matched runs with the door
+in its final state from the start. Across ten rotations of a convex polygon
+wall, the hunter took zero damage. Travel along the face matched within
+`1e-6` world units. Clearance varied by up to 0.081 units between the
+layouts. The difference first appeared over 200 units before the join.
+
+Extract `gladiator-wall-joins.zip` from #2223 under `$results` as defined above.
+Run the first two commands on `da98757c` with `before` and `baseline.json`
+in place of `after` and `after.json` to reproduce the earlier measurements.
+
+```powershell
+node "$results/seam-trials.mjs" after
+node "$results/seams/probe.mjs" "$results/seams/after.json"
+node "$results/seams/map-joins.mjs"
+node "$results/seams/variants.mjs"
+```
+
 ### Full hunts
 
 Run four 24 × 12 maps with 15 contestants, three gladiators and three exits.
 On each seed play all four ways of leaving one kit on the bench. All seats
-use the live bot planner. The 16 game summaries matched `cf658536` byte
-for byte after the review fixes. The games ran for 142,647 ticks in total. The
-median match lasted about 7 minutes 25 seconds of game time.
+use the live bot planner. The 16 games after the wall join fix ran for
+140,784 ticks in total. The median match lasted 7 minutes 23 seconds of
+game time.
 
 | Seed | Eliminated | Escaped | Stranded | Damaging wall hits on contestants |
 | ---: | ---: | ---: | ---: | ---: |
 | 9 | 55 | 5 | 0 | 0 |
 | 4217 | 55 | 5 | 0 | 4 |
-| 87 | 53 | 7 | 0 | 2 |
+| 87 | 49 | 10 | 1 | 1 |
 | 122 | 47 | 10 | 3 | 2 |
-| Total | 210 | 27 | 3 | 8 |
+| Total | 206 | 30 | 4 | 7 |
 
-Two matches used all three exits. One ended with no escapes. Of 210
-eliminations, hunters earned 167. All causes together gave the 48 hunter
-seats 630 drafts. They picked 539 cards and had 91 drafts left at match end.
+Compared with `da98757c`, nine game summaries changed and four games
+had different escape counts. On seed 9 one game gained an escape and
+another lost one. Seed 87 went from seven escapes to ten, 53 eliminations
+to 49 and zero stranded to one. It also recorded one fewer contestant
+slam. Repeating the hunts command with only seed 87 reproduced all four
+game summaries exactly. The solver change affects movement before damage,
+so a different route can change later fights.
+
+Four matches used all three exits. Two ended with no escapes. Of 206
+eliminations, hunters earned 165. All causes together gave the 48 hunter
+seats 618 drafts. They picked 545 cards and had 73 drafts left at match end.
 The driver checks every hunter's balance in each game. The median time to
 the first pick was 81.7 seconds and the median final build had 11 cards.
 
 | Kit, 12 games each | Kills | Deaths | Signature casts | Ultimates | Trips | Picks | Bank left |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Pyromaniac | 39 | 13 | 42 | 30 | 51 | 135 | 24 |
-| Ice hunter | 54 | 7 | 54 | 38 | 40 | 138 | 22 |
-| Hook | 28 | 2 | 61 | 29 | 40 | 135 | 21 |
-| Brawler | 46 | 5 | 117 | 32 | 40 | 131 | 24 |
+| Pyromaniac | 43 | 14 | 45 | 31 | 47 | 138 | 19 |
+| Ice hunter | 49 | 6 | 52 | 38 | 42 | 140 | 17 |
+| Hook | 27 | 2 | 59 | 29 | 40 | 134 | 19 |
+| Brawler | 46 | 4 | 105 | 32 | 37 | 133 | 18 |
 
-All 48 hunters picked between eight and 13 cards and completed at least
+All 48 hunters picked between eight and 14 cards and completed at least
 one of the two pairs their [bot policy](../../../rust/core/src/tick/bots/gladiators.rs)
 favours. Of those, 44 got a pair in their first five picks. The Ice hunter
 led on kills and Hook secured the fewest. The Pyromaniac died most often.
-Wall impacts were rare in open play. The eight recorded hits include
+Wall impacts were rare in open play. The seven recorded hits include
 every source of launch. These are the first comparisons to revisit with
 human players. The
 [bot register](../../18-bot-intelligence.md#gladiator-kits-2223) describes
