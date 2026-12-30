@@ -4,6 +4,7 @@ import { buildRegion } from '../map/micro/region-types.ts';
 import { briefShapeErrors } from '../map/micro/brief-validation.ts';
 import { diagnoseRegion } from '../map/micro/diagnose.ts';
 import { createRegionMask, createRegionRouteSearch, elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
+import { perimeterHints } from '../map/micro/hints.ts';
 import { spreadPoints } from '../map/micro/placement.ts';
 import { circle, rect } from '../shared/shape.ts';
 import { chainBrief, SIZE } from './helpers/chain-briefs.js';
@@ -81,10 +82,10 @@ const deep = (x, y) => Math.min(...LONG.slice(1).map((b, i) => {
   return ((y - a.y) * dx - (x - a.x) * dy) / Math.hypot(dx, dy);
 }));
 const longCells = cellsOf(54, 24, (x, y) => deep(x + .5, y + .5) > 0 && deep(x + .5, y + .5) < (Math.floor(x / 3) % 2 ? 7 : 10));
-const longBrief = seed => {
+const longBrief = (seed, at = [12, 40]) => {
   const foot = x => 1 + Math.max(...longCells.filter(c => c.x === x).map(c => c.y));
   const portal = x => ({ id: `p${x}`, axis: 'h', x, y: Math.min(foot(x), foot(x + 1)), length: 2 });
-  return { ...chainBrief({ id: 'edge', seed, type: 'edge', cells: longCells, portals: [portal(12), portal(40)] }), outline: [LONG.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] };
+  return { ...chainBrief({ id: 'edge', seed, type: 'edge', cells: longCells, portals: at.map(portal) }), outline: [LONG.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] };
 };
 
 test('spurs and heaps come out of the wall, so nobody runs far beside it', () => {
@@ -171,4 +172,46 @@ test('fallen slab leaves a doorway where the ground is narrow', () => {
   for (let seed = 1; seed <= 8; seed++) beside += heapsLeaveDoorways(buildRegion({ ...chainBrief({ id: 'edge', seed, type: 'edge', cells: step, portals: south }),
     outline: [line.map(p => ({ x: p.x * SIZE, y: p.y * SIZE }))] }), line, `one step, seed ${seed}`);
   assert.ok(beside, 'some stand beside the step');
+});
+
+test('a wall crosses the region near its first end where it is asked to, and never past a portal', () => {
+  const crossings = result => result.elements.filter(e => e.label.endsWith('-cross'));
+  // Whether somebody at the region's west end can walk to its first portal without leaving it.
+  const joined = result => {
+    const from = longCells.filter(c => c.x === 2 && deep(c.x + .5, c.y + .5) > 3).at(-1), to = result.brief.portals[0];
+    const route = createRegionRouteSearch(createRegionMask(result.brief), solid(result), { x: (from.x + .5) * SIZE, y: (from.y + .5) * SIZE }, 12);
+    return route({ x: (to.x + 1) * SIZE, y: (to.y - .5) * SIZE }) !== null;
+  };
+  const asked = (brief, crossing = true) => ({ ...brief, hints: perimeterHints(brief), parameters: { crossing } });
+  for (const seed of [1, 2, 3]) {
+    const late = longBrief(seed, [40]);
+    const crossed = buildRegion(asked(late)), plain = buildRegion(asked(late, false));
+    assert.deepEqual(diagnoseRegion(crossed), []);
+    assert.equal(crossings(crossed).length, 1, `seed ${seed}`);
+    assert.ok(!joined(crossed), `seed ${seed}: no way past the wall inside the region`);
+    assert.ok(!crossings(plain).length && joined(plain), `seed ${seed}: open unless asked`);
+    assert.deepEqual(crossings(buildRegion({ ...asked(late), hints: [] })), [], 'nothing crosses to a side that is not hinted');
+    // With a portal on both sides of every place for one, the region's own promise comes first.
+    assert.deepEqual(crossings(buildRegion(asked(longBrief(seed, [3, 40])))), [], `seed ${seed}: two portals stay joined`);
+    // With every portal before those places, a wall would shut off the ground past it, and still leave the portals joined (review 1978).
+    const early = buildRegion(asked(longBrief(seed, [3, 12])));
+    assert.deepEqual(crossings(early), [], `seed ${seed}: no wall past the last portal`);
+    assert.deepEqual(diagnoseRegion(early), []);
+  }
+});
+
+test('no two sections shut the ground between their walls', () => {
+  const S = 40, sections = [[0, 7], [30, 49]].map(([x, door], i) => {
+    const brief = { ...chainBrief({ id: `edge-${i}`, seed: 1, type: 'edge', cellSize: S, cells: cellsOf(30, 9).map(c => ({ ...c, x: c.x + x })),
+      portals: [{ id: `p${i}`, axis: 'h', x: door, y: 9, length: 2 }] }), cellSize: S, outline: [Array.from({ length: 8 }, (_, k) => ({ x: (x - 6 + 6 * k) * S, y: 0 }))] };
+    return buildRegion({ ...brief, hints: perimeterHints(brief), parameters: { crossing: true } });
+  });
+  assert.ok(sections[1].elements.some(e => e.label.endsWith('-cross')), 'the second has its wall before its portal');
+  // Both sections, and the way from one portal to the other behind them.
+  const cells = [...sections.flatMap(s => s.brief.cells), ...cellsOf(60, 14, (x, y) => y >= 11 || y >= 9 && (x === 7 || x === 8 || x === 49 || x === 50))];
+  const blockers = sections.flatMap(solid), centre = c => ({ x: (c.x + .5) * S, y: (c.y + .5) * S });
+  const route = createRegionRouteSearch(createRegionMask({ cells, cellSize: S }), blockers, centre({ x: 7, y: 12 }), 12);
+  // Ground clear of the curve's wall that a body fits on, between the two sections' portals.
+  const shut = cells.filter(c => c.y >= 2 && c.y < 9 && !blockers.some(shape => shapesOverlap(shape, circle(centre(c).x, centre(c).y, 12))) && !route(centre(c)));
+  assert.deepEqual(shut, []);
 });

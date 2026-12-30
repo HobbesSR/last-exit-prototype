@@ -10,6 +10,8 @@ import { apart } from './laydown.ts';
  *   spur  runs out from a pier and stops short of the region's inner side. Its end may turn, which makes a pocket, or its
  *         middle may have fallen, which leaves rubble that sight and shots cross and bodies don't.
  *   heap  fallen slab lying against the wall between two spurs.
+ *   cross a wall from the curve to the region's inner side, near the end it starts at, where that side is hinted. It parts this
+ *         region's ground from the last one's along the curve, so the way on is through the regions behind.
  *
  * The way past bends round each spur's end. The live cord (20.10) refuses any that would close it.
  */
@@ -18,6 +20,10 @@ import { apart } from './laydown.ts';
 export interface WallFace { name: string; at: Vec2; out: Vec2 }
 /** A pier's face, and the wall's halfway to the next turn. */
 export interface PierFace extends WallFace { next: WallFace }
+
+/** What a wall across the region goes by: whether the side of a cell towards `dx, dy` is one of the brief's hints, and whether
+ * a portal opens on a cell. */
+export interface Crossing { hinted: (x: number, y: number, dx: number, dy: number) => boolean; door: (x: number, y: number) => boolean }
 
 /** Half the thickness of a spur, the wall's own, and half the side of the block that ends one, in cells. */
 const HALF = 0.25, END = 0.45;
@@ -31,6 +37,8 @@ const SHORT = 3;
 const SHORTER = 1, TRIES = 3;
 /** Cells a turned end reaches past the spur's side, and the length of a fallen middle. */
 const TURNED = 2, FALLEN = 1.5;
+/** The longest crossing wall, in cells, and how near the region's inner side it ends. */
+const CROSSING = 18, TOUCH = 0.05;
 /** How far a heap lies along the wall and out from it, in cells: the least, and what chance adds. */
 const HEAP = { along: [2.5, 2], out: [1.25, 1.25] } as const;
 /** Measuring step, in cells. */
@@ -109,9 +117,10 @@ function heap(face: WallFace, along: number, out: number, random: RegionRandom, 
 
 /**
  * Stand spurs and heaps along the wall. `piers` are its piers in order along it, `ground` is the region's own cells.
- * Spurs take every other pier, and the bare one between has a heap on one side of it.
+ * Spurs take every other pier, and the bare one between has a heap on one side of it. With `crossing`, a wall also crosses
+ * the region near its first end.
  */
-export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], ground: RegionMask, seed: number): void {
+export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], ground: RegionMask, seed: number, crossing?: Crossing): void {
   const size = ground.cellSize, random = rng(seed, 'edge-bays');
   const room = (assembly: CanvasAssembly): boolean => assembly.extents!.every(shape => cord.fits(shape));
   /** What stands or is about to be offered. */
@@ -171,10 +180,56 @@ export function buildBays(cord: ProspectiveParcels, piers: readonly PierFace[], 
       .find(({ built, ways }) => room(built) && ways.every(way => ground.contains(way) && !ends.some(end => shapesOverlap(way, end)))
         && !built.extents!.some(shape => stood.some(other => shapesOverlap(shape, other))))?.built);
   };
+  /**
+   * Whether every portal lies past a wall `length` cells long, on the side away from the region's first end. The cord only
+   * joins portals to each other, so it would pass a wall beyond the last one, which shuts off all the ground after it.
+   */
+  const beforePortals = ({ at, out }: WallFace, length: number): boolean => {
+    // A cell's centre in the wall's frame: `d` out from the pier, and `s` to the right, back towards the first end.
+    const from = (x: number, y: number) => { const dx = (x + 0.5) - at.x / size, dy = (y + 0.5) - at.y / size; return { d: dx * out.x + dy * out.y, s: dy * out.x - dx * out.y }; };
+    const todo = ground.cells.filter(({ x, y }) => { const { d, s } = from(x, y); return s > 0 && s <= 1 && d >= 0 && d <= length; });
+    const seen = new Set(todo.map(({ x, y }) => `${x},${y}`));
+    for (const { x, y } of todo) {
+      if (crossing!.door(x, y)) return false;
+      const a = from(x, y);
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+        if (!ground.has(nx, ny) || seen.has(`${nx},${ny}`)) continue;
+        const b = from(nx, ny);
+        // The curve's own wall carries this one on behind the pier.
+        if (a.s > 0 !== b.s > 0 && a.d + (b.d - a.d) * a.s / (a.s - b.s) <= length + TOUCH) continue;
+        seen.add(`${nx},${ny}`); todo.push({ x: nx, y: ny });
+      }
+    }
+    return todo.length > 0;
+  };
+  /** A wall from a pier to the region's inner side, where the side is hinted across the wall's whole width. */
+  const crossingAt = (face: PierFace): CanvasAssembly | undefined => {
+    const { point } = frame(face, size), cell = (d: number, s: number) => { const p = point(d, s); return { x: Math.floor(p.x / size), y: Math.floor(p.y / size) }; };
+    const lengths = [-HALF, 0, HALF].map(s => {
+      for (let d = STEP, was = cell(0, s); d <= CROSSING; d += TOUCH) {
+        const is = cell(d, s);
+        if (!ground.has(is.x, is.y)) return crossing!.hinted(was.x, was.y, is.x - was.x, is.y - was.y) ? d - TOUCH : undefined;
+        was = is;
+      }
+      return undefined;
+    });
+    if (lengths.some(length => length === undefined) || !beforePortals(face, lengths[1]!)) return undefined;
+    // Its end follows the side it meets, however the steps cut it.
+    const [left, , right] = lengths as number[], built = piece(`${face.name}-cross`, [{ points: [point(0, HALF), point(0, -HALF), point(left!, -HALF), point(right!, HALF)] }]);
+    return room(built) ? built : undefined;
+  };
+  // The farthest pier in the first half that can have it: one nearer the end may only reach the seam with the next region
+  // along the curve, which leaves a way round.
+  let crossed = -1;
+  for (let i = crossing ? Math.ceil(piers.length / 2) - 1 : -1; i >= 0 && crossed < 0; i--) {
+    const built = crossingAt(piers[i]!);
+    if (built && cord.commit(built)) { crossed = i; stood.push(...built.extents!); }
+  }
   // Every other pier, or the next that has room. One too short to turn anybody aside doesn't excuse its neighbour.
   const spurs: NonNullable<ReturnType<typeof spurAt>>[] = [], bare: number[] = [];
   let due = true;
   piers.forEach((pier, i) => {
+    if (i === crossed) { due = false; return; }
     const chosen = due ? spurAt(pier, Math.min(LONGEST, reach(pier) - WAY)) : undefined;
     if (chosen) spurs.push(chosen); else bare.push(i);
     due = !chosen || chosen.length < SHORT;

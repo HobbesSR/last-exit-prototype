@@ -11,14 +11,29 @@
  */
 import curve from "../../content/arena-curve.json" with { type: "json" };
 import { CHAIN_TILE_SIZE } from "./library.ts";
-import type { ChainLibrary } from "./library.ts";
+import type { ChainLibrary, ChainTileDesign } from "./library.ts";
 import type { ChainParams } from "./types.ts";
 import { planTiles, zonePlan } from "./zone-plan.ts";
 import type { ZonePlan } from "./zone-plan.ts";
 
 const S = CHAIN_TILE_SIZE;
-export const EDGE_CLASS = "edge";
+/**
+ * The band's cell classes. The first section of each joined piece of it is `edge`, and those after it take the other two in
+ * turn, so neighbours along the curve are regions of their own. Those two ask their builder for a wall across, by the cut
+ * they start at, so every cut has one and no two walls shut the ground between them.
+ */
+export const EDGE_CLASSES = ["edge", "edge-odd", "edge-even"] as const;
+/** The band's tile. A design's id adds its class and the sides it closes: `arena-edge/edge/ne`. */
 export const EDGE_TILE = "arena-edge";
+/**
+ * About how much of the curve one section of the band covers, in cells, by the zones' height in tiles: 30 on the smallest map
+ * and 60 on the largest. Every cut closes ground the solve has to work round, and cuts as close on a large map stall it (42.101).
+ */
+const sectionLength = (zoneHeight: number): number => 15 + 2.5 * zoneHeight;
+/** How far from a cut a tile's inner sides are closed, in cells: on the side its wall across stands, and on the other. */
+const WALLED = 12, BEYOND = 6;
+/** The inner sides every section keeps open, nearest its middle, or a short one could have no way out. */
+const OPEN_SIDES = 3;
 /** About how long one straight panel of the edge is, in cells, and how near a region it must pass to be in its brief. */
 const PANEL = 6, NEAR = 3;
 /** The fewest cells between the map's outside and the added tiles behind the edge band. */
@@ -31,6 +46,8 @@ export interface ArenaEdge {
   added: ReadonlyMap<string, "edge" | "fill">;
   /** The added tiles' cells that lie beyond the curve, by flat index: outside the map. */
   beyond: ReadonlySet<number>;
+  /** The design each `edge` tile is locked to, by `x,y`. */
+  designs: ReadonlyMap<string, string>;
 }
 
 /** How far out the curve is at `v`, both in half-extents: its `u` there, or -1 beyond its tip. */
@@ -104,7 +121,7 @@ export function arenaEdge(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(par
     added.set(tile, edge ? "edge" : "fill");
     for (const cell of out) beyond.add(cell);
   }
-  const made = { added, beyond };
+  const made = { added, beyond, designs: sectioned(params, plan, added, (tile) => { const [x, y] = tile.split(",").map(Number) as [number, number]; return core(x, y); }) };
   ofPlan.set(key, made);
   return made;
 }
@@ -119,15 +136,17 @@ export function arenaOutline(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(
     points.slice(0, -1).map(([u, v]) => ({ x: x + sx * u * a, y: y + sy * v * b })));
 }
 
-const knownPanels = new Map<string, { x: number; y: number }[]>();
+const knownPanels = new WeakMap<ZonePlan, Map<string, { x: number; y: number }[]>>();
 
 /** The curve as a closed ring of straight panels of about equal length, in cells, turning clockwise (y down). */
-function arenaPanels(params: ArenaEdgeParams): { x: number; y: number }[] {
+function arenaPanels(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(params)): { x: number; y: number }[] {
   const key = `${params.arenaEdge}:${params.zoneWidth}x${params.zoneHeight}`;
-  let ring = knownPanels.get(key);
+  let ofPlan = knownPanels.get(plan);
+  if (!ofPlan) knownPanels.set(plan, ofPlan = new Map());
+  let ring = ofPlan.get(key);
   if (ring) return ring;
   // Lay out the first quarter, which starts at the east tip, and mirror it, so the edge is symmetric.
-  const outline = arenaOutline(params)!, quarter = outline.slice(0, curve.points.length);
+  const outline = arenaOutline(params, plan)!, quarter = outline.slice(0, curve.points.length);
   const lengths = quarter.slice(1).map((p, i) => Math.sqrt((p.x - quarter[i]!.x) * (p.x - quarter[i]!.x) + (p.y - quarter[i]!.y) * (p.y - quarter[i]!.y)));
   const total = lengths.reduce((sum, length) => sum + length, 0), count = Math.round(total / PANEL), points = [quarter[0]!];
   let walked = 0;
@@ -139,12 +158,72 @@ function arenaPanels(params: ArenaEdgeParams): { x: number; y: number }[] {
     walked += length;
   });
   points.push(quarter.at(-1)!);
-  const { columns, rows } = mapTiles(params), flip = (list: typeof points, x: boolean, y: boolean) =>
+  const { columns, rows } = mapTiles(params, plan), flip = (list: typeof points, x: boolean, y: boolean) =>
     list.map((p) => ({ x: x ? columns * S - p.x : p.x, y: y ? rows * S - p.y : p.y }));
   const back = [...points].reverse();
   ring = [points, flip(back, true, false), flip(points, true, true), flip(back, false, true)].flatMap((part) => part.slice(0, -1));
-  knownPanels.set(key, ring);
+  ofPlan.set(key, ring);
   return ring;
+}
+
+const SIDES = [["n", 0, -1], ["e", 1, 0], ["s", 0, 1], ["w", -1, 0]] as const;
+const designId = (cellClass: string, closed: string): string => `${EDGE_TILE}/${cellClass}/${closed}`;
+
+/**
+ * The band cut into sections. A region keeps its portals joined inside itself, so a band of one region could be walked
+ * from end to end. Neighbouring sections close the seam between them, and their inner sides near it, so a wall can run
+ * from the curve to ground nobody promised, and the way on is through the regions behind.
+ */
+function sectioned(params: ArenaEdgeParams, plan: ZonePlan, added: ReadonlyMap<string, "edge" | "fill">, core: (tile: string) => boolean): Map<string, string> {
+  const ring = arenaPanels(params, plan), starts: number[] = [];
+  let round = 0;
+  const lengths = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, length = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+    starts.push(round); round += length;
+    return length;
+  });
+  /** How far round the curve the point nearest a tile's centre is, in cells. */
+  const along = (tile: string): number => {
+    const [x, y] = tile.split(",").map((n) => (Number(n) + 0.5) * S) as [number, number];
+    let best = Infinity, at = 0;
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dy = b.y - a.y, length = lengths[i]!;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (length * length))), px = x - a.x - dx * t, py = y - a.y - dy * t;
+      if (px * px + py * py < best) { best = px * px + py * py; at = starts[i]! + t * length; }
+    });
+    return at;
+  };
+  const beside = (tile: string) => { const [x, y] = tile.split(",").map(Number) as [number, number]; return SIDES.map(([side, dx, dy]) => [side, `${x + dx},${y + dy}`] as const); };
+  const designs = new Map<string, string>(), isEdge = (tile: string) => added.get(tile) === "edge";
+  for (const first of [...added.keys()].filter(isEdge)) {
+    if (designs.has(first)) continue;
+    // One joined piece of the band, in order round the curve from wherever its widest gap ends.
+    const piece = [first], found = new Set(piece);
+    for (const tile of piece) for (const [, next] of beside(tile)) if (isEdge(next) && !found.has(next)) { found.add(next); piece.push(next); }
+    const at = new Map(piece.map((tile) => [tile, along(tile)])), order = [...at.values()].sort((a, b) => a - b);
+    let from = order[0]!, widest = 0;
+    order.forEach((p, i) => { const gap = i ? p - order[i - 1]! : p + round - order.at(-1)!; if (gap > widest) { widest = gap; from = p; } });
+    for (const [tile, p] of at) at.set(tile, p < from ? p + round - from : p - from);
+    const span = Math.max(...at.values()) + S, count = Math.max(1, Math.round(span / sectionLength(params.zoneHeight))), length = span / count;
+    const sectionOf = (tile: string) => Math.min(count - 1, Math.floor((at.get(tile)! + S / 2) / length));
+    // How far a tile is from its section's cuts, as a share of the ground closed beside each: its inner sides are open from 1.
+    const clear = (tile: string) => {
+      const section = sectionOf(tile), here = at.get(tile)! + S / 2 - section * length;
+      return Math.min(section > 0 ? here / WALLED : Infinity, section < count - 1 ? (length - here) / BEYOND : Infinity);
+    };
+    const open = new Set<string>(), inner = (next: string) => !isEdge(next) && (added.has(next) || core(next));
+    for (let section = 0; section < count; section++) {
+      const sides = piece.filter((tile) => sectionOf(tile) === section).flatMap((tile) => beside(tile).filter(([, next]) => inner(next))
+        .map(([side]) => ({ key: `${tile}${side}`, clear: clear(tile) }))).sort((a, b) => b.clear - a.clear);
+      sides.forEach((side, i) => { if (side.clear >= 1 || i < OPEN_SIDES) open.add(side.key); });
+    }
+    for (const tile of piece) {
+      const section = sectionOf(tile);
+      const closed = beside(tile).filter(([side, next]) => isEdge(next) ? sectionOf(next) !== section : inner(next) && !open.has(`${tile}${side}`)).map(([side]) => side).join("");
+      designs.set(tile, designId(EDGE_CLASSES[section && 2 - section % 2]!, closed));
+    }
+  }
+  return designs;
 }
 
 /**
@@ -171,13 +250,19 @@ export function edgeNear(params: ArenaEdgeParams, cells: readonly { x: number; y
 }
 
 /**
- * `library` with the edge's class and tile. An edge region is the `edge` type's, which builds the arena's outer wall;
- * its own tile family is still to come (#2225). The tile states nothing, so it meets any neighbour.
+ * `library` with the band's classes and tiles. An edge region is the `edge` type's, which builds the arena's outer wall.
+ * A side is closed, a not-passable hint all along, or states nothing, so it meets any neighbour.
  */
 export function withArenaEdge(library: ChainLibrary): ChainLibrary {
+  const LINE = { n: "h:0", e: `v:${S}`, s: `h:${S}`, w: "v:0" } as const;
+  const tiles = EDGE_CLASSES.flatMap((cellClass) => Array.from({ length: 1 << SIDES.length }, (_, mask): ChainTileDesign => {
+    const closed = SIDES.map(([side]) => side).filter((_, i) => mask & 1 << i);
+    const segments = Object.fromEntries(closed.flatMap((side) => Array.from({ length: S }, (_, k) => [`${LINE[side]},${k}`, { passability: "not-passable-hint" as const }])));
+    return { id: designId(cellClass, closed.join("")), defaultCellClass: cellClass, ...(closed.length && { segments }), orientations: [0], fillable: false };
+  }));
   return {
     ...library,
-    cellClasses: { ...library.cellClasses, [EDGE_CLASS]: { regionType: "edge" } },
-    tiles: [...library.tiles, { id: EDGE_TILE, defaultCellClass: EDGE_CLASS, orientations: [0], fillable: false }],
+    cellClasses: { ...library.cellClasses, ...Object.fromEntries(EDGE_CLASSES.map((cellClass) => [cellClass, { regionType: "edge", ...(cellClass !== "edge" && { params: { crossing: true } }) }])) },
+    tiles: [...library.tiles, ...tiles],
   };
 }

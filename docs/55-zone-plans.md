@@ -94,8 +94,13 @@ tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unch
   lies beyond the curve is outside the map, exactly as the ground past any map edge is, so no
   region, portal or brief ever holds it.
 - **The band.** Added tiles with the outside within four cells, corners included, are locked to the
-  `arena-edge` tile before the solve. That leaves room for a wall and a way past it. Its class, `edge`, has its own
-  region type, which builds [the arena's outer wall](54.1-ground-and-friction.md#edge). A tile family is still to come (#2225).
+  `arena-edge` tile before the solve. That leaves room for a wall and a way past it. Its classes, `EDGE_CLASSES`, have their own
+  region type, `edge`, which builds [the arena's outer wall](54.1-ground-and-friction.md#edge).
+- **Sections.** Corey, 2026-12-29: the band must not be "a completely passable band of a region all the way around the arena". A region
+  keeps its portals joined inside itself, so the band is cut into regions about 30 cells long at 12 × 6 and 60 at 36 × 18. Both sides
+  of a cut are hinted, so there is never a portal between two sections, and their inner sides near it are hinted too. The way from
+  one to the next is through the regions behind. Every section after a cut asks its builder for a wall across the band
+  there (the class param `crossing`). At least three of a section's inner sides stay open, so the solve can always join it.
 - **The wall's line** is the curve as straight panels about six cells long, mirrored from one quarter. Each edge region's
   brief carries the panels near it (`edgeNear`).
 - **Behind the band** the fill places ordinary tiles, and only `small` set pieces may stand there.

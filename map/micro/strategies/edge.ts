@@ -5,7 +5,8 @@ import {
   attestPortalConnectivity, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
   type BuiltRegion, type CanvasAssembly, type Cell, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
-import { buildBays, type PierFace } from './edge-bays.ts';
+import { ownedOf, stretchesOf } from '../hints.ts';
+import { buildBays, type Crossing, type PierFace } from './edge-bays.ts';
 import { coverPockets } from './cover.ts';
 import { liveCord, unfilledRegion } from './scatter.ts';
 
@@ -33,7 +34,9 @@ const LOOT_INSIDE = 2;
 const COVER = 0.8;
 /** World units between a pier or the backing and the wall. Corners are rounded to thousandths, and separate pieces may not share ground. */
 const JOINT = 0.01;
-/** The wall is laid in slices this long, in cells, and a stretch shorter than a cell is left out. */
+/** How far past the end of a run, in cells, to look for the line another region's ground starts at. */
+const SEAM = 1.5;
+/** The wall is laid in slices this long, in cells, and a stretch shorter than a cell is left out unless it meets the next panel's. */
 const SLICE = 0.25;
 
 /** One straight panel of the curve: its length, and the unit vector into the map from it. */
@@ -72,8 +75,40 @@ function solid(label: string, corners: readonly Vec2[], material: ColourName = '
   return { elements: [element], areas: shapes, extents: shapes };
 }
 
+/** The area of a convex outline. */
+const areaOf = (points: readonly Vec2[]): number =>
+  Math.abs(points.reduce((sum, p, k) => { const q = points[(k + 1) % points.length]!; return sum + p.x * q.y - q.x * p.y; }, 0)) / 2;
+
+/**
+ * A run of wall from `s` to `t` of its panel, carried on to the line of the cell grid where another region's ground takes over,
+ * so the two regions' walls meet there. `more` is how far along the panel to look for it.
+ */
+function toSeams(piece: (s: number, t: number) => Vec2[], s: number, t: number, more: number, size: number, fits: (corners: Vec2[]) => boolean, owned: (p: Vec2) => boolean): Vec2[] {
+  const run = piece(s, t), far = Math.min(1, t + more), back = Math.max(0, s - more), cuts: Panel[] = [];
+  /** The cut that leaves most of a longer run on this region's ground, if the end past the run is not all the region's. */
+  const cutOf = (ahead: Vec2[], longer: Vec2[]): Panel | undefined => {
+    if (ahead.every(owned)) return undefined;
+    const box = bounds(polygon(0, 0, ahead)), lines: Panel[] = [];
+    for (const way of [1, -1]) {
+      for (let x = Math.ceil(box.x / size); x * size <= box.x + box.w; x++) lines.push({ a: { x: x * size, y: 0 }, into: { x: way, y: 0 }, length: 0 });
+      for (let y = Math.ceil(box.y / size); y * size <= box.y + box.h; y++) lines.push({ a: { x: 0, y: y * size }, into: { x: 0, y: way }, length: 0 });
+    }
+    let best: Panel | undefined, most = areaOf(run);
+    for (const line of lines) {
+      const kept = clipBehind(longer, line, -JOINT), area = kept.length < 3 ? 0 : areaOf(kept);
+      if (area > most && fits(kept)) { best = line; most = area; }
+    }
+    return best;
+  };
+  const end = far > t ? cutOf(piece(t, far), piece(s, far)) : undefined, start = back < s ? cutOf(piece(back, s), piece(back, t)) : undefined;
+  if (end) cuts.push(end);
+  if (start) cuts.push(start);
+  const whole = cuts.reduce((points, cut) => clipBehind(points, cut, -JOINT), piece(start ? back : s, end ? far : t));
+  return cuts.length && fits(whole) ? whole : run;
+}
+
 /** The wall along one line: each panel's stretches that stand wholly on fill, and the pier at each turn. */
-function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number, name: string, stands: (shape: Shape) => boolean): { runs: CanvasAssembly[]; piers: { pier: CanvasAssembly; face: PierFace }[] } {
+function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number, name: string, stands: (shape: Shape) => boolean, owned: (p: Vec2) => boolean): { runs: CanvasAssembly[]; piers: { pier: CanvasAssembly; face: PierFace }[] } {
   const outer = inset(line, panels, SETBACK * size), inner = inset(line, panels, (SETBACK + THICK) * size);
   const runs: CanvasAssembly[] = [], piers: { pier: CanvasAssembly; face: PierFace }[] = [];
   const fits = (corners: Vec2[]) => stands(polygon(0, 0, corners.map(rounded)));
@@ -84,7 +119,8 @@ function wallAlong(line: readonly Vec2[], panels: readonly Panel[], size: number
     for (let from = 0; from < slices;) {
       let to = from;
       while (to < slices && fits(piece(to / slices, (to + 1) / slices))) to++;
-      if ((to - from) * length >= size * slices) runs.push(solid(`${name}-${i}-${from}`, piece(from / slices, to / slices)));
+      // A stretch at a turn carries on the next panel's wall, however short it is.
+      if (to > from && ((to - from) * length >= size * slices || from === 0 && i > 0 || to === slices && i < panels.length - 1)) runs.push(solid(`${name}-${i}-${from}`, toSeams(piece, from / slices, to / slices, SEAM * size / length, size, fits, owned)));
       from = Math.max(to, from + 1);
     }
   });
@@ -130,17 +166,24 @@ function backing(line: readonly Vec2[], panels: readonly Panel[], cells: readonl
       const dx = panel.into.x - other.into.x, dy = panel.into.y - other.into.y, length = Math.sqrt(dx * dx + dy * dy);
       if (length > 0) points = clipBehind(points, { a: turn, into: { x: dx / length, y: dy / length }, length: 1 }, -JOINT);
     }
-    const area = points.reduce((sum, p, k) => { const q = points[(k + 1) % points.length]!; return sum + p.x * q.y - q.x * p.y; }, 0) / 2;
-    if (points.length >= 3 && area > size) pieces.push(solid(`${name}-back-${i}-${x}-${y}`, points, 'slateShadow'));
+    if (points.length >= 3 && areaOf(points) > size) pieces.push(solid(`${name}-back-${i}-${x}-${y}`, points, 'slateShadow'));
   });
   return pieces;
+}
+
+/** What a wall across the region goes by, or nothing when there is no portal for it to stand before. */
+function crossingOf(brief: RegionBrief): Crossing | undefined {
+  if (!brief.portals.length) return undefined;
+  const owned = ownedOf(brief), sides = new Set((brief.hints ?? []).flatMap(hint => stretchesOf(hint, owned)).map(({ cell, inward }) => `${cell.x},${cell.y}:${-inward.x},${-inward.y}`));
+  const doors = new Set(brief.portals.flatMap(portal => stretchesOf(portal, owned)).map(({ cell }) => `${cell.x},${cell.y}`));
+  return { hinted: (x, y, dx, dy) => sides.has(`${x},${y}:${dx},${dy}`), door: (x, y) => doors.has(`${x},${y}`) };
 }
 
 export function buildEdge(brief: RegionBrief): BuiltRegion {
   const lines = (brief.outline ?? []).map(line => ({ line, panels: panelsOf(line) }));
   if (!lines.length) return unfilledRegion(brief);
-  const size = brief.cellSize, fill = createFillMask(brief), cord = liveCord(brief, 'Edge');
-  const walls = lines.map(({ line, panels }, i) => wallAlong(line, panels, size, `edge-wall-${i}`, shape => cord.fits(shape)));
+  const size = brief.cellSize, fill = createFillMask(brief), ground = createRegionMask(brief), cord = liveCord(brief, 'Edge');
+  const walls = lines.map(({ line, panels }, i) => wallAlong(line, panels, size, `edge-wall-${i}`, shape => cord.fits(shape), p => ground.has(Math.floor(p.x / size), Math.floor(p.y / size))));
   // A refused batch is searched again in halves, so what can't stand on its own ground is dropped before the cord sees it.
   const stand = (pieces: CanvasAssembly[]) => {
     const fit = pieces.filter(({ areas }) => areas!.every(area => cord.fits(area))), kept = commitEach(cord, fit);
@@ -149,7 +192,7 @@ export function buildEdge(brief: RegionBrief): BuiltRegion {
   stand(walls.flatMap(wall => wall.runs));
   stand(lines.flatMap(({ line, panels }, i) => backing(line, panels, fill.cells, size, `edge-wall-${i}`)));
   const piers = walls.flatMap(wall => wall.piers), stood = stand(piers.map(({ pier }) => pier));
-  buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), createRegionMask(brief), brief.seed);
+  buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), ground, brief.seed, brief.parameters?.crossing === true ? crossingOf(brief) : undefined);
   const staged = cord.stage();
   coverPockets(staged.canvas, rng(brief.seed, 'edge-cover'), COVER);
   staged.flush();
