@@ -68,9 +68,10 @@ opportunities between transit points.
 
 ### Transit route selection (#692)
 
-In the [overhaul](14.2-gladiator-overhaul.md#recovery-travel-and-return), E
-opens the station panel. Players select and confirm a destination there.
-The following describes the earlier controls used by the default set.
+The controls below describe the default prototype. Under F-28,
+**E** opens the [station menu](12.1-gladiator-kits.md#station-actions).
+Players select and confirm a destination. During the trip the camera
+follows the route over static terrain with other actors hidden.
 
 Corey, 2026-10-30, on #683: the destination is **"Make it selectable"**. Built under `content-10`
 ([14](14-match-rules.md#transit)):
