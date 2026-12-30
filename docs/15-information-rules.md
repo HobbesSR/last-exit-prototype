@@ -12,6 +12,23 @@ Only the viewer's own player record may include private inventory, ability timer
 
 Camera coverage is capped at 2,400 x 1,600 world units, and the server's potential-visibility radius includes its diagonal plus a 250-unit margin. The sight polygon covers the viewport rather than imposing a circular cutoff. Obstacles conceal dynamic actors, including allies, except explicit gladiator sensor/scan reveals. Static geometry stays visible with shade. Gate memory is local historical presentation; authoritative collision uses actual gate state. This is not a production anti-cheat system: potential state and actual gates remain available to a modified client within the existing trust model.
 
+## Gladiator stations and casts (#2223)
+
+In [14.2](14.2-gladiator-overhaul.md), the lobby and personal HUD name the
+kit's moves. Only the owner gets the bank, offers, build, weapon resources
+and remaining cooldowns. Other players can read attack direction and active
+tells on visible actors. The ice hunter sees its own marks on a visible
+target. Other viewers see the strongest stack. A hidden target cannot
+shorten an on-screen muzzle streak.
+
+The station map uses the known city outline and station locations, the chosen
+route and the wall. Until departure the player still occupies the arena.
+During a trip, the camera and minimap trace the route over terrain. The
+traveller loses the dynamic view and gunfire cues, and other players lose
+sight of the travelling body. The normal match announcements and bank still
+advance. [24](24-networking-privacy.md#gladiator-projection-wire-36-2223)
+defines the projection.
+
 ## Covers
 
 A cover hides what is beneath it from an eye that is not revealing it. A concealed actor, item or case is not seen; static geometry is unaffected. The core holds every cover in one index (`Covers`, from `coverTables` in `shared/view.ts`). The two kinds differ in who they hide things from:

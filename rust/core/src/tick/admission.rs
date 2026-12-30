@@ -290,6 +290,16 @@ impl Presentation {
     /// What `viewer` may receive at the last completed tick, from within `reach`. With `stranded`,
     /// every contestant still active is stranded, so not active.
     pub fn admit(&self, state: &State, viewer: ActorId, reach: f64, stranded: bool) -> Admitted {
+        // A trip is a camera path over known terrain. Neither end of the journey
+        // can serve as an eye, even on the tick the traveller leaves the arena.
+        let underground =
+            |actor: &super::Actor| actor.hunter.is_some() && actor.presence == Presence::Transit;
+        if state.actors.get(&viewer).is_some_and(underground) {
+            return Admitted {
+                players: vec![viewer],
+                ..Admitted::default()
+            };
+        }
         let space = &self.space;
         let from = self.at(viewer);
         // Whether a point is within reach of the viewer, widened by `extra`. Nothing is, when the
@@ -302,6 +312,9 @@ impl Presentation {
             .actors
             .iter()
             .filter(|&(&id, actor)| {
+                if underground(actor) {
+                    return false;
+                }
                 let active = actor.presence == Presence::Active
                     && !(stranded && id.kind == ActorKind::Contestant);
                 id == viewer
@@ -462,6 +475,10 @@ mod tests {
             bot: false,
             aggression: None,
             deadlines: Default::default(),
+            hunter: None,
+            frost: Vec::new(),
+            launched_by: None,
+            slam_at: 0,
             projector: None,
             dash: None,
             fling: None,

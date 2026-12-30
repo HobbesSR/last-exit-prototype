@@ -7,7 +7,9 @@
 
 use std::collections::VecDeque;
 
+use super::Kit;
 use super::drive::{Carry, drive, drops_tool, uses_tool};
+use super::gladiators::{ImpactTuning, Pursuit, launch, slow};
 use super::motor::{MotorInput, surface_order};
 use super::solve::extent;
 use super::{
@@ -27,12 +29,13 @@ const TICK_RATE: f64 = 20.0;
 /// Reach past the farthest a body can travel in the horizon: contacts are found this far ahead.
 const CONTACT_MARGIN: f64 = 48.0;
 
-/// What never changes on a map: its walls, each gate as closed, and its floors.
+/// Fixed geometry, floors and contact material for this match.
 #[derive(Clone, Layout)]
 pub struct PredictionMap {
     pub walls: Vec<BodySpec>,
     pub gates: Vec<BodySpec>,
     pub surfaces: Vec<MotorSurface>,
+    pub impacts: Option<ImpactTuning>,
 }
 
 /// An input as sent, stamped with the tick it is for.
@@ -44,6 +47,10 @@ pub struct PredictionInput {
     pub aim: f64,
     pub sneak: bool,
     pub skill: bool,
+    #[layout(optional)]
+    pub ultimate: bool,
+    #[layout(optional)]
+    pub attack: bool,
     /// The slot it selects.
     pub slot: Option<u8>,
     pub drop: Option<DropSlot>,
@@ -62,6 +69,12 @@ pub struct PredictionFrame {
     /// Pulled by a hook, which is the server's alone to move.
     pub tethered: bool,
     pub tuning: MotorTuning,
+    #[layout(optional)]
+    pub hunter: Option<PredictedHunter>,
+    #[layout(optional)]
+    pub frost: Option<PredictedFrost>,
+    #[layout(optional)]
+    pub launch_until: Option<Tick>,
     /// Ticks left, as the player's record gives them.
     pub boost: Tick,
     pub stun: Tick,
@@ -75,6 +88,23 @@ pub struct PredictionFrame {
     pub closed_gates: Vec<usize>,
     /// The other solid bodies the player can see, held still at the frame's poses.
     pub others: Vec<BodySpec>,
+}
+
+#[derive(Clone, Copy, Layout)]
+pub struct PredictedHunter {
+    pub drive: Pursuit,
+    pub skill_ready_at: Tick,
+    pub ultimate_ready_at: Tick,
+    pub weapon_ready_at: Tick,
+    pub lunges: u8,
+    pub follow_until: Tick,
+    pub trigger_down: bool,
+}
+
+#[derive(Clone, Copy, Layout)]
+pub struct PredictedFrost {
+    pub marks: u8,
+    pub slow_per_mark: f64,
 }
 
 #[derive(Clone, Layout)]
@@ -132,6 +162,7 @@ pub struct Correction {
 pub struct Predicted {
     pub tick: Tick,
     pub at: Point,
+    pub steering: Option<f64>,
     pub hold: Option<PredictionHold>,
     pub correction: Option<Correction>,
     /// Ticks replayed over the frame.
@@ -152,6 +183,8 @@ struct Walker {
     dash_ready_at: Option<Tick>,
     selected: u8,
     held: Option<PredictionInput>,
+    hunter: Option<PredictedHunter>,
+    steering: Option<f64>,
 }
 
 /// The newest pose shown for a tick, and the input that moved it.
@@ -167,6 +200,7 @@ pub struct Prediction {
     gates: Vec<BodySpec>,
     /// In [`surface_order`].
     surfaces: Vec<MotorSurface>,
+    impacts: Option<ImpactTuning>,
     /// By tick, with those already spent kept to learn what the server is repeating.
     inputs: VecDeque<PredictionInput>,
     frame: Option<PredictionFrame>,
@@ -209,6 +243,7 @@ impl Prediction {
             walls: map.walls,
             gates: map.gates,
             surfaces,
+            impacts: map.impacts,
             inputs: VecDeque::new(),
             frame: None,
             spent: None,
@@ -302,6 +337,7 @@ impl Prediction {
         Some(Predicted {
             tick: walker.tick,
             at: walker.at,
+            steering: walker.steering,
             hold: frame.hold(),
             correction,
             replayed,
@@ -315,6 +351,8 @@ impl Prediction {
         self.walker = Some(Walker {
             tick: frame.tick,
             at: frame.at,
+            hunter: frame.hunter,
+            steering: None,
             boost: frame.boost,
             stun: frame.stun,
             dash: frame.dash.map(|dash| {
@@ -364,7 +402,7 @@ impl Prediction {
             .chain([own])
             .cloned()
             .collect();
-        PredictionIsland::new(bodies).expect("one actor among fixed bodies")
+        PredictionIsland::new(bodies, self.impacts).expect("one actor among fixed bodies")
     }
 
     /// Steps to the newest input's tick, or as far as the horizon.
@@ -385,6 +423,8 @@ impl Prediction {
                 .filter(|held| tick.saturating_sub(held.tick) <= REPEAT_TICKS)
                 .map(|held| PredictionInput {
                     skill: false,
+                    ultimate: false,
+                    attack: false,
                     slot: None,
                     drop: None,
                     ..held
@@ -434,7 +474,7 @@ impl Walker {
         let axes = input.map_or([0.0, 0.0], |i| i.movement);
         self.fling = (self.fling).filter(|fling| fling.carries(tick, stunned, axes));
         let dash = self.dash.filter(|dash| dash.carries(tick, stunned));
-        drive(
+        let mut motor = drive(
             tick,
             &frame.tuning,
             surfaces,
@@ -447,7 +487,75 @@ impl Walker {
                 sneak: input.is_some_and(|i| i.sneak),
             },
             (dash.map(Carry::Dash)).or(self.fling.map(Carry::Fling)),
-        )
+        );
+        if let Some(frost) = frame.frost {
+            slow(&mut motor, frost.marks, frost.slow_per_mark);
+        }
+        launch(&mut motor, tick, frame.launch_until);
+        if let Some(hunter) = &mut self.hunter {
+            // Repeated movement (or a gap after a correction) has no trigger edge.
+            if let Some(i) = input.filter(|i| i.tick == tick) {
+                let pressed = i.attack && !hunter.trigger_down;
+                hunter.trigger_down = i.attack;
+                if !stunned {
+                    hunter.press(i, tick, pressed);
+                }
+            }
+            let drive = &mut hunter.drive;
+            let aim = input.map_or(drive.boost_aim, |i| i.aim);
+            let heading = drive.drive(tick, aim, &mut motor);
+            self.steering = ((drive.kit == Kit::Pyromaniac
+                && (tick < drive.boost_until || tick < drive.ultimate_until))
+                || tick < drive.lunge_until)
+                .then_some(heading);
+        }
+        motor
+    }
+}
+
+impl PredictedHunter {
+    /// The frame fixes any outcome involving a target. Only a player's own thrust, steering
+    /// and dash requests can start here, using the same drive as the match.
+    fn press(&mut self, input: PredictionInput, tick: Tick, pressed: bool) {
+        let d = &mut self.drive;
+        if tick < d.lunge_until || (d.kit == Kit::Pyromaniac && tick < d.ultimate_until) {
+            return;
+        }
+        if input.ultimate && tick >= self.ultimate_ready_at {
+            d.ultimate_at = tick;
+            d.ultimate_until = tick.saturating_add(d.profile.ultimate_ticks);
+            self.ultimate_ready_at = Tick::MAX;
+            if d.kit == Kit::Pyromaniac {
+                d.boost_aim = input.aim;
+                d.boost_until = 0;
+                return;
+            }
+            if d.kit == Kit::Brawler {
+                self.lunges = 3;
+            }
+        }
+        if input.skill
+            && tick >= self.skill_ready_at
+            && matches!(d.kit, Kit::Brawler | Kit::Pyromaniac)
+        {
+            d.skill_at = tick;
+            d.boost_until =
+                Pursuit::boost_end(d.kit, tick, d.profile.skill_ticks, &mut self.follow_until);
+            d.boost_aim = Pursuit::direction(d.kit, input.movement, input.aim);
+            self.skill_ready_at = Tick::MAX;
+        }
+        if d.kit == Kit::Brawler
+            && pressed
+            && tick < d.ultimate_until
+            && self.lunges > 0
+            && tick >= self.weapon_ready_at
+        {
+            self.lunges -= 1;
+            d.boost_until = 0;
+            d.boost_aim = input.aim;
+            d.lunge_until = tick.saturating_add(d.punch.lunge_ticks);
+            self.weapon_ready_at = tick.saturating_add(d.profile.attack_ticks);
+        }
     }
 }
 

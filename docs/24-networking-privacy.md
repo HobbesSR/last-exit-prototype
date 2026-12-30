@@ -104,7 +104,8 @@ rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are uncha
   `attackCd`, body `omega` and `sleeping`, and item `droppedBy`, `pickupAfter`, `nodeId`, `instanceId` and
   `lineageId`. A reload names its slot only. The
   map payload's items go through the same item contract as frames. A field is added when something reads
-  it.
+  it. [Wire 36](#gladiator-projection-wire-36-2223) restores `attackCd` for
+  hunters with weapon recovery to display and predict.
 - **Roster revision.** `welcome`, `ready` and `seats` each name the `rosterRevision` (in `seats`, `revision`) of
   the roster they deliver, and each `state` names the revision it was projected against as `rosterRevision`,
   added by the transport rather than the projection.
@@ -119,9 +120,18 @@ rest of 8 ([17.4](17.4-live-service.md) #17). Snapshots and recordings are uncha
 
 Validation is transport-free and session concerns sit behind a minimal session interface (`id`, `deliver`, `close`, `rejectedMessages`) so room lifecycle, matchmaking, session admission/reconnection (`join`, `match`, `welcome`, `lobby`, `error`, `ping`/`pong`) and connection state can be absorbed by room middleware (Colyseus was the leading candidate; it is retired as one since 2026-11-17, kept only as lobby-pattern guidance, [27](27-rust-path.md)) while game update, visibility projection, layered frame encoding, lag compensation and recording stay ours. When evaluating Colyseus against this seam, note three specifics: Colyseus 0.16 replaced `@filter` with `StateView` for per-client visibility; Colyseus 0.18 added built-in client prediction and input handling, so `input` is not automatically application-owned; and our 60-tick spectator delay projects a historical frame rather than current room state, which does not fit live schema state sync and keeps state/projection delivery on our own message path unless delayed spectators move to a downstream consumer ([Two-tier spectators](#two-tier-spectators)).
 
+### Gladiator projection (wire 36, #2223)
+
+For a hunter with a build, `self.attackCd` carries positive ticks of weapon
+recovery, including after the public tell ends. The field disappears when
+recovery ends. The owner uses it to predict Hammer run and time FIRE alongside
+`build.attackTotal` and Hook's `build.reloadUntil`.
+
+Admitted players can carry `hunter` presentation state, the strongest `frost` mark count and a recent `slamAt`. Hunter casts expose their current tell, with expired attack, skill, lunge and ultimate details cleared before projection. The viewer's own record can also carry `launchUntil`, private `build` and `journey`. The build holds draft choices and offers, ability and weapon state, recovery and death counts. Its `frosted` list includes only targets admitted to that viewer. Journey holds the origin, destination and travel ticks. While travelling, the player receives no heard-gunfire cues. Directed views carry the observed presentation fields for all players and omit private build, journey and launch state ([15](15-information-rules.md)).
+
 ## Client authority
 
-Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there.
+Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `ultimate`, `recover`, `draft`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `draft` is an integer from 1 through 65535 encoding `1 + 3 * already picked + offered column`. The tick validates the choice against the current offer.
 
 `target` nominates the interaction's target ([27.2](27.2-tick-architecture.md#rules) R8): `{ kind: 'extraction' }`, a gate by its `gateIdx`, a charger or transit station by its id, or a ground item by its outward id (#1164), which the receive boundary maps back through the match's key. The new tick validates only that target and never falls through to another, so a nomination that is malformed or names nothing on the map allows no interaction at all, neither the default target nor a rail destination, while movement and combat stand. It reaches the core as `unresolved`, which rejects a pressed interact with it, so the rejection is in that tick's events ([27.2](27.2-tick-architecture.md#core-changes-before-the-switch-3d4a)). An item's id must lie in the wire's id domain. The old tick ignores a valid target, and no client sends one yet.
 

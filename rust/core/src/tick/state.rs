@@ -152,6 +152,13 @@ pub struct Actor {
     pub sneak: bool,
     pub view_lag: Tick,
     pub inventory: Inventory,
+    /// Kit state exists only for hunters in the gladiator content.
+    pub hunter: Option<super::gladiators::Hunter>,
+    /// Frost is banked by source. Only the strongest current slow affects movement.
+    pub frost: Vec<super::gladiators::Frost>,
+    /// Credit a slam to the actor who most recently launched this body.
+    pub launched_by: Option<Aggression>,
+    pub slam_at: Tick,
     pub projector: Option<super::projector::Projector>,
     pub dash: Option<Dash>,
     pub fling: Option<Fling>,
@@ -185,6 +192,9 @@ pub enum Kit {
     Specter,
     Striker,
     Hook,
+    Pyromaniac,
+    Frost,
+    Brawler,
 }
 
 impl Kit {
@@ -195,6 +205,9 @@ impl Kit {
             "specter" => Some(Self::Specter),
             "striker" => Some(Self::Striker),
             "hook" => Some(Self::Hook),
+            "pyromaniac" => Some(Self::Pyromaniac),
+            "frost" => Some(Self::Frost),
+            "brawler" => Some(Self::Brawler),
             _ => None,
         }
     }

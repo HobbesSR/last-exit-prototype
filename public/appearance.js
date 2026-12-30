@@ -132,8 +132,13 @@ export const DEFAULT_KIT_COLORS = Object.freeze({
   specter: 0xb39aff,
   striker: 0xffba62,
   hook: 0x77dddd,
+  pyromaniac: 0xff7620,
+  frost: 0x96faff,
+  brawler: 0xec65dc,
 });
 
+// Hook shares an ID with the earlier kit. Its new winch costume has its own plate.
+const WINCH_KIT_COLOR = 0xfab85c;
 export const UNKNOWN_KIT_COLOR = 0xd0d5cc;
 
 function costumeSlot(designs, hues) {
@@ -170,6 +175,7 @@ export function hunterTint(p, kits) {
     const match = kits.find(k => k.id === p.kit);
     if (typeof match?.color === 'number') return match.color;
   }
+  if (p.kit === 'hook' && p.hunter != null) return WINCH_KIT_COLOR;
   return Object.hasOwn(DEFAULT_KIT_COLORS, p.kit) ? DEFAULT_KIT_COLORS[p.kit] : UNKNOWN_KIT_COLOR;
 }
 

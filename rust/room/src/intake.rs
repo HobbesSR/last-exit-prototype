@@ -218,6 +218,9 @@ fn spent(
         move_slot: input.move_slot,
         drop: named,
         reload: input.reload,
+        ultimate: input.ultimate,
+        recover: input.recover,
+        draft: input.draft,
         drop_ammo: input.drop_ammo,
         transit: transit.flatten(),
     }

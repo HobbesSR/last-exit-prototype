@@ -9,7 +9,10 @@ import { createSnapshotBuffer } from '/snapshot-buffer.js';
 import * as profiler from '/shared/profiler.ts';
 import { CLIENT_MESSAGE, HTTP_ENDPOINT } from '/shared/protocol.ts';
 import { contentById, contentReach } from '/shared/simulation/content.ts';
-import { transitOptions } from '/shared/simulation/transit.ts';
+import { transitOptions, nearbyTransitStation } from '/shared/simulation/transit.ts';
+import { nearbyGate } from '/shared/gate-query.ts';
+import { createHunterStation } from '/hunter-station.js';
+import { renderHunterActions, renderHunterBrief } from '/hunter-actions.js';
 import { downloadJson } from '/interface/download.js';
 import { createLobbyController } from '/lobby-controller.js';
 import { createDeployController } from '/deploy-controller.js';
@@ -36,17 +39,23 @@ const inputController = createInputController({
   getPlayer: () => me(),
   onSelectionChange: () => updateHUD(), onToggleFullscreen: () => toggleFullscreen(),
   onToggleReplay: () => { if (replayController.active()) replayController.togglePlay(); else if (devView.active()) togglePause(); },
-  onMarkLag: () => markLag()
+  onMarkLag: () => markLag(), onInteract: () => hunterStation.open()
 });
 const hudController = createHUDController({
   selectSlot: index => inputController.selectSlot(index),
-  skill: () => inputController.skill(), interact: () => inputController.interact(),
+  skill: () => inputController.skill(), ultimate: () => inputController.ultimate(),
+  interact: () => { if (!hunterStation.open()) inputController.interact(); },
   reload: () => inputController.reload(), dropAmmo: family => inputController.dropAmmo(family),
   transit: stationId => inputController.transit(stationId),
   moveSlot: (from, to) => inputController.moveSlot(from, to), dropSlot: from => inputController.dropSlot(from),
   cancelPointerFire: () => inputController.setPointerFire(false),
   canDrag: () => !replayController.active() && state?.players.some(p => p.id === room.playerId() && p.role === 'contestant' && p.status === 'active'),
   toggleFullscreen: () => toggleFullscreen()
+});
+const hunterStation = createHunterStation({
+  context: hunterStationContext, clearInput: () => clearInput(),
+  draft: choice => inputController.draft(choice), recover: () => inputController.recover(),
+  travel: stationId => inputController.transit(stationId),
 });
 const director = createCameraDirector({
   getState: () => presentationFrame(), active: () => directed(),
@@ -93,16 +102,37 @@ document.addEventListener('visibilitychange', () => {
   clearInput(); prediction.restart(me()); scene?.cutTo();
 });
 function changeMap(map) { prediction.resetPhysics(); director.clearPosition(); arenaMap = structuredClone(map); if (scene?.ready) scene.buildMap(); }
+// The descriptor names a shipped set (#1566). Only clone that set when the descriptor changes.
+let lastContentId, shippedRules = null;
+function displayedRules() {
+  const id = displayPresentation()?.contentId;
+  if (id !== lastContentId) {
+    lastContentId = id;
+    try { shippedRules = contentById(id); } catch { shippedRules = null; }
+  }
+  return shippedRules;
+}
 /** Where the player may transit to now, when the live content lets a gladiator choose (#692); else null. */
 function transitChoices() {
   const predicted = prediction.predicted();
   if (replayController.active() || devView.feeding() || !state || !predicted || !arenaMap) return null;
-  let content = null;
-  try { content = contentById(displayPresentation()?.contentId); } catch { /* an unknown id chooses nothing */ }
-  const own = me();
-  // The shipped set the descriptor names: the client is not yet sent a match's own content (#1566).
+  const content = displayedRules(), own = me();
   return content?.transit === 'selectable' && own
     ? transitOptions({ map: arenaMap, hazardX: state.hazardX }, { ...own, x: predicted.x, y: predicted.y }, contentReach(content, 'transit', 'gladiator')) : null;
+}
+function hunterStationContext() {
+  const player = me(), predicted = prediction.predicted();
+  if (!player?.build || player.status !== 'active' || !predicted || !arenaMap || !state || state.phase !== 'live' || !room.isOpen() || replayController.active() || devView.feeding() || room.paused()) return null;
+  const steeringOnly = player.kit === 'pyromaniac' && player.hunter.ultimateUntil > state.tick;
+  if (player.stun > 0 || steeringOnly || player.hunter.lungeUntil > state.tick) return null;
+  const content = displayedRules();
+  if (!content) return null;
+  const position = { ...player, x: predicted.x, y: predicted.y };
+  const station = nearbyTransitStation({ map: arenaMap }, position, contentReach(content, 'transit', 'gladiator'));
+  if (!station) return null;
+  const door = nearbyGate(arenaMap, position, { accepts: gate => gate.kind === 'door', order: 'nearest', reach: contentReach(content, 'gate', 'gladiator') });
+  if (door) return null;
+  return { player, station, state, map: arenaMap, content, rate: HZ, choices: transitChoices() };
 }
 /** The descriptor of whatever is shown: the open recording, the dev feed, or the live room. */
 function displayPresentation() {
@@ -199,6 +229,7 @@ const room = createRoomConnection({
   onClose() { connection('OFFLINE'); clearInput(); prediction.resetPhysics(); if (!replayController.active()) toast('Connection closed. Open Lobbies to reconnect.'); },
 });
 const prediction = createInputPrediction({
+  getContentId: () => room.presentation()?.contentId,
   getMap: () => arenaMap, getPlayerId: () => room.playerId(), getState: () => state, directed,
 });
 /** Joins a room, leaving whatever this page was showing. A dev view stepped out to belongs to the room being left. */
@@ -243,10 +274,12 @@ function updateHUD() {
   devView.labelLeave(playerEnded);
   hudController.render({ state, arenaMap, playerId: room.playerId(), view: currentView(), savedReplay: room.savedReplay(),
     presentation: displayPresentation(), hz: replayController.active() ? replayController.hz() : HZ,
-    selection: inputController.selection(), transit: transitChoices(),
+    selection: inputController.selection(), transit: me()?.build ? null : transitChoices(), station: hunterStationContext()?.station,
     visibility: { directed: directed(), fogged: directed() && director.fog() && !!director.followId(), viewer: director.viewer(), deferMinimap: minimapPending },
     discovery: room.discovered()
   });
+  hunterStation.render();
+  renderHunterActions(me(), state?.tick ?? 0, HZ, currentView() === 'play', state?.hookActive, displayedRules());
   showPlayerHud();
 }
 
@@ -281,6 +314,7 @@ const ArenaScene = makeArenaScene({
   artOptions: () => artPreferences,
   map: () => arenaMap, state: () => presentationFrame(), playerId: () => room.playerId(),
   kits: () => displayPresentation()?.kits,
+  rules: displayedRules,
   presentation: () => displayPresentation(),
   self: () => !replayController.active() && prediction.predicted() ? prediction.predicted() : me() || null,
   localPhysics: () => !directed() && !!state?.physicsProfile,
@@ -307,20 +341,10 @@ const ArenaScene = makeArenaScene({
   onCaseHint: open => hudController.setCaseHint(open),
   onTrunkHint: hint => hudController.setTrunkHint(hint),
   onPickupHint: hint => hudController.setPickupHint(hint),
-  manualPickup: (() => {
-    let lastId, manual = null;
-    return () => {
-      const id = displayPresentation()?.contentId;
-      if (id !== lastId) {
-        lastId = id;
-        try {
-          const content = contentById(id);
-          manual = { weapon: !!content.manualWeaponPickup, tool: !!content.manualToolPickup };
-        } catch { manual = null; }
-      }
-      return manual;
-    };
-  })(),
+  manualPickup: () => {
+    const content = displayedRules();
+    return content && { weapon: !!content.manualWeaponPickup, tool: !!content.manualToolPickup };
+  },
   minimapPlayers: () => (directed() ? presentationFrame() : state)?.players,
   onSight: () => {
     const isDirected = directed();
@@ -329,7 +353,7 @@ const ArenaScene = makeArenaScene({
     hudController.drawMinimap({ state: isDirected ? presentationFrame() : state, arenaMap, playerId: room.playerId(),
       visibility: { directed: isDirected, fogged: isDirected && director.fog() && !!director.followId(),
         viewer: director.viewer(), lit: scene?.view.lit, spentExits: scene?.spentExits },
-      discovery: room.discovered(), transit: transitChoices() });
+      discovery: room.discovered(), transit: me()?.build ? null : transitChoices() });
   }
 });
 // Diagnostic reports ride beside inputs but are metadata: the server records them as marks on the
@@ -373,7 +397,11 @@ const lobby = createLobbyController({
   getRoomId: () => room.roomId(), getPlayerId: () => room.playerId(), isOwner: () => room.isOwner(), getPresentation: () => room.presentation(),
   choose: (role, kit) => { room.send({ type: CLIENT_MESSAGE.CHOOSE, role, kit }); },
   start: () => { if (room.isOwner()) room.send({ type: CLIENT_MESSAGE.START }); },
-  copyLink: () => share(), onOwnChoice: (role, kit) => room.rememberChoice(role, kit), icons,
+  copyLink: () => share(), icons,
+  onOwnChoice(role, kit) {
+    room.rememberChoice(role, kit);
+    renderHunterBrief(role, kit, displayedRules(), HZ);
+  },
 });
 const deploy = createDeployController({
   fetchJSON: json, connect, toast, clearInput, icon, icons,

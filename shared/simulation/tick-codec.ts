@@ -20,7 +20,8 @@ export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): numbe
 
 /** An input with nothing pressed. */
 export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, sneak: false, attack: false, utilitySlot: null, skill: false,
-  interact: false, target: null, slot: null, moveSlot: null, drop: null, reload: false, dropAmmo: null, transit: null });
+  interact: false, target: null, slot: null, moveSlot: null, drop: null, reload: false, dropAmmo: null, transit: null,
+  ultimate: false, recover: false, draft: null });
 
 // ---------------------------------------------------------------------------
 // Folding a change list into a snapshot (`Snapshot::apply`)

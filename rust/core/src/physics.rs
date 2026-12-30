@@ -23,6 +23,11 @@ pub const SCALE: f64 = 40.0;
 /// Substeps per game tick and their length (`shared/physics/motion-limits.ts`).
 pub const SUBSTEPS: usize = 4;
 pub const DT: f64 = 0.0125;
+const SOLVER_ITERATIONS: usize = 8;
+// Rapier's final stabilization pass limits velocity to the gap remaining
+// after integration divided by one solver interval. Sample the approach
+// before that pass can turn a hard hit into a crawl.
+const WALL_BRAKING_TIME: f64 = DT + DT / SOLVER_ITERATIONS as f64;
 
 /// Values per entry in each section of the step input written by `Bodies`.
 pub const DYNAMIC_STRIDE: usize = 5;
@@ -143,6 +148,147 @@ impl EventHandler for Events {
     fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
 }
 
+/// Optional actor contact material. The solver sees the approach speed before its
+/// contact impulses change it, including a launch, hook or motor this substep.
+#[derive(Clone, Copy)]
+pub(crate) struct ActorContact {
+    pub soft: f64,
+    pub hard: f64,
+    pub bounce: f64,
+    pub safe: f64,
+}
+
+#[derive(Default)]
+struct ContactState {
+    material: Option<ActorContact>,
+    /// Nonzero stamp shared by all CCD passes in one native step.
+    substep: u32,
+    /// Slot and incoming normal speed of each distinct hard approach.
+    wall: Mutex<Vec<(u32, f64)>>,
+}
+
+struct ContactLaw<'a> {
+    state: &'a ContactState,
+    bvh: &'a Bvh,
+}
+
+impl ContactLaw<'_> {
+    // A ball on a continuous wall can also meet the next piece's corner.
+    // Its diagonal normal brakes the slide and turns tangential speed into
+    // a slam. Keep the nearer face, including a tie at a head-on join.
+    fn covered_corner(&self, ctx: &ContactModificationContext, first_is_wall: bool) -> bool {
+        let Some(point) = ctx.rigid().and_then(|c| c.manifold.points.first()) else {
+            return false;
+        };
+        let (wall, actor, feature, local) = if first_is_wall {
+            (ctx.collider1, ctx.collider2, point.fid1, point.local_p1)
+        } else {
+            (ctx.collider2, ctx.collider1, point.fid2, point.local_p2)
+        };
+        if !feature.is_vertex() {
+            return false;
+        }
+        let actor = &ctx.colliders[actor];
+        let corner = ctx.colliders[wall].position().transform_point(local);
+        let distance = (actor.translation() - corner).length();
+        let scene = QueryPipeline {
+            dispatcher: &query::DefaultQueryDispatcher,
+            bvh: self.bvh,
+            bodies: ctx.bodies,
+            colliders: ctx.colliders,
+            filter: QueryFilter::only_fixed()
+                .groups(actor.collision_groups())
+                .exclude_collider(wall),
+        };
+        // Only allow for roundoff in the two shapes' world coordinates.
+        const EPS: f64 = 1e-9;
+        scene
+            .intersect_shape(Pose::from_translation(corner), &Ball::new(EPS))
+            .any(|(_, other)| {
+                other
+                    .shape()
+                    .distance_to_point(other.position(), actor.translation(), true)
+                    + EPS
+                    < distance
+            })
+    }
+}
+
+impl PhysicsHooks for ContactLaw<'_> {
+    fn modify_solver_contacts(&self, ctx: &mut ContactModificationContext) {
+        let Some(material) = self.state.material else {
+            return;
+        };
+        let (Some(a), Some(b)) = (ctx.rigid_body1, ctx.rigid_body2) else {
+            return;
+        };
+        let (first, second) = (&ctx.bodies[a], &ctx.bodies[b]);
+        let one = &ctx.colliders[ctx.collider1];
+        let two = &ctx.colliders[ctx.collider2];
+        let actor = |collider: &Collider| {
+            collider
+                .active_hooks()
+                .contains(ActiveHooks::MODIFY_SOLVER_CONTACTS)
+        };
+        let pair = actor(one) && actor(two);
+        let wall = first.is_fixed() || second.is_fixed();
+        if !pair && !wall {
+            return;
+        }
+        let covered = wall && self.covered_corner(ctx, first.is_fixed());
+        let relative = first.linvel() - second.linvel();
+        let slot = if actor(one) {
+            one.user_data
+        } else {
+            two.user_data
+        } as u32;
+        let Some(contact) = ctx.rigid_mut() else {
+            return;
+        };
+        if covered {
+            contact.solver_contacts.clear();
+        }
+        let closing = relative.dot(*contact.normal) * SCALE;
+        if pair {
+            let fraction =
+                ((closing - material.soft) / (material.hard - material.soft)).clamp(0.0, 1.0);
+            *contact.restitution = material.bounce * fraction;
+            return;
+        }
+        // CCD can revisit a hit at zero speed after braking in this same substep.
+        let last = *contact.user_data;
+        let substep = self.state.substep;
+        if last == substep {
+            return;
+        }
+        // A manifold can outlive contact by the entire prediction distance. Keep
+        // the latch only across consecutive approaches, until separation or a slide.
+        let continuing = last != 0 && last == substep - 1;
+        let threshold = if continuing {
+            material.safe * 0.5
+        } else {
+            material.safe
+        };
+        if closing <= threshold
+            || contact
+                .solver_contacts
+                .iter()
+                .all(|p| p.dist * SCALE >= closing * WALL_BRAKING_TIME)
+        {
+            *contact.user_data = 0;
+            return;
+        }
+        *contact.user_data = substep;
+        if !continuing {
+            self.state
+                .wall
+                .lock()
+                .expect("one thread")
+                .push((slot, closing));
+        }
+    }
+}
+
 enum DirtyCollider {
     Upsert(ColliderHandle),
     Remove(ColliderHandle),
@@ -217,6 +363,7 @@ pub struct World<K = ()> {
     soft: SoftBodySet,
     ccd: CCDSolver,
     events: Events,
+    contacts: ContactState,
     /// The one fixed body every map-geometry collider hangs off, made with the first.
     geometry: Option<RigidBodyHandle>,
     slots: Vec<Option<Slot<K>>>,
@@ -332,7 +479,7 @@ impl<K: Copy> World<K> {
             max_ccd_substeps: 4,
             ..IntegrationParameters::default()
         };
-        parameters.num_solver_iterations = 8;
+        parameters.num_solver_iterations = SOLVER_ITERATIONS;
         parameters.num_internal_pgs_iterations = 2;
         Self {
             parameters,
@@ -348,6 +495,7 @@ impl<K: Copy> World<K> {
             soft: SoftBodySet::new(),
             ccd: CCDSolver::new(),
             events: Events::default(),
+            contacts: ContactState::default(),
             geometry: None,
             slots: Vec::new(),
             free_slots: Vec::new(),
@@ -427,6 +575,9 @@ impl<K: Copy> World<K> {
             }
             self.bodies.insert(builder)
         };
+        if params.kind == KIND_ACTOR && self.contacts.material.is_some() {
+            collider = collider.active_hooks(ActiveHooks::MODIFY_SOLVER_CONTACTS);
+        }
         if params.map_geometry {
             collider = collider.translation(vector(x, y)).rotation(angle);
         }
@@ -759,7 +910,22 @@ impl<K: Copy> World<K> {
         })
     }
 
+    pub(crate) fn actor_contacts(&mut self, material: ActorContact) {
+        self.contacts.material = Some(material);
+    }
+
+    pub(crate) fn wall_impacts(&mut self) -> Vec<(u32, f64)> {
+        std::mem::take(self.contacts.wall.get_mut().expect("one thread"))
+    }
+
     fn native_step(&mut self) {
+        self.contacts.substep = self.contacts.substep.wrapping_add(1).max(1);
+        // Fixed colliders stay put throughout the solve. Use the existing
+        // scene index because Rapier is mutating its own broad phase here.
+        let scene = self.query_bvh.get_mut();
+        if self.contacts.material.is_some() {
+            scene.sync(&self.colliders);
+        }
         self.pipeline.step(
             Vector::ZERO,
             &self.parameters,
@@ -772,7 +938,10 @@ impl<K: Copy> World<K> {
             &mut self.multibody,
             &mut self.soft,
             &mut self.ccd,
-            &(),
+            &ContactLaw {
+                state: &self.contacts,
+                bvh: &scene.bvh,
+            },
             &self.events,
         );
     }
@@ -1131,6 +1300,115 @@ mod tests {
             .chunks(STEPPED_STRIDE)
             .map(|row| (row[0] as u32, row.to_vec()))
             .collect()
+    }
+
+    #[test]
+    fn wall_impacts_use_the_speed_before_speculative_braking() {
+        // At 600 units/s an actor travels 7.5 units per substep. An 8-unit
+        // gap lets the final stabilization pass start braking before the
+        // next substep, even though the actor has not quite reached the face.
+        for (gap, hit) in [(7.0, true), (8.0, true), (8.25, true), (9.0, false)] {
+            let mut world = World::new();
+            world.actor_contacts(ActorContact {
+                soft: 245.0,
+                hard: 550.0,
+                bounce: 0.48,
+                safe: 340.0,
+            });
+            let runner = BodyParams {
+                kind: KIND_ACTOR,
+                map_geometry: false,
+                pose: [0.0, 0.0, 0.0, 600.0, 0.0, 0.0],
+                material: [1.0, 0.0, 0.0],
+                damping: [None; 2],
+                groups: (1 << 16) | 1,
+            };
+            let wall = BodyParams {
+                kind: KIND_STATIC,
+                map_geometry: true,
+                pose: [12.0 + gap + 5.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                ..runner
+            };
+            let slot = world
+                .add_body((), &runner, SHAPE_CIRCLE, 12.0, 0.0, &[], false)
+                .unwrap();
+            world
+                .add_body((), &wall, SHAPE_BOX, 5.0, 25.0, &[], false)
+                .unwrap();
+            world.native_step();
+            let speed = world.pose_words(slot)[3];
+            assert_eq!(speed < 599.0, hit, "gap {gap}, speed {speed}");
+            let mut hits = world.wall_impacts();
+            assert_eq!(!hits.is_empty(), hit, "gap {gap}, speed {speed}");
+            world.native_step();
+            hits.extend(world.wall_impacts());
+            assert_eq!(hits, [(slot, 600.0)], "gap {gap}");
+
+            // A tangential slide can keep the pair alive. A new launch counts once
+            // even when the actor stays right against the same face afterwards.
+            world.body_mut(slot).set_linvel(vector(0.0, 140.0), true);
+            world.native_step();
+            assert!(world.wall_impacts().is_empty());
+            for _ in 0..SUBSTEPS {
+                world.body_mut(slot).set_linvel(vector(600.0, 0.0), true);
+                world.native_step();
+            }
+            assert_eq!(
+                world.wall_impacts(),
+                [(slot, 600.0)],
+                "after slide, gap {gap}"
+            );
+        }
+    }
+
+    #[test]
+    fn actor_rebound_uses_closing_speed_along_the_contact_normal() {
+        fn collide(left: [f64; 2], right: [f64; 2]) -> ([f64; 2], [f64; 2]) {
+            let mut world = World::new();
+            world.actor_contacts(ActorContact {
+                soft: 245.0,
+                hard: 550.0,
+                bounce: 0.48,
+                safe: 340.0,
+            });
+            let mut actor = |x, [vx, vy]: [f64; 2]| {
+                let params = BodyParams {
+                    kind: KIND_ACTOR,
+                    map_geometry: false,
+                    pose: [x, 0.0, 0.0, vx, vy, 0.0],
+                    material: [1.0, 0.0, 0.0],
+                    damping: [None; 2],
+                    groups: (1 << 16) | 1,
+                };
+                let id = world
+                    .add_body((), &params, SHAPE_CIRCLE, 12.0, 0.0, &[], false)
+                    .expect("actor");
+                world.set_limits(id, 768.0, 0.0);
+                id
+            };
+            let a = actor(0.0, left);
+            let b = actor(24.0, right);
+            tick_rows(&mut world, &[a, b]);
+            assert!(world.wall_impacts().is_empty());
+            let velocity = |id| {
+                let pose = world.pose_words(id);
+                [pose[3], pose[4]]
+            };
+            (velocity(a), velocity(b))
+        }
+
+        let (a, b) = collide([440.0, 0.0], [400.0, 0.0]);
+        assert!(
+            (a[0] - 420.0).abs() < 1.0 && (b[0] - a[0]).abs() < 1.0,
+            "{a:?} {b:?}"
+        );
+        let (a, b) = collide([20.0, 500.0], [0.0, 0.0]);
+        assert!(
+            (a[1] - 500.0).abs() < 1.0 && (b[0] - a[0]).abs() < 1.0,
+            "{a:?} {b:?}"
+        );
+        let (a, b) = collide([310.0, 0.0], [-310.0, 0.0]);
+        assert!(a[0] < -100.0 && b[0] > 100.0, "{a:?} {b:?}");
     }
 
     #[test]

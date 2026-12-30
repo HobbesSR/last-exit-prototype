@@ -7,6 +7,8 @@ import { defaultReach } from '/shared/simulation/content.ts';
 import { seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { applyHudPalette } from './hud-palette.js';
+import { hunterPortrait } from './actor-art.js';
+import { journeyPosition } from './eye.js';
 import { discoveryGrid, isFeatureDiscovered } from '/shared/discovery.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { slotPresentation } from '/equipment-ui.js';
@@ -16,6 +18,8 @@ import { modalOpen } from '/interface/modal.js';
 import { ART_ASSETS, HUD_FRAME, HUD_ICONS, HUD_PORTRAITS, MINIMAP_ART, pickupBinding } from './art-catalog.js';
 import { resolveArtRole } from './appearance.js';
 import { DEFAULT_THEME, css, themeColors } from './palette.js';
+
+export const coarsePointer = globalThis.matchMedia?.('(pointer: coarse)');
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -212,7 +216,7 @@ export function createHUDController(actions) {
   listen(window, 'blur', cancelDrag);
   listen(document, 'visibilitychange', () => { if (document.hidden) cancelDrag(); });
   bindTooltips(listeners.signal);
-  for (const [id, action] of [['skill', 'skill'], ['interact', 'interact'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
+  for (const [id, action] of [['skill', 'skill'], ['ultimate', 'ultimate'], ['interact', 'interact'], ['reload-item', 'reload'], ['fullscreen-toggle', 'toggleFullscreen']]) {
     listen($(id), 'click', () => actions[action]?.());
   }
   // One chip per L2 reserve family; activating a chip drops that family's reserve beside the player. Each shows its
@@ -229,7 +233,7 @@ export function createHUDController(actions) {
   /** The last frame's interaction, combined with the arena's latest sight-dependent hints. */
   let interact = null, caseHint = false, pickupHint = null, trunkHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
-  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
+  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, station, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
     // Every countdown divides by the displayed match's rate, never the shipped HZ (#427).
     const rate = tickRate(hz);
@@ -270,6 +274,7 @@ export function createHUDController(actions) {
     
     if (me) {
       const gladiator = me.role === 'gladiator';
+      setHidden($('key-count'), gladiator);
       dragEnabled = !gladiator && isPlay && !modalOpen();
       if (!dragEnabled) cancelDrag();
       const cell = carriedCell(me);
@@ -425,26 +430,29 @@ export function createHUDController(actions) {
         reloadsCompleted: nextReloadsCompleted,
         tick: state.tick,
       };
-      setHidden($('objective'), gladiator || !isPlay);
+      const journey = me.status === 'transit' && me.journey;
+      setHidden($('objective'), !journey && (gladiator || !isPlay));
       // Batteries count in whole charges (17.8); a channel in progress is the player's own and shows its share done.
-      const channel = me.channel, span = channel ? channel.until - channel.started : 0;
+      const channel = journey || me.channel, span = channel ? channel.until - channel.started : 0;
       const progress = channel ? Math.max(0, Math.min(1, span > 0 ? (state.tick - channel.started) / span : 1)) : 0;
       const percent = Math.floor(progress * 100);
       const charges = (me.inventory ?? []).reduce((sum, item) => sum + (item?.kind === 'cell' ? item.charge : 0), 0);
       const channelVerb = channel?.kit ? 'HEALING' : channel?.exit === undefined ? 'CHARGING' : 'ESCAPING';
-      setText($('objective'), channel ? `${channelVerb} ${percent}% · hold still`
+      setText($('objective'), journey ? `UNDERGROUND · ${percent}% · ${(Math.max(0, journey.until - state.tick) / rate).toFixed(1)}s`
+        : channel ? `${channelVerb} ${percent}% · hold still`
         : !cell ? 'Find a power cell · 1 slot'
         : charges <= 0 ? 'BATTERY EMPTY · E at a charger'
         : `BATTERY ${charges} CHARGE${charges === 1 ? '' : 'S'} · reach an exit · E to escape`);
       const bar = $('channel-bar');
-      setHidden(bar, !channel || gladiator || !isPlay);
+      setHidden(bar, !journey && (!channel || gladiator || !isPlay));
       if (channel) { const w = `${percent}%`; if (bar.firstElementChild.style.width !== w) bar.firstElementChild.style.width = w; }
       
-      const portraitSrc = HUD_PORTRAITS[gladiator ? 'gladiator' : 'contestant'];
+      const portraitSrc = gladiator ? hunterPortrait(me, presentation?.kits) ?? HUD_PORTRAITS.gladiator : HUD_PORTRAITS.contestant;
       if ($('portrait').getAttribute('src') !== portraitSrc) $('portrait').src = portraitSrc;
       
       setText($('player-name'), gladiator ? kitName(me.kit, presentation).toUpperCase() : me.name.toUpperCase());
-      setText($('player-level'), gladiator ? `LV ${me.level}` : 'RUNNER');
+      const picks = me.build?.cards.length;
+      setText($('player-level'), me.build ? `${picks} PICK${picks === 1 ? '' : 'S'}` : gladiator ? `LV ${me.level}` : 'RUNNER');
       
       const segments = vitalSegments(me), healBar = $('heal-bar'), healthBar = $('health-bar'), bleedBar = $('bleed-bar'), shieldBar = $('shield-bar');
       const healthTrack = healthBar.parentElement;
@@ -474,13 +482,11 @@ export function createHUDController(actions) {
       }
       lastVital = { playerId: me.id, hp: me.hp, bleed: me.bleed ?? 0, shield: me.shield ?? 0, bleedDrained: me.bleedDrained ?? 0, hitDamaged: me.hitDamaged ?? 0, tick: state.tick };
       
-      setText($('health-value'), `${me.hp} HP`);
-      setText($('shield-value'), gladiator ? `${me.kills} KILLS` : `${me.shield} SHIELD`);
+      setText($('health-value'), `${Math.ceil(me.hp)} HP`);
+      setText($('shield-value'), gladiator && !me.shield ? `${me.kills} KILL${me.kills === 1 ? '' : 'S'}` : `${Math.ceil(me.shield)} SHIELD`);
       setText($('keys'), me.keys);
       
       const skillName = gladiator ? kitSkill(me.kit, presentation) : hasTool ? toolName : kitSkill(null);
-      const skillTip = skillName + (toolHud?.tipSuffix ?? ' (Q)');
-      if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
       
       const projector = passiveProjector ? me.projector : null;
       const projectorStatus = projector ? `${projector.state.toUpperCase()} ${Number(projector.shield.toFixed(1))}/${Number(projector.capacity.toFixed(1))}` : 'PASSIVE';
@@ -490,18 +496,22 @@ export function createHUDController(actions) {
       $('projector-bar').style.width = `${projectorFill}%`;
       $('skill').classList.toggle('passive', passiveTool);
       const skillStatus = toolHud?.status ?? (state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
-      setText($('skill-cd'), skillStatus);
+      // The station kits render this button alongside their weapon and ultimate.
+      if (!me.build) {
+        const skillTip = skillName + (toolHud?.tipSuffix ?? ' (Q)');
+        if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
+        setText($('skill-cd'), skillStatus);
+        // A deployed hook can be released even on cooldown.
+        const skillDisabled = (toolHud?.disabled ?? (me.cooldown > 0 && !state.hookActive)) || me.status !== 'active';
+        if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
+      }
       $('skill').classList.toggle('active', me.boost > 0 || me.cloak > 0);
-      
-      // A hook in flight or pulling is released by the same skill, so cooldown alone does not disable it.
-      const skillDisabled = (toolHud?.disabled ?? (me.cooldown > 0 && !state.hookActive)) || me.status !== 'active';
-      if ($('skill').disabled !== skillDisabled) $('skill').disabled = skillDisabled;
       
       const rail = me.railCd ? `${(me.railCd / rate).toFixed(1)}s` : 'RAIL';
       // The slot itself shows normal tool cooldowns. Keep kit, rail, charge and
       // hook feedback available on keyboards without a second set of buttons.
       const abilityStatus = $('ability-status');
-      setHidden(abilityStatus, !isPlay || !(gladiator || state.hookActive || tool?.tool === 'stun-pulse'));
+      setHidden(abilityStatus, !isPlay || !!me.build || !(gladiator || state.hookActive || tool?.tool === 'stun-pulse'));
       if (!abilityStatus.hidden) {
         const transitStatus = gladiator && me.railCd ? ` · Rail ${rail}` : '';
         setText(abilityStatus, `Q · ${skillName} · ${skillStatus}${transitStatus}`);
@@ -509,16 +519,19 @@ export function createHUDController(actions) {
       // A proximity hint in map order, deliberately not the simulation's nearest-gate choice (22.7).
       // The client has no match content yet (#1566), so the hint's reach is the shipped default content's.
       const nearbyDoor = nearbyGate(arenaMap, me, { accepts: g => g.kind === 'door', order: 'map', reach: defaultReach('gate', me.role) });
-      const label = nearbyDoor ? (nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN') : gladiator ? rail : 'USE';
-      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : 'Use / charge / extract / transit (E)';
+      const label = nearbyDoor ? (nearbyDoor.open ? 'CLOSE' : nearbyDoor.locked ? 'UNLOCK' : 'OPEN') : station ? 'STATION' : gladiator ? rail : 'USE';
+      const stationTip = coarsePointer?.matches ? 'Tap Station' : 'Open station (E)';
+      const interactTip = nearbyDoor ? `${nearbyDoor.open ? 'Close door' : nearbyDoor.locked ? 'Unlock door · one key' : 'Open door'} (E)` : station ? stationTip : 'Use / charge / extract / transit (E)';
       // The arena ranks visible containers and pickups against eligible doors (#1978).
-      interact = { label, tip: interactTip, caseEligible: !gladiator, door: !!nearbyDoor, showHint: isPlay && !channel };
+      interact = { label, tip: interactTip, caseEligible: !gladiator, door: !!nearbyDoor || !!station, showHint: isPlay && !channel };
       showInteract();
       
       setHidden($('sneak'), gladiator);
       setHidden($('hazard-warning'), !isPlay || me.x - state.hazardX > 230);
       
-      setHidden($('outcome'), !isOutcome);
+      setHidden($('outcome'), !isOutcome || me.status === 'transit');
+      setHidden($('play-again'), me.status === 'respawning' && state.phase !== 'finished');
+      setHidden($('watch-match'), me.status === 'respawning' && state.phase !== 'finished');
       // A gladiator in transit (#692) is between stations, not out of the match.
       const isEndedState = state.phase === 'finished' || me.status !== 'active' && me.status !== 'transit';
       if (isEndedState) {
@@ -533,8 +546,9 @@ export function createHUDController(actions) {
         
         if (me.status === 'respawning' && state.phase !== 'finished') {
           setText($('outcome-label'), 'GLADIATOR REDEPLOYMENT');
-          setText($('outcome-title'), `Returning in ${Math.max(0, Math.ceil((me.respawnAt - state.tick) / rate))}s`);
-          setText($('outcome-detail'), 'Earned upgrades are retained. Waiting for a safe transit station.');
+          const remaining = Math.max(0, Math.ceil(((me.respawnAt ?? state.tick) - state.tick) / rate));
+          setText($('outcome-title'), remaining ? `Returning in ${remaining}s` : 'Waiting for a safe station');
+          setText($('outcome-detail'), remaining ? 'Earned upgrades are retained.' : 'Redeployment begins when a safe station is available.');
         }
       }
     } else {
@@ -642,26 +656,39 @@ export function createHUDController(actions) {
       transitShown = { stations: transit.ahead, sx, sy };
       for (const station of transit.ahead) mark(station, station === transit.next ? mapArt.next : mapArt.destination);
     }
+    if (!visibility?.directed && mine?.journey) {
+      const { x, y, toX, toY } = mine.journey;
+      c.save();
+      c.strokeStyle = mapArt.next.color;
+      c.lineWidth = 2;
+      c.setLineDash([4, 3]);
+      c.beginPath();
+      c.moveTo(x * sx, y * sy);
+      c.lineTo(toX * sx, toY * sy);
+      c.stroke();
+      c.restore();
+      mark(journeyPosition(mine.journey, state.tick), mapArt.next);
+    }
     // The server sends more than the eye can reach, so the minimap applies the very same predicate the
     // renderer does — literally the same function, so the two views cannot drift apart again.
     const unseen = () => false;
     const shown = p => visibility?.directed
       ? !visibility.fogged || !!visibility.viewer && (p.id === visibility.viewer.id || seesActor(visibility.lit ?? unseen, visibility.viewer, p))
       : p.id === playerId || seesActor(visibility?.lit ?? unseen, mine, p);
-    for (const p of state.players) {
+    for (const p of mine?.status === 'transit' && !visibility?.directed ? [] : state.players) {
       if (p.status !== 'active' || !shown(p)) continue;
       const kind = p.id === playerId ? 'self' : p.role === 'gladiator' ? 'gladiator' : 'contestant';
       mark(p, mapArt[kind]);
     }
     // Heard gunfire (#684): the player's own cues, pinged over the minimap's fog, since sound passes walls (15).
-    for (const cue of visibility?.directed ? [] : mine?.heard ?? []) {
+    for (const cue of visibility?.directed || mine?.status === 'transit' ? [] : mine?.heard ?? []) {
       const fade = Math.max(0, Math.min(1, (cue.until - state.tick) / Math.max(1, cue.until - cue.tick)));
       mark(cue, mapArt.heard, { age: 1 - fade });
     }
     // Each exit is its own feature to discover; a spent one (no slots left) is dimmed and crossed.
     mapExits(arenaMap).forEach((exit, i) => {
       if (!discovered(exit)) return;
-      const spent = visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
+      const spent = mine?.status === 'transit' && !visibility?.directed ? false : visibility?.spentExits ? visibility.spentExits[i] === true : state.exitSlots?.[i] === 0;
       mark(exit, mapArt.exit, { spent });
     });
   }

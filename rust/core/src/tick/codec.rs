@@ -204,6 +204,20 @@ impl Setup {
     fn open(&mut self) -> std::result::Result<(), &'static str> {
         let opening = std::mem::take(&mut self.opening);
         self.state = opening.state(self.content.exit_slots, &self.catalogue)?;
+        if let Some(tuning) = self.content.gladiators {
+            let roster = gladiators::Roster {
+                tuning,
+                kits: self.content.kits,
+            };
+            roster.open(&mut self.state, &mut self.bodies)?;
+        } else if self
+            .state
+            .actors
+            .values()
+            .any(|a| matches!(a.kit, Some(Kit::Pyromaniac | Kit::Frost | Kit::Brawler)))
+        {
+            return Err("kit requires gladiator rules");
+        }
         Ok(())
     }
 
@@ -309,6 +323,7 @@ impl Setup {
         let wall = (self.wall).then(|| self.content.wall(self.world.extent[0], self.time_limit));
         let combat = Combat::of(self.content, self.catalogue, self.world);
         let mut scenario = Scenario::default();
+        scenario.impacts = combat.rules.gladiators.as_ref().map(|g| g.tuning.impact);
         scenario.state = self.state;
         for (id, spec) in self.bodies {
             scenario.body(id, spec);

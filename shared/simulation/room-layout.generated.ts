@@ -7,6 +7,9 @@ export const KitId = Object.freeze({
   specter: 1,
   striker: 2,
   hook: 3,
+  pyromaniac: 4,
+  frost: 5,
+  brawler: 6,
 } as const);
 export type KitId = typeof KitId[keyof typeof KitId];
 
@@ -158,6 +161,9 @@ export interface ClientInput {
   interact: boolean;
   drop: boolean;
   reload: boolean;
+  ultimate?: boolean | null | undefined;
+  recover?: boolean | null | undefined;
+  draft: number | null;
   slot: number | null;
   moveSlot: readonly [number, number] | null;
   dropAmmo: DropAmmo | null;
@@ -450,7 +456,7 @@ export function putSeatChange(w: WordWriter, value: SeatChange): void {
   if (value.kit === null) w.flag(false);
   else {
     w.flag(true);
-    w.below(value.kit, 4);
+    w.below(value.kit, 7);
   }
   if (value.botLabel === null) w.flag(false);
   else {
@@ -480,6 +486,13 @@ export function putClientInput(w: WordWriter, value: ClientInput): void {
   w.flag(value.interact);
   w.flag(value.drop);
   w.flag(value.reload);
+  w.flag(value.ultimate ?? false);
+  w.flag(value.recover ?? false);
+  if (value.draft === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.draft);
+  }
   if (value.slot === null) w.flag(false);
   else {
     w.flag(true);

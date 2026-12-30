@@ -29,8 +29,8 @@ use crate::records::{
     Projectile, SeatText, Station, Trap, blood, flying, projectile, remaining, variant,
 };
 use crate::schema::{
-    Blood, BodyKind, Discontinuity, Effect, Event, EventKind, Gate, HookFlight, Item, Owner,
-    Participant, PropProfile, Shape, Tether,
+    Blood, BodyKind, Discontinuity, Effect, Event, EventKind, FrostMark, Gate, HookFlight, Item,
+    Owner, Participant, PropProfile, Shape, Tether,
 };
 
 /// How many of the newest events a frame carries.
@@ -893,7 +893,7 @@ impl Frames {
     pub fn players(&self, game: &LiveMatch, intake: &Intake) -> Vec<Player> {
         let label = |actor| self.label(actor);
         let actors = &game.game().state().actors;
-        (self.opening.places.iter().zip(&self.seats).zip(0..))
+        let mut players: Vec<_> = (self.opening.places.iter().zip(&self.seats).zip(0..))
             .map(|((place, seat), player_idx)| {
                 let actor = place.actor;
                 let drawn = self.poses.contains_key(&BodyId::Actor(actor));
@@ -912,7 +912,23 @@ impl Frames {
                 };
                 Player::of(&actors[&actor], &context)
             })
-            .collect()
+            .collect();
+        // Contestants feel the strongest slow. Each ice hunter can only
+        // spend their own marks, so store those counts with their build.
+        for (target, place) in self.opening.places.iter().enumerate() {
+            for mark in &actors[&place.actor].frost {
+                let Some(source) = self.slot_of(mark.source) else {
+                    continue;
+                };
+                if let Some(build) = &mut players[source as usize].build {
+                    build.frosted.get_or_insert_default().push(FrostMark {
+                        player_idx: target as u32,
+                        marks: mark.marks.into(),
+                    });
+                }
+            }
+        }
+        players
     }
 
     /// The frame of the last completed tick.

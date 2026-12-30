@@ -24,7 +24,8 @@ const actorEntry = ({ id, value: a }) => {
     channel: a.channel && { ...a.channel, target: channelTarget(a.channel.target) }, respawnAt: a.respawnAt, transit: a.transit, bot: a.bot, aggression: a.aggression,
     ...some('bleed', v.bleed), ...some('burnt', v.burnt), ...some('bleedDrained', v.bleedDrained), ...some('hitDamaged', v.hitDamaged),
     ...some('projector', p && { item: p.item, phase: PhaseNames.indexOf(p.phase), deadline: p.readyAt, shield: p.shield }), ...some('dash', a.dash), ...some('fling', a.fling),
-    deadlines: a.deadlines, statuses: Object.fromEntries(a.statuses.map(row => [row.id, row.value])) } };
+    deadlines: a.deadlines, statuses: Object.fromEntries(a.statuses.map(row => [row.id, row.value])),
+    ...some('hunter', a.hunter), ...filled('frost', a.frost), ...some('launchedBy', a.launchedBy), ...some('slamAt', a.slamAt) } };
 };
 
 const entity = e => ({ kind: entityName(e.kind), id: e.id ?? 0 });
@@ -49,7 +50,10 @@ const poses = table => table.map(({ id, value }) => ({ body: entity(id), ...valu
 const target = t => t && { ...t, kind: targetName(t.kind) };
 const observation = ({ kind, kit, botLabel, ...rest }) => ({ kind: observationName(kind), ...rest, ...(rest.body ? { body: entity(rest.body) } : {}),
   ...(kit == null ? {} : { kit: kitName(kit) }), ...some('botLabel', botLabel) });
-const inboundRow = row => row.kind === 'command' ? { type: 'command', command: { ...row.command, input: { ...row.command.input, target: target(row.command.input.target) } } }
+// The trace predates station and ultimate pulses. Retain a pulse if a command actually has one.
+const input = ({ ultimate, recover, draft, ...prior }) => ({ ...prior, target: target(prior.target),
+  ...some('ultimate', ultimate), ...some('recover', recover), ...some('draft', draft) });
+const inboundRow = row => row.kind === 'command' ? { type: 'command', command: { ...row.command, input: input(row.command.input) } }
   : row.kind === 'observation' ? { type: 'observation', observation: observation(row.observation) }
   : { type: 'carried', carried: { ...row.carried, kind: carriedName(row.carried.kind), ...(row.carried.body ? { body: entity(row.carried.body) } : {}) } };
 

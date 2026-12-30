@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
-const names = ['contestant', 'warden', 'specter', 'striker'];
+const names = ['contestant', 'warden', 'specter', 'striker', 'pyromaniac', 'frost', 'hook', 'brawler'];
 const assets = {};
 for (const name of names) {
   for (const layer of ['cloth', 'identity', 'face']) {
@@ -8,6 +8,7 @@ for (const name of names) {
   }
 }
 for (const name of ['sleeve', 'forearm', 'contestant-armor', 'contestant-knit', 'contestant-pack', 'contestant-roll']) await add(name);
+for (const name of ['pyromaniac', 'frost', 'hook', 'brawler']) await add(`${name}-weapon`);
 
 async function add(name) {
   const source = await readFile(new URL(`../public/assets/art/actors/${name}.svg`, import.meta.url), 'utf8');

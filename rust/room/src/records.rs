@@ -17,8 +17,9 @@ use crate::json::Json;
 use crate::layout::Layout;
 use crate::receive::Receiver;
 use crate::schema::{
-    AmmoFamily, Blood, BodyKind, Channel, ContainerVariant, Discontinuity, EffectKind, ItemKind,
-    Owner, PlayerStatus, Projector, ProjectorState, Shape, ToolKind, TrapKind, Weapon,
+    AmmoFamily, Blood, BodyKind, Channel, ContainerVariant, Discontinuity, EffectKind, Hunter,
+    HunterBuild, ItemKind, Journey, Owner, PlayerStatus, Projector, ProjectorState, Shape,
+    ToolKind, TrapKind, Weapon,
 };
 
 /// The same names in the core and on the wire, whose tables have an order of their own.
@@ -324,6 +325,12 @@ pub struct Player {
     pub aggressor: Option<Rc<str>>,
     pub aggression_until: Option<Tick>,
     pub player_idx: u32,
+    pub hunter: Option<Hunter>,
+    pub frost: Option<u32>,
+    pub slam_at: Option<Tick>,
+    pub launch_until: Option<Tick>,
+    pub build: Option<HunterBuild>,
+    pub journey: Option<Journey>,
 }
 
 /// A seat change the match has queued for a tick it has not completed. The room hands a seat over at once, so a frame shows
@@ -399,6 +406,52 @@ fn channel(channel: core::Channel, stations: &[Station], ticks: Tick) -> Option<
                 ..span
             })
         }
+    }
+}
+
+impl Hunter {
+    /// Entering sight should reveal only the current animation. Forget the
+    /// time, direction and position of a cast as soon as the tell ends.
+    fn visible(h: &core::gladiators::Hunter, tick: Tick, handover: bool) -> Self {
+        let mut tell = Self {
+            charge_at: if handover { 0 } else { h.charge_at },
+            lunges: h.lunges.into(),
+            firing: h.firing,
+            halo: h.halo,
+            ..Self::default()
+        };
+        if h.attack_at > 0 && tick.saturating_sub(h.attack_at) < 6 {
+            tell.attack_at = h.attack_at;
+            tell.attack_kind = h.attack_kind.into();
+            tell.attack_aim = h.attack_aim;
+            tell.spread = h.spread;
+        }
+        if h.boost_until > tick || h.skill_at == tick {
+            tell.skill_at = h.skill_at;
+            tell.boost_until = h.boost_until;
+        }
+        if h.ultimate_until > tick {
+            tell.ultimate_at = h.ultimate_at;
+            tell.ultimate_until = h.ultimate_until;
+            tell.wave_x = h.wave_x;
+            tell.wave_y = h.wave_y;
+            tell.wave_aim = h.wave_aim;
+        }
+        if h.lunge_until > tick {
+            tell.lunge_until = h.lunge_until;
+        }
+        if tell.attack_at > 0 || h.firing {
+            tell.reach = h.reach;
+        }
+        if tell.boost_until > tick
+            || tell.lunge_until > tick
+            || (h.firing && tell.ultimate_until > tick)
+        {
+            tell.boost_aim = h.boost_aim;
+        }
+        tell.left_hand =
+            (tell.attack_at > 0 || tell.charge_at > 0 || tell.lunge_until > 0) && h.left_hand;
+        tell
     }
 }
 
@@ -505,6 +558,55 @@ impl Player {
             aggressor: actor.aggression.map(|by| (c.label)(by.source)),
             aggression_until: actor.aggression.map(|by| by.expires_at),
             player_idx: c.player_idx,
+            hunter: actor
+                .hunter
+                .as_ref()
+                .map(|h| Hunter::visible(h, tick, c.handover.is_some())),
+            slam_at: (actor.slam_at != 0 && tick.saturating_sub(actor.slam_at) <= 8)
+                .then_some(actor.slam_at),
+            launch_until: actor.launched_by.map(|by| by.expires_at),
+            frost: actor
+                .frost
+                .iter()
+                .map(|f| u32::from(f.marks))
+                .max()
+                .filter(|&n| n > 0),
+            build: actor.hunter.as_ref().map(|h| HunterBuild {
+                banked: h.banked,
+                cards: h.cards.iter().copied().map(u32::from).collect(),
+                offer: h.offer.iter().copied().map(u32::from).collect(),
+                ultimate_cd: remaining(h.ultimate_ready_at, tick),
+                ultimate_total: h.ultimate_total,
+                skill_total: h.skill_total,
+                // The FIRE clock follows whichever deadline actually blocks the next shot.
+                attack_total: if h.ammo == 0 && h.reload_until > actor.deadlines.weapon_ready_at {
+                    h.reload_until.saturating_sub(h.reload_at)
+                } else {
+                    actor.deadlines.weapon_ready_at.saturating_sub(h.attack_at)
+                },
+                frosted: None,
+                follow_until: h.follow_until,
+                primed: h.primed,
+                trigger_down: c.handover.is_none() && h.trigger_down,
+                heat: h.heat,
+                locked_until: h.locked_until,
+                ammo: h.ammo.into(),
+                reload_until: h.reload_until,
+                recover_at: h.recover_at,
+                recover_until: h.recover_until,
+                deaths: h.deaths,
+            }),
+            journey: actor.hunter.as_ref().and_then(|h| {
+                let transit = actor.transit?;
+                Some(Journey {
+                    x: transit.origin[0],
+                    y: transit.origin[1],
+                    to_x: h.travel_to[0],
+                    to_y: h.travel_to[1],
+                    started: h.travel_at,
+                    until: transit.arrive_at,
+                })
+            }),
         }
     }
 }

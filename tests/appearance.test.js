@@ -26,7 +26,7 @@ import { glints, sheens } from '../public/material-light.js';
 import { NEUTRAL_LIGHT, bakeMapLight, lightColor, lightShares, mapLight } from '../public/map-light.js';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { shapeOf } from '../shared/shape.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 
 test('resolveSwatch resolves all authored palette swatches and uses fallback only for unknown names', () => {
   // All urban swatches resolve
@@ -137,15 +137,22 @@ test('a bright light passes white on tiles, tints objects by its hue, and indoor
   assert.equal(mapLight([{ ...lamp(1), indoor: true }], { roof: true })(50, 50), NEUTRAL_LIGHT);
 });
 
+// Compare kits that can meet in a match. The two versions of Hook wear different plates.
+const hunterLineups = [defaultContent(), contentById('content-gladiators-1')].map(content =>
+  Object.entries(content.kits).map(([id, kit]) => [id, kit.color]));
+
 test('hunter kits stay apart from each other and their ground under every light (29.4.2)', () => {
-  const kits = Object.entries(DEFAULT_KIT_COLORS), ground = THEMES.signature.colors.ground;
+  const ground = THEMES.signature.colors.ground;
   for (const tint of ['cobaltBlue', 'showtimeMagenta', 'sodiumAmber', 'signalCyan', 'electricTurquoise']) {
-    const light = lightOver([area('region', 0, tint, { intensity: 0.5 })])(50, 50), seen = kits.map(([id, hue]) => [id, lightColor(hue, light)]);
-    for (const [i, [id, hue]] of seen.entries()) {
-      assert.ok(assessContrast({ fill: hue, substrate: lightColor(ground, light), tier: ROLE_TIERS.actor }).pass, `${id} stands out from the ground under ${tint}`);
-      for (const [other, hue2] of seen.slice(i + 1)) {
-        const apart = Math.hypot(...[16, 8, 0].map(shift => (hue >> shift & 255) - (hue2 >> shift & 255)));
-        assert.ok(apart >= 40, `${id} and ${other} are ${apart.toFixed(0)} apart under ${tint}`);
+    const light = lightOver([area('region', 0, tint, { intensity: 0.5 })])(50, 50);
+    for (const lineup of hunterLineups) {
+      const seen = lineup.map(([id, hue]) => [id, lightColor(hue, light)]);
+      for (const [i, [id, hue]] of seen.entries()) {
+        assert.ok(assessContrast({ fill: hue, substrate: lightColor(ground, light), tier: ROLE_TIERS.actor }).pass, `${id} stands out from the ground under ${tint}`);
+        for (const [other, hue2] of seen.slice(i + 1)) {
+          const apart = Math.hypot(...[16, 8, 0].map(shift => (hue >> shift & 255) - (hue2 >> shift & 255)));
+          assert.ok(apart >= 40, `${id} and ${other} are ${apart.toFixed(0)} apart under ${tint}`);
+        }
       }
     }
   }
@@ -273,6 +280,9 @@ test('DEFAULT_KIT_COLORS fallback table matches simulation MatchContent definiti
       );
     }
   }
+  for (const [kit, { color }] of Object.entries(contentById('content-gladiators-1').kits)) {
+    assert.equal(hunterTint({ kit, hunter: {} }), color, kit);
+  }
 });
 
 test('contestants share defaults and roster bots roll each design and palette independently (#2016)', () => {
@@ -314,7 +324,8 @@ test('hunter kits and contestant headwear meet Tier 1 contrast and role separati
   assert.equal(hunterTint({ role: 'gladiator', kit: 'custom' }, mockKits), 0x123456);
 
   // Tier 1 identity fills separate from ground across all themes (29.4).
-  const gladiatorKits = [wardenTint, specterTint, strikerTint, hookTint];
+  const lineups = hunterLineups.map(lineup => lineup.map(([, hue]) => hue));
+  const gladiatorKits = lineups.flat();
   const allHues = [...gladiatorKits, UNKNOWN_KIT_COLOR, ...CONTESTANT_SLOTS.headwear.hues];
   for (const [themeId, { colors: theme }] of Object.entries(THEMES)) {
     for (const hue of allHues) {
@@ -329,10 +340,12 @@ test('hunter kits and contestant headwear meet Tier 1 contrast and role separati
     const r2 = (c2 >> 16) & 0xff, g2 = (c2 >> 8) & 0xff, b2 = c2 & 0xff;
     return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
   };
-  for (let i = 0; i < gladiatorKits.length; i++) {
-    for (let j = i + 1; j < gladiatorKits.length; j++) {
-      const d = rgbDist(gladiatorKits[i], gladiatorKits[j]);
-      assert.ok(d >= 80, `gladiator kit ${i} vs ${j} distance ${d.toFixed(1)} >= 80`);
+  for (const lineup of lineups) {
+    for (const [i, hue] of lineup.entries()) {
+      for (const other of lineup.slice(i + 1)) {
+        const d = rgbDist(hue, other);
+        assert.ok(d >= 80, `gladiator kit 0x${hue.toString(16)} vs 0x${other.toString(16)} distance ${d.toFixed(1)} >= 80`);
+      }
     }
   }
 

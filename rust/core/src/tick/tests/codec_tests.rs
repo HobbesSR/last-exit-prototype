@@ -674,6 +674,9 @@ fn snapshots_round_trip() {
 
 fn every_input() -> Vec<Input> {
     let full = Input {
+        ultimate: true,
+        recover: true,
+        draft: Some(32),
         movement: [0.5, -1.0],
         aim: Some(1.25),
         sneak: true,
@@ -1043,7 +1046,13 @@ const WALL: Wall = Wall {
 
 /// Content with every rule stated, and no two related values equal.
 fn sample_content() -> MatchRules {
-    let kit = |damage, cooldown| Some(KitRules { damage, cooldown });
+    let kit = |damage, cooldown| {
+        Some(KitRules {
+            damage,
+            cooldown,
+            profile: None,
+        })
+    };
     MatchRules {
         items: ItemSwitches {
             dedicated_tool_slot: true,
@@ -1092,11 +1101,15 @@ fn sample_content() -> MatchRules {
                 shotgun: 40,
             },
         }),
+        gladiators: None,
         kits: Kits {
             warden: kit(21.0, 101),
             specter: kit(22.0, 102),
             striker: kit(23.0, 103),
             hook: kit(24.0, 104),
+            pyromaniac: None,
+            frost: None,
+            brawler: None,
         },
         traps: Traps {
             mine: MineTuning {

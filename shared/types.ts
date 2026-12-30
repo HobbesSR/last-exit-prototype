@@ -111,7 +111,7 @@ export type Serial = number;
 // ---------------------------------------------------------------------------
 
 export type Role = 'contestant' | 'gladiator';
-export type Kit = 'warden' | 'specter' | 'striker' | 'hook';
+export type Kit = 'warden' | 'specter' | 'striker' | 'hook' | 'pyromaniac' | 'frost' | 'brawler';
 export type Phase = 'live' | 'finished';
 export type PlayerStatus = 'active' | 'eliminated' | 'respawning' | 'escaped' | 'stranded' | 'transit';
 export type WeaponType = 'pistol' | 'rifle' | 'shotgun' | 'smg';
@@ -824,6 +824,10 @@ export interface PlayerInput {
   moveSlot?: SlotMove | undefined;
   /** L2 one-shot commands; present only when sent, so older inputs and snapshots keep their shape. */
   reload?: true | undefined;
+  ultimate?: boolean | undefined;
+  recover?: boolean | undefined;
+  /** Encodes a draft choice as 1 + 3 * already picked + offered column. */
+  draft?: number | undefined;
   dropAmmo?: { family: AmmoFamily; count: number } | undefined;
   /** A transit destination, by station id (#692); one-shot, present only when sent. */
   transit?: StationId | undefined;
@@ -866,6 +870,19 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   dash?: { until: Tick; aim: number } | undefined;
   /** The momentum a grappling hook left the viewer, for prediction. */
   fling?: { until: Tick; vx: number; vy: number } | undefined;
+  /** Gladiator presentation state, visible to admitted observers. */
+  hunter?: { attackAt: Tick; attackKind: number; leftHand: boolean; skillAt: Tick; ultimateAt: Tick; ultimateUntil: Tick;
+    boostUntil: Tick; boostAim: number; chargeAt: Tick; lunges: number; firing: boolean; waveX: number; waveY: number;
+    waveAim: number; attackAim: number; reach: number; spread: number; halo: number; lungeUntil: Tick } | undefined;
+  frost?: number | undefined;
+  launchUntil?: Tick | undefined;
+  slamAt?: Tick | undefined;
+  /** The gladiator's private draft and ability state. */
+  build?: { banked: number; cards: number[]; offer: number[]; ultimateCd: Tick; ultimateTotal: Tick;
+    skillTotal: Tick; attackTotal: Tick; frosted?: { playerIdx: number; marks: number }[];
+    followUntil: Tick; primed: boolean; triggerDown: boolean; heat: number; lockedUntil: Tick; ammo: number; reloadUntil: Tick;
+    recoverAt: Tick; recoverUntil: Tick; deaths: number } | undefined;
+  journey?: { x: number; y: number; toX: number; toY: number; started: Tick; until: Tick } | undefined;
   heading: number;
   input: PlayerInput;
   /** The newest sequence a tick has *consumed*. What the client reconciles against. */

@@ -2,7 +2,7 @@
 import type { AmmoFamily, EffectKind, GameEventPayload, ItemKind, Kit, Phase, PlayerStatus, Role, ToolKind, TrapKind, WeaponType } from './types.ts';
 import type { BodyKind, BodyShape } from './physics/types.ts';
 export const ROLES = Object.freeze(['contestant', 'gladiator'] as const);
-export const KITS = Object.freeze(['warden', 'specter', 'striker', 'hook'] as const);
+export const KITS = Object.freeze(['warden', 'specter', 'striker', 'hook', 'pyromaniac', 'frost', 'brawler'] as const);
 export const PHASES = Object.freeze(['live', 'finished'] as const);
 export const SHAPE_KINDS = Object.freeze(['circle', 'box', 'convex'] as const);
 // The tables messages number their names by, generated from the wire schema (docs/27.5).

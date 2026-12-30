@@ -194,7 +194,7 @@ impl HazardRules {
         if !wall_due && !area_due && start.state.traps.is_empty() {
             return;
         }
-        let actors: Vec<_> = start
+        let mut actors: Vec<_> = start
             .state
             .actors
             .iter()
@@ -206,7 +206,10 @@ impl HazardRules {
                 let parts = BurnShares::split(WALL_DAMAGE, self.burn.wall);
                 hit(effects, Entity::Match, id, &parts);
             }
-            if area_due && start.hazard_map.touches_area(position) {
+            if area_due
+                && start.state.actors[&id].hunter.is_none()
+                && start.hazard_map.touches_area(position)
+            {
                 hit(
                     effects,
                     Entity::Match,
@@ -216,6 +219,9 @@ impl HazardRules {
             }
         }
 
+        // The shrinking arena still pressures both teams. Traps only see contestants
+        // in the draft game. A blast already triggered by someone else remains physical.
+        actors.retain(|&(id, _)| start.state.actors[&id].hunter.is_none());
         let targets = Targets {
             start,
             solved: view.solved,
@@ -427,7 +433,10 @@ impl SpiderTuning {
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
         let target = target
-            .filter(|&actor| targets.start.state.active(actor))
+            .filter(|&actor| {
+                targets.start.state.active(actor)
+                    && targets.start.state.actors[&actor].hunter.is_none()
+            })
             .and_then(|actor| Some((actor, targets.solved.position(BodyId::Actor(actor))?)))
             .filter(|&(_, at)| distance(home, at) < self.leash)
             .or_else(|| {

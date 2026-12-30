@@ -5,7 +5,7 @@ use crate::math::{atan2, cos, hypot, sin};
 
 use super::*;
 
-const MELEE_CONTEST: u64 = 0x6d65_6c65_0000_0000;
+pub(super) const MELEE_CONTEST: u64 = 0x6d65_6c65_0000_0000;
 const MELEE_ARC_COSINE: f64 = 0.25;
 const MELEE_COOLDOWN: Tick = 13;
 const WARDEN_STUN: Tick = 22;
@@ -52,6 +52,7 @@ impl ExplosiveBarrelRules {
 }
 
 pub struct CombatRules {
+    pub gladiators: Option<gladiators::Roster>,
     /// Warden, Specter, Striker and Hook, in `Kit` order.
     pub melee_damage: [f64; 4],
     pub warden_cooldown: Tick,
@@ -67,6 +68,7 @@ pub struct CombatRules {
 impl Default for CombatRules {
     fn default() -> Self {
         Self {
+            gladiators: None,
             melee_damage: [24.0, 19.0, 29.0, 24.0],
             warden_cooldown: 110,
             specter_cooldown: 150,
@@ -120,6 +122,7 @@ pub enum CombatIntent {
     Items(ItemIntent),
     Interaction(ActorId, CommandSource, InteractionIntent),
     Fire(ActorId, WeaponKind, u8),
+    Hunter(ActorId, gladiators::Attack),
     Melee(ActorId, Kit),
     Warden(ActorId),
     Specter(ActorId),
@@ -141,9 +144,15 @@ impl Combat {
         let (items, attacks) = self.items.prepare(view, commands, writes);
         intents.extend(items.into_iter().map(CombatIntent::Items));
         let tick = view.start.tick;
+        if let Some(roster) = &self.rules.gladiators {
+            roster.prepare(view, commands, writes, &mut intents);
+        }
         for command in commands {
             let id = command.actor;
             let actor = &view.start.state.actors[&id];
+            if actor.hunter.is_some() {
+                continue;
+            }
             if let Some(interaction) = InteractionIntent::from_input(command.input) {
                 intents.push(CombatIntent::Interaction(id, command.source, interaction));
             }
@@ -316,12 +325,20 @@ impl Combat {
                         .statuses
                         .push((actor, Status::Cloak, StatusEffect::Clear));
                 }
+                CombatIntent::Hunter(actor, attack) => {
+                    if let Some(roster) = &self.rules.gladiators {
+                        roster.attack(view, effects, actor, attack, self.rules.explosive_barrel);
+                    }
+                }
                 CombatIntent::Melee(actor, kit) => self.melee(view, effects, actor, kit),
                 CombatIntent::Warden(actor) => {
                     warden(view, effects, actor, self.rules.explosive_barrel)
                 }
                 CombatIntent::Specter(actor) => specter(view, effects, actor),
             }
+        }
+        if let Some(roster) = &self.rules.gladiators {
+            roster.resolve(view, effects);
         }
     }
 
@@ -405,7 +422,10 @@ impl Combat {
     }
 }
 
-fn opponents<'a>(view: &'a ResolveView<'_>, caster: ActorId) -> impl Iterator<Item = ActorId> + 'a {
+pub(super) fn opponents<'a>(
+    view: &'a ResolveView<'_>,
+    caster: ActorId,
+) -> impl Iterator<Item = ActorId> + 'a {
     view.start
         .state
         .actors
@@ -650,6 +670,10 @@ impl Mechanics for Combat {
         bled: Vec<(ActorId, f64)>,
     ) {
         let tick = stage.tick;
+        if let Some(roster) = &self.rules.gladiators {
+            roster.bank(state, stage.seed, deaths);
+            roster.after_deaths(state, deaths);
+        }
         // Each bleed tick throws a drop from where the bleeder stands, before an elimination removes its body.
         if let Some(rules) = self.rules.bleed.map(|bleed| bleed.blood) {
             let stood: Vec<_> = bled
@@ -696,6 +720,9 @@ impl Mechanics for Combat {
     }
 
     fn finish_apply(&self, state: &mut State, tick: Tick, rules: MergeRules<'_>) {
+        if let Some(roster) = &self.rules.gladiators {
+            roster.decay(state, tick);
+        }
         // Claims, placement and stranding can change equipment or presence. Don't advance twice.
         if rules.projector_catalogue.is_some() {
             for (&id, actor) in &mut state.actors {
@@ -713,9 +740,19 @@ impl Mechanics for Combat {
     ) {
         self.items.deaths(state, deaths, placements);
         commit.lifecycle.extend(deaths.iter().filter_map(|death| {
-            (death.actor.kind == ActorKind::Gladiator).then_some(Lifecycle::ScheduleRespawn {
+            if death.actor.kind != ActorKind::Gladiator {
+                return None;
+            }
+            let delay = self
+                .rules
+                .gladiators
+                .as_ref()
+                .map_or(self.rules.respawn_ticks, |roster| {
+                    roster.respawn_delay(state.state, death.actor)
+                });
+            Some(Lifecycle::ScheduleRespawn {
                 actor: death.actor,
-                ready_at: state.tick.saturating_add(self.rules.respawn_ticks.max(1)),
+                ready_at: state.tick.saturating_add(delay.max(1)),
             })
         }));
     }
@@ -728,9 +765,9 @@ impl Mechanics for Combat {
         placement: &mut Placement<Self::Placement>,
         commit: &mut Commit,
     ) {
-        commit.charging =
-            self.interactions
-                .settle(state, stage, claims, &self.items, placement, commit);
+        commit.charging = self
+            .interactions
+            .settle(state, stage, claims, self, placement, commit);
     }
 
     fn place(

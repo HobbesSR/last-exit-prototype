@@ -20,8 +20,10 @@ hazard advances from left to right and threatens both roles. The arena is an
 elongated diamond, narrow at entry and exit and broad through its middle. Only a
 few contestants can escape.
 
-Contestants gain power from environmental equipment. Gladiators have distinct kits
-that upgrade when they claim kills. Contestants are smaller and faster; gaps that
+Contestants gain power from environmental equipment. Each contestant death earns
+every gladiator a choice of kit upgrades at a station under the
+[pre-alpha design](12.1-gladiator-kits.md#the-cost-of-a-kill).
+Contestants are smaller and faster. Gaps that
 admit them physically exclude gladiators. Gladiators compensate with tracking,
 abilities and a private transport network.
 

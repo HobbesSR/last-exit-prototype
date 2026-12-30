@@ -49,6 +49,18 @@ decides independently whether to build any of them.
   it back inside the danger radius. The detour checks for walls and gates and accounts for
   the advancing hazard.
 
+## Gladiator kits (#2223)
+
+These estimates describe what a bot match would need to exercise the
+[pre-alpha matchups](12.1-gladiator-kits.md#balance-checks) in F-26 through F-29.
+See [17.9](17.9-gladiator-kits.md#passives-and-remaining-kits-2026-12-30) Q25.
+
+| ID | Mechanic | Intelligence | Without it | Weight | Cost | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| B-15 | Kit combat | Aim the stream and manage heat, spend frost, save a close shot for the reel, or step to line up a slam. Steer committed moves until they end. | A bot using generic melee cannot demonstrate pursuit, counterplay or the cost of missing. | Critical | High, per kit | Partial in [14.2](14.2-gladiator-overhaul.md#pursuit). Hunters cast all three moves. They release a hot stream for a vent card, spend frost, lead a tow line from consecutive sightings and step into lunge range. At glove range the Brawler looks for a wall directly behind the runner or to either side. Both the hook and gloves respect windows. Predicting a runner’s next turn remains open. [31.2](31.2-benchmarks-and-timing-tools.md#gladiator-playtest-2223) covers the open-lane tests. |
+| B-16 | Hunter stations | Weigh a detour to spend banked drafts or heal against an active chase and the wall. Select useful cards, including combinations, and account for travel time. | A hunter can finish the match with zero upgrades or channel under fire. | Critical | Medium, extends transit planning | Partial in [14.2](14.2-gladiator-overhaul.md#deaths-and-drafts). Finish a chase before detouring to spend drafts or heal. Follow fresh sounds or blood past a distant station when above half health with fewer than three drafts. Each pilot looks for two complementary pairs. Prefer a new partner for an owned upgrade, then the lowest rank, then a kit card, then offer order. Travel time and current opposition could inform future choices. |
+| B-17 | Contestant counterplay | Use visible tells and cover to bait a miss, break a tether, wait out frost or dodge a committed charge. Exploit weapon tier and an injured pursuer when deciding whether to fight. | Matches can overstate the power of a telegraphed attack. | Useful | High, per threat | None |
+
 ## Loot rework (#1431)
 
 From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-accepted-features.md).

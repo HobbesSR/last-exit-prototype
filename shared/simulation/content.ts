@@ -146,6 +146,7 @@ function deepFreeze<T>(value: T): T {
 // content-bleed-3: opt-in longer bleed, so a bandage is worth reaching: 2.5% of what is pending each step, at least 0.5, and
 //   1.5 times the bleed per hit with direct damage cut to match (`weaponDamageShift`, and the kits' melee damage).
 // content-23 adopts content-bleed-3 (#2215).
+// content-gladiators-1 (#2223) opts into the four pursuit kits, station drafts, timed rail and wall impacts.
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 
