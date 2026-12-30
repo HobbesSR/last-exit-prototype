@@ -4,8 +4,9 @@ Use the commit linked from the capture comment on [#1936](/corey/astra_test/issu
 in the Last Exit checkout. The captures use `types-78`, `chain-live-16`
 and `content-23`. The default size is 12 × 6. Set up the checkout as in
 [31](../../31-verification.md), including `npm run brief -- core:build`.
-For live play, `npm run dev:preview` enables the three region switches in
-[22.3](../../22.3-server.md#region-playtests). Use the seed in the camera
+For live play, turn on the three region switches in [22.3](../../22.3-server.md#region-playtests):
+`npm run dev -- --region-yards=on --hazard-sites=on --scene-lighting=on`. `dev:preview` has since
+gained a rounded arena edge (#2235), which gives each seed a different map. Use the seed in the camera
 filename. The [measurements](../../42.100-region-playtests.md) cover the
 larger arenas too.
 

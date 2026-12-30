@@ -1,5 +1,7 @@
 // Capture named live-world cameras at play size, with the production arena scene.
 // node tools/region-street-capture.mjs --seed=1 --views=test-results/views.json [--size=12x6] [--preview] [--out=test-results/street]
+// --preview turns on the region switches only, not dev:preview's rounded arena edge: that edge moves the map's origin and
+// plan, so recorded views would no longer show what they were set up for.
 // Views are [{"name":"street","x":1000,"y":1000,"zoom":1.12,"gray":false}].
 // Add "actor":{"x":1000,"y":1000},"tick":45 to simulate a stationary
 // contestant through that match tick. Actor positions must be occupiable; ticks

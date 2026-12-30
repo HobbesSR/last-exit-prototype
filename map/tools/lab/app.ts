@@ -278,7 +278,7 @@ $("solveRandom").onclick = () => {
 
 /** Set the recipe to a room's (53 "Play in the game"), with a room seed, and generate. */
 function useRoomRecipe(): void {
-  fillParams(liveChainParams());
+  fillParams(liveChainParams(undefined, undefined, roomExperiments));
   select("librarySource").value = roomSource;
   fillExperiments(roomExperiments);
   if (liveSeed(input("seed").value) === null)
@@ -1212,6 +1212,7 @@ if (roomExperiments.buildingStyles) {
   source.add(new Option("Bundled with room styles", "room"), 1);
   source.value = roomSource;
 }
+select("arenaEdge").value = roomExperiments.arenaEdge ?? "stepped";
 fillExperiments(roomExperiments);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },

@@ -96,9 +96,9 @@ test('ownership, identity and scale are refused when they disagree', () => {
 });
 
 test('the bounds are explicit tool limits, raised for macro-sized regions', () => {
-  assert.throws(() => composeRegions([]), /1 to 4096 region results/);
+  assert.throws(() => composeRegions([]), /1 to 8192 region results/);
   const one = results[1];
-  assert.throws(() => composeRegions(Array.from({ length: LIMITS.mapRegions + 1 }, () => one)), /1 to 4096 region results/);
+  assert.throws(() => composeRegions(Array.from({ length: LIMITS.mapRegions + 1 }, () => one)), /1 to 8192 region results/);
   const line = n => Array.from({ length: n }, (_, x) => ({ x, y: 0 }));
   const brief = cells => ({ id: 'wide', seed: 1, type: 'cover', cellSize: SIZE, cells, zones: [{ tier: 1, bonus: 0, cells }], portals: [] });
   assert.throws(() => buildRegion(brief(line(LIMITS.regionSpan + 1))), /at most 512 cells per axis/);

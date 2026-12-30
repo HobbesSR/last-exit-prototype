@@ -7,11 +7,12 @@ import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { PREVIEW_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { PREVIEW_EXPERIMENTS, PREVIEW_ROOM, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
+import { serverExperiments } from '../map/tools/lab/server-experiments.ts';
 import { run } from './helpers/map-tool.js';
 import { listen } from './helpers/listen.js';
 
@@ -107,8 +108,12 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
 
 test('preview switches match dev:preview and pass through map and region state', async () => {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
-  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+  const all = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  assert.deepEqual(PREVIEW_ROOM, all);
+  // The arena's edge is a map param, so it is no library switch and no region's parameter.
+  const { arenaEdge, ...flags } = all;
+  assert.equal(arenaEdge, 'enclosing');
   assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
   assert.deepEqual(experimentParameters(PREVIEW_EXPERIMENTS), flags);
   const library = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
@@ -303,6 +308,20 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
   for (const refused of ['/map/tools/server.mts', '/map/tools/cli.mts', '/map/tools/sweep.mts', '/map/macro/package.json', '/map/macro/node_modules/typescript/package.json',
     '/package.json', '/.env.local', '/map/tools/lab/%2e%2e/server.mts', '/%2e%2e/%2e%2e/package.json', '/map/tools/lab/..%5c..%5cserver.mts'])
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
+});
+
+test('the labs read the experiments the server gives its rooms, with the edge it really uses', async (t) => {
+  const replayDir = mkdtempSync(path.join(tmpdir(), 'test-experiments-')), real = globalThis.fetch;
+  t.after(() => rmSync(replayDir, { recursive: true, force: true }));
+  let base;
+  t.mock.method(globalThis, 'fetch', url => real(new URL(url, base)));
+  for (const regionParams of [undefined, PREVIEW_ROOM, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
+    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams });
+    try {
+      base = await listen(arena);
+      assert.deepEqual(await serverExperiments(), { ...regionParams });
+    } finally { await arena.close(); }
+  }
 });
 
 test('custom saves reload without external libraries and CLI resolves module files', async () => {
