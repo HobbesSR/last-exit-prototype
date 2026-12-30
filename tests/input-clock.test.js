@@ -27,10 +27,10 @@ test('time dilation: faster after a late input, slower over a full window of sur
   const steady = createInputClock(), late = createInputClock(), ahead = createInputClock();
   let now = 0;
   for (const clock of [steady, late, ahead]) { now = synced(clock); clock.stamp(now, 40); }
-  // Margins describe stamps already sent, so they are reported after the first.
+  // Margins describe stamps already sent, so they are reported after the first, which is for tick 22.
   steady.observe(21, now, DEFAULT_TARGET_MARGIN);
   late.observe(21, now, -1);
-  for (let i = 0; i < 20; i++) ahead.observe(21, now, DEFAULT_TARGET_MARGIN + 2);
+  for (let i = 0; i < 20; i++) ahead.observe(19, now, DEFAULT_TARGET_MARGIN + 2);
   const then = now + TICK;
   for (const clock of [steady, late, ahead]) clock.stamp(then, 40);
   assert.equal(steady.delay(then), TICK);
@@ -57,6 +57,7 @@ test('a clock behind the server jumps forward and one far ahead steps back, neve
 test('the clock knows the lead the server grants', async () => {
   const { room_lead_from: granted } = await initRoom();
   for (const roundTrip of [0, 1, 49.9, 50, 50.1, 120, 399, 400, 5000]) assert.equal(inputLead(roundTrip), granted(roundTrip), `${roundTrip} ms`);
+  for (const unmeasured of [NaN, -1, Infinity]) assert.equal(inputLead(unmeasured), granted(unmeasured), `${unmeasured}`);
   assert.equal(inputLead(null), MAX_INPUT_LEAD_TICKS, 'unmeasured');
 });
 
@@ -73,6 +74,34 @@ test('a server that stalls and drops ticks takes input again within a few ticks'
     if (t > back && (margin < 0 || margin > lead)) refusedAfter.push(t - back);
   }
   assert.ok(refusedAfter.length <= 4, `${refusedAfter.length} refused, the last ${refusedAfter.at(-1)} ms after it woke`);
+});
+
+test('reports of inputs sent before a restart neither restart the clock again nor steer it', () => {
+  const roundTrip = 200, clock = createInputClock(), lead = inputLead(roundTrip), stepsBack = [], echoes = [];
+  const up = [], down = [];
+  let tick = 0, worst, nextTick = 0, nextSend = 0, last = -1;
+  // As above, over a link whose frames arrive up to 40 ms unevenly. The refused inputs still in flight when the clock restarts are
+  // reported for a round trip after it.
+  for (let t = 0, back = 5000 + 29 * TICK; t < 12000; t++) {
+    while (up[0]?.at <= t) { const margin = up.shift().stamp - tick - 1; worst = Math.min(worst ?? margin, margin); }
+    if (t === 5000) nextTick = back;
+    if (t >= nextTick) {
+      tick += t === back ? 5 : 1;
+      // Only the newest state of a catch-up batch is sent, and its first tick took the report.
+      down.push({ at: Math.max(down.at(-1)?.at ?? 0, t + roundTrip / 2 + tick * 7 % 5 * 10), tick, margin: t === back ? undefined : worst });
+      worst = undefined; nextTick = t + TICK;
+    }
+    while (down[0]?.at <= t) { const frame = down.shift(); clock.observe(frame.tick, t, frame.margin); }
+    if (stepsBack.length && Math.max(...clock.stats().margins) > lead) echoes.push(t);
+    if (t < nextSend) continue;
+    const stamp = clock.stamp(t, roundTrip);
+    nextSend = t + clock.delay(t);
+    if (stamp === null) continue;
+    if (stamp <= last) stepsBack.push(t);
+    last = stamp; up.push({ at: t + roundTrip / 2, stamp });
+  }
+  assert.equal(stepsBack.length, 1, `one stall, one step back: ${stepsBack}`);
+  assert.deepEqual(echoes, [], 'no refused margin is steered by after it');
 });
 
 test('a late timer restarts the send schedule instead of bursting to catch up', () => {

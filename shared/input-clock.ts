@@ -42,8 +42,9 @@ const SYNC_FRAMES = 20;
  */
 const AHEAD_TICKS = MAX_INPUT_LEAD_TICKS;
 /** The most ticks early the server takes an input, from the round trip it measured: `lead_from` in `receive.rs`. */
-export const inputLead = (roundTripMs: number | null | undefined): number => roundTripMs === null || roundTripMs === undefined
-  ? MAX_INPUT_LEAD_TICKS : Math.min(MAX_INPUT_LEAD_TICKS, INPUT_LEAD_BASE_TICKS + INPUT_LEAD_ROUND_TRIPS * Math.ceil(roundTripMs / TICK_MS));
+export const inputLead = (roundTripMs: number | null | undefined): number =>
+  typeof roundTripMs === 'number' && Number.isFinite(roundTripMs) && roundTripMs >= 0
+    ? Math.min(MAX_INPUT_LEAD_TICKS, INPUT_LEAD_BASE_TICKS + INPUT_LEAD_ROUND_TRIPS * Math.ceil(roundTripMs / TICK_MS)) : MAX_INPUT_LEAD_TICKS;
 /** A send this late against its schedule (a throttled tab) restarts the schedule from now. */
 const LATE_SEND_MS = TICK_MS * 2;
 
@@ -83,6 +84,9 @@ export function createInputClock({ target = DEFAULT_TARGET_MARGIN }: { target?: 
       offsets.push(tick - now / TICK_MS);
       if (offsets.length > SYNC_FRAMES) offsets.shift();
       if (margin === undefined || !Number.isFinite(margin)) return;
+      // `tick + margin` is the stamp reported. One not sent since the clock stepped back is from before it did: such reports
+      // keep coming for a round trip, and would step it back again.
+      if (next !== null && tick + margin >= next) return;
       margins.push(margin);
       if (margins.length > WINDOW) margins.shift();
     },
