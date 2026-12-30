@@ -1,4 +1,5 @@
 import { resolveHazards, type HazardDecision } from "../../hazards.ts";
+import { tierField } from "../../tier-field.ts";
 import { chrome } from "/interface/chrome.js";
 /** World layers and their drawing/inspection rules (53.1). App owns mutable state. */
 import type { MapCheck, ToolMap } from "../core.ts";
@@ -195,7 +196,7 @@ const hazardPictures = new WeakMap<object, HazardDecision[]>();
 function hazardDecisions(map: ToolMap, built: Views["built"]): HazardDecision[] {
   let decisions = hazardPictures.get(built);
   if (!decisions) {
-    decisions = resolveHazards(map.layout.seed, built);
+    decisions = resolveHazards(map.layout.seed, built, undefined, tierField(map.layout.params, built.cellSize));
     hazardPictures.set(built, decisions);
   }
   return decisions;

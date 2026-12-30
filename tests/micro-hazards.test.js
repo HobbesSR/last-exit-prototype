@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { placeHazardSites } from '../map/micro/hazards.ts';
 import { builtMapFrame } from '../map/micro/adapter.ts';
 import { EXPLOSIVE_BARREL } from '../map/micro/placeables/explosive-barrel.ts';
+import { smoothMix } from '../shared/loot-tiers.ts';
 import { placeLiveHazards, resolveHazards } from '../map/hazards.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
@@ -82,6 +83,18 @@ test('custom room tuning must still fit the local reserve and the outer respawn 
   tuned.traps.flame.cone = 0.6;
   tuned.traps.turret.life = 34;
   for (const kind of ['mine', 'flame', 'turret']) assert.equal(verdict(kind, tuned), 'reserve');
+});
+
+test('danger reads the smooth tier field where the map has one', () => {
+  const yard = region('yard', cellsOf(40, 1)), map = { cellSize: size, regions: [yard] };
+  // The field starts away from the briefs' origin, as inside a rounded map's margin.
+  const field = { x: 480, y: -1200, w: 1200, h: 2448 };
+  yard.hazardSites = Array.from({ length: 40 }, (_, i) => ({ kind: 'explosive-barrel', x: i * size + 24, y: 24 }));
+  for (const { site, mix } of resolveHazards(1, map, defaultContent(), field)) {
+    const smooth = smoothMix(field, site);
+    assert.ok(Number.isInteger(mix) && Math.abs(mix - smooth) < 1, `${site.x}: mix ${mix} from ${smooth}`);
+  }
+  for (const { site, mix } of resolveHazards(1, map)) assert.equal(mix, Math.floor(site.x / (8 * size)) + 1, 'without one, the zones of the frame');
 });
 
 test('admission is independent of region order and only accepted sites draw from the shared serial', () => {

@@ -111,9 +111,9 @@ test('preview switches match dev:preview and pass through map and region state',
   const all = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
   assert.deepEqual(PREVIEW_ROOM, all);
-  // The arena's edge is a map param, so it is no library switch and no region's parameter.
-  const { arenaEdge, ...flags } = all;
-  assert.equal(arenaEdge, 'enclosing');
+  // The arena's edge and the tier field are map params, so they are no library switch and no region's parameter.
+  const { arenaEdge, tierField, ...flags } = all;
+  assert.deepEqual([arenaEdge, tierField], ['enclosing', 'smooth']);
   assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
   assert.deepEqual(experimentParameters(PREVIEW_EXPERIMENTS), flags);
   const library = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);

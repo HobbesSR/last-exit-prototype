@@ -9,6 +9,7 @@ import { builtMapFrame, builtPlayableArea, stampBuiltMap } from './micro/adapter
 import { addMacroLight, macroLighting } from './macro-light.ts';
 import { regionTypeLightFields } from './micro/lighting.ts';
 import { placeLiveHazards } from './hazards.ts';
+import { tierField as tierFieldBox } from './tier-field.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -22,11 +23,11 @@ import { firstDifference } from './micro/difference.ts';
 import { regionResultContent } from './kernel/contract.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
-import type { ArenaEdgeName, ChainMap, ChainParams } from './macro/src/chain/types.ts';
+import type { ArenaEdgeName, ChainMap, ChainParams, TierFieldName } from './macro/src/chain/types.ts';
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
-import type { ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
+import type { Box, ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
 const LIVE_MAP_VERSION = 'chain-live-16';
@@ -66,10 +67,12 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
   return {};
 }
 
-/** What a server can change about its live maps: parameters handed to every region, and the map's own edge. */
+/** What a server can change about its live maps: parameters handed to every region, and the map's own edge and tier field. */
 export interface LiveRegionParams {
   /** The arena's edge (55, #2225): a chain param, so it changes the map's size and plan, not a builder's brief. */
   arenaEdge?: ArenaEdgeName | undefined;
+  /** How loot and danger grade across the zones (14.1): also a chain param, since it is the map's and no builder reads it. */
+  tierField?: TierFieldName | undefined;
   /** Independent region playtests (22.3, #2228). */
   regionYards?: 'on' | undefined;
   hazardSites?: 'on' | undefined;
@@ -80,12 +83,12 @@ export interface LiveRegionParams {
   regionLight?: boolean | undefined;
 }
 
-/** The chain params a room generates with: three exits, each a single slot (F-03), the content's bodies and the server's edge. */
-export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, { arenaEdge }: Pick<LiveRegionParams, 'arenaEdge'> = {}): ChainParams {
+/** The chain params a room generates with: three exits, each a single slot (F-03), the content's bodies and the server's edge and tier field. */
+export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, { arenaEdge, tierField }: Pick<LiveRegionParams, 'arenaEdge' | 'tierField'> = {}): ChainParams {
   return chainParams({
     mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
     contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
-    ...bodyParams(content), ...(arenaEdge && { arenaEdge }),
+    ...bodyParams(content), ...(arenaEdge && { arenaEdge }), ...(tierField && { tierField }),
   });
 }
 
@@ -110,8 +113,9 @@ export function generateLiveMap(
   const params = liveChainParams(content, size, regionParams);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin), tierFieldBox(params, built.cellSize));
   if ((params.arenaEdge ?? 'stepped') !== 'stepped') map.generator += `-${params.arenaEdge}`;
+  if (map.tierField) map.generator += '-smooth-tiers';
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.regionYards) map.generator += '-yards';
   if (regionParams.hazardSites) map.generator += '-hazards';
@@ -177,11 +181,12 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   return differs ? [`the map isn't the one its seed generates (${differs.replace(' rebuilt, ', ' from the seed, ').replace(/ stored$/, ' here')})`] : [];
 }
 
-/** Accept completed region results; keep their geometry and site coordinates authoritative. `light` is what macro's library chose (`macroLighting`). */
-export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), light: LightingAppearance = {}): GameMap {
+/** Accept completed region results; keep their geometry and site coordinates authoritative. `light` is what macro's library chose (`macroLighting`), and `field` the smooth tier field, if any (`tier-field.ts`). */
+export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), light: LightingAppearance = {}, field?: Box): GameMap {
   const context = createGenerationContext(seed), { map } = context;
   const { width, height, origin } = builtMapFrame(built);
   map.width = width; map.height = height; map.generator = LIVE_MAP_VERSION;
+  if (field) map.tierField = { ...field, x: field.x + origin.x, y: field.y + origin.y };
   map.playableArea = builtPlayableArea(built, origin);
   stampBuiltMap(context, built, origin);
   addMacroLight(map, light, { x: 0, y: 0, w: width, h: height });
@@ -285,6 +290,6 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
     if (!context.place(x, y, 'tool', { tool: id, tier, ...(throwable ? { count: throwable.spawnCount } : {}), nodeId }, 0))
       throw new Error(`Live starter tool ${id} is refused at ${x},${y}.`);
   }
-  placeLiveHazards(context, built, origin, content);
+  placeLiveHazards(context, built, origin, content, field);
   return map as GameMap;
 }

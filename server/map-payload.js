@@ -1,7 +1,7 @@
 // Private preparation of the immutable part of a match map. The live map never
 // crosses this boundary: consumers receive detached, immutable values and JSON.
 // Keep unknown fields on the uncached path until their ownership is established.
-const STATIC = new Set(['seed', 'generator', 'width', 'height', 'playableArea', 'buildings',
+const STATIC = new Set(['seed', 'generator', 'width', 'height', 'tierField', 'playableArea', 'buildings',
   'roofs', 'decals', 'appearance', 'obstacles', 'hazards', 'gaps', 'stations', 'chargers', 'sensors',
   'entry', 'exit', 'exits', 'spawns', 'hunterSpawns', 'physicsProps', 'motorSurfaces', 'containers']);
 const DYNAMIC = new Set(['items', 'gates', 'traps']);
@@ -84,7 +84,7 @@ export async function prepareMapPayload(map, pause) {
           }
           continue;
         }
-        if (publicMap && key === 'physicsProps') continue;
+        if (publicMap && (key === 'physicsProps' || key === 'tierField')) continue;
         const prepared = publicMap && key === 'obstacles' && publicObstacles ? publicObstacles : fixed.get(key);
         const value = prepared ? prepared.value : key === 'items' || key === 'gates'
           ? Object.freeze(source[key].map(record => deeplyFrozen(record) ? record : freeze(structuredClone(record))))

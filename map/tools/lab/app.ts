@@ -141,13 +141,15 @@ function fillParams(params: ChainParams): void {
   select("mode").value = params.mode ?? "game";
   for (const name of NUMERIC) input(name).value = String(params[name] ?? "");
   select("arenaEdge").value = params.arenaEdge ?? "stepped";
+  select("tierField").value = params.tierField ?? "zones";
   showSize();
 }
 
 function recipeParams(): ChainParams {
   const raw: Record<string, unknown> = { ...recipeBase, mode: select("mode").value,
     // Off is absent, so a stepped recipe and its links read as they always have.
-    arenaEdge: select("arenaEdge").value === "stepped" ? undefined : select("arenaEdge").value };
+    arenaEdge: select("arenaEdge").value === "stepped" ? undefined : select("arenaEdge").value,
+    tierField: select("tierField").value === "zones" ? undefined : select("tierField").value };
   for (const name of NUMERIC) raw[name] = input(name).value === "" ? undefined : Number(input(name).value);
   return chainParams(raw);
 }
@@ -1213,6 +1215,7 @@ if (roomExperiments.buildingStyles) {
   source.value = roomSource;
 }
 select("arenaEdge").value = roomExperiments.arenaEdge ?? "stepped";
+select("tierField").value = roomExperiments.tierField ?? "zones";
 fillExperiments(roomExperiments);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
