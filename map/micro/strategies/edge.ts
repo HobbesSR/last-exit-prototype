@@ -6,7 +6,7 @@ import {
   type BuiltRegion, type CanvasAssembly, type Cell, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { ownedOf, stretchesOf } from '../hints.ts';
-import { buildBays, type PierFace } from './edge-bays.ts';
+import { buildBays, type Crossing, type PierFace } from './edge-bays.ts';
 import { coverPockets } from './cover.ts';
 import { liveCord, unfilledRegion } from './scatter.ts';
 
@@ -171,10 +171,12 @@ function backing(line: readonly Vec2[], panels: readonly Panel[], cells: readonl
   return pieces;
 }
 
-/** Whether the side of a cell towards `dx, dy` is one of the brief's hints, by the cell. */
-function hintedSides(brief: RegionBrief): (x: number, y: number, dx: number, dy: number) => boolean {
+/** What a wall across the region goes by, or nothing when there is no portal for it to stand before. */
+function crossingOf(brief: RegionBrief): Crossing | undefined {
+  if (!brief.portals.length) return undefined;
   const owned = ownedOf(brief), sides = new Set((brief.hints ?? []).flatMap(hint => stretchesOf(hint, owned)).map(({ cell, inward }) => `${cell.x},${cell.y}:${-inward.x},${-inward.y}`));
-  return (x, y, dx, dy) => sides.has(`${x},${y}:${dx},${dy}`);
+  const doors = new Set(brief.portals.flatMap(portal => stretchesOf(portal, owned)).map(({ cell }) => `${cell.x},${cell.y}`));
+  return { hinted: (x, y, dx, dy) => sides.has(`${x},${y}:${dx},${dy}`), door: (x, y) => doors.has(`${x},${y}`) };
 }
 
 export function buildEdge(brief: RegionBrief): BuiltRegion {
@@ -190,7 +192,7 @@ export function buildEdge(brief: RegionBrief): BuiltRegion {
   stand(walls.flatMap(wall => wall.runs));
   stand(lines.flatMap(({ line, panels }, i) => backing(line, panels, fill.cells, size, `edge-wall-${i}`)));
   const piers = walls.flatMap(wall => wall.piers), stood = stand(piers.map(({ pier }) => pier));
-  buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), ground, brief.seed, brief.parameters?.crossing === true ? hintedSides(brief) : undefined);
+  buildBays(cord, piers.filter(({ pier }) => stood.has(pier)).map(({ face }) => face), ground, brief.seed, brief.parameters?.crossing === true ? crossingOf(brief) : undefined);
   const staged = cord.stage();
   coverPockets(staged.canvas, rng(brief.seed, 'edge-cover'), COVER);
   staged.flush();

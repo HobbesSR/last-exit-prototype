@@ -98,7 +98,7 @@ test("the band is cut into sections, and no two that meet are one region or have
       }
     }
     assert.ok(cuts > 0, label);
-    // Every section has a way out: some side on the ground behind it that is not closed.
+    // Every section has ways out: three tile sides on the ground behind it that are not closed (55).
     const slots = new Set(layoutSlots(at(w, h, name)).map(({ x, y }) => `${x},${y}`)), seen = new Set<string>();
     for (const first of designs.keys()) {
       if (seen.has(first)) continue;
@@ -112,7 +112,7 @@ test("the band is cut into sections, and no two that meet are one region or have
           else if (slots.has(next) && !tiles.get(designs.get(tile)!)!.segments?.[`${line}0`]) ways++;
         }
       }
-      assert.ok(ways >= 1, `${label}: the section at ${first} has no way out`);
+      assert.ok(ways >= 3, `${label}: the section at ${first} has ${ways} open sides`);
     }
   }
 });

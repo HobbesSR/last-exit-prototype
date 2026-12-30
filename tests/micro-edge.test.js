@@ -193,5 +193,25 @@ test('a wall crosses the region near its first end where it is asked to, and nev
     assert.deepEqual(crossings(buildRegion({ ...asked(late), hints: [] })), [], 'nothing crosses to a side that is not hinted');
     // With a portal on both sides of every place for one, the region's own promise comes first.
     assert.deepEqual(crossings(buildRegion(asked(longBrief(seed, [3, 40])))), [], `seed ${seed}: two portals stay joined`);
+    // With every portal before those places, a wall would shut off the ground past it, and still leave the portals joined (review 1978).
+    const early = buildRegion(asked(longBrief(seed, [3, 12])));
+    assert.deepEqual(crossings(early), [], `seed ${seed}: no wall past the last portal`);
+    assert.deepEqual(diagnoseRegion(early), []);
   }
+});
+
+test('no two sections shut the ground between their walls', () => {
+  const S = 40, sections = [[0, 7], [30, 49]].map(([x, door], i) => {
+    const brief = { ...chainBrief({ id: `edge-${i}`, seed: 1, type: 'edge', cellSize: S, cells: cellsOf(30, 9).map(c => ({ ...c, x: c.x + x })),
+      portals: [{ id: `p${i}`, axis: 'h', x: door, y: 9, length: 2 }] }), cellSize: S, outline: [Array.from({ length: 8 }, (_, k) => ({ x: (x - 6 + 6 * k) * S, y: 0 }))] };
+    return buildRegion({ ...brief, hints: perimeterHints(brief), parameters: { crossing: true } });
+  });
+  assert.ok(sections[1].elements.some(e => e.label.endsWith('-cross')), 'the second has its wall before its portal');
+  // Both sections, and the way from one portal to the other behind them.
+  const cells = [...sections.flatMap(s => s.brief.cells), ...cellsOf(60, 14, (x, y) => y >= 11 || y >= 9 && (x === 7 || x === 8 || x === 49 || x === 50))];
+  const blockers = sections.flatMap(solid), centre = c => ({ x: (c.x + .5) * S, y: (c.y + .5) * S });
+  const route = createRegionRouteSearch(createRegionMask({ cells, cellSize: S }), blockers, centre({ x: 7, y: 12 }), 12);
+  // Ground clear of the curve's wall that a body fits on, between the two sections' portals.
+  const shut = cells.filter(c => c.y >= 2 && c.y < 9 && !blockers.some(shape => shapesOverlap(shape, circle(centre(c).x, centre(c).y, 12))) && !route(centre(c)));
+  assert.deepEqual(shut, []);
 });
