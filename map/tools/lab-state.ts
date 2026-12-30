@@ -9,6 +9,7 @@ import type { ChainLibrary } from '../macro/src/chain/library.ts';
 import type { SkeletonAlgorithm } from '../macro/src/chain/skeleton.ts';
 import type { ChainParams } from '../macro/src/chain/types.ts';
 import { bundledLibrary, chainParams } from './core.ts';
+import type { LiveRegionParams } from '../live.ts';
 import { withRegionParams } from '../chain.ts';
 
 export const MAP_LAB_STATE_VERSION = 1;
@@ -31,7 +32,10 @@ export interface MapExperiments {
   sceneLighting?: 'on';
 }
 
+/** The preview's library switches, which any region or map can be built with. */
 export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = { regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' };
+/** Everything `npm run dev:preview` turns on for a room: those switches and the arena's edge, which is a chain param. */
+export const PREVIEW_ROOM: Readonly<LiveRegionParams> = { arenaEdge: 'enclosing', ...PREVIEW_EXPERIMENTS };
 export const REGION_EXPERIMENTS = ['regionYards', 'hazardSites', 'sceneLighting'] as const;
 
 /**

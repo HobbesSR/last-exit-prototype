@@ -7,7 +7,7 @@ import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { PREVIEW_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { PREVIEW_EXPERIMENTS, PREVIEW_ROOM, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
@@ -107,8 +107,12 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
 
 test('preview switches match dev:preview and pass through map and region state', async () => {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
-  const flags = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
+  const all = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
     .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
+  assert.deepEqual(PREVIEW_ROOM, all);
+  // The arena's edge is a map param, so it is no library switch and no region's parameter.
+  const { arenaEdge, ...flags } = all;
+  assert.equal(arenaEdge, 'enclosing');
   assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
   assert.deepEqual(experimentParameters(PREVIEW_EXPERIMENTS), flags);
   const library = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);

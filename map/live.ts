@@ -22,7 +22,7 @@ import { firstDifference } from './micro/difference.ts';
 import { regionResultContent } from './kernel/contract.ts';
 import { buildPortalGraph } from './navigation.ts';
 import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
-import type { ChainMap, ChainParams } from './macro/src/chain/types.ts';
+import type { ArenaEdgeName, ChainMap, ChainParams } from './macro/src/chain/types.ts';
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
 import type { BuiltMap, RegionElement } from './micro/types.ts';
@@ -66,8 +66,10 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
   return {};
 }
 
-/** Builder parameters a server can hand to every region of its live maps. */
+/** What a server can change about its live maps: parameters handed to every region, and the map's own edge. */
 export interface LiveRegionParams {
+  /** The arena's edge (55, #2225): a chain param, so it changes the map's size and plan, not a builder's brief. */
+  arenaEdge?: ArenaEdgeName | undefined;
   /** Independent region playtests (22.3, #2228). */
   regionYards?: 'on' | undefined;
   hazardSites?: 'on' | undefined;
@@ -78,12 +80,12 @@ export interface LiveRegionParams {
   regionLight?: boolean | undefined;
 }
 
-/** The chain params a room generates with: three exits, each a single slot (F-03), and the content's bodies. */
-export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE): ChainParams {
+/** The chain params a room generates with: three exits, each a single slot (F-03), the content's bodies and the server's edge. */
+export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, { arenaEdge }: Pick<LiveRegionParams, 'arenaEdge'> = {}): ChainParams {
   return chainParams({
     mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
     contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
-    ...bodyParams(content),
+    ...bodyParams(content), ...(arenaEdge && { arenaEdge }),
   });
 }
 
@@ -105,10 +107,11 @@ export function generateLiveMap(
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   regionParams: LiveRegionParams = {},
 ): GameMap {
-  const params = liveChainParams(content, size);
+  const params = liveChainParams(content, size, regionParams);
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
+  if ((params.arenaEdge ?? 'stepped') !== 'stepped') map.generator += '-rounded';
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.regionYards) map.generator += '-yards';
   if (regionParams.hazardSites) map.generator += '-hazards';
@@ -139,7 +142,7 @@ export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'c
   if (liveSeed(seed) === null) reasons.push(`the seed ${JSON.stringify(seed)} isn't a room seed: a whole number from 1 to ${MAX_ARENA_SEED}, without leading zeros`);
   const size = liveZoneSize(params);
   if (!size) return [...reasons, `${params.zoneWidth} x ${params.zoneHeight} zones isn't a size a room can use: ${LIVE_ZONE_SIZES.map(zoneSizeName).join(', ')}`];
-  const live = liveChainParams(content, size);
+  const live = liveChainParams(content, size, regionParams);
   // Both sides' keys, compared as values: an opt-in param the room doesn't ask for, such as
   // `starterToolCount`, must be absent or off in the map too (#1678).
   for (const key of new Set([...Object.keys(live), ...Object.keys(params)]) as Set<keyof ChainParams>) {
@@ -164,7 +167,7 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   fresh?: Pick<ChainMap, 'layout' | 'results'>, regionParams: LiveRegionParams = {}): string[] {
   const reasons = liveRecipeMismatch(map, content, regionParams);
   if (reasons.length) return reasons;
-  const params = liveChainParams(content, liveZoneSize(map.layout.params));
+  const params = liveChainParams(content, liveZoneSize(map.layout.params), regionParams);
   fresh ??= generate(map.layout.seed, params, liveLibrary(params, regionParams), DEFAULT_CELL_SIZE);
   // An optional param stated at its off value is the recipe that leaves it out (#1678): compare the
   // layouts with such params dropped. Compare the generated content of each result.

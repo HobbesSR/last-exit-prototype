@@ -20,9 +20,10 @@ import { devToolsPolicy } from './protocol.js';
 export { EMPTY_ROOM_GRACE_MS } from './room-service.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const regionFlags = {
-  '--region-yards=on': 'regionYards',
-  '--hazard-sites=on': 'hazardSites',
-  '--scene-lighting=on': 'sceneLighting',
+  '--arena-edge=enclosing': ['arenaEdge', 'enclosing'],
+  '--region-yards=on': ['regionYards', 'on'],
+  '--hazard-sites=on': ['hazardSites', 'on'],
+  '--scene-lighting=on': ['sceneLighting', 'on'],
 };
 
 function lanUrls(port) {
@@ -108,7 +109,7 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
-    const experiments = Object.fromEntries(Object.values(regionFlags).filter(name => regionParams?.[name] === 'on').map(name => [name, 'on']));
+    const experiments = Object.fromEntries(Object.values(regionFlags).filter(([name, value]) => regionParams?.[name] === value));
     if (regionParams?.buildingStyles) experiments.buildingStyles = regionParams.buildingStyles;
     app.get('/dev/experiments.json', (req, res) => res.json(experiments));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
@@ -174,7 +175,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
   if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
   const regionParams = { buildingStyles, regionLight: args.includes(lightFlag) };
-  for (const [flag, name] of Object.entries(regionFlags)) if (args.includes(flag)) regionParams[name] = 'on';
+  for (const [flag, [name, value]] of Object.entries(regionFlags)) if (args.includes(flag)) regionParams[name] = value;
   const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');

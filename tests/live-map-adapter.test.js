@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveLibrary, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { bundledLibrary, generateMacro } from '../map/chain.ts';
-import { experimentLibrary, PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
+import { experimentLibrary, PREVIEW_EXPERIMENTS, PREVIEW_ROOM } from '../map/tools/lab-state.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 
@@ -32,6 +32,19 @@ test('a room refuses a map whose library is not the one it serves', () => {
   assert.deepEqual(liveRecipeMismatch(preview, undefined, PREVIEW_EXPERIMENTS), []);
   assert.equal(liveRecipeMismatch(plain, undefined, PREVIEW_EXPERIMENTS).length, 1);
   assert.equal(liveRecipeMismatch(preview).length, 1);
+});
+
+test('a room with a rounded edge plays only maps with that edge (#2225)', () => {
+  const edge = { arenaEdge: 'enclosing' }, stated = (params, regionParams) =>
+    ({ ...liveChain(), layout: { ...liveChain().layout, params }, library: liveLibrary(params, regionParams) ?? bundledLibrary(params) });
+  const stepped = stated(liveChainParams(), {}), rounded = stated(liveChainParams(undefined, undefined, edge), edge);
+  assert.deepEqual(liveRecipeMismatch(rounded, undefined, edge), []);
+  assert.equal(liveRecipeMismatch(rounded)[0], 'arenaEdge is enclosing; a room uses stepped');
+  assert.equal(liveRecipeMismatch(stepped, undefined, edge)[0], 'arenaEdge is stepped; a room uses enclosing');
+  // The edge and the region switches are independent, and `dev:preview` turns on both.
+  const both = stated(liveChainParams(undefined, undefined, PREVIEW_ROOM), PREVIEW_ROOM);
+  assert.deepEqual(liveRecipeMismatch(both, undefined, PREVIEW_ROOM), []);
+  assert.equal(liveRecipeMismatch(both, undefined, edge).length, 1);
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

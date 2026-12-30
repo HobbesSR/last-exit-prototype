@@ -9,7 +9,7 @@ import type { Run } from '../kernel/run.ts';
  * The SDK's tool limits (20). They bound the work one call can do; they aren't contract
  * rules or match dimensions, so macro never reads them. They are sized for macro's regions
  * (17 M7): a layout region may be a whole map's open ground, hundreds of cells across with
- * hundreds of portals, and a map composes hundreds of regions.
+ * hundreds of portals, and a map composes thousands of regions.
  */
 export const LIMITS = Object.freeze({
   /** One region's cells. */
@@ -20,8 +20,8 @@ export const LIMITS = Object.freeze({
   portals: 4_096,
   /** One portal's or port's run, in segments. */
   run: 512,
-  /** The regions one composition joins. */
-  mapRegions: 4_096,
+  /** The regions one composition joins. A 36 × 18 map has about 3,500, and one with a rounded edge about 5,700 (42.101). */
+  mapRegions: 8_192,
 });
 
 /**

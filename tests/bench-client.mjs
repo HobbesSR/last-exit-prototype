@@ -30,7 +30,7 @@ const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').sp
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const seed = args.get('seed') ?? 4217;
-const regionParams = args.has('preview') ? (await import('../map/tools/lab-state.ts')).PREVIEW_EXPERIMENTS : undefined;
+const regionParams = args.has('preview') ? (await import('../map/tools/lab-state.ts')).PREVIEW_ROOM : undefined;
 
 // Isolate steady-state rendering from long lobby waits on large maps. Use the same
 // worker and packed representation as the room directory, before any client joins.
