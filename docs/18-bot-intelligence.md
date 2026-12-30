@@ -49,6 +49,18 @@ decides independently whether to build any of them.
   it back inside the danger radius. The detour checks for walls and gates and accounts for
   the advancing hazard.
 
+## Gladiator kits (#2223)
+
+These estimates describe what a bot match would need to exercise the
+[pre-alpha matchups](12.1-gladiator-kits.md#balance-checks) in F-26 through F-29.
+See [17.9](17.9-gladiator-kits.md#passives-and-remaining-kits-2026-12-30) Q25.
+
+| ID | Mechanic | Intelligence | Without it | Weight | Cost | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| B-15 | Kit combat | Aim the stream and manage heat, spend frost, save a close shot for the reel, or step to line up a slam. Steer committed moves until they end. | A bot using generic melee cannot demonstrate pursuit, counterplay or the cost of missing. | Critical | High, per kit | None |
+| B-16 | Hunter stations | Weigh a detour to spend banked drafts or heal against an active chase and the wall. Select useful cards, including combinations, and account for travel time. | A hunter can finish the match with zero upgrades or channel under fire. | Critical | Medium, extends transit planning | Existing transit only |
+| B-17 | Contestant counterplay | Use visible tells and cover to bait a miss, break a tether, wait out frost or dodge a committed charge. Exploit weapon tier and an injured pursuer when deciding whether to fight. | Matches can overstate the power of a telegraphed attack. | Useful | High, per threat | None |
+
 ## Loot rework (#1431)
 
 From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-accepted-features.md).

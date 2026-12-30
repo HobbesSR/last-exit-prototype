@@ -1,7 +1,7 @@
 # 12. Non-negotiable player requirements
 
 P-01 through P-16 describe the core implementation and its acceptance evidence.
-Accepted improvements and their status are tracked separately as F-01 through F-25
+Accepted improvements and their status are tracked separately as F-01 through F-29
 in [13](13-accepted-features.md). Implemented numeric defaults are in
 [14](14-match-rules.md).
 
@@ -14,8 +14,8 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 | P-05 | Contestants collect environmental items that affect the current match. | Weapons, batteries, tools and healing items are generated in regions and collected authoritatively. | Implemented |
 | P-06 | Access charges open optional barriers without making keys mandatory for escape. | Legacy locked-door mechanics remain supported; chain doors are currently unlocked (14). | Mechanics implemented; chain authoring pending |
 | P-07 | There are few escape places. | Three single-use exits each take one battery charge (F-03). | Implemented |
-| P-08 | Gladiators have distinct kits and improve after kills. | Warden, Specter, and Striker have separate abilities; kills raise level, health, damage, and recovery. | Implemented |
-| P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented |
+| P-08 | Gladiators have distinct kits. Each contestant death earns every gladiator a card choice at a station. | Current kills grant personal level, health, damage and recovery. [12.1](12.1-gladiator-kits.md) describes the replacement. | Current kits playable. F-26 and F-27 accepted |
+| P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented. F-28 changes station use |
 | P-10 | Stealth and detection are legible. | Gladiator scan reveals contestants; sensor/sneak mechanics remain supported in legacy maps, with chain sensor authoring pending (14). | Partial in live chain |
 | P-11 | Solid obstacles block vision and projectile travel. | Solid walls and closed doors occlude; windows pass sight and shots but block bodies and item interactions. | Implemented |
 | P-12 | Desktop controls separate movement and aim. | WASD/arrow movement and pointer aim; left mouse fires. | Implemented |
@@ -23,6 +23,13 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 | P-14 | A player cannot see the whole live battlefield. | Camera follows the player. Full-map views are completed replays, the delayed directed spectator stream (never to a player holding a slot), and the dev view, offered only under a permitting `DEV_TOOLS` policy ([15](15-information-rules.md), [24.6](24.6-dev-view-and-directed-presentation.md#dev-view)). | Implemented |
 | P-15 | A player can replay exactly what the authoritative server recorded. | Normal recordings retain every tick with commands, map and SHA-256. Storage pressure may omit whole frames without pausing gameplay; recovered recordings are labelled incomplete and playback preserves recorded timing. Permanent recording failures notify viewers without ending the match. | Implemented with explicit failure policy |
 | P-16 | Server authority prevents client-side state injection. | Inputs are bounded, sequenced, rate-limited, and validated; clients cannot set position, health, inventory, or outcomes. | Implemented |
+
+## Gladiator overhaul
+
+[12.1](12.1-gladiator-kits.md) owns the pre-alpha kit designs, how a hunter builds
+power at stations and the intended matchups. See [17.9](17.9-gladiator-kits.md)
+for Corey's answers and [13](13-accepted-features.md) F-26 through F-29 for status.
+The prototype below describes what a player can do today.
 
 ## Roles in the current prototype
 
@@ -59,6 +66,11 @@ opportunities between transit points.
 <a id="transit-route-selection"></a>
 
 ### Transit route selection (#692)
+
+The controls below describe the default prototype. Under F-28,
+**E** opens the [station menu](12.1-gladiator-kits.md#station-actions).
+Players select and confirm a destination. During the trip the camera
+follows the route over static terrain with other actors hidden.
 
 Corey, 2026-10-30, on #683: the destination is **"Make it selectable"**. Built under `content-10`
 ([14](14-match-rules.md#transit)):
