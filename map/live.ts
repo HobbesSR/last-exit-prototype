@@ -111,7 +111,7 @@ export function generateLiveMap(
   const library = liveLibrary(params, regionParams);
   const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
   const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin));
-  if ((params.arenaEdge ?? 'stepped') !== 'stepped') map.generator += '-rounded';
+  if ((params.arenaEdge ?? 'stepped') !== 'stepped') map.generator += `-${params.arenaEdge}`;
   if (regionParams.buildingStyles) map.generator += '-styles';
   if (regionParams.regionYards) map.generator += '-yards';
   if (regionParams.hazardSites) map.generator += '-hazards';

@@ -109,7 +109,7 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
-    const experiments = Object.fromEntries(Object.values(regionFlags).filter(([name, value]) => regionParams?.[name] === value));
+    const experiments = Object.fromEntries(Object.values(regionFlags).filter(([name]) => regionParams?.[name]).map(([name]) => [name, regionParams[name]]));
     if (regionParams?.buildingStyles) experiments.buildingStyles = regionParams.buildingStyles;
     app.get('/dev/experiments.json', (req, res) => res.json(experiments));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));

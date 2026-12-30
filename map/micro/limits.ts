@@ -20,7 +20,7 @@ export const LIMITS = Object.freeze({
   portals: 4_096,
   /** One portal's or port's run, in segments. */
   run: 512,
-  /** The regions one composition joins. A 36 × 18 map has about 3,500, and one with a rounded edge about 5,700 (42.101). */
+  /** The regions one composition joins. A 36 × 18 map has about 3,500, and one with a rounded edge up to about 5,700 (42.101). */
   mapRegions: 8_192,
 });
 

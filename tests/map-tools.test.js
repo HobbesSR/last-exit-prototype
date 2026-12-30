@@ -12,6 +12,7 @@ import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
+import { serverExperiments } from '../map/tools/lab/server-experiments.ts';
 import { run } from './helpers/map-tool.js';
 import { listen } from './helpers/listen.js';
 
@@ -307,6 +308,20 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
   for (const refused of ['/map/tools/server.mts', '/map/tools/cli.mts', '/map/tools/sweep.mts', '/map/macro/package.json', '/map/macro/node_modules/typescript/package.json',
     '/package.json', '/.env.local', '/map/tools/lab/%2e%2e/server.mts', '/%2e%2e/%2e%2e/package.json', '/map/tools/lab/..%5c..%5cserver.mts'])
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
+});
+
+test('the labs read the experiments the server gives its rooms, with the edge it really uses', async (t) => {
+  const replayDir = mkdtempSync(path.join(tmpdir(), 'test-experiments-')), real = globalThis.fetch;
+  t.after(() => rmSync(replayDir, { recursive: true, force: true }));
+  let base;
+  t.mock.method(globalThis, 'fetch', url => real(new URL(url, base)));
+  for (const regionParams of [undefined, PREVIEW_ROOM, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
+    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams });
+    try {
+      base = await listen(arena);
+      assert.deepEqual(await serverExperiments(), { ...regionParams });
+    } finally { await arena.close(); }
+  }
 });
 
 test('custom saves reload without external libraries and CLI resolves module files', async () => {
