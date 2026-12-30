@@ -23,7 +23,7 @@ its obstacle count and each view's centre and zoom.
 
 Leave `--capture` out to measure instead: the share of the curve with wall, pieces, build time, the longest run at five
 depths beside the wall, the longest walk inside the band, and the way left past each spur and heap. `--detours` builds whole maps and
-measures the way round each wall that crosses the band. [42.101](../../42.101-curved-arena-edge.md) holds the results.
+measures the way round each wall that crosses the band, and counts the band's cells that nobody can reach. [42.101](../../42.101-curved-arena-edge.md) holds the results.
 
 **Conditions:** default live content, the signature palette, a director's camera with no fog and no players, and Chrome through
 the project's Playwright helper.

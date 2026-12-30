@@ -12,6 +12,7 @@ import { composeRegions } from '../map/micro/compose.ts';
 import { diagnoseRegion } from '../map/micro/diagnose.ts';
 import { elementShapes, shapesOverlap } from '../map/micro/geometry.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
+import { sealedShapes } from '../map/micro/sealed.ts';
 import { arenaOutline } from '../map/macro/src/chain/arena-edge.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { layoutSlots } from '../map/macro/src/chain/zones.ts';
@@ -32,12 +33,12 @@ const WALKER = 13.7, GRID = 3;
 /** Directions within 80 degrees of straight out, as cosine and sine. */
 const FAN = [-80, -60, -40, -20, 0, 20, 40, 60, 80].map(angle => [Math.cos(angle * Math.PI / 180), Math.sin(angle * Math.PI / 180)]);
 
-/** Whether a contestant's body has room at a point, in cells, among the built regions: on their ground, clear of what stands there. */
+/** Whether a contestant's body has room at a point, in cells, among the built regions: on their ground, clear of what stands there and of sealed cells, which are void (20.1). */
 function roomIn(built) {
   const S = 48, owned = new Set(), near = new Map(), known = new Map();
-  for (const { brief, elements } of built) {
-    for (const { x, y } of brief.cells) owned.add(`${x},${y}`);
-    for (const shape of elements.flatMap(element => elementShapes(element))) {
+  for (const region of built) {
+    for (const { x, y } of region.brief.cells) owned.add(`${x},${y}`);
+    for (const shape of [...region.elements.flatMap(element => elementShapes(element)), ...sealedShapes(region)]) {
       const box = bounds(shape);
       for (let x = Math.floor((box.x - WALKER) / S); x <= (box.x + box.w + WALKER) / S; x++) for (let y = Math.floor((box.y - WALKER) / S); y <= (box.y + box.h + WALKER) / S; y++) {
         const key = `${x},${y}`;
@@ -81,6 +82,26 @@ function longestWalk(built, outline) {
     most = Math.max(most, stretches.size * 2);
   }
   return most;
+}
+
+/** Cells of the band with room for a contestant in the middle that can't be reached from most of the built map's ground. */
+function shutOff(built) {
+  const room = roomIn(built), seen = new Set(), parts = [];
+  const band = new Set(built.filter(({ brief }) => brief.type === 'edge').flatMap(({ brief }) => brief.cells.map(({ x, y }) => `${x * GRID + 1},${y * GRID + 1}`)));
+  for (const { brief } of built) for (const cell of brief.cells) {
+    const start = [cell.x * GRID + 1, cell.y * GRID + 1];
+    if (seen.has(start.join()) || !room(...start)) continue;
+    const todo = [start], part = { size: 0, band: 0 };
+    seen.add(start.join());
+    while (todo.length) {
+      const [i, j] = todo.pop();
+      part.size++;
+      if (band.has(`${i},${j}`)) part.band++;
+      for (const next of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (!seen.has(next.join()) && room(...next)) { seen.add(next.join()); todo.push(next); }
+    }
+    parts.push(part);
+  }
+  return parts.sort((a, b) => b.size - a.size).slice(1).filter(part => part.band).map(part => part.band);
 }
 
 /** The shortest way round each wall that crosses the band, in cells, through the whole built map, from one side of its foot to the other. */
@@ -196,7 +217,7 @@ if (capture) {
 } else if (args.has('detours')) {
   console.table(seeds.map(seed => {
     const { results } = generate(seed, paramsFor(edge), undefined, 48), ways = waysRound(results), at = share => Math.round(ways[Math.floor((ways.length - 1) * share)]);
-    return { seed, regions: results.length, failures: results.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), crossings: ways.length, 'shortest way round': at(0), median: at(0.5), longest: at(1), 'under 10 cells': ways.filter(way => way < 10).length };
+    return { seed, regions: results.length, failures: results.reduce((sum, region) => sum + diagnoseRegion(region).length, 0), crossings: ways.length, 'shortest way round': at(0), median: at(0.5), longest: at(1), 'under 10 cells': ways.filter(way => way < 10).length, 'band cells shut off': shutOff(results).join(' + ') || 0 };
   }));
 } else {
   const rows = [], walls = [], cellsOf = briefs => briefs.reduce((sum, brief) => sum + brief.cells.length, 0);
