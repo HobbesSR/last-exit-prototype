@@ -435,5 +435,5 @@ export function buildDemolishedRuins(brief: RegionBrief, look: (w: number, h: nu
     tint: i ? 'ultraviolet' : 'hotPink', intensity: 0.42, brightness: 1.2, edge: 1 }]));
   const result = builtRegion(brief, [...skinPiles(piles, 'fallen'), ...canvas.elements, ...junk, ...lit], [...field.placed], [], { rooms: every.length, buildings: sites.length, ...counts,
     piles: piles.length, junk: junk.length, hintWalls: hinted.shapes.length, unreached: every.filter(r => !floor.reaches(r)).length });
-  return placeHazardSites(result, () => ({ anchors: pileBoxes.map(box => ({ box, kind: 'mine' })) }));
+  return placeHazardSites(result, () => ({ anchors: pileBoxes.map(box => ({ box, kinds: ['mine', 'spider'] })) }));
 }

@@ -335,8 +335,8 @@ export function buildDepot(brief: RegionBrief, observe?: BuildingObserver): Buil
   return attestPortalConnectivity(placeHazardSites(result, () => ({
     witness: cord.witness,
     anchors: [
-      { box: body, kind: 'turret', faces: [front, facing(frame, 'low'), facing(frame, 'high')] },
-      ...elements.filter(e => e.label.startsWith('depot-shed-')).map(e => hazardBeside(e, size, 'mine')),
+      { box: body, kinds: ['turret', 'flame'], faces: [front, facing(frame, 'low'), facing(frame, 'high')] },
+      ...elements.filter(e => e.label.startsWith('depot-shed-')).map(e => hazardBeside(e, size, 'mine', 'flame')),
     ],
   })));
 }

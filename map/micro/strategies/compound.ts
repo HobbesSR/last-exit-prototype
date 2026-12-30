@@ -300,7 +300,7 @@ function buildRetainedCompound(brief: RegionBrief, context: ExecutionContext, ob
   const floor = W * H - (W - 2 * DEPTH) * (H - 2 * DEPTH);
   const loot = placeExplicitLoot(brief, elements, [toolCase, ...stockroomSearch(brief, floor)].map(request => ({ ...request, accepts: indoor })), { liveAccess: true });
   const result = builtRegion(brief, elements, loot, [], { rooms, compoundGates: passages.length });
-  return context.attest(placeHazardSites(result, () => ({ anchors: [{ box: site, kind: 'turret' }] })));
+  return context.attest(placeHazardSites(result, () => ({ anchors: [{ box: site, kinds: ['turret', 'flame'] }] })));
 }
 
 /** Try a capped number of yard boxes, allowing the coordinator to move yard cords. */

@@ -211,7 +211,7 @@ function buildSortingFloor(brief: RegionBrief, context: ExecutionContext): Built
   return context.attest(placeHazardSites(result, () => ({
     witness: yard.witness,
     anchors: elements.filter(e => e.label.startsWith('bank-') || e.label.startsWith('bay-'))
-      .map(e => hazardBeside(e, size, 'spider')),
+      .map(e => hazardBeside(e, size, 'spider', 'flame', 'mine')),
   })));
 }
 

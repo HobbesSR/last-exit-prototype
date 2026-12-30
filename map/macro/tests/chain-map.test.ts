@@ -63,6 +63,7 @@ test("hazard sites survive full saves and reject invalid or sealed positions", (
   const sites = [
     { kind: "explosive-barrel" as const, x: x * CELL_SIZE, y: y * CELL_SIZE },
     { kind: "turret" as const, x: x * CELL_SIZE + 1, y: y * CELL_SIZE + 1, heading: 0.5 },
+    { kind: "sensor" as const, x: x * CELL_SIZE + 2, y: y * CELL_SIZE + 2 },
   ];
   const map = { ...base, results: base.results.map((result, i) => i === 0 ? { ...result, hazardSites: sites } : result) };
   assert.deepEqual(decodeChainMap(encode(map), LIBRARY), map);

@@ -15,10 +15,10 @@ const region = (id, cells) => ({
   manifest: {}, elements: [], coreElements: [], loot: [],
 });
 
-test('sites stay off the route and inside the yard, including the mine trigger and flame field', () => {
+test('mounts stay off the route and inside the yard, and so does a mine trigger, but a jet may cover the route', () => {
   const yard = region('storage', cellsOf(24, 20));
   const at = (kind, y, row) => placeHazardSites(yard, () => ({
-    anchors: [{ kind, box: { x: 10, y, w: 4, h: 2 }, faces: ['N'] }],
+    anchors: [{ kinds: [kind], box: { x: 10, y, w: 4, h: 2 }, faces: ['N'] }],
     witness: { edges: [{ from: { x: 0, y: row * size }, to: { x: 24 * size, y: row * size } }] },
   })).hazardSites;
   for (const kind of ['mine', 'flame', 'turret', 'spider']) {
@@ -27,7 +27,9 @@ test('sites stay off the route and inside the yard, including the mine trigger a
   }
   assert.deepEqual(at('mine', 10, 7.5), [], 'even off the route a mine must leave trigger clearance');
   assert.deepEqual(at('mine', 2, 17), [], 'the trigger would fall into the next region');
-  assert.deepEqual(at('flame', 3, 17), [], 'even a turn down the row would spill fire');
+  const [jet] = at('flame', 10, 7);
+  assert.equal(Math.abs(Math.sin(jet.heading)), 0, 'a jet runs along the wall it hangs on');
+  assert.ok(Math.abs(7 * size - jet.y) < 240 * 0.6, 'its fire reaches the only way through');
 
   const { template } = EXPLOSIVE_BARREL.build({}, size).elements[0];
   yard.elements.push({ label: 'barrel', x: 6 * size, y: 5 * size, template });
@@ -85,9 +87,9 @@ test('custom room tuning must still fit the local reserve and the outer respawn 
   for (const kind of ['mine', 'flame', 'turret']) assert.equal(verdict(kind, tuned), 'reserve');
 });
 
-test('a builder sites its traps clear of its own loot and of each other', () => {
+test('a builder sites its traps clear of its own loot and of others of their kind', () => {
   const yard = region('yard', cellsOf(30, 20)), witness = { edges: [{ from: { x: 0, y: 18 * size }, to: { x: 30 * size, y: 18 * size } }] };
-  const box = { x: 14, y: 6, w: 4, h: 4 }, plan = (...boxes) => () => ({ anchors: boxes.map(b => ({ kind: 'spider', box: b })), witness });
+  const box = { x: 14, y: 6, w: 4, h: 4 }, plan = (...boxes) => () => ({ anchors: boxes.map(b => ({ kinds: ['spider'], box: b })), witness });
   const [open] = placeHazardSites(yard, plan(box)).hazardSites;
   yard.loot = [{ x: open.x + 100, y: open.y }];
   const [moved] = placeHazardSites(yard, plan(box)).hazardSites;
@@ -95,18 +97,79 @@ test('a builder sites its traps clear of its own loot and of each other', () => 
   yard.loot = [];
   const near = placeHazardSites(yard, plan(box, { ...box, x: 8 }, { ...box, x: 1 }, { ...box, x: 24 })).hazardSites;
   assert.ok(near.length >= 2);
-  for (const [i, a] of near.entries()) for (const b of near.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 530);
+  for (const [i, a] of near.entries()) for (const b of near.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 240);
 });
 
-test('only another turret keeps the wide distance from a turret', () => {
+test('a building hangs a camera on the outer corner that watches the way through', () => {
+  const yard = region('yard', cellsOf(24, 20));
+  yard.elements.push({ label: 'post', x: 10 * size, y: 6 * size,
+    template: { w: 3 * size, h: 3 * size, parts: [], roofs: [{ cells: cellsOf(3, 3) }] } });
+  const cameras = row => placeHazardSites(yard, () => ({
+    witness: { edges: [{ from: { x: 0, y: row * size }, to: { x: 24 * size, y: row * size } }] } })).hazardSites;
+  const [camera, ...rest] = cameras(11);
+  assert.deepEqual([camera.kind, rest.length], ['sensor', 0]);
+  assert.ok(camera.y > 9 * size && camera.y < 9.5 * size, 'on the side of the route');
+  assert.deepEqual(cameras(17), [], 'nobody to watch');
+});
+
+test('a case is bait for a mine that leaves another side to reach it from', () => {
+  const yard = region('yard', cellsOf(24, 20));
+  yard.loot = [{ kind: 'gun-case', x: 12 * size, y: 8 * size }];
+  yard.elements.push({ label: 'post', x: 2 * size, y: 2 * size, template: { w: size, h: size, parts: [], roofs: [{ cells: cellsOf(1, 1) }] } });
+  const [mine] = placeHazardSites(yard, () => ({ witness: { edges: [{ from: { x: 0, y: 17 * size }, to: { x: 24 * size, y: 17 * size } }] } })).hazardSites;
+  const away = Math.hypot(mine.x - 12 * size, mine.y - 8 * size);
+  assert.ok(mine.kind === 'mine' && away >= 90 && away < 150, `${away}`);
+});
+
+/** A 5-high tier field whose mix is 5 over the whole yard, where turrets, mines and jets always pass their roll. */
+const FAR = { x: -1e6, y: 0, w: 1e6, h: 960 };
+const wall = (x, y, w, h) => ({ label: `wall-${x}-${y}`, x, y, template: { w, h, parts: [{ part: 'obstacle', kind: 'container', shape: { kind: 'rect', x: 0, y: 0, w, h } }] } });
+
+test('two turrets stand wider apart than a turret and another trap', () => {
   const yard = region('yard', cellsOf(40, 20)), map = { cellSize: size, regions: [yard] };
+  // A case beside the second site, so a mine there has something to guard.
+  yard.loot = [{ kind: 'gun-case', x: 950, y: 425 }];
   const placed = kind => {
     yard.hazardSites = [{ kind: 'turret', x: 300, y: 300, heading: 0 }, { kind, x: 950, y: 300, heading: 0 }];
-    // Mix 5 everywhere, where both kinds always pass their roll.
-    return resolveHazards(1, map, defaultContent(), { x: -1e6, y: 0, w: 1e6, h: 960 }).map(d => d.outcome).sort();
+    return resolveHazards(1, map, defaultContent(), FAR).map(d => d.outcome).sort();
   };
   assert.deepEqual(placed('mine'), ['placed', 'placed']);
   assert.deepEqual(placed('turret'), ['placed', 'spacing']);
+});
+
+test('a site must cover something: a turret an open view, a jet or a mine a choke', () => {
+  const yard = region('yard', cellsOf(60, 60)), map = { cellSize: size, regions: [yard] };
+  const outcome = (kind, elements) => {
+    yard.elements = elements;
+    yard.hazardSites = [{ kind, x: 1400, y: 1400, heading: 0 }];
+    return resolveHazards(1, map, defaultContent(), { ...FAR, h: 2880 })[0].outcome;
+  };
+  const row = [wall(1100, 1300, 700, 40), wall(1100, 1500, 700, 40)];
+  for (const kind of ['flame', 'mine']) assert.deepEqual([outcome(kind, row), outcome(kind, [])], ['placed', 'coverage'], kind);
+  const pen = [...row, wall(1200, 1300, 40, 240), wall(1600, 1300, 40, 240)];
+  assert.deepEqual([outcome('turret', pen), outcome('turret', [])], ['coverage', 'placed']);
+});
+
+test('a jet needs a rest long enough to run past it', () => {
+  const yard = region('yard', cellsOf(60, 60)), map = { cellSize: size, regions: [yard] }, content = structuredClone(defaultContent());
+  yard.elements = [wall(1100, 1300, 700, 40), wall(1100, 1500, 700, 40)];
+  yard.hazardSites = [{ kind: 'flame', x: 1400, y: 1400, heading: 0 }];
+  const outcome = () => resolveHazards(1, map, content, { ...FAR, h: 2880 })[0].outcome;
+  assert.equal(outcome(), 'placed');
+  content.traps.flame.warnAt = 40;
+  assert.equal(outcome(), 'reserve');
+});
+
+test('spiders stay about a tenth of the traps however many are offered', () => {
+  const regions = Array.from({ length: 30 }, (_, i) => {
+    const r = region(`r${i}`, cellsOf(20, 20).map(c => ({ x: c.x + 20 * i, y: c.y })));
+    const at = (kind, dx, y) => ({ kind, x: (20 * i + 10) * size + dx, y, heading: 0 });
+    r.hazardSites = [at('turret', 0, 480), at('spider', -240, 100), at('spider', 240, 100), at('spider', -240, 860), at('spider', 240, 860)];
+    return r;
+  });
+  const placed = resolveHazards(1, { cellSize: size, regions }, defaultContent(), { ...FAR }).filter(d => d.outcome === 'placed');
+  const spiders = placed.filter(d => d.site.kind === 'spider').length;
+  assert.ok(placed.length > 25 && spiders >= 1 && spiders <= Math.ceil(placed.length / 10), `${spiders} of ${placed.length}`);
 });
 
 test('danger reads the smooth tier field where the map has one', () => {

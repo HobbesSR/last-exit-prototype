@@ -21,7 +21,7 @@ export function buildRefuse(brief: RegionBrief): BuiltRegion {
   const result = builtRegion(brief, elements, placeSalvageLoot(brief, elements), [], counts);
   return attestPortalConnectivity(placeHazardSites(result, () => ({
     witness: canvas.witness,
-    anchors: elements.map(e => hazardBeside(e, brief.cellSize, 'spider')),
+    anchors: elements.map(e => hazardBeside(e, brief.cellSize, 'spider', 'flame', 'mine')),
   })));
 }
 

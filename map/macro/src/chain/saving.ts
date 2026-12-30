@@ -271,7 +271,7 @@ export function decodeChainMap<Element = unknown>(input: unknown, expectedLibrar
           (!site || typeof site !== "object") || !Number.isFinite(site.x) || !Number.isFinite(site.y) ||
           ("heading" in site && !Number.isFinite(site.heading)) ||
           !owned.has(`${Math.floor(site.x / cellSize)},${Math.floor(site.y / cellSize)}`) ||
-          (site.kind !== "explosive-barrel" && (!directed.includes(site.kind) || !Number.isFinite(site.heading)))))
+          (site.kind !== "explosive-barrel" && site.kind !== "sensor" && (!directed.includes(site.kind) || !Number.isFinite(site.heading)))))
           throw new Error(`region ${brief.id}'s saved result has invalid hazard sites`);
       }
       const [seal] = sealed === undefined ? [] : sealProblems({ brief, sealed, loot, coreElements, hazardSites });

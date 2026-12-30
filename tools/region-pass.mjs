@@ -143,8 +143,9 @@ function checkHazards(seed, built, map, origin, field) {
   assert.deepEqual(resolveHazards(seed, { ...built, regions: built.regions.toReversed() }, content, field), decisions);
   const placed = decisions.filter(d => d.outcome === 'placed');
   const props = (map.physicsProps ?? []).filter(p => p.profile === 'explosive-barrel');
-  assert.equal(placed.filter(d => d.site.kind !== 'explosive-barrel').length, map.traps.length);
-  if (decisions.length) assert.equal(placed.length, map.traps.length + props.length);
+  assert.equal(placed.filter(d => d.site.kind !== 'explosive-barrel' && d.site.kind !== 'sensor').length, map.traps.length);
+  if (decisions.length) assert.equal(placed.length, map.traps.length + props.length + map.sensors.length);
+  assert.ok(placed.filter(d => d.site.kind === 'spider').length <= Math.max(1, Math.ceil(map.traps.length / 10)), 'more than a tenth of the traps are spiders');
   const families = {}, regions = {}, mixes = {}, outcomes = {}, misses = [];
   const active = [];
   for (const { outcome, region, site, mix } of decisions) {
@@ -153,14 +154,14 @@ function checkHazards(seed, built, map, origin, field) {
     count(families, site.kind);
     count(mixes, mix);
     const x = site.x + origin.x, y = site.y + origin.y;
-    const barrel = site.kind === 'explosive-barrel';
+    const barrel = site.kind === 'explosive-barrel', camera = site.kind === 'sensor';
     for (const other of active) {
-      const gap = barrel || other.kind === 'explosive-barrel' ? 192 : other.kind === 'turret' && site.kind === 'turret' ? 800 : 530;
+      const gap = camera || other.kind === 'sensor' ? camera && other.kind === 'sensor' ? 360 : 60 : barrel || other.kind === 'explosive-barrel' ? 192 : other.kind === 'turret' && site.kind === 'turret' ? 800 : 530;
       assert.ok(Math.hypot(site.x - other.x, site.y - other.y) >= gap, `${region}: hazards closer than ${gap}`);
     }
     active.push(site);
-    assert.ok((barrel ? props : map.traps).some(p => p.x === x && p.y === y && (barrel || p.kind === site.kind)));
-    assert.ok(canOccupy(map, x, y, barrel ? 14 : 25), `${region}: ${site.kind} at ${x},${y}`);
+    assert.ok((barrel ? props : camera ? map.sensors : map.traps).some(p => p.x === x && p.y === y && (barrel || camera || p.kind === site.kind)));
+    assert.ok(canOccupy(map, x, y, camera ? 12 : barrel ? 14 : 25), `${region}: ${site.kind} at ${x},${y}`);
     for (const p of [...map.chargers, ...map.exits, ...map.hunterSpawns, ...map.stations])
       assert.ok(Math.hypot(x - p.x, y - p.y) >= 850);
     for (const p of map.spawns) assert.ok(Math.hypot(x - p.x, y - p.y) >= 2500);
@@ -174,7 +175,7 @@ function checkHazards(seed, built, map, origin, field) {
     const { reach, cordWitnessRecovered } = diagnosePortals(r.brief, obstacles);
     if (!reach.valid && !cordWitnessRecovered) misses.push({ id, reason: reach.errors[0] });
   }
-  return { families, regions, mixes, outcomes, misses, traps: map.traps.length, barrels: props.length };
+  return { families, regions, mixes, outcomes, misses, traps: map.traps.length, barrels: props.length, cameras: map.sensors.length };
 }
 
 function measure(seed, mode) {
@@ -211,7 +212,7 @@ for (const value of seeds) for (const mode of modes) {
   if (values.out) {
     const name = `${values.size}-${value}-${mode}.json`;
     writeFileSync(join(values.out, name), JSON.stringify(row, null, 2) + '\n');
-    console.log(name, 'largest square', row.max, 'traps', row.hazards.traps, 'barrels', row.hazards.barrels,
+    console.log(name, 'largest square', row.max, 'traps', row.hazards.traps, 'barrels', row.hazards.barrels, 'cameras', row.hazards.cameras,
       'diagnosis', row.problems.length, 'hazard-route misses', row.hazards.misses.length,
       'loot misses', missed);
   } else console.log(JSON.stringify(row));

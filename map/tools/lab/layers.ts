@@ -730,7 +730,7 @@ export function createLayers(state: LayerContext): Layer[] {
           }
           // The actual placements must stand out over the class colours even at Fit.
           const radius = Math.max(0.16, 4.5 * px);
-          if (site.kind !== "explosive-barrel") {
+          if ("heading" in site) {
             g.beginPath(); g.moveTo(x, y);
             g.lineTo(x + Math.cos(site.heading) * radius * 2, y + Math.sin(site.heading) * radius * 2);
             g.strokeStyle = INK; g.lineWidth = 4 * px; g.stroke();

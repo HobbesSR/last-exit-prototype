@@ -225,5 +225,5 @@ export function buildCityBlocks(brief: RegionBrief, observe?: BuildingObserver):
   if (!createBuilderCanvas(brief).commit({ elements, areas })) throw new Error('City blocks left their fill.');
   const result = { ...builtRegion(brief, [...elements, ...lit], loot, [], { cityBlocks: blocks.length, rooms: rooms.length, premises: blocks.reduce((n, b) => n + b.rooms.at(-1)!.premises + 1, 0), sealedCells: sealed.length,
     ways, brokenWindows: broken, awnings: canopies.length, cars: cars.length, unreachableRooms: rooms.filter(r => !depth.has(r.id)).length, missedOpenings: missed, furniture: furniture.length, outside: outside.length }), sealed };
-  return placeHazardSites(result, () => ({ anchors: cars.map(({ box }) => ({ box, kind: 'spider' })) }));
+  return placeHazardSites(result, () => ({ anchors: cars.map(({ box }) => ({ box, kinds: ['mine', 'turret'] })) }));
 }
