@@ -1127,6 +1127,7 @@ export interface Hunter {
   heat: number;
   lockedUntil: number;
   ammo: number;
+  reloadAt: number;
   reloadUntil: number;
   recoverAt: number;
   recoverUntil: number;
@@ -3234,6 +3235,7 @@ export function getHunter(r: WordReader): Hunter {
     heat: r.finite(),
     lockedUntil: r.u32(),
     ammo: r.u32(),
+    reloadAt: r.u32(),
     reloadUntil: r.u32(),
     recoverAt: r.u32(),
     recoverUntil: r.u32(),

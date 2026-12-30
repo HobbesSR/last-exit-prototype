@@ -4,41 +4,52 @@ use super::*;
 
 const DRAFT: u64 = 0x6472_6166_7400_0000;
 
-/// A card ID names a row of the player's kit deck in shared/gladiator-cards.ts.
-/// The last four rows have the same effects in every deck.
+/// IDs overlap across kits. Publish the names alongside the values so the station
+/// and predictor can use the same numbers as match intake (22.7).
 pub(crate) mod card {
-    pub const AIR_INTAKE: u8 = 0;
-    pub const SECOND_PASS: u8 = 1;
-    pub const THRUST_VANES: u8 = 2;
-    pub const WIDE_EXHAUST: u8 = 3;
-    pub const PILOT_RING: u8 = 4;
-    pub const BLOWDOWN: u8 = 5;
+    macro_rules! cards {
+        ($($name:ident = $id:literal),+ $(,)?) => {
+            $(pub const $name: u8 = $id;)+
+            pub const IDS: &[(&str, u8)] = &[
+                $((concat!("CARD_", stringify!($name)), $name)),+
+            ];
+        };
+    }
 
-    pub const INSULATED_TIPS: u8 = 0;
-    pub const SPLIT_SEAM: u8 = 1;
-    pub const COLD_RETURN: u8 = 2;
-    pub const PACKING_SNOW: u8 = 3;
-    pub const SNOWBALL: u8 = 4;
-    pub const SNAP_THAW: u8 = 5;
+    cards! {
+        AIR_INTAKE = 0,
+        SECOND_PASS = 1,
+        THRUST_VANES = 2,
+        WIDE_EXHAUST = 3,
+        PILOT_RING = 4,
+        BLOWDOWN = 5,
 
-    pub const LONG_SPOOL: u8 = 0;
-    pub const FEED_PAWL: u8 = 1;
-    pub const CHOKE_SLEEVE: u8 = 2;
-    pub const BRAKE_SHOES: u8 = 3;
-    pub const BREECH_CAM: u8 = 4;
-    pub const THROUGH_SHOT: u8 = 5;
+        INSULATED_TIPS = 0,
+        SPLIT_SEAM = 1,
+        COLD_RETURN = 2,
+        PACKING_SNOW = 3,
+        SNOWBALL = 4,
+        SNAP_THAW = 5,
 
-    pub const RETURN_SPRING: u8 = 0;
-    pub const CROSS_STEP: u8 = 1;
-    pub const SHOCK_MOUNT: u8 = 2;
-    pub const TRANSFER_PLATE: u8 = 3;
-    pub const FLYWHEEL: u8 = 4;
-    pub const SCISSOR_STEP: u8 = 5;
+        LONG_SPOOL = 0,
+        FEED_PAWL = 1,
+        CHOKE_SLEEVE = 2,
+        BRAKE_SHOES = 3,
+        BREECH_CAM = 4,
+        THROUGH_SHOT = 5,
 
-    pub const CRASH_CAGE: u8 = 6;
-    pub const BLOOD_PUMP: u8 = 7;
-    pub const HOT_WIRING: u8 = 8;
-    pub const RUNNING_GEAR: u8 = 9;
+        RETURN_SPRING = 0,
+        CROSS_STEP = 1,
+        SHOCK_MOUNT = 2,
+        TRANSFER_PLATE = 3,
+        FLYWHEEL = 4,
+        SCISSOR_STEP = 5,
+
+        CRASH_CAGE = 6,
+        BLOOD_PUMP = 7,
+        HOT_WIRING = 8,
+        RUNNING_GEAR = 9,
+    }
 
     pub fn kit(id: u8) -> bool {
         id < CRASH_CAGE

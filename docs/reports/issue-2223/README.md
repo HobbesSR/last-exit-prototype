@@ -1,7 +1,7 @@
 # Gladiator playtest and visual review
 
-Use the revision of the [#2223](/corey/astra_test/issues/2223) capture
-comment, the commit introducing this report. The target set is
+Use the commit named in the [#2223](/corey/astra_test/issues/2223) capture
+comment. The target set is
 [`content-gladiators-1`](../../14.2-gladiator-overhaul.md). Run from the
 repository root with the current core built. Put local output in
 `test-results/issue-2223-kit-art/`. The issue carries the captures.
@@ -29,6 +29,14 @@ node tools/gladiator-art-capture.mjs
   as Brawler, start with bots, aim east and press Q, R and fire. Capture
   the first lunge when Hammer run shows two remaining charges. This uses
   the generated map and the full roster. The server runs the room in a worker.
+- `hook-reload` uses the stored seed 9 arena with match seed 2. Choose Hook,
+  take Feed pawl from the first draft at the eastern station and fire each
+  barrel as it becomes available. With one rank, a barrel takes 19 ticks.
+  Once an empty gun's reload outlasts the 12-tick shot cooldown, the meter
+  uses that 19-tick interval. In `hook-reload.json`, `remaining` counts
+  reload ticks and `cd` counts shot recovery ticks. On all 40 sampled
+  frames with both chambers empty, the bar's rendered width fraction
+  matched `1 − max(remaining, cd) / attackTotal` to three decimal places.
 - `kits-<tick>-<zoom>-<vision>` uses a 1120 × 620 WebGL scene with names
   hidden. Seed 4217, four hunters, eight contestants, two walls and cool
   lighting over the right half. Read Pyromaniac and Ice hunter across the
@@ -118,6 +126,14 @@ The table shows each control once. The ten seeds vary offers. Identical
 scripted fights can repeat across seeds. Treat the counts as coverage of
 these situations. Player win rates need human playtests.
 
+The tick between opponents carries no new hunter input. Four six-pick
+Pyromaniacs fighting the shielded SMG user reached that tick hot with
+Second pass. At `cf658536` the gap spent the vent. Now the boost timer
+shortens on the next explicit release. On seed 122 with the first-column
+strategy, the cooldown falls from seven ticks to six on tick 63 and the
+hunter releases on 64, then boosts on 65. All four used the boost one tick
+later. Only their second fight's damage received changed in this run.
+
 The driver earns each draft from an actual death and spends it at a station.
 It chooses the first column, the largest HP gain, the first kit card, or a
 kit-specific sequence favouring paired unlocks. At 200 units with twelve
@@ -166,6 +182,13 @@ runners. At 420 a sprint can carry the target beyond the end of the line.
 The open field gives the fire jet a clear path and leaves few ways to
 shake the Ice hunter once marked.
 
+Keeping the wave's marks on a simultaneous Shatter brought the Ice
+hunter closer in all 20 weaving pursuits that began at 180 units.
+On seed 9 Shatter spent two marks on tick 12 and the wave left three.
+The closest approach before the kill went from 96.7 to 54.8 units.
+The runner still fell on tick 48. The winners and fight lengths held
+across all 480 pursuits.
+
 ### A wall as a second hit
 
 For each of 161 wall positions a fresh Brawler charges a punch 70 units
@@ -188,11 +211,31 @@ now gives a continuous run of 124 straight and 93 oblique impacts from
 the nearest wall out. A more distant wall never costs more HP in this
 sweep. The 46 lethal straight hits all credit the Brawler.
 
+For a second launch into the same face, extract `repeat-slams.mjs` from
+the capture ZIP into `test-results/issue-2223-kit-art/` and run
+`node test-results/issue-2223-kit-art/repeat-slams.mjs`. On seed 9 the
+runner starts with 400 HP to survive both punches and impacts. After
+the first slam, walk away from the wall for zero to six ticks, stop,
+then take a second full punch. Repeat each follow-up on a fresh runner
+at the same position. The gap measures the retreat from the resting
+contact position. Damage includes the 60-point punch.
+
+| Gap (units) | Second hit at `cf658536` | Second hit now | Fresh runner now |
+| ---: | ---: | ---: | ---: |
+| 0 | 60 | 114.6 | 114.6 |
+| 6.3 | 60 | 114.6 | 114.6 |
+| 12.6 | 60 | 112.2 | 112.2 |
+| 18.9 | 60 | 109.9 | 109.9 |
+| 25.2 | 60 | 107.5 | 107.5 |
+| 28.4 | 107.5 | 107.5 | 107.5 |
+| 37.8 | 102.8 | 102.8 | 102.8 |
+
 ### Full hunts
 
 Run four 24 × 12 maps with 15 contestants, three gladiators and three exits.
 On each seed play all four ways of leaving one kit on the bench. All seats
-use the live bot planner. The 16 games ran for 142,647 ticks in total. The
+use the live bot planner. The 16 game summaries matched `cf658536` byte
+for byte after the review fixes. The games ran for 142,647 ticks in total. The
 median match lasted about 7 minutes 25 seconds of game time.
 
 | Seed | Eliminated | Escaped | Stranded | Damaging wall hits on contestants |

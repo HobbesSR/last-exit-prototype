@@ -47,6 +47,9 @@ pub fn schema() -> Schema {
     schema.constant("MAX_INPUT_LEAD_TICKS", MAX_LEAD);
     schema.constant("MAX_VIEW_LAG_TICKS", MAX_REWIND_TICKS as Tick);
     schema.constant("REPEAT_TICKS", REPEAT_TICKS);
+    for &(name, id) in last_exit_core::tick::gladiators::CARD_IDS {
+        schema.constant(name, u32::from(id));
+    }
     schema
 }
 
@@ -201,6 +204,8 @@ pub struct Own {
     pub launch_until: Option<u32>,
     pub build: Option<HunterBuild>,
     pub journey: Option<Journey>,
+    /// Recovery between hunter shots, for the FIRE meter and Hammer run prediction.
+    pub attack_cd: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, Json, Wire)]

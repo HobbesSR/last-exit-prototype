@@ -160,6 +160,45 @@ test('a press with a drop dashes unless the drop takes the Dash, as in the match
   assert.deepEqual(await alongside(i => i === 4 ? { slot: 4 } : at5()(i)), { dashed: false, gun: true, tool: false }, 'the Dash, selected by an input not yet spent');
 });
 
+test('Hammer run respects recovery and a gap in held fire in prediction and the match', async t => {
+  const { map } = openField(6000);
+  const content = contentById('content-gladiators-1');
+  const { s, players: [hunter] } = await stagePhysics(map, { content, actors: [
+    { role: 'gladiator', kit: 'brawler', bot: false, x: 3500, y: 576 },
+    { role: 'contestant', bot: false, x: 5000, y: 576 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const p = await createPhysicsPrediction(s.map, hunter.id, 'content-gladiators-1');
+  t.after(() => p.dispose());
+  function send(attack, ultimate = false) {
+    const input = { seq: s.tick + 1, tick: s.tick + 1, aim: 0, attack, ultimate };
+    setInput(s, hunter.id, input);
+    step(s);
+    return input;
+  }
+  send(true);
+  send(false); // Jab, then activate Hammer run while the weapon is recovering.
+  p.correct(renderedPlayerView(s, hunter.id));
+  const early = p.input(send(true, true));
+  assert.equal(early.steering, undefined);
+  assert.equal(now(s, hunter).hunter.lunges, 3);
+  while (now(s, hunter).attackCd > 1) send(false);
+  send(true);
+  for (let i = 0; i < content.gladiators.punch.lungeTicks; i++) send(true);
+  assert.equal(now(s, hunter).hunter.lunges, 2);
+  p.correct(renderedPlayerView(s, hunter.id));
+  // The predictor has only the authoritative trigger state when replaying the missing tick.
+  const held = { seq: s.tick + 1, tick: s.tick + 2, aim: 0, attack: true };
+  const guess = p.input(held);
+  setInput(s, hunter.id, held);
+  step(s);
+  step(s);
+  const actual = now(s, hunter);
+  assert.equal(actual.hunter.lunges, 2);
+  assert.ok(Math.abs(guess.x - actual.x) < 1e-6);
+  assert.equal(guess.steering, undefined);
+});
+
 for (const [kit, action, ticks] of [['pyromaniac', 'skill', 24], ['pyromaniac', 'ultimate', 100], ['brawler', null, 20]]) {
   test(`${kit} ${action ?? 'walking'} prediction follows the match through turns`, async () => {
     const { map: field } = openField(6000);

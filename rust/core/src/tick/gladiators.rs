@@ -12,6 +12,7 @@ mod settlement;
 
 pub use assault::Attack;
 pub(crate) use drafts::card;
+pub use drafts::card::IDS as CARD_IDS;
 pub use motion::{Pursuit, launch, slow};
 pub use settlement::KitEffect;
 pub(super) use settlement::apply_effects;
@@ -220,6 +221,7 @@ pub struct Hunter {
     pub heat: f64,
     pub locked_until: Tick,
     pub ammo: u8,
+    pub reload_at: Tick,
     pub reload_until: Tick,
     pub recover_at: Tick,
     pub recover_until: Tick,

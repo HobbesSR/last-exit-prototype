@@ -25,6 +25,38 @@ export const MAX_INPUT_LEAD_TICKS = 28;
 export const MAX_VIEW_LAG_TICKS = 10;
 export const REPEAT_TICKS = 10;
 
+// Kit-local and shared draft slots (rust/core/src/tick/gladiators/drafts.rs).
+export const CardId = Object.freeze({
+  AIR_INTAKE: 0,
+  SECOND_PASS: 1,
+  THRUST_VANES: 2,
+  WIDE_EXHAUST: 3,
+  PILOT_RING: 4,
+  BLOWDOWN: 5,
+  INSULATED_TIPS: 0,
+  SPLIT_SEAM: 1,
+  COLD_RETURN: 2,
+  PACKING_SNOW: 3,
+  SNOWBALL: 4,
+  SNAP_THAW: 5,
+  LONG_SPOOL: 0,
+  FEED_PAWL: 1,
+  CHOKE_SLEEVE: 2,
+  BRAKE_SHOES: 3,
+  BREECH_CAM: 4,
+  THROUGH_SHOT: 5,
+  RETURN_SPRING: 0,
+  CROSS_STEP: 1,
+  SHOCK_MOUNT: 2,
+  TRANSFER_PLATE: 3,
+  FLYWHEEL: 4,
+  SCISSOR_STEP: 5,
+  CRASH_CAGE: 6,
+  BLOOD_PUMP: 7,
+  HOT_WIRING: 8,
+  RUNNING_GEAR: 9,
+} as const);
+
 /** Every record, by name, as the descriptor codec reads it. */
 export const WIRE_RECORDS = {
   Blood: { fields: [
@@ -341,6 +373,7 @@ export const WIRE_RECORDS = {
     { name: 'launchUntil', type: 'uint', optional: true },
     { name: 'build', type: 'HunterBuild', optional: true },
     { name: 'journey', type: 'Journey', optional: true },
+    { name: 'attackCd', type: 'uint', optional: true },
   ] },
   OwnerActor: { fields: [
     { name: 'playerIdx', type: 'uint' },

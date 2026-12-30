@@ -6,6 +6,8 @@ struct Cast<'a> {
     tick: Tick,
     actor: &'a Actor,
     input: Input,
+    // Only a real sample can start or release fire. An existing charge still runs on the clock.
+    trigger_down: bool,
     origin: Point,
     aim: f64,
     kit: Kit,
@@ -49,6 +51,9 @@ impl Roster {
                 tick,
                 actor,
                 input,
+                trigger_down: command
+                    .filter(|c| c.tick == tick)
+                    .map_or(hunter.trigger_down, |c| c.input.attack),
                 origin,
                 kit,
                 rules: self.rules(kit).expect("validated hunter"),
@@ -75,7 +80,7 @@ impl Roster {
             if let Some(command) = command {
                 cast.interact(command.source, intents, writes);
             }
-            cast.hunter.trigger_down = input.attack;
+            cast.hunter.trigger_down = cast.trigger_down;
             writes.hunters.insert(id, cast.hunter);
         }
     }
@@ -285,7 +290,7 @@ impl Cast<'_> {
                         * if tight { 0.65 } else { 1.0 };
                     self.hunter.next_chamber = false;
                     if self.hunter.reload_until == 0 {
-                        self.hunter.reload_until = self.tick.saturating_add(self.reload_time());
+                        self.start_reload();
                     }
                     fire(Attack::Breach);
                 }
@@ -336,7 +341,7 @@ impl Cast<'_> {
             }
         } else {
             let vent =
-                h.heat >= 75.0 && !h.vented && h.trigger_down && !self.input.attack && can_vent;
+                h.heat >= 75.0 && !h.vented && h.trigger_down && !self.trigger_down && can_vent;
             if vent {
                 if h.rank(card::SECOND_PASS) > 0.0 {
                     let deadline = writes
@@ -375,20 +380,25 @@ impl Cast<'_> {
         }
     }
 
-    fn reload_time(&self) -> Tick {
-        (f64::from(self.tuning.winch.reload) / (1.0 + self.hunter.rank(card::FEED_PAWL) * 0.22))
+    fn start_reload(&mut self) {
+        // A Feed pawl pick during this interval applies to the next barrel.
+        let rate = 1.0 + self.hunter.rank(card::FEED_PAWL) * 0.22;
+        let duration = (f64::from(self.tuning.winch.reload) / rate)
             .round()
-            .max(2.0) as Tick
+            .max(2.0) as Tick;
+        self.hunter.reload_at = self.tick;
+        self.hunter.reload_until = self.tick.saturating_add(duration);
     }
 
     fn reload(&mut self) {
         if self.hunter.reload_until > 0 && self.tick >= self.hunter.reload_until {
             self.hunter.ammo = (self.hunter.ammo + 1).min(2);
-            self.hunter.reload_until = if self.hunter.ammo == 2 {
-                0
+            if self.hunter.ammo == 2 {
+                self.hunter.reload_at = 0;
+                self.hunter.reload_until = 0;
             } else {
-                self.tick.saturating_add(self.reload_time())
-            };
+                self.start_reload();
+            }
         }
     }
 
@@ -403,7 +413,7 @@ impl Cast<'_> {
         let elapsed = self.tick.saturating_sub(self.hunter.charge_at);
         let charge =
             (f64::from(elapsed) / f64::from(self.tuning.punch.charge_ticks) + bonus).min(1.0);
-        if held && charge < 1.0 {
+        if self.trigger_down && charge < 1.0 {
             return None;
         }
         self.hunter.charge_at = 0;

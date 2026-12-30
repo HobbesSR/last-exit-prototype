@@ -181,6 +181,7 @@ fn own(
         launch_until: p.launch_until,
         build,
         journey: p.journey.clone(),
+        attack_cd: (p.build.is_some() && p.attack_cd > 0).then_some(p.attack_cd),
     }
 }
 

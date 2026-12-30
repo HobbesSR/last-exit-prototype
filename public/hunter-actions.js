@@ -107,7 +107,7 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
     const reload = build.ammo ? 0 : build.reloadUntil - tick;
     const wait = Math.max(attackCd, reload);
     const label = build.triggerDown && !wait ? 'Release' : time(wait);
-    meter(weapon, `${build.ammo}/2 · ${label}`, wait, reload > attackCd ? rules.gladiators.winch.reload : attackTotal);
+    meter(weapon, `${build.ammo}/2 · ${label}`, wait, attackTotal);
   } else if (kit === 'brawler' && hunter.chargeAt) {
     const charge = Math.min(1, (tick - hunter.chargeAt) / rules.gladiators.punch.chargeTicks + (build.primed ? .4 : 0));
     meter(weapon, `${Math.round(100 * charge)}% charge`, 1 - charge, 1, true);

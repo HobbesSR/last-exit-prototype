@@ -59,7 +59,6 @@
   background: var(--ui-accent);
   transform-origin: left;
   transform: scaleX(var(--ready, 1));
-  transition: transform 90ms linear;
 }
 .hunter-action svg { color: var(--ui-accent); }
 .hunter-action kbd {

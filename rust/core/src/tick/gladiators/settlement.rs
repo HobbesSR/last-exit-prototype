@@ -72,6 +72,10 @@ impl Roster {
             }
             if let Some(hunter) = &actor.hunter
                 && tick >= hunter.shield_at
+                && !effects
+                    .facts
+                    .iter()
+                    .any(|fact| matches!(fact, Fact::Hit { target, .. } if *target == id))
             {
                 let cap = self.tuning.ice.shield + 6.0 * hunter.rank(card::PACKING_SNOW);
                 let gap = cap.min(actor.vitals.shield.max) - actor.vitals.shield.current;
@@ -163,8 +167,23 @@ impl Roster {
 }
 
 pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffect>) {
-    // A shatter outranks any same-source frost this tick. Different casters never spend each other's marks.
-    let mut clears = Vec::new();
+    // Spend tick-start marks before applying any new frost from this tick.
+    for effect in &effects {
+        if let KitEffect::Shatter {
+            caster,
+            target,
+            marks,
+        } = *effect
+            && marks > 0
+        {
+            state
+                .actors
+                .get_mut(&target)
+                .expect("shatter target")
+                .frost
+                .retain(|f| f.source != caster);
+        }
+    }
     let mut launches = BTreeMap::<ActorId, (f64, ActorId)>::new();
     for effect in effects {
         match effect {
@@ -178,12 +197,7 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
                     marks.sort_unstable_by_key(|f| f.source);
                 }
             }
-            KitEffect::Shatter {
-                caster,
-                target,
-                marks,
-            } => {
-                clears.push((caster, target));
+            KitEffect::Shatter { caster, marks, .. } => {
                 let actor = state.actors.get_mut(&caster).expect("ice hunter");
                 let h = actor.hunter.as_ref().expect("shatter");
                 if h.rank(card::COLD_RETURN) > 0.0 {
@@ -278,19 +292,12 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
                 if winched || ready || feed {
                     h.ammo = (h.ammo + u8::from(winched) + u8::from(ready || feed)).min(2);
                     if h.ammo == 2 {
+                        h.reload_at = 0;
                         h.reload_until = 0;
                     }
                 }
             }
         }
-    }
-    for (source, target) in clears {
-        state
-            .actors
-            .get_mut(&target)
-            .expect("shatter target")
-            .frost
-            .retain(|f| f.source != source);
     }
     for (target, (force, source)) in launches {
         // The impulse lands on T+1. Cap reduced grip even if Transfer Plate

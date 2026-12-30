@@ -490,13 +490,13 @@ impl Walker {
         }
         launch(&mut motor, tick, frame.launch_until);
         if let Some(hunter) = &mut self.hunter {
-            let attack = input.is_some_and(|i| i.attack);
-            let pressed = attack && !hunter.trigger_down;
-            hunter.trigger_down = attack;
-            if let Some(i) = input
-                && !stunned
-            {
-                hunter.press(i, tick, pressed);
+            // Repeated movement (or a gap after a correction) has no trigger edge.
+            if let Some(i) = input.filter(|i| i.tick == tick) {
+                let pressed = i.attack && !hunter.trigger_down;
+                hunter.trigger_down = i.attack;
+                if !stunned {
+                    hunter.press(i, tick, pressed);
+                }
             }
             let drive = &mut hunter.drive;
             let aim = input.map_or(drive.boost_aim, |i| i.aim);

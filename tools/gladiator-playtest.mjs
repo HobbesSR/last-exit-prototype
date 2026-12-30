@@ -9,7 +9,7 @@ import { createMatch } from '../server/match.js';
 import { contentById } from '../shared/simulation/content.ts';
 import { throwableTuning, weaponVariant } from '../shared/simulation/item-catalogue.ts';
 import { TOOL_SLOT } from '../shared/equipment.ts';
-import { KIT_CARD_COUNT } from '../shared/gladiator-cards.ts';
+import { CardId, KIT_CARD_COUNT } from '../shared/gladiator-cards.ts';
 import { disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
 import { roomOf } from '../shared/simulation/tick.ts';
 import { openField } from '../tests/helpers/arena.js';
@@ -184,7 +184,7 @@ function engage(g, runner, tick) {
   const ready = !g.cooldown, { hunter: h, build } = g;
   switch (g.kit) {
     case 'pyromaniac':
-      return { ...input, attack: inReach && !(build.cards.includes(5) && build.heat >= 75 && build.triggerDown),
+      return { ...input, attack: inReach && !(build.cards.includes(CardId.BLOWDOWN) && build.heat >= 75 && build.triggerDown),
         skill: ready && d > 170 };
     case 'frost':
       return { ...input, attack: inReach, skill: ready && runner.frost >= 2 };
@@ -199,10 +199,14 @@ function engage(g, runner, tick) {
 // Look for a different sequence on each kit, then reinforce its main stat.
 // A focused pilot must still take one of the three choices actually dealt.
 const combos = {
-  pyromaniac: [4, 5, 1, 0, 3], // Boost through a target, vent on the way out.
-  frost: [0, 1, 2, 3, 5],      // Shatter from range and restart the slow.
-  hook: [2, 4, 1, 0, 3],       // Land the long pull with both barrels ready.
-  brawler: [5, 1, 0, 3, 4],    // Step into the strike and chain the next step.
+  // Boost through a target, vent on the way out.
+  pyromaniac: [CardId.PILOT_RING, CardId.BLOWDOWN, CardId.SECOND_PASS, CardId.AIR_INTAKE, CardId.WIDE_EXHAUST],
+  // Shatter from range and restart the slow.
+  frost: [CardId.INSULATED_TIPS, CardId.SPLIT_SEAM, CardId.COLD_RETURN, CardId.PACKING_SNOW, CardId.SNAP_THAW],
+  // Land the long pull with both barrels ready.
+  hook: [CardId.CHOKE_SLEEVE, CardId.BREECH_CAM, CardId.FEED_PAWL, CardId.LONG_SPOOL, CardId.BRAKE_SHOES],
+  // Step into the strike and chain the next step.
+  brawler: [CardId.SCISSOR_STEP, CardId.CROSS_STEP, CardId.RETURN_SPRING, CardId.TRANSFER_PLATE, CardId.FLYWHEEL],
 };
 function choose(kit, strategy, { offer, cards }) {
   if (strategy === 'first') return 0;
@@ -212,7 +216,10 @@ function choose(kit, strategy, { offer, cards }) {
     return hp.indexOf(Math.max(...hp));
   }
   const sequence = combos[kit];
-  const order = [...sequence.filter(id => !cards.includes(id)), ...sequence, 7, 8, 9, 6];
+  const order = [
+    ...sequence.filter(id => !cards.includes(id)), ...sequence,
+    CardId.BLOOD_PUMP, CardId.HOT_WIRING, CardId.RUNNING_GEAR, CardId.CRASH_CAGE,
+  ];
   return offer.indexOf(order.find(id => offer.includes(id)));
 }
 

@@ -924,6 +924,12 @@ impl Match {
                         }
                         // A bot sees the world directly and is compensated for nothing.
                         record.view_lag = 0;
+                        // A new controller starts with no held fire. Dropping the old
+                        // charge here prevents the first neutral sample from punching.
+                        if let Some(hunter) = &mut record.hunter {
+                            hunter.trigger_down = false;
+                            hunter.charge_at = 0;
+                        }
                         self.input.reset(actor);
                     }
                 }

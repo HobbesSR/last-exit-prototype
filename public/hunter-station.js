@@ -1,9 +1,15 @@
-import { cardGuide, KIT_CARD_COUNT } from '/shared/gladiator-cards.ts';
+import { cardGuide, CardId } from '/shared/gladiator-cards.ts';
 import { playableAreaRects } from '/shared/playable-area.ts';
 import { HZ } from '/shared/simulation/rules.ts';
 import { hudIcon } from './hud-controller.js';
 
 const byId = id => document.getElementById(id);
+const sharedIcons = {
+  [CardId.CRASH_CAGE]: 'hand',
+  [CardId.BLOOD_PUMP]: 'crosshair',
+  [CardId.HOT_WIRING]: 'rotate-ccw',
+  [CardId.RUNNING_GEAR]: 'wind',
+};
 const serial = index => String(index + 1).padStart(2, '0');
 
 function node(tag, className, text = '') {
@@ -31,7 +37,7 @@ function draftPanel({ player, content }, choose) {
     const rank = cards.filter(card => card === id).length + 1;
     const card = button('', 'hunter-card', () => choose(1 + 3 * cards.length + column));
     const badge = node('div', 'hunter-card-badge');
-    badge.innerHTML = hudIcon(slot ? player.kit + '-' + slot : ['hand', 'crosshair', 'rotate-ccw', 'wind'][id - KIT_CARD_COUNT]);
+    badge.innerHTML = hudIcon(slot ? player.kit + '-' + slot : sharedIcons[id]);
     badge.append(node('span', '', `${slot ? 'Kit' : 'Shared'} · Rank ${rank}`));
     card.append(badge, node('strong', '', name), node('span', 'hunter-stat', stat), node('span', 'hunter-effect', description));
     if (combo && rank === 1) card.append(node('span', 'hunter-combo', combo));

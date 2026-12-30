@@ -412,9 +412,9 @@ fn channel(channel: core::Channel, stations: &[Station], ticks: Tick) -> Option<
 impl Hunter {
     /// Entering sight should reveal only the current animation. Forget the
     /// time, direction and position of a cast as soon as the tell ends.
-    fn visible(h: &core::gladiators::Hunter, tick: Tick) -> Self {
+    fn visible(h: &core::gladiators::Hunter, tick: Tick, handover: bool) -> Self {
         let mut tell = Self {
-            charge_at: h.charge_at,
+            charge_at: if handover { 0 } else { h.charge_at },
             lunges: h.lunges.into(),
             firing: h.firing,
             halo: h.halo,
@@ -450,7 +450,7 @@ impl Hunter {
             tell.boost_aim = h.boost_aim;
         }
         tell.left_hand =
-            (tell.attack_at > 0 || h.charge_at > 0 || tell.lunge_until > 0) && h.left_hand;
+            (tell.attack_at > 0 || tell.charge_at > 0 || tell.lunge_until > 0) && h.left_hand;
         tell
     }
 }
@@ -558,7 +558,10 @@ impl Player {
             aggressor: actor.aggression.map(|by| (c.label)(by.source)),
             aggression_until: actor.aggression.map(|by| by.expires_at),
             player_idx: c.player_idx,
-            hunter: actor.hunter.as_ref().map(|h| Hunter::visible(h, tick)),
+            hunter: actor
+                .hunter
+                .as_ref()
+                .map(|h| Hunter::visible(h, tick, c.handover.is_some())),
             slam_at: (actor.slam_at != 0 && tick.saturating_sub(actor.slam_at) <= 8)
                 .then_some(actor.slam_at),
             launch_until: actor.launched_by.map(|by| by.expires_at),
@@ -575,11 +578,16 @@ impl Player {
                 ultimate_cd: remaining(h.ultimate_ready_at, tick),
                 ultimate_total: h.ultimate_total,
                 skill_total: h.skill_total,
-                attack_total: actor.deadlines.weapon_ready_at.saturating_sub(h.attack_at),
+                // The FIRE clock follows whichever deadline actually blocks the next shot.
+                attack_total: if h.ammo == 0 && h.reload_until > actor.deadlines.weapon_ready_at {
+                    h.reload_until.saturating_sub(h.reload_at)
+                } else {
+                    actor.deadlines.weapon_ready_at.saturating_sub(h.attack_at)
+                },
                 frosted: None,
                 follow_until: h.follow_until,
                 primed: h.primed,
-                trigger_down: h.trigger_down,
+                trigger_down: c.handover.is_none() && h.trigger_down,
                 heat: h.heat,
                 locked_until: h.locked_until,
                 ammo: h.ammo.into(),

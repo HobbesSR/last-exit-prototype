@@ -2,17 +2,36 @@
 // Exercise the same offers with each kit and verify what the combinations actually do.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics, setInput, snapshot, step } from '../shared/simulation.ts';
+import { disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { contentById } from '../shared/simulation/content.ts';
+import { CardId, KIT_CARD_COUNT, cardGuide } from '../shared/gladiator-cards.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
-async function upgraded(t, kit, positions, obstacles = []) {
+const gladiators = contentById('content-gladiators-1');
+
+test('every Rust card ID names its station upgrade and stat slot', () => {
+  const tuning = gladiators.gladiators;
+  const names = new Set();
+  assert.equal(tuning.cardHealth.length, tuning.cardPower.length);
+  for (const kit of Object.keys(gladiators.kits)) {
+    for (let id = 0; id < tuning.cardHealth.length; id++) {
+      const { name, stat, slot } = cardGuide(kit, id, tuning);
+      const key = name.toUpperCase().replaceAll(' ', '_');
+      assert.equal(CardId[key], id, `${kit}: ${name}`);
+      assert.ok(stat.includes(`+${tuning.cardHealth[id]} HP`));
+      assert.equal(Boolean(slot), id < KIT_CARD_COUNT);
+      names.add(key);
+    }
+  }
+  assert.deepEqual(names, new Set(Object.keys(CardId)));
+});
+
+async function upgraded(t, kit, positions, obstacles = [], { content = gladiators, seed = 5, picks = [4, 5] } = {}) {
   const stations = [{ id: 'st', nodeId: 'st', x: 500, y: 576 }];
   const { map } = openField(2200, { stations, obstacles });
-  const content = contentById('content-gladiators-1');
   const { s, players: [hunter, support, a, b, first, second] } = await stagePhysics(map, {
-    content, seed: 5, actors: [
+    content, seed, actors: [
       { role: 'gladiator', kit, bot: false, x: 500, y: 576 },
       { role: 'gladiator', kit: 'pyromaniac', bot: false, x: 1600, y: 576 },
       { role: 'contestant', bot: false, x: 1700, y: 556 },
@@ -30,23 +49,27 @@ async function upgraded(t, kit, positions, obstacles = []) {
     return now(s, hunter);
   }
   assert.equal(now(s, hunter).build.banked, 2);
-  for (const id of [4, 5]) {
+  function pick(id) {
     const { offer, cards } = now(s, hunter).build;
     const column = offer.indexOf(id);
     assert.ok(column >= 0);
-    send({ draft: 1 + 3 * cards.length + column });
+    return send({ draft: 1 + 3 * cards.length + column });
   }
-  assert.deepEqual(now(s, hunter).build.cards, [4, 5]);
-  return { s, first, second, send };
+  for (const id of picks) pick(id);
+  assert.deepEqual(now(s, hunter).build.cards, picks);
+  return { s, hunter, first, second, send, pick };
 }
 
 test('Pilot ring catches a runner behind the jet and Blowdown spends a hot release once', async t => {
   const { s, first, second, send } = await upgraded(t, 'pyromaniac', [[440, 576], [685, 686]]);
   let g = send({ attack: true, skill: true });
   assert.ok(now(s, first).maxHp < 100);
-  for (let i = 0; i < 40 && g.build.heat < 75; i++) g = send({ attack: true });
+  for (let i = 0; i < 40 && g.build.heat < 78; i++) g = send({ attack: true });
+  step(s); // Missing input while hot must leave the vent available for a real release.
   assert.equal(now(s, second).hp, 100);
-  assert.equal(send().hunter.attackKind, 3);
+  const burst = send();
+  assert.equal(burst.hunter.attackKind, 3);
+  assert.equal(burst.hunter.attackAt, s.tick);
   const burnt = now(s, second).hp;
   assert.ok(burnt < 100);
   send({ attack: true });
@@ -60,6 +83,33 @@ test('Snowball spreads a mark and Snap thaw accelerates Shatter on a full stack'
   assert.equal(now(s, second).frost, 1);
   assert.ok(now(s, second).hp < 100);
   assert.equal(send({ skill: true }).cooldown, 20);
+});
+
+test('Feed pawl displays the scheduled barrel time even when another rank arrives mid-reload', async t => {
+  // Make the reload longer than two shot cooldowns so it controls the empty-gun clock.
+  const content = structuredClone(gladiators);
+  content.gladiators.winch.reload = 50;
+  const { s, hunter, send, pick } = await upgraded(t, 'hook', [[1100, 576]], [], {
+    content, seed: 2, picks: [CardId.FEED_PAWL],
+  });
+  const fired = send({ attack: true });
+  const next = fired.build.reloadUntil;
+  assert.equal(next - s.tick, 41);
+  pick(CardId.FEED_PAWL);
+  while (s.tick < fired.hunter.attackAt + fired.attackCd - 1) send();
+  const own = playerView(s, hunter.id).self;
+  assert.equal(own.hunter.attackAt, 0, 'the public tell expired');
+  assert.equal(own.attackCd, 1, 'the client still knows when the next shot is ready');
+  assert.equal(own.build.attackTotal, fired.attackCd);
+  const empty = send({ attack: true });
+  assert.equal(empty.build.ammo, 0);
+  assert.equal(empty.build.reloadUntil, next);
+  assert.equal(empty.build.attackTotal, 41, 'rank one already started this barrel');
+  while (s.tick < next - 1) send();
+  const again = send({ attack: true });
+  assert.equal(again.build.ammo, 0);
+  assert.equal(again.build.reloadUntil - s.tick, 35);
+  assert.equal(again.build.attackTotal, 35, 'the next barrel starts at rank two');
 });
 
 test('Through shot penetrates the first runner and Breech cam reloads at standoff', async t => {

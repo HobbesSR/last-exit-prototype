@@ -111,6 +111,25 @@ try {
     control.destroy();
     return taps;
   }), [true, false, false]);
+  // The room supplies the duration of the active reload, including Feed pawl.
+  assert.deepEqual(await page.evaluate(async () => {
+    const { renderHunterActions } = await import('/hunter-actions.js');
+    const { CardId } = await import('/shared/gladiator-cards.ts');
+    const hook = {
+      ...window.data.player, kit: 'hook', hunter: { ultimateUntil: 0 },
+      build: { cards: [CardId.FEED_PAWL], ammo: 0, reloadUntil: 119, attackTotal: 19, ultimateCd: 0, banked: 0 },
+    };
+    const testMeter = tick => {
+      renderHunterActions(hook, tick, 20, true, false, window.data.content);
+      const weapon = document.getElementById('hunter-actions').firstElementChild;
+      const bar = getComputedStyle(weapon, '::after');
+      return new DOMMatrixReadOnly(bar.transform).a.toFixed(3);
+    };
+    const reload = [100, 110].map(testMeter);
+    hook.attackCd = 8;
+    hook.build.attackTotal = 12;
+    return [...reload, testMeter(115)];
+  }), ['0.000', '0.526', '0.333']);
   await page.close();
 
   // Now take a live seat through the production lobby, predictor, HUD, edge and room.

@@ -37,7 +37,7 @@
   "kits": {
     "pyromaniac": {
       "name": "Pyromaniac",
-      "color": 16740405,
+      "color": 16741920,
       "skill": "Jet boost",
       "damage": 9,
       "cooldown": 65,
@@ -58,7 +58,7 @@
     },
     "frost": {
       "name": "Ice hunter",
-      "color": 6745087,
+      "color": 9894655,
       "skill": "Shatter",
       "damage": 13,
       "cooldown": 68,
@@ -79,7 +79,7 @@
     },
     "hook": {
       "name": "Hook",
-      "color": 15257692,
+      "color": 16431196,
       "skill": "Tow line",
       "damage": 12,
       "cooldown": 104,
@@ -100,7 +100,7 @@
     },
     "brawler": {
       "name": "Brawler",
-      "color": 15891932,
+      "color": 15492572,
       "skill": "Sidestep",
       "damage": 26,
       "cooldown": 36,

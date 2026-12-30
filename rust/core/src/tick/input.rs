@@ -206,8 +206,8 @@ impl InputState {
 
     pub(super) fn held(&self, actor: ActorId, tick: Tick) -> Option<Command> {
         let spent = *self.held.get(&actor)?;
+        // Keep the original stamp. A movement repeat carries no new sample of the trigger.
         (tick - spent.tick <= REPEAT_TICKS).then(|| Command {
-            tick,
             input: spent.input.held(),
             ..spent
         })

@@ -161,7 +161,9 @@ pub(crate) struct ActorContact {
 #[derive(Default)]
 struct ContactLaw {
     material: Option<ActorContact>,
-    /// Slot and incoming normal speed of the first hard impact on each manifold.
+    /// Nonzero stamp shared by all CCD passes in one native step.
+    substep: u32,
+    /// Slot and incoming normal speed of each distinct hard approach.
     wall: Mutex<Vec<(u32, f64)>>,
 }
 
@@ -200,16 +202,32 @@ impl PhysicsHooks for ContactLaw {
             let fraction =
                 ((closing - material.soft) / (material.hard - material.soft)).clamp(0.0, 1.0);
             *contact.restitution = material.bounce * fraction;
-        } else if closing > material.safe
-            && *contact.user_data == 0
-            && contact
+            return;
+        }
+        // CCD can revisit a hit at zero speed after braking in this same substep.
+        let last = *contact.user_data;
+        if last == self.substep {
+            return;
+        }
+        // A manifold can outlive contact by the entire prediction distance. Keep
+        // the latch only across consecutive approaches, until separation or a slide.
+        let continuing = last != 0 && last == self.substep - 1;
+        let threshold = if continuing {
+            material.safe * 0.5
+        } else {
+            material.safe
+        };
+        if closing <= threshold
+            || contact
                 .solver_contacts
                 .iter()
-                .any(|p| p.dist * SCALE < closing * WALL_BRAKING_TIME)
+                .all(|p| p.dist * SCALE >= closing * WALL_BRAKING_TIME)
         {
-            // A continuous push on one face is one hit. Rapier drops this value
-            // with the contact manifold on separation.
-            *contact.user_data = 1;
+            *contact.user_data = 0;
+            return;
+        }
+        *contact.user_data = self.substep;
+        if !continuing {
             self.wall.lock().expect("one thread").push((slot, closing));
         }
     }
@@ -845,6 +863,7 @@ impl<K: Copy> World<K> {
     }
 
     fn native_step(&mut self) {
+        self.contacts.substep = self.contacts.substep.wrapping_add(1).max(1);
         self.pipeline.step(
             Vector::ZERO,
             &self.parameters,
@@ -1223,7 +1242,7 @@ mod tests {
         // At 600 units/s an actor travels 7.5 units per substep. An 8-unit
         // gap lets the final stabilization pass start braking before the
         // next substep, even though the actor has not quite reached the face.
-        for (gap, hit) in [(7.0, true), (8.0, true), (9.0, false)] {
+        for (gap, hit) in [(7.0, true), (8.0, true), (8.25, true), (9.0, false)] {
             let mut world = World::new();
             world.actor_contacts(ActorContact {
                 soft: 245.0,
@@ -1259,6 +1278,21 @@ mod tests {
             world.native_step();
             hits.extend(world.wall_impacts());
             assert_eq!(hits, [(slot, 600.0)], "gap {gap}");
+
+            // A tangential slide can keep the pair alive. A new launch counts once
+            // even when the actor stays right against the same face afterwards.
+            world.body_mut(slot).set_linvel(vector(0.0, 140.0), true);
+            world.native_step();
+            assert!(world.wall_impacts().is_empty());
+            for _ in 0..SUBSTEPS {
+                world.body_mut(slot).set_linvel(vector(600.0, 0.0), true);
+                world.native_step();
+            }
+            assert_eq!(
+                world.wall_impacts(),
+                [(slot, 600.0)],
+                "after slide, gap {gap}"
+            );
         }
     }
 

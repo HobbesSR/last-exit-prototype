@@ -57,17 +57,25 @@ test('a fast glancing jet slides safely down the wall', async t => {
   assert.equal(g.hp, start.hp);
 });
 
-test('leaving the wall and dashing back makes a new impact', async t => {
-  const { s, drive } = await atWall('brawler', 1200);
-  t.after(() => disposePhysics(s));
-  const hits = [];
-  for (let i = 0; i < 45; i++) {
-    const g = drive({ skill: i === 0 || i === 36, x: i >= 8 && i <= 20 ? -1 : 0 });
-    if (g.slamAt === s.tick) hits.push(g.hp);
-  }
-  assert.equal(hits.length, 2);
-  assert.ok(hits[1] < hits[0]);
-});
+for (const steps of [2, 13]) {
+  test(`leaving the wall for ${steps} walking ticks and dashing back makes a new impact`, async t => {
+    const { s, drive } = await atWall('brawler', 1200);
+    t.after(() => disposePhysics(s));
+    const hits = [];
+    let contactX;
+    for (let i = 0; i < 45; i++) {
+      const g = drive({ skill: i === 0 || i === 36, x: i >= 8 && i < 8 + steps ? -1 : 0 });
+      if (i === 7) contactX = g.x;
+      if (i === 35 && steps === 2) {
+        const gap = contactX - g.x;
+        assert.ok(gap > 0 && gap < 24, `gap ${gap} stays inside Rapier's prediction distance`);
+      }
+      if (g.slamAt === s.tick) hits.push(g.hp);
+    }
+    assert.equal(hits.length, 2);
+    assert.ok(hits[1] < hits[0]);
+  });
+}
 
 test('a charged punch launches into a wall and credits the impact to the Brawler', async () => {
   const { s, hunter, target, drive } = await atWall('brawler', 570);

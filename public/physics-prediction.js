@@ -7,6 +7,7 @@ import { buildPhysicsGeometry, physicsGate } from '../shared/simulation/physics-
 import { motorSurfaces, motorTuning } from '../shared/motor-core.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { KitId } from '../shared/simulation/tick-layout.generated.ts';
+import { CardId } from '../shared/gladiator-cards.ts';
 
 const still = { vx: 0, vy: 0 };
 
@@ -20,7 +21,8 @@ function hunterMotion(content, player, tick) {
     drive: {
       kit: KitId[kit], profile, jet, punch, boostAim: hunter.boostAim, boostUntil: hunter.boostUntil,
       ultimateUntil: hunter.ultimateUntil, ultimateAt: hunter.ultimateAt, skillAt: hunter.skillAt,
-      lungeUntil: hunter.lungeUntil, steeringRank: rank(2), paceRank: rank(9), brakeRank: rank(3)
+      lungeUntil: hunter.lungeUntil, steeringRank: rank(CardId.THRUST_VANES),
+      paceRank: rank(CardId.RUNNING_GEAR), brakeRank: rank(CardId.BRAKE_SHOES)
     },
     skillReadyAt: tick + (player.cooldown ?? 0), ultimateReadyAt: tick + build.ultimateCd,
     weaponReadyAt: tick + (player.attackCd ?? 0), lunges: hunter.lunges,

@@ -157,6 +157,45 @@ test('Winch drum rewards a complete pull with a chamber and an early second cast
   assert.equal(now(s, hunter).hunter.skillAt, s.tick);
 });
 
+test('a missing trigger sample preserves one Hook shot and a full punch charge', async t => {
+  const hook = await scene('hook', 500);
+  const brawler = await scene('brawler', 500);
+  t.after(() => { disposePhysics(hook.s); disposePhysics(brawler.s); });
+  const charge = brawler.s.content.gladiators.punch.chargeTicks;
+  for (let i = 0; i < 20; i++) {
+    for (const { s, hunter, send } of [hook, brawler]) {
+      if (i === 3) step(s);
+      else send({ attack: true, aim: 0 });
+      assert.equal(now(s, hunter).build.triggerDown, true);
+    }
+    const glove = now(brawler.s, brawler.hunter).hunter;
+    if (i < charge) assert.equal(glove.attackAt, 0);
+    if (i === charge) {
+      assert.equal(glove.attackAt, brawler.s.tick);
+      assert.equal(glove.attackKind, 2, 'automatic heavy at full charge');
+    }
+  }
+  assert.equal(now(hook.s, hook.hunter).build.ammo, 1);
+  hook.send();
+  hook.send({ attack: true });
+  assert.equal(now(hook.s, hook.hunter).build.ammo, 0, 'an explicit release rearms the gun');
+});
+
+test('a controller change discards held fire without releasing the old punch', async t => {
+  const { s, hunter, send } = await scene('brawler', 70);
+  t.after(() => disposePhysics(s));
+  send({ attack: true, aim: 0 });
+  assert.equal(now(s, hunter).hunter.chargeAt, s.tick);
+  const { room } = startGame(s);
+  assert.ok(room.seat(hunter.id, 'leave'));
+  assert.ok(room.seat(hunter.id, 'join'));
+  assert.equal(now(s, hunter).build.triggerDown, false);
+  assert.equal(now(s, hunter).hunter.chargeAt, 0);
+  step(s);
+  send({ attack: false, aim: 0 });
+  assert.equal(now(s, hunter).hunter.attackAt, 0);
+});
+
 test('brawler ultimate spends a lunge on a fresh attack', async () => {
   const { s, hunter, hit, send } = await scene('brawler', 150);
   try {
@@ -219,4 +258,45 @@ test('frost wave marks targets in its path once and misses targets to the side',
     assert.equal(now(s, hit).frost, 3);
     assert.equal(now(s, miss).frost ?? 0, 0);
   } finally { disposePhysics(s); }
+});
+
+test('Shatter spends only tick-start frost when Cold front arrives together', async t => {
+  for (const marks of [0, 1]) {
+    // At 50 units Cold front reaches the runner on its second tick.
+    const { s, hit, send } = await scene('frost', 50);
+    t.after(() => disposePhysics(s));
+    if (marks) send({ attack: true, aim: 0 });
+    send({ ultimate: true, aim: 0 });
+    const before = now(s, hit);
+    assert.equal(before.frost ?? 0, marks);
+    send({ skill: true, aim: 0 });
+    const after = now(s, hit);
+    assert.equal(before.hp - after.hp, s.content.kits.frost.damage + marks * s.content.gladiators.ice.shatter);
+    assert.equal(after.frost, 3);
+  }
+});
+
+test('a hit interrupts frost shield regeneration on the same tick', async t => {
+  const { s, hunter, miss } = await scene('frost', 1500);
+  t.after(() => disposePhysics(s));
+  s.content = { ...s.content, hazardGraceTicks: 0 };
+  s.timeLimit = 500;
+  const { room } = startGame(s);
+  const shield = () => now(s, hunter).shield;
+  // Take two 9-point wall hits. One would let the shield cap before the next hit.
+  for (let i = 0; i < 100 && shield() > 4; i++) step(s);
+  assert.equal(shield(), 4);
+  assert.ok(room.teleport(hunter.id, [2100, 576]));
+  assert.ok(room.teleport(miss.id, [2000, 900]));
+  for (let i = 1; i < s.content.gladiators.ice.shieldDelay; i++) step(s);
+  assert.equal(shield(), 4);
+  step(s);
+  assert.equal(shield(), 6);
+  assert.ok(room.teleport(hunter.id, [100, 576]));
+  for (let i = 0; i < 4; i++) step(s);
+  assert.equal(shield(), 14);
+  step(s);
+  assert.equal(shield(), 5, 'full 9 damage during recharge');
+  step(s);
+  assert.equal(shield(), 5, 'the hit restarts the delay');
 });
