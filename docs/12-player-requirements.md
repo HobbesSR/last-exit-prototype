@@ -67,6 +67,11 @@ opportunities between transit points.
 
 ### Transit route selection (#692)
 
+The controls below describe the default prototype. Under F-28,
+**E** opens the [station menu](12.1-gladiator-kits.md#station-actions).
+Players select and confirm a destination. During the trip the camera
+follows the route over static terrain with other actors hidden.
+
 Corey, 2026-10-30, on #683: the destination is **"Make it selectable"**. Built under `content-10`
 ([14](14-match-rules.md#transit)):
 - **Rule and travel time.** A ready gladiator may choose another station ahead of the wall;
