@@ -2,12 +2,12 @@ import { polygon, bounds, type Shape } from '../../../shared/shape.ts';
 import type { ColourName } from '../../../shared/appearance-names.ts';
 import type { Vec2 } from '../../../shared/types.ts';
 import {
-  attestPortalConnectivity, hazardBeside, placeHazardSites, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
+  attestPortalConnectivity, placeHazardSites, builtRegion, commitEach, commonGroundLoot, createFillMask, createRegionMask, elementShapes, rng, OPEN_GROUND_CELLS_PER_SITE,
   type BuiltRegion, type CanvasAssembly, type Cell, type RegionBrief, type RegionElement,
 } from '../sdk.ts';
 import { ownedOf, stretchesOf } from '../hints.ts';
 import { buildBays, type Crossing, type PierFace } from './edge-bays.ts';
-import { coverPockets } from './cover.ts';
+import { coverPockets, pocketHazards } from './cover.ts';
 import { liveCord, unfilledRegion } from './scatter.ts';
 
 /*
@@ -200,6 +200,6 @@ export function buildEdge(brief: RegionBrief): BuiltRegion {
   const loot = commonGroundLoot(brief, elements, { cellsPerSite: OPEN_GROUND_CELLS_PER_SITE, accepts: p => depth(p) >= LOOT_INSIDE * size, requireApproach: true });
   return attestPortalConnectivity(placeHazardSites(builtRegion(brief, elements, loot), () => ({
     witness: cord.witness,
-    anchors: elements.slice(structures).flatMap(e => (['turret', 'mine', 'spider'] as const).map(kind => hazardBeside(e, size, kind))),
+    anchors: pocketHazards(elements.slice(structures), size),
   })));
 }
