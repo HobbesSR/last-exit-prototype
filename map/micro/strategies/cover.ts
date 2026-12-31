@@ -119,12 +119,14 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   const result = withPerimeterWalls(brief, pockets, 'Cover');
   const loot = pocketLoot(brief, result.elements, pockets.elements);
   const filled = { ...result, loot, manifest: { ...result.manifest, loot: loot.length } };
-  if (brief.cells.length < 120) return attestPortalConnectivity(filled);
   return attestPortalConnectivity(placeHazardSites(filled, () => ({
-    anchors: pockets.elements.filter(e => e.label.startsWith('ambient-container-'))
-      .map(e => hazardBeside(e, brief.cellSize, 'turret')),
+    anchors: pocketHazards(pockets.elements, brief.cellSize),
   })));
 }
+
+/** The traps to try beside cover pockets. Crates hide what waits behind them. Containers and barriers are posts to fire from. */
+export const pocketHazards = (pockets: readonly RegionElement[], cellSize: number) => pockets.flatMap(e =>
+  (e.label.startsWith('ambient-crate-') ? ['mine', 'spider'] as const : ['mine', 'turret'] as const).map(kind => hazardBeside(e, cellSize, kind)));
 
 /** Common supplies anchored on the pockets: twice open ground's spread, and none without a pocket. */
 const POCKET_CELLS_PER_SITE = 170;

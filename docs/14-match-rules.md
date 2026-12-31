@@ -440,11 +440,15 @@ These are **initial placement** rules in world units.
   contestants and danger.
 - Give loot, searchable trunks' spill points and movable props 72 units from
   a barrel or 120 from a trap. Separate pairs by 192 if either is a barrel,
-  otherwise by 800 for a turret or 530 for other traps.
+  two turrets by 800, and any other two traps by 530.
 - Use the [loot position selector](14.1-equipment-and-loot.md) with independent
   rolls. Higher mixes raise each chance and favour sustained fire and mines.
   These curves and separations are provisional. The number and kind of
   available sites depend on the neighbourhood.
+- **Density.** Corey, 2026-12-30, having met no hazard in a playtest: "Definitely need to significantly bump up the hazard density."
+  Small regions, scrap heaps and the rounded edge now offer sites, and the odds are higher. That is about three times as many
+  ([42.100](42.100-region-playtests.md#hazard-density)). The clearances above did not change, and they keep hazards off
+  a large part of the map.
 
 [Map Lab](53.1.1-map-lab.md) shows why a position was admitted or rejected.
 The props and four traps use the existing match mechanics.

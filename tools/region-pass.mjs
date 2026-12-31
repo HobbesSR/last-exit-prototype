@@ -1,5 +1,6 @@
 // Matched live audit for the region experiments (#1936, #2228). From the repository root:
 // node tools/region-pass.mjs [--size=24x12] [--mode=off,preview] [--out=test-results/pass] 1 10 15
+// `preview` is the region switches alone, on the stepped map. `room` is all that dev:preview turns on.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +18,8 @@ import { hazardReservation } from '../map/micro/hazards.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands } from '../map/micro/portals.ts';
 import { sealedShapes } from '../map/micro/sealed.ts';
-import { PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
+import { PREVIEW_EXPERIMENTS, PREVIEW_ROOM } from '../map/tools/lab-state.ts';
+import { tierField } from '../map/tier-field.ts';
 import { ROOF_CELL_SIZE } from '../shared/map/element.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { bounds, rect } from '../shared/shape.ts';
@@ -29,12 +31,12 @@ const { positionals: seeds, values } = parseArgs({ allowPositionals: true, optio
   size: { type: 'string', default: '12x6' }, mode: { type: 'string', default: 'off,preview' }, out: { type: 'string' },
 } });
 const size = LIVE_ZONE_SIZES.find(s => zoneSizeName(s) === values.size);
-const options = { off: {}, yards: { regionYards: 'on' }, sites: { hazardSites: 'on' }, scenes: { sceneLighting: 'on' }, preview: PREVIEW_EXPERIMENTS };
+const options = { off: {}, yards: { regionYards: 'on' }, sites: { hazardSites: 'on' }, scenes: { sceneLighting: 'on' }, preview: PREVIEW_EXPERIMENTS, room: PREVIEW_ROOM };
 const modes = values.mode.split(',');
 assert.ok(size && modes.every(m => Object.hasOwn(options, m)) && seeds.length && seeds.every(s => liveSeed(s) !== null),
   'Supply one or more room seeds. Modes: ' + Object.keys(options).join(', '));
 if (values.out) mkdirSync(values.out, { recursive: true });
-const content = defaultContent(), params = liveChainParams(content, size);
+const content = defaultContent();
 const count = (into, key, n = 1) => { into[key] = (into[key] ?? 0) + n; };
 
 /** Largest square of whole open cells. Ignore loose items, movable props and paint. Count
@@ -132,13 +134,13 @@ function inspectYard(region, gaps, i) {
     largest: gaps.largest[i], loot: loot.length, missed, detour, manifest, ...(office ? { office: true } : {}) };
 }
 
-function checkHazards(seed, built, map, origin) {
+function checkHazards(seed, built, map, origin, field) {
   // The room derives persistent body keys from the shared numeric suffix, across kinds.
   const serials = [map.buildings, map.obstacles, map.gates, map.chargers, map.stations, map.items, map.sensors,
     map.traps, map.physicsProps ?? []].flatMap(group => group.map(({ id }) => Number(id.match(/\d+$/)[0]))).sort((a, b) => a - b);
   assert.ok(serials.every((serial, i) => serial === i), 'missing or duplicate generation serial');
-  const decisions = resolveHazards(seed, built);
-  assert.deepEqual(resolveHazards(seed, { ...built, regions: built.regions.toReversed() }), decisions);
+  const decisions = resolveHazards(seed, built, content, field);
+  assert.deepEqual(resolveHazards(seed, { ...built, regions: built.regions.toReversed() }, content, field), decisions);
   const placed = decisions.filter(d => d.outcome === 'placed');
   const props = (map.physicsProps ?? []).filter(p => p.profile === 'explosive-barrel');
   assert.equal(placed.filter(d => d.site.kind !== 'explosive-barrel').length, map.traps.length);
@@ -153,7 +155,7 @@ function checkHazards(seed, built, map, origin) {
     const x = site.x + origin.x, y = site.y + origin.y;
     const barrel = site.kind === 'explosive-barrel';
     for (const other of active) {
-      const gap = barrel || other.kind === 'explosive-barrel' ? 192 : other.kind === 'turret' || site.kind === 'turret' ? 800 : 530;
+      const gap = barrel || other.kind === 'explosive-barrel' ? 192 : other.kind === 'turret' && site.kind === 'turret' ? 800 : 530;
       assert.ok(Math.hypot(site.x - other.x, site.y - other.y) >= gap, `${region}: hazards closer than ${gap}`);
     }
     active.push(site);
@@ -176,10 +178,10 @@ function checkHazards(seed, built, map, origin) {
 }
 
 function measure(seed, mode) {
-  const chain = generate(seed, params, liveLibrary(params, options[mode]));
+  const params = liveChainParams(content, size, options[mode]), chain = generate(seed, params, liveLibrary(params, options[mode]));
   const built = composeRegions(chain.results);
-  const frame = builtMapFrame(built);
-  const map = liveMapFromBuilt(seed, built, content, macroLighting(chain, frame.origin));
+  const frame = builtMapFrame(built), field = tierField(params, built.cellSize);
+  const map = liveMapFromBuilt(seed, built, content, macroLighting(chain, frame.origin), field);
   validateBodyTemplates(content, map);
   const problems = diagnoseBuiltMap(built);
   const gaps = clearSquares(built, frame), types = {}, yards = [];
@@ -197,7 +199,7 @@ function measure(seed, mode) {
     if (gaps.largest[i] >= 18) row.clear18++;
     if (['checkpoint', 'shipyard', 'junkyard', 'arrival', 'departure', 'charging', 'transit'].includes(type)) yards.push(inspectYard(r, gaps, i));
   });
-  const hazards = checkHazards(seed, built, map, frame.origin);
+  const hazards = checkHazards(seed, built, map, frame.origin, field);
   return { size: values.size, seed, mode, regions: built.regions.length, portals: built.pairs.length,
     max: gaps.max, corner: gaps.corner, clearViews: gaps.clearViews, types, yards, hazards, problems };
 }

@@ -363,6 +363,7 @@ try {
   const cell = hazardOwner.brief.cells[0]!;
   hazardOwner.hazardSites = [{ kind: "turret", x: (cell.x + 0.5) * pipeFixture.cellSize,
     y: (cell.y + 0.5) * pipeFixture.cellSize, heading: Math.PI / 2 }];
+  pipeFixture.layout.params.tierField = "smooth";
   await page.locator("#load").setInputFiles({ name: "pipe-rendering.json", mimeType: "application/json",
     buffer: Buffer.from(chainMapToJson(pipeFixture)) });
   const pipeShown = await shown("last-exit-001");
@@ -374,7 +375,7 @@ try {
   await layer("hazards").check();
   assert.ok(await alpha() > 0, "the hazards layer paints the saved proposal");
   await page.evaluate(([x, y]: number[]) => (window as any).mapLab.select(x, y), [cell.x, cell.y]);
-  assert.match((await snapshot()).inspector, /Hazard: turret, mix [0-9]+\.\d\d, (placed|reserve|frequency|spacing)/);
+  assert.match((await snapshot()).inspector, /Hazard: turret, mix [1-5] \(field [1-5]\.\d\d\), (placed|reserve|frequency|spacing)/);
   await page.evaluate(() => (window as any).mapLab.select(-100, -100));
   for (const id of ALL) await layer(id).setChecked(first.layers.find((l: any) => l.id === id).on);
 

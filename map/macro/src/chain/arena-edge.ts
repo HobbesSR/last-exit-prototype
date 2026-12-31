@@ -68,6 +68,12 @@ export function mapTiles(params: ArenaEdgeParams, plan: ZonePlan = zonePlan(para
   return { columns: columns + 2 * marginX, rows: rows + 2 * marginY, marginX, marginY };
 }
 
+/** The plan's own zone grid in cells, inside any margin: what the zones' tiers divide into fifths (14.1). */
+export function planGrid(params: ArenaEdgeParams): { x: number; y: number; w: number; h: number } {
+  const plan = zonePlan(params), { columns, rows } = planTiles(plan, params), { marginX, marginY } = mapTiles(params, plan);
+  return { x: marginX * S, y: marginY * S, w: columns * S, h: rows * S };
+}
+
 const rounded = (params: ArenaEdgeParams): boolean => (params.arenaEdge ?? "stepped") !== "stepped";
 
 /** The curve's size in half-extents: 1 inscribed, or what takes it through the end zones' outer corners. */

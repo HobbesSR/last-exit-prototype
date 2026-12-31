@@ -737,6 +737,8 @@ export interface GameMap<I extends ItemKey = ItemLabel> {
   generator?: string | undefined;
   width: World;
   height: World;
+  /** The zone grid the reward and danger mix grades smoothly across (14.1); absent, each zone has one mix. */
+  tierField?: Box | undefined;
   playableArea?: PlayableArea | undefined;
   buildings: Building[];
   roofs?: Roof[] | undefined;

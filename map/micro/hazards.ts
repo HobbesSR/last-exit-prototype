@@ -28,6 +28,12 @@ const HEADING = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
 const MOUNT = 25;
 export const MINE_RESERVE = 90;
 export const FLAME_RESERVE = { offset: 132, radius: 180 } as const;
+/** How far loot, searchable trunks and movable props stay from a hazard (14). */
+export const lootSpace = (kind: HazardSite['kind']): number => kind === 'explosive-barrel' ? 72 : 120;
+/** The least the whole map lets two traps stand apart (14), so sites nearer than this would only compete. */
+export const TRAP_SPACING = 530;
+/** One trap site for about every this many cells of a region, up to the most one region offers. */
+const CELLS_PER_TRAP = 70, MOST_TRAPS = 24;
 
 /** Anchor to a placed piece, including pieces turned at placement time. */
 export function hazardBeside({ x, y, template }: RegionElement, size: number, kind: TrapKind): HazardAnchor {
@@ -108,6 +114,7 @@ export function placeHazardSites(result: BuiltRegion, plan: () => HazardPlan = (
     if (roof.has(`${Math.floor(site.x / size)},${Math.floor(site.y / size)}`)) return false;
     const body = circle(site.x, site.y, radius);
     if (!fill.contains(body) || solid.some(s => shapesOverlap(body, s))) return false;
+    if (result.loot.some(l => hypot(l.x - site.x, l.y - site.y) < lootSpace(site.kind))) return false;
     const space = hazardReservation(site);
     // An unavoidable trigger or timed jet must not spill onto a neighbour's route.
     if ((site.kind === 'mine' || site.kind === 'flame') && !fill.contains(space)) return false;
@@ -119,12 +126,12 @@ export function placeHazardSites(result: BuiltRegion, plan: () => HazardPlan = (
 
   const choices = rng(brief.seed, `${brief.id}:hazards`);
   const traps: TrapSite[] = [];
-  const limit = Math.min(10, Math.ceil(brief.cells.length / 280));
+  const limit = Math.min(MOST_TRAPS, Math.ceil(brief.cells.length / CELLS_PER_TRAP));
   for (const { box, faces, kind } of choices.shuffle(anchors).slice(0, 96)) {
     if (traps.length >= limit) break;
     for (const face of choices.shuffle(faces ?? FACES)) {
       const p = beside(box, face, choices.next() < 0.5 ? 0.28 : 0.72, size);
-      if (traps.some(t => hypot(t.x - p.x, t.y - p.y) < size * 6)) continue;
+      if (traps.some(t => hypot(t.x - p.x, t.y - p.y) < TRAP_SPACING)) continue;
       const site = { ...p, kind, heading: HEADING[face] };
       // A nozzle needs room for its jet. Try down the aisle when the opposite bank is close.
       const reach = kind === 'flame' || kind === 'turret' ? 150 : 55;

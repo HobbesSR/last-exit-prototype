@@ -1,4 +1,4 @@
-import type { GameMap, Vec2 } from './types.ts';
+import type { Box, GameMap, Vec2 } from './types.ts';
 
 /**
  * The shared spatial reward/danger selector (F-12, F-15; 14.1 "Weapon quality").
@@ -8,6 +8,8 @@ import type { GameMap, Vec2 } from './types.ts';
  * zone grid (55), so its columns agree with the generator's zone tiers; any other map gets the same
  * proportional split of whatever rectangle it has.
  * Horizontal progress supplies the base mix and distance from the middle row adds 0/1/2, capped at 5.
+ *
+ * A map with a `tierField` grades smoothly across it instead, and each site rolls which neighbouring mix it takes ({@link siteMix}).
  *
  * Rewards and danger read the same selector but own their curves. Novelty is a separate vertical
  * axis; its catalogue is empty until special items are authored, so nothing reads it yet.
@@ -28,6 +30,28 @@ export function virtualZone(map: Pick<GameMap, 'width' | 'height'>, point: Vec2)
 /** Mix 1..5: column + 1, plus 0/1/2 away from the middle row, capped at 5. */
 export function spatialMix(zone: VirtualZone): number {
   return Math.min(TIER_GRID, zone.col + 1 + Math.abs(zone.row - MIDDLE));
+}
+
+/**
+ * The mix as a continuous field over the zone grid `field`: each zone's own mix at its centre, and straight lines between
+ * them. A point past an outer zone's centre keeps that zone's column or row.
+ */
+export function smoothMix(field: Box, point: Vec2): number {
+  const across = (point.x - field.x) * TIER_GRID / field.w, down = (point.y - field.y) * TIER_GRID / field.h;
+  const column = Number.isFinite(across) ? Math.min(TIER_GRID, Math.max(1, across + 0.5)) : 1;
+  const out = Number.isFinite(down) ? Math.min(MIDDLE, Math.abs(down - TIER_GRID / 2)) : 0;
+  return Math.min(TIER_GRID, column + out);
+}
+
+/**
+ * The mix 1..5 a site takes. On a map with a smooth field it is one of the two whole mixes beside the field's value, each as
+ * likely as the value is near it: at 1.5, half the sites take 1 and half take 2 (Corey, 2026-12-29). The roll is keyed by
+ * the match seed and the site's id, so a site keeps its mix for the match.
+ */
+export function siteMix(map: Pick<GameMap, 'width' | 'height' | 'tierField'>, seed: number, site: Vec2 & { id: string }): number {
+  if (!map.tierField) return spatialMix(virtualZone(map, site));
+  const mix = smoothMix(map.tierField, site), low = Math.floor(mix);
+  return low + (itemRoll(seed, JSON.stringify([site.id, 'mix'])) < mix - low ? 1 : 0);
 }
 
 /** The vertical novelty axis, 0 in the middle row to 2 at the top and bottom; separate from quality. */

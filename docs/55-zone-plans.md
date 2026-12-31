@@ -106,9 +106,10 @@ with `--arena-edge=enclosing`, which `npm run dev:preview` includes ([22.3](22.3
   brief carries the panels near it (`edgeNear`).
 - **Behind the band** the fill places ordinary tiles, and only `small` set pieces may stand there.
   Quotas are unchanged, so set pieces are spread thinner.
-- **Loot and danger are not lined up yet.** They read a fifth of the whole map's frame ([14.1](14.1-equipment-and-loot.md)), and the enclosing
+- **Loot and danger** read a fifth of the whole map's frame ([14.1](14.1-equipment-and-loot.md)), and the enclosing
   curve's margin widens that frame, so near the zone lines a site can roll as the next zone's. [42.101](42.101-curved-arena-edge.md#in-the-game)
-  has the size of it. Settle it before adoption.
+  has the size of it. The [smooth tier field](14.1-equipment-and-loot.md#smooth-tier-field) lies on the zones instead. Adopt it
+  no later than the edge.
 
 `map/macro/src/chain/arena-edge.ts` owns all of this. [42.101](42.101-curved-arena-edge.md) measures it.
 

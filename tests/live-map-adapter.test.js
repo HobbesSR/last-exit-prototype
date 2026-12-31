@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveLibrary, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { bundledLibrary, generateMacro } from '../map/chain.ts';
 import { experimentLibrary, PREVIEW_EXPERIMENTS, PREVIEW_ROOM } from '../map/tools/lab-state.ts';
+import { makeZones } from '../map/macro/src/chain/zones.ts';
+import { tierField } from '../map/tier-field.ts';
+import { smoothMix } from '../shared/loot-tiers.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { contentById, contentSizes, defaultContent } from '../shared/simulation/content.ts';
 
@@ -44,7 +47,21 @@ test('a room with a rounded edge plays only maps with that edge (#2225)', () => 
   // The edge and the region switches are independent, and `dev:preview` turns on both.
   const both = stated(liveChainParams(undefined, undefined, PREVIEW_ROOM), PREVIEW_ROOM);
   assert.deepEqual(liveRecipeMismatch(both, undefined, PREVIEW_ROOM), []);
-  assert.equal(liveRecipeMismatch(both, undefined, edge).length, 1);
+  assert.equal(liveRecipeMismatch(both, undefined, edge).length, 2, 'the library and the tier field differ');
+});
+
+test('the smooth tier field lies on the zones the generator tiers, at every size and with a margin round them', () => {
+  assert.equal(tierField(liveChainParams(), 48), undefined);
+  for (const size of LIVE_ZONE_SIZES) for (const arenaEdge of ['stepped', 'enclosing']) {
+    const params = liveChainParams(undefined, size, { arenaEdge, tierField: 'smooth' }), field = tierField(params, 48);
+    const mix = (x, y) => smoothMix(field, { x: x * 48, y: y * 48 });
+    for (const { id, col, row, tier, bonus, cells: [x0, y0, x1, y1] } of makeZones(params)) {
+      const zone = Math.min(5, tier + bonus), label = `${size.zoneWidth}x${size.zoneHeight} ${arenaEdge} ${id}`;
+      if (col % 4 && row % 4) assert.ok(Math.abs(mix((x0 + x1 + 1) / 2, (y0 + y1 + 1) / 2) - zone) < 1e-9, `${label}: its own mix at its centre`);
+      for (const x of [x0, x1 + 1]) for (const y of [y0, y1 + 1])
+        assert.ok(Math.abs(mix(x, y) - zone) <= 1 + 1e-9, `${label}: ${mix(x, y)} at a corner of mix ${zone}`);
+    }
+  }
 });
 
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {

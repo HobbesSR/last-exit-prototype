@@ -57,7 +57,11 @@ export interface ChainParams {
    * curve (55). Absent or `stepped` leaves the zones as the whole map.
    */
   arenaEdge?: ArenaEdgeName;
+  /** Experimental (#2228): how loot and danger grade across the zones. Absent or `zones` gives each zone one mix; `smooth` blends them (14.1). */
+  tierField?: TierFieldName;
 }
+
+export type TierFieldName = "zones" | "smooth";
 
 /** `inscribed` fits the arena curve in the map; `enclosing` scales it up until it holds every zone, and the map grows to hold its tips. */
 export type ArenaEdgeName = "stepped" | "inscribed" | "enclosing";

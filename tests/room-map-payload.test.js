@@ -131,3 +131,11 @@ test('prepared replay headers retain the complete ordinary archive bytes', async
     assert.equal(writer.droppedFrames, 0);
   } finally { writer.abort(); }
 });
+
+test('the smooth tier field is recorded with the map and never sent to a client', async () => {
+  const map = { seed: 3, width: 20, height: 10, tierField: { x: 2, y: 1, w: 16, h: 8 }, items: [], gates: [], traps: [] };
+  const prepared = await prepareMapPayload(map, async () => {});
+  const read = publicMap => prepared.read(map, { publicMap, itemsJson: JSON.stringify, gatesJson: JSON.stringify });
+  assert.deepEqual(read(false).tierField, map.tierField, 'a replay rolls the same loot from it');
+  assert.equal(Object.hasOwn(read(true), 'tierField'), false);
+});

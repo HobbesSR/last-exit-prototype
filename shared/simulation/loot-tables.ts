@@ -1,4 +1,4 @@
-import { itemRoll, spatialMix, tierFromWeights, virtualZone } from '../loot-tiers.ts';
+import { itemRoll, siteMix, tierFromWeights } from '../loot-tiers.ts';
 import type { GameMap, Vec2 } from '../types.ts';
 import type { ItemDefinition } from './item-catalogue.ts';
 
@@ -30,17 +30,17 @@ export interface LootSite extends Vec2 {
 
 /** Resolve one loot draw from the selected content catalogue, which has unique definition IDs. */
 export function rollLoot(
-  catalogue: readonly ItemDefinition[], map: Pick<GameMap, 'width' | 'height'>, seed: number, site: LootSite,
+  catalogue: readonly ItemDefinition[], map: Pick<GameMap, 'width' | 'height' | 'tierField'>, seed: number, site: LootSite,
 ): ItemDefinition | undefined {
-  return drawLoot(catalogue, seed, site.id, siteWeights(map, site), site.labels);
+  return drawLoot(catalogue, seed, site.id, siteWeights(map, seed, site), site.labels);
 }
 
 /** Resolve a schedule to a single row before drawing (LR6). */
-export function siteWeights(map: Pick<GameMap, 'width' | 'height'>, site: Vec2 & Pick<LootSite, 'schedule'>): TierWeights {
+export function siteWeights(map: Pick<GameMap, 'width' | 'height' | 'tierField'>, seed: number, site: Vec2 & Pick<LootSite, 'id' | 'schedule'>): TierWeights {
   if (!Object.hasOwn(LOOT_SCHEDULES, site.schedule)) throw new RangeError(`Unknown loot tier schedule: ${site.schedule}`);
   const schedule = LOOT_SCHEDULES[site.schedule];
   // Fixed rows have six tier weights. Spatial schedules have five mix rows.
-  return schedule.length === 6 ? schedule : schedule[spatialMix(virtualZone(map, site)) - 1]!;
+  return schedule.length === 6 ? schedule : schedule[siteMix(map, seed, site) - 1]!;
 }
 
 /**

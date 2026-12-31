@@ -4,11 +4,11 @@ import { createGameRecord, createGame, disposePhysics, setInput, stateOf, step a
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { now } from './helpers/scenario.js';
 import { generatedMap } from './helpers/room-harness.js';
-import { virtualZone, spatialMix, noveltyBand, qualityFromWeights, tierFromWeights, itemRoll } from '../shared/loot-tiers.ts';
+import { virtualZone, spatialMix, siteMix, smoothMix, noveltyBand, qualityFromWeights, tierFromWeights, itemRoll } from '../shared/loot-tiers.ts';
 import { openArea } from './helpers/arena.js';
 import { identifyItems, itemId as registerId } from './helpers/item-identity.js';
 import { itemCatalogue } from '../shared/simulation/item-catalogue.ts';
-import { LOOT_SCHEDULES, rollLoot } from '../shared/simulation/loot-tables.ts';
+import { LOOT_SCHEDULES, rollLoot, siteWeights } from '../shared/simulation/loot-tables.ts';
 
 const MIXES = [[70, 25, 5, 0, 0], [35, 45, 18, 2, 0], [10, 30, 40, 18, 2], [0, 10, 30, 45, 15], [0, 0, 10, 40, 50]];
 const arena = () => ({ width: 600, height: 400,
@@ -42,6 +42,42 @@ test('boundary mapping: edges clamp into the outer zone, a map without extent is
   assert.deepEqual(virtualZone(map, { x: -50, y: 9000 }), { col: 0, row: 4 });
   assert.deepEqual(virtualZone({ width: 0, height: 0 }, { x: 10, y: 10 }), { col: 0, row: 2 });
   assert.deepEqual(virtualZone(map, { x: NaN, y: 250 }), { col: 0, row: 2 });
+});
+
+test('the smooth field agrees with the grid at every zone centre and runs evenly between them', () => {
+  const field = { x: 300, y: 200, w: 1000, h: 500 }, at = (col, row) => smoothMix(field, { x: 300 + (col + 0.5) * 200, y: 200 + (row + 0.5) * 100 });
+  for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++)
+    assert.ok(Math.abs(at(col, row) - spatialMix({ col, row })) < 1e-9, `zone ${col},${row}`);
+  assert.ok(Math.abs(at(0.5, 2) - 1.5) < 1e-9, 'half-way between two columns');
+  assert.ok(Math.abs(at(1, 1.75) - 2.25) < 1e-9, 'a quarter of the way out from the middle row');
+  for (const p of [{ x: -9e9, y: 450 }, { x: 9e9, y: -9e9 }, { x: NaN, y: NaN }]) {
+    const mix = smoothMix(field, p);
+    assert.ok(mix >= 1 && mix <= 5, `${JSON.stringify(p)} gives ${mix}`);
+  }
+});
+
+test('a site snaps to one of the two mixes beside it, in proportion, the same way each time', () => {
+  // Corey, 2026-12-29: half-way between two bumps, half the sites get each.
+  const map = { width: 9999, height: 9999, tierField: { x: 0, y: 0, w: 1000, h: 500 } }, N = 4000;
+  for (const [x, low, share] of [[100, 1, 0], [150, 1, 0.25], [200, 1, 0.5], [650, 3, 0.75]]) {
+    let high = 0;
+    for (let i = 0; i < N; i++) {
+      const site = { id: `site-${i}`, x, y: 250 }, mix = siteMix(map, 17, site);
+      assert.equal(siteMix(map, 17, site), mix);
+      assert.ok(mix === low || mix === low + 1, `${x}: ${mix}`);
+      high += mix - low;
+    }
+    assert.ok(Math.abs(high / N - share) < 0.03, `${x}: ${high / N} of sites rose, not ${share}`);
+  }
+  const site = { id: 'case', x: 200, y: 250, schedule: 'general' }, rows = new Set();
+  for (let seed = 1; seed < 40; seed++) {
+    const mix = siteMix(map, seed, site);
+    assert.equal(siteWeights(map, seed, site), LOOT_SCHEDULES.general[mix - 1]);
+    rows.add(mix);
+  }
+  assert.deepEqual([...rows].sort(), [1, 2], 'another seed can roll it the other way');
+  assert.equal(siteMix({ width: 1000, height: 500 }, 17, { ...site, x: 199 }), 1, 'without a field the zone alone decides');
+  assert.equal(siteWeights(map, 1, { ...site, schedule: 'common' }), LOOT_SCHEDULES.common, 'a fixed schedule has one row');
 });
 
 test('weighted draws match each mix over many samples and never pick a zero weight', () => {

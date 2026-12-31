@@ -167,7 +167,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   const opening: Opening = {
     players: s.players.map(p => ({ ...p, actor: actorOfPlayer.get(p.id)! })), items: s.items, nextItem: s.itemSerial,
     gates: s.gates, traps: s.traps, chargers: s.map.chargers, stations: s.map.stations,
-    containers: mapContainers.map(site => ({ ...site, weights: siteWeights(s.map, site) })),
+    containers: mapContainers.map(site => ({ ...site, weights: siteWeights(s.map, s.seed, site) })),
     exits: mapExits(s.map), sensors: s.map.sensors,
     barrels: s.content.explosiveBarrel ? props.flatMap((p, i) => 'profile' in p && p.profile === 'explosive-barrel' ? [i] : []) : [],
     buildings: buildingIds, hazardX: s.hazardX, projectiles: [],

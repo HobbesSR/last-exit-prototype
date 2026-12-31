@@ -34,8 +34,8 @@ export interface MapExperiments {
 
 /** The preview's library switches, which any region or map can be built with. */
 export const PREVIEW_EXPERIMENTS: Readonly<MapExperiments> = { regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' };
-/** Everything `npm run dev:preview` turns on for a room: those switches and the arena's edge, which is a chain param. */
-export const PREVIEW_ROOM: Readonly<LiveRegionParams> = { arenaEdge: 'enclosing', ...PREVIEW_EXPERIMENTS };
+/** Everything `npm run dev:preview` turns on for a room: those switches, and the arena's edge and tier field, which are chain params. */
+export const PREVIEW_ROOM: Readonly<LiveRegionParams> = { arenaEdge: 'enclosing', tierField: 'smooth', ...PREVIEW_EXPERIMENTS };
 export const REGION_EXPERIMENTS = ['regionYards', 'hazardSites', 'sceneLighting'] as const;
 
 /**

@@ -87,14 +87,14 @@ test('a contestant opens a container through the match: the frames record it and
   assert.deepEqual(ids.containerIds, ['case-1', 'case-2']);
   assert.equal(ids.containerIndex.get('case-2'), 1);
   assert.deepEqual(setup.opening.containers.map(c => [c.kind, c.id]), [['gun-case', 'case-1'], ['starred-case', 'case-2']]);
-  assert.deepEqual(setup.opening.containers[0].weights, siteWeights(s.map, s.map.containers[0]));
+  assert.deepEqual(setup.opening.containers[0].weights, siteWeights(s.map, s.seed, s.map.containers[0]));
   assert.equal(setup.bodies.filter(b => b.id.kind === EntityId.container).length, 2);
 
   const [a] = s.players;
   setInput(s, a.id, { seq: 1, interact: true });
   step(s);
   assert.deepEqual(stateOf(s).containers, [{ opened: true }, { opened: false }]);
-  const expected = drawLoot(itemCatalogue(s.content), s.seed, 'case-1', siteWeights(s.map, s.map.containers[0]), ['weapon']);
+  const expected = drawLoot(itemCatalogue(s.content), s.seed, 'case-1', siteWeights(s.map, s.seed, s.map.containers[0]), ['weapon']);
   const rolled = stateOf(s).items;
   assert.equal(rolled.length, 1);
   assert.equal(rolled[0].kind, 'weapon');
@@ -248,7 +248,7 @@ test('opt-in ammo definitions spill their family and count from a container', as
   const s = await createGame(17, arena([site]), selectedContent);
   t.after(() => disposePhysics(s));
   for (const p of s.players) { p.bot = false; p.input = {}; }
-  const expected = drawLoot(itemCatalogue(s.content), s.seed, site.id, siteWeights(s.map, site), site.labels);
+  const expected = drawLoot(itemCatalogue(s.content), s.seed, site.id, siteWeights(s.map, s.seed, site), site.labels);
   assert.equal(expected.kind, 'ammo');
   setInput(s, s.players[0].id, { seq: 1, interact: true });
   step(s);
@@ -263,7 +263,7 @@ test('opt-in SMG loot fires and both automatic weapons reload from one reserve',
   const selected = { ...structuredClone(contentById('content-weapons-1')),
     roster: { contestants: ['A', 'B'], gladiators: [] }, discovery: false };
   const site = { ...container('smg-case', 160, 200), labels: ['smg'] };
-  const definition = drawLoot(itemCatalogue(selected), 17, site.id, siteWeights(arena([site]), site), site.labels);
+  const definition = drawLoot(itemCatalogue(selected), 17, site.id, siteWeights(arena([site]), 17, site), site.labels);
   assert.equal(definition?.weaponType, 'smg');
   assert.equal(definition.tier, 1);
   assert.equal(selected.reloading.weapons.smg.family, 'automatic');

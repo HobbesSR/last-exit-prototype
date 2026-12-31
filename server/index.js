@@ -21,6 +21,7 @@ export { EMPTY_ROOM_GRACE_MS } from './room-service.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const regionFlags = {
   '--arena-edge=enclosing': ['arenaEdge', 'enclosing'],
+  '--tier-field=smooth': ['tierField', 'smooth'],
   '--region-yards=on': ['regionYards', 'on'],
   '--hazard-sites=on': ['hazardSites', 'on'],
   '--scene-lighting=on': ['sceneLighting', 'on'],

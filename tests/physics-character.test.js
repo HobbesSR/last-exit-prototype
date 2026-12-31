@@ -59,6 +59,7 @@ test('invalid physical tuning is refused and caller edits cannot retune an admit
   const fixture = parts(1);
   const floor = { id: 'ice', x: 100, y: 350, w: 200, h: 100, priority: 1, speed: 1, traction: 0.1, braking: 0.1 };
   fixture.map.motorSurfaces = [floor];
+  fixture.map.tierField = { x: 0, y: 0, w: 600, h: 400 };
   const s = await game(fixture);
   try {
     fixture.content.actorPhysics.acceleration = 1; floor.traction = 1;
@@ -66,6 +67,8 @@ test('invalid physical tuning is refused and caller edits cannot retune an admit
     assert.ok(Math.abs(snapshot(s).bodies[0].vx - 18) < 0.01);
     assert.ok(Object.isFrozen(s.content.actorPhysics.geometry.contestant));
     assert.ok(Object.isFrozen(s.map.motorSurfaces[0]));
+    assert.ok(Object.isFrozen(s.map.tierField));
+    assert.throws(() => { s.map.tierField = undefined; }, TypeError);
   } finally { disposePhysics(s); }
 });
 

@@ -1,16 +1,16 @@
 /** Map-wide admission of builder-authored hazard sites (14, 17.2.6 M22). */
 import { reachLimit } from '../shared/config/reach.ts';
-import { itemRoll, spatialMix, virtualZone } from '../shared/loot-tiers.ts';
+import { itemRoll, siteMix } from '../shared/loot-tiers.ts';
 import type { BaseGenerationContext } from '../shared/map/context.ts';
 import { trunkFace, TRUNK_SPILL_OFFSET } from '../shared/map/trunk.ts';
 import { hypot } from '../shared/math.ts';
 import { EXPLOSIVE_BARREL_BODY } from '../shared/physics/types.ts';
 import { bounds } from '../shared/shape.ts';
 import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
-import type { MatchContent, TrapId, Vec2 } from '../shared/types.ts';
+import type { Box, MatchContent, TrapId, Vec2 } from '../shared/types.ts';
 import type { BuiltMap, HazardSite } from './kernel/contract.ts';
 import { builtMapFrame } from './micro/adapter.ts';
-import { FLAME_RESERVE, MINE_RESERVE } from './micro/hazards.ts';
+import { FLAME_RESERVE, lootSpace, MINE_RESERVE, TRAP_SPACING } from './micro/hazards.ts';
 import type { RegionElement } from './micro/types.ts';
 
 export interface HazardDecision {
@@ -25,17 +25,17 @@ export interface HazardDecision {
 function frequency(kind: HazardSite['kind'], mix: number): number {
   switch (kind) {
     case 'explosive-barrel': return 0.55 + 0.08 * mix;
-    case 'turret': return 0.02 + 0.10 * mix;
-    case 'mine': return 0.09 + 0.12 * mix;
-    case 'spider': return 0.23 + 0.07 * mix;
-    case 'flame': return 0.24 + 0.12 * mix;
+    case 'turret': return 0.40 + 0.12 * mix;
+    case 'mine': return 0.40 + 0.12 * mix;
+    case 'spider': return 0.30 + 0.07 * mix;
+    case 'flame': return 0.40 + 0.12 * mix;
   }
 }
 
 function separation(a: HazardSite, b: HazardSite): number {
   if (a.kind === 'explosive-barrel' || b.kind === 'explosive-barrel') return 192;
-  if (a.kind === 'turret' || b.kind === 'turret') return 800;
-  return 530;
+  if (a.kind === 'turret' && b.kind === 'turret') return 800;
+  return TRAP_SPACING;
 }
 
 /** A room can tune reach and bodies independently of the builders. A larger trigger,
@@ -60,11 +60,12 @@ function coreDistances(content: MatchContent): Record<HazardSite['kind'], number
   };
 }
 
-/** The site and all reservations use the common brief frame. Only the loot mix uses the live frame. */
-export function resolveHazards(seed: number | string, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent()): HazardDecision[] {
+/** The site, all reservations and a smooth tier `field` use the common brief frame. Without a field, the loot mix uses the live frame. */
+export function resolveHazards(seed: number | string, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), field?: Box): HazardDecision[] {
   if (!built.regions.some(r => r.hazardSites?.length)) return [];
   const distances = coreDistances(content);
-  const frame = builtMapFrame(built);
+  const { width, height, origin } = builtMapFrame(built);
+  const graded = { width, height, tierField: field && { ...field, x: field.x + origin.x, y: field.y + origin.y } };
   const protectedSites = built.regions.flatMap(r => r.coreElements);
   const loot: Vec2[] = built.regions.flatMap(r => r.loot);
   for (const region of built.regions) for (const e of region.elements) for (const part of e.template.parts) {
@@ -75,8 +76,8 @@ export function resolveHazards(seed: number | string, built: BuiltMap<RegionElem
       y: e.y + box.y + box.h / 2 + face.y + face.normal.y * TRUNK_SPILL_OFFSET });
   }
   const offers = built.regions.flatMap(r => (r.hazardSites ?? []).map(site => {
-    const mix = spatialMix(virtualZone(frame, { x: site.x + frame.origin.x, y: site.y + frame.origin.y }));
     const key = `hazard/${seed}/${r.brief.id}/${site.kind}/${site.x},${site.y}`;
+    const mix = siteMix(graded, r.brief.seed, { id: key, x: site.x + origin.x, y: site.y + origin.y });
     return { region: r.brief.id, site, mix, roll: itemRoll(r.brief.seed, key), priority: itemRoll(r.brief.seed, key + '/order') };
   }));
   // Contest neutral ground in seeded order, independent of the order regions were assembled in.
@@ -88,7 +89,7 @@ export function resolveHazards(seed: number | string, built: BuiltMap<RegionElem
     const minimum = distances[site.kind];
     const reserved = minimum === undefined
       || protectedSites.some(p => distance(p) < (p.kind === 'spawn' ? Math.max(2500, minimum) : minimum))
-      || loot.some(p => distance(p) < (site.kind === 'explosive-barrel' ? 72 : 120));
+      || loot.some(p => distance(p) < lootSpace(site.kind));
     const outcome = reserved ? 'reserve' : roll >= frequency(site.kind, mix) ? 'frequency'
       : placed.some(p => distance(p) < separation(site, p)) ? 'spacing' : 'placed';
     if (outcome === 'placed') placed.push(site);
@@ -99,9 +100,9 @@ export function resolveHazards(seed: number | string, built: BuiltMap<RegionElem
 /** Stamp after all non-hazard ids. Changing a curve can't renumber an obstacle, gate or
  * item, and a rejected site never takes a number from the shared generation serial. */
 export function placeLiveHazards({ map, nextId }: BaseGenerationContext, built: BuiltMap<RegionElement>, origin: Vec2,
-  content: MatchContent): void {
+  content: MatchContent, field?: Box): void {
   const tuning = content.traps;
-  for (const { site, outcome } of resolveHazards(map.seed, built, content)) {
+  for (const { site, outcome } of resolveHazards(map.seed, built, content, field)) {
     if (outcome !== 'placed') continue;
     const x = site.x + origin.x, y = site.y + origin.y;
     if (site.kind === 'explosive-barrel') {

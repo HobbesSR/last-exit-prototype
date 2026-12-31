@@ -25,7 +25,7 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   const catalogue = itemCatalogue(s.content), opened = new Set();
   const expectedRounds = index => {
     const site = s.map.containers[index];
-    const item = drawLoot(catalogue, s.seed, site.id, siteWeights(s.map, site), site.labels);
+    const item = drawLoot(catalogue, s.seed, site.id, siteWeights(s.map, s.seed, site), site.labels);
     if (item?.kind === 'ammo') return item.count;
     return item?.kind === 'weapon' ? Math.min(item.spec.ammo, item.magazine.magazine) : 0;
   };

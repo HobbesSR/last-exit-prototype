@@ -9,7 +9,7 @@ import { labLink } from './dev-origin.mts';
 const MAX_DIAGNOSED_BATCH = 5;
 
 type Args = Record<string, unknown>;
-const params = { type: 'object', description: 'mode, zoneWidth, zoneHeight, exitCount, contestantCount, hunterCount, starterToolCount (starter tools sited near the first spawn, #1659; omitted asks for none), arenaEdge (stepped, or an experimental rounded edge, inscribed or enclosing, #2225); omitted ones take the game defaults' };
+const params = { type: 'object', description: 'mode, zoneWidth, zoneHeight, exitCount, contestantCount, hunterCount, starterToolCount (starter tools sited near the first spawn, #1659; omitted asks for none), arenaEdge (stepped, or an experimental rounded edge, inscribed or enclosing, #2225), tierField (zones, or smooth to blend loot and danger between zones, #2228); omitted ones take the game defaults' };
 const library = { type: 'object', description: "a library for the generation chain (version 3); when omitted, the bundled library authored for the params' zone size" };
 const diagnose = { type: 'boolean', description: "also run the game's per-region portal check, about a minute a game map" };
 const experiments = {
