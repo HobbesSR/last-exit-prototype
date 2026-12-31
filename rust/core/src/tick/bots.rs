@@ -670,11 +670,7 @@ fn intent(
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
     let previous_escape = bot.hazard.target;
-    let escape = bot.hazard.target(ctx, id, pos);
-    let escaping = escape.is_some();
-    if escape != previous_escape {
-        bot.route.retarget();
-    }
+    let escaping = bot.hazard.update(ctx, pos);
     // A contestant whose maximum burn has cut far below its base starts no fights and avoids gunfire, as a cautious
     // bot does (B-08). Fights others start it still answers.
     let opportunistic = opportunistic && !burnt_low(&actor.vitals);
@@ -723,7 +719,11 @@ fn intent(
         .flatten();
     let threatened = threat.is_some();
     let barrel_danger = barrels::flee(ctx, id, pos, [0.0, 0.0]).is_some();
-    if contestant && actor.channel.is_some() && !barrel_danger && !escaping {
+    if contestant
+        && let Some(channel) = actor.channel
+        && !barrel_danger
+        && (!escaping || hazard::can_hold(ctx, id, pos, channel))
+    {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. Firing and aiming do not interrupt it, so with a
         // threat in sight the bot finishes the channel and fires at the threat (B-04, Corey 2026-12-03).
@@ -831,9 +831,24 @@ fn intent(
     let mut goal_kind = GoalKind::Exit;
     let mut goal_id = -1.0;
     let mut transit = None;
-    if let Some(at) = escape {
-        target = at;
-        goal_kind = GoalKind::HazardEscape;
+    let mut start_exit = false;
+    if escaping {
+        match bot.hazard.choose(
+            ctx,
+            id,
+            pos,
+            &bot.route.route,
+            !threatened && !barrel_danger,
+        ) {
+            hazard::Destination::Ground(at) => {
+                target = at;
+                goal_kind = GoalKind::HazardEscape;
+            }
+            hazard::Destination::Exit { at, in_reach } => {
+                target = at;
+                start_exit = in_reach;
+            }
+        }
     } else if !contestant {
         if let Some((other, at)) = chase {
             target = at;
@@ -979,7 +994,7 @@ fn intent(
             bot.route.clear_route();
         }
     }
-    if bot.case_goal != case_goal {
+    if bot.case_goal != case_goal || bot.hazard.target != previous_escape {
         bot.route.retarget();
         bot.case_goal = case_goal;
     }
@@ -1206,8 +1221,13 @@ fn intent(
     } else {
         55.0
     };
-    if !escaping && !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0) {
+    if start_exit
+        || !escaping && !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0)
+    {
         input.interact = true;
+        if start_exit {
+            input.target = Some(Target::Extraction);
+        }
         bot.trace = Some(BotTrace {
             tick,
             pos,
@@ -1596,9 +1616,13 @@ mod tests {
     }
 
     #[test]
-    fn hazard_escape_interrupts_channels_and_skips_healing_near_the_wall() {
+    fn hazard_escape_interrupts_charging_and_skips_healing_near_the_wall() {
         let id = contestant(0);
-        for channel in [None, Some(ChannelTarget::Kit), Some(ChannelTarget::Exit(0))] {
+        for channel in [
+            None,
+            Some(ChannelTarget::Kit),
+            Some(ChannelTarget::Station(StationId(0))),
+        ] {
             let (inputs, game) = plan(
                 &Combat::default(),
                 &[(id, false, true)],
@@ -1606,16 +1630,24 @@ mod tests {
                 19,
                 |scenario| {
                     scenario.state.hazard_x = Some(200.0);
-                    scenario.state.exits.push(Extraction {
-                        position: [300.0, 200.0],
-                        slots: 1,
-                    });
+                    scenario.state.stations.insert(
+                        StationId(0),
+                        Station {
+                            kind: StationKind::Charging,
+                            position: [300.0, 200.0],
+                        },
+                    );
                     let mut actor = record(true);
                     actor.vitals.health.current = 30.0;
+                    actor.inventory.slots[0] = battery(ItemId(1), 0);
                     actor.inventory.slots[1] = medkit();
                     actor.channel = channel.map(|target| Channel {
                         target,
-                        cell: ItemId(10),
+                        cell: if target == ChannelTarget::Kit {
+                            ItemId(10)
+                        } else {
+                            ItemId(1)
+                        },
                         started: 0,
                     });
                     place(scenario, id, [300.0, 200.0], actor);
@@ -2312,17 +2344,7 @@ mod tests {
                 tip_radius: 0.0,
             };
             let mut inventory = Inventory::default();
-            inventory.slots[0] = Some(CarriedItem {
-                id: cell,
-                lineage: cell,
-                equipment: Equipment {
-                    kind: EquipmentKind::Cell {
-                        charge: 1,
-                        capacity: 0,
-                    },
-                    quality: 1,
-                },
-            });
+            inventory.slots[0] = battery(cell, 1);
             scenario
                 .state
                 .actors
@@ -2480,7 +2502,8 @@ mod tests {
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
         arrange(&mut scenario);
-        let mut game = scenario.start(1, 20);
+        // This helper samples arbitrary ticks. Give the planner room to finish a channel.
+        let mut game = scenario.start(1, Tick::MAX);
         game.bots = Planner::new(
             Settings {
                 hearing,
@@ -2510,6 +2533,20 @@ mod tests {
             kind: ActorKind::Gladiator,
             seat,
         }
+    }
+
+    pub(super) fn battery(id: ItemId, charge: u32) -> Option<CarriedItem> {
+        Some(CarriedItem {
+            id,
+            lineage: id,
+            equipment: Equipment {
+                kind: EquipmentKind::Cell {
+                    charge,
+                    capacity: 1,
+                },
+                quality: 1,
+            },
+        })
     }
 
     fn medkit() -> Option<CarriedItem> {

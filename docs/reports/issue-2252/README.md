@@ -47,19 +47,43 @@ nine medical kit and three bandage drops. Each set used 11 roofed sites
 and 15 in Ruins. Players still have to search rooms. The trial keeps the
 site positions and the number of pickups.
 
-A trial with three early sites left no escape on the whole-match witness
-(arena 9, match 4217). With two, the match ends with two escapes and
-eight cell charges. The original witness passes with its original seed
-and assertions. As a check on that choice, I also ran the bot-only tick
-loop from [the mirror test](../../../tests/slow/tick-adapter-match.test.js)
-to completion with match seeds 4217, 9, 1–8, 42, 17, 99 and 10. Both
-versions use their own stored arena 9 with its attached portal graph.
+## Two or three early sites
 
-| Build | Matches with escapes | Total escapes | Cell charges | Spider grapples |
-| --- | ---: | ---: | ---: | ---: |
-| `e7ea5855` arena, content 25 | 9/14 | 12 | 97 | 164 |
-| `chain-live-18` arena, content 26 | 13/14 | 18 | 115 | 77 |
+After [the wall escape change](../../18-bot-intelligence.md#escaping-the-hazard-wall-2251)
+I reran the bot matches on stored arena 9. Each row uses match seeds 4217,
+9, 1–8, 42, 17, 99 and 10 with the same planner build. Each match starts
+with a fresh copy of the arena and its portal graph. The content 25 run
+uses the arena at `e7ea5855`. The other two use `chain-live-18`.
 
-This comparison includes bot routing, drafts and the [new webs](../issue-2258/README.md)
-on a single arena. It cannot isolate the effect of gun availability or
-estimate the balance of human matches.
+Raising `searchLoot.starterLimit` from two to three on the same seed 9
+layout changes one item. In Ruins, `item-6653` at (2304, 4728) becomes a
+tier-1 rifle in place of 12 pistol rounds. The two-site items and containers
+match the stored arena. Both site counts have identical containers.
+
+The [mirror test](../../../tests/slow/tick-adapter-match.test.js) calls
+`createGame` without a size, which gives it the 12,000-tick default. I
+also passed `12x6` as the fifth argument to use the compact room's 7,200-tick
+clock. Each run stepped to the end and counted the escape, cell charge
+and spider grapple events.
+
+Within each row, all 14 seeds gave the same counts on both clocks. The
+last two columns give the closest the wall came to any exit at the end
+of a match, in world units. Match duration varied between the clocks in
+four of the 42 pairs.
+
+| Content and early sites | Matches with escapes | Total escapes | Cell charges | Spider grapples | Closest gap, mirror | Closest gap, 12 × 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 25, original | 9/14 | 12 | 97 | 164 | 9,498 | 3,028 |
+| 26, two | 13/14 | 18 | 115 | 77 | 7,446 | 1,008 |
+| 26, three | 1/14 | 1 | 34 | 58 | 3,241 | 1,571 |
+
+Keep two early sites. Match 4217 still ends with two escapes and eight
+cell charges with two sites, and zero escapes and four charges with three.
+Only match 3 had an escape with three sites. All 84 matches ended before
+the wall came within 200 units of an exit. The [native scenarios](../../../rust/core/src/tick/bots/hazard.rs)
+exercise that late start and the last hit of a held channel directly.
+
+A third site costs a specific ammunition pickup on this layout. The
+content 25 comparison also includes changes to bot routing, drafts and
+[webs](../issue-2258/README.md). These counts describe bot matches on one
+arena. They cannot estimate the balance of human matches.

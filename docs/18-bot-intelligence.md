@@ -53,9 +53,23 @@ decides independently whether to build any of them.
 
 With `hazardEscape` enabled in `content-26`, both roles give escape priority when
 the wall overtakes them or comes within 200 units. They keep escaping until they
-are more than 400 units ahead. Escape interrupts a held channel and takes priority
-over fighting, loot, recovery and healing. Gate interactions name a usable gate explicitly.
-A runner can still dash ahead along a clear escape line.
+are more than 400 units ahead. Escape interrupts charging and healing and takes
+priority over fighting, loot and recovery. A runner can still dash ahead along a
+clear escape line. Gate interactions name a usable gate explicitly.
+
+Extraction counts as escape. A runner with a charged battery keeps a viable exit
+channel, counting only the time left. Otherwise it heads for the nearest viable
+exit it has discovered and hasn't seen spent (B-03). In reach of an open exit,
+it names the exit when pressing E, even beside a charger. The threat rule still
+applies (B-04). A runner can fire while finishing a channel.
+
+Each tick the runner checks the trip and the [channel](14-match-rules.md#power-cells)
+against the match clock and the advancing wall. It estimates walking time along
+its route, using a straight line for any unplanned part. It counts wall hits on
+the way and at the spot where it will stand, with its current health, shields,
+projector charging and pending bleed. A lethal hit on the completion tick beats
+the claim ([27.2](27.2-tick-architecture.md#apply)). If the runner cannot finish
+alive by the last tick, it tries another exit or heads for safe ground.
 
 The bot holds a safe-side destination and follows the existing tile planner around
 buildings and through usable gates. Emergency searches can start immediately and

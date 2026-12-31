@@ -113,6 +113,7 @@ use solve::Bodies;
 #[derive(Clone, Copy)]
 pub struct View<'a> {
     pub tick: Tick,
+    time_limit: Tick,
     pub seed: u64,
     pub state: &'a State,
     pub sight: &'a SightIndex,
@@ -1145,6 +1146,7 @@ impl Match {
     fn view(&self, tick: Tick) -> View<'_> {
         View {
             tick,
+            time_limit: self.time_limit,
             seed: self.seed,
             state: &self.state,
             sight: &self.sight,
