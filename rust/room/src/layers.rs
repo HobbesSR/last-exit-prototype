@@ -14,9 +14,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use crate::schema::{Body, Gate, Item, Tether};
 use crate::wire::{Keyed, Layer, Wire};
 
-/// Changes past this many, or past a share of the keyframe's entries, cut a new keyframe.
-const REKEY_FLOOR: usize = 16;
-
 fn next_keyframe() -> u32 {
     static LAST: AtomicU32 = AtomicU32::new(0);
     LAST.fetch_add(1, Ordering::Relaxed) + 1
@@ -24,7 +21,8 @@ fn next_keyframe() -> u32 {
 
 /// A layer's entry, told apart by an ID or an index.
 pub trait Entry: Clone + Wire {
-    /// The part of a keyframe that may change before a new one.
+    /// Changes past this many, and past this share of the keyframe's entries, cut a new keyframe.
+    const REKEY_FLOOR: usize = 16;
     const REKEY_SHARE: f64 = 1.0 / 32.0;
     fn id(&self) -> u32;
     /// The entry as a change from the keyframe's.
@@ -52,8 +50,9 @@ impl Entry for Rc<Tether> {
 }
 
 /// Moving bodies can stay above the ordinary budget every tick. Their changes leave out the shape while the generation is
-/// the keyframe's, so more of them fit.
+/// the keyframe's, so more of them fit. The floor holds a full roster of 18 on the move, with room for what they push.
 impl Entry for Rc<Body> {
+    const REKEY_FLOOR: usize = 32;
     const REKEY_SHARE: f64 = 1.0 / 16.0;
     fn id(&self) -> u32 {
         self.id
@@ -163,7 +162,7 @@ impl<T: Entry> Table<T> {
         }
         let ids = || self.all.iter().map(Entry::id);
         let drop: Vec<u32> = ids().filter(|id| !present.contains(id)).collect();
-        let budget = (self.all.len() as f64 * T::REKEY_SHARE).max(REKEY_FLOOR as f64);
+        let budget = (self.all.len() as f64 * T::REKEY_SHARE).max(T::REKEY_FLOOR as f64);
         if (set.len() + drop.len()) as f64 > budget {
             return None;
         }
@@ -180,6 +179,9 @@ impl<T: Entry> Table<T> {
     }
 }
 
+/// Newly discovered cells past this many cut a new keyframe.
+const DISCOVERY_FLOOR: usize = 16;
+
 /// One contestant's discovered cells, which only grow.
 #[derive(Default)]
 pub struct DiscoveryEncoder(Option<Encoded<u32>>);
@@ -188,7 +190,7 @@ impl DiscoveryEncoder {
     pub fn encode(&mut self, cells: &[u32]) -> Encoded<u32> {
         if let Some(Encoded { all, changes }) = &self.0
             && let Some(fresh) = cells.strip_prefix(all.as_slice())
-            && fresh.len() <= REKEY_FLOOR
+            && fresh.len() <= DISCOVERY_FLOOR
         {
             let changes = Keyed {
                 set: fresh.to_vec(),

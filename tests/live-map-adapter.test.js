@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveMap, liveChainParams, liveLibrary, liveMismatch, liveRecipeMismatch, liveZoneSize, DEFAULT_LIVE_ZONE_SIZE, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { bundledLibrary, generateMacro } from '../map/chain.ts';
-import { experimentLibrary, PREVIEW_EXPERIMENTS, PREVIEW_ROOM } from '../map/tools/lab-state.ts';
+import { ROOM_PARAMS } from '../map/room-params.ts';
 import { makeZones } from '../map/macro/src/chain/zones.ts';
 import { tierField } from '../map/tier-field.ts';
 import { smoothMix } from '../shared/loot-tiers.ts';
@@ -12,7 +12,7 @@ import { contentById, contentSizes, defaultContent } from '../shared/simulation/
 // Macro alone states the recipe, so no region is built here. The core-site case reads seed 1's built
 // chain and is in tests/slow/live-map-adapter.test.js: building a map is slow-tier work (31, #1071).
 let defaultChain;
-const liveChain = () => defaultChain ??= generateMacro('1', liveChainParams());
+const liveChain = () => defaultChain ??= generateMacro('1', liveChainParams(), liveLibrary(liveChainParams()));
 
 test('a room can be generated at each authored size, and only those', () => {
   assert.deepEqual(LIVE_ZONE_SIZES.map(({ zoneWidth, zoneHeight }) => `${zoneWidth}x${zoneHeight}`), ['12x6', '24x12', '36x18']);
@@ -25,33 +25,34 @@ test('a room can be generated at each authored size, and only those', () => {
 });
 
 test('a room refuses a map whose library is not the one it serves', () => {
-  const plain = { ...liveChain(), library: bundledLibrary(liveChainParams()) };
+  const plain = liveChain(), refused = "the library isn't the one this server's rooms use";
   const params = { buildingStyles: 'storefront: violet-brick' }, styled = { ...plain, library: liveLibrary(liveChainParams(), params) };
   assert.deepEqual(liveRecipeMismatch(plain), []);
   assert.deepEqual(liveRecipeMismatch(styled, undefined, params), []);
-  assert.deepEqual(liveRecipeMismatch(styled), ["the library isn't the bundled one"]);
-  assert.equal(liveRecipeMismatch(plain, undefined, params).length, 1);
-  const preview = { ...plain, library: experimentLibrary(plain.library, PREVIEW_EXPERIMENTS) };
-  assert.deepEqual(liveRecipeMismatch(preview, undefined, PREVIEW_EXPERIMENTS), []);
-  assert.equal(liveRecipeMismatch(plain, undefined, PREVIEW_EXPERIMENTS).length, 1);
-  assert.equal(liveRecipeMismatch(preview).length, 1);
+  assert.deepEqual(liveRecipeMismatch(styled), [refused]);
+  assert.deepEqual(liveRecipeMismatch(plain, undefined, params), [refused]);
+  assert.deepEqual(liveRecipeMismatch({ ...plain, library: bundledLibrary(liveChainParams()) }), [refused], 'the chain\'s own library, without the room\'s switches');
 });
 
-test('a room with a rounded edge plays only maps with that edge (#2225)', () => {
-  const edge = { arenaEdge: 'enclosing' }, stated = (params, regionParams) =>
-    ({ ...liveChain(), layout: { ...liveChain().layout, params }, library: liveLibrary(params, regionParams) ?? bundledLibrary(params) });
-  const stepped = stated(liveChainParams(), {}), rounded = stated(liveChainParams(undefined, undefined, edge), edge);
-  assert.deepEqual(liveRecipeMismatch(rounded, undefined, edge), []);
-  assert.equal(liveRecipeMismatch(rounded)[0], 'arenaEdge is enclosing; a room uses stepped');
-  assert.equal(liveRecipeMismatch(stepped, undefined, edge)[0], 'arenaEdge is stepped; a room uses enclosing');
-  // The edge and the region switches are independent, and `dev:preview` turns on both.
-  const both = stated(liveChainParams(undefined, undefined, PREVIEW_ROOM), PREVIEW_ROOM);
-  assert.deepEqual(liveRecipeMismatch(both, undefined, PREVIEW_ROOM), []);
-  assert.equal(liveRecipeMismatch(both, undefined, edge).length, 2, 'the library and the tier field differ');
+test('a room asks for the rounded edge, the smooth tier field and every region switch, and plays only such a map (#2228)', () => {
+  const { arenaEdge, tierField } = liveChainParams();
+  assert.deepEqual([arenaEdge, tierField], ['enclosing', 'smooth']);
+  const library = liveLibrary(liveChainParams());
+  for (const [name, { params }] of Object.entries(library.cellClasses))
+    for (const key of ['regionYards', 'hazardSites', 'sceneLighting']) assert.equal(params[key], 'on', `${name} ${key}`);
+  // Each one can be turned off alone, for a comparison, and a room refuses the result.
+  for (const [name, value, reason] of [['arenaEdge', 'stepped', 'arenaEdge is stepped; a room uses enclosing'], ['tierField', 'zones', 'tierField is zones; a room uses smooth'],
+    ...['regionYards', 'hazardSites', 'sceneLighting'].map(key => [key, 'off', "the library isn't the one this server's rooms use"])]) {
+    const without = { [name]: value }, params = liveChainParams(undefined, undefined, without);
+    const map = { ...liveChain(), layout: { ...liveChain().layout, params }, library: liveLibrary(params, without) };
+    assert.equal(liveRecipeMismatch(map)[0], reason);
+    assert.deepEqual(liveRecipeMismatch(map, undefined, without), []);
+  }
+  assert.deepEqual(Object.keys(ROOM_PARAMS), ['arenaEdge', 'tierField', 'regionYards', 'hazardSites', 'sceneLighting']);
 });
 
 test('the smooth tier field lies on the zones the generator tiers, at every size and with a margin round them', () => {
-  assert.equal(tierField(liveChainParams(), 48), undefined);
+  assert.equal(tierField(liveChainParams(undefined, undefined, { tierField: 'zones' }), 48), undefined);
   for (const size of LIVE_ZONE_SIZES) for (const arenaEdge of ['stepped', 'enclosing']) {
     const params = liveChainParams(undefined, size, { arenaEdge, tierField: 'smooth' }), field = tierField(params, 48);
     const mix = (x, y) => smoothMix(field, { x: x * 48, y: y * 48 });
@@ -67,7 +68,7 @@ test('the smooth tier field lies on the zones the generator tiers, at every size
 test('a room checks its map at the bodies its content states alone, and at the default sizes otherwise (#1982)', () => {
   const content = defaultContent(), { geometry } = content.actorPhysics;
   assert.equal(liveChainParams(content).contestantBody, undefined, 'legacy sizes give no body params');
-  assert.deepEqual(liveChainParams(contentById('content-21')), liveChainParams(content), 'older routes fit the same reserved starts');
+  assert.deepEqual(liveChainParams(contentById('content-21')), liveChainParams(contentById('content-23')), 'older routes fit the same reserved starts');
   const custom = structuredClone(content);
   custom.actorPhysics.geometry.gladiator.legacy.navigationClearance = 24;
   custom.respawn.clearance = 30;

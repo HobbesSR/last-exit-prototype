@@ -14,7 +14,7 @@ import { identifyItems } from './item-identity.js';
  */
 function cast(map, content, actors) {
   const contestants = actors.filter(a => a.role === 'contestant'), gladiators = actors.filter(a => a.role === 'gladiator');
-  const roster = { contestants: contestants.map((_, i) => `C${i}`), gladiators: gladiators.map((a, i) => ({ name: `G${i}`, kit: a.kit ?? 'warden' })) };
+  const roster = { contestants: contestants.map((_, i) => `C${i}`), gladiators: gladiators.map((a, i) => ({ name: `G${i}`, kit: a.kit ?? Object.keys(content.kits)[0] })) };
   map.spawns = contestants.map(({ x, y }) => ({ x, y }));
   map.hunterSpawns = gladiators.map(({ x, y }) => ({ x, y }));
   // A roster place's id is its role's initial and its index in the role (state.ts).

@@ -47,8 +47,9 @@ export const reusedMap = (_seed, size = DEFAULT_LIVE_ZONE_SIZE) => Promise.resol
 
 /** Open ground with a separate spawn for every seat in the shipped roster. */
 export function roomPolicyMap(seed) {
-  const spawns = Array.from({ length: 8 }, (_, i) => ({ x: 96 + i * 192, y: 96 }));
-  const hunterSpawns = Array.from({ length: 3 }, (_, i) => ({ x: 96 + i * 192, y: 1440 }));
+  const { contestants, gladiators } = defaultContent().roster, at = (y) => (_, i) => ({ x: 96 + i % 8 * 192, y: y + 960 * Math.floor(i / 8) });
+  const spawns = contestants.map(at(96));
+  const hunterSpawns = gladiators.map(at(1440));
   return arena({ cols: 8, rows: 8, seed, spawns, hunterSpawns }).map;
 }
 

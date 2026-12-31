@@ -71,19 +71,19 @@ X X 5 X X
 
 <a id="rounded-edge"></a>
 
-### Rounded edge (experimental, off by default)
+### Rounded edge
 
 Corey, 2026-12-28: the stepped diamond is "a core structure", and around it goes "a rounded
 diamond", with "geometry that generally follows the curve". [#2225](/corey/astra_test/issues/2225)
-tracks it. The `arenaEdge` param turns it on. Absent or `stepped`, maps are unchanged. A server gives its rooms the enclosing edge
-with `--arena-edge=enclosing`, which `npm run dev:preview` includes ([22.3](22.3-server.md#region-playtests)).
+tracks it. The `arenaEdge` param turns it on. Every room asks for the enclosing edge
+(Corey, 2026-12-30, [22.3](22.3-server.md#region-playtests)). In the map chain it is off by default: absent or `stepped`, maps are unchanged.
 
 - **The curve** is a superellipse with exponent 1.3 (Corey's number), stretched to the map's
   proportions. Generation may not raise to a fractional power
   ([53](53-map-artifacts-and-tools.md#one-seed-decides-the-whole-map)), so `map/tools/bake-arena-curve.mts` bakes it
   into the points of `map/macro/content/arena-curve.json`. Those points, joined by straight
   lines, are its one definition. To try another exponent, bake again.
-- **Two sizes.** Corey chose `enclosing` (2026-12-29). `inscribed` stays behind the param until a rounded map is adopted.
+- **Two sizes.** Corey chose `enclosing` (2026-12-29). `inscribed` stays behind the param until the chain's own default changes.
   - `inscribed` fits the curve in the map's bounds, as he first described it. It passes a little inside the
     core, so the four end zones stand past it as stubs. It adds 23% more ground.
   - `enclosing` scales it up 9% to pass through the end zones' corners, and nothing stands past
@@ -108,8 +108,7 @@ with `--arena-edge=enclosing`, which `npm run dev:preview` includes ([22.3](22.3
   Quotas are unchanged, so set pieces are spread thinner.
 - **Loot and danger** read a fifth of the whole map's frame ([14.1](14.1-equipment-and-loot.md)), and the enclosing
   curve's margin widens that frame, so near the zone lines a site can roll as the next zone's. [42.101](42.101-curved-arena-edge.md#in-the-game)
-  has the size of it. The [smooth tier field](14.1-equipment-and-loot.md#smooth-tier-field) lies on the zones instead. Adopt it
-  no later than the edge.
+  has the size of it. The [smooth tier field](14.1-equipment-and-loot.md#smooth-tier-field) lies on the zones instead, and rooms use both.
 
 `map/macro/src/chain/arena-edge.ts` owns all of this. [42.101](42.101-curved-arena-edge.md) measures it.
 

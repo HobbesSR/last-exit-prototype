@@ -11,10 +11,10 @@ function differing() {
   const content = structuredClone(defaultContent());
   content.id = 'test-content-b';
   content.weapons.pistol.name = 'Sidearm'; content.weapons.pistol.ammo = 7;
-  content.kits.warden.name = 'Guard'; content.kits.warden.skill = 'Stomp';
-  delete content.kits.striker;
+  content.kits.pyromaniac.name = 'Guard'; content.kits.pyromaniac.skill = 'Stomp';
+  delete content.kits.brawler;
   content.roster.contestants = ['Ada', 'Bo', 'Cy'];
-  content.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
+  content.roster.gladiators = [{ name: 'ONE', kit: 'pyromaniac' }, { name: 'TWO', kit: 'frost' }];
   content.durationTicksBySize = { '12x6': 3000 };
   return content;
 }
@@ -28,14 +28,14 @@ test('a room describes the content it pins, on every welcome and ready and once 
     assert.equal(expected.contentId, 'test-content-b');
     assert.equal(expected.durationTicks, 3000);
     assert.deepEqual(expected.capacity, { contestant: 3, gladiator: 2 });
-    assert.deepEqual(expected.kits.map(k => k.id), ['warden', 'specter', 'hook']);
+    assert.deepEqual(expected.kits.map(k => k.id), ['hook', 'pyromaniac', 'frost']);
     assert.deepEqual(room.presentation, expected);
     const carries = (message, what) => {
       assert.equal(message.contentId, 'test-content-b', what);
       assert.deepEqual(readPresentation(message.presentation, message.contentId), expected, what);
     };
 
-    const owner = h.joined(room, { ownerKey: room.ownerKey, role: 'gladiator', kit: 'striker' });
+    const owner = h.joined(room, { ownerKey: room.ownerKey, role: 'gladiator', kit: 'brawler' });
     const spectator = h.joined(room, { ownerKey: room.ownerKey, mode: 'spectator' });
     const dev = h.joined(room, { mode: 'dev' });
     for (const [peer, what] of [[owner, 'player'], [spectator, 'spectator'], [dev, 'dev']]) {
@@ -45,7 +45,7 @@ test('a room describes the content it pins, on every welcome and ready and once 
       if (what !== 'player') assert.equal(welcome.map, null);
       carries(welcome, `${what} welcome`);
     }
-    assert.equal(room.seats.player(owner.session.playerId).kit, 'warden', 'a kit the content lacks falls back to one it offers');
+    assert.equal(room.seats.player(owner.session.playerId).kit, 'pyromaniac', 'a kit the content lacks falls back to one it offers');
     assert.deepEqual(owner.messages.findLast(m => m.type === 'lobby').capacity, { contestant: 3, gladiator: 2 }, 'lobby capacity keeps its shape');
 
     deliver(generatedMap(9)); await room.ready;

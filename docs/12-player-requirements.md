@@ -16,7 +16,7 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 | P-07 | There are few escape places. | Three single-use exits each take one battery charge (F-03). | Implemented |
 | P-08 | Gladiators have distinct kits. Each contestant death earns every gladiator a card choice at a station. | [12.1](12.1-gladiator-kits.md) describes the design. The default still uses personal kill growth. | F-26 and F-27 playable in [14.2](14.2-gladiator-overhaul.md) |
 | P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented. F-28 playable in [14.2](14.2-gladiator-overhaul.md#recovery-travel-and-return) |
-| P-10 | Stealth and detection are legible. | Gladiator scan reveals contestants; sensor/sneak mechanics remain supported in legacy maps, and the `hazardSites` experiment places cameras on chain maps ([14](14-match-rules.md#authored-hazards-1936)). | Partial in live chain |
+| P-10 | Stealth and detection are legible. | Gladiator scan reveals contestants; sensor/sneak mechanics remain supported in legacy maps, and `hazardSites` places cameras on chain maps ([14](14-match-rules.md#authored-hazards-1936)). | Partial in live chain |
 | P-11 | Solid obstacles block vision and projectile travel. | Solid walls and closed doors occlude; windows pass sight and shots but block bodies and item interactions. | Implemented |
 | P-12 | Desktop controls separate movement and aim. | WASD/arrow movement and pointer aim; left mouse fires. | Implemented |
 | P-13 | Touch controls support simultaneous movement and aim/fire. | Independent virtual sticks are tested with two concurrent touch contacts. | Implemented |

@@ -1,14 +1,14 @@
 // Matched live audit for the region experiments (#1936, #2228). From the repository root:
-// node tools/region-pass.mjs [--size=24x12] [--mode=off,preview] [--out=test-results/pass] 1 10 15
-// `preview` is the region switches alone, on the stepped map. `room` is all that dev:preview turns on.
+// node tools/region-pass.mjs [--size=24x12] [--mode=off,switches] [--out=test-results/pass] 1 10 15
+// `room` is the map a room plays. Every other mode is on the stepped map with zone tiers: `off` has no region switch,
+// `switches` has all three, and the rest have one each.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { generate } from '../map/chain.ts';
 import { resolveHazards } from '../map/hazards.ts';
 import { openCells } from '../map/kernel/sealed.ts';
-import { liveChainParams, liveLibrary, liveMapFromBuilt, LIVE_ZONE_SIZES, liveSeed, zoneSizeName } from '../map/live.ts';
+import { generateLiveChain, liveMapFromBuilt, LIVE_ZONE_SIZES, liveSeed, zoneSizeName } from '../map/live.ts';
 import { macroLighting } from '../map/macro-light.ts';
 import { builtMapFrame } from '../map/micro/adapter.ts';
 import { composeRegions } from '../map/micro/compose.ts';
@@ -18,7 +18,6 @@ import { hazardReservation } from '../map/micro/hazards.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands } from '../map/micro/portals.ts';
 import { sealedShapes } from '../map/micro/sealed.ts';
-import { PREVIEW_EXPERIMENTS, PREVIEW_ROOM } from '../map/tools/lab-state.ts';
 import { tierField } from '../map/tier-field.ts';
 import { ROOF_CELL_SIZE } from '../shared/map/element.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -28,10 +27,12 @@ import { defaultContent } from '../shared/simulation/content.ts';
 import { lootReachable, lootRoofMap, lootShape } from '../tests/helpers/loot-shape.js';
 
 const { positionals: seeds, values } = parseArgs({ allowPositionals: true, options: {
-  size: { type: 'string', default: '12x6' }, mode: { type: 'string', default: 'off,preview' }, out: { type: 'string' },
+  size: { type: 'string', default: '12x6' }, mode: { type: 'string', default: 'off,switches' }, out: { type: 'string' },
 } });
 const size = LIVE_ZONE_SIZES.find(s => zoneSizeName(s) === values.size);
-const options = { off: {}, yards: { regionYards: 'on' }, sites: { hazardSites: 'on' }, scenes: { sceneLighting: 'on' }, preview: PREVIEW_EXPERIMENTS, room: PREVIEW_ROOM };
+const off = { arenaEdge: 'stepped', tierField: 'zones', regionYards: 'off', hazardSites: 'off', sceneLighting: 'off' };
+const options = { off, yards: { ...off, regionYards: 'on' }, sites: { ...off, hazardSites: 'on' }, scenes: { ...off, sceneLighting: 'on' },
+  switches: { ...off, regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' }, room: {} };
 const modes = values.mode.split(',');
 assert.ok(size && modes.every(m => Object.hasOwn(options, m)) && seeds.length && seeds.every(s => liveSeed(s) !== null),
   'Supply one or more room seeds. Modes: ' + Object.keys(options).join(', '));
@@ -179,9 +180,9 @@ function checkHazards(seed, built, map, origin, field) {
 }
 
 function measure(seed, mode) {
-  const params = liveChainParams(content, size, options[mode]), chain = generate(seed, params, liveLibrary(params, options[mode]));
+  const chain = generateLiveChain(seed, content, size, options[mode]);
   const built = composeRegions(chain.results);
-  const frame = builtMapFrame(built), field = tierField(params, built.cellSize);
+  const frame = builtMapFrame(built), field = tierField(chain.layout.params, built.cellSize);
   const map = liveMapFromBuilt(seed, built, content, macroLighting(chain, frame.origin), field);
   validateBodyTemplates(content, map);
   const problems = diagnoseBuiltMap(built);

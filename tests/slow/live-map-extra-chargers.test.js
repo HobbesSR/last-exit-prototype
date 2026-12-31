@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
-import { generate } from '../../map/chain.ts';
+import { generateLiveChain, liveMapFromBuilt } from '../../map/live.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 import { disposePhysics, setInput, step } from '../../shared/simulation.ts';
@@ -11,7 +10,7 @@ import { now, stagePhysics } from '../helpers/scenario.js';
 // Chargers a plant sites besides the map's dedicated ones (#1834, 54.2), through the live adapter and a match, on
 // seed 1's map with its plants. Seed 1 has several, so their order and ids matter.
 
-const results = generate('1', liveChainParams()).results;
+const results = generateLiveChain('1').results;
 const plants = results.filter(result => result.brief.type === 'plant').map(result => result.brief.id);
 const without = kind => composeRegions(results.map(result => ({ ...result, coreElements: result.coreElements.filter(site => site.kind !== kind) })));
 const works = liveMapFromBuilt(1, composeRegions(results)), dedicated = liveMapFromBuilt(1, without('extra-charger'));

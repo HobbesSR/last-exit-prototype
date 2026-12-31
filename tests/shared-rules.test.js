@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, snapshot, stateOf, step, setInput } from '../shared/simulation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
-import { contentReach, defaultContent } from '../shared/simulation/content.ts';
+import { contentById, contentReach, defaultContent } from '../shared/simulation/content.ts';
 import { reachLimit } from '../shared/config/reach.ts';
 import { nearbyGate } from '../shared/gate-query.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -128,8 +128,9 @@ test('a started match keeps the doors\' state in the core, and the frame follows
   });
 });
 
-test('a rail station carries a gladiator when in reach', async () => {
-  await dispose(await arena({ stations: [{ id: 'clear', x: 3000, y }, { id: 'far', x: 1800, y }], role: 'gladiator' }), ({ s, p }) => {
+// Since content-24 a gladiator picks a station and travels for a time (gladiator-station.test.js).
+test('before content-24, a rail station carries a gladiator at once when in reach', async () => {
+  await dispose(await arena({ stations: [{ id: 'clear', x: 3000, y }, { id: 'far', x: 1800, y }], role: 'gladiator', content: contentById('content-23') }), ({ s, p }) => {
     press(s, p, { interact: true });
     assert.deepEqual([now(s, p).x, Math.round(now(s, p).y)], [1800, y], 'carries the gladiator to the destination station');
   });

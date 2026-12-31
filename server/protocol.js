@@ -153,8 +153,8 @@ export function roomSeed(body) {
 }
 export const ROOM_SIZE_NAMES = LIVE_ZONE_SIZES.map(zoneSizeName);
 // The size a room is created at, written like `24x12`; null when the request names one that isn't authored.
-export function roomSize(body) {
-  if (body?.size === undefined) return DEFAULT_LIVE_ZONE_SIZE;
+export function roomSize(body, fallback = DEFAULT_LIVE_ZONE_SIZE) {
+  if (body?.size === undefined) return fallback;
   return LIVE_ZONE_SIZES.find(size => zoneSizeName(size) === body.size) ?? null;
 }
 // A room's name (17.4 #9): free text, trimmed, at most MAX_ROOM_NAME characters. Null when the request

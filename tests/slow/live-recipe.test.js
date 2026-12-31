@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveChainParams, liveMismatch, liveRecipeMismatch, liveSeed } from '../../map/live.ts';
-import { generate } from '../../map/chain.ts';
+import { generateLiveChain, liveMismatch, liveRecipeMismatch, liveSeed } from '../../map/live.ts';
 
 // Moved from tests/live-map.test.js (#849): liveMismatch regenerates seed 1's chain to compare, so this
 // builds two game maps, slow-tier work (31). The turned slot is compared with this chain, passed as `fresh` (#822).
 let seedOneChain;
-const liveChain = () => seedOneChain ??= generate('1', liveChainParams());
+const liveChain = () => seedOneChain ??= generateLiveChain('1');
 
 test("a chain map the Map Lab calls live names a room seed and recipe, and only the seed's own map passes", () => {
   const chain = liveChain();

@@ -27,13 +27,13 @@ for (const threads of [false, true]) {
     try {
       const held = heldMap(), room = h.service.makeRoom(9, false, undefined, held.promise);
       const owner = h.join(room, { ownerKey: room.ownerKey, name: 'Owner' });
-      const striker = h.join(room, { role: 'gladiator', kit: 'striker', name: 'Striker' });
+      const striker = h.join(room, { role: 'gladiator', kit: 'brawler', name: 'Striker' });
       const gone = h.join(room, { name: 'Gone' });
       await until(() => gone.has('welcome') && owner.has('welcome') && striker.has('welcome'), 'first welcomes');
       h.service.disconnect(gone.session);
       const late = h.join(room, { name: 'Late' });
       await until(() => late.has('welcome'), 'late welcome');
-      late.send({ type: 'choose', role: 'gladiator', kit: 'specter' });
+      late.send({ type: 'choose', role: 'gladiator', kit: 'frost' });
       owner.send({ type: 'choose', role: 'gladiator' }); owner.send({ type: 'choose', role: 'contestant' });
       const back = h.join(room, { resumeKey: striker.welcome().resumeKey });
       await until(() => back.has('welcome'), 'resumed welcome');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveMap, liveChainParams, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
-import { generate, generateMacro } from '../../map/chain.ts';
+import { generateLiveChain, generateLiveMap, liveChainParams, liveLibrary, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
+import { generateMacro } from '../../map/chain.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
 import { trunkContainers } from '../../shared/simulation/containers.ts';
@@ -18,7 +18,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // (31, #1071). That it is the map a room generates from seed 1 is tests/slow/live-map-adapter.test.js's
 // claim. No case mutates it.
 let defaultMap, defaultChain, defaultBuilt;
-const liveChain = () => defaultChain ??= generate('1', liveChainParams());
+const liveChain = () => defaultChain ??= generateLiveChain('1');
 const liveBuilt = () => defaultBuilt ??= composeRegions(liveChain().results);
 const live = () => defaultMap ??= liveMapFromBuilt(1, liveBuilt());
 
@@ -56,7 +56,7 @@ test('combat-neutralized bots fill every extraction slot on representative live 
 // not these briefs, and the adapter has no size branch beyond the frame (#822).
 test('at the larger authored size macro states a room recipe, and its briefs give the room frame', () => {
   const size = LIVE_ZONE_SIZES[1];
-  const chain = generateMacro('1', liveChainParams(defaultContent(), size));
+  const params = liveChainParams(defaultContent(), size), chain = generateMacro('1', params, liveLibrary(params));
   assert.deepEqual(liveRecipeMismatch(chain), []);
   const { width, height } = builtMapFrame({ cellSize: chain.cellSize, regions: mapViews(chain).briefs.map(brief => ({ brief })) });
   assert.deepEqual([width, height], [34560, 17280]);
@@ -64,7 +64,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-16');
+  assert.equal(map.generator, 'chain-live-17');
   assert.deepEqual([map.width, map.height], [17280, 8640]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);

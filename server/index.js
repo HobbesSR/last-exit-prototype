@@ -6,6 +6,8 @@ import { networkInterfaces } from 'node:os';
 import { HZ } from '../shared/simulation/rules.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { parseClassStyles } from '../map/micro/building/styles.ts';
+import { DEFAULT_LIVE_ZONE_SIZE, GAME_ZONE_SIZE } from '../map/live.ts';
+import { ROOM_PARAMS } from '../map/room-params.ts';
 import * as profiler from '../shared/profiler.ts';
 import { createFileReplayStore } from './replay-store.js';
 import { createRoomService } from './room-service.js';
@@ -19,13 +21,6 @@ import { NOTICES_URL, serveSharedModules, VENDOR_DIRECTORIES, VENDOR_MODULES } f
 import { devToolsPolicy } from './protocol.js';
 export { EMPTY_ROOM_GRACE_MS } from './room-service.js';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const regionFlags = {
-  '--arena-edge=enclosing': ['arenaEdge', 'enclosing'],
-  '--tier-field=smooth': ['tierField', 'smooth'],
-  '--region-yards=on': ['regionYards', 'on'],
-  '--hazard-sites=on': ['hazardSites', 'on'],
-  '--scene-lighting=on': ['sceneLighting', 'on'],
-};
 
 function lanUrls(port) {
   const urls = [];
@@ -59,10 +54,11 @@ function printListeningUrls(host, port, policy) {
  * thread: for tests and tools that reach into a live room through `rooms` (its `game`), which a threaded room
  * does not offer. `generateMap` replaces the worker, for tests that need to control generation. `mapPool` is how many maps
  * to keep ready per size (#266); none unless asked, so tests and benchmarks run without background generation.
+ * `defaultSize` is a room's size when none is named: the smallest unless given, and the command line gives `GAME_ZONE_SIZE`.
  * `edgeLink` is the loopback TCP port (0 for any) where the Rust edge connects (24.5).
  * `content` supplies new rooms' content for tests. `contentId` pins a shipped set for rooms and map workers.
  */
-export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, regionParams = undefined, mapPool = 0, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
+export async function createArenaServer({ replayDir = path.join(ROOT, 'replays'), profile = process.env.PROFILE === '1', profileSummary = true, devTools = process.env.DEV_TOOLS, generateMap, regionParams = undefined, mapPool = 0, defaultSize = DEFAULT_LIVE_ZONE_SIZE, content, contentId, matchFactory, strictProtocol = false, roomThreads = true, wireKey = 'random', edgeLink = 0 } = {}) {
   if (content && contentId) throw new Error('Choose either content or contentId.');
   const selectedContent = contentId ? contentById(contentId) : undefined;
   profiler.enable(profile);
@@ -72,9 +68,9 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
   const maps = generateMap ? null : createMapGenerator(selectedContent, regionParams);
   // The pool refills on its own worker, so a room asking for a particular seed never queues behind it.
   const poolMaps = mapPool > 0 && !generateMap ? createMapGenerator(selectedContent, regionParams) : null;
-  const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool }) : null;
+  const pool = mapPool > 0 ? createMapPool({ generate: generateMap ?? poolMaps.generate, perSize: mapPool, defaultSize }) : null;
   const service = createRoomService({ replays, devTools: policy, content: selectedContent ? () => selectedContent : content, matchFactory, strictProtocol, threads: roomThreads, wireKey });
-  const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy });
+  const directory = createRoomDirectory({ host: service, generateMap: generateMap ?? maps.generate, pool, devTools: policy, defaultSize });
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2kb', inflate: false }));
@@ -110,8 +106,7 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev', (req, res) => res.sendFile('public/dev/index.html', { root: ROOT }));
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
-    const experiments = Object.fromEntries(Object.values(regionFlags).filter(([name]) => regionParams?.[name]).map(([name]) => [name, regionParams[name]]));
-    if (regionParams?.buildingStyles) experiments.buildingStyles = regionParams.buildingStyles;
+    const experiments = Object.fromEntries([...Object.keys(ROOM_PARAMS), 'buildingStyles'].map(name => [name, regionParams?.[name] ?? ROOM_PARAMS[name]]).filter(([, value]) => value && value !== 'off'));
     app.get('/dev/experiments.json', (req, res) => res.json(experiments));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
     app.get('/dev/micro', (req, res) => res.sendFile('public/micro-lab.html', { root: ROOT }));
@@ -166,19 +161,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`EDGE_LINK_PORT must be a port number from 0 to 65535, not ${JSON.stringify(process.env.EDGE_LINK_PORT)}.`); process.exit(1);
   }
   // A process-wide opt-in pins both rooms and freshly generated maps to the same shipped content.
-  // The environment wins, so `dev:preview` can run another set than the one it names.
+  // The environment wins over the argument.
   const contentPrefix = '--content=', stylePrefix = '--building-styles=', lightFlag = '--region-light=types';
   const args = process.argv.slice(2);
   const contentId = process.env.LAST_EXIT_CONTENT || args.findLast(arg => arg.startsWith(contentPrefix))?.slice(contentPrefix.length) || undefined;
-  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !Object.hasOwn(regionFlags, arg) && !arg.startsWith(stylePrefix) && !arg.startsWith(contentPrefix));
-  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, ${lightFlag} to light regions by type, or --content=id for a content set. Preview flags are ${Object.keys(regionFlags).join(', ')}.`);
+  const unknown = args.find(arg => arg !== '--lan' && !arg.startsWith('--dev-tools=') && arg !== lightFlag && !arg.startsWith(stylePrefix) && !arg.startsWith(contentPrefix));
+  if (unknown) throw new Error(`Unknown argument ${JSON.stringify(unknown)}. Use --building-styles=class:style for a style override, ${lightFlag} to light regions by type, or --content=id for a content set.`);
   const styleArgs = args.filter(arg => arg.startsWith(stylePrefix));
   if (styleArgs.length > 1) throw new Error('Pass --building-styles only once.');
   const buildingStyles = styleArgs[0]?.slice(stylePrefix.length);
   if (buildingStyles !== undefined) parseClassStyles(buildingStyles);
   const regionParams = { buildingStyles, regionLight: args.includes(lightFlag) };
-  for (const [flag, [name, value]] of Object.entries(regionFlags)) if (args.includes(flag)) regionParams[name] = value;
-  const arena = await createArenaServer({ devTools, mapPool, edgeLink, contentId, regionParams });
+  const arena = await createArenaServer({ devTools, mapPool, defaultSize: GAME_ZONE_SIZE, edgeLink, contentId, regionParams });
   const lan = process.argv.includes('--lan') || process.env.LAN === '1';
   const host = process.env.HOST || (lan ? '0.0.0.0' : '127.0.0.1');
   // The default starts at 3100, clear of the commonly taken 3000. An explicit PORT (e.g. a worktree's .env.local) is

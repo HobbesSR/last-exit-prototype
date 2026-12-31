@@ -18,7 +18,7 @@ import { chainMapToBson, chainMapToJson } from "../../macro/src/chain/saving.ts"
 import { mapViews } from "../../macro/src/chain/map.ts";
 import { GAME_ENGINES } from "../../engines.ts";
 import { measureRoutes } from "../routes.ts";
-import { liveChainParams } from "../../live.ts";
+import { generateLiveChain } from "../../live.ts";
 // @ts-expect-error The test helpers are JavaScript without declarations.
 import { collectBrowserErrors, serveDevWithBrowser } from "../../../tests/helpers/browser.js";
 
@@ -2579,7 +2579,7 @@ try {
   // A room's map doesn't keep regions; its playable mask is every region's cells, so the
   // regions match when the masks do.
   assert.deepEqual(played.playableArea, playable.world.playableArea);
-  assert.equal(playable.builtRegions, generate("4217", liveChainParams()).results.length);
+  assert.equal(playable.builtRegions, generateLiveChain("4217").results.length);
   await room.screenshot({ path: `${OUT}/play-room.png` });
   await room.close();
   // A larger authored size is a room's too, and the link carries it: the room opens at the size
@@ -2614,7 +2614,7 @@ try {
   // misalign its sides with its neighbours' (or the map's outside), which a load refuses, so pick a
   // slot whose alternate orientation still derives briefs. `mapViews` is lazy: reading `.briefs`
   // runs the same resolution and brief derivation the loader's does, where a refused seam throws.
-  const turned = generate("4217", liveChainParams());
+  const turned = generateLiveChain("4217");
   const byDesign = new Map(turned.library.tiles.map((tile) => [tile.id, tile]));
   let turnedIndex = -1;
   for (let i = 0; i < turned.layout.slots.length; i++) {

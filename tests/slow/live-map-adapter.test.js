@@ -1,8 +1,7 @@
 import { itemLabel } from '../../shared/item-instances.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
-import { generate } from '../../map/chain.ts';
+import { generateLiveChain, generateLiveMap, liveMapFromBuilt } from '../../map/live.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { createMatch } from '../../server/match.js';
@@ -12,7 +11,7 @@ import { loadMapWeapons } from '../../shared/simulation/ammo.ts';
 // map is the one a room generates is held here; tests/slow/live-map.test.js leans on it. One build of
 // seed 1's chain serves the file; no case mutates it.
 let defaultBuilt;
-const liveBuilt = () => defaultBuilt ??= composeRegions(generate('1', liveChainParams()).results);
+const liveBuilt = () => defaultBuilt ??= composeRegions(generateLiveChain('1').results);
 const live = () => liveMapFromBuilt(1, liveBuilt());
 
 test('the adapter is deterministic, content-sized, and is the default match map', async () => {

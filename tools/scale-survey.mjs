@@ -14,8 +14,7 @@ import { parseArgs } from 'node:util';
 import { buildPlaceable, PLACEABLES } from '../map/micro/placeables/index.ts';
 import { elementShapes } from '../map/micro/geometry.ts';
 import { portalStands } from '../map/micro/portals.ts';
-import { generate } from '../map/chain.ts';
-import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
+import { generateLiveChain, liveMapFromBuilt } from '../map/live.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { builtMapFrame } from '../map/micro/adapter.ts';
 import { authoredProps } from '../shared/simulation/body-templates.ts';
@@ -105,7 +104,7 @@ if (flags.search) {
 }
 
 if (flags.regions) for (const seed of positionals.map(Number)) {
-  const params = liveChainParams(), { results } = generate(seed, params);
+  const { results } = generateLiveChain(seed);
   const built = composeRegions(results), { origin } = builtMapFrame(built), map = liveMapFromBuilt(seed, built);
   const count = {};
   const bodies = [...(map.containers ?? []).filter(c => c.kind !== 'trunk').map(c => ({ ...containerBody(c), owner: { kind: 'container', variant: c.kind, opened: false } })),

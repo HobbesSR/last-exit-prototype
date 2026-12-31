@@ -17,7 +17,7 @@ const y = 576, away = 1000;
 function parts(obstacles = []) {
   const { map } = openField(2000, { obstacles });
   map.spawns = [{ x: 660, y }, { x: 600, y: 760 }]; map.hunterSpawns = [{ x: 600, y }];
-  return { map, content: { ...defaultContent(), roster: { contestants: ['C0', 'C1'], gladiators: [{ name: 'G0', kit: 'warden' }] } } };
+  return { map, content: { ...defaultContent(), roster: { contestants: ['C0', 'C1'], gladiators: [{ name: 'G0', kit: 'pyromaniac' }] } } };
 }
 function seat(s) {
   const attacker = s.players.find(p => p.role === 'gladiator');

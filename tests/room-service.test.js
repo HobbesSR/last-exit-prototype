@@ -12,15 +12,15 @@ test('three hunter places are advertised, admitted, reclaimed and recorded', asy
   const h = roomHarness({ fixtureMap: roomPolicyMap }), room = await h.created(9);
   try {
     const owner = h.joined(room, { ownerKey: room.ownerKey });
-    const hunters = ['warden', 'specter', 'striker'].map(kit => h.joined(room, { role: 'gladiator', kit }));
+    const hunters = ['pyromaniac', 'frost', 'brawler'].map(kit => h.joined(room, { role: 'gladiator', kit }));
     const lobby = owner.messages.filter(m => m.type === 'lobby').at(-1);
-    assert.deepEqual(lobby.capacity, { contestant: 8, gladiator: 3 });
+    assert.deepEqual(lobby.capacity, { contestant: 15, gladiator: 3 });
     assert.equal(lobby.players.filter(p => p.role === 'gladiator').length, 3);
     assert.ok(hunters.every(p => p.session.playerId));
     // Before the start a full side places the player on the other, where the lobby lets them change (#235).
     const fourth = h.joined(room, { role: 'gladiator' });
     assert.equal(room.match.player(fourth.session.playerId).role, 'contestant');
-    fourth.send({ type: 'choose', role: 'gladiator', kit: 'specter' });
+    fourth.send({ type: 'choose', role: 'gladiator', kit: 'frost' });
     assert.match(fourth.messages.at(-1).message, /No gladiator places/);
     assert.equal(fourth.messages.at(-1).ok, false);
     h.service.disconnect(fourth.session);
@@ -28,7 +28,7 @@ test('three hunter places are advertised, admitted, reclaimed and recorded', asy
     h.service.disconnect(third.session);
     const resumed = h.joined(room, { resumeKey: welcome.resumeKey });
     assert.equal(resumed.session.playerId, welcome.id);
-    assert.equal(room.match.player(welcome.id).kit, 'striker');
+    assert.equal(room.match.player(welcome.id).kit, 'brawler');
     owner.send({ type: 'start' });
     const writer = h.writers.get(room.id);
     assert.equal(writer.header.contentId, defaultContent().id);
@@ -49,14 +49,14 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
     const before = room.match.player(id);
     assert.equal(before.role, 'contestant');
 
-    runner.send({ type: 'choose', role: 'gladiator', kit: 'striker' });
-    assert.deepEqual(room.match.player(id), { id, name: 'Runner', role: 'gladiator', kit: 'striker' }, 'the same player, now a hunter');
+    runner.send({ type: 'choose', role: 'gladiator', kit: 'brawler' });
+    assert.deepEqual(room.match.player(id), { id, name: 'Runner', role: 'gladiator', kit: 'brawler' }, 'the same player, now a hunter');
     assert.equal(runner.messages.at(-1).type, 'lobby');
     // Shown in their new role in the waiting area (#236), never from the match place itself before the start.
     assert.ok(!runner.messages.some(m => m.type === 'ready'));
     h.wake(50);
-    assert.ok(runner.messages.findLast(m => m.type === 'state').state.players.some(p => p.id === id && p.role === 'gladiator' && p.kit === 'striker'), 'shown in the new role');
-    assert.deepEqual(owner.messages.findLast(m => m.type === 'lobby').players.find(p => p.id === id), { id, name: 'Runner', role: 'gladiator', kit: 'striker' });
+    assert.ok(runner.messages.findLast(m => m.type === 'state').state.players.some(p => p.id === id && p.role === 'gladiator' && p.kit === 'brawler'), 'shown in the new role');
+    assert.deepEqual(owner.messages.findLast(m => m.type === 'lobby').players.find(p => p.id === id), { id, name: 'Runner', role: 'gladiator', kit: 'brawler' });
     const players = room.game.players;
     assert.equal(new Set(players.map(p => p.id)).size, players.length, 'identifiers stay unique');
     // The contestant place they left is its roster bot again, where it stood.
@@ -64,12 +64,12 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
     const left = players.filter(p => p.role === 'contestant')[1], bot = fresh.filter(p => p.role === 'contestant')[1];
     assert.deepEqual(place(left), place(bot));
 
-    runner.send({ type: 'choose', role: 'gladiator', kit: 'specter' });
-    assert.equal(room.match.player(id).kit, 'specter', 'a kit changes in place');
+    runner.send({ type: 'choose', role: 'gladiator', kit: 'frost' });
+    assert.equal(room.match.player(id).kit, 'frost', 'a kit changes in place');
     runner.send({ type: 'choose', role: 'gladiator', kit: 'no-such-kit' });
-    assert.equal(room.match.player(id).kit, 'specter', 'a kit the content lacks is ignored');
+    assert.equal(room.match.player(id).kit, 'frost', 'a kit the content lacks is ignored');
     runner.send({ type: 'choose', role: 'gladiator' });
-    assert.equal(room.match.player(id).kit, 'specter', 'an omitted kit keeps the current kit');
+    assert.equal(room.match.player(id).kit, 'frost', 'an omitted kit keeps the current kit');
     runner.send({ type: 'choose', role: 'spectator' });
     assert.equal(runner.messages.at(-1).ok, false);
     assert.equal(room.match.player(id).role, 'gladiator');
@@ -77,10 +77,10 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
     owner.send({ type: 'start' });
     const commands = h.writers.get(room.id).frames[0].commands;
     assert.deepEqual(commands.filter(c => c.type === 'choose'), [
-      { type: 'choose', id, role: 'gladiator', kit: 'striker' },
-      { type: 'choose', id, role: 'gladiator', kit: 'specter' },
-      { type: 'choose', id, role: 'gladiator', kit: 'specter' },
-      { type: 'choose', id, role: 'gladiator', kit: 'specter' }
+      { type: 'choose', id, role: 'gladiator', kit: 'brawler' },
+      { type: 'choose', id, role: 'gladiator', kit: 'frost' },
+      { type: 'choose', id, role: 'gladiator', kit: 'frost' },
+      { type: 'choose', id, role: 'gladiator', kit: 'frost' }
     ]);
     runner.send({ type: 'choose', role: 'contestant' });
     assert.equal(room.match.player(id).role, 'gladiator', 'no change once the match has started');
@@ -90,18 +90,18 @@ test('a player changes role and kit in the lobby, freeing their place to its ros
 for (const type of ['join', 'match']) {
   test(`${type} and choose record the roles and kits admitted by pinned content`, async () => {
     const content = structuredClone(defaultContent());
-    delete content.kits.specter;
+    delete content.kits.frost;
     // Distinguish the destination bot's kit from both the join default and the player's previous kit.
-    content.roster.gladiators[0].kit = 'striker';
-    content.roster.gladiators[1].kit = 'warden';
+    content.roster.gladiators[0].kit = 'brawler';
+    content.roster.gladiators[1].kit = 'pyromaniac';
     const h = roomHarness({ fixtureMap: roomPolicyMap, content: () => content });
     try {
       const privateRoom = type === 'join' ? await h.created(9) : null;
       const requests = [
-        [{}, 'warden'],
+        [{}, 'warden'], // a contestant has no kit, so this placeholder need not be one the content carries
         [{ kit: 'hook' }, 'hook'],
         [{ kit: 'no-such-kit' }, 'warden'],
-        [{ kit: 'specter' }, 'warden']
+        [{ kit: 'frost' }, 'warden']
       ];
       const peers = requests.map(([options], index) => {
         const peer = h.peer();
@@ -121,9 +121,9 @@ for (const type of ['join', 'match']) {
 
       const actor = peers[1], id = actor.session.playerId;
       for (const [role, options, kit] of [
-        ['gladiator', { kit: 'no-such-kit' }, 'striker'],
+        ['gladiator', { kit: 'no-such-kit' }, 'brawler'],
         ['gladiator', { kit: 'hook' }, 'hook'],
-        ['gladiator', { kit: 'specter' }, 'hook'],
+        ['gladiator', { kit: 'frost' }, 'hook'],
         ['contestant', {}, 'warden']
       ]) {
         actor.send({ type: 'choose', role, ...options });
@@ -148,30 +148,30 @@ test('a private match already under way admits only the role asked for', async (
   } finally { await h.service.close(); }
 });
 
-test('matchmaking balances occupied fractions against three hunter places and fills all eleven slots', async () => {
+test('matchmaking balances occupied fractions against three hunter places and fills every slot', async () => {
   const h = roomHarness({ fixtureMap: roomPolicyMap });
   try {
     const match = role => { const p = h.peer(); p.send({ type: 'match', role }); return p; };
     const first = match('gladiator'), room = first.session.room;
     await room.ready;
-    // 3/8 contestants is above 1/3 hunters, but below the obsolete 1/2 fraction.
-    for (let i = 0; i < 3; i++) match('contestant');
+    // 6/15 contestants is above 1/3 hunters, but below the obsolete 1/2 fraction.
+    for (let i = 0; i < 6; i++) match('contestant');
     const balanced = match('any');
     assert.equal(room.match.player(balanced.session.playerId).role, 'gladiator');
     const third = match('gladiator');
     assert.equal(room.match.player(third.session.playerId).role, 'gladiator');
     const fallback = match('gladiator');
     assert.equal(room.match.player(fallback.session.playerId).role, 'contestant');
-    for (let i = 0; i < 4; i++) assert.equal(match('any').session.room, room);
-    assert.equal(room.match.roster().length, 11);
-    assert.notEqual(match('any').session.room, room, 'a full room cannot admit a twelfth player');
+    for (let i = 0; i < 8; i++) assert.equal(match('any').session.room, room);
+    assert.equal(room.match.roster().length, 18);
+    assert.notEqual(match('any').session.room, room, 'a full room cannot admit another player');
   } finally { await h.service.close(); }
 });
 
 test('match boundary preserves simulation output and returns detached commands, identities and maps', async () => {
   const match = await createMatch(9, undefined, generatedMap(9));
   try {
-    const actor = match.join('human', 'contestant', 'warden', 'Runner');
+    const actor = match.join('human', 'contestant', 'pyromaniac', 'Runner');
     actor.name = 'Changed';
     match.start();
     const accepted = match.acceptInput('human', { seq: 1, tick: 1, x: 1, interact: true, hp: 999 });

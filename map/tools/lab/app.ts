@@ -178,9 +178,10 @@ function fillExperiments(experiments: MapExperiments): void {
 
 /** A shared view must carry any departure from the bundled library,
  * including classes styled by a particular server. */
+// The switches are applied over this from their own controls.
 function libraryOverride(params: ChainParams, source: string): ChainLibrary | undefined {
   if (source === "draft") return chainDraft();
-  if (source === "room") return liveLibrary(params, { buildingStyles: roomExperiments.buildingStyles });
+  if (source === "room") return liveLibrary(params, { buildingStyles: roomExperiments.buildingStyles, regionYards: "off", hazardSites: "off", sceneLighting: "off" });
   return undefined;
 }
 

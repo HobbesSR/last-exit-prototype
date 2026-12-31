@@ -10,6 +10,7 @@ import { addMacroLight, macroLighting } from './macro-light.ts';
 import { regionTypeLightFields } from './micro/lighting.ts';
 import { placeLiveHazards } from './hazards.ts';
 import { tierField as tierFieldBox } from './tier-field.ts';
+import { ROOM_PARAMS } from './room-params.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -30,7 +31,7 @@ import type { BuiltMap, RegionElement } from './micro/types.ts';
 import type { Box, ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-16';
+const LIVE_MAP_VERSION = 'chain-live-17';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -40,9 +41,12 @@ export const LIVE_FACILITY_CLEARANCE = Object.freeze({ charger: 24, warp: 25 });
 /** A map's size in tile zones. */
 export interface ZoneSize { zoneWidth: number; zoneHeight: number }
 
-/** The sizes a room can be created at: the ones a library is authored for (51). The first is the default. */
+/** The sizes a room can be created at: the ones a library is authored for (51), smallest first. */
 export const LIVE_ZONE_SIZES: readonly ZoneSize[] = Object.freeze(CHAIN_LIBRARIES.map(({ zoneWidth, zoneHeight }) => Object.freeze({ zoneWidth, zoneHeight })));
+/** The size a caller that names none gets: the quickest to build, for tests and tools. */
 export const DEFAULT_LIVE_ZONE_SIZE: ZoneSize = LIVE_ZONE_SIZES[0]!;
+/** The size the game server opens a room at when none is named: the one the kits and their 15 contestants are tuned for (12.1). */
+export const GAME_ZONE_SIZE: ZoneSize = LIVE_ZONE_SIZES.find(({ zoneWidth }) => zoneWidth === 24)!;
 
 /** The authored size a request names, or undefined when none is. */
 export const liveZoneSize = (size: Partial<ZoneSize>): ZoneSize | undefined =>
@@ -67,41 +71,46 @@ function bodyParams(content: MatchContent): Pick<ChainParams, 'contestantBody' |
   return {};
 }
 
-/** What a server can change about its live maps: parameters handed to every region, and the map's own edge and tier field. */
+/** What can be changed about a live map: parameters handed to every region, and the map's own edge and tier field. A room takes `ROOM_PARAMS` for each one left out. */
 export interface LiveRegionParams {
   /** The arena's edge (55, #2225): a chain param, so it changes the map's size and plan, not a builder's brief. */
   arenaEdge?: ArenaEdgeName | undefined;
   /** How loot and danger grade across the zones (14.1): also a chain param, since it is the map's and no builder reads it. */
   tierField?: TierFieldName | undefined;
-  /** Independent region playtests (22.3, #2228). */
-  regionYards?: 'on' | undefined;
-  hazardSites?: 'on' | undefined;
-  sceneLighting?: 'on' | undefined;
+  /** Region switches (42.100, #2228). A comparison can turn one off. */
+  regionYards?: 'on' | 'off' | undefined;
+  hazardSites?: 'on' | 'off' | undefined;
+  sceneLighting?: 'on' | 'off' | undefined;
   /** Styles by building class (56). */
   buildingStyles?: string | undefined;
   /** Light each region by its type (29.4.2). Drawing only: the regions and the recipe stay the same. */
   regionLight?: boolean | undefined;
 }
 
-/** The chain params a room generates with: three exits, each a single slot (F-03), the content's bodies and the server's edge and tier field. */
-export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, { arenaEdge, tierField }: Pick<LiveRegionParams, 'arenaEdge' | 'tierField'> = {}): ChainParams {
+/** The chain params a room generates with: three exits, each a single slot (F-03), the content's bodies, and the edge and tier field. */
+export function liveChainParams(content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
+  { arenaEdge = ROOM_PARAMS.arenaEdge, tierField = ROOM_PARAMS.tierField }: Pick<LiveRegionParams, 'arenaEdge' | 'tierField'> = {}): ChainParams {
   return chainParams({
     mode: 'game', zoneWidth: size.zoneWidth, zoneHeight: size.zoneHeight, exitCount: LIVE_EXIT_COUNT,
     contestantCount: content.roster.contestants.length, hunterCount: content.roster.gladiators.length,
-    ...bodyParams(content), ...(arenaEdge && { arenaEdge }), ...(tierField && { tierField }),
+    ...bodyParams(content), arenaEdge, tierField,
   });
 }
 
-/** The bundled library with a server's region parameters applied, or undefined when none is given. */
-export function liveLibrary(params: ChainParams, regionParams: LiveRegionParams): ChainLibrary | undefined {
-  const { buildingStyles, regionYards, hazardSites, sceneLighting } = regionParams;
-  if (!buildingStyles && !regionYards && !hazardSites && !sceneLighting) return undefined;
+/** The library a room builds with: the bundled one with the region parameters applied. */
+export function liveLibrary(params: ChainParams, { buildingStyles, regionYards = ROOM_PARAMS.regionYards, hazardSites = ROOM_PARAMS.hazardSites, sceneLighting = ROOM_PARAMS.sceneLighting }: LiveRegionParams = {}): ChainLibrary {
   return withRegionParams(bundledLibrary(params), {
     ...(buildingStyles && { buildingStyles }),
-    ...(regionYards && { regionYards }),
-    ...(hazardSites && { hazardSites }),
-    ...(sceneLighting && { sceneLighting }),
+    ...(regionYards === 'on' && { regionYards }),
+    ...(hazardSites === 'on' && { hazardSites }),
+    ...(sceneLighting === 'on' && { sceneLighting }),
   });
+}
+
+/** The chain map a room with this seed is built from. */
+export function generateLiveChain(seed: number | string, content: MatchContent = defaultContent(), size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE, regionParams: LiveRegionParams = {}) {
+  const params = liveChainParams(content, size, regionParams);
+  return generate(seed, params, liveLibrary(params, regionParams), DEFAULT_CELL_SIZE);
 }
 
 export function generateLiveMap(
@@ -110,16 +119,13 @@ export function generateLiveMap(
   size: ZoneSize = DEFAULT_LIVE_ZONE_SIZE,
   regionParams: LiveRegionParams = {},
 ): GameMap {
-  const params = liveChainParams(content, size, regionParams);
-  const library = liveLibrary(params, regionParams);
-  const chain = generate(seed, params, library, DEFAULT_CELL_SIZE);
-  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin), tierFieldBox(params, built.cellSize));
-  if ((params.arenaEdge ?? 'stepped') !== 'stepped') map.generator += `-${params.arenaEdge}`;
-  if (map.tierField) map.generator += '-smooth-tiers';
+  const chain = generateLiveChain(seed, content, size, regionParams);
+  const built = composeRegions(chain.results), map = liveMapFromBuilt(seed, built, content, macroLighting(chain, builtMapFrame(built).origin), tierFieldBox(chain.layout.params, built.cellSize));
+  for (const [name, used] of Object.entries(ROOM_PARAMS)) {
+    const value = regionParams[name as keyof typeof ROOM_PARAMS] ?? used;
+    if (value !== used) map.generator += `-${name}-${value}`;
+  }
   if (regionParams.buildingStyles) map.generator += '-styles';
-  if (regionParams.regionYards) map.generator += '-yards';
-  if (regionParams.hazardSites) map.generator += '-hazards';
-  if (regionParams.sceneLighting) map.generator += '-scenes';
   if (regionParams.regionLight) {
     const lighting = ((map.appearance ??= {}).lighting ??= {});
     lighting.fields = [...(lighting.fields ?? []), ...regionTypeLightFields(built, builtMapFrame(built).origin)];
@@ -137,7 +143,7 @@ export function liveSeed(seed: string): number | null {
 /**
  * Why a chain map's recipe isn't a room's; empty when it is. A room's seed is a number, so
  * the seed text must be that number as the chain spells it, and the map must state the live
- * params, the bundled library with the server's `regionParams`, the game's cell size and the strategies the server runs. This
+ * params, the room's library with the server's `regionParams`, the game's cell size and the strategies the server runs. This
  * reads only what the map states, so it settles a map just generated from that recipe; a
  * loaded one needs {@link liveMismatch}.
  */
@@ -153,8 +159,7 @@ export function liveRecipeMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'c
     const stated = paramValue(params, key), used = paramValue(live, key);
     if (stated !== used) reasons.push(`${key} is ${stated ?? 'absent'}; a room uses ${used ?? 'none'}`);
   }
-  const served = liveLibrary(live, regionParams);
-  if (firstDifference(map.library, served ?? bundledLibrary(live))) reasons.push(served ? `the library isn't the bundled one with this server's experiments` : `the library isn't the bundled one`);
+  if (firstDifference(map.library, liveLibrary(live, regionParams))) reasons.push(`the library isn't the one this server's rooms use`);
   if (map.cellSize !== DEFAULT_CELL_SIZE) reasons.push(`the cell size is ${map.cellSize}; a room uses ${DEFAULT_CELL_SIZE}`);
   if (map.build !== GAME_ENGINES.version) reasons.push(`the regions were built by ${map.build}; a room builds with ${GAME_ENGINES.version}`);
   return reasons;
@@ -171,8 +176,7 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   fresh?: Pick<ChainMap, 'layout' | 'results'>, regionParams: LiveRegionParams = {}): string[] {
   const reasons = liveRecipeMismatch(map, content, regionParams);
   if (reasons.length) return reasons;
-  const params = liveChainParams(content, liveZoneSize(map.layout.params), regionParams);
-  fresh ??= generate(map.layout.seed, params, liveLibrary(params, regionParams), DEFAULT_CELL_SIZE);
+  fresh ??= generateLiveChain(map.layout.seed, content, liveZoneSize(map.layout.params), regionParams);
   // An optional param stated at its off value is the recipe that leaves it out (#1678): compare the
   // layouts with such params dropped. Compare the generated content of each result.
   const plain = (layout: ChainMap['layout']) => ({ ...layout, params: withoutOffParams(layout.params) });

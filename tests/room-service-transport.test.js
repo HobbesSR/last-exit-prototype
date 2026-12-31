@@ -1,6 +1,7 @@
 import { defaultContent } from '../shared/simulation/content.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GAME_ZONE_SIZE } from '../map/live.ts';
 import { generatedMap, roomHarness, roomPolicyMap } from './helpers/room-harness.js';
 import {
   parseMessage,
@@ -70,6 +71,7 @@ test('transport decoding, message budget and seed coercion retain existing accep
   assert.equal(roomSeed({ seed: '9' }), 9); assert.equal(roomSeed({}), undefined, 'none named: the directory chooses');
   for (const seed of [0, -1, 2147483648, 1.5, 'bad']) assert.equal(roomSeed({ seed }), null);
   assert.deepEqual(roomSize({}), { zoneWidth: 12, zoneHeight: 6 });
+  assert.deepEqual(roomSize({}, GAME_ZONE_SIZE), { zoneWidth: 24, zoneHeight: 12 }, 'what the game server opens');
   assert.deepEqual(roomSize({ size: '36x18' }), { zoneWidth: 36, zoneHeight: 18 });
   for (const size of ['13x6', '12 x 6', 12, null, '']) assert.equal(roomSize({ size }), null, String(size));
 });

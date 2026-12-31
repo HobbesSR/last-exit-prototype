@@ -10,7 +10,7 @@ const FULL = errorMessage('All arena slots are occupied. Try matchmaking again a
  * It holds no simulation and never touches a room: it reads the host's summaries, which are plain
  * data, and answers with a room id. The host is the room service, in this process for now (41).
  */
-export function createRoomDirectory({ host, generateMap = null, pool = null, devTools = 'none' }) {
+export function createRoomDirectory({ host, generateMap = null, pool = null, devTools = 'none', defaultSize = DEFAULT_LIVE_ZONE_SIZE }) {
   const hasCapacity = () => host.accepting() && host.summaries().length < MAX_ROOMS;
   /** Whether an open room already has this name: names are unique while their room is open (17.4 #9). */
   const nameTaken = name => host.summaries().some(room => room.name?.toLowerCase() === name.toLowerCase());
@@ -21,7 +21,7 @@ export function createRoomDirectory({ host, generateMap = null, pool = null, dev
    * A room that names no seed takes a ready map from the pool when it has one of that size (#266), and
    * otherwise draws a fresh seed; a named seed is always generated, since it asks for that exact map.
    */
-  function createRoom(seed = undefined, matchmade = false, size = DEFAULT_LIVE_ZONE_SIZE, name = null) {
+  function createRoom(seed = undefined, matchmade = false, size = defaultSize, name = null) {
     if (!hasCapacity() || name && nameTaken(name)) return null;
     const pooled = seed === undefined ? pool?.take(size) : null;
     if (pooled) return host.makeRoom(pooled.seed, matchmade, size, pooled.map, name);
@@ -64,5 +64,5 @@ export function createRoomDirectory({ host, generateMap = null, pool = null, dev
       ownerKey: null, resumeKey: null, stateEncoding,
     });
   }
-  return { hasCapacity, nameTaken, createRoom, list, match, receive };
+  return { hasCapacity, nameTaken, createRoom, list, match, receive, defaultSize };
 }

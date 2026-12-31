@@ -14,15 +14,15 @@ function heldGenerator(makeMap = (seed, size) => ({ seed, size: zoneSizeName(siz
 }
 const [small, medium] = LIVE_ZONE_SIZES;
 
-test('the pool generates one map at a time, for the size with fewest ready, until each size has its share', async () => {
-  const { generate, held, draw } = heldGenerator(), pool = createMapPool({ generate, draw, perSize: 2, sizes: [small, medium] });
+test('the pool generates one map at a time, for the default size first, until each size has its share', async () => {
+  const { generate, held, draw } = heldGenerator(), pool = createMapPool({ generate, draw, perSize: 2, sizes: [small, medium], defaultSize: medium });
   assert.equal(held.length, 1, 'one request at a time');
   for (let i = 0; i < 4; i++) { held[i].resolve(); await settle(); }
-  assert.deepEqual(held.map(request => request.size), ['12x6', '24x12', '12x6', '24x12'], 'the default size first on a tie');
+  assert.deepEqual(held.map(request => request.size), ['24x12', '24x12', '12x6', '12x6'], 'the default size fills before another starts');
   assert.equal(held.length, 4, 'and nothing more once full');
   assert.deepEqual(pool.stock(), { '12x6': 2, '24x12': 2 });
 
-  assert.deepEqual(pool.take(medium), { seed: 102, map: { seed: 102, size: '24x12' } }, 'the oldest map, with its seed');
+  assert.deepEqual(pool.take(medium), { seed: 101, map: { seed: 101, size: '24x12' } }, 'the oldest map, with its seed');
   assert.equal(held.at(-1).size, '24x12', 'taking one starts its replacement');
   assert.deepEqual(pool.stock(), { '12x6': 2, '24x12': 1 });
   assert.equal(pool.take({ zoneWidth: 5, zoneHeight: 5 }), null, 'a size the pool does not keep');

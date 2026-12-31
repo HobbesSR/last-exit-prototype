@@ -2,7 +2,7 @@ import { startGame } from '../shared/simulation/tick.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, setInput, stateOf, step, snapshot, playerView } from '../shared/simulation.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
 
@@ -10,19 +10,21 @@ import { now, stagePhysics } from './helpers/scenario.js';
 // gladiator far off, all played by the test. A second contestant stands far off too, so the match goes on
 // when the first is eliminated. Cover is part of the map, which the engine pins at creation.
 const at = { x: 600, y: 576 };
-async function fixture(kind, { extra = {}, cover = false } = {}) {
+async function fixture(kind, { extra = {}, cover = false, content = defaultContent() } = {}) {
   const trap = { id: 'trap', kind, x: at.x + 40, y: at.y, homeX: at.x + 40, homeY: at.y, heading: Math.PI, cooldown: 0, offset: 0, ...extra };
   const obstacles = cover ? [{ id: 'cover', x: at.x + 20, y: at.y - 60, w: 4, h: 120 }] : [];
   const { map } = openField(3000, { traps: [trap], obstacles });
-  const { s, players: [p, g] } = await stagePhysics(map, { content: defaultContent(),
+  const { s, players: [p, g] } = await stagePhysics(map, { content,
     actors: [{ role: 'contestant', bot: false, ...at }, { role: 'gladiator', bot: false, x: 2400, y: at.y },
       { role: 'contestant', bot: false, x: 2400, y: 150 }] });
   for (const q of s.players) q.input = {};
   return { s, p, g, trap: s.traps[0] };
 }
 
-test('motion mine ignores stationary players and damages either role when triggered once', async () => {
-  const { s, p, g, trap } = await fixture('mine');
+// Before content-24 a mine had no fuse (mine-fuse.test.js) and traps took gladiators as targets (gladiator-hazards.test.js).
+const before24 = contentById('content-23');
+test('before content-24, a motion mine ignores stationary players and damages either role when triggered once', async () => {
+  const { s, p, g, trap } = await fixture('mine', { content: before24 });
   try {
     // The trap's placement is the start's; whether it has gone off is the core's.
     const spent = () => stateOf(s).traps[0].spent, life = q => now(s, q).hp + now(s, q).shield;
@@ -74,8 +76,8 @@ test('flame reaches 220 units on axis only with clear sight', async () => {
   }
 });
 
-test('spiders grapple either role, release targets beyond the leash, and keep target IDs private', async () => {
-  const { s, p, g, trap } = await fixture('spider');
+test('before content-24, spiders grapple either role, release targets beyond the leash, and keep target IDs private', async () => {
+  const { s, p, g, trap } = await fixture('spider', { content: before24 });
   try {
     step(s); assert.ok(now(s, p).stun > 0, 'grappled'); assert.ok(now(s, p).hp < 100);
     const view = playerView(s, p.id); assert.equal(Object.hasOwn(view.traps[0], 'targetId'), false);
