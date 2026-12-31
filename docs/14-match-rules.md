@@ -439,11 +439,32 @@ builders put them (#2211).
 
 `hazardSites` is an experiment, off by default ([22.3](22.3-server.md#region-playtests),
 [batch #2228](/corey/astra_test/issues/2228)). Builders propose barrels, mines,
-flame jets, turrets and spiders on ground they know. They keep a hunter route
-between entrances and reserve room for each proposed body, mine trigger or
-timed jet off that route. A turret can shoot across an aisle and a spider
-can chase a player along it. [20.8](20.8-placeables.md#hazard-sites-1936)
-describes local siting.
+flame jets, turrets, spiders and cameras on ground they know. They keep a hunter route
+between entrances and hold every body and mine trigger off that route. A turret can
+shoot across an aisle, a spider can chase a player along it and a jet can burn it.
+[20.8](20.8-placeables.md#hazard-sites-1936) describes local siting.
+
+**Placed with a purpose.** Corey, 2026-12-30: "Not necessarily like they are naturally part of the regions they're placed in, but
+they're thematically devious to have been setup and also sensical. Like cameras on structures. Spiders around junk and ruins.
+Flamethrowers pointed down chokes. Turrets covering open gaps."
+
+| Kind | Offered at | Must cover |
+| --- | --- | --- |
+| Turret | Buildings, containers, barriers, sealed loads, machines, parked cars | At least 20% of the ground in its range |
+| Flame jet | The side of a load, bank, machine, building or cover piece, firing along it | A passage at most 320 units wide, with no opening, for the jet's first 200 units. The last 40 of its reach may flare out |
+| Mine | Debris, scrap, sheds, machines, loads, cover and beside loot cases | A gap at most 320 wide, or a case within 150 with nothing solid between |
+| Spider | Junkyard, refuse, rubble and ruins only | Nothing more |
+| Camera | An outer corner of a roofed building or container, within 130 of the way through | Nothing more |
+
+- **Chokes and jets.** Corey, 2026-12-30: "flamethrowers cover through a choke but have a refractory period." So a jet may cover the only
+  way through. It must rest, before its warning, for at least the time a contestant takes to run its whole reach twice.
+  The shipped jet rests 4 s, warns for 2 s and burns for 2 s. A room whose jet rests less than that gets no jets.
+- **The mix.** Corey, 2026-12-30: "I'd prefer it to be more like 10%" (spiders). The whole map aims for three turrets, three mines
+  and three jets to each spider. Whichever kind is furthest behind takes its best remaining site. Spiders stop at a tenth, rounded up.
+  The other kinds can exceed their share once the rest run out. True chokes are scarce, so jets fall short of theirs and mines pass it.
+  The three equal shares are provisional.
+- **Cameras** use the existing sensor: a contestant within 180 shows on the hunters' minimap for 65 ticks, unless they sneak or are cloaked.
+  They come on top of the traps, and two are at least 360 apart.
 
 The whole map resolves offers in seeded order ([M22](17.2.6-catalogue-questions.md)).
 These are **initial placement** rules in world units.
@@ -454,8 +475,9 @@ These are **initial placement** rules in world units.
   contestant starts. The match still checks respawn candidates against live
   contestants and danger.
 - Give loot, searchable trunks' spill points and movable props 72 units from
-  a barrel or 120 from a trap. Separate pairs by 192 if either is a barrel,
-  two turrets by 800, and any other two traps by 530.
+  a barrel, 90 from a mine (its trigger's reserve, so a case can be reached from another side) or 120 from
+  another trap. A camera needs none. Separate pairs by 192 if either is a barrel,
+  two turrets by 800, any other two traps by 530, and a camera from a trap or barrel by 60.
 - Use the [loot position selector](14.1-equipment-and-loot.md) with independent
   rolls. Higher mixes raise each chance and favour sustained fire and mines.
   These curves and separations are provisional. The number and kind of

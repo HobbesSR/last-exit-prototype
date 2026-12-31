@@ -1,6 +1,6 @@
 import { clearLamp, lamp, moodLights, type MoodLight } from '../mood.ts';
 import {
-  attestPortalConnectivity, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
+  attestPortalConnectivity, placeHazardSites, type Side, rng, boxesOverlap, createAccessMask, createFillMask, createRegionMask,
   portalEntranceBlocks, portalStands, hunterBlockFits, floodHunterYard, boxesAgainstHints, placedElements,
   type Placed, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement, spareGround,
   rankParcelFits, type ParcelFit, type PatchOffer, delegateYardCandidates, yardDiagnostics, yardExtentBoxes,
@@ -88,7 +88,7 @@ export function buildHut(brief: RegionBrief, observe?: BuildingObserver): BuiltR
   const result = flattenDelegationResult(buildHutGeneration(brief, observe ? { observe } : {}));
   // Chain saves derive this exact brief from the Layout. Canonical ordering and
   // derived margins belong to the owning execution, not the production adapter.
-  return attestPortalConnectivity({ ...result, brief });
+  return attestPortalConnectivity(placeHazardSites({ ...result, brief }));
 }
 
 /** Detached observations of the optional yard delegation attempt. */

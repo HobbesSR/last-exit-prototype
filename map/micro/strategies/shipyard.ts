@@ -187,12 +187,12 @@ export function buildShipyard(brief: RegionBrief): BuiltRegion {
     through: loads.filter(l => l.opening === 'both').length,
     long: loads.filter(l => l.length === LONG).length,
   });
-  // Never in a mouth. Sealed loads watch the cross-aisle, the sides of open loads carry mines.
+  // Never in a mouth. Sealed loads watch the cross-aisle, the sides of open loads carry mines, and either can hold a jet down its aisle.
   return attestPortalConnectivity(placeHazardSites(result, () => ({
     witness: coordinator.witness,
     anchors: loads.map(({ x, y, alongX, length, opening }) => ({
       box: { x, y, w: alongX ? length : WIDTH, h: alongX ? WIDTH : length },
-      kind: opening === 'sealed' ? 'turret' : 'mine', faces: alongX ? ['N', 'S'] : ['E', 'W'],
+      kinds: opening === 'sealed' ? ['turret', 'flame'] : ['mine', 'flame'], faces: alongX ? ['N', 'S'] : ['E', 'W'],
     })),
   })));
 }

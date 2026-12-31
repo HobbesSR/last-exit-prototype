@@ -1,7 +1,7 @@
 import { ruinSearch } from './search-loot.ts';
 import { compareCells } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity, lowPile, pileHull, skinPiles, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
+  attestPortalConnectivity, hazardBeside, placeHazardSites, lowPile, pileHull, skinPiles, OUTSIDE, unfilledRegion, fraction, liveCord, portalApproaches,
   draw, rng, createAccessMask, createFillMask, elementShapes, commitPerimeterWalls, perimeterWalls, commitEach,
   mergeAssemblies, type CanvasAssembly, type BuildingObserver, type BuiltRegion, type RegionBrief, type RegionElement,
   type RegionMask, builtRegion, createLootField,
@@ -304,6 +304,8 @@ export function buildRuinShells(brief: RegionBrief): BuiltRegion {
   const loot = field.places(ruinSearch(brief, builtRooms.reduce((sum, box) => sum + box.w * box.h, 0))
     .map(request => ({ ...request, accepts: request.container ? freeRoom : inRoom })));
   return attestPortalConnectivity(
-    builtRegion(brief, skinPiles(elements, 'fallen'), loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }),
+    placeHazardSites(builtRegion(brief, skinPiles(elements, 'fallen'), loot, [], { rooms, walls, debris, hintWalls: hinted.shapes.length, infillCrates }), () => ({
+      anchors: laid.filter(e => e.label.endsWith('-debris')).map(e => hazardBeside(e, size, 'mine', 'spider')),
+    })),
   );
 }

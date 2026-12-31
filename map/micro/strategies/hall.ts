@@ -5,7 +5,7 @@ import { bounds, circle, rect, type Shape } from '../../../shared/shape.ts';
 import type { Box, CommercialMarkAppearance, ObstacleAppearance, SurfaceAppearance, Vec2 } from '../../../shared/types.ts';
 import { cellKey, compareCells, type Cell } from '../../kernel/cell.ts';
 import {
-  attestPortalConnectivity, builtRegion, connectedBays, createRegionMask, createSketch, demandShapes, elementShapes, expectPlaced, hunterClearance, largestRectangle, liveCord,
+  attestPortalConnectivity, placeHazardSites, builtRegion, connectedBays, createRegionMask, createSketch, demandShapes, elementShapes, expectPlaced, hunterClearance, largestRectangle, liveCord,
   perimeterRuns, placedElements, placeExplicitLoot, portalApproaches, reachPerimeter, rng, shapesOverlap, sketchBandShapes,
   type BuiltRegion, type RegionBrief, type RegionElement, type LootSite, type Side, type SketchBand,
 } from '../sdk.ts';
@@ -286,7 +286,7 @@ export function buildHall(brief: RegionBrief): BuiltRegion {
     { id: 'supply', table: 'general', labels: ['consumable'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
     { id: 'loose-ammo', table: 'starter', labels: ['ammo'], spots: ['cover', 'alcove', 'hallway-end'], count: 1 },
   ], { liveAccess: true, avoid: cases.map(c => circle(c.x, c.y, size)) })];
-  return attestPortalConnectivity(builtRegion(brief, [...elements, ...lit], loot, [], {
+  return attestPortalConnectivity(placeHazardSites(builtRegion(brief, [...elements, ...lit], loot, [], {
     spaces: spaces.length, vehicles: count('hall-car-'), trunks: searched.filter(l => standing.has(l)).length,
-    pillars: count('hall-pillar-'), drive: drive.length, turns: reversals(drive), walls: count('hall-wall-') }));
+    pillars: count('hall-pillar-'), drive: drive.length, turns: reversals(drive), walls: count('hall-wall-') })));
 }

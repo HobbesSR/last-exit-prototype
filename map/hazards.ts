@@ -7,17 +7,20 @@ import { hypot } from '../shared/math.ts';
 import { EXPLOSIVE_BARREL_BODY } from '../shared/physics/types.ts';
 import { bounds } from '../shared/shape.ts';
 import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
-import type { Box, MatchContent, TrapId, Vec2 } from '../shared/types.ts';
+import { MOVEMENT_SPEED } from '../shared/movement.ts';
+import type { Box, MatchContent, SensorId, TrapId, TrapKind, Vec2 } from '../shared/types.ts';
+import { hazardCoverage } from './hazard-coverage.ts';
 import type { BuiltMap, HazardSite } from './kernel/contract.ts';
 import { builtMapFrame } from './micro/adapter.ts';
-import { FLAME_RESERVE, lootSpace, MINE_RESERVE, TRAP_SPACING } from './micro/hazards.ts';
+import { FLAME_RESERVE, lootSpace, MINE_RESERVE, SENSOR_REACH, TRAP_SPACING } from './micro/hazards.ts';
 import type { RegionElement } from './micro/types.ts';
 
 export interface HazardDecision {
   region: string;
   site: HazardSite;
   mix: number;
-  outcome: 'placed' | 'reserve' | 'frequency' | 'spacing';
+  /** `coverage`: it would guard too little. `share`: the map has enough of its kind. */
+  outcome: 'placed' | 'reserve' | 'frequency' | 'coverage' | 'spacing' | 'share';
 }
 
 /** Provisional frequency and severity curves. Distant mixes favour sustained fire and mines.
@@ -28,11 +31,19 @@ function frequency(kind: HazardSite['kind'], mix: number): number {
     case 'turret': return 0.40 + 0.12 * mix;
     case 'mine': return 0.40 + 0.12 * mix;
     case 'spider': return 0.30 + 0.07 * mix;
-    case 'flame': return 0.40 + 0.12 * mix;
+    // True chokes are scarce, so most of those found are used.
+    case 'flame': return 0.65 + 0.07 * mix;
+    case 'sensor': return 0.20 + 0.10 * mix;
   }
 }
 
+/** What share of a map's traps each kind aims for (14). Spiders never pass theirs. Another kind may, when the rest run out of sites.
+ * The scarcest come first, to win ties for ground. */
+const SHARES: readonly (readonly [TrapKind, number])[] = [['flame', 0.3], ['turret', 0.3], ['mine', 0.3], ['spider', 0.1]];
+
 function separation(a: HazardSite, b: HazardSite): number {
+  // Two cameras never watch the same ground. One may hang near a trap.
+  if (a.kind === 'sensor' || b.kind === 'sensor') return a.kind === b.kind ? 2 * SENSOR_REACH : 60;
   if (a.kind === 'explosive-barrel' || b.kind === 'explosive-barrel') return 192;
   if (a.kind === 'turret' && b.kind === 'turret') return 800;
   return TRAP_SPACING;
@@ -51,9 +62,12 @@ function coreDistances(content: MatchContent): Record<HazardSite['kind'], number
   const reserve = (range: number) => Math.max(850, 96 + range);
   const r = reach(flame.range), { offset, radius } = FLAME_RESERVE;
   const fits = r * r + offset * offset - 2 * r * offset * flame.cone <= radius * radius;
+  // A jet may cover the only way through, so it must rest long enough to run its whole reach twice over.
+  const passable = flame.warnAt * MOVEMENT_SPEED.contestant >= 2 * r;
   return {
+    sensor: reserve(SENSOR_REACH),
     mine: reach(mine.trigger) <= MINE_RESERVE ? reserve(reach(mine.blast)) : undefined,
-    flame: fits ? reserve(r) : undefined,
+    flame: fits && passable ? reserve(r) : undefined,
     'explosive-barrel': barrel && barrel.radius <= EXPLOSIVE_BARREL_BODY.radius ? reserve(barrel.blastRadius + hurt) : undefined,
     turret: reserve(Math.max(reach(turret.range), turret.speed * turret.life + Math.max(contestant.hit, gladiator.hit))),
     spider: reserve(Math.max(reach(spider.acquire), spider.leash + reach(spider.grapple))),
@@ -83,18 +97,39 @@ export function resolveHazards(seed: number | string, built: BuiltMap<RegionElem
   // Contest neutral ground in seeded order, independent of the order regions were assembled in.
   offers.sort((a, b) => a.priority - b.priority || a.site.x - b.site.x || a.site.y - b.site.y
     || (a.site.kind < b.site.kind ? -1 : a.site.kind > b.site.kind ? 1 : 0));
-  const placed: HazardSite[] = [];
-  return offers.map(({ region, site, mix, roll }): HazardDecision => {
-    const distance = (p: Vec2) => hypot(p.x - site.x, p.y - site.y);
+  const placed: HazardSite[] = [], coverage = hazardCoverage(built), range = content.traps.turret.range;
+  const distance = (a: Vec2, b: Vec2) => hypot(a.x - b.x, a.y - b.y);
+  const decisions = offers.map(({ region, site, mix, roll, priority }) => {
     const minimum = distances[site.kind];
     const reserved = minimum === undefined
-      || protectedSites.some(p => distance(p) < (p.kind === 'spawn' ? Math.max(2500, minimum) : minimum))
-      || loot.some(p => distance(p) < lootSpace(site.kind));
-    const outcome = reserved ? 'reserve' : roll >= frequency(site.kind, mix) ? 'frequency'
-      : placed.some(p => distance(p) < separation(site, p)) ? 'spacing' : 'placed';
-    if (outcome === 'placed') placed.push(site);
-    return { region, site, mix, outcome };
+      || protectedSites.some(p => distance(p, site) < (p.kind === 'spawn' ? Math.max(2500, minimum) : minimum))
+      || loot.some(p => distance(p, site) < lootSpace(site.kind));
+    const refused = reserved ? 'reserve' as const : roll >= frequency(site.kind, mix) ? 'frequency' as const : undefined;
+    const covers = refused ? undefined : coverage(site, range);
+    const decision: HazardDecision = { region, site, mix, outcome: refused ?? (covers === undefined ? 'coverage' : 'share') };
+    // The seeded order breaks near ties, so the same kind of corner isn't always the one that is trapped.
+    return { decision, rank: (covers ?? 0) + 0.25 * (1 - priority) };
   });
+  const waiting = (kind: HazardSite['kind']) => decisions.filter(d => d.decision.site.kind === kind && d.decision.outcome === 'share')
+    .sort((a, b) => b.rank - a.rank).map(d => d.decision);
+  const place = (decision: HazardDecision): boolean => {
+    const { site } = decision, crowded = placed.some(p => distance(p, site) < separation(site, p));
+    decision.outcome = crowded ? 'spacing' : 'placed';
+    if (!crowded) placed.push(site);
+    return !crowded;
+  };
+  waiting('explosive-barrel').forEach(place);
+  // Whichever kind is furthest behind its share takes its best remaining site.
+  const kinds = SHARES.map(([kind, share]) => ({ kind, share, count: 0, sites: waiting(kind) }));
+  for (;;) {
+    const total = kinds.reduce((sum, k) => sum + k.count, 0);
+    const [next] = kinds.filter(k => k.sites.length && (k.kind !== 'spider' || k.count < Math.max(1, k.share * (total + 1))))
+      .sort((a, b) => a.count / a.share - b.count / b.share);
+    if (!next) break;
+    if (place(next.sites.shift()!)) next.count++;
+  }
+  waiting('sensor').forEach(place);
+  return decisions.map(d => d.decision);
 }
 
 /** Stamp after all non-hazard ids. Changing a curve can't renumber an obstacle, gate or
@@ -107,6 +142,10 @@ export function placeLiveHazards({ map, nextId }: BaseGenerationContext, built: 
     const x = site.x + origin.x, y = site.y + origin.y;
     if (site.kind === 'explosive-barrel') {
       (map.physicsProps ??= []).push({ id: nextId('prop-'), x, y, profile: site.kind });
+      continue;
+    }
+    if (site.kind === 'sensor') {
+      map.sensors.push({ id: nextId('sensor-') as SensorId, x, y });
       continue;
     }
     const offset = Math.floor(itemRoll(map.seed, `hazard-phase/${x},${y}`) * tuning.flame.cycle);

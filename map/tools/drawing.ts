@@ -113,7 +113,7 @@ export const PORTAL_LINE = FEATURES.portal.color;
 export const SITES = ["spawn", "hunter-spawn", "exit", "charger", "warp", "starter-tool", "extra-charger"] as const;
 export const SITE_COLOURS: Record<string, string> = colours(SITES);
 export const HAZARD_COLOURS: Record<HazardSite["kind"], string> = {
-  "explosive-barrel": "#e79e29", turret: "#e34e4e", mine: "#b35cdb", spider: "#35bad0", flame: "#ef7135",
+  "explosive-barrel": "#e79e29", turret: "#e34e4e", mine: "#b35cdb", spider: "#35bad0", flame: "#ef7135", sensor: "#f2df82",
 };
 export const NAKED_LOOT = FEATURES.loot.color;
 export const CONTAINER_COLOURS: Record<LootContainerKind, string> = colours(["gun-case", "starred-case", "ammo-canister"]);

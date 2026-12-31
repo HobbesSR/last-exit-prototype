@@ -496,7 +496,7 @@ export function buildPlant(brief: RegionBrief): BuiltRegion {
   return attestPortalConnectivity(placeHazardSites(result, () => ({
     witness: canvas.witness,
     anchors: [...new Set(machines.values())].map(box => ({
-      box, kind: box.form === 'press' || box.form === 'tank' ? 'flame' : 'turret',
+      box, kinds: box.form === 'press' || box.form === 'tank' ? ['flame', 'mine'] : ['turret', 'mine'],
     })),
   })));
 }

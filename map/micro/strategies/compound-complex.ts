@@ -242,5 +242,5 @@ export function buildCompoundComplex(brief: RegionBrief, look: (w: number, h: nu
   const result = builtRegion(brief, [...elements, ...lit], loot, [], { rooms: rooms.length, halls: all.length - rooms.length, courts: plan.courts.length + yards.length, buildings: sites.length, parts: spaces.parts(),
     compoundGates: ways, sealed: all.filter(s => !depth.has(s.id)).length, missedOpenings: realization.misses.length, largestRoom: Math.max(...rooms.map(s => s.w * s.h)),
     furniture: furniture.length, outside: outside.length });
-  return placeHazardSites(result, () => ({ anchors: sites.map(box => ({ box, kind: 'turret' })) }));
+  return placeHazardSites(result, () => ({ anchors: sites.map(box => ({ box, kinds: ['turret', 'flame'] })) }));
 }

@@ -124,9 +124,9 @@ export function buildCover(brief: RegionBrief): BuiltRegion {
   })));
 }
 
-/** The traps to try beside cover pockets. Crates hide what waits behind them. Containers and barriers are posts to fire from. */
-export const pocketHazards = (pockets: readonly RegionElement[], cellSize: number) => pockets.flatMap(e =>
-  (e.label.startsWith('ambient-crate-') ? ['mine', 'spider'] as const : ['mine', 'turret'] as const).map(kind => hazardBeside(e, cellSize, kind)));
+/** The traps to try beside cover pockets. Containers and barriers are posts to fire from. */
+export const pocketHazards = (pockets: readonly RegionElement[], cellSize: number) => pockets.map(e =>
+  hazardBeside(e, cellSize, 'mine', 'flame', ...(e.label.startsWith('ambient-crate-') ? [] : ['turret' as const])));
 
 /** Common supplies anchored on the pockets: twice open ground's spread, and none without a pocket. */
 const POCKET_CELLS_PER_SITE = 170;
