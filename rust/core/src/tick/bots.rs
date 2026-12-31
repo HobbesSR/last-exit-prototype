@@ -273,6 +273,18 @@ impl Context<'_> {
         self.view.state.hazard_x.unwrap_or(f64::NEG_INFINITY)
     }
 
+    fn discovered(&self, memory: Option<&Memory>, at: Point) -> bool {
+        memory.is_none_or(|m| self.cell_at(at).is_some_and(|i| m.discovered.contains(&i)))
+    }
+
+    /// Contestants remember spent slots by sight. Only an unfogged planner reads them globally.
+    fn exit_spent(&self, memory: Option<&Memory>, index: usize) -> bool {
+        match memory {
+            Some(m) => m.exits.get(&(index as u32)).copied().unwrap_or(false),
+            None => self.view.state.exits[index].slots == 0,
+        }
+    }
+
     /// The nearest exit with a free slot from `from`, or the nearest exit if none is free.
     fn exit_from(&self, from: Point) -> Point {
         let exits = &self.view.state.exits;

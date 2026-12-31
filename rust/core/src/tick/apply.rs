@@ -8,8 +8,8 @@ use super::state::{
     Fling, GroundItem, Hook, HookId, HookPhase, ItemId, Point, Presence, Projectile, ProjectileId,
     State, Status, Tick, Trap, TrapId, WeaponKind, Window,
 };
-use super::vitals::{Context, Damage, DamageKind, Settlement};
-use super::{AmmoFamily, actor_word, contest_score, ordered_sum};
+use super::vitals::{Context, Damage, DamageKind, Settled, Settlement};
+use super::{Actor, AmmoFamily, ItemCatalogue, actor_word, contest_score, ordered_sum};
 use super::{GateId, StationId, Target};
 use crate::layout::{self, Layout, Reader, Type, Types};
 
@@ -489,6 +489,33 @@ struct Incoming {
     hitters: BTreeSet<Entity>,
 }
 
+/// Apply one actor's vitals and return any cell spent on a projector crack.
+pub(super) fn settle_actor(
+    actor: &mut Actor,
+    settlement: &Settlement,
+    context: &Context,
+    projector_catalogue: Option<&ItemCatalogue>,
+) -> (Settled, Option<ItemId>) {
+    if let Some(catalogue) = projector_catalogue
+        && let Some(projector) = &mut actor.projector
+        && projector.blocks()
+    {
+        let before = projector.shield;
+        let settled =
+            actor
+                .vitals
+                .settle_with_projector(settlement, context, &mut projector.shield);
+        let cracked = if projector.shield < before {
+            super::projector::absorbed(actor, context.now, catalogue)
+        } else {
+            None
+        };
+        (settled, cracked)
+    } else {
+        (actor.vitals.settle(settlement, context), None)
+    }
+}
+
 pub(super) fn merge<C, P>(
     state: &mut State,
     seed: u64,
@@ -530,25 +557,11 @@ pub(super) fn merge<C, P>(
             credit: bleeding
                 .and_then(|_| ranked_hitter(seed, tick, BLEED_CREDIT_CONTEST, id, &delta.hitters)),
         };
-        let settled = if let Some(catalogue) = projector_catalogue
-            && let Some(projector) = &mut actor.projector
-            && projector.blocks()
-        {
-            let before = projector.shield;
-            let settled = actor.vitals.settle_with_projector(
-                &delta.settlement,
-                &context,
-                &mut projector.shield,
-            );
-            if projector.shield < before
-                && let Some(cell) = super::projector::absorbed(actor, tick, catalogue)
-            {
-                effects.facts.push(Fact::ShieldCracked { actor: id, cell });
-            }
-            settled
-        } else {
-            actor.vitals.settle(&delta.settlement, &context)
-        };
+        let (settled, cracked) =
+            settle_actor(actor, &delta.settlement, &context, projector_catalogue);
+        if let Some(cell) = cracked {
+            effects.facts.push(Fact::ShieldCracked { actor: id, cell });
+        }
         if let Some(source) = ranked_hitter(seed, tick, AGGRESSION_CONTEST, id, &delta.hitters) {
             actor.aggression = Some(Aggression {
                 source,

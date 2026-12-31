@@ -7,7 +7,7 @@ use crate::math::{atan2, cos, hypot, js_round, sin};
 use super::combat::{Blast, ExplosiveBarrelRules, extend, hit, resolve_blast};
 use super::*;
 
-const WALL_INTERVAL: Tick = 5;
+pub(super) const WALL_INTERVAL: Tick = 5;
 const WALL_DAMAGE: f64 = 9.0;
 const AREA_INTERVAL: Tick = 12;
 const AREA_DAMAGE: f64 = 5.0;
@@ -205,6 +205,10 @@ impl Default for HazardRules {
 }
 
 impl HazardRules {
+    pub(super) fn wall_hit(&self) -> [(DamageKind, f64); 2] {
+        BurnShares::split(WALL_DAMAGE, self.burn.wall)
+    }
+
     pub(super) fn resolve_into<C, P>(
         &self,
         view: &ResolveView<'_>,
@@ -226,8 +230,7 @@ impl HazardRules {
             .collect();
         for &(id, position) in &actors {
             if wall_due && start.state.hazard_x.is_some_and(|wall| position[0] < wall) {
-                let parts = BurnShares::split(WALL_DAMAGE, self.burn.wall);
-                hit(effects, Entity::Match, id, &parts);
+                hit(effects, Entity::Match, id, &self.wall_hit());
             }
             if area_due
                 && start.state.actors[&id].hunter.is_none()

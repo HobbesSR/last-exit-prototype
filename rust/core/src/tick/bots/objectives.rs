@@ -505,8 +505,7 @@ pub(super) fn choose(
     let tick = ctx.view.tick;
     let memory = ctx.memory.get(&id);
     let actor = &ctx.view.state.actors[&id];
-    let known =
-        |at| memory.is_none_or(|m| ctx.cell_at(at).is_some_and(|i| m.discovered.contains(&i)));
+    let known = |at| ctx.discovered(memory, at);
     let mut items = Vec::new();
     if let Some(memory) = memory {
         items.extend(
@@ -530,12 +529,7 @@ pub(super) fn choose(
                     .is_none_or(|&until| until <= tick))
             && accessible(ctx, memory, item, actor.inventory.keys)
     };
-    // Without discovery memory a bot reads the live slots, as it reads the rest of the map.
-    let spent = |index: usize| match memory {
-        Some(m) => m.exits.get(&(index as u32)).copied().unwrap_or(false),
-        None => ctx.view.state.exits[index].slots == 0,
-    };
-    let exit = ctx.known_exit_from(pos, known, spent);
+    let exit = ctx.known_exit_from(pos, known, |index| ctx.exit_spent(memory, index));
     let mut goal = (exit, false, None, super::GoalKind::Exit);
     let charged = equip.cell.is_some_and(|charge| charge >= 1);
     let objective = if equip.cell.is_none() {
