@@ -57,7 +57,8 @@ export function checkKnowledge(s, tick, remembers = () => true) {
     assert.equal(p.discovery ?? p.heard, undefined, `tick ${tick}: ${p.id}'s knowledge is the core's, not the game's`);
     const { self } = room.view({ kind: 'player', slot });
     assert.equal(self.playerIdx, slot);
-    const live = match.heard(p.id).filter(cue => cue.until > tick).map(({ at: [x, y], tick, until }) => ({ x, y, tick, until }));
+    // A hunter on a journey hears nothing (14.2, "Recovery, travel and return"): only the static map follows it.
+    const live = self.journey ? [] : match.heard(p.id).filter(cue => cue.until > tick).map(({ at: [x, y], tick, until }) => ({ x, y, tick, until }));
     assert.deepEqual(self.heard ?? [], live, `tick ${tick}: ${p.id} hears`);
     if (!remembers(p)) return;
     const memory = p.role === 'contestant' && s.content.discovery === true ? match.memory(p.id) : null;

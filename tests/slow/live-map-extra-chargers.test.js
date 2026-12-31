@@ -38,11 +38,13 @@ test('a gladiator transits out and back by station id on a map with extra charge
   t.after(() => disposePhysics(s));
   let seq = 0;
   const near = station => Math.hypot(now(s, g).x - station.x, now(s, g).y - station.y) < 1;
-  setInput(s, g.id, { seq: ++seq, transit: third.id }); step(s);
+  // The hunter travels for a time (12.1) and is at the station it named when it lands.
+  const travel = id => { setInput(s, g.id, { seq: ++seq, transit: id }); do step(s); while (now(s, g).status === 'transit'); };
+  travel(third.id);
   assert.ok(near(third), 'out to the station it named');
   // The wall has not reached the first station when the cooldown ends, so it can still be named.
   while (now(s, g).railCd > 0) step(s);
-  setInput(s, g.id, { seq: ++seq, transit: first.id }); step(s);
+  travel(first.id);
   assert.ok(near(first), 'and back to the one it left');
 });
 

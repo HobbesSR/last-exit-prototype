@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateLiveChain, generateLiveMap, liveChainParams, liveLibrary, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
 import { generateMacro } from '../../map/chain.ts';
+import { tierField } from '../../map/tier-field.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
 import { chainMapToBson, chainMapToJson, decodeChainMap, readChainMap } from '../../map/macro/src/chain/saving.ts';
 import { trunkContainers } from '../../shared/simulation/containers.ts';
@@ -20,7 +21,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 let defaultMap, defaultChain, defaultBuilt;
 const liveChain = () => defaultChain ??= generateLiveChain('1');
 const liveBuilt = () => defaultBuilt ??= composeRegions(liveChain().results);
-const live = () => defaultMap ??= liveMapFromBuilt(1, liveBuilt());
+const live = () => defaultMap ??= liveMapFromBuilt(1, liveBuilt(), undefined, undefined, tierField(liveChainParams(), 48));
 
 // Two maps: the claim is that the mechanism completes on a chain map, and more seeds only sample
 // for stalls. 4217, the third seed here until #822, is the map physics-navigation plays. On the
@@ -59,13 +60,13 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
   const params = liveChainParams(defaultContent(), size), chain = generateMacro('1', params, liveLibrary(params));
   assert.deepEqual(liveRecipeMismatch(chain), []);
   const { width, height } = builtMapFrame({ cellSize: chain.cellSize, regions: mapViews(chain).briefs.map(brief => ({ brief })) });
-  assert.deepEqual([width, height], [34560, 17280]);
+  assert.deepEqual([width, height], [37824, 18912]);
 });
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
   assert.equal(map.generator, 'chain-live-17');
-  assert.deepEqual([map.width, map.height], [17280, 8640]);
+  assert.deepEqual([map.width, map.height], [18912, 9408]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
   assert.equal(map.spawns.length, content.roster.contestants.length);
