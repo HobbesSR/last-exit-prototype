@@ -304,6 +304,34 @@ fn a_lit_mine_blows_when_its_fuse_ends_whoever_is_near_by_then() {
 }
 
 #[test]
+fn a_mine_without_a_fuse_ignores_a_stored_warning_and_keeps_its_deadline() {
+    // Whether the contestant is near enough to set it off, or a stored map says it is lit with nobody near.
+    for (start, stored, blows) in [(25.0, false, true), (294.0, true, false)] {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, start);
+        let kind = TrapKind::Mine {
+            spent: false,
+            warning: stored,
+        };
+        let authored = Trap {
+            ready_at: 35,
+            ..trap([0.0, 0.0], kind)
+        };
+        scenario.state.traps.insert(MINE, authored);
+        let mut game = scenario.start(1, 10);
+        let step = Input {
+            movement: [0.5, 0.0],
+            ..Input::default()
+        };
+        submit(&mut game, A, 1, 1, step);
+        let done = game.step(&Combat::default()).unwrap();
+        assert_eq!(has(&done, Fact::MineExploded { trap: MINE }), blows);
+        let after = game.state().traps[&MINE];
+        assert_eq!((after.kind, after.ready_at), (mine(blows), 35));
+    }
+}
+
+#[test]
 fn turret_ties_use_the_seed_and_the_shot_first_sweeps_next_tick() {
     let mut winners = BTreeMap::new();
     for seed in 1..=8 {
