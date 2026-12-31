@@ -5,7 +5,7 @@ mod geometry;
 pub(crate) mod portal;
 mod search;
 
-pub(crate) use geometry::closest;
+pub(crate) use geometry::{centre as triangle_centre, closest};
 
 pub use search::{Knowledge, Route, RouteSearch, RouteStatus};
 

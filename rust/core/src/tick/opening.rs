@@ -22,7 +22,7 @@ pub struct Spot {
 }
 
 impl Spot {
-    fn point(self) -> Point {
+    pub(super) fn point(self) -> Point {
         [self.x, self.y]
     }
 }
@@ -436,6 +436,7 @@ impl MapTrap {
             MapTrapKind::Spider => TrapKind::Spider {
                 home: [self.home_x, self.home_y],
                 target: self.target_id.and_then(|label| named.get(&label).copied()),
+                emerge_at: 0,
             },
         };
         Trap {

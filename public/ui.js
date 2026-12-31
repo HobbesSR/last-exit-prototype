@@ -1,4 +1,4 @@
-import { DEFAULT_KIT, HZ, INTERPOLATION_DELAY_TICKS } from '/shared/simulation/rules.ts';
+import { HZ, INTERPOLATION_DELAY_TICKS } from '/shared/simulation/rules.ts';
 import { contentById, defaultContent } from '/shared/simulation/content.ts';
 import { toolCooldown } from '/shared/simulation/item-catalogue.ts';
 import { TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
@@ -38,22 +38,6 @@ export function fillFollowOptions(select, roster = [], presentation = SHIPPED_PR
     return group;
   }).filter(group => group.childElementCount);
   select.replaceChildren(whole, ...groups);
-}
-/**
- * Offer a descriptor's kits in a select, keeping the selection when it is still offered, otherwise
- * the default kit when offered, otherwise the first. With none the select is disabled. Never sends a
- * choice: rebuilding controls is not the player choosing.
- */
-export function fillKitOptions(select, presentation, preferred = select.value) {
-  const kits = presentation?.kits ?? [];
-  select.replaceChildren(...kits.map(kit => {
-    const option = document.createElement('option'); option.value = kit.id; option.textContent = `${kit.name} / ${kit.skill}`;
-    return option;
-  }));
-  const offered = id => kits.some(kit => kit.id === id);
-  select.value = offered(preferred) ? preferred : offered(DEFAULT_KIT) ? DEFAULT_KIT : kits[0]?.id ?? '';
-  select.disabled = !kits.length;
-  return select.value;
 }
 /**
  * Progress of a player's active weapon reload (#1614), in `[0, 1]`. Reads `reloadTicks` from known

@@ -158,6 +158,7 @@ try {
       const corner = game.map.sensors.findIndex(sensor => game.map.buildings.some(b =>
         Math.abs(sensor.x - b.x - b.w) <= 20 && Math.abs(sensor.y - b.y - b.h) <= 20));
       if (corner >= 0) evidence.building = await captureCamera(page, generatedMap(9), corner);
+      if (process.argv.includes('--silk')) evidence.silk = await captureSilk(page);
     } finally { disposePhysics(game); }
     await writeFile(out + '/counts.json', JSON.stringify(evidence, null, 2) + '\n');
     assert.deepEqual(errors, []);
@@ -217,6 +218,42 @@ async function captureCamera(page, map, index) {
     await showFrame(page, nearby, observer.id);
     await page.screenshot({ path: out + '/street-building-bystander.png' });
     return { sensor: sensor.id, runner: runner.id, observer: observer.id, acquired };
+  } finally { disposePhysics(s); }
+}
+
+// A generated rubble seam. Pass the trip pin outside the mesh and stop on
+// the far side. Preserve the actual runner view for the warning and pursuit.
+async function captureSilk(page) {
+  const trapId = 'trap-6685';
+  const { s, players: [runner] } = await stagePhysics(generatedMap(9), { seed: 9, actors: [
+    { role: 'contestant', bot: false, x: 4630, y: 5794 },
+    { role: 'contestant', bot: false, x: 4560, y: 5940 },
+  ] });
+  try {
+    const stills = new Map([[1, 'rest'], [15, 'contact'], [20, 'crawl'], [29, 'chase'], [36, 'grapple']]);
+    for (let tick = 1; tick <= 36; tick++) {
+      setInput(s, runner.id, { seq: tick, x: 0, y: tick > 2 && tick < 18 ? -1 : 0, aim: -Math.PI / 2 });
+      step(s);
+      if (!stills.has(tick)) continue;
+      const frame = renderedPlayerView(s, runner.id);
+      const trap = frame.traps.find(t => t.id === trapId);
+      assert.ok(trap.web && trap.awake === (tick >= 15));
+      if (tick === 1) {
+        await showFrame(page, snapshot(s), null);
+        for (const zoom of [1.12, .5, .2]) {
+          await page.evaluate(async camera => {
+            const f = window.trapWitness;
+            Object.assign(f.camera, camera);
+            await new Promise(resolve => f.scene.game.events.once('postrender', resolve));
+          }, { x: trap.homeX, y: trap.homeY, zoom });
+          await page.waitForFunction(() => window.trapWitness.scene.tileCache.settled);
+          await page.screenshot({ path: `${out}/silk-street-${zoom}.png` });
+        }
+      }
+      await showFrame(page, frame, runner.id);
+      await page.screenshot({ path: `${out}/silk-${stills.get(tick)}.png` });
+    }
+    return { trapId, runner: runner.id, stills: Object.fromEntries(stills) };
   } finally { disposePhysics(s); }
 }
 

@@ -1,6 +1,8 @@
 import { cardGuide, CardId } from '/shared/gladiator-cards.ts';
 import { playableAreaRects } from '/shared/playable-area.ts';
 import { HZ } from '/shared/simulation/rules.ts';
+import { TILE } from '/shared/movement.ts';
+import { DRAFT_COLUMNS } from '/shared/wire-schema.generated.ts';
 import { hudIcon } from './hud-controller.js';
 
 const byId = id => document.getElementById(id);
@@ -11,6 +13,13 @@ const sharedIcons = {
   [CardId.RUNNING_GEAR]: 'wind',
 };
 const serial = index => String(index + 1).padStart(2, '0');
+const unavailableReason = (data, id) => {
+  if (id === data.station.id) return 'This is your current station.';
+  if (data.player.stun > 0) return 'Travel is unavailable while stunned.';
+  if (data.player.railCd) return 'Travel is cooling down.';
+  const station = data.map.stations.find(item => item.id === id);
+  return station && station.x <= data.state.hazardX + TILE ? 'Station shut down by the advancing wall.' : 'No route is currently available.';
+};
 
 function node(tag, className, text = '') {
   const item = document.createElement(tag);
@@ -29,19 +38,33 @@ function button(label, className, action) {
 function draftPanel({ player, content }, choose) {
   const { banked, cards, offer } = player.build;
   const intro = banked
-    ? `${banked} draft${banked === 1 ? '' : 's'} banked. Choose one upgrade. Repeated picks add stats.`
+    ? `${banked} draft${banked === 1 ? '' : 's'} banked. Repeat picks add stats.`
     : 'Each contestant death gives you a new draft. Return here to spend it.';
   const row = node('div', 'hunter-cards');
   offer.forEach((id, column) => {
-    const { name, description, stat, slot, combo } = cardGuide(player.kit, id, content?.gladiators, cards);
+    const { name, description, stat, slot, partners } = cardGuide(player.kit, id, content?.gladiators, cards);
     const rank = cards.filter(card => card === id).length + 1;
-    const card = button('', 'hunter-card', () => choose(1 + 3 * cards.length + column));
+    const card = button('', 'hunter-card', () => choose(1 + DRAFT_COLUMNS * cards.length + column));
     const badge = node('div', 'hunter-card-badge');
     badge.innerHTML = hudIcon(slot ? player.kit + '-' + slot : sharedIcons[id]);
     badge.append(node('span', '', `${slot ? 'Kit' : 'Shared'} · Rank ${rank}`));
-    card.append(badge, node('strong', '', name), node('span', 'hunter-stat', stat), node('span', 'hunter-effect', description));
-    if (combo && rank === 1) card.append(node('span', 'hunter-combo', combo));
-    row.append(card);
+    card.disabled = !banked;
+    card.append(badge, node('strong', '', name), node('span', 'hunter-stat', stat));
+    for (const partner of partners) {
+      const owned = cards.includes(partner.id), offered = offer.includes(partner.id);
+      const cue = node('span', `hunter-synergy${owned || offered ? ' active' : ''}`);
+      const partnerGuide = cardGuide(player.kit, partner.id, content?.gladiators, cards);
+      cue.innerHTML = hudIcon(partnerGuide.slot ? player.kit + '-' + partnerGuide.slot : sharedIcons[partner.id]);
+      cue.append(node('span', '', `${partner.name}${owned ? ' - Owned' : offered ? ' - Offered' : ''}`));
+      cue.title = `${owned ? 'Owned' : offered ? 'Offered' : 'Pairs with'} ${partner.name}`;
+      card.append(cue);
+    }
+    const details = node('details', 'hunter-card-details');
+    details.append(node('summary', '', 'Details'), node('p', '', description));
+    for (const partner of partners) details.append(node('p', 'hunter-partners', `With ${partner.name} · ${partner.tactic}`));
+    const wrapper = node('div', 'hunter-card-wrap');
+    wrapper.append(card, details);
+    row.append(wrapper);
   });
   const history = node('div', 'hunter-history');
   if (cards.length) {
@@ -63,21 +86,26 @@ function draftPanel({ player, content }, choose) {
   return [node('p', 'hunter-intro', intro), row, history];
 }
 
-function recoveryPanel({ player, content, state, rate = HZ }, recover) {
+function recoveryPanel({ content, rate = HZ }, recover) {
   const seconds = (content?.gladiators?.recoverTicks ?? 50) / rate;
-  const intro = node('p', 'hunter-intro', `Stay still for ${seconds.toFixed(1)}s to restore all health. Moving, fighting, being stunned or leaving the station interrupts recovery.`);
-  const label = player.hp >= player.maxHp ? 'Health is full' : player.build.recoverUntil > state.tick ? 'Recovering' : '';
-  const action = button(label || 'Begin recovery', 'ui-button is-primary', recover);
-  action.disabled = !!label;
-  return [intro, action];
+  const intro = node('p', 'hunter-intro', `Stay still for ${seconds.toFixed(1)}s to heal. Moving, fighting, stun or leaving interrupts recovery.`);
+  const action = button('', 'ui-button is-primary hunter-recover-button', recover);
+  action.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/></svg>';
+  action.append(node('span', '', 'Begin recovery'));
+  const progress = node('progress', 'hunter-recovery-progress');
+  progress.setAttribute('aria-label', 'Recovery progress');
+  const status = node('p', 'hunter-recovery-status');
+  status.setAttribute('role', 'status');
+  return [intro, action, progress, status];
 }
 
 // Use the same map space as the minimap. Destination names come from the stable station order.
 function travelPanel(data, selected, choose, confirm) {
   const { player, map, choices, station, content, rate = HZ } = data;
   const eligible = new Set(choices?.ahead.map(st => st.id) ?? []);
-  const target = choices?.ahead.find(st => st.id === selected);
-  const intro = node('p', 'hunter-intro', 'Select a numbered station on the map, then confirm your underground trip.');
+  const target = map.stations.find(st => st.id === selected);
+  const targetAvailable = eligible.has(selected);
+  const intro = node('p', 'hunter-intro', 'Select a station and confirm, or double-click a marker.');
   const mapView = node('div', 'hunter-map');
   mapView.setAttribute('role', 'group');
   mapView.setAttribute('aria-label', 'Station destinations');
@@ -105,32 +133,35 @@ function travelPanel(data, selected, choose, confirm) {
   mapView.append(terrain, node('div', 'hunter-map-wall'));
   const select = node('select', 'ui-select');
   select.setAttribute('aria-label', 'Destination station');
-  select.append(new Option('Choose destination', ''));
+  select.append(new Option('Destination', ''));
   map.stations.forEach((st, index) => {
     const here = st.id === station.id, available = eligible.has(st.id);
-    const marker = button(here ? 'You' : serial(index), 'hunter-map-point', () => choose(st.id));
+    const marker = button(here ? 'You' : serial(index), 'hunter-map-point', event => choose(st.id, event));
     marker.classList.toggle('origin', here);
     marker.setAttribute('aria-pressed', String(target?.id === st.id));
     marker.style.left = `clamp(17px, ${100 * st.x / map.width}%, 100% - 17px)`;
     marker.style.top = `clamp(17px, ${100 * st.y / map.height}%, 100% - 17px)`;
-    marker.disabled = !available;
+    marker.setAttribute('aria-disabled', String(!available));
+    marker.classList.toggle('unavailable', !available);
     marker.setAttribute('aria-label', here ? 'Current station' : `Station ${serial(index)}${available ? '' : ', unavailable'}`);
     mapView.append(marker);
-    if (available) select.append(new Option(`Station ${serial(index)}`, st.id));
+    if (available || st.id === selected) select.append(new Option(`Station ${serial(index)}${available ? '' : ' — unavailable'}`, st.id));
   });
   select.disabled = !eligible.size;
   select.value = target?.id ?? '';
   select.addEventListener('change', () => choose(select.value || null));
   const footer = node('div', 'hunter-travel-footer');
   const info = node('span', 'hunter-travel-info');
+  info.setAttribute('role', 'status');
   if (!eligible.size && !player.railCd) info.textContent = 'No destinations ahead of the wall.';
-  if (target && content?.transitTime) {
+  if (target && !targetAvailable) info.textContent = `Selected station is unavailable. ${unavailableReason(data, selected)}`;
+  if (targetAvailable && target && content?.transitTime) {
     const { base, perUnit } = content.transitTime;
     const ticks = Math.round(base + perUnit * Math.hypot(player.x - target.x, player.y - target.y));
     info.textContent = `About ${(ticks / rate).toFixed(1)}s in transit`;
   }
   const action = button('Confirm travel', 'ui-button is-primary', confirm);
-  action.disabled = !target;
+  action.disabled = !targetAvailable;
   footer.append(select, info, action);
   return [intro, mapView, footer];
 }
@@ -141,9 +172,8 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
   const title = byId('hunter-station-title');
   const vitals = byId('hunter-station-vitals');
   const warning = byId('hunter-station-warning');
-  const tabs = dialog.querySelectorAll('[data-station-tab]');
-  let tab, selected, origin, lastKey, pending;
-  let lastHealth, damageUntil;
+  let selected, origin, lastKey, pending, lastClick, recovering, recoveryNotice;
+  let lastHealth, damageUntil, requestedRecoveryAt;
   function close() {
     dialog.close();
     clearInput();
@@ -156,9 +186,9 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
   }
   function pick(token) {
     const data = valid();
-    if (!data || pending) return;
+    if (!data || pending || data.player.stun > 0) return;
     const { cards, banked } = data.player.build;
-    if (Math.floor((token - 1) / 3) !== cards.length) return;
+    if (Math.floor((token - 1) / DRAFT_COLUMNS) !== cards.length) return;
     if (banked <= 1) close();
     else {
       pending = { picks: cards.length, tick: data.state.tick };
@@ -166,18 +196,40 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
     }
     draft(token);
   }
+  function beginRecovery() {
+    const data = valid();
+    if (!data || requestedRecoveryAt != null) return;
+    const { player, state } = data;
+    if (player.stun > 0 || player.hp >= player.maxHp || player.build.recoverUntil > state.tick) return;
+    requestedRecoveryAt = state.tick;
+    recoveryNotice = 'Starting recovery…';
+    recover();
+    render();
+  }
   function confirm() {
     const data = valid();
     if (!data) return;
     if (!data.choices?.ahead.some(st => st.id === selected)) {
-      selected = null;
       render(true);
       return;
     }
     close();
     travel(selected);
   }
-  function choose(id) {
+  function choose(id, event) {
+    const data = valid();
+    if (!data) return;
+    if (id != null && !data.choices?.ahead.some(st => st.id === id)) {
+      lastClick = null;
+      body.querySelector('.hunter-travel-info').textContent = unavailableReason(data, id);
+      return;
+    }
+    const mouseClick = event?.detail && event.pointerType !== 'touch';
+    if (mouseClick && lastClick?.id === id && performance.now() - lastClick.time < 500) {
+      confirm();
+      return;
+    }
+    lastClick = mouseClick ? { id, time: performance.now() } : null;
     const fromList = document.activeElement === body.querySelector('select');
     selected = id;
     render(true);
@@ -194,7 +246,10 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
     // Keep incoming fire visible while the modal obscures the arena HUD.
     const shield = player.shield ?? 0;
     const health = player.hp + shield;
-    if (health < lastHealth) damageUntil = state.tick + rate;
+    if (health < lastHealth) {
+      damageUntil = state.tick + rate;
+      if (requestedRecoveryAt == null) recoveryNotice = '';
+    }
     lastHealth = health;
     const label = `${Math.ceil(player.hp)} / ${player.maxHp} HP` + (shield > 0 ? ` · ${Math.ceil(shield)} shield` : '');
     if (vitals.textContent !== label) vitals.textContent = label;
@@ -207,42 +262,57 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
       force = true;
     }
     const available = choices?.ahead.map(st => st.id) ?? [];
-    if (!available.includes(selected)) selected = null;
-    // Keep focus and pointer capture while heat, cooldowns and the wall advance.
-    const key = JSON.stringify([tab, selected,
-      tab === 'upgrade' && [build.cards.length, build.banked],
-      tab === 'recover' && [build.recoverUntil > state.tick, player.hp >= player.maxHp],
-      tab === 'travel' && [!!player.railCd, available]]);
+    const activeRecovery = build.recoverUntil > state.tick;
+    const stunned = player.stun > 0;
+    if (requestedRecoveryAt != null && (activeRecovery || stunned || player.hp >= player.maxHp)) {
+      requestedRecoveryAt = null;
+      recoveryNotice = '';
+    }
+    if (requestedRecoveryAt != null && state.tick - requestedRecoveryAt >= rate) {
+      requestedRecoveryAt = null;
+      recoveryNotice = 'Recovery did not start. Try again.';
+    }
+    if (recovering && !activeRecovery) {
+      recoveryNotice = player.hp >= player.maxHp ? 'Recovery complete.' : 'Recovery interrupted. Stay still and try again.';
+    }
+    recovering = activeRecovery;
+    const key = JSON.stringify([selected, build.cards, build.offer, build.banked, !!player.railCd, available, stunned]);
     if (force || key !== lastKey) {
       lastKey = key;
-      for (const item of tabs) item.setAttribute('aria-pressed', String(item.dataset.stationTab === tab));
-      if (tab === 'upgrade') {
-        title.textContent = build.banked ? 'Choose an upgrade' : 'Your upgrades';
-        body.replaceChildren(...draftPanel(data, pick));
-        if (pending) for (const card of body.querySelectorAll('.hunter-card')) card.disabled = true;
-      } else if (tab === 'recover') {
-        title.textContent = 'Restore health';
-        body.replaceChildren(...recoveryPanel(data, () => { close(); recover(); }));
-      } else {
-        title.textContent = 'Choose a destination';
-        body.replaceChildren(...travelPanel(data, selected, choose, confirm));
-      }
+      title.textContent = 'Station controls';
+      const upgrades = node('section', 'hunter-upgrades');
+      upgrades.append(node('h3', '', 'Upgrades'), ...draftPanel(data, pick));
+      const recovery = node('section', 'hunter-recovery');
+      recovery.append(node('h3', '', 'Recovery'), ...recoveryPanel(data, beginRecovery));
+      const destinations = node('section', 'hunter-travel');
+      destinations.append(node('h3', '', 'Travel'), ...travelPanel(data, selected, choose, confirm));
+      body.replaceChildren(upgrades, recovery, destinations);
+      if (pending || stunned) for (const card of body.querySelectorAll('.hunter-card')) card.disabled = true;
     }
-    if (tab === 'travel') {
-      const wall = body.querySelector('.hunter-map-wall');
-      wall.style.width = `${Math.max(0, Math.min(100, 100 * state.hazardX / map.width))}%`;
-      if (player.railCd) body.querySelector('.hunter-travel-info').textContent = `Travel ready in ${(player.railCd / rate).toFixed(1)}s`;
-    }
+    const action = body.querySelector('.hunter-recover-button');
+    action.disabled = stunned || requestedRecoveryAt != null || activeRecovery || player.hp >= player.maxHp;
+    action.querySelector('span').textContent = activeRecovery ? 'Recovering' : player.hp >= player.maxHp ? 'Health is full' : 'Begin recovery';
+    const duration = data.content?.gladiators?.recoverTicks ?? 50;
+    const progress = body.querySelector('.hunter-recovery-progress');
+    progress.max = duration;
+    progress.value = activeRecovery ? Math.max(0, duration - (build.recoverUntil - state.tick)) : player.hp >= player.maxHp ? duration : 0;
+    const status = body.querySelector('.hunter-recovery-status');
+    const noticeText = stunned ? `${recoveryNotice} Actions unavailable while stunned.`.trim()
+      : activeRecovery ? `Recovering · ${((build.recoverUntil - state.tick) / rate).toFixed(1)}s remaining` : recoveryNotice;
+    if (status.textContent !== noticeText) status.textContent = noticeText;
+    const wall = body.querySelector('.hunter-map-wall');
+    wall.style.width = `${Math.max(0, Math.min(100, 100 * state.hazardX / map.width))}%`;
+    if (player.railCd && !selected) body.querySelector('.hunter-travel-info').textContent = `Travel ready in ${(player.railCd / rate).toFixed(1)}s`;
   }
   byId('hunter-close').addEventListener('click', close);
   dialog.addEventListener('cancel', clearInput);
-  for (const item of tabs) {
-    item.addEventListener('click', () => {
-      tab = item.dataset.stationTab;
-      selected = null;
-      render(true);
-    });
-  }
+  dialog.addEventListener('keydown', event => {
+    const selectedMarker = event.target.matches('.hunter-map-point[aria-pressed="true"]');
+    if (event.key === 'Enter' && (selectedMarker || !['BUTTON', 'SUMMARY', 'SELECT'].includes(event.target.tagName))) {
+      event.preventDefault();
+      confirm();
+    }
+  });
   return {
     open() {
       const data = context();
@@ -253,7 +323,10 @@ export function createHunterStation({ context, clearInput, draft, recover, trave
       damageUntil = 0;
       selected = null;
       pending = null;
-      tab = data.player.build.banked ? 'upgrade' : 'travel';
+      lastClick = null;
+      requestedRecoveryAt = null;
+      recovering = data.player.build.recoverUntil > data.state.tick;
+      recoveryNotice = '';
       const name = byId('hunter-station-name');
       if (name) name.textContent = `Gladiator station ${serial(data.map.stations.findIndex(st => st.id === origin))}`;
       dialog.showModal();

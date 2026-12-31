@@ -18,8 +18,8 @@ use crate::layout::Layout;
 use crate::receive::Receiver;
 use crate::schema::{
     AmmoFamily, Blood, BodyKind, Channel, ContainerVariant, Discontinuity, EffectKind, Hunter,
-    HunterBuild, ItemKind, Journey, Owner, PlayerStatus, Projector, ProjectorState, Shape,
-    ToolKind, TrapKind, Weapon,
+    HunterBuild, ItemKind, Journey, Owner, Pin, PlayerStatus, Projector, ProjectorState, Shape,
+    ToolKind, TrapKind, Weapon, Web,
 };
 
 /// The same names in the core and on the wire, whose tables have an order of their own.
@@ -634,12 +634,31 @@ pub struct Trap {
     pub warning: Option<bool>,
     /// Who a spider holds, or null; absent for any other trap.
     pub target_id: Option<Option<Rc<str>>>,
+    pub web: Option<Web>,
+    pub awake: Option<bool>,
+    pub emerge_at: Option<Tick>,
+}
+
+impl From<&core::SpiderWeb> for Web {
+    fn from(web: &core::SpiderWeb) -> Self {
+        let pin = |p: core::Spot| Pin { x: p.x, y: p.y };
+        Self {
+            seam_a: pin(web.seam_a),
+            seam_b: pin(web.seam_b),
+            foot_a: pin(web.foot_a),
+            foot_b: pin(web.foot_b),
+            trip: pin(web.trip),
+            speed: web.speed,
+            crawl_ticks: web.crawl_ticks,
+        }
+    }
 }
 
 impl Trap {
     pub fn of(
         authored: &AuthoredTrap,
         trap: &core::Trap,
+        web: Option<&core::SpiderWeb>,
         tick: Tick,
         label: &dyn Fn(ActorId) -> Rc<str>,
     ) -> Self {
@@ -658,6 +677,9 @@ impl Trap {
             firing: None,
             warning: None,
             target_id: None,
+            web: web.map(Web::from),
+            awake: None,
+            emerge_at: None,
         };
         match trap.kind {
             core::TrapKind::Mine { spent, warning } => {
@@ -675,10 +697,16 @@ impl Trap {
                 record.kind = TrapKind::Flame;
                 (record.warning, record.firing) = (Some(warning), Some(firing));
             }
-            core::TrapKind::Spider { home, target } => {
+            core::TrapKind::Spider {
+                home,
+                target,
+                emerge_at,
+            } => {
                 record.kind = TrapKind::Spider;
                 [record.home_x, record.home_y] = home;
                 record.target_id = Some(target.map(label));
+                record.awake = web.map(|_| target.is_some());
+                record.emerge_at = (emerge_at > tick).then_some(emerge_at);
             }
         }
         record

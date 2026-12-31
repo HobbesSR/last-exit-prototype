@@ -23,10 +23,21 @@ to anyone who sees the runner. Only the runner gets the exact thaw tick,
 countdown and timing of each step down in their slow. A hidden target
 cannot shorten an on-screen muzzle streak.
 
+Everyone sees the active contestant count. In a pursuit match, each side
+also sees every hunter's name, kit portrait and Active or Down state.
+Only hunters see exact respawn countdowns, including those of their teammates
+(Corey, 2026-12-31, #2256). The roster can show a distant hunter's identity
+without revealing their position. See [wire 38](24-networking-privacy.md#hunter-status-and-spider-silk-wire-38-2256-and-2258).
+
 Only the contestant a security camera just spotted sees its cone flash.
 Even a nearby observer with a clear view of both sees only the hardware.
 The origin must pass local effect visibility. The contestant's sight mask clips
 the flash. The hunters' minimap mark follows the [match rules](14-match-rules.md#authored-hazards-1936).
+On the hunters' minimap a revealed runner is a red point with small, expanding
+squares until the reveal ends (#2257). Reduced motion holds a single square.
+The spotted contestant keeps the ordinary self marker. Sight alone keeps the
+usual contestant marker. Only an admitted spider can supply silk, and the
+viewer sees the exposed part of the mesh independently of the moving spider.
 Trap, spray, wave and security camera fields clip against the viewer's known
 cover, including remembered gates.
 

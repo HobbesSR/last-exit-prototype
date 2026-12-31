@@ -15,9 +15,11 @@ mod barrels;
 mod containers;
 mod dynamic;
 mod gladiators;
+mod hazard;
 mod hunting;
 mod objectives;
 mod routes;
+mod silk;
 mod steering_sweep;
 pub(super) mod tools;
 mod trails;
@@ -36,6 +38,7 @@ pub struct Settings {
     pub portals: bool,
     pub selectable_transit: bool,
     pub blood_search: bool,
+    pub hazard_escape: bool,
     /// In roster order.
     pub roster: Vec<RosterBot>,
 }
@@ -99,6 +102,7 @@ pub enum GoalKind {
     Explore = 12,
     Stay = 13,
     Search = 14,
+    HazardEscape = 15,
 }
 
 #[derive(Clone, Copy, Default, Layout)]
@@ -124,6 +128,7 @@ pub struct BotTrace {
 
 #[derive(Default)]
 struct Bot {
+    hazard: hazard::Escape,
     route: routes::RouteState,
     detour: dynamic::Detour,
     pursuit: objectives::Pursuit,
@@ -266,6 +271,18 @@ impl Context<'_> {
 
     fn wall(&self) -> f64 {
         self.view.state.hazard_x.unwrap_or(f64::NEG_INFINITY)
+    }
+
+    fn discovered(&self, memory: Option<&Memory>, at: Point) -> bool {
+        memory.is_none_or(|m| self.cell_at(at).is_some_and(|i| m.discovered.contains(&i)))
+    }
+
+    /// Contestants remember spent slots by sight. Only an unfogged planner reads them globally.
+    fn exit_spent(&self, memory: Option<&Memory>, index: usize) -> bool {
+        match memory {
+            Some(m) => m.exits.get(&(index as u32)).copied().unwrap_or(false),
+            None => self.view.state.exits[index].slots == 0,
+        }
     }
 
     /// The nearest exit with a free slot from `from`, or the nearest exit if none is free.
@@ -652,6 +669,8 @@ fn intent(
     let tick = ctx.view.tick;
     let actor = &ctx.view.state.actors[&id];
     let contestant = id.kind == ActorKind::Contestant;
+    let previous_escape = bot.hazard.target;
+    let escaping = bot.hazard.update(ctx, pos);
     // A contestant whose maximum burn has cut far below its base starts no fights and avoids gunfire, as a cautious
     // bot does (B-08). Fights others start it still answers.
     let opportunistic = opportunistic && !burnt_low(&actor.vitals);
@@ -700,7 +719,11 @@ fn intent(
         .flatten();
     let threatened = threat.is_some();
     let barrel_danger = barrels::flee(ctx, id, pos, [0.0, 0.0]).is_some();
-    if contestant && actor.channel.is_some() && !barrel_danger {
+    if contestant
+        && let Some(channel) = actor.channel
+        && !barrel_danger
+        && (!escaping || hazard::can_hold(ctx, id, pos, channel))
+    {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
         // it without E, and pressing again could pick another target. Firing and aiming do not interrupt it, so with a
         // threat in sight the bot finishes the channel and fires at the threat (B-04, Corey 2026-12-03).
@@ -744,32 +767,33 @@ fn intent(
         return input;
     }
 
-    let lead = if ctx.settings.hearing && (!contestant || opportunistic) {
+    let lead = if !escaping && ctx.settings.hearing && (!contestant || opportunistic) {
         lead(ctx, id, pos, &mut bot.lead)
     } else {
         None
     };
     let previous_sighting = bot.last_seen;
-    let chase = if contestant {
+    let chase = if contestant || escaping {
         None
     } else {
         LastSeen::chase(&mut bot.last_seen, nearest, pos, tick)
     };
     // Heard gunfire and sight outrank a blood trail (B-07, Corey 2026-12-04).
     let following_blood = !contestant && ctx.settings.blood_search;
-    let (blood, search) = if following_blood {
+    let (blood, search) = if following_blood && !escaping {
         bot.investigation
             .follow(ctx, id, index, pos, chase.is_some() || lead.is_some())
     } else {
         (None, None)
     };
-    let trail = if !following_blood && !contestant && chase.is_none() && lead.is_none() {
+    let trail = if !escaping && !following_blood && !contestant && chase.is_none() && lead.is_none()
+    {
         bot.trail.follow(ctx, id, index, pos)
     } else {
         blood
     };
     // Finish a pursuit around a corner before spending the reward for a different death.
-    let hunter_station = if chase.is_none() && !barrel_danger {
+    let hunter_station = if chase.is_none() && !barrel_danger && !escaping {
         if actor
             .hunter
             .as_ref()
@@ -791,7 +815,7 @@ fn intent(
         input.recover = input.draft.is_none() && actor.vitals.health.short();
         return input;
     }
-    let hunt = !contestant && ctx.settings.hunting.is_some();
+    let hunt = !escaping && !contestant && ctx.settings.hunting.is_some();
     let mut sweep = None;
     if hunt {
         bot.sweeping.targeted =
@@ -807,7 +831,25 @@ fn intent(
     let mut goal_kind = GoalKind::Exit;
     let mut goal_id = -1.0;
     let mut transit = None;
-    if !contestant {
+    let mut start_exit = false;
+    if escaping {
+        match bot.hazard.choose(
+            ctx,
+            id,
+            pos,
+            &bot.route.route,
+            !threatened && !barrel_danger,
+        ) {
+            hazard::Destination::Ground(at) => {
+                target = at;
+                goal_kind = GoalKind::HazardEscape;
+            }
+            hazard::Destination::Exit { at, in_reach } => {
+                target = at;
+                start_exit = in_reach;
+            }
+        }
+    } else if !contestant {
         if let Some((other, at)) = chase {
             target = at;
             goal_kind = GoalKind::Nearest;
@@ -856,14 +898,18 @@ fn intent(
         }
     }
 
-    let mut equipment =
-        objectives::EquipmentIntent::new(ctx, id, inventory, threatened || barrel_danger);
+    let mut equipment = objectives::EquipmentIntent::new(
+        ctx,
+        id,
+        inventory && !escaping,
+        threatened || barrel_danger,
+    );
     let mut exploring = false;
     let mut loot = None;
     let mut nomination = None;
     let mut case_goal = None;
     let mut swapping_weapon = false;
-    if contestant {
+    if contestant && !escaping {
         let choice = objectives::choose(
             ctx,
             id,
@@ -948,7 +994,7 @@ fn intent(
             bot.route.clear_route();
         }
     }
-    if bot.case_goal != case_goal {
+    if bot.case_goal != case_goal || bot.hazard.target != previous_escape {
         bot.route.retarget();
         bot.case_goal = case_goal;
     }
@@ -960,7 +1006,7 @@ fn intent(
         .navigation
         .filter(|_| nomination.is_none() && (search.is_none() || hunter_station.is_some()))
     {
-        let leg = if !contestant && ctx.settings.portals {
+        let leg = if !escaping && !contestant && ctx.settings.portals {
             bot.route.leg_goal(nav, pos, target)
         } else {
             target
@@ -984,7 +1030,11 @@ fn intent(
             pos,
             leg,
             tick,
-            index,
+            if escaping {
+                routes::urgent_index(tick)
+            } else {
+                index
+            },
             route_allowance,
         );
         route_status = status;
@@ -992,6 +1042,10 @@ fn intent(
             status,
             Some(RouteStatus::NoKnownRoute | RouteStatus::InvalidEndpoint)
         ) {
+            if escaping {
+                bot.hazard.reject(target);
+                bot.route.retarget();
+            }
             if leg != target {
                 bot.route.abandon_leg();
             } else if !contestant && nearest.is_none() && chase.is_some() {
@@ -1034,7 +1088,8 @@ fn intent(
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
     let waypoint = if search.is_some() && hunter_station.is_none()
         || direct
-            && (case_goal.is_none() || ctx.swept_clear(Some(id), pos, target, ctx.clearance(id)))
+            && (case_goal.is_none() && !escaping
+                || ctx.swept_clear(Some(id), pos, target, ctx.clearance(id)))
     {
         target
     } else {
@@ -1051,7 +1106,7 @@ fn intent(
     let mut fled = false;
     const FLEE_RADIUS: f64 = 170.0;
     const FLEE_LOOKAHEAD: f64 = 90.0;
-    let hunter = contestant
+    let hunter = (contestant && !escaping)
         .then(|| {
             ctx.settings
                 .roster
@@ -1117,10 +1172,17 @@ fn intent(
         }
     }
     let mut fleeing_barrel = false;
-    if let Some([bx, by]) = barrels::flee(ctx, id, pos, [dx, dy]) {
+    if let Some([bx, by]) = (!escaping)
+        .then(|| barrels::flee(ctx, id, pos, [dx, dy]))
+        .flatten()
+    {
         (dx, dy) = (bx, by);
         fled = true;
         fleeing_barrel = true;
+    }
+    if contestant && !escaping && !fled {
+        let destination = silk::waypoint(ctx, id, pos, [pos[0] + dx, pos[1] + dy]);
+        (dx, dy) = (destination[0] - pos[0], destination[1] - pos[1]);
     }
     let outcome = bot.detour.waypoint(
         ctx,
@@ -1159,8 +1221,13 @@ fn intent(
     } else {
         55.0
     };
-    if !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0) {
+    if start_exit
+        || !escaping && !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0)
+    {
         input.interact = true;
+        if start_exit {
+            input.target = Some(Target::Extraction);
+        }
         bot.trace = Some(BotTrace {
             tick,
             pos,
@@ -1199,6 +1266,67 @@ fn intent(
         None if dx == 0.0 && dy == 0.0 => actor.aim,
         None => atan2(dy, dx),
     });
+    let closed_gate = ctx
+        .view
+        .state
+        .gates
+        .iter()
+        .filter(|(_, g)| {
+            !g.open
+                && (!escaping || !g.locked || actor.inventory.keys > 0)
+                && distance(pos, g.position) < ctx.view.reaches().of(Reach::Gate, id)
+        })
+        .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
+        .map(|(&gate, _)| gate);
+    if escaping {
+        // Wait for the knowledge planner when the safe point is beyond current reach.
+        // An empty or failed search must never become a straight line through a building.
+        if ctx.navigation.is_some()
+            && bot.route.route.is_empty()
+            && (!ctx.visible_point(pos, target)
+                || !ctx.swept_clear(Some(id), pos, target, ctx.clearance(id)))
+        {
+            input.movement = [0.0, 0.0];
+        }
+        input.target = closed_gate.map(Target::Gate);
+        input.interact = closed_gate.is_some();
+        input.aim = Some(atan2(dy, dx));
+        if contestant {
+            // Keep the clear-line dash. Give combat tools no target.
+            tools::choose(
+                ctx,
+                id,
+                actor,
+                &tools::Situation {
+                    pos,
+                    heading: input.movement,
+                    nearest: None,
+                    threatened: false,
+                    kit_start: false,
+                },
+                &mut input,
+            );
+        }
+        bot.trace = Some(BotTrace {
+            tick,
+            pos,
+            goal_kind,
+            goal_id,
+            target,
+            leg: leg_goal,
+            waypoint,
+            steered: next,
+            route_gen: bot.route.generation,
+            route_status,
+            blocked_retreat: outcome.blocked_retreat.is_some(),
+            flee: true,
+            interacting: input.interact,
+            has_plan: bot.route.has_plan(),
+            route_cleared: false,
+            movement: input.movement,
+        });
+        return input;
+    }
     if let (Some(roster), Some(kit), Some(hunter)) =
         (&ctx.rules.rules.gladiators, actor.kit, &actor.hunter)
     {
@@ -1312,16 +1440,6 @@ fn intent(
             input.target = nomination;
         }
     }
-    let closed_gate = ctx
-        .view
-        .state
-        .gates
-        .iter()
-        .filter(|(_, g)| {
-            !g.open && distance(pos, g.position) < ctx.view.reaches().of(Reach::Gate, id)
-        })
-        .min_by(|a, b| distance(pos, a.1.position).total_cmp(&distance(pos, b.1.position)))
-        .map(|(&gate, _)| gate);
     // With a threat in sight or while escaping a lit barrel, an untargeted E could start a channel: the core prefers
     // one over a gate, and checks reach from where the bot ends the tick, which may be in reach though it starts
     // outside. So E then names what it is for, a nominated item or case or a closed gate, or is not pressed (B-04, B-14).
@@ -1446,6 +1564,105 @@ fn attack_range(ctx: &Context<'_>, actor: &Actor, slot: u8) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn hazard_repro(id: ActorId) {
+        let enemy = if id.kind == ActorKind::Contestant {
+            hunter(0)
+        } else {
+            contestant(0)
+        };
+        let (inputs, game) = plan(
+            &Combat::default(),
+            &[(id, false, true), (enemy, false, true)],
+            false,
+            19,
+            |scenario| {
+                scenario.state.hazard_x = Some(350.0);
+                scenario.state.exits.push(Extraction {
+                    position: [100.0, 200.0],
+                    slots: 1,
+                });
+                place(scenario, id, [300.0, 200.0], record(true));
+                place(scenario, enemy, [150.0, 200.0], record(false));
+            },
+            |game| game.bots.settings.hazard_escape = true,
+        );
+        let trace = game.bots.actors[&id].trace.as_ref().unwrap();
+        eprintln!(
+            "role={:?} tick={} goal={} target={:?} leg={:?} movement={:?} route={:?}",
+            id.kind,
+            trace.tick,
+            trace.goal_kind as u8,
+            trace.target,
+            trace.leg,
+            inputs[0].movement,
+            game.bots.route(id)
+        );
+        assert!(
+            trace.target[0] > 550.0,
+            "hazard escape outranks the existing goal"
+        );
+        assert!(!inputs[0].attack && !inputs[0].skill && !inputs[0].interact);
+    }
+
+    #[test]
+    fn hazard_escape_contestant_repro() {
+        hazard_repro(contestant(0));
+    }
+
+    #[test]
+    fn hazard_escape_gladiator_repro() {
+        hazard_repro(hunter(0));
+    }
+
+    #[test]
+    fn hazard_escape_interrupts_charging_and_skips_healing_near_the_wall() {
+        let id = contestant(0);
+        for channel in [
+            None,
+            Some(ChannelTarget::Kit),
+            Some(ChannelTarget::Station(StationId(0))),
+        ] {
+            let (inputs, game) = plan(
+                &Combat::default(),
+                &[(id, false, true)],
+                false,
+                19,
+                |scenario| {
+                    scenario.state.hazard_x = Some(200.0);
+                    scenario.state.stations.insert(
+                        StationId(0),
+                        Station {
+                            kind: StationKind::Charging,
+                            position: [300.0, 200.0],
+                        },
+                    );
+                    let mut actor = record(true);
+                    actor.vitals.health.current = 30.0;
+                    actor.inventory.slots[0] = battery(ItemId(1), 0);
+                    actor.inventory.slots[1] = medkit();
+                    actor.channel = channel.map(|target| Channel {
+                        target,
+                        cell: if target == ChannelTarget::Kit {
+                            ItemId(10)
+                        } else {
+                            ItemId(1)
+                        },
+                        started: 0,
+                    });
+                    place(scenario, id, [300.0, 200.0], actor);
+                },
+                |game| game.bots.settings.hazard_escape = true,
+            );
+            assert_eq!(
+                game.bots.actors[&id].trace.as_ref().unwrap().goal_kind as u8,
+                GoalKind::HazardEscape as u8
+            );
+            assert!(inputs[0].movement[0] > 0.0);
+            assert_eq!(inputs[0].utility_slot, None);
+            assert!(!inputs[0].interact);
+        }
+    }
 
     #[test]
     fn chase_uses_last_visible_position_until_reached_or_expired() {
@@ -2127,17 +2344,7 @@ mod tests {
                 tip_radius: 0.0,
             };
             let mut inventory = Inventory::default();
-            inventory.slots[0] = Some(CarriedItem {
-                id: cell,
-                lineage: cell,
-                equipment: Equipment {
-                    kind: EquipmentKind::Cell {
-                        charge: 1,
-                        capacity: 0,
-                    },
-                    quality: 1,
-                },
-            });
+            inventory.slots[0] = battery(cell, 1);
             scenario
                 .state
                 .actors
@@ -2295,7 +2502,8 @@ mod tests {
         let mut scenario = Scenario::default();
         scenario.bounds([0.0, 0.0], [1400.0, 400.0]);
         arrange(&mut scenario);
-        let mut game = scenario.start(1, 20);
+        // This helper samples arbitrary ticks. Give the planner room to finish a channel.
+        let mut game = scenario.start(1, Tick::MAX);
         game.bots = Planner::new(
             Settings {
                 hearing,
@@ -2325,6 +2533,20 @@ mod tests {
             kind: ActorKind::Gladiator,
             seat,
         }
+    }
+
+    pub(super) fn battery(id: ItemId, charge: u32) -> Option<CarriedItem> {
+        Some(CarriedItem {
+            id,
+            lineage: id,
+            equipment: Equipment {
+                kind: EquipmentKind::Cell {
+                    charge,
+                    capacity: 1,
+                },
+                quality: 1,
+            },
+        })
     }
 
     fn medkit() -> Option<CarriedItem> {
@@ -2649,7 +2871,7 @@ mod tests {
                 });
                 place(scenario, bot, [300.0, 200.0], actor);
             },
-            |_| {},
+            |game| game.bots.settings.hazard_escape = true,
         );
         assert!(
             inputs[0].skill,

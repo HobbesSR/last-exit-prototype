@@ -123,7 +123,7 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
     releaseCaptures.push(() => { if (activePointer != null && element.hasPointerCapture(activePointer)) element.releasePointerCapture(activePointer); });
   }
   bindStick('move-stick', movementStick); bindStick('aim-stick', aimingStick);
-  function collectIntent({ blocked, pointerAim }) {
+  function collectIntent({ blocked, stationOpen = false, pointerAim }) {
     const firing = pointerFire || tappedFire || aimingStick.active && Math.hypot(aimingStick.x, aimingStick.y) > 0.2;
     tappedFire = false;
     const input = {
@@ -150,13 +150,13 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
     if (!blocked) {
       if (pendingTransit) input.transit = pendingTransit;
       if (pulseUltimate) input.ultimate = true;
-      if (pulseRecover) input.recover = true;
     }
+    if ((!blocked || stationOpen) && pulseRecover) input.recover = true;
     pendingTransit = null;
     pulseUltimate = false;
     pulseRecover = false;
     // The station can keep the next banked hand open while the pick is sent.
-    if (pendingDraft !== null) input.draft = pendingDraft;
+    if ((!blocked || stationOpen) && pendingDraft !== null) input.draft = pendingDraft;
     pendingDraft = null;
     if (dragDropSource !== null) { if (!blocked) input.slot = dragDropSource; dragDropSource = null; selectedSlot = undefined; }
     else if (selectedSlot !== undefined) { input.slot = selectedSlot; selectedSlot = undefined; }

@@ -134,7 +134,13 @@ fn is_stationary_queue(ctx: &Context<'_>, blocker: &Body, destination: Point) ->
             .any(|e| e.slots > 0 && distance(destination, e.position) < 55.0);
     at_station && distance(origin(&blocker.shape), destination) < 55.0
 }
-fn known_segment(ctx: &Context<'_>, id: ActorId, a: Point, b: Point, radius: f64) -> bool {
+pub(super) fn known_segment(
+    ctx: &Context<'_>,
+    id: ActorId,
+    a: Point,
+    b: Point,
+    radius: f64,
+) -> bool {
     if id.kind == ActorKind::Gladiator {
         return true;
     }

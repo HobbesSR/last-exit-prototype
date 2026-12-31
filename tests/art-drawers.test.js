@@ -26,6 +26,7 @@ const { buildingOpenings, ROOF_REVEAL_RANGE } = await import('../shared/view.ts'
 const { TileCache } = await import('../public/tile-cache.js');
 const { ART_ASSETS, ART_BINDINGS, FURNITURE_BINDINGS, compileCatalog, decalBinding, runBinding } = await import('../public/art-catalog.js');
 const { recordStatic, drawSalvageDetails } = await import('../public/static-drawing.js');
+const { isFreightObstacle, freightProfile, freightWallPoints, recordFreight, drawFreightRoofDetails } = await import('../public/freight-drawing.js');
 const { themeColors, mix } = await import('../public/palette.js');
 const { contourStrength } = await import('../public/silhouette-pen.js');
 const { arena } = await import('./helpers/arena.js');
@@ -44,6 +45,64 @@ const recorder = (properties = {}) => {
   }) });
   return { g, calls };
 };
+
+test('freight folds stay inside straight bodies in either orientation and retain squared end posts', () => {
+  for (const length of [8, 84, 480, 960]) {
+    const profile = freightProfile(length, 3);
+    assert.ok(profile.every(p => p.x >= 0 && p.x <= length && p.y >= 0 && p.y <= 3));
+    assert.ok(profile.every((p, i) => !i || p.x >= profile[i - 1].x));
+  }
+  for (const [w, h] of [[480, 12], [12, 480], [84, 12]]) {
+    const box = Object.freeze({ x: 10, y: 20, w, h }), points = freightWallPoints(box);
+    assert.ok(points.every(p => p.x >= box.x && p.x <= box.x + w && p.y >= box.y && p.y <= box.y + h));
+    assert.ok(points.length > 4);
+    assert.deepEqual(points[0], { x: 10, y: 20 });
+    assert.deepEqual(points.at(-1), w > h ? { x: 10, y: 20 + h } : { x: 10 + w, y: 20 });
+  }
+});
+
+test('freight appearance follows its existing roofs and hinges while ordinary industrial props keep their skin', () => {
+  const roofs = [{ bounds: { x: 100, y: 100, w: 480, h: 192 } }];
+  const wall = { kind: 'container', x: 100, y: 100, w: 480, h: 12 };
+  assert.equal(isFreightObstacle(wall, roofs), true);
+  assert.equal(isFreightObstacle({ ...wall, y: 600 }, roofs), false);
+  assert.equal(isFreightObstacle({ ...wall, w: 600 }, roofs), false);
+  assert.equal(isFreightObstacle({ ...wall, kind: 'crate' }, roofs), false);
+  assert.equal(isFreightObstacle({ ...wall, x: 84, y: 88, w: 84, appearance: { freightHinge: 'SW' } }, roofs), true);
+  assert.equal(isFreightObstacle({ kind: 'container', x: 600, y: 600, w: 96, h: 48 }, roofs), false);
+  for (const [w, h] of [[475.2, 187.2], [187.2, 955.2]]) {
+    assert.equal(isFreightObstacle({ kind: 'container', x: 600, y: 600, w, h }, []), true);
+    assert.equal(isFreightObstacle({ kind: 'container', x: 600, y: 600, w: w + 1, h }, []), false);
+  }
+});
+
+test('freight wall LOD keeps its face and drops corrugation before the contour merges', () => {
+  let draw;
+  const cache = { recordWall(box, thickness, paint) { assert.equal(thickness, 12); draw = paint; } };
+  recordFreight(cache, { x: 0, y: 0, w: 480, h: 12 }, 0x8090a0, 0x102030);
+  for (const [merged, detailed] of [[false, true], [false, false], [true, false]]) {
+    const { g, calls } = recorder();
+    draw(g, 3, merged, detailed);
+    const points = calls.find(([method]) => method === 'fillPoints')[1][0];
+    assert.equal(points.length > 4, detailed);
+    assert.equal(calls.find(([method]) => method === 'fillStyle')[1][0], 0x8090a0);
+  }
+});
+
+test('freight lid details fit both orientations and sealed loads share the same reduced LOD', () => {
+  for (const [w, h] of [[480, 192], [192, 480]]) {
+    const { g, calls } = recorder();
+    drawFreightRoofDetails(g, { x: 20, y: 30, w, h }, 0x8090a0);
+    for (const [method, [points]] of calls) if (method === 'strokePoints' || method === 'fillPoints') {
+      assert.ok(points.every(p => p.x >= 20 && p.x <= 20 + w && p.y >= 30 && p.y <= 30 + h));
+    }
+    let draw;
+    recordFreight({ recordWall(box, thickness, paint) { draw = paint; } }, { x: 20, y: 30, w, h }, 0x8090a0, 0x102030);
+    const reduced = recorder();
+    draw(reduced.g, 3, false, false);
+    assert.equal(reduced.calls.filter(([method]) => method === 'strokePoints').length, 1);
+  }
+});
 
 test('hook contact keeps the flight pen and loses the tip, release and missing ends leave no geometry', () => {
   const { g, calls } = recorder();
@@ -290,6 +349,40 @@ test('trap hardware uses the cached view pen and low LOD omits it', async () => 
     const layout = fitPoint(asset(name), { x: -20, y: -20, w: 40, h: 40 }, { rimWidth: 4 });
     assert.equal(layout.items.find(item => item.node.id === 'rim').shape.stroke.width, 4);
   }
+});
+
+test('a quiet fan spans its pins and a spotted spider crawls from the seam on match time', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const { trapSightPoints } = await import('../public/spider-web.js');
+  const web = {
+    seamA: { x: 0, y: -15 }, seamB: { x: 0, y: 15 }, footA: { x: 110, y: -66 },
+    footB: { x: 110, y: 66 }, trip: { x: 75, y: 162 }, crawlTicks: 10,
+  };
+  const trap = { kind: 'spider', x: 60, y: 0, homeX: 60, homeY: 0, web, awake: false };
+  const draw = (tick, visible = () => true, lowLod = false) => {
+    const { g, calls } = recorder(), bodies = [];
+    const points = trapSightPoints([trap], tick);
+    const lit = (x, y) => {
+      assert.ok(points.some(p => p.x === x && p.y === y), 'the fog pass sampled this position');
+      return visible(x, y);
+    };
+    const images = { begin() {}, end() {}, draw(...args) { bodies.push(args); } };
+    drawTraps(g, g, images, [trap], { tick, zoom: lowLod ? .15 : 1.12, lowLod, nearView: () => true, lit, shine: (_x, _y, c) => c });
+    return { calls, bodies };
+  };
+  const rest = draw(10);
+  assert.equal(rest.bodies.length, 0);
+  assert.deepEqual(rest.calls.find(([op]) => op === 'strokePoints')[1][0], [web.seamA, web.seamB, web.footB, web.footA]);
+  assert.deepEqual(rest.calls.find(([op]) => op === 'lineBetween')[1], [110, 66, 75, 162]);
+  assert.ok(draw(10, undefined, true).calls.length < rest.calls.length);
+  Object.assign(trap, { awake: true, emergeAt: 20 });
+  assert.equal(draw(10).bodies[0][3], 0);
+  const middle = draw(15);
+  assert.equal(middle.bodies[0][3], 30);
+  assert.deepEqual(draw(15), middle);
+  assert.deepEqual(draw(15, () => false), { calls: [], bodies: [] });
+  assert.equal(draw(15, x => x > 40).bodies.length, 0, 'the mesh can show without the moving body');
+  assert.equal(draw(19).bodies[0][3], 54);
 });
 
 test('the snare closes on the projected hit and ends with it', () => {

@@ -24,6 +24,7 @@ export const INTERPOLATION_DELAY_TICKS = 2;
 export const MAX_INPUT_LEAD_TICKS = 28;
 export const MAX_VIEW_LAG_TICKS = 10;
 export const REPEAT_TICKS = 10;
+export const DRAFT_COLUMNS = 3;
 
 // Kit-local and shared draft slots (rust/core/src/tick/gladiators/drafts.rs).
 export const CardId = Object.freeze({
@@ -135,6 +136,7 @@ export const WIRE_RECORDS = {
     { name: 'slots', type: 'uint' },
     { name: 'exitSlots', type: { list: 'uint' } },
     { name: 'contestantsActive', type: 'uint' },
+    { name: 'hunters', type: { list: 'HunterStatus', key: 'playerIdx' }, optional: true },
     { name: 'bodies', type: { list: 'Body', key: 'id' }, optional: true },
     { name: 'tethers', type: { list: 'Tether', key: 'id' }, optional: true },
     { name: 'hookFlights', type: { list: 'FastHookFlight', key: 'id' }, optional: true },
@@ -196,6 +198,9 @@ export const WIRE_RECORDS = {
     { name: 'aiming', type: 'bool', optional: true },
     { name: 'firing', type: 'bool', optional: true },
     { name: 'warning', type: 'bool', optional: true },
+    { name: 'web', type: 'Web', optional: true },
+    { name: 'awake', type: 'bool', optional: true },
+    { name: 'emergeAt', type: 'uint', optional: true },
   ] },
   Fling: { fields: [
     { name: 'until', type: 'uint' },
@@ -266,6 +271,11 @@ export const WIRE_RECORDS = {
     { name: 'recoverUntil', type: 'uint' },
     { name: 'deaths', type: 'uint' },
   ] },
+  HunterStatus: { fields: [
+    { name: 'playerIdx', type: 'uint' },
+    { name: 'down', type: 'bool' },
+    { name: 'respawnAt', type: 'uint', optional: true },
+  ] },
   Item: { fields: [
     { name: 'id', type: 'uint', optional: true },
     { name: 'x', type: 'exact', optional: true },
@@ -296,6 +306,7 @@ export const WIRE_RECORDS = {
     { name: 'slots', type: 'uint' },
     { name: 'exitSlots', type: { list: 'uint' } },
     { name: 'contestantsActive', type: 'uint' },
+    { name: 'hunters', type: { list: 'HunterStatus' }, optional: true },
     { name: 'bodies', type: { layer: 'Body' }, optional: true },
     { name: 'tethers', type: { layer: 'Tether' }, optional: true },
     { name: 'hookFlights', type: { list: 'HookFlight' }, optional: true },
@@ -397,6 +408,10 @@ export const WIRE_RECORDS = {
     { name: 'playerIdx', type: 'uint' },
     { name: 'name', type: 'str' },
   ] },
+  Pin: { fields: [
+    { name: 'x', type: 'exact' },
+    { name: 'y', type: 'exact' },
+  ] },
   Projectile: { fields: [
     { name: 'id', type: 'uint' },
     { name: 'owner', type: 'str' },
@@ -456,6 +471,9 @@ export const WIRE_RECORDS = {
     { name: 'aiming', type: 'bool', optional: true },
     { name: 'firing', type: 'bool', optional: true },
     { name: 'warning', type: 'bool', optional: true },
+    { name: 'web', type: 'Web', optional: true },
+    { name: 'awake', type: 'bool', optional: true },
+    { name: 'emergeAt', type: 'uint', optional: true },
   ] },
   Vertex: { fields: [
     { name: 'x', type: 'exact' },
@@ -475,6 +493,15 @@ export const WIRE_RECORDS = {
     { name: 'effects', type: { list: 'Effect' } },
     { name: 'events', type: { list: 'Event' } },
     { name: 'rosterRevision', type: 'uint' },
+  ] },
+  Web: { fields: [
+    { name: 'seamA', type: 'Pin' },
+    { name: 'seamB', type: 'Pin' },
+    { name: 'footA', type: 'Pin' },
+    { name: 'footB', type: 'Pin' },
+    { name: 'trip', type: 'Pin' },
+    { name: 'speed', type: 'exact' },
+    { name: 'crawlTicks', type: 'uint' },
   ] },
 } as const satisfies Readonly<Record<string, RecordDef>>;
 

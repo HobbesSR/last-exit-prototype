@@ -209,6 +209,10 @@ export interface MatchContent extends MatchRules {
   itemTiers?: Readonly<Record<string, number>>;
   /** Additional loot labels for selected item definitions, by item ID. */
   itemLabels?: Readonly<Record<string, readonly string[]>>;
+  /** Live placement on already authored search sites (14.1). */
+  searchLoot?: { starWeaponChance: number; starterRadius: World; starterLimit: number; starterSpacing: World };
+  /** Contact-triggered spiders with a movement penalty over their silk. */
+  spiderWeb?: { speed: number; crawlTicks: Tick };
   weapons: WeaponTable<WeaponSpec>;
   /**
    * Added to each projectile's direct damage at every tier, by weapon: how a set moves damage into bleed. `weapons` keeps
@@ -237,7 +241,7 @@ export interface ContentPresentation {
   actorGeometry?: PresentedGeometry | undefined;
   contentId: string;
   weapons: { id: string; name: string; ammo: number }[];
-  kits: { id: string; name: string; skill: string; color?: number | undefined }[];
+  kits: { id: string; name: string; skill: string; color?: number | undefined; pursuit?: boolean }[];
   capacity: { contestant: number; gladiator: number };
   durationTicks: Tick;
 }
@@ -715,6 +719,9 @@ export interface Trap extends Vec2 {
   firing?: boolean | undefined;
   warning?: boolean | undefined;
   targetId?: PlayerId | null | undefined;
+  web?: import('./simulation/tick-layout.generated.ts').SpiderWeb;
+  awake?: boolean;
+  emergeAt?: Tick;
 }
 
 /**
@@ -825,7 +832,7 @@ export interface PlayerInput {
   reload?: true | undefined;
   ultimate?: boolean | undefined;
   recover?: boolean | undefined;
-  /** Encodes a draft choice as 1 + 3 * already picked + offered column. */
+  /** 1 + DRAFT_COLUMNS * already picked + offered column. Unoffered columns are invalid. */
   draft?: number | undefined;
   dropAmmo?: { family: AmmoFamily; count: number } | undefined;
   /** A transit destination, by station id (#692); one-shot, present only when sent. */

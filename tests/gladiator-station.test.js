@@ -2,16 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, playerView, setInput, step } from '../shared/simulation.ts';
 import { roomOf } from '../shared/simulation/tick.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { CardId, DRAFT_COLUMNS } from '../shared/wire-schema.generated.ts';
 import { openField } from './helpers/arena.js';
 import { identifyItems } from './helpers/item-identity.js';
 import { nextSeq, now, stagePhysics } from './helpers/scenario.js';
 
 const stations = [500, 2000, 3500].map((x, i) => ({ id: `st${i}`, nodeId: `n${i}`, x, y: 576 }));
 
-async function scene() {
+async function scene(set = contentById('content-gladiators-1')) {
   const { map } = openField(4400, { stations: structuredClone(stations) });
-  const content = { ...contentById('content-gladiators-1'), transitTime: { base: 20, perUnit: 0 } };
+  const content = { ...set, transitTime: { base: 20, perUnit: 0 } };
   const { s, players: [g, other, shooter, victim, survivor, victim2] } = await stagePhysics(map, { content, actors: [
     { role: 'gladiator', kit: 'brawler', bot: false, x: 500, y: 576 },
     { role: 'gladiator', kit: 'frost', bot: false, x: 2000, y: 576 },
@@ -31,8 +32,8 @@ async function scene() {
   return { s, g, other, shooter, victim, survivor, victim2, send, advance };
 }
 
-async function withDeath(fn) {
-  const game = await scene();
+async function withDeath(fn, set) {
+  const game = await scene(set);
   const { s, shooter, victim, send, advance } = game;
   try {
     send(shooter, { attack: true, aim: 0 });
@@ -42,7 +43,7 @@ async function withDeath(fn) {
   } finally { disposePhysics(s); }
 }
 
-test('contestant death banks an independent three-card draft for each hunter', async () => {
+test('the original gladiator set still banks a three-card draft for each hunter', async () => {
   await withDeath(({ s, g, other }) => {
     for (const hunter of [g, other]) {
       const p = now(s, hunter);
@@ -161,22 +162,31 @@ test('banked drafts survive a pick and stale selections cannot spend the next of
     advance(5);
     assert.equal(now(s, victim2).status, 'eliminated');
     assert.equal(now(s, g).build.banked, 2);
-    const first = now(s, g).build.offer[0];
-    send(g, { draft: 1 });
+    const hand = now(s, g).build.offer;
+    const checkPair = cards => {
+      assert.equal(cards.length, 2);
+      assert.equal(cards.filter(id => id < CardId.CRASH_CAGE).length, 1, 'one kit and one shared card');
+    };
+    checkPair(hand);
+    send(g, { draft: 3 });
+    assert.deepEqual(now(s, g).build.offer, hand, 'third column is reserved, not offered');
+    const first = hand[1];
+    send(g, { draft: 2 });
     const next = now(s, g).build.offer;
+    checkPair(next);
     assert.equal(now(s, g).build.banked, 1);
     send(g, { draft: 1 });
     assert.deepEqual(now(s, g).build.cards, [first]);
     assert.deepEqual(now(s, g).build.offer, next);
     assert.equal(now(s, g).build.banked, 1);
-    send(g, { draft: 4 });
+    send(g, { draft: 1 + DRAFT_COLUMNS });
     assert.deepEqual(now(s, g).build.cards, [first, next[0]]);
     assert.equal(now(s, g).build.banked, 0);
-  });
+  }, defaultContent());
 });
 
 test('recovery leaves a hunter vulnerable and earned cards and banks survive respawn', async () => {
-  await withDeath(({ s, g, shooter, victim2, survivor, send, advance }) => {
+  await withDeath(({ s, g, other, shooter, victim2, survivor, send, advance }) => {
     advance(30);
     assert.ok(roomOf(s).teleport(shooter.id, [3000, 400]));
     advance(1);
@@ -204,6 +214,11 @@ test('recovery leaves a hunter vulnerable and earned cards and banks survive res
     assert.deepEqual(now(s, g).build.offer, offer);
     assert.equal(now(s, g).build.banked, 1);
     const deadline = now(s, g).respawnAt;
+    const down = { playerIdx: s.players.indexOf(g), down: true };
+    const up = { playerIdx: s.players.indexOf(other), down: false };
+    assert.deepEqual(playerView(s, survivor.id).hunters, [down, up], 'a distant contestant learns only roster status');
+    assert.deepEqual(playerView(s, null).hunters, [down, up], 'directed views omit exact times');
+    assert.deepEqual(playerView(s, other.id).hunters, [{ ...down, respawnAt: deadline }, up]);
     advance(30);
     assert.ok(roomOf(s).teleport(shooter.id, [4160, 150]));
     advance(1);
@@ -214,6 +229,7 @@ test('recovery leaves a hunter vulnerable and earned cards and banks survive res
     assert.equal(now(s, g).build.banked, 2, 'even a fallen hunter gets a draft');
     for (let i = 0; i < 1000 && now(s, g).status !== 'active'; i++) advance(1);
     assert.equal(now(s, g).status, 'active');
+    assert.deepEqual(playerView(s, other.id).hunters, [{ ...down, down: false }, up]);
     assert.deepEqual(now(s, g).build.cards, cards);
     assert.deepEqual(now(s, g).build.offer, offer);
     assert.equal(now(s, g).build.banked, 2);

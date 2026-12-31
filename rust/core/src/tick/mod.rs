@@ -37,6 +37,7 @@ mod solve;
 mod state;
 mod sweep;
 mod vitals;
+mod web;
 
 /// Sum in a fixed order (ascending, by `total_cmp`), so a merged total does not depend on the order its effects
 /// arrived in. Every additive merge uses it (27.2).
@@ -78,7 +79,7 @@ pub use inventory::{
 pub use items::{DropRequest, ItemClaim, ItemIntent, ItemRules, ItemSwitches};
 pub use motor::{MotorSurface, MotorTuning};
 pub use movement::{Movement, MovementIntent};
-pub use opening::Opening;
+pub use opening::{Opening, Spot};
 pub use order::{actor_from_word, actor_word, contest_score, scatter_score};
 pub use output::{Changes, Discontinuity, Pose, Snapshot};
 pub use placement::DropTuning;
@@ -97,6 +98,7 @@ pub use solve::{
 };
 pub use state::*;
 pub use vitals::{Bleed, Bleeding, Damage, DamageKind, Pool, Vitals};
+pub use web::SpiderWeb;
 
 use crate::layout::Layout;
 use std::collections::{BTreeMap, BTreeSet};
@@ -111,6 +113,7 @@ use solve::Bodies;
 #[derive(Clone, Copy)]
 pub struct View<'a> {
     pub tick: Tick,
+    time_limit: Tick,
     pub seed: u64,
     pub state: &'a State,
     pub sight: &'a SightIndex,
@@ -352,6 +355,7 @@ pub struct Scenario {
     floor: Option<Floor>,
     impacts: Option<gladiators::ImpactTuning>,
     hazard_areas: Vec<[f64; 4]>,
+    webs: BTreeMap<TrapId, SpiderWeb>,
     hazard_wall: Option<hazards::Wall>,
     discovery: Option<discovery::Sampler>,
     known: BTreeMap<ActorId, Memory>,
@@ -551,7 +555,7 @@ impl Scenario {
                 Arc::new(GateSet::new(&[], &[0], &[], empty_grid)),
             )
         });
-        let hazard_map = hazards::HazardMap::new(self.hazard_areas, self.hazard_wall);
+        let hazard_map = hazards::HazardMap::new(self.hazard_areas, self.hazard_wall, self.webs);
         let memory = self
             .state
             .actors
@@ -654,6 +658,10 @@ pub struct Match {
 }
 
 impl Match {
+    pub fn spider_web(&self, id: TrapId) -> Option<&SpiderWeb> {
+        self.hazard_map.webs.get(&id)
+    }
+
     pub fn state(&self) -> &State {
         &self.state
     }
@@ -1138,6 +1146,7 @@ impl Match {
     fn view(&self, tick: Tick) -> View<'_> {
         View {
             tick,
+            time_limit: self.time_limit,
             seed: self.seed,
             state: &self.state,
             sight: &self.sight,

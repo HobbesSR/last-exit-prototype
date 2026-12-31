@@ -1,7 +1,9 @@
 import { readPresentation } from '/shared/presentation.ts';
 import { WIRE_VERSION, HTTP_ENDPOINT } from '/shared/protocol.ts';
 import { DEFAULT_KIT } from '/shared/simulation/rules.ts';
-import { $, DEFAULT_CALLSIGN, fillKitOptions } from '/ui.js';
+import { $, DEFAULT_CALLSIGN } from '/ui.js';
+import { createKitPicker } from './kit-picker.js';
+import { contestantPortrait, kitPortrait } from './actor-art.js';
 
 const SIZE_NAMES = { '12x6': 'Standard', '24x12': 'Large', '36x18': 'Huge' };
 const sizeLabel = size => { const [w, h] = size.split('x'); return `${SIZE_NAMES[size] ?? 'Custom'} (${w} × ${h})`; };
@@ -12,6 +14,9 @@ const sizeLabel = size => { const [w, h] = size.split('x'); return `${SIZE_NAMES
 export function createDeployController({ fetchJSON, connect, toast, clearInput, ownsRoom, icon, icons }) {
   // The deploy dialog's own choice; a connection may join in another role without changing it.
   let selectedRole = 'contestant';
+  const kitPicker = createKitPicker($('kit'));
+  kitPicker.render(null);
+  $('contestant-role-portrait').src = contestantPortrait();
   let connecting = false;
   // Deploy defaults and limits (22.7): null until `/api/client-config` answers. Until then the form shows
   // neutral placeholders and cannot create or matchmake; nothing else waits for it.
@@ -30,7 +35,7 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
     catch (error) { showError(error.message); toast(error.message); }
     finally { connecting = false; }
   }
-  const player = () => ({ kit: $('kit').value || DEFAULT_KIT, name: $('callsign').value || DEFAULT_CALLSIGN });
+  const player = () => ({ kit: kitPicker.value() || DEFAULT_KIT, name: $('callsign').value || DEFAULT_CALLSIGN });
   const createRoom = body => fetchJSON(HTTP_ENDPOINT.ROOMS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   // The deploy form's room: its options come from the server's configuration, so it waits for that.
   const newArena = () => clientConfig && deploy(async () => {
@@ -40,7 +45,7 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
     await connect({ room: data.id, key: data.ownerKey, role: selectedRole, ...player() });
   });
   // Auto is matchmaking: the directory picks a matchmade room still filling, or starts one.
-  const autoMatch = () => clientConfig && deploy(() => connect({ matchmake: true, role: $('role-preference').value, ...player() }));
+  const autoMatch = () => clientConfig && deploy(() => connect({ matchmake: true, role: selectedRole, ...player() }));
   /**
    * The room a first visit without a room link opens, at once: it reads nothing from the deploy form, whose
    * options may still be loading. The server chooses whatever is not named; a `?seed=` or `?size=` in the
@@ -66,7 +71,8 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
   function applyConfig() {
     const { presentation: described, seed, roomNameMaxLength, playerNameMaxLength, sizes, defaultSize, matchmakingCountdownMs, devTools } = clientConfig;
     devPolicy = devTools ?? devPolicy;
-    fillKitOptions($('kit'), described, $('kit').value || DEFAULT_KIT);
+    kitPicker.render(described, kitPicker.value() || DEFAULT_KIT);
+    $('gladiator-role-portrait').src = kitPortrait(described.kits[0]?.id, described.kits);
     // An unsupported size named in the address stays named, for the server to refuse, rather than becoming another.
     const size = requestedSize ?? ($('map-size').value || defaultSize);
     const offered = sizes.includes(size) ? sizes : [...sizes, size];
@@ -110,7 +116,7 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
     const target = $('room-list'); target.replaceChildren();
     if (!listedRooms?.length) {
       const p = document.createElement('p'); p.className = 'empty-archive';
-      p.textContent = listedRooms ? 'No open rooms. Press Auto, or create one below.' : 'The room list is unavailable.';
+      p.textContent = listedRooms ? 'No open rooms. Use Auto or choose Create Room.' : 'The room list is unavailable.';
       target.append(p); return;
     }
     for (const r of listedRooms) {
@@ -140,8 +146,14 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
     }
     icons();
   }
-  // The kit matters to anyone who may be a gladiator: chosen, or preferred for Auto.
-  const showKit = () => { $('kit-options').hidden = selectedRole !== 'gladiator' && $('role-preference').value !== 'gladiator'; };
+  function showRole() {
+    const gladiator = selectedRole === 'gladiator';
+    $('kit-options').hidden = !gladiator;
+    $('auto-role').textContent = gladiator
+      ? 'Gladiator first. Contestant if full.'
+      : 'Contestant first. Gladiator if full.';
+  }
+  showRole();
   $('config-retry').onclick = () => void loadConfig();
   setInterval(() => { if ($('loadout-dialog').open && !$('panel-join').hidden) void refreshRooms(); }, 2000);
   $('new-game').onclick = $('play-again').onclick = () => { clearInput(); $('deploy-error').hidden = true; open('join'); };
@@ -166,11 +178,11 @@ export function createDeployController({ fetchJSON, connect, toast, clearInput, 
   $('auto-match').onclick = () => void autoMatch();
   $('random-seed').onclick = () => { $('seed').value = ''; };
   document.querySelectorAll('[data-role]').forEach(button => button.onclick = () => {
-    selectedRole = button.dataset.role; showKit();
+    selectedRole = button.dataset.role;
+    showRole();
     document.querySelectorAll('[data-role]').forEach(b => { const selected = b === button; b.classList.toggle('selected', selected); b.setAttribute('aria-pressed', selected); });
     renderRooms();
   });
-  $('role-preference').onchange = showKit;
   return {
     open, showError, loadConfig, firstArena,
     close() { $('loadout-dialog').close(); },

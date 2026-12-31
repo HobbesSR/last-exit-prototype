@@ -1,11 +1,60 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics } from '../shared/simulation.ts';
+import { disposePhysics, stateOf } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
 import { contentById } from '../shared/simulation/content.ts';
 import { arena, openField } from './helpers/arena.js';
-import { now, stagePhysics } from './helpers/scenario.js';
+import { everywhere, now, stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
+
+for (const role of ['contestant', 'gladiator']) {
+  test(`a ${role} escapes an advancing hazard through a gate around a building`, async t => {
+    const { map } = arena({ cols: 12, rows: 5,
+      exit: { x: 2200, y: 800 },
+      buildings: [{ id: 'building', x: 280, y: 0, w: 40, h: 384 }],
+      obstacles: [{ id: 'upper', buildingId: 'building', x: 280, y: 0, w: 40, h: 384 },
+        { id: 'lower', x: 280, y: 448, w: 40, h: 512 }],
+      gates: [{ id: 'escape-door', x: 300, y: 416, w: 40, h: 64, open: false, locked: false, kind: 'door' }],
+    });
+    const content = { ...contentById('content-26'), durationTicks: 3000, durationTicksBySize: undefined,
+      hazardGraceTicks: 0, hazardCloseLeadTicks: 0 };
+    const knows = { surveyed: everywhere(map), gates: new Map([['escape-door', { open: false, locked: false }]]) };
+    const { s, players: [bot] } = await stagePhysics(map, { content, actors: [
+      { role, x: 1500, y: 96, ...(role === 'contestant' ? { knows } : {}) },
+      { role: 'contestant', bot: false, x: 2200, y: 850 },
+    ] });
+    t.after(() => disposePhysics(s));
+    for (const player of s.players) {
+      player.hp = 10000;
+      player.maxHp = 10000;
+    }
+    const { match, room } = startGame(s);
+    for (let i = 0; i < 500 && stateOf(s).hazardX < 200; i++) stepGame(s);
+    assert.ok(stateOf(s).hazardX >= 200);
+    assert.ok(room.teleport(bot.id, [96, 96]));
+    stepGame(s);
+    const actor = match.ids.actorOfPlayer.get(bot.id);
+    let escaped = false, routedAround = false, first;
+    for (let i = 0; i < 220; i++) {
+      const result = stepGame(s);
+      const command = result?.inbound.find(row => row.kind === 'command' && row.command.actor === actor)?.command;
+      assert.ok(command, JSON.stringify({ tick: s.tick, phase: s.phase, bot: now(s, bot), traces: match.botTraces() }));
+      const trace = match.botTraces().find(trace => trace.actor === actor);
+      first ??= trace;
+      routedAround ||= trace.route.some(point => point.y >= 384);
+      if (trace.goalKind === 'hazardEscape') {
+        assert.equal(command.input.attack, false);
+        assert.equal(command.input.utilitySlot, null);
+        assert.equal(command.input.recover, false);
+      }
+      if (now(s, bot).x > stateOf(s).hazardX + 400) { escaped = true; break; }
+    }
+    assert.equal(first.goalKind, 'hazardEscape', JSON.stringify(first));
+    assert.ok(routedAround, 'the route goes around the building to the gate');
+    assert.ok(stateOf(s).gates[0].open, JSON.stringify({ first, at: now(s, bot), gates: stateOf(s).gates, trace: match.botTraces() }));
+    assert.ok(escaped, JSON.stringify({ at: now(s, bot), hazard: stateOf(s).hazardX, trace: match.botTraces() }));
+  });
+}
 
 // A bot's intent is a committed command (27.3 "Core bot intent"): the core plans it from the last completed tick and
 // the tick applies it, so what an intent holds is read from the command row the tick took.

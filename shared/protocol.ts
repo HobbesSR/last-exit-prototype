@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Version 37 adds the runner's thaw tick and the camera flash and ice shatter effects. */
-export const WIRE_VERSION = 37;
+/** Version 38 adds seat-level hunter status and admitted spider silk and warning timing. */
+export const WIRE_VERSION = 38;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

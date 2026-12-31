@@ -980,8 +980,10 @@ impl Frames {
             serial: self.stage.serial,
             players: self.players(game, intake),
             gates: self.gates.clone(),
-            traps: (self.opening.traps.iter().zip(state.traps.values()))
-                .map(|(authored, trap)| Trap::of(authored, trap, tick, &label))
+            traps: (self.opening.traps.iter().zip(&state.traps))
+                .map(|(authored, (&id, trap))| {
+                    Trap::of(authored, trap, game.game().spider_web(id), tick, &label)
+                })
                 .collect(),
             projectiles: (state.projectiles.iter())
                 .map(|(id, shot)| projectile(id.0, shot, tick, &label, &self.opening.traps))

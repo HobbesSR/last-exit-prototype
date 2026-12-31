@@ -199,6 +199,38 @@ test('Hammer run respects recovery and a gap in held fire in prediction and the 
   assert.equal(guess.steering, undefined);
 });
 
+test('prediction slows on a web, crosses both edges between corrections and recovers full speed', async t => {
+  const { map } = openField(2200, { traps: [
+    { kind: 'spider', id: 'web', x: 640, y: 576, homeX: 640, homeY: 576, heading: Math.PI, cooldown: 500, offset: 0 },
+  ] });
+  const { s, players: [runner] } = await stagePhysics(map, { actors: [
+    { role: 'contestant', bot: false, x: 550, y: 576 },
+    { role: 'gladiator', bot: false, x: 1600, y: 576 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const prediction = await createPhysicsPrediction(s.map, runner.id, s.content.id);
+  t.after(() => prediction.dispose());
+  step(s);
+  const first = renderedPlayerView(s, runner.id);
+  prediction.correct(first);
+  const web = first.traps[0].web;
+  const speeds = [];
+  for (let i = 0; i < 27; i++) {
+    const input = { seq: s.tick + 1, tick: s.tick + 1, x: 1, y: 0 };
+    const before = now(s, runner).x, guess = prediction.input(input);
+    setInput(s, runner.id, input);
+    step(s);
+    const x = now(s, runner).x;
+    assert.ok(Math.abs(guess.x - x) < 1e-6, `web prediction on tick ${s.tick}`);
+    speeds.push(x - before);
+    if (i % 3 === 0) prediction.correct(renderedPlayerView(s, runner.id));
+  }
+  assert.ok(now(s, runner).x > web.seamA.x);
+  assert.ok(Math.abs(speeds[10] / speeds[2] - web.speed) < 1e-6);
+  assert.ok(Math.abs(speeds.at(-1) - speeds[2]) < 1e-6);
+  assert.equal(playerView(s, runner.id).traps[0].awake, true);
+});
+
 test('prediction applies the strongest chill and resumes movement on the match’s first thaw tick', async t => {
   const { map } = openField(2200);
   const { s, players: [hunter, runner] } = await stagePhysics(map, { actors: [

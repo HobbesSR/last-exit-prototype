@@ -42,7 +42,11 @@ export function describeContent(content: MatchContent, size?: MapSizeInput): Con
       return weapon ? [{ id, name: weapon.name, ammo: weapon.ammo }] : [];
     }),
     // The kits on offer, not only those the roster starts with, which may seat fewer kits than it offers.
-    kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => ({ id, name: content.kits[id].name, skill: content.kits[id].skill, color: content.kits[id].color })),
+    kits: KITS.filter(id => Object.hasOwn(content.kits, id)).map(id => {
+      const { name, skill, color, profile } = content.kits[id];
+      // The legacy and pursuit Hook share an id, but wear different costumes.
+      return { id, name, skill, color, ...(profile ? { pursuit: true } : {}) };
+    }),
     capacity: { contestant: content.roster.contestants.length, gladiator: content.roster.gladiators.length },
     durationTicks: matchDuration(content, size),
     actorGeometry: describeGeometry(content),
@@ -88,7 +92,9 @@ export function readPresentation(value: unknown, expectedContentId?: string): Co
   if (!record(value) || !id(value.contentId)) return null;
   if (expectedContentId !== undefined && value.contentId !== expectedContentId) return null;
   const weapons = entries(value.weapons, e => typeof e.name === 'string' && count(e.ammo) ? { name: e.name, ammo: e.ammo } : null);
-  const kits = entries(value.kits, e => typeof e.name === 'string' && typeof e.skill === 'string' ? { name: e.name, skill: e.skill, ...(count(e.color) ? { color: e.color as number } : {}) } : null);
+  const kits = entries(value.kits, e => typeof e.name === 'string' && typeof e.skill === 'string'
+    ? { name: e.name, skill: e.skill, ...(count(e.color) ? { color: e.color as number } : {}), ...(e.pursuit === true ? { pursuit: true } : {}) }
+    : null);
   const capacity = value.capacity;
   if (!weapons || !kits || !record(capacity) || !count(capacity.contestant) || !count(capacity.gladiator)) return null;
   if (!positive(value.durationTicks)) return null;

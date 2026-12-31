@@ -76,6 +76,7 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
     const dashes = player.inventory?.[TOOL_SLOT]?.tool === 'dash';
     const hunter = hunterMotion(content, player, frame.tick);
     const predicted = predictor.correct({
+      webs: player.role === 'contestant' ? (frame.traps ?? []).flatMap(trap => trap.web ? [trap.web] : []) : [],
       hunter, frost: player.frost && content?.gladiators ? {
         chillThrough: player.chillThrough ?? [], slowPerMark: content.gladiators.ice.slowPerMark,
         frozenUntil: player.frozenUntil ?? null,

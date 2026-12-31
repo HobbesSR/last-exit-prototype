@@ -1,6 +1,6 @@
 // Family 05 vector masters. Every costume uses the same local, forward-right
 // coordinates. White masks carry the slot hues or the hunter's kit colour.
-import { CONTESTANT_SLOTS, hunterTint } from './appearance.js';
+import { CONTESTANT_SLOTS, contestantLook, hunterTint } from './appearance.js';
 import { css } from './palette.js';
 import { silhouetteWidth } from './silhouette-pen.js';
 import { actorAssets } from './actor-art-catalog.js';
@@ -87,6 +87,25 @@ export function hunterPortrait(player, kits) {
   const url = data(svg(pose, '-25 -29 58 58', '', 3));
   portraits.set(kit, { tint, url });
   return url;
+}
+
+export function kitPortrait(id, kits) {
+  const kit = kits.find(entry => entry.id === id);
+  const player = { role: 'gladiator', kit: id, hunter: kit?.pursuit ? {} : null };
+  const portrait = hunterPortrait(player, kits);
+  if (portrait) return portrait;
+  const costume = actorCostume(player);
+  const tint = css(hunterTint(player, kits));
+  const art = layer => actorAssets[`${costume}-${layer}`].content;
+  const identity = art('identity').replaceAll('fill="#fff"', `fill="${tint}"`);
+  return data(svg(art('cloth') + identity + art('face'), '-32.5 -32.5 65 65'));
+}
+
+export function contestantPortrait() {
+  const { outfit, back, headwear } = contestantLook({});
+  const layer = slot => actorAssets[`contestant-${slot.design}`].content.replaceAll('fill="#fff"', `fill="${css(slot.hue)}"`);
+  const pose = layer(outfit) + layer(back) + layer(headwear) + actorAssets['contestant-face'].content;
+  return data(svg(pose, '-32.5 -32.5 65 65'));
 }
 
 export function actorPenTier(zoom, marker) {

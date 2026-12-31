@@ -14,6 +14,8 @@ mod settlement;
 pub use assault::Attack;
 pub(crate) use drafts::card;
 pub use drafts::card::IDS as CARD_IDS;
+/// Columns reserved by the pick token, independent of the number actually dealt.
+pub const DRAFT_COLUMNS: u32 = 3;
 pub use frost::Frost;
 pub use motion::{Pursuit, launch, slow};
 pub use settlement::KitEffect;
@@ -112,6 +114,9 @@ pub struct PunchTuning {
 #[derive(Clone, Copy, Debug, Layout)]
 #[layout(check = GladiatorTuning::refused)]
 pub struct GladiatorTuning {
+    /// Absent on the original three-choice sets.
+    #[layout(optional)]
+    pub draft_choices: Option<u32>,
     pub card_health: [f64; 10],
     pub card_power: [f64; 10],
     pub recover_ticks: Tick,
@@ -149,6 +154,9 @@ impl GladiatorTuning {
             .iter()
             .chain(&self.card_power)
             .any(|&value| value < 0.0)
+            || self
+                .draft_choices
+                .is_some_and(|n| !(2..=DRAFT_COLUMNS).contains(&n))
             || self.recover_ticks == 0
             || grid.population_bands == 0
             || grid.death_bands == 0

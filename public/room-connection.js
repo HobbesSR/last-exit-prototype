@@ -96,13 +96,17 @@ export function createRoomConnection({
     const saved = ownerRecord(room);
     // A dev view borrows the owner key for an `owner` policy, but never the owner's player slot.
     if (!key && saved?.key) { key = saved.key; if (mode === 'player') { role = saved.role; kit = saved.kit; name = saved.name; } }
+    let resumeKey;
+    try { if (room && !takeover) resumeKey = sessionStorage.getItem(`last-exit:resume:${room}`); } catch { /* Optional recovery. */ }
+    // A resumed seat already has a role, even if this page supplied the default.
+    const requestedRole = mode === 'player' && !resumeKey ? role : null;
     function activate() {
       if (ws) { disconnecting = true; ws.close(); }
       // Reset the old room's state even if the new room cannot send a map until `ready`.
       savedReplay = null; recordingFailed = false; playerId = null;
       liveMap = null; liveState = null; presentation = null; roundTripMs = null; lastStateAt = 0;
       owner = false; dev = false;
-      onJoining({ kit, takeover });
+      onJoining({ kit, takeover, requestedRole });
       setPaused(false);
       discovery.reset();
       roomId = room; ownerKey = key;
@@ -129,8 +133,6 @@ export function createRoomConnection({
     socket.addEventListener('open', () => {
       if (ws !== socket && pendingTakeover !== socket) return;
       if (ws === socket) disconnecting = false;
-      let resumeKey;
-      try { if (room && !takeover) resumeKey = sessionStorage.getItem(`last-exit:resume:${room}`); } catch { /* Optional recovery. */ }
       const negotiation = pageNegotiation();
       socket.send(JSON.stringify(matchmake
         ? { type: CLIENT_MESSAGE.MATCH, role, kit, name, ...negotiation }

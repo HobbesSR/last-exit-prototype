@@ -9,7 +9,7 @@ type Row = Record<string, unknown> & {
 };
 type Frame = Record<string, unknown> & {
   self?: Row; players?: Row[]; items?: Row[]; gates?: Row[]; bodies?: Row[];
-  roster?: Row[]; tethers?: Row[]; hookFlights?: Row[];
+  roster?: Row[]; hunters?: Row[]; tethers?: Row[]; hookFlights?: Row[];
 };
 const EMPTY: Row[] = [], NONE = {};
 const rows = (list: readonly object[]) => list as Row[];
@@ -199,13 +199,14 @@ export function createFrameNormalizer(initialMap?: { gates?: readonly object[] }
       bodiesCache.set(body, { owner: relation, row }); return row;
     });
     const bodies = mappedBodies?.every((body, i) => body === frame.bodies![i]) ? frame.bodies : mappedBodies;
-    const joined = players.map(p => {
+    const joinSeat = (p: Row) => {
       const playerIdx = p.playerIdx ?? labels.get(p.id!)!, meta = roster.get(playerIdx);
       if (p.playerIdx === playerIdx && (!meta || Object.keys(meta).every(key => Object.is(p[key], meta[key])))) return p;
       let byMeta = playerCache.get(p); if (!byMeta) playerCache.set(p, byMeta = new WeakMap());
       const key = meta ?? NONE;
       let row = byMeta.get(key); if (!row) { row = { ...meta, ...p, playerIdx }; byMeta.set(key, row); } return row;
-    });
+    };
+    const joined = players.map(joinSeat);
     joined.sort((a, b) => a.playerIdx! - b.playerIdx!);
     const items = convertList(frame.items, itemCache, item => typeof item.id === 'number' ? item : { ...item, id: numeric(itemIds, item.id!) });
     const relations = bodyRelations(bodies);
@@ -221,6 +222,7 @@ export function createFrameNormalizer(initialMap?: { gates?: readonly object[] }
     // The revision is the transport's: the rebuilt frame is the projection, without it.
     const { rosterRevision: _transport, ...projected } = frame;
     const numericFrame = withMatchConstants({ ...projected, players: joined, ...(items ? { items } : {}),
+      ...(frame.hunters ? { hunters: frame.hunters.map(joinSeat) } : {}),
       ...(bodies ? { bodies, tethers: tethers ?? EMPTY, hookFlights: hookFlights ?? EMPTY } : {}) }, constants);
     const result = hydrateFrame(numericFrame, map);
     frames.set(source, { revision, map: map?.gates, constants, result });

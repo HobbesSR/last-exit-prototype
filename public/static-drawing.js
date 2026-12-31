@@ -5,6 +5,7 @@ import { mapExits } from '/shared/map/world.ts';
 import { shapeOf, outline, bounds, clipPolygonToRect } from '/shared/shape.ts';
 import { recordShine } from './material-light.js';
 import { salvageRecipes } from './salvage-recipes.js';
+import { isFreightObstacle, recordFreight, drawFreightRoofDetails } from './freight-drawing.js';
 import { mix, groundShadowTiers } from './palette.js';
 import { appearanceHash, resolveBuildingAppearance, resolveDeclaredRoofs, resolveObstacleAppearance, resolveGroundAppearance, recordAppearanceOps } from './appearance.js';
 import { SHADOW_FLOOR } from './tile-cache.js';
@@ -485,6 +486,7 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       { x: cx - length / 2, y: cy - depth / 2, w: length, h: depth }, null, { angle });
   }
   const roofMembers = roofGroups(map);
+  const freightRoofs = (map.roofs ?? []).filter(roof => roof.appearance?.freightPaint);
   // Authored runs replace their own collider art. Colliders still cast separately about their own centres.
   // Each full-size car's open boot, by obstacle id: drawn once a match opens it (`drawOpenedTrunks`).
   const openBoots = new Map();
@@ -635,6 +637,11 @@ export function recordStatic(cache, map, style, priorGroups, label) {
       continue;
     }
     const box = bounds(shapeOf(o));
+    if (isFreightObstacle(o, freightRoofs)) {
+      const resolved = obstacleAppearance(o, map.appearance, artOpts);
+      recordFreight(cache, box, resolved?.fill ?? obstacleFill(o, ink), resolved?.outline ?? ink.outline);
+      continue;
+    }
     if (o.kind === 'tree' && o.r) {
       // Use the same quantised tile pen as masonry. Trunks have no wall face cutoff.
       cache.recordWall(box, Infinity, (g, width) => drawObstacle(g, o, ink, map.appearance, artOpts, width));
@@ -711,12 +718,17 @@ export function recordStatic(cache, map, style, priorGroups, label) {
     roofs.set(roof.id, group);
     addRoofCover(roof.id, roofCover(group, roof.bounds,
       roofMembers.get(roof.id) || [roof], frame => frame.insideGroupIds.has(roof.groupId) || frame.insideIds.has(roof.id)));
-    const skin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
+    const ordinarySkin = roofSkin(overhang, resolved.roofPitch), role = roofColorRole(resolved);
+    const freight = roof.appearance?.freightPaint;
+    const skin = freight ? { ...ordinarySkin, pattern: null } : ordinarySkin;
     for (const c of roof.cells) {
       const box = cellBox(roof, c), torn = tornRoofSides(roof, c);
       recordRoofPolygon(cache, key, boxOutline(box), skin, role, roofExposure(box, roofCellBorders(roof, c, map)).map((shown, i) => torn[i] ? false : shown));
       if (torn.some(Boolean)) recordTornRoofEdge(cache, key, roof, box, torn, role, overdraw);
     }
+    if (freight) cache.recordWall(roof.bounds, Infinity, (g, width, merged, detailed) => {
+      if (detailed) drawFreightRoofDetails(g, roof.bounds, resolved.roofRim);
+    }, key);
     if (pockets) recordPocketEdges(cache, key, group, roof, pockets, voidSkin, themeRole);
     if (primary && roof.cells.length) {
       const wantsVent = overhang > 0 && showVent(roof.buildingId || roof.id);

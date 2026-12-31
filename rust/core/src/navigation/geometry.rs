@@ -14,7 +14,7 @@ pub(super) fn edge(tile: &Tile<'_>, slot: usize) -> Portal {
     [vertex(tile, slot), vertex(tile, base + (slot % 3 + 1) % 3)]
 }
 
-pub(super) fn centre(tile: &Tile<'_>, triangle: usize) -> Point {
+pub(crate) fn centre(tile: &Tile<'_>, triangle: usize) -> Point {
     let a = vertex(tile, triangle * 3);
     let b = vertex(tile, triangle * 3 + 1);
     let c = vertex(tile, triangle * 3 + 2);
