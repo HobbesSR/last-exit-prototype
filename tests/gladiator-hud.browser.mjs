@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
+import { createGame, disposePhysics, snapshot } from '../shared/simulation.ts';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { identifyItems } from './helpers/item-identity.js';
@@ -11,7 +12,7 @@ const capture = (page, name) => process.env.GLADIATOR_HUD_CAPTURE
 // The stored live arena has eight contestant spawns. Match its roster to exercise
 // the real station layout and route camera without paying for a chain build.
 const arena = generatedMap(9);
-const set = contentById('content-gladiators-1');
+const set = defaultContent();
 const roster = { ...set.roster, contestants: set.roster.contestants.slice(0, arena.spawns.length) };
 const { server, base, browser, close } = await serveDevWithBrowser({
   content: () => ({ ...set, roster }), generateMap: () => arena, devTools: 'none', roomThreads: false,
@@ -130,6 +131,46 @@ try {
     hook.build.attackTotal = 12;
     return [...reload, testMeter(115)];
   }), ['0.000', '0.526', '0.333']);
+  // Render the runner's own projected status with the production HUD and current rules.
+  const game = await createGame(4217, generatedMap(9), set);
+  const frame = snapshot(game);
+  disposePhysics(game);
+  assert.deepEqual(await page.evaluate(async ({ frame, arena }) => {
+    const { createHUDController } = await import('/hud-controller.js');
+    const { defaultContent } = await import('/shared/simulation/content.ts');
+    const noop = () => {};
+    const hud = createHUDController({ selectSlot: noop, skill: noop, interact: noop, moveSlot: noop,
+      dropSlot: noop, cancelPointerFire: noop, toggleFullscreen: noop });
+    const runner = frame.players.find(player => player.role === 'contestant');
+    const status = document.getElementById('ability-status');
+    const render = () => {
+      hud.render({ state: frame, arenaMap: arena, playerId: runner.id, view: 'play', savedReplay: null,
+        selection: { moveFrom: null }, visibility: { directed: false }, rules: defaultContent(), hz: 20 });
+      return { text: status.textContent, hidden: status.hidden };
+    };
+    frame.phase = 'live';
+    frame.tick = 95;
+    Object.assign(runner, { frost: 1, frozenUntil: 0 });
+    const chilled = render();
+    frame.tick = 96;
+    Object.assign(runner, { frost: 3, frozenUntil: 121 });
+    const frozen = render();
+    frame.tick = 109;
+    const countdown = render();
+    frame.tick = 119;
+    const lastFrozenTick = render();
+    Object.assign(runner, { frost: 0, frozenUntil: 0 });
+    frame.tick = 120;
+    const thawed = render();
+    hud.destroy();
+    return { chilled, frozen, countdown, lastFrozenTick, thawed };
+  }, { frame, arena }), {
+    chilled: { text: 'Frost 1/3 · 20% slower', hidden: false },
+    frozen: { text: 'Frozen · 1.2s', hidden: false },
+    countdown: { text: 'Frozen · 0.6s', hidden: false },
+    lastFrozenTick: { text: 'Frozen · 0.1s', hidden: false },
+    thawed: { text: 'Frozen · 0.1s', hidden: true },
+  });
   await page.close();
 
   // Now take a live seat through the production lobby, predictor, HUD, edge and room.
@@ -142,6 +183,14 @@ try {
   const kit = live.locator('#lobby-kit');
   await kit.waitFor();
   assert.deepEqual(await kit.locator('option').evaluateAll(all => all.map(o => o.value).sort()), ['brawler', 'frost', 'hook', 'pyromaniac']);
+  await kit.selectOption('frost');
+  await live.waitForFunction(() => window.arenaDebug().me?.kit === 'frost');
+  const frostBrief = live.locator('#lobby-kit-brief');
+  assert.match(await frostBrief.innerText(), /Frost spray/);
+  assert.match(await frostBrief.innerText(), /Ice spike/);
+  assert.match(await frostBrief.innerText(), /Cold front/);
+  await frostBrief.locator('summary').nth(1).click();
+  assert.match(await frostBrief.innerText(), /instantly shatters a runner you froze/);
   await kit.selectOption('pyromaniac');
   await live.waitForFunction(() => window.arenaDebug().me?.kit === 'pyromaniac');
   const brief = live.locator('#lobby-kit-brief summary');

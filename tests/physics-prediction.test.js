@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysicsPrediction } from '../public/physics-prediction.js';
-import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { arena, openArea, openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
@@ -17,7 +17,7 @@ const body = (extra = {}) => ({ id: 1, owner: { kind: 'actor', playerIdx: 0 }, k
   shape: { kind: 'circle', radius: 9.6 }, x: 100, y: 200, angle: 0, vx: 0, vy: 0, generation: 1, ...extra });
 const frame = (tick, extra = {}) => ({ tick, physicsProfile: 'P2', predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4, surfaces: true },
   players: [player()], bodies: [body()], tethers: [], gates: [], ...extra });
-const right = seq => ({ seq, tick: seq + 2, x: 1, y: 0, sneak: false, attack: true, interact: true });
+const right = seq => ({ seq, tick: seq + 2, x: 1, y: 0, attack: true, interact: true });
 const using = async (on, run) => { const p = await createPhysicsPrediction(on, 'self'); try { return run(p); } finally { p.dispose(); } };
 /** Where eight ticks of walking right end. */
 const walked = (on, first = frame(1)) => using(on, p => { p.correct(first); for (let seq = 0; seq < 8; seq++) p.input(right(seq)); return p.value().x; });
@@ -197,6 +197,78 @@ test('Hammer run respects recovery and a gap in held fire in prediction and the 
   assert.equal(actual.hunter.lunges, 2);
   assert.ok(Math.abs(guess.x - actual.x) < 1e-6);
   assert.equal(guess.steering, undefined);
+});
+
+test('prediction applies the strongest chill and resumes movement on the match’s first thaw tick', async t => {
+  const { map } = openField(2200);
+  const { s, players: [hunter, runner] } = await stagePhysics(map, { actors: [
+    { role: 'gladiator', kit: 'frost', bot: false, x: 500, y: 576 },
+    { role: 'contestant', bot: false, x: 620, y: 576 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const prediction = await createPhysicsPrediction(s.map, runner.id, s.content.id);
+  t.after(() => prediction.dispose());
+  setInput(s, hunter.id, { seq: 1, aim: 0, attack: true });
+  step(s);
+  const walk = (correct = true) => {
+    const input = { seq: s.tick + 1, tick: s.tick + 1, x: 1, y: 0 };
+    const guess = prediction.input(input);
+    setInput(s, runner.id, input);
+    step(s);
+    const actual = now(s, runner);
+    assert.ok(Math.abs(guess.x - actual.x) < 1e-6, `prediction on tick ${s.tick}`);
+    if (correct) prediction.correct(renderedPlayerView(s, runner.id));
+    return actual.x;
+  };
+  prediction.correct(renderedPlayerView(s, runner.id));
+  assert.equal(now(s, runner).frost, 1);
+  for (let i = 0; i < 4; i++) walk();
+  setInput(s, hunter.id, { seq: 2, aim: 0, ultimate: true });
+  while (!now(s, runner).frozenUntil && s.tick < 30) walk();
+  const thaw = now(s, runner).frozenUntil;
+  assert.ok(thaw > s.tick);
+  const stopped = walk();
+  while (s.tick < thaw - 1) assert.equal(walk(s.tick < thaw - 3), stopped);
+  assert.ok(walk(false) > stopped, 'a predicted thaw needs no correction');
+});
+
+test('prediction carries a second hunter’s chill through thaw and its next decay', async t => {
+  const { map } = openField(2200);
+  const { s, players: [wave, spray, runner] } = await stagePhysics(map, { actors: [
+    { role: 'gladiator', kit: 'frost', bot: false, x: 500, y: 576 },
+    { role: 'gladiator', kit: 'frost', bot: false, x: 620, y: 420 },
+    { role: 'contestant', bot: false, x: 620, y: 576 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const prediction = await createPhysicsPrediction(s.map, runner.id, s.content.id);
+  t.after(() => prediction.dispose());
+  const secondHit = 1 + s.content.kits.frost.profile.attackTicks;
+  const decay = secondHit + s.content.gladiators.ice.duration;
+  // From 120 units away a cast on tick 11 leaves a single tick between thaw and decay.
+  while (s.tick < decay - 5) {
+    const tick = s.tick + 1;
+    if (tick === 1 || tick === secondHit) setInput(s, spray.id, { seq: tick, aim: Math.PI / 2, attack: true });
+    if (tick === 11) setInput(s, wave.id, { seq: tick, aim: 0, ultimate: true });
+    step(s);
+  }
+  const { self } = playerView(s, runner.id);
+  assert.equal(self.frost, 3);
+  assert.deepEqual(self.chillThrough, [decay + s.content.gladiators.ice.decay, decay]);
+  const observed = playerView(s, wave.id).players.find(p => p.playerIdx === self.playerIdx);
+  assert.equal(observed.frost, 3);
+  assert.equal(observed.chillThrough, undefined);
+  assert.ok(s.tick < self.frozenUntil && self.frozenUntil < decay);
+  prediction.correct(renderedPlayerView(s, runner.id));
+  while (s.tick < decay + 2) {
+    const input = { seq: s.tick + 1, tick: s.tick + 1, x: 1, y: 0 };
+    const guess = prediction.input(input);
+    setInput(s, runner.id, input);
+    step(s);
+    const actual = now(s, runner);
+    if (s.tick === self.frozenUntil) assert.equal(actual.frost, 2);
+    if (s.tick === decay) assert.equal(actual.frost, 1);
+    assert.ok(Math.abs(guess.x - actual.x) < 1e-6, `prediction on tick ${s.tick}`);
+  }
 });
 
 test('gladiator prediction follows a glancing jet across a wall join', async t => {

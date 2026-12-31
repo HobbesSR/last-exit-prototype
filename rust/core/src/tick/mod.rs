@@ -161,7 +161,6 @@ pub struct IntakeView<'a> {
 pub struct Intake {
     pub aim: BTreeMap<ActorId, f64>,
     pub hunters: BTreeMap<ActorId, gladiators::Hunter>,
-    pub sneak: BTreeMap<ActorId, bool>,
     pub boosts: BTreeMap<ActorId, Window>,
     pub dashes: BTreeMap<ActorId, Option<Dash>>,
     pub flings: BTreeMap<ActorId, Option<Fling>>,
@@ -179,6 +178,7 @@ pub struct ResolveView<'a> {
     pub start: View<'a>,
     pub solved: AfterSolve<'a>,
     pub launched_projectiles: &'a BTreeMap<(ActorId, u32), Projectile>,
+    camera_contacts: &'a BTreeSet<(u32, ActorId)>,
     history: &'a RewindHistory,
 }
 
@@ -564,6 +564,7 @@ impl Scenario {
         let mut game = Match {
             state,
             history: self.history,
+            camera_contacts: BTreeSet::new(),
             bodies,
             bounds: self.bounds,
             sight,
@@ -624,6 +625,8 @@ const STATIC_TOLERANCE: f64 = 0.01;
 pub struct Match {
     state: State,
     history: RewindHistory,
+    /// Pairs seen last tick. A reveal can outlast contact or come from a scan.
+    camera_contacts: BTreeSet<(u32, ActorId)>,
     bodies: Bodies,
     bounds: Option<[f64; 4]>,
     sight: Arc<SightIndex>,
@@ -771,11 +774,6 @@ impl Match {
                 actor.aim = aim;
             }
         }
-        for (id, sneak) in writes.sneak {
-            if let Some(actor) = self.state.actors.get_mut(&id) {
-                actor.sneak = sneak;
-            }
-        }
         for (id, window) in writes.boosts {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.statuses.insert(Status::Boost, window);
@@ -831,6 +829,7 @@ impl Match {
                 start: self.view(tick),
                 solved: AfterSolve::new(&solved, &self.bodies),
                 launched_projectiles: &writes.projectiles,
+                camera_contacts: &self.camera_contacts,
                 history: &self.history,
             },
             &intents,
@@ -1164,18 +1163,25 @@ impl Match {
             }
         }
         let mut commands = Vec::new();
-        for &id in self.state.actors.keys() {
-            if !self.state.active(id) {
+        for (&id, actor) in &self.state.actors {
+            if actor.presence != Presence::Active {
                 continue;
             }
-            if let Some(&command) = newest.get(&id).filter(|command| {
+            let command = if let Some(&command) = newest.get(&id).filter(|command| {
                 self.input
                     .acknowledged(id)
                     .is_none_or(|seq| seq < command.seq)
             }) {
                 self.input.spend(command);
-                commands.push(command);
-            } else if let Some(command) = self.input.held(id, tick) {
+                Some(command)
+            } else {
+                self.input.held(id, tick)
+            };
+            // Keep consuming the queue through a freeze. A blocked press must
+            // neither execute this tick nor queue up for the first tick of thaw.
+            if let Some(command) = command
+                && actor.frozen_until().is_none()
+            {
                 commands.push(command);
             }
         }
@@ -1206,6 +1212,7 @@ impl Match {
         // Merge first. Mark eliminations now so none of these actors can win a later claim.
         let rules = mechanics.before_merge(&mut self.state, tick);
         let (deaths, bled) = apply::merge(&mut self.state, self.seed, tick, rules, &mut effects);
+        self.camera_contacts = effects.camera_contacts;
         gladiators::apply_effects(&mut self.state, tick, effects.kits);
         mechanics.after_merge(
             &mut self.state,

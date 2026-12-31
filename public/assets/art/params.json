@@ -226,6 +226,15 @@
         }
       }
     },
+    "trap-hatch": {
+      "svg": "/assets/art/trap-hatch.svg",
+      "params": {
+        "point": {
+          "footprint.width": 38,
+          "footprint.height": 38
+        }
+      }
+    },
     "trap-turret-base": {
       "svg": "/assets/art/trap-turret-base.svg",
       "params": {
@@ -1054,6 +1063,15 @@
       "params": {
         "footprint.width": 50,
         "footprint.height": 50
+      }
+    },
+    "trap.hatch": {
+      "asset": "trap-hatch",
+      "drawer": "point",
+      "overrides": {},
+      "params": {
+        "footprint.width": 38,
+        "footprint.height": 38
       }
     },
     "trap.turret.base": {

@@ -115,6 +115,8 @@ export const FactId = Object.freeze({
   heard: 36,
   contact: 37,
   finished: 38,
+  cameraSpotted: 39,
+  shattered: 40,
 } as const);
 export type FactId = typeof FactId[keyof typeof FactId];
 
@@ -150,6 +152,8 @@ export const EffectId = Object.freeze({
   explosion: 10,
   flash: 11,
   concussion: 12,
+  'camera-flash': 13,
+  shatter: 14,
 } as const);
 export type EffectId = typeof EffectId[keyof typeof EffectId];
 
@@ -200,7 +204,6 @@ export interface Place extends Spot {
   level: number;
   status: PlayerStatus;
   heading: number;
-  input: HeldInput;
   viewLagTicks?: number | null | undefined;
   cooldown: number;
   attackCd: number;
@@ -225,10 +228,6 @@ export interface Spot {
 
 export const PlayerStatusNames = Object.freeze(['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit'] as const);
 export type PlayerStatus = typeof PlayerStatusNames[number];
-
-export interface HeldInput {
-  sneak?: boolean | null | undefined;
-}
 
 export interface HeldItem extends Item {
   instanceId?: number | null | undefined;
@@ -544,6 +543,14 @@ export interface IceTuning {
   waveCos: number;
   shield: number;
   shieldDelay: number;
+  freeze?: FreezeTuning | null | undefined;
+}
+
+export interface FreezeTuning {
+  ticks: number;
+  spikeRange: number;
+  spikeDamage: number;
+  spikeRadius: number;
 }
 
 export interface WinchTuning {
@@ -566,6 +573,7 @@ export interface Traps {
   turret: TurretTuning;
   flame: FlameTuning;
   spider: SpiderTuning;
+  camera?: CameraTuning | null | undefined;
 }
 
 export interface MineTuning {
@@ -581,6 +589,7 @@ export interface TurretTuning {
   speed: number;
   damage: number;
   life: number;
+  lead?: boolean | null | undefined;
 }
 
 export interface FlameTuning {
@@ -591,6 +600,7 @@ export interface FlameTuning {
   range: number;
   cone: number;
   damage: number;
+  triggerDelay?: number | null | undefined;
 }
 
 export interface SpiderTuning {
@@ -601,6 +611,11 @@ export interface SpiderTuning {
   cooldown: number;
   stun: number;
   damage: number;
+}
+
+export interface CameraTuning {
+  range: number;
+  cone: number;
 }
 
 export interface DeathBloodRules {
@@ -736,6 +751,7 @@ export interface ThrowableTuning {
 }
 
 export interface MatchWorld {
+  cameraHeadings: readonly number[];
   sizes: ActorSizes;
   motor: MotorTuning;
   surfaces: readonly MotorSurface[];
@@ -763,7 +779,6 @@ export interface MotorTuning {
   baseSpeed: readonly [number, number];
   boost: readonly [number, number];
   stun: number;
-  sneak: number;
   acceleration: number;
   braking: number;
 }
@@ -808,7 +823,6 @@ export type CommandSource = typeof CommandSourceNames[number];
 export interface Input {
   movement: readonly [number, number];
   aim: number | null;
-  sneak: boolean;
   attack: boolean;
   utilitySlot: number | null;
   skill: boolean;
@@ -935,8 +949,9 @@ export interface Pursuit {
 }
 
 export interface PredictedFrost {
-  marks: number;
+  chillThrough: readonly number[];
   slowPerMark: number;
+  frozenUntil: number | null;
 }
 
 export interface PredictionDash {
@@ -954,7 +969,6 @@ export interface PredictionInput {
   tick: number;
   movement: readonly [number, number];
   aim: number;
-  sneak: boolean;
   skill: boolean;
   ultimate?: boolean | null | undefined;
   attack?: boolean | null | undefined;
@@ -1028,7 +1042,6 @@ export interface Actor {
   kills: number;
   vitals: Vitals;
   aim: number;
-  sneak: boolean;
   viewLag: number;
   inventory: Inventory;
   hunter: Hunter | null;
@@ -1153,6 +1166,7 @@ export interface Frost {
   source: number;
   marks: number;
   expiresAt: number;
+  frozen: boolean;
 }
 
 export interface Aggression {
@@ -1349,7 +1363,9 @@ export type Fact =
   | { kind: typeof FactId['spiderGrappled']; trap: number; target: number; at: readonly [number, number] }
   | { kind: typeof FactId['heard']; listener: number; at: readonly [number, number]; until: number }
   | { kind: typeof FactId['contact']; contact: Contact }
-  | { kind: typeof FactId['finished'] };
+  | { kind: typeof FactId['finished'] }
+  | { kind: typeof FactId['cameraSpotted']; sensor: number; actor: number }
+  | { kind: typeof FactId['shattered']; actor: number; at: readonly [number, number] };
 
 export type Rejection =
   | { kind: typeof RejectionId['skillCooldown'] }
@@ -1633,7 +1649,6 @@ export function putPlace(w: WordWriter, value: Place): void {
   w.u32(value.level);
   w.name(PlayerStatusNames, value.status);
   w.finite(value.heading);
-  putHeldInput(w, value.input);
   w.u32(value.viewLagTicks ?? 0);
   w.u32(value.cooldown);
   w.u32(value.attackCd);
@@ -1681,10 +1696,6 @@ export function putPlace(w: WordWriter, value: Place): void {
 export function putSpot(w: WordWriter, value: Spot): void {
   w.finite(value.x);
   w.finite(value.y);
-}
-
-export function putHeldInput(w: WordWriter, value: HeldInput): void {
-  w.flag(value.sneak ?? false);
 }
 
 export function putHeldItem(w: WordWriter, value: HeldItem): void {
@@ -2232,6 +2243,18 @@ export function putIceTuning(w: WordWriter, value: IceTuning): void {
   w.finite(value.waveCos);
   w.finite(value.shield);
   w.u32(value.shieldDelay);
+  if (value.freeze == null) w.flag(false);
+  else {
+    w.flag(true);
+    putFreezeTuning(w, value.freeze);
+  }
+}
+
+export function putFreezeTuning(w: WordWriter, value: FreezeTuning): void {
+  w.u32(value.ticks);
+  w.finite(value.spikeRange);
+  w.finite(value.spikeDamage);
+  w.finite(value.spikeRadius);
 }
 
 export function putWinchTuning(w: WordWriter, value: WinchTuning): void {
@@ -2254,6 +2277,11 @@ export function putTraps(w: WordWriter, value: Traps): void {
   putTurretTuning(w, value.turret);
   putFlameTuning(w, value.flame);
   putSpiderTuning(w, value.spider);
+  if (value.camera == null) w.flag(false);
+  else {
+    w.flag(true);
+    putCameraTuning(w, value.camera);
+  }
 }
 
 export function putMineTuning(w: WordWriter, value: MineTuning): void {
@@ -2269,6 +2297,7 @@ export function putTurretTuning(w: WordWriter, value: TurretTuning): void {
   w.finite(value.speed);
   w.finite(value.damage);
   w.u32(value.life);
+  w.flag(value.lead ?? false);
 }
 
 export function putFlameTuning(w: WordWriter, value: FlameTuning): void {
@@ -2279,6 +2308,7 @@ export function putFlameTuning(w: WordWriter, value: FlameTuning): void {
   w.finite(value.range);
   w.finite(value.cone);
   w.finite(value.damage);
+  w.u32(value.triggerDelay ?? 0);
 }
 
 export function putSpiderTuning(w: WordWriter, value: SpiderTuning): void {
@@ -2289,6 +2319,11 @@ export function putSpiderTuning(w: WordWriter, value: SpiderTuning): void {
   w.u32(value.cooldown);
   w.u32(value.stun);
   w.finite(value.damage);
+}
+
+export function putCameraTuning(w: WordWriter, value: CameraTuning): void {
+  w.finite(value.range);
+  w.finite(value.cone);
 }
 
 export function putDeathBloodRules(w: WordWriter, value: DeathBloodRules): void {
@@ -2455,6 +2490,10 @@ export function putThrowableTuning(w: WordWriter, value: ThrowableTuning): void 
 }
 
 export function putMatchWorld(w: WordWriter, value: MatchWorld): void {
+  w.u32(value.cameraHeadings.length);
+  for (const item0 of value.cameraHeadings) {
+    w.finite(item0);
+  }
   putActorSizes(w, value.sizes);
   putMotorTuning(w, value.motor);
   w.u32(value.surfaces.length);
@@ -2488,7 +2527,6 @@ export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
   w.finite(value.boost[0]);
   w.finite(value.boost[1]);
   w.finite(value.stun);
-  w.finite(value.sneak);
   w.finite(value.acceleration);
   w.finite(value.braking);
 }
@@ -2561,7 +2599,6 @@ export function putInput(w: WordWriter, value: Input): void {
     w.flag(true);
     w.finite(value.aim);
   }
-  w.flag(value.sneak);
   w.flag(value.attack);
   if (value.utilitySlot === null) w.flag(false);
   else {
@@ -2859,8 +2896,16 @@ export function putPursuit(w: WordWriter, value: Pursuit): void {
 }
 
 export function putPredictedFrost(w: WordWriter, value: PredictedFrost): void {
-  w.u32(value.marks);
+  w.u32(value.chillThrough.length);
+  for (const item0 of value.chillThrough) {
+    w.u32(item0);
+  }
   w.finite(value.slowPerMark);
+  if (value.frozenUntil === null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.frozenUntil);
+  }
 }
 
 export function putPredictionDash(w: WordWriter, value: PredictionDash): void {
@@ -2880,7 +2925,6 @@ export function putPredictionInput(w: WordWriter, value: PredictionInput): void 
   w.finite(value.movement[0]);
   w.finite(value.movement[1]);
   w.finite(value.aim);
-  w.flag(value.sneak);
   w.flag(value.skill);
   w.flag(value.ultimate ?? false);
   w.flag(value.attack ?? false);
@@ -2988,7 +3032,6 @@ export function getInput(r: WordReader): Input {
   return {
     movement: [r.finite(), r.finite()],
     aim: r.flag() ? r.finite() : null,
-    sneak: r.flag(),
     attack: r.flag(),
     utilitySlot: r.flag() ? r.u32() : null,
     skill: r.flag(),
@@ -3125,7 +3168,6 @@ export function getActor(r: WordReader): Actor {
     kills: r.u32(),
     vitals: getVitals(r),
     aim: r.finite(),
-    sneak: r.flag(),
     viewLag: r.u32(),
     inventory: getInventory(r),
     hunter: r.flag() ? getHunter(r) : null,
@@ -3269,6 +3311,7 @@ export function getFrost(r: WordReader): Frost {
     source: r.integer(),
     marks: r.u32(),
     expiresAt: r.u32(),
+    frozen: r.flag(),
   };
 }
 
@@ -3520,6 +3563,8 @@ export function getFact(r: WordReader): Fact {
     case 36: return { kind: 36, listener: r.integer(), at: [r.finite(), r.finite()], until: r.u32() };
     case 37: return { kind: 37, contact: getContact(r) };
     case 38: return { kind: 38 };
+    case 39: return { kind: 39, sensor: r.u32(), actor: r.integer() };
+    case 40: return { kind: 40, actor: r.integer(), at: [r.finite(), r.finite()] };
     default: return r.unknownTag();
   }
 }
@@ -3589,7 +3634,7 @@ export function getDiscoverySample(r: WordReader): DiscoverySample {
 export function getEffect(r: WordReader): Effect {
   return {
     event: r.u32(),
-    kind: r.below(13) as EffectId,
+    kind: r.below(15) as EffectId,
     at: [r.finite(), r.finite()],
     radius: r.finite(),
     expiresAt: r.u32(),

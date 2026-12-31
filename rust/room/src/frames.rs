@@ -893,6 +893,12 @@ impl Frames {
     pub fn players(&self, game: &LiveMatch, intake: &Intake) -> Vec<Player> {
         let label = |actor| self.label(actor);
         let actors = &game.game().state().actors;
+        let frost_decay = game
+            .rules()
+            .rules
+            .gladiators
+            .as_ref()
+            .map(|g| g.tuning.ice.decay);
         let mut players: Vec<_> = (self.opening.places.iter().zip(&self.seats).zip(0..))
             .map(|((place, seat), player_idx)| {
                 let actor = place.actor;
@@ -907,6 +913,7 @@ impl Frames {
                     stranded: self.stranded.contains(&actor),
                     at: game.presented().at(actor).filter(|_| !drawn),
                     channel_ticks: self.opening.channel_ticks,
+                    frost_decay,
                     stations: &self.opening.stations,
                     label: &label,
                 };

@@ -19,7 +19,7 @@ const actorEntry = ({ id, value: a }) => {
   const { vitals: v, projector: p } = a, { reloadsCompleted, slots, ...inventory } = a.inventory;
   return { kind: ACTORS[Math.floor(id / 2 ** 32)], seat: id % 2 ** 32, word: id, actor: {
     presence: presenceName(a.presence), kit: a.kit === null ? null : kitName(a.kit), level: a.level, kills: a.kills,
-    hp: v.health.current, maxHp: v.health.max, shield: v.shield.current, maxShield: v.shield.max, aim: a.aim, sneak: a.sneak, viewLag: a.viewLag,
+    hp: v.health.current, maxHp: v.health.max, shield: v.shield.current, maxShield: v.shield.max, aim: a.aim, sneak: false, viewLag: a.viewLag,
     inventory: { slots: slots.map(slot => slot && { ...slot, equipment: equipment(slot.equipment) }), ...inventory, ...some('reloadsCompleted', reloadsCompleted) },
     channel: a.channel && { ...a.channel, target: channelTarget(a.channel.target) }, respawnAt: a.respawnAt, transit: a.transit, bot: a.bot, aggression: a.aggression,
     ...some('bleed', v.bleed), ...some('burnt', v.burnt), ...some('bleedDrained', v.bleedDrained), ...some('hitDamaged', v.hitDamaged),
@@ -50,8 +50,9 @@ const poses = table => table.map(({ id, value }) => ({ body: entity(id), ...valu
 const target = t => t && { ...t, kind: targetName(t.kind) };
 const observation = ({ kind, kit, botLabel, ...rest }) => ({ kind: observationName(kind), ...rest, ...(rest.body ? { body: entity(rest.body) } : {}),
   ...(kit == null ? {} : { kit: kitName(kit) }), ...some('botLabel', botLabel) });
-// The trace predates station and ultimate pulses. Retain a pulse if a command actually has one.
-const input = ({ ultimate, recover, draft, ...prior }) => ({ ...prior, target: target(prior.target),
+// The pinned trace includes the retired stance on actors and commands. Its bots and script never used it.
+// It predates station and ultimate pulses. Retain a pulse if a command actually has one.
+const input = ({ movement, aim, ultimate, recover, draft, ...prior }) => ({ movement, aim, sneak: false, ...prior, target: target(prior.target),
   ...some('ultimate', ultimate), ...some('recover', recover), ...some('draft', draft) });
 const inboundRow = row => row.kind === 'command' ? { type: 'command', command: { ...row.command, input: input(row.command.input) } }
   : row.kind === 'observation' ? { type: 'observation', observation: observation(row.observation) }

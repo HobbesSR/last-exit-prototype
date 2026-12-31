@@ -233,7 +233,7 @@ export function createHUDController(actions) {
   /** The last frame's interaction, combined with the arena's latest sight-dependent hints. */
   let interact = null, caseHint = false, pickupHint = null, trunkHint = false;
   // `presentation` is the displayed match's content descriptor, null when unknown; `hz` its tick rate.
-  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, station, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
+  function hud({ state, arenaMap, playerId, view, savedReplay, selection: { moveFrom }, visibility, discovery, transit, station, rules, presentation = SHIPPED_PRESENTATION, hz = HZ }) {
     const me = state.players.find(p => p.id === playerId) || (view === 'replay' ? state.players[0] : null);
     // Every countdown divides by the displayed match's rate, never the shipped HZ (#427).
     const rate = tickRate(hz);
@@ -511,8 +511,18 @@ export function createHUDController(actions) {
       // The slot itself shows normal tool cooldowns. Keep kit, rail, charge and
       // hook feedback available on keyboards without a second set of buttons.
       const abilityStatus = $('ability-status');
-      setHidden(abilityStatus, !isPlay || !!me.build || !(gladiator || state.hookActive || tool?.tool === 'stun-pulse'));
-      if (!abilityStatus.hidden) {
+      const ice = rules?.gladiators?.ice;
+      const chilled = !!me.frost && !!ice;
+      abilityStatus.classList.toggle('chilled', chilled);
+      setHidden(abilityStatus, !isPlay || !!me.build || !(chilled || gladiator || state.hookActive || tool?.tool === 'stun-pulse'));
+      if (chilled) {
+        // This frame is post-tick. frozenUntil is the first input tick that can move.
+        const remaining = (me.frozenUntil ?? 0) - state.tick;
+        const tenths = Math.max(1, Math.ceil(10 * (remaining - 1) / rate));
+        setText(abilityStatus, remaining > 0
+          ? `Frozen · ${(tenths / 10).toFixed(1)}s`
+          : `Frost ${me.frost}/3 · ${Math.round(100 * me.frost * ice.slowPerMark)}% slower`);
+      } else if (!abilityStatus.hidden) {
         const transitStatus = gladiator && me.railCd ? ` · Rail ${rail}` : '';
         setText(abilityStatus, `Q · ${skillName} · ${skillStatus}${transitStatus}`);
       }
@@ -526,7 +536,6 @@ export function createHUDController(actions) {
       interact = { label, tip: interactTip, caseEligible: !gladiator, door: !!nearbyDoor || !!station, showHint: isPlay && !channel };
       showInteract();
       
-      setHidden($('sneak'), gladiator);
       setHidden($('hazard-warning'), !isPlay || me.x - state.hazardX > 230);
       
       setHidden($('outcome'), !isOutcome || me.status === 'transit');
@@ -730,7 +739,6 @@ export function createHUDController(actions) {
       profiler.start('render.hud');
       try { hud(props); } finally { profiler.stop('render.hud'); }
     },
-    setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
     destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); }
   };

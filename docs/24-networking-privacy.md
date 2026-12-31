@@ -129,6 +129,22 @@ recovery ends. The owner uses it to predict Hammer run and time FIRE alongside
 
 Admitted players can carry `hunter` presentation state, the strongest `frost` mark count and a recent `slamAt`. Hunter casts expose their current tell, with expired attack, skill, lunge and ultimate details cleared before projection. The viewer's own record can also carry `launchUntil`, private `build` and `journey`. The build holds draft choices and offers, ability and weapon state, recovery and death counts. Its `frosted` list includes only targets admitted to that viewer. Journey holds the origin, destination and travel ticks. While travelling, the player receives no heard-gunfire cues. Directed views carry the observed presentation fields for all players and omit private build, journey and launch state ([15](15-information-rules.md)).
 
+### Traps and freeze (wire 37, #2248)
+
+The runner's `self.frozenUntil` is the first tick that can accept movement after a
+freeze. It is absent outside the lock. For partial stacks, `self.chillThrough`
+gives the last movement tick at each level of slow, starting at one mark.
+It combines all hunters without identifying them. Other players receive the
+visible actor's strongest `frost` count and the Ice hunter still gets its own
+marks on visible actors. The predictor consumes inputs during the lock and
+resumes with any remaining slow. The `shatter` effect follows the ordinary
+effect filter. A `camera-flash` also requires the viewer to be the contestant
+who triggered it. Other players, dev views and delayed spectators receive no
+flash. The effect carries the sensor position and full camera range. The
+recipient's identity stays in the core.
+Both sides derive camera bearings from the static map and content. Wire 37
+retires the sneak button. The input sanitizer discards that field if supplied.
+
 ## Client authority
 
 Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `ultimate`, `recover`, `draft`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `draft` is an integer from 1 through 65535 encoding `1 + 3 * already picked + offered column`. The tick validates the choice against the current offer.

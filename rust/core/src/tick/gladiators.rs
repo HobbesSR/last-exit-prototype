@@ -7,12 +7,14 @@ use crate::layout::Layout;
 mod assault;
 mod commands;
 mod drafts;
+mod frost;
 mod motion;
 mod settlement;
 
 pub use assault::Attack;
 pub(crate) use drafts::card;
 pub use drafts::card::IDS as CARD_IDS;
+pub use frost::Frost;
 pub use motion::{Pursuit, launch, slow};
 pub use settlement::KitEffect;
 pub(super) use settlement::apply_effects;
@@ -77,6 +79,17 @@ pub struct IceTuning {
     pub wave_cos: f64,
     pub shield: f64,
     pub shield_delay: Tick,
+    /// Absent on the original rivet and pressure-wave kit.
+    #[layout(optional)]
+    pub freeze: Option<FreezeTuning>,
+}
+
+#[derive(Clone, Copy, Debug, Layout)]
+pub struct FreezeTuning {
+    pub ticks: Tick,
+    pub spike_range: f64,
+    pub spike_damage: f64,
+    pub spike_radius: f64,
 }
 
 #[derive(Clone, Copy, Debug, Layout)]
@@ -163,6 +176,12 @@ impl GladiatorTuning {
             || self.ice.shatter < 0.0
             || self.ice.shield < 0.0
             || self.ice.wave_range <= 0.0
+            || self.ice.freeze.is_some_and(|ice| {
+                ice.ticks == 0
+                    || ice.spike_range <= 0.0
+                    || ice.spike_damage <= 0.0
+                    || ice.spike_radius < 0.0
+            })
             || !(-1.0..=1.0).contains(&self.ice.wave_cos)
             || self.winch.spread < 0.0
             || self.winch.reload == 0
@@ -181,14 +200,6 @@ impl GladiatorTuning {
 pub struct Roster {
     pub tuning: GladiatorTuning,
     pub(super) kits: Kits,
-}
-
-/// Marks are private to their caster for damage and shared by maximum for movement.
-#[derive(Clone, Copy, Debug, Layout, PartialEq)]
-pub struct Frost {
-    pub source: ActorId,
-    pub marks: u8,
-    pub expires_at: Tick,
 }
 
 #[derive(Clone, Debug, Default, Layout, PartialEq)]

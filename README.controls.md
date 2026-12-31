@@ -21,7 +21,7 @@ Look for runners where they have to stop. At a transit station, press `E` or tap
 | Pick a gladiator kit | Fire | `Q` or the ability button | `R`, the ultimate |
 | --- | --- | --- | --- |
 | Pyromaniac | Hold for a flamethrower. Let it cool before it overheats. | Boost forward on a jet. | Run inside a ring of fire. |
-| Ice hunter | Fire rivets that slow whoever they hit. | Shatter the marks for extra damage. | Send out a cold front that marks everyone it reaches. |
+| Ice hunter | Hold Frost spray to slow runners. Three marks freeze them. | Fire a long-range Ice spike. Shatter a runner you froze for an instant kill. | Send Cold front through a lane to freeze runners as the wave reaches them. |
 | Hook | Fire a close-range breach gun. | Launch a line that reels a runner in. Press again to cut it. | Reel in faster and reload with each catch. |
 | Brawler | Tap to jab, or hold to charge a heavy punch. | Sidestep. | Make up to three long lunges. |
 
@@ -41,7 +41,6 @@ During play, open **Arena menu** in the upper left for recent events, the arena 
 | Interact with a gate, pickup, charger, exit or station | `E` | Hand button |
 | Use a tool or kit ability | `Q` | Ability button |
 | Use a gladiator’s ultimate | `R` | Ultimate button |
-| Sneak past sensors | Hold `Shift` | Hold **Stealth** |
 | Toggle fullscreen | `F` | Fullscreen button |
 
 ### Equipment

@@ -76,7 +76,10 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
     const dashes = player.inventory?.[TOOL_SLOT]?.tool === 'dash';
     const hunter = hunterMotion(content, player, frame.tick);
     const predicted = predictor.correct({
-      hunter, frost: player.frost && content?.gladiators ? { marks: player.frost, slowPerMark: content.gladiators.ice.slowPerMark } : null,
+      hunter, frost: player.frost && content?.gladiators ? {
+        chillThrough: player.chillThrough ?? [], slowPerMark: content.gladiators.ice.slowPerMark,
+        frozenUntil: player.frozenUntil ?? null,
+      } : null,
       launchUntil: player.launchUntil ?? null,
       tick: frame.tick, spent: player.lastSeq >= 0 ? player.lastSeq : null, kind: player.role, at: [body?.x ?? player.x, body?.y ?? player.y],
       body: body && { id: body.id, generation: body.generation, placed: Boolean(body.discontinuity),
@@ -92,9 +95,9 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
   }
   return {
     correct,
-    input: ({ seq, tick, x, y, aim = 0, sneak = false, skill = false, ultimate = false, attack = false, slot, drop = false }) =>
+    input: ({ seq, tick, x, y, aim = 0, skill = false, ultimate = false, attack = false, slot, drop = false }) =>
       // As the room reads it (`spent`, rust/room/src/intake.rs): a slot sent with a drop is the one dropped, not a selection.
-      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, sneak: Boolean(sneak), skill: Boolean(skill),
+      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, skill: Boolean(skill),
         ultimate: Boolean(ultimate), attack: Boolean(attack),
         slot: drop ? null : slot ?? null, drop: !drop ? null : slot === undefined ? { kind: 'selected' } : { kind: 'slot', slot } })),
     value: () => value,

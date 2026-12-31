@@ -9,9 +9,10 @@ export function renderHunterBrief(role, kit, rules, rate) {
   const panel = byId('lobby-kit-brief');
   const profile = rules?.gladiators && rules.kits[kit]?.profile;
   panel.hidden = role !== 'gladiator' || !profile;
-  if (panel.hidden || panel.dataset.kit === kit) return;
-  const guide = kitGuide(kit);
+  if (panel.hidden || panel.dataset.kit === kit && panel.dataset.content === rules.id) return;
+  const guide = kitGuide(kit, rules.gladiators);
   panel.dataset.kit = kit;
+  panel.dataset.content = rules.id;
   panel.replaceChildren();
   const entries = [
     ['weapon', 'Fire', profile.attackTicks],
@@ -75,8 +76,8 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
     return;
   }
   const { kit, build, hunter } = player;
-  const guide = kitGuide(kit);
-  if (panel.dataset.kit !== kit) {
+  const guide = kitGuide(kit, rules.gladiators);
+  if (panel.dataset.kit !== kit || panel.dataset.content !== rules.id) {
     const status = document.createElement('div');
     status.className = 'hunter-status';
     panel.replaceChildren(
@@ -86,6 +87,7 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
       status,
     );
     panel.dataset.kit = kit;
+    panel.dataset.content = rules.id;
   }
   const [weapon, signature, ultimate, status] = panel.children;
   const time = ticks => ticks > 0 ? `${(ticks / rate).toFixed(1)}s` : 'Ready';

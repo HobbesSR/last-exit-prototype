@@ -116,6 +116,7 @@ are below.
 | [42.45](42.45-art-delivery-evidence.md) | Technical art plan's delivered steps (#581): storefront, landmark and catalogue kits, contrast sweep, actor identity layer, wear vocabulary, signature promotion, client benchmark |
 | [42.46](42.46-room-threads.md) | Room threads (#1089): the active room's delivery gaps while a second room prepares and starts, threaded against inline, at 12x6 and 36x18 |
 | [42.53](42.53-relational-projections.md) | Relational projection continuity, compatibility and verification (#1153) |
+| [Ambush and frost](reports/issue-2248/README.md#client-cost) | Client draw time in the 12×6 effects workload before and after the new trap and Ice hunter presentation (#2248) |
 
 The crowd slowdown, closed unreproduced, is recorded below.
 

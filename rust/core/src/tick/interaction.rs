@@ -1,15 +1,16 @@
 //! Survivor interactions and their deadlines (27.2 R3, R4, R8 and R9).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::grid::Grid;
-use crate::math::hypot;
+use crate::math::{cos, hypot, sin};
 
+use super::combat::extend;
+use super::content::CameraTuning;
 use super::placement::{LOOT_RADIUS, rail_landing};
 use super::*;
 
-/// How near a sensor detects an actor's centre: a point's detection range, which no content states and no reach
-/// (`Reaches`) replaces.
+/// Radial sensors in content predating directional cameras.
 const SENSOR_REACH: f64 = 180.0;
 const CHARGE_JITTER: f64 = 0.05;
 const REVEAL_TICKS: Tick = 65;
@@ -53,12 +54,7 @@ impl Sites {
             }))
             .unzip();
         let target_grid = Grid::for_bounds(bounds);
-        let sensor_grid = Grid::for_bounds(
-            state
-                .sensors
-                .iter()
-                .map(|&at| reach_bounds(at, SENSOR_REACH)),
-        );
+        let sensor_grid = Grid::for_bounds(state.sensors.iter().map(|&[x, y]| [x, y, 0.0, 0.0]));
         Self {
             reaches,
             targets,
@@ -73,13 +69,6 @@ impl Sites {
             .into_iter()
             .map(|index| self.targets[index as usize])
     }
-
-    fn detects(&self, sensors: &[Point], [x, y]: Point) -> bool {
-        self.sensor_grid
-            .at(x, y)
-            .iter()
-            .any(|&index| distance([x, y], sensors[index as usize]) < SENSOR_REACH)
-    }
 }
 
 fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
@@ -87,6 +76,8 @@ fn reach_bounds([x, y]: Point, reach: f64) -> [f64; 4] {
 }
 
 pub struct InteractionRules {
+    pub camera: Option<CameraTuning>,
+    pub camera_headings: Vec<f64>,
     /// The world distance unit supplied by match setup.
     pub tile: f64,
     pub transit_base: f64,
@@ -98,6 +89,8 @@ pub struct InteractionRules {
 impl Default for InteractionRules {
     fn default() -> Self {
         Self {
+            camera: None,
+            camera_headings: Vec::new(),
             tile: 40.0,
             transit_base: 0.0,
             transit_per_unit: 0.0,
@@ -171,6 +164,44 @@ impl From<ItemClaim> for InteractionClaim {
 }
 
 impl InteractionRules {
+    fn detects(
+        &self,
+        view: &ResolveView<'_>,
+        origin: Point,
+        id: ActorId,
+        contacts: &mut BTreeSet<(u32, ActorId)>,
+    ) -> bool {
+        let sensors = &view.start.state.sensors;
+        if sensors.is_empty() {
+            return false;
+        }
+        let [x, y] = origin;
+        let r = self.camera.map_or(SENSOR_REACH, |camera| camera.range);
+        let nearby = view
+            .start
+            .sites
+            .sensor_grid
+            .candidates(x - r, y - r, x + r, y + r);
+        let mut detected = false;
+        for index in nearby {
+            let at = sensors[index as usize];
+            let range = distance(origin, at);
+            if range >= r {
+                continue;
+            }
+            if let Some(camera) = self.camera {
+                let heading = self.camera_headings[index as usize];
+                let forward = (x - at[0]) * cos(heading) + (y - at[1]) * sin(heading);
+                if forward < camera.cone * range || !view.current().line_clear(at, origin) {
+                    continue;
+                }
+                contacts.insert((index, id));
+            }
+            detected = true;
+        }
+        detected
+    }
+
     pub(super) fn resolve_into(
         &self,
         view: &ResolveView<'_>,
@@ -295,15 +326,12 @@ impl InteractionRules {
                     })
                 };
                 let allowed = held
+                    && !actor.incapacitated(view.start.tick)
                     && still.is_some_and(|(_, near)| near)
                     && view
                         .solved
                         .distance_travelled(body)
-                        .is_some_and(|distance| distance <= CHARGE_JITTER)
-                    && !actor
-                        .statuses
-                        .get(&Status::Stun)
-                        .is_some_and(|window| window.contains(view.start.tick));
+                        .is_some_and(|distance| distance <= CHARGE_JITTER);
                 effects.claims.push((
                     id,
                     InteractionClaim::AdvanceChannel {
@@ -313,24 +341,19 @@ impl InteractionRules {
                     },
                 ));
             }
-            if !actor.sneak
-                && !actor
-                    .statuses
-                    .get(&Status::Cloak)
-                    .is_some_and(|window| window.contains(view.start.tick))
-                && view.start.sites.detects(&state.sensors, origin)
+            if !actor.has_status(Status::Cloak, view.start.tick)
+                && self.detects(view, origin, id, &mut effects.camera_contacts)
             {
-                let active_from = view.start.tick.saturating_add(1);
-                effects.statuses.push((
-                    id,
-                    Status::Reveal,
-                    StatusEffect::Extend(Window {
-                        active_from,
-                        expires_at: active_from.saturating_add(REVEAL_TICKS),
-                    }),
-                ));
+                extend(effects, id, Status::Reveal, view.start.tick, REVEAL_TICKS);
             }
         }
+        // Each runner gets their own feedback, even when a group crosses together.
+        effects.facts.extend(
+            effects
+                .camera_contacts
+                .difference(view.camera_contacts)
+                .map(|&(sensor, actor)| Fact::CameraSpotted { sensor, actor }),
+        );
     }
 
     #[allow(clippy::too_many_arguments)]

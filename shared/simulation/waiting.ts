@@ -20,7 +20,7 @@ import type { GameMap, Kit, MatchContent, Player, PlayerId, PlayerIdx, PlayerInp
  * until the start. Movement only, on the core's match tick with default actor physics (#1428 stage 2): an
  * endless match with no extraction, hazard, loot or bots, whose actors are the yard's seats. A seat is absent
  * until someone takes it (`Arrive`, placed at the nearest clear spot) and absent again when they go (`Depart`).
- * Nobody can be harmed: only movement, aim and sneak reach the core. It shares no state, IDs or randomness with
+ * Only movement and aim reach the core. It shares no state, IDs or randomness with
  * the match and is never recorded, so the match, its recording and the fixture are the same with or without it.
  * At the start everyone moves to the match's own spawns.
  *
@@ -250,7 +250,7 @@ export function waitingSeats(w: Waiting): WaitingSeat[] {
     ...(p.seat !== undefined ? { seat: p.seat } : {}) })).sort((a, b) => a.playerIdx - b.playerIdx);
 }
 
-/** Queue one input from someone waiting; false when it is refused. Only movement, aim and sneak are spent. */
+/** Queue one input from someone waiting. The yard spends only movement and aim. */
 export function waitingInput(w: Waiting, id: PlayerId, input: PlayerInput | null | undefined): boolean {
   const checked = checkedInput(input);
   return !!checked && waitingSanitizedInput(w, id, checked);

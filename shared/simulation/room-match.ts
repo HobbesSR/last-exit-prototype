@@ -66,7 +66,7 @@ const KEPT = new Set(['items', 'gates', 'bodies']);
 
 /** A checked client input as the room crate reads one. */
 export const clientInputOf = (input: SanitizedInput): ClientInput => ({
-  seq: input.seq, tick: input.tick ?? null, x: input.x ?? 0, y: input.y ?? 0, aim: input.aim ?? 0, sneak: input.sneak === true,
+  seq: input.seq, tick: input.tick ?? null, x: input.x ?? 0, y: input.y ?? 0, aim: input.aim ?? 0,
   attack: input.attack === true, skill: input.skill === true, interact: input.interact === true, drop: input.drop === true, reload: input.reload === true,
   ultimate: input.ultimate === true, recover: input.recover === true, draft: input.draft ?? null,
   slot: input.slot ?? null, moveSlot: input.moveSlot ? [input.moveSlot.from, input.moveSlot.to] : null,

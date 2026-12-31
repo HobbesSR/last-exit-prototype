@@ -77,7 +77,7 @@ body.inventory-dragging,#equipment-slots button.dragging{user-select:none}
   }
   .ability-button svg { width: 19px; height: 19px; color: var(--ui-accent); }
   .ability-button.active { background: var(--ui-hover); border-color: var(--ui-accent); }
-  #ability-status { display: none; }
+  #ability-status:not(.chilled) { display: none; }
   #touch-controls .virtual-stick { flex-shrink: 0; }
 }
 @media (max-width: 700px) {

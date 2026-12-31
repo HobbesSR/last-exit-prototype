@@ -206,7 +206,6 @@ fn spent(
     Input {
         movement: [input.x, input.y],
         aim: Some(input.aim),
-        sneak: input.sneak,
         attack: input.attack,
         utility_slot: None,
         skill: input.skill,

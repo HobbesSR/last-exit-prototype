@@ -14,6 +14,19 @@ export function inOrderOf(value, model) {
   return Object.fromEntries([...keys, ...Object.keys(value).filter(key => !(key in model))].map(key => [key, inOrderOf(value[key], model[key])]));
 }
 
+/** The pinned trace stored the inactive stance before lastSeq. Retire this conversion at the #2247 cut. */
+export function tracedFrame(frame) {
+  const players = frame.players.map(player => {
+    const record = {};
+    for (const [key, value] of Object.entries(player)) {
+      if (key === 'lastSeq') record.input = { sneak: false };
+      record[key] = value;
+    }
+    return record;
+  });
+  return { ...frame, players };
+}
+
 const OWN_LAST = ['playerIdx', 'discovered', 'heard'];
 const last = (record, fields) => Object.fromEntries([...Object.entries(record).filter(([key]) => !fields.includes(key)),
   ...fields.filter(field => field in record).map(field => [field, record[field]])]);

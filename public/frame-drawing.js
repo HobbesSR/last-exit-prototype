@@ -2,7 +2,7 @@ import { TRUNK_LOOT_RADIUS, trunkSpill } from '/shared/map/trunk.ts';
 import { canOccupy } from '/shared/movement.ts';
 import { diskPenetration } from '/shared/shape-queries.ts';
 import { mapExits } from '/shared/map/world.ts';
-import { defaultReach } from '/shared/simulation/content.ts';
+import { defaultContent, defaultReach } from '/shared/simulation/content.ts';
 import { throwableTuning } from '/shared/simulation/item-catalogue.ts';
 import { canonicalAmmoFamily, canonicalWeaponType, ORDINARY_SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { FOG_CONCEALED } from '/shared/sight-core.ts';
@@ -19,14 +19,17 @@ import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.j
 import { ART_BINDINGS, GROUND_WEAPON, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawShapes } from './svg-art.js';
-import { drawFlameField, flameField } from './flame-field.js';
+import { point } from './attack-field.js';
+import { CAMERA_MARGIN, drawCameraMount } from './camera-mount.js';
+import { drawFlameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, SENSOR, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, TURRET, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
 
 const TIERED_TILE = 0x192a37;
+const defaultTraps = defaultContent().traps;
 
 /**
  * What every layer asks of the frame: where the camera is, how detailed to draw, and the two culling
@@ -35,7 +38,7 @@ const TIERED_TILE = 0x192a37;
  */
 export class FrameView {
   constructor() {
-    this.sight = null; this.fogFlags = new Map(); this.fogged = false; this.now = 0; this.alpha = 0;
+    this.sight = null; this.fogFlags = new Map(); this.fogged = false; this.tick = 0; this.alpha = 0;
     this.cx = 0; this.cy = 0; this.zoom = 1; this.halfWidth = 0; this.halfHeight = 0; this.lowLod = false; this.medLod = false;
     /** Whether a point lies within the camera's view plus a margin. */
     this.nearView = (x, y, margin = 400) => Math.abs(x - this.cx) < this.halfWidth + margin && Math.abs(y - this.cy) < this.halfHeight + margin;
@@ -433,15 +436,19 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
   pickupImages.end();
 }
 
-/** Sensors: their reach and a sweeping beam (effect layer, #1703), plus the node on the Point drawer (#1699). */
-export function drawSensors(fixed, images, sensors, view, shadow, ink) {
-  const { nearView, now } = view, lod = frameLod(view);
+/** The bracket and housing are fixtures. The beam belongs to the sighting effect. */
+export function drawSensors(fixed, images, sensors, view, ink, { camera } = defaultTraps) {
+  const { nearView, fields } = view, lod = frameLod(view);
+  const mounts = camera && sensors.length ? fields.cameras(camera.range) : fields?.mounts;
+  const rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22);
   images.begin();
-  for (const sensor of sensors) {
-    if (!nearView(sensor.x, sensor.y, 200)) continue;
-    drawEffect(fixed, SENSOR, sensor, { now });
-    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, 0,
-      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, shadow, { lod, tint: view.light(sensor.x, sensor.y) });
+  for (let i = 0; i < sensors.length; i++) {
+    const sensor = sensors[i], mount = mounts?.[i];
+    if (!nearView(sensor.x, sensor.y, CAMERA_MARGIN)) continue;
+    const tint = view.light(sensor.x, sensor.y);
+    if (mount && rimWidth) drawCameraMount(fixed, mount, tint, rimWidth, lod === 'high');
+    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, mount?.heading ?? 0,
+      { ink, rimWidth }, null, { lod, tint });
   }
   images.end();
 }
@@ -466,21 +473,20 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
 }
 
 /** Draw visible warnings first, then only the admitted active fields. */
-export function drawTraps(webG, flameG, images, traps, view, shadow, ink, contentId) {
+export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning = defaultTraps) {
   const { nearView, lit } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
   // Measure the painted hulls, excluding legs and transparent rotation margins.
   const pen = span => lod === 'low' ? undefined : cachedPenWidth(zoom, span);
-  let field, active;
+  let active;
   images.begin();
   for (const trap of traps) {
     if (trap.spent || !lit(trap.x, trap.y)) continue;
     const heading = trap.heading || 0, drawOpts = { lod, tint: view.shine(trap.x, trap.y) };
     if (trap.kind === 'mine') {
       const burning = trap.warning === true;
-      if (burning) field ??= flameField(contentId);
-      if (!nearView(trap.x, trap.y, burning ? field.mine.blast + 3 : 20)) continue;
+      if (!nearView(trap.x, trap.y, burning ? tuning.mine.blast + 3 : 20)) continue;
       if (burning) {
-        const { blast, fuse } = field.mine;
+        const { blast, fuse = 1 } = tuning.mine;
         drawEffect(flameG, FUSE_REACH, trap, { radius: blast, zoom });
         drawEffect(flameG, FUSE_BURN, trap, { radius: blast * (1 - Math.min(1, trap.cooldown / fuse)), zoom });
       }
@@ -496,25 +502,39 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, conten
         drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, zoom, lowLod: lod !== 'high' });
       }
       if (spiderInView) {
-        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, alert: roaming, rimWidth: pen(26) }, shadow, drawOpts);
+        images.draw(ART_BINDINGS['trap.spider'], null, null, trap.x, trap.y, heading, { ink, alert: roaming, rimWidth: pen(26) }, roaming ? shadow : null, drawOpts);
       }
     } else {
-      if (trap.kind === 'flame') field ??= flameField(contentId);
-      if (!nearView(trap.x, trap.y, trap.kind === 'flame' ? field.range + 20 : 260)) continue;
       const flame = trap.kind === 'flame';
       const alert = flame ? trap.warning || trap.firing : trap.aiming;
+      if (!nearView(trap.x, trap.y, flame && alert ? tuning.flame.range + 20 : 42)) continue;
+      if (!alert) {
+        images.draw(ART_BINDINGS['trap.hatch'], null, null, trap.x, trap.y, 0,
+          { ink, rimWidth: pen(38) }, null, drawOpts);
+        continue;
+      }
       images.draw(ART_BINDINGS[flame ? 'trap.flame.base' : 'trap.turret.base'], null, null, trap.x, trap.y, 0,
         { ink, alert, trapKind: trap.kind, rimWidth: pen(38) }, shadow, drawOpts);
-      if (lod !== 'low') images.draw(ART_BINDINGS[flame ? 'trap.flame.nozzle' : 'trap.turret.barrel'], null, null, trap.x, trap.y, heading,
-        { ink, alert, trapKind: trap.kind, rimWidth: pen(flame ? 24 : 14) }, shadow, drawOpts);
-      if (flame && alert) {
+      if (lod !== 'low') {
+        // The first shot lifts the gun from the hatch. Subsequent shots repeat
+        // the short recoil. Derive both from the shot clock for seeks and pauses.
+        let mount = trap;
+        if (!flame && trap.cooldown) {
+          const age = tuning.turret.cooldown - trap.cooldown + (view.alpha ?? 0);
+          const recoil = Math.max(0, 1 - Math.max(0, age) / TURRET.ticks);
+          mount = point(trap, heading, -TURRET.travel * recoil ** 2);
+        }
+        images.draw(ART_BINDINGS[flame ? 'trap.flame.nozzle' : 'trap.turret.barrel'], null, null, mount.x, mount.y, heading,
+          { ink, alert, trapKind: trap.kind, rimWidth: pen(flame ? 24 : 14) }, shadow, drawOpts);
+      }
+      if (flame) {
         if (trap.firing) (active ??= []).push(trap);
-        else drawFlameField(flameG, trap, field, zoom);
+        else drawFlameField(flameG, trap, tuning.flame, view);
       }
     }
   }
   images.end();
-  if (active) for (const trap of active) drawFlameField(flameG, trap, field, zoom);
+  if (active) for (const trap of active) drawFlameField(flameG, trap, tuning.flame, view);
 }
 
 /** Projectiles advanced by the frame's interpolation fraction. */
@@ -559,7 +579,7 @@ function firstAccent(effects, view) {
   return 0;
 }
 
-export function drawEffects(g, effects, view) {
+export function drawEffects(g, effects, view, camera = defaultTraps.camera, fieldGraphics = g) {
   if (!effects.length) return;
   const first = firstAccent(effects, view);
   const options = { remaining: 0, radius: 0, lowLod: false, pen: silhouetteWidth(view.zoom ?? 1) };
@@ -568,6 +588,11 @@ export function drawEffects(g, effects, view) {
     if (!visibleEffect(e, view)) continue;
     options.remaining = effectRemaining(e.life, view.alpha);
     if (options.remaining <= 0) continue;
+    if (e.kind === 'camera-flash') {
+      const field = camera && view.fields.cameraFlash(e, camera);
+      if (field) drawEffect(fieldGraphics.setVisible(true), EFFECTS[e.kind], e, { field, remaining: options.remaining ** 2 });
+      continue;
+    }
     options.radius = e.radius;
     options.lowLod = i < first;
     drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, options);

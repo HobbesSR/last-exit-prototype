@@ -100,12 +100,6 @@ pub struct MapItem {
 }
 
 #[derive(Clone, Copy, Debug, Default, Layout)]
-pub struct HeldInput {
-    #[layout(optional)]
-    pub sneak: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, Layout)]
 pub struct HeldReserves {
     pub pistol: u32,
     pub automatic: u32,
@@ -131,7 +125,6 @@ pub struct Place {
     pub level: u8,
     pub status: PlayerStatus,
     pub heading: f64,
-    pub input: HeldInput,
     #[layout(optional)]
     pub view_lag_ticks: Tick,
     pub cooldown: Tick,
@@ -399,7 +392,6 @@ impl Place {
                 Pool::new(self.shield, MAX_SHIELD),
             ),
             aim: self.heading,
-            sneak: self.input.sneak,
             view_lag: self.view_lag_ticks,
             inventory,
             hunter: None,

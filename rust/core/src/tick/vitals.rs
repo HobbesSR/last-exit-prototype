@@ -202,6 +202,12 @@ impl Vitals {
         }
     }
 
+    /// A finishing hit must cover heals and shield gains applied before damage
+    /// this tick. Leave a point of headroom for fractional layer subtraction.
+    pub(super) fn lethal_direct(&self) -> f64 {
+        self.health.max + self.shield.max + self.health.max * super::projector::CAPACITY_RATIO + 1.0
+    }
+
     pub fn depleted(&self) -> bool {
         self.health.current == 0.0
     }

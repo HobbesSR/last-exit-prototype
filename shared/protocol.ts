@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Wire protocol version for server<->client WebSocket and HTTP messages. Version 36 adds gladiator presentation and private build state. */
-export const WIRE_VERSION = 36;
+/** Version 37 adds the runner's thaw tick and the camera flash and ice shatter effects. */
+export const WIRE_VERSION = 37;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

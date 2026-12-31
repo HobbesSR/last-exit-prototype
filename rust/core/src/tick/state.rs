@@ -149,7 +149,6 @@ pub struct Actor {
     pub kills: u32,
     pub vitals: Vitals,
     pub aim: f64,
-    pub sneak: bool,
     pub view_lag: Tick,
     pub inventory: Inventory,
     /// Kit state exists only for hunters in the gladiator content.
@@ -169,6 +168,20 @@ pub struct Actor {
     pub aggression: Option<Aggression>,
     pub deadlines: Deadlines,
     pub statuses: BTreeMap<Status, Window>,
+}
+
+impl Actor {
+    pub(super) fn has_status(&self, status: Status, tick: Tick) -> bool {
+        self.statuses
+            .get(&status)
+            .is_some_and(|window| window.contains(tick))
+    }
+
+    /// Stun and freeze interrupt the same movement, inventory and channel actions.
+    /// Freeze also consumes the entire control sample during command intake.
+    pub(super) fn incapacitated(&self, tick: Tick) -> bool {
+        self.has_status(Status::Stun, tick) || self.frozen_until().is_some()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]

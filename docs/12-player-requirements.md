@@ -16,7 +16,7 @@ in [13](13-accepted-features.md). Implemented numeric defaults are in
 | P-07 | There are few escape places. | Three single-use exits each take one battery charge (F-03). | Implemented |
 | P-08 | Gladiators have distinct kits. Each contestant death earns every gladiator a card choice at a station. | [12.1](12.1-gladiator-kits.md) describes the design and [14.2](14.2-gladiator-overhaul.md) the default's kits and cards. | Implemented; F-26 and F-27 in playtest |
 | P-09 | Gladiators have movement options contestants do not. | Six authored transit regions provide stations for hunter-only travel and safe redeployment (52, 54). | Implemented, with F-28 in [14.2](14.2-gladiator-overhaul.md#recovery-travel-and-return) |
-| P-10 | Stealth and detection are legible. | Sensor/sneak mechanics remain supported in legacy maps, and `hazardSites` places cameras on chain maps ([14](14-match-rules.md#authored-hazards-1936)). | Partial in live chain |
+| P-10 | Stealth and detection are legible. | Cover and cloak defeat detection. `hazardSites` places directional cameras on chain maps ([14](14-match-rules.md#authored-hazards-1936)). | Partial in live chain |
 | P-11 | Solid obstacles block vision and projectile travel. | Solid walls and closed doors occlude; windows pass sight and shots but block bodies and item interactions. | Implemented |
 | P-12 | Desktop controls separate movement and aim. | WASD/arrow movement and pointer aim; left mouse fires. | Implemented |
 | P-13 | Touch controls support simultaneous movement and aim/fire. | Independent virtual sticks are tested with two concurrent touch contacts. | Implemented |
@@ -37,7 +37,7 @@ The default plays the four kits below by the rules in [14.2](14.2-gladiator-over
 | --- | --- | --- | --- |
 | Contestant | Smaller body, faster movement, four ordinary slots and one tool slot, no innate ability | Fragile; escape places are scarce | Weapons, batteries, tools, healing |
 | Pyromaniac | Flamethrower and a forward jet boost | Overheating locks the weapon | Station cards |
-| Ice hunter | Rivets that slow, and Shatter to spend the marks | Marks fall away without more hits | Station cards |
+| Ice hunter | Frost spray slows and freezes. Ice spike shatters. | A freeze lasts briefly and the spike can miss | Station cards |
 | Hook | A tow line that reels a runner in | Windows and solid props stop the line | Station cards |
 | Brawler | Jabs, heavy punches and a sidestep | Must reach its target | Station cards |
 
@@ -56,9 +56,12 @@ player can pick Hook. The two-gladiator `content-1` is retired.
 
 Solid walls and closed doors block ordinary sight and projectile travel. Windows
 pass sight and shots, while roofs hide interiors on screen until the player
-is inside or near an opening ([15](15-information-rules.md#covers)). Sensors reveal
-nearby running contestants; sneaking bypasses detection. Sensor marks appear on the schematic minimap even when direct sight
-is blocked. Camera viewing stations are deferred.
+is inside or near an opening ([15](15-information-rules.md#covers)). When a mounted security
+camera spots an exposed contestant, only that contestant sees its narrow cone
+flash. Each camera can flash for each contestant at most once per second.
+A contestant can break sight with cover or
+avoid detection while cloaked. Camera marks appear on the schematic minimap even
+when direct sight is blocked. Camera viewing stations are deferred.
 
 Default transit cycles gladiators among stations ahead of the hazard and has a
 cooldown. Selectable destinations and distance-based travel time are implemented

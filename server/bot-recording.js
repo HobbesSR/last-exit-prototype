@@ -18,7 +18,8 @@ export function botCommandWords(inbound) {
     const { actor, source, tick, seq, input: i } = row.command;
     words.push(0, actor, SOURCES.indexOf(source), tick, seq, ...i.movement);
     option(1, one(i.aim));
-    words.push(+i.sneak, +i.attack);
+    // Bots never used the retired stance. Keep its zero word in the recorded 32-word layout.
+    words.push(0, +i.attack);
     option(1, one(i.utilitySlot));
     words.push(+i.skill, +i.interact);
     option(2, i.target && [TARGETS.indexOf(targetName(i.target.kind)), i.target.id ?? 0]);

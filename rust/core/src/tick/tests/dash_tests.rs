@@ -71,8 +71,7 @@ fn q_immediately_dashes_in_aim_direction_and_respects_cooldown_for_repeat_use() 
         &first.changes,
         &first.discontinuities,
         game.state(),
-        0.0,
-        &rules.items.catalogue,
+        &rules,
     );
     assert!(
         effects

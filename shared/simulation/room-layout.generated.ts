@@ -101,7 +101,7 @@ export interface Effect {
   life: number;
 }
 
-export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const);
+export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'camera-flash', 'shatter'] as const);
 export type EffectKind = typeof EffectKindNames[number];
 
 export interface Event {
@@ -155,7 +155,6 @@ export interface ClientInput {
   x: number;
   y: number;
   aim: number;
-  sneak: boolean;
   attack: boolean;
   skill: boolean;
   interact: boolean;
@@ -480,7 +479,6 @@ export function putClientInput(w: WordWriter, value: ClientInput): void {
   w.finite(value.x);
   w.finite(value.y);
   w.finite(value.aim);
-  w.flag(value.sneak);
   w.flag(value.attack);
   w.flag(value.skill);
   w.flag(value.interact);

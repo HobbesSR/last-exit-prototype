@@ -42,7 +42,7 @@ function frequency(kind: HazardSite['kind'], mix: number): number {
 const SHARES: readonly (readonly [TrapKind, number])[] = [['flame', 0.3], ['turret', 0.3], ['mine', 0.3], ['spider', 0.1]];
 
 function separation(a: HazardSite, b: HazardSite): number {
-  // Two cameras never watch the same ground. One may hang near a trap.
+  // Keep the original mount spacing even when directional cones overlap.
   if (a.kind === 'sensor' || b.kind === 'sensor') return a.kind === b.kind ? 2 * SENSOR_REACH : 60;
   if (a.kind === 'explosive-barrel' || b.kind === 'explosive-barrel') return 192;
   if (a.kind === 'turret' && b.kind === 'turret') return 800;

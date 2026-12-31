@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { AMMO_FAMILIES, canonicalAmmoFamily, canonicalItemNames, reserveForFamily } from '../shared/equipment.ts';
-import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, LOOT_SCHEDULE_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
+import { AMMO_NAMES_SCHEMA, CONTENT_SETUP_SCHEMA, CORE_FRAMES_SCHEMA, EXIT_SLOTS_SCHEMA, LOOT_SCHEDULE_SCHEMA, REACHES_SCHEMA, ROLE_GEOMETRY_SCHEMA, STANCE_REMOVED_SCHEMA, TICK_RECORDING_SCHEMA } from '../shared/recording.ts';
 import { mapExits } from '../shared/map/world.ts';
 import { contentById, recordedContent } from '../shared/simulation/content.ts';
 import { PHYSICS_VERSION } from '../shared/simulation/rules.ts';
@@ -83,13 +83,16 @@ function recordedReplayContent(archive) {
 /**
  * An opening player whose name was cut through a surrogate pair, named as a match cuts it now (26). Matches once stored the
  * cut as it fell, and no schema marks the change. Only the very cut of the name the player joined with is translated, so any
- * other name still has to match.
+ * other name still has to match. Before schema 55 a player also recorded an idle stance at the opening.
  */
-function wholeNames(players, commands) {
+function openingPlayers(players, commands, schema) {
   const joined = new Map(commands.filter(command => command.type === 'join').map(({ id, name }) => [id, name]));
   return players.map(player => {
     const name = joined.get(player.id);
-    return typeof name === 'string' && player.name === name.slice(0, MAX_PLAYER_NAME) ? { ...player, name: playerName(name) } : player;
+    const current = { ...player };
+    if (typeof name === 'string' && player.name === name.slice(0, MAX_PLAYER_NAME)) current.name = playerName(name);
+    if (schema < STANCE_REMOVED_SCHEMA && isDeepStrictEqual(player.input, { sneak: false })) delete current.input;
+    return current;
   });
 }
 
@@ -137,7 +140,7 @@ export async function reconstructReplayStart(archive) {
     players: first.state.players.map(renamedPlayer),
   } : first.state;
   const opening = archive.schema < EXIT_SLOTS_SCHEMA ? exitSlotsOpening(renamed, map, content) : renamed;
-  const expected = { ...opening, players: wholeNames(opening.players, commands) };
+  const expected = { ...opening, players: openingPlayers(opening.players, commands, archive.schema) };
   const duration = Number.isSafeInteger(first.state.duration) && first.state.duration > 0 ? first.state.duration : undefined;
   const match = await createMatch(archive.seed, undefined, map, content, { archivedGraph: archive.setup.portalGraph, timeLimit: duration });
   try {

@@ -59,7 +59,6 @@ fn full_actor() -> Actor {
     full.kit = Some(Kit::Specter);
     full.level = 4;
     full.kills = 9;
-    full.sneak = true;
     full.view_lag = 3;
     full.bot = true;
     full.inventory = Inventory {
@@ -683,7 +682,6 @@ fn every_input() -> Vec<Input> {
         draft: Some(32),
         movement: [0.5, -1.0],
         aim: Some(1.25),
-        sneak: true,
         attack: true,
         utility_slot: Some(2),
         skill: true,
@@ -1116,6 +1114,7 @@ fn sample_content() -> MatchRules {
             brawler: None,
         },
         traps: Traps {
+            camera: None,
             mine: MineTuning {
                 trigger: 66.0,
                 blast: 121.0,
@@ -1128,6 +1127,7 @@ fn sample_content() -> MatchRules {
                 speed: 25.0,
                 damage: 13.0,
                 life: 31,
+                lead: false,
             },
             flame: FlameTuning {
                 cycle: 161,
@@ -1137,6 +1137,7 @@ fn sample_content() -> MatchRules {
                 range: 241.0,
                 cone: 0.6,
                 damage: 5.0,
+                trigger_delay: 0,
             },
             spider: SpiderTuning {
                 leash: 401.0,
@@ -1223,7 +1224,6 @@ fn place(actor: ActorId, label: &str) -> Place {
         level: 1,
         status: PlayerStatus::Active,
         heading: 0.0,
-        input: HeldInput::default(),
         view_lag_ticks: 0,
         cooldown: 0,
         attack_cd: 0,
@@ -1291,6 +1291,7 @@ fn sample_setup() -> Setup {
         cooldown: 17,
     });
     let world = MatchWorld {
+        camera_headings: Vec::new(),
         // Neither role at the shipped sizes, so the words cannot match a default by accident.
         sizes: ActorSizes {
             contestant: RoleSizes {
@@ -1308,7 +1309,6 @@ fn sample_setup() -> Setup {
             base_speed: [181.0, 161.0],
             boost: [1.4, 1.6],
             stun: 0.3,
-            sneak: 0.5,
             acceleration: 3500.0,
             braking: 3400.0,
         },

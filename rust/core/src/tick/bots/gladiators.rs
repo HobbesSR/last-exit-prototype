@@ -1,6 +1,6 @@
 use super::*;
 use crate::physics::{DT, SUBSTEPS};
-use crate::tick::gladiators::card;
+use crate::tick::gladiators::{Frost, card};
 
 /// A sound or fresh trail is worth following past a distant station while healthy.
 pub(super) fn station(
@@ -116,6 +116,7 @@ pub(super) fn combat(
     reach: f64,
     tick: Tick,
     marks: u8,
+    spike_range: Option<f64>,
     input: &mut Input,
 ) {
     input.attack = false;
@@ -139,8 +140,15 @@ pub(super) fn combat(
         }
         Some(Kit::Frost) => {
             input.attack = d <= reach;
-            input.skill = skill && marks >= 2 && d <= reach;
-            input.ultimate = ultimate && marks < 2 && d < 540.0;
+            if let Some(range) = spike_range {
+                // Keep the spike for a freeze while in spray range or waiting for the wave.
+                input.ultimate = ultimate && skill && marks < 2 && d < 540.0;
+                let waiting = input.attack || input.ultimate || tick < h.ultimate_until;
+                input.skill = skill && d <= range && (marks == Frost::FULL || !waiting);
+            } else {
+                input.skill = skill && marks >= 2 && d <= reach;
+                input.ultimate = ultimate && marks < 2 && d < 540.0;
+            }
         }
         Some(Kit::Hook) => {
             // Spend a spare barrel at range, save the other for standoff.
@@ -198,16 +206,22 @@ mod tests {
         });
         actor.kit = Some(Kit::Hook);
         let mut input = Input::default();
-        combat(&actor, Some(100.0), 300.0, 10, 0, &mut input);
+        combat(&actor, Some(100.0), 300.0, 10, 0, None, &mut input);
         assert!(input.attack);
         actor.hunter.as_mut().unwrap().trigger_down = true;
-        combat(&actor, Some(100.0), 300.0, 11, 0, &mut input);
+        combat(&actor, Some(100.0), 300.0, 11, 0, None, &mut input);
         assert!(!input.attack);
         actor.kit = Some(Kit::Frost);
-        combat(&actor, Some(100.0), 420.0, 12, 1, &mut input);
+        combat(&actor, Some(100.0), 420.0, 12, 1, None, &mut input);
         assert!(!input.skill);
-        combat(&actor, Some(100.0), 420.0, 13, 2, &mut input);
+        combat(&actor, Some(100.0), 420.0, 13, 2, None, &mut input);
         assert!(input.skill);
+        combat(&actor, Some(100.0), 270.0, 14, 2, Some(760.0), &mut input);
+        assert!(input.attack && !input.skill);
+        combat(&actor, Some(100.0), 270.0, 15, 3, Some(760.0), &mut input);
+        assert!(input.skill);
+        combat(&actor, Some(700.0), 270.0, 16, 0, Some(760.0), &mut input);
+        assert!(input.skill && !input.attack);
     }
 
     #[test]
@@ -219,13 +233,13 @@ mod tests {
             ..Hunter::default()
         });
         let mut input = Input::default();
-        combat(&actor, Some(60.0), 83.0, 11, 0, &mut input);
+        combat(&actor, Some(60.0), 83.0, 11, 0, None, &mut input);
         assert!(input.attack);
-        combat(&actor, Some(180.0), 83.0, 12, 0, &mut input);
+        combat(&actor, Some(180.0), 83.0, 12, 0, None, &mut input);
         assert!(input.skill && !input.attack);
-        combat(&actor, Some(180.0), 83.0, 56, 0, &mut input);
+        combat(&actor, Some(180.0), 83.0, 56, 0, None, &mut input);
         assert!(input.ultimate && input.attack && !input.skill);
-        combat(&actor, Some(325.0), 83.0, 57, 0, &mut input);
+        combat(&actor, Some(325.0), 83.0, 57, 0, None, &mut input);
         assert!(input.skill && !input.ultimate && !input.attack);
     }
     #[test]

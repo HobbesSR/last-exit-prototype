@@ -1205,17 +1205,13 @@ fn intent(
         let seen = nearest.filter(|&(_, at, _)| {
             ctx.line(pos, at) && (kit != Kit::Brawler || !gladiators::wall_between(ctx, pos, at))
         });
-        let marks = seen
-            .and_then(|(enemy, _, _)| {
-                ctx.view.state.actors[&enemy]
-                    .frost
-                    .iter()
-                    .find(|f| f.source == id)
-            })
-            .map_or(0, |f| f.marks);
+        let marks = seen.map_or(0, |(enemy, _, _)| {
+            ctx.view.state.actors[&enemy].marks_from(id)
+        });
         // A rivet can graze the outside of the runner's hurt disc.
         let mut reach = roster.profile(kit).range;
-        if kit == Kit::Frost {
+        let spike_range = roster.tuning.ice.freeze.map(|ice| ice.spike_range);
+        if kit == Kit::Frost && spike_range.is_none() {
             reach += ctx.rules.sizes.contestant.hurt;
         }
         gladiators::combat(
@@ -1224,6 +1220,7 @@ fn intent(
             reach,
             tick,
             marks,
+            spike_range,
             &mut input,
         );
         if kit == Kit::Hook && input.skill {
@@ -1619,7 +1616,6 @@ mod tests {
                     kills: 0,
                     vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
                     aim: 0.0,
-                    sneak: false,
                     view_lag: 0,
                     inventory: Inventory::default(),
                     channel: None,
@@ -1785,7 +1781,6 @@ mod tests {
                     kills: 0,
                     vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
                     aim: 0.0,
-                    sneak: false,
                     view_lag: 0,
                     inventory,
                     channel: None,
@@ -1950,7 +1945,6 @@ mod tests {
                 level: 1,
                 vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 0.0)),
                 aim: 0.0,
-                sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
                 channel: None,
@@ -1978,7 +1972,6 @@ mod tests {
                 level: 1,
                 vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 0.0)),
                 aim: 0.0,
-                sneak: false,
                 view_lag: 0,
                 inventory: Inventory::default(),
                 channel: None,
@@ -2101,7 +2094,6 @@ mod tests {
                 kills: 0,
                 vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
                 aim: 0.0,
-                sneak: false,
                 view_lag: 0,
                 inventory,
                 channel,
@@ -2246,7 +2238,6 @@ mod tests {
             kills: 0,
             vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 75.0)),
             aim: 0.0,
-            sneak: false,
             view_lag: 0,
             inventory: Inventory::default(),
             channel: None,

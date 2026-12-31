@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { startGame } from '../shared/simulation/tick.ts';
 import { HZ } from '../shared/simulation/rules.ts';
 import { openField } from './helpers/arena.js';
 import { nextSeq, now, stagePhysics } from './helpers/scenario.js';
 
-async function scene(kit, distance = 100) {
+async function scene(kit, distance = 100, content = contentById('content-gladiators-1')) {
   const { map } = openField(2200);
   const { s, players: [hunter, hit, miss] } = await stagePhysics(map, {
-    content: contentById('content-gladiators-1'),
+    content,
     actors: [
       { role: 'gladiator', kit, bot: false, x: 500, y: 576 },
       { role: 'contestant', bot: false, x: 500 + distance, y: 576 },
@@ -274,6 +274,89 @@ test('Shatter spends only tick-start frost when Cold front arrives together', as
     assert.equal(before.hp - after.hp, s.content.kits.frost.damage + marks * s.content.gladiators.ice.shatter);
     assert.equal(after.frost, 3);
   }
+});
+
+test('Frost spray hits exposed runners together, freezes at three and cannot prolong a freeze', async t => {
+  const { map } = openField(2200, {
+    obstacles: [{ id: 'wall', kind: 'building', x: 629, y: 555, w: 6, h: 9 }],
+  });
+  const { s, players: [hunter, near, far, hidden] } = await stagePhysics(map, {
+    actors: [
+      { role: 'gladiator', kit: 'frost', bot: false, x: 500, y: 576 },
+      { role: 'contestant', bot: false, x: 630, y: 600 },
+      { role: 'contestant', bot: false, x: 730, y: 617 },
+      { role: 'contestant', bot: false, x: 730, y: 548 },
+    ],
+  });
+  t.after(() => disposePhysics(s));
+  const { attackTicks } = s.content.kits.frost.profile;
+  const { ticks } = s.content.gladiators.ice.freeze;
+  const spray = () => {
+    setInput(s, hunter.id, { seq: nextSeq(s, hunter), attack: true, aim: 0 });
+    step(s);
+  };
+  for (let marks = 1; marks <= 3; marks++) {
+    while (s.tick < 1 + (marks - 1) * attackTicks) spray();
+    for (const runner of [near, far]) {
+      assert.equal(now(s, runner).frost, marks);
+      assert.equal(now(s, runner).hp, runner.maxHp - marks * s.content.kits.frost.damage);
+    }
+    assert.equal(now(s, hidden).frost, undefined);
+    assert.equal(now(s, hidden).hp, hidden.maxHp);
+    assert.equal(now(s, hunter).hunter.firing, true);
+  }
+  const thaw = s.tick + ticks + 1;
+  assert.equal(playerView(s, near.id).self.frozenUntil, thaw);
+  assert.ok(playerView(s, hunter.id).players.every(p => p.frozenUntil === undefined));
+  while (s.tick < thaw - 1) {
+    setInput(s, near.id, { seq: nextSeq(s, near), y: 1, attack: true });
+    spray();
+    assert.equal(now(s, near).y, near.y);
+    assert.equal(now(s, near).attackCd, 0);
+  }
+  assert.equal(now(s, near).frost, undefined);
+  assert.equal(now(s, near).frozenUntil, undefined);
+  setInput(s, near.id, { seq: nextSeq(s, near), y: 1 });
+  step(s);
+  assert.ok(now(s, near).y > near.y);
+});
+
+test('Ice spike reaches beyond the spray and shatters only the caster’s frozen target', async t => {
+  const content = defaultContent();
+  const { s, hunter, hit, send } = await scene('frost', 700, content);
+  t.after(() => disposePhysics(s));
+  send({ attack: true, aim: 0 });
+  assert.equal(now(s, hit).hp, hit.maxHp);
+  send({ skill: true, aim: 0 });
+  const spike = content.gladiators.ice.freeze;
+  assert.equal(now(s, hit).hp, hit.maxHp - spike.spikeDamage);
+  assert.equal(now(s, hunter).hunter.reach, spike.spikeRange);
+  assert.ok(!snapshot(s).effects.some(e => e.kind === 'shatter'));
+
+  const { map } = openField(2200);
+  const { s: game, players: [a, b, runner, side] } = await stagePhysics(map, { actors: [
+    { role: 'gladiator', kit: 'frost', bot: false, x: 500, y: 576 },
+    { role: 'gladiator', kit: 'frost', bot: false, x: 940, y: 400 },
+    { role: 'contestant', bot: false, x: 940, y: 576 },
+    { role: 'contestant', bot: false, x: 500, y: 800 },
+  ] });
+  t.after(() => disposePhysics(game));
+  runner.shield = 75;
+  const cast = (p, input) => setInput(game, p.id, { seq: nextSeq(game, p), ...input });
+  cast(a, { aim: 0, ultimate: true });
+  for (let i = 0; i < 22; i++) step(game);
+  assert.equal(now(game, runner).frost, 3);
+  assert.equal(now(game, side).frost, undefined);
+  cast(b, { aim: Math.PI / 2, skill: true });
+  step(game);
+  assert.equal(now(game, runner).status, 'active');
+  assert.ok(now(game, runner).shield > 0, 'the second hunter hits the shield without shattering');
+  assert.equal(now(game, runner).frost, 3);
+  cast(a, { aim: 0, skill: true });
+  step(game);
+  assert.equal(now(game, runner).hp, 0);
+  assert.equal(now(game, a).kills, 1);
+  assert.equal(snapshot(game).effects.filter(e => e.kind === 'shatter').length, 1);
 });
 
 test('a hit interrupts frost shield regeneration on the same tick', async t => {

@@ -9,7 +9,6 @@ pub struct MotorTuning {
     pub base_speed: [f64; 2],
     pub boost: [f64; 2],
     pub stun: f64,
-    pub sneak: f64,
     pub acceleration: f64,
     pub braking: f64,
 }
@@ -33,7 +32,6 @@ pub struct MotorInput {
     pub axes: Point,
     pub boosted: bool,
     pub stunned: bool,
-    pub sneak: bool,
 }
 
 pub(super) fn surface_order(a: &MotorSurface, b: &MotorSurface) -> Ordering {
@@ -59,9 +57,6 @@ pub fn motor<'a>(
     }
     if input.stunned {
         speed *= tuning.stun;
-    }
-    if input.sneak && input.kind == ActorKind::Contestant {
-        speed *= tuning.sneak;
     }
     let surface = surfaces
         .into_iter()
@@ -95,7 +90,6 @@ mod tests {
             base_speed: [100.0, 200.0],
             boost: [2.0, 3.0],
             stun: 0.5,
-            sneak: 0.25,
             acceleration: 40.0,
             braking: 20.0,
         }
@@ -108,14 +102,13 @@ mod tests {
             axes: [0.5, 0.0],
             boosted: true,
             stunned: true,
-            sneak: true,
         }
     }
 
     #[test]
     fn modifiers_and_analog_normalization() {
         let result = motor(&tuning(), &[], input());
-        assert_eq!(result.velocity, [12.5, 0.0]);
+        assert_eq!(result.velocity, [50.0, 0.0]);
         assert_eq!(result.acceleration, 40.0);
         let result = motor(
             &tuning(),
@@ -147,7 +140,7 @@ mod tests {
             surface("low", 1.0, 0.1, 0.1, 0.1),
         ];
         let moving = motor(&tuning(), &surfaces, input());
-        assert_eq!(moving.velocity, [6.25, 0.0]);
+        assert_eq!(moving.velocity, [25.0, 0.0]);
         assert_eq!(moving.acceleration, 10.0);
         let stopped = motor(
             &tuning(),
@@ -199,9 +192,8 @@ mod tests {
                         base_speed: [n[0], n[1]],
                         boost: [n[2], n[3]],
                         stun: n[4],
-                        sneak: n[5],
-                        acceleration: n[6],
-                        braking: n[7],
+                        acceleration: n[5],
+                        braking: n[6],
                     });
                 }
                 "surface" => {
@@ -224,29 +216,28 @@ mod tests {
                             "contestant" => ActorKind::Contestant,
                             _ => ActorKind::Gladiator,
                         },
-                        position: [n[5], n[6]],
-                        axes: [n[3], n[4]],
+                        position: [n[4], n[5]],
+                        axes: [n[2], n[3]],
                         boosted: n[0] != 0.0,
                         stunned: n[1] != 0.0,
-                        sneak: n[2] != 0.0,
                     };
                     let tuning = tuning.as_ref().expect("tuning precedes rows");
                     let got = motor(tuning, &surfaces, input);
                     assert_eq!(
                         (got.velocity, got.acceleration),
-                        ([n[8], n[9]], n[10]),
+                        ([n[7], n[8]], n[9]),
                         "{line}"
                     );
                     let unit = MotorInput {
                         axes: [1.0, 0.0],
                         ..input
                     };
-                    assert_eq!(motor(tuning, &[], unit).velocity[0], n[7], "speed: {line}");
+                    assert_eq!(motor(tuning, &[], unit).velocity[0], n[6], "speed: {line}");
                     rows += 1;
                 }
                 other => panic!("unknown record {other}"),
             }
         }
-        assert_eq!(rows, 64);
+        assert_eq!(rows, 32);
     }
 }

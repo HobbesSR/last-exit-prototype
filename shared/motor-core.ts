@@ -10,7 +10,7 @@ import type { MotorSurface } from './types.ts';
 export const motorTuning = ({ acceleration, braking }: { acceleration: number; braking: number }): MotorTuning => ({
   baseSpeed: [MOVEMENT_SPEED.contestant * HZ, MOVEMENT_SPEED.gladiator * HZ],
   boost: [MOVEMENT_SPEED.contestantBoost, MOVEMENT_SPEED.gladiatorBoost],
-  stun: MOVEMENT_SPEED.stun, sneak: MOVEMENT_SPEED.sneak, acceleration, braking,
+  stun: MOVEMENT_SPEED.stun, acceleration, braking,
 });
 
 /** A map's floors as the core takes them. */

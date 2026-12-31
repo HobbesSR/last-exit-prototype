@@ -261,6 +261,11 @@ impl Setup {
     /// (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
     fn opening_refused(&self) -> Option<&'static str> {
         let state = &self.state;
+        if self.content.traps.camera.is_some()
+            && self.world.camera_headings.len() != state.sensors.len()
+        {
+            return Some("each camera needs a heading");
+        }
         let moving = self.bodies.iter().filter(|(id, spec)| {
             spec.params.kind != crate::physics::KIND_STATIC
                 && match id {
@@ -554,8 +559,7 @@ impl LiveMatch {
             &tick.changes,
             &tick.discontinuities,
             self.game.state(),
-            self.rules.hazards.mine.blast,
-            &self.rules.items.catalogue,
+            &self.rules,
         );
         let step = LiveStep {
             completed: tick,

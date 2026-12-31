@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 
 // The Polygon and Run drawers (#1698 pilot; 29.4.1 "SVG art"): what each skin's schema reads, and the depot fenced
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
@@ -10,6 +10,7 @@ const root = new URL('..', import.meta.url).href;
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) { return next(s.startsWith('/shared/') ? ${JSON.stringify(root)} + s.slice(1) : s, c); }`));
 const { drawOpenedTrunks, staticUsePoints, nearbyTrunk, interactionHints, drawEffects, drawShots, drawTethers, drawHookFlights, drawItems } = await import('../public/frame-drawing.js');
 const { resolveEventLights } = await import('../public/event-light.js');
+const { AttackFields } = await import('../public/attack-field.js');
 const { drawEffect } = await import('../public/effect-drawer.js');
 const { EFFECTS, SHOTS, ROPE, HOOK } = await import('../public/effect-recipes.js');
 const { boundsOf, compileSvg, part, shapesOf } = await import('../public/svg-art.js');
@@ -35,7 +36,14 @@ const { createGenerationContext } = await import('../shared/map/context.ts');
 const asset = name => compileSvg(readFileSync(new URL(`../public/assets/art/${name}.svg`, import.meta.url), 'utf8'), `${name}.svg`);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** A recorder that keeps its calls as `[method, args]`. */
-const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
+const recorder = (properties = {}) => {
+  const calls = [];
+  const g = new Proxy(properties, { get: (target, method) => target[method] ?? ((...args) => {
+    calls.push([method, args]);
+    return g;
+  }) });
+  return { g, calls };
+};
 
 test('hook contact keeps the flight pen and loses the tip, release and missing ends leave no geometry', () => {
   const { g, calls } = recorder();
@@ -109,44 +117,112 @@ test('case and sensor housings receive the camera pen above marker detail', asyn
     const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, nearView: () => true, now: 0, zoom, medLod: true, lowLod: zoom < 0.2 };
     const { g, calls } = recorder();
     drawContainers(g, [body], view);
-    drawSensors(recorder().g, g, [{ x: 0, y: 0 }], view);
+    const sensors = [{ x: 0, y: 0 }];
+    view.fields = new AttackFields(null, { obstacles: [], gates: [], sensors });
+    drawSensors(recorder().g, g, sensors, view);
     const pens = calls.filter(([method]) => method === 'draw').map(([, args]) => args[6].rimWidth);
     assert.deepEqual(pens, expected);
   }
 });
 
-test('flame sectors reach the axis, rotate and keep active fire over warnings', async () => {
+test('an idle camera brackets to solid tall geometry with its lens at the sensor', async () => {
+  const { drawSensors } = await import('../public/frame-drawing.js');
+  const { recordCameraPlates } = await import('../public/camera-mount.js');
+  const sensors = [{ x: 120, y: 100 }];
+  const obstacles = [
+    { kind: 'building', buildingId: 'depot', x: 26, y: 20, w: 80, h: 66 },
+    { kind: 'crate', x: 110, y: 98, w: 3, h: 4 },
+    { kind: 'window', x: 116, y: 87, w: 8, h: 3 },
+  ];
+  const fields = new AttackFields(null, { sensors, gates: [], obstacles });
+  const view = { fields, zoom: 1.12, nearView: () => true, light: () => 0xffffff };
+  const { g, calls } = recorder();
+  drawSensors(g, g, sensors, view);
+  const arm = calls.find(([op]) => op === 'lineBetween')[1];
+  assert.ok(near(arm[0], 106) && near(arm[1], 86), 'the arm meets the building corner past low clutter and glass');
+  assert.deepEqual(arm.slice(2), [120, 100]);
+  assert.deepEqual(calls.find(([op]) => op === 'draw')[1].slice(3, 5), [120, 100]);
+  assert.ok(!calls.some(([op]) => op.startsWith('fill')), 'idle hardware casts no field');
+
+  const tiles = recorder(), cap = recorder();
+  recordCameraPlates(tiles.g, fields.mounts, new Map([['depot', {}]]));
+  const [, [, , drawPlate, key]] = tiles.calls.find(([op]) => op === 'recordWall');
+  assert.equal(key, 'roof:depot', 'the plate fades with the roof that covers the bracket');
+  drawPlate(cap.g, 2, false, true);
+  const plate = cap.calls.find(([op]) => op === 'lineBetween')[1];
+  assert.deepEqual(plate.slice(0, 2), arm.slice(0, 2), 'the eave and wall share a mounting point');
+});
+
+test('only the warning has an outline, moving fire draws last and a paused frame repeats', async () => {
   const { drawTraps } = await import('../public/frame-drawing.js');
   const warning = { kind: 'flame', x: 0, y: 0, heading: 0, warning: true };
   const active = { ...warning, x: 100, heading: Math.PI / 2, firing: true };
   const images = { begin() {}, draw() {}, end() {} };
-  const view = { zoom: 0.5, light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
+  const view = { zoom: .5, tick: 9, fields: new AttackFields(null, { gates: [], obstacles: [] }),
+    shine: () => 0xffffff, lit: x => x !== 1, nearView: (x, y, pad) => x < pad };
   const capture = traps => {
-    const fields = [], strokes = [];
-    const g = {
-      fillStyle(color, alpha) { this.fill = { color, alpha }; },
-      fillPoints(points) { fields.push({ ...this.fill, points: structuredClone(points) }); },
-      lineStyle(width) { strokes.push(width); },
-      strokePoints() {},
-    };
+    const { g, calls } = recorder();
     drawTraps(g, g, images, traps, view);
-    if (view.zoom === 0.5) assert.deepEqual(strokes, [4, 5, 4, 5], 'shared outside pen and inset stripe');
-    return fields;
+    return calls;
   };
-  const fields = capture([active, warning, { ...active, x: 1 }, { ...active, x: 300 }, { ...warning, spent: true }]);
-  assert.deepEqual(fields, capture([warning, active]));
-  assert.equal(fields.length, 4);
-  assert.ok(fields[0].alpha < fields[1].alpha);
+  const fire = capture([active]), tell = capture([warning]);
+  assert.deepEqual(capture([active, warning, { ...active, x: 1 }, { ...active, x: 300 }, { ...warning, spent: true }]), [...tell, ...fire]);
+  assert.deepEqual(capture([warning, active]), [...tell, ...fire]);
+  assert.equal(tell.filter(([op]) => op === 'strokePoints').length, 2);
+  assert.ok(fire.length && !fire.some(([op]) => op === 'strokePoints'));
   const coords = p => [Math.round(p.x), Math.round(p.y)];
-  const arc = fields[0].points.slice(1);
+  const arc = tell.find(([op]) => op === 'fillPoints')[1][0].slice(0, -1);
   assert.deepEqual(coords(arc[0]), [192, -144]);
   assert.deepEqual(coords(arc.at(-1)), [192, 144]);
   assert.deepEqual(coords(arc[(arc.length - 1) / 2]), [240, 0]);
-  assert.ok(fields[1].points.some(p => Math.abs(p.x - 100) < 1e-6 && p.y === 240));
-  assert.ok(fields.slice(2).every(f => f.alpha === 1 && f.points.every(p => p.y > 0 && p.y < 140)), 'short opaque jet');
+  assert.ok(fire.find(([op]) => op === 'fillPoints')[1][0].some(p => Math.abs(p.x - 100) < 1e-6 && p.y > 140));
+  view.tick += .5;
+  assert.notDeepEqual(capture([active]), fire);
   view.zoom = 1.12;
-  assert.equal(capture([warning]).filter(f => f.points.length === 3).length, 5);
+  assert.equal(capture([warning]).filter(([op, args]) => op === 'fillPoints' && args[0].length === 3).length, 5);
   assert.deepEqual(capture([{ ...warning, warning: false }]), []);
+});
+
+test('the warning, fire and camera flash stop at cover and refresh when the known door opens', async () => {
+  const { drawSensors, drawTraps } = await import('../public/frame-drawing.js');
+  const sensors = [{ x: 20, y: 150 }];
+  const gate = { id: 'door', kind: 'door', x: 110, y: 150, w: 6, h: 300, open: false };
+  const fields = new AttackFields(await initCoreSight(), { sensors, gates: [gate], obstacles: [] });
+  const view = { fields, zoom: 1.12, tick: 5, alpha: 0, nearView: () => true, lit: () => true, shine: () => 0xffffff, light: () => 0xffffff };
+  const flash = { kind: 'camera-flash', x: 20.001, y: 150, radius: defaultContent().traps.camera.range, life: 12 };
+  const trap = { id: 'jet', ...sensors[0], kind: 'flame', warning: true, heading: 0 };
+  const paint = () => {
+    const { g, calls } = recorder();
+    drawSensors(g, g, sensors, view);
+    drawEffects(g, [flash], view);
+    drawTraps(g, g, g, [trap, { ...trap, firing: true }], view);
+    assert.ok(!calls.some(([op]) => op === 'strokeCircle' || op === 'fillCircle'), 'no sweeping radar');
+    return calls.filter(([op]) => op === 'fillPoints').flatMap(([, args]) => args[0]);
+  };
+  const closed = paint();
+  assert.ok(closed.length && closed.every(p => p.x <= gate.x - gate.w / 2 + .01));
+  fields.setGates([{ ...gate, open: true }]);
+  assert.ok(paint().some(p => p.x > 400), 'the camera sees past the shorter flame sector');
+  fields.setGates([gate]);
+  assert.deepEqual(paint(), closed);
+
+  const beam = (effect, overrides = {}, camera = defaultContent().traps.camera) => {
+    const layer = recorder({ scene: { game: { renderer: { gl: {} } } } }), foreground = recorder();
+    drawEffects(foreground.g, [effect], { ...view, ...overrides }, camera, layer.g);
+    assert.deepEqual(foreground.calls, [], 'the cone uses the sight-masked layer without a separate burst');
+    return layer.calls;
+  };
+  const opacity = calls => calls.find(([op]) => op === 'fillGradientStyle')[1][4];
+  const onset = beam(flash);
+  const fan = onset.filter(([op]) => op === 'fillTriangle');
+  assert.ok(fan.length && fan.every(([, [x, y, ax, , bx]]) =>
+    x === 20 && y === 150 && Math.max(ax, bx) <= gate.x - gate.w / 2 + .01), 'lit rays run from the camera to the closed door');
+  assert.ok(opacity(onset) > opacity(beam({ ...flash, life: 6 })), 'the cone fades');
+  assert.deepEqual(beam({ ...flash, x: 21 }), [], 'an unmatched origin cannot flash a nearby camera');
+  assert.deepEqual(beam(flash, {}, null), [], 'directed playback omits personal feedback');
+  assert.deepEqual(beam(flash, { lit: () => false }), [], 'a hidden sensor gives away no acquisition');
+  assert.deepEqual(beam({ ...flash, life: 1 }, { alpha: 1 }), [], 'no cone after expiry');
+  assert.deepEqual(beam(flash), onset, 'resampling a player frame restores the same flash');
 });
 
 test('trap hardware uses the cached view pen and low LOD omits it', async () => {
@@ -161,24 +237,38 @@ test('trap hardware uses the cached view pen and low LOD omits it', async () => 
     { kind: 'turret', x: 0, y: 0 },
     { kind: 'flame', x: 0, y: 0, heading: Math.PI / 3 },
   ];
-  const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
+  const view = { fields: new AttackFields(null, { gates: [], obstacles: [] }),
+    light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, zoom: 0.35, medLod: true, lit: () => true, nearView: () => true };
   drawTraps(g, g, images, traps, view);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 4);
   assert.deepEqual(calls.map(call => call[6].rimWidth),
-    [28, 26, 38, 14, 38, 24].map(span => cachedPenWidth(view.zoom, span)));
-  assert.equal(calls[4][0].asset, 'trap-flame-base');
-  assert.equal(calls[5][0].asset, 'trap-flame-nozzle');
-  assert.equal(calls[5][5], Math.PI / 3);
-  assert.equal(calls[5][6].trapKind, 'flame');
+    [28, 26, 38, 38].map(span => cachedPenWidth(view.zoom, span)));
+  assert.ok(calls.slice(2).every(call => call[0].asset === 'trap-hatch' && !call[0].shadow && !call[7]));
+  assert.equal(calls[1][7], null);
   assert.deepEqual(effects, [], 'a resting spider and idle mounts give no warning');
   calls.length = 0;
-  drawTraps(g, g, images, [{ ...traps[1], x: 25 }, { ...traps[2], aiming: true }, { ...traps[3], warning: true }], view);
+  const shadow = {};
+  drawTraps(g, g, images, [{ ...traps[1], x: 25 }, { ...traps[2], aiming: true }, { ...traps[3], warning: true }], view, shadow);
   assert.ok(calls.length === 5 && calls.every(call => call[6].alert), 'roaming, aiming and warning light their hardware');
+  assert.ok(calls.every(call => call[7] === shadow));
+  assert.equal(calls[2][0].asset, 'trap-turret-barrel');
+  assert.equal(calls[3][0].asset, 'trap-flame-base');
+  assert.equal(calls[4][0].asset, 'trap-flame-nozzle');
+  assert.equal(calls[4][5], Math.PI / 3);
+  assert.equal(calls[4][6].trapKind, 'flame');
   assert.ok(effects.some(([op]) => op === 'strokeCircle'), 'the web shows once the spider leaves home');
+  const loaded = defaultContent().traps.turret.cooldown;
+  const extension = [0, 1, 3].map(age => {
+    calls.length = 0;
+    drawTraps(g, g, images, [{ ...traps[2], aiming: true, cooldown: loaded - age }], view, shadow);
+    assert.equal(calls[0][3], 0, 'the base stays put');
+    return calls[1][3];
+  });
+  assert.ok(extension[0] < extension[1] && extension[1] < extension[2] && extension[2] === 0);
   const { blast, fuse } = contentById('content-mine-fuse-1').traps.mine, discs = [];
   for (const cooldown of [fuse, 1]) {
     calls.length = effects.length = 0;
-    drawTraps(g, g, images, [{ ...traps[0], warning: true, cooldown }], view, undefined, undefined, 'content-mine-fuse-1');
+    drawTraps(g, g, images, [{ ...traps[0], warning: true, cooldown }], view, undefined, undefined, contentById('content-mine-fuse-1').traps);
     assert.equal(calls[0][6].alert, true, 'a lit mine lights its hardware');
     assert.equal(effects.find(([op]) => op === 'strokeCircle')[1][2], blast, 'the ring marks the blast');
     discs.push(effects.filter(([op]) => op === 'fillCircle').at(-1)[1][2]);

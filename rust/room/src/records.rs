@@ -41,6 +41,7 @@ same_names! {
     core::ProjectorPhase => ProjectorState { Unpowered, Charging, Active, Recovering }
     core::presentation::EffectKind => EffectKind {
         Slash, Shock, Scan, Upgrade, Loot, Rail, Charge, Grapple, StunPulse, Dash, Explosion, Flash, Concussion,
+        CameraFlash, Shatter,
     }
 }
 
@@ -249,11 +250,6 @@ pub struct Place {
 }
 
 #[derive(Clone, Copy, Debug, Json)]
-pub struct Input {
-    pub sneak: Option<bool>,
-}
-
-#[derive(Clone, Copy, Debug, Json)]
 pub struct Reserves {
     pub pistol: u32,
     pub automatic: u32,
@@ -299,7 +295,6 @@ pub struct Player {
     pub boost: Tick,
     pub stun: Tick,
     pub heading: f64,
-    pub input: Input,
     pub last_seq: i32,
     pub seat: Option<u32>,
     pub inventory: Option<Vec<Option<CarriedItem>>>,
@@ -327,6 +322,8 @@ pub struct Player {
     pub player_idx: u32,
     pub hunter: Option<Hunter>,
     pub frost: Option<u32>,
+    pub frozen_until: Option<Tick>,
+    pub chill_through: Option<Vec<Tick>>,
     pub slam_at: Option<Tick>,
     pub launch_until: Option<Tick>,
     pub build: Option<HunterBuild>,
@@ -353,6 +350,7 @@ pub struct PlayerContext<'a> {
     /// Where an actor without a body last stood.
     pub at: Option<Point>,
     pub channel_ticks: Tick,
+    pub frost_decay: Option<Tick>,
     pub stations: &'a [Station],
     pub label: &'a dyn Fn(ActorId) -> Rc<str>,
 }
@@ -500,9 +498,6 @@ impl Player {
             boost: status_left(actor, Status::Boost, tick),
             stun: status_left(actor, Status::Stun, tick),
             heading: actor.aim,
-            input: Input {
-                sneak: c.handover.is_none().then_some(actor.sneak),
-            },
             last_seq: receiver.consumed as i32 - 1,
             seat: c.place.seat,
             inventory: kept.then(|| {
@@ -565,11 +560,13 @@ impl Player {
             slam_at: (actor.slam_at != 0 && tick.saturating_sub(actor.slam_at) <= 8)
                 .then_some(actor.slam_at),
             launch_until: actor.launched_by.map(|by| by.expires_at),
+            frozen_until: actor.frozen_until(),
+            chill_through: c
+                .frost_decay
+                .and_then(|interval| actor.chill_through(interval)),
             frost: actor
-                .frost
-                .iter()
+                .strongest_frost()
                 .map(|f| u32::from(f.marks))
-                .max()
                 .filter(|&n| n > 0),
             build: actor.hunter.as_ref().map(|h| HunterBuild {
                 banked: h.banked,

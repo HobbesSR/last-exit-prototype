@@ -10,7 +10,7 @@ export type Passage = 'block' | 'pass';
 
 /** What one obstacle type implies. */
 export interface ObstacleType {
-  /** How tall it stands. Nothing reads it yet; the values are placeholders (Corey left them open, #1737 Q2). */
+  /** How tall it stands. Camera brackets attach to high solid surfaces (#2248). */
   readonly height: 'low' | 'high';
   /** Whether eyes see past it: the sight index (`sight.ts`). */
   readonly sight: Passage;

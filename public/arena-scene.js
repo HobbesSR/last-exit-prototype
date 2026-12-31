@@ -13,6 +13,8 @@ import { DEFAULT_THEME, themeColors, groundShadowTiers, css } from './palette.js
 import { contestantLook, hunterTint } from './appearance.js';
 import { bakeMapLight, baseLight, lightingFields, mapLight } from './map-light.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
+import { AttackFields } from './attack-field.js';
+import { recordCameraPlates } from './camera-mount.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
@@ -147,7 +149,6 @@ export function makeArenaScene(api) {
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
-      this.attackMap = { ...map };
       this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
       for (const pool of this.pointPools) pool.reset();
       // Chain starts can be right by the western edge. Follow must still centre on
@@ -175,12 +176,15 @@ export function makeArenaScene(api) {
      */
     recordStatic(map, priorGroups = new Map()) {
       this.tileCache.reset();
+      // The art preview can swap maps here without starting a new match.
+      this.view.fields = new AttackFields(api.sight, map);
       const fields = lightingFields(map.appearance, { overrides: this.overrides }), lit = { lighting: this.lighting, overrides: this.overrides, base: baseLight(map.appearance, { overrides: this.overrides }) };
       const light = this.view.light = mapLight(fields, lit), baked = bakeMapLight(light, map);
       this.tileCache.setLight(baked, fields.some(f => f.indoor) ? bakeMapLight(mapLight(fields, { ...lit, roof: true }), map) : baked);
       this.labels.forEach(l => l.destroy()); this.labels = [];
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art, light },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
+      recordCameraPlates(this.tileCache, this.view.fields.mounts, recorded.roofs);
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.buildingsById = recorded.buildingsById; this.covers = recorded.covers; this.roofCovers = recorded.roofCovers;
@@ -343,11 +347,6 @@ export function makeArenaScene(api) {
       const tier = actorPenTier(this.cameras.main.zoom, this.marker);
       const actorGeometry = api.geometryOverlay?.();
       const rules = api.rules?.(), tick = state.tick + this.view.alpha;
-      if (rules?.gladiators) {
-        if (fogged) this.attacks.setMask(this.attackMask);
-        else this.attacks.clearMask();
-        this.attackMap.gates = fogged ? this.sightGates('attacks', this.rememberedGates) : api.map().gates;
-      }
       const ids = new Set();
       for (const rawPlayer of state.players) {
         const body = actorBodies.byActor(rawPlayer.playerIdx ?? rawPlayer.id);
@@ -429,7 +428,7 @@ export function makeArenaScene(api) {
             actor.weapon?.setTint(light);
             for (const arm of actor.arms) { arm.sleeve.setTint(light); arm.forearm.setTint(light); }
             if (actor.mount && rules?.gladiators) {
-              drawHunterAttack(this.attacks, this.attackMap, this.view, actor.container, p, rot, tick, rules);
+              drawHunterAttack(this.attacks, this.view, actor.container, p, rot, tick, rules);
             }
           }
         }
@@ -446,7 +445,7 @@ export function makeArenaScene(api) {
           actor.geometry.lineStyle(2, 0xff6d9a, 0.9); actor.geometry.strokeCircle(0, 0, hurtRadius);
         } else if (actor.geometry.visible) { actor.geometry.clear(); actor.geometry.setVisible(false); }
         actor.ring.clear(); actor.bar.clear();
-        if (p.frost || p.slamAt) drawContactMarks(actor.ring, p, tick, viewer);
+        if (p.frost || p.slamAt) drawContactMarks(actor.ring, actor.bar, p, tick, viewer, rules);
         if (own) { actor.ring.lineStyle(2, 0xf8ffd0, 0.8); actor.ring.strokeCircle(0, 0, p.role === 'gladiator' ? 34 : 25); }
         // Role rings sit behind the whole roster so a neighbour's ring cannot cut across a costume.
         if (directed && actor.container.visible) {
@@ -508,7 +507,7 @@ export function makeArenaScene(api) {
       this.actorRoles.clear();
       drawRoute(this.route, this.eye, journey, this.view.zoom);
     }
-    update(now, delta) {
+    update(_now, delta) {
       const rawDelta = noteFrame();
       start('render.frame'); if (rawDelta !== null) observe('render.delta', rawDelta);
       api.onFrame(delta);
@@ -538,7 +537,7 @@ export function makeArenaScene(api) {
       // The current eye roof selects the same-frame zoom and fog radius. Prepare both options
       // in JS so the core can classify all points before sending one result back.
       const view = this.view, camera = this.cameras.main;
-      view.fogged = fogged; view.now = now; view.alpha = api.frameAlpha();
+      view.fogged = fogged; view.alpha = api.frameAlpha(); view.tick = state.tick + view.alpha;
       this.shots = projectShots(state.projectiles, view.alpha);
       this.bloodFlights = projectBloodFlights(state.blood ?? [], state.tick + view.alpha);
       const points = fogged && eye ? [
@@ -589,6 +588,8 @@ export function makeArenaScene(api) {
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
       this.attacks.clear().setVisible(false);
+      if (fogged) this.attacks.setMask(this.attackMask);
+      else this.attacks.clearMask();
       if (journey) {
         this.drawJourney(journey);
         stop('render.frame');
@@ -596,9 +597,11 @@ export function makeArenaScene(api) {
         return;
       }
       start('render.world');
+      const trapRules = api.rules?.()?.traps;
+      view.fields.setGates(fogged ? this.rememberedGates : state.gates ?? map.gates);
       // Event light (#594): only sources that pass the same `lit` rule as the shots and effects drawn
       // below may light anything. Props drawn above the layer take the same lift as the ground beneath.
-      const eventLights = resolveEventLights(state, { lighting: this.lighting, lit: view.lit, inView: view.nearView, alpha: view.alpha });
+      const eventLights = resolveEventLights(state, { lighting: this.lighting, lit: view.lit, inView: view.nearView, alpha: view.alpha, fields: view.fields });
       view.eventLights = eventLights;
       drawEventLights(this.eventLight, eventLights);
       // An empty additive layer still costs Phaser a blend switch and batch flush each frame.
@@ -630,13 +633,15 @@ export function makeArenaScene(api) {
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
-      start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, shadow, this.colors); stop('render.sensors');
+      start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, this.colors, trapRules); stop('render.sensors');
       start('render.exits'); drawExits(fixed, mapExits(map), this.spentExits, view); stop('render.exits');
-      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, api.presentation?.()?.contentId); stop('render.traps');
+      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, trapRules); stop('render.traps');
       start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);
-      drawEffects(foreground, state.effects, view);
+      // Full replay frames include anonymous camera events. Only a playing
+      // client's projection has selected the flashes belonging to its runner.
+      drawEffects(foreground, state.effects, view, directed ? null : trapRules?.camera, this.attacks);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.
       drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);

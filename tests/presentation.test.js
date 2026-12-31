@@ -10,10 +10,10 @@ const frozenThrough = value => Object.isFrozen(value) && Object.values(value).ev
 test('a descriptor lists display data in table order and nothing private', () => {
   const p = describeContent(defaultContent());
   assert.deepEqual(p, {
-    contentId: 'content-24',
+    contentId: 'content-25',
     weapons: [{ id: 'pistol', name: 'Pistol', ammo: 48 }, { id: 'rifle', name: 'Rifle', ammo: 90 }, { id: 'shotgun', name: 'Shotgun', ammo: 24 }, { id: 'smg', name: 'SMG', ammo: 24 }],
     kits: [{ id: 'hook', name: 'Hook', skill: 'Tow line', color: 0xfab85c }, { id: 'pyromaniac', name: 'Pyromaniac', skill: 'Jet boost', color: 0xff7620 },
-      { id: 'frost', name: 'Ice hunter', skill: 'Shatter', color: 0x96faff }, { id: 'brawler', name: 'Brawler', skill: 'Sidestep', color: 0xec65dc }],
+      { id: 'frost', name: 'Ice hunter', skill: 'Ice spike', color: 0x96faff }, { id: 'brawler', name: 'Brawler', skill: 'Sidestep', color: 0xec65dc }],
     capacity: { contestant: 15, gladiator: 3 },
     durationTicks: 12000,
     actorGeometry: {

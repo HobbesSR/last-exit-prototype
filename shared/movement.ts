@@ -169,7 +169,7 @@ export function sweptClear(map: CollisionMap, a: Vec2, b: Vec2, radius: World): 
 }
 /** Movement distance in world units per legacy tick. Scale the base before modifiers to retain
  * the existing floating-point order when a caller needs units per second. */
-export const MOVEMENT_SPEED = Object.freeze({ contestant: 9, gladiator: 8, contestantBoost: 1.45, gladiatorBoost: 1.5, stun: 0.35, sneak: 0.55 });
+export const MOVEMENT_SPEED = Object.freeze({ contestant: 9, gladiator: 8, contestantBoost: 1.45, gladiatorBoost: 1.5, stun: 0.35 });
 
 /** Shared disk sliding for tools and actors with explicit body dimensions. Input is normalized here. */
 export function moveBody<T extends Vec2>(map: CollisionMap, p: T, input: { x?: number | undefined; y?: number | undefined }, radius: number, speed: number): T {

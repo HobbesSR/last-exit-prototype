@@ -16,8 +16,8 @@ use crate::frames::{Frame, Frames, Outward};
 use crate::ids::WireIds;
 use crate::records as frame;
 use crate::schema::{
-    AmmoFamily, Body, Dash, Event, EventKind, Fling, Gate, Heard, Item, MatchState, Observed, Own,
-    Owner, PlayerStatus, Projectile, Reload, State, Trap,
+    AmmoFamily, Body, Dash, EffectKind, Event, EventKind, Fling, Gate, Heard, Item, MatchState,
+    Observed, Own, Owner, PlayerStatus, Projectile, Reload, State, Trap,
 };
 use crate::wire::{Layer, PerKind, Wire};
 
@@ -179,6 +179,8 @@ fn own(
         frost: p.frost,
         slam_at: p.slam_at,
         launch_until: p.launch_until,
+        frozen_until: p.frozen_until,
+        chill_through: p.chill_through.clone(),
         build,
         journey: p.journey.clone(),
         attack_cd: (p.build.is_some() && p.attack_cd > 0).then_some(p.attack_cd),
@@ -301,7 +303,12 @@ impl Frame {
             items: Layer::Plain(self.items.sent(ids)),
             traps: sent(&self.traps, ids, |_, _| true, trap),
             projectiles: sent(&self.projectiles, ids, |_, _| true, projectile),
-            effects: sent(&self.effects, ids, |_, _| true, Clone::clone),
+            effects: sent(
+                &self.effects,
+                ids,
+                |_, effect| effect.kind != EffectKind::CameraFlash,
+                Clone::clone,
+            ),
             opened_trunks: some(self.opened_trunks.clone()),
             blood: (!self.blood.is_empty())
                 .then(|| sent(&self.blood, ids, |_, _| true, Clone::clone)),

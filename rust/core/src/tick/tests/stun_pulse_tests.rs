@@ -152,8 +152,7 @@ fn pulse_uses_the_solved_caster_and_rewound_target_positions() {
         &tick.changes,
         &tick.discontinuities,
         game.state(),
-        0.0,
-        &rules.items.catalogue,
+        &rules,
     );
     let ring = effects
         .iter()

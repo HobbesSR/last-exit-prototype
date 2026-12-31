@@ -79,9 +79,12 @@ pub struct TurretTuning {
     pub speed: f64,
     pub damage: f64,
     pub life: Tick,
+    #[layout(optional)]
+    pub lead: bool,
 }
 
 #[derive(Clone, Copy, Layout)]
+#[layout(check = FlameTuning::refused)]
 pub struct FlameTuning {
     pub cycle: Tick,
     pub warn_at: Tick,
@@ -90,6 +93,10 @@ pub struct FlameTuning {
     pub range: f64,
     pub cone: f64,
     pub damage: f64,
+    /// Warning ticks after acquisition. Zero keeps the map-offset cycle.
+    /// Both modes share the reserved rest (warn_at) and burn (cycle - fire_at).
+    #[layout(optional)]
+    pub trigger_delay: Tick,
 }
 
 #[derive(Clone, Copy, Layout)]
@@ -161,6 +168,7 @@ impl Default for HazardRules {
                 speed: 24.0,
                 damage: 12.0,
                 life: 30,
+                lead: false,
             },
             flame: FlameTuning {
                 cycle: 160,
@@ -170,6 +178,7 @@ impl Default for HazardRules {
                 range: 240.0,
                 cone: 0.8,
                 damage: 6.0,
+                trigger_delay: 0,
             },
             spider: SpiderTuning {
                 leash: 360.0,
@@ -263,7 +272,7 @@ impl HazardRules {
                 TrapKind::Turret { .. } => self.turret.resolve(&targets, id, &mut trap, effects),
                 TrapKind::Flame { offset, .. } => {
                     self.flame
-                        .resolve(&targets, id, trap, offset, self.burn.flame, effects)
+                        .resolve(&targets, id, &mut trap, offset, self.burn.flame, effects)
                 }
                 TrapKind::Spider { home, target } => self
                     .spider
@@ -377,12 +386,22 @@ impl TurretTuning {
         trap: &mut Trap,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
-        let Some((_, at)) = targets.nearest(id, trap.position, |target, _, range| {
+        let Some((actor, at)) = targets.nearest(id, trap.position, |target, _, range| {
             range < targets.start.reaches().from_point(self.range, target.kind)
         }) else {
             return TrapKind::Turret { aiming: false };
         };
-        trap.heading = heading(trap.position, at);
+        let aim = if self.lead {
+            targets
+                .solved
+                .velocity(BodyId::Actor(actor))
+                .and_then(|velocity| self.intercept(trap.position, at, velocity))
+                .filter(|&predicted| targets.sight.line_clear(trap.position, predicted))
+                .unwrap_or(at)
+        } else {
+            at
+        };
+        trap.heading = heading(trap.position, aim);
         let tick = targets.start.tick;
         if tick >= trap.ready_at {
             trap.ready_at = tick.saturating_add(self.cooldown);
@@ -404,29 +423,105 @@ impl TurretTuning {
         }
         TrapKind::Turret { aiming: true }
     }
+
+    // Solve |target + velocity * t - origin| = speed * t in full game ticks.
+    fn intercept(&self, origin: Point, target: Point, velocity: Point) -> Option<Point> {
+        let [vx, vy] = velocity.map(|v| v * crate::physics::DT * crate::physics::SUBSTEPS as f64);
+        let [x, y] = [target[0] - origin[0], target[1] - origin[1]];
+        let a = vx * vx + vy * vy - self.speed * self.speed;
+        let b = 2.0 * (x * vx + y * vy);
+        let c = x * x + y * y;
+        if !a.is_finite() || !b.is_finite() || !c.is_finite() || self.speed <= 0.0 {
+            return None;
+        }
+        let time = if a.abs() < 1e-12 {
+            if b == 0.0 {
+                return None;
+            }
+            -c / b
+        } else {
+            let discriminant = b * b - 4.0 * a * c;
+            if discriminant < 0.0 {
+                return None;
+            }
+            let root = discriminant.sqrt();
+            [(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)]
+                .into_iter()
+                .filter(|t| *t > 0.0 && t.is_finite())
+                .min_by(f64::total_cmp)?
+        };
+        (time > 0.0 && time <= f64::from(self.life))
+            .then_some([target[0] + vx * time, target[1] + vy * time])
+    }
 }
 
 impl FlameTuning {
+    fn refused(&self) -> Option<&'static str> {
+        (self.cycle == 0
+            || self.interval == 0
+            || self.range <= 0.0
+            || !(-1.0..1.0).contains(&self.cone)
+            || self.trigger_delay > 0 && self.cycle <= self.fire_at)
+            .then_some("invalid flame timing or field")
+    }
+
     fn resolve<C, P>(
         &self,
         targets: &Targets<'_, '_>,
         id: TrapId,
-        trap: Trap,
+        trap: &mut Trap,
         offset: Tick,
         burn: f64,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
         let tick = targets.start.tick;
-        let phase = (u64::from(tick) + u64::from(offset)) % u64::from(self.cycle);
-        let firing = phase >= u64::from(self.fire_at);
-        let warning = phase >= u64::from(self.warn_at) && !firing;
-        if firing && tick.is_multiple_of(self.interval) {
+        let (warning, firing, pulse) = if self.trigger_delay > 0 {
+            let duration = self.cycle - self.fire_at;
+            let (was_warning, was_firing) = match trap.kind {
+                TrapKind::Flame {
+                    warning, firing, ..
+                } => (warning, firing),
+                _ => unreachable!(),
+            };
+            if was_warning && tick >= trap.ready_at {
+                trap.ready_at = tick.saturating_add(duration);
+                (false, true, true)
+            } else if was_firing && tick >= trap.ready_at {
+                trap.ready_at = tick.saturating_add(self.warn_at);
+                (false, false, false)
+            } else if was_warning {
+                (true, false, false)
+            } else if was_firing {
+                let fire_start = trap.ready_at.saturating_sub(duration);
+                (
+                    false,
+                    true,
+                    tick.saturating_sub(fire_start)
+                        .is_multiple_of(self.interval),
+                )
+            } else if tick >= trap.ready_at
+                && targets
+                    .actors
+                    .iter()
+                    .any(|&(actor, at)| self.contains(targets, trap, actor, at))
+            {
+                trap.ready_at = tick.saturating_add(self.trigger_delay);
+                (true, false, false)
+            } else {
+                (false, false, false)
+            }
+        } else {
+            let phase = (u64::from(tick) + u64::from(offset)) % u64::from(self.cycle);
+            let firing = phase >= u64::from(self.fire_at);
+            (
+                phase >= u64::from(self.warn_at) && !firing,
+                firing,
+                tick.is_multiple_of(self.interval),
+            )
+        };
+        if firing && pulse {
             for &(actor, at) in targets.actors {
-                if distance(trap.position, at)
-                    < targets.start.reaches().from_point(self.range, actor.kind)
-                    && cos(heading(trap.position, at) - trap.heading) > self.cone
-                    && targets.sight.line_clear(trap.position, at)
-                {
+                if self.contains(targets, trap, actor, at) {
                     let parts = BurnShares::split(self.damage, burn);
                     hit(effects, Entity::Trap(id), actor, &parts);
                 }
@@ -437,6 +532,12 @@ impl FlameTuning {
             warning,
             firing,
         }
+    }
+
+    fn contains(&self, targets: &Targets<'_, '_>, trap: &Trap, actor: ActorId, at: Point) -> bool {
+        distance(trap.position, at) < targets.start.reaches().from_point(self.range, actor.kind)
+            && cos(heading(trap.position, at) - trap.heading) > self.cone
+            && targets.sight.line_clear(trap.position, at)
     }
 }
 

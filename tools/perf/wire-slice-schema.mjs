@@ -67,7 +67,7 @@ export function sliceSchema(lists) {
       Vertex: typed('Vertex', lists.vertex, { x: 'num', y: 'num' }),
       Ping: { fields: [{ name: 'token', type: 'str' }, { name: 'rtt', type: { nullable: 'num' } }] },
       Input: { fields: [{ name: 'seq', type: 'num' }, ...['x', 'y', 'aim'].map(name => ({ name, type: 'num', optional: true })),
-        ...['attack', 'skill', 'interact', 'drop', 'sneak', 'reload'].map(name => ({ name, type: 'bool', optional: true })),
+        ...['attack', 'skill', 'interact', 'drop', 'reload'].map(name => ({ name, type: 'bool', optional: true })),
         { name: 'slot', type: 'uint', optional: true }, { name: 'moveSlot', type: 'SlotMove', optional: true },
         { name: 'dropAmmo', type: 'DropAmmo', optional: true }, { name: 'transit', type: 'str', optional: true }] },
       SlotMove: { fields: [{ name: 'from', type: 'uint' }, { name: 'to', type: 'uint' }] },

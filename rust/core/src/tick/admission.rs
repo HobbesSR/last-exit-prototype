@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::output::{Changes, Discontinuity, Pose};
 use super::placement::LOOT_RADIUS;
-use super::presentation::Presentation;
+use super::presentation::{EffectKind, Presentation};
 use super::{
     ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, ContainerKind, Entity, HookId,
     HookPhase, ItemId, Point, Presence, ProjectileId, State, Status, TrapId,
@@ -403,7 +403,10 @@ impl Presentation {
             .effects()
             .iter()
             .enumerate()
-            .filter(|(_, effect)| near(Some(effect.at), effect.radius))
+            .filter(|(_, effect)| {
+                (effect.kind != EffectKind::CameraFlash || effect.recipient == Some(viewer))
+                    && near(Some(effect.at), effect.radius)
+            })
             .map(|(index, _)| index as u32)
             .collect();
         let blood = state
@@ -466,7 +469,6 @@ mod tests {
             kills: 0,
             vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 0.0)),
             aim: 0.0,
-            sneak: false,
             view_lag: 0,
             inventory: Default::default(),
             channel: None,
@@ -546,14 +548,7 @@ mod tests {
         gone: &[Discontinuity],
     ) {
         let tick = presented.tick + 1;
-        presented.take(
-            tick,
-            changes,
-            gone,
-            state,
-            0.0,
-            &crate::tick::ItemCatalogue::default(),
-        );
+        presented.take(tick, changes, gone, state, &crate::tick::Combat::default());
     }
 
     #[test]

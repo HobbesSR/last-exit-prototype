@@ -19,7 +19,7 @@ export type BodyRef = BodyId;
 export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): number => (kind === 'contestant' ? 0 : 1) * 2 ** 32 + seat;
 
 /** An input with nothing pressed. */
-export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, sneak: false, attack: false, utilitySlot: null, skill: false,
+export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, attack: false, utilitySlot: null, skill: false,
   interact: false, target: null, slot: null, moveSlot: null, drop: null, reload: false, dropAmmo: null, transit: null,
   ultimate: false, recover: false, draft: null });
 

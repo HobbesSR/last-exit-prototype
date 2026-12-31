@@ -2,7 +2,9 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default `content-24` (Corey, 2026-12-30: "I want all preview content merged and live", "including the gladiator kits") adopts
+The default [`content-25`](../shared/config/content/content-25.json) adds proximity-triggered jets, leading turrets, directional cameras and
+the [Ice hunter's freeze and shatter](14.2-gladiator-overhaul.md#pursuit) (#2248). Its parent `content-24` (Corey, 2026-12-30:
+"I want all preview content merged and live", "including the gladiator kits") adopts
 `content-gladiators-1`, the [four pursuit kits](14.2-gladiator-overhaul.md) with 15 contestants and three gladiators (#2223), and
 `content-mine-fuse-1`'s [mine fuse](#mine-fuse) (#2228) over `content-23`. Sections here that name Warden, Specter or Striker
 describe the kits of `content-23` and older. `content-23` (#2215, Corey 2026-12-27) adopts `content-bleed-3`'s longer bleed
@@ -331,19 +333,28 @@ Tools, inventory controls, item instances, weapon quality, bleed and healing loo
 For the hunter exclusions, in the default since `content-24`, see
 [14.2](14.2-gladiator-overhaul.md#contact-and-hazards).
 
-Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5 units triggers it once. Turrets target either role within 650 units and fire 12-damage shots on a 35-tick cooldown. Flame cycles last 160 ticks, warn for 40, then fire for 40; cone reach is 240 with wall checks. Spider webs acquire within 240, release targets beyond 360 from home, and grapple within 150 for 10 damage plus 30 ticks of movement slowdown on a 50-tick cooldown. All are prototype balance values.
+- **Mines** trip once on actual movement above 0.5 units within 65. A blast reaches 120 and deals 45 damage.
+- **Turrets** acquire exposed targets within 650 and fire 12-damage shots every 35 ticks. The barrel rises on acquisition
+  and retracts when the target is lost. It leads a runner holding their velocity, aiming directly at the runner if the
+  intercept would be behind cover or beyond the shot's 30 ticks of flight at 24 units per tick.
+- **Flame jets** wait until an eligible runner is visible inside the 240-unit, roughly 74° cone. The jet then commits
+  to 10 ticks of warning and 40 of flame even if the runner leaves. It deals 6 damage on ignition and every five ticks
+  thereafter to exposed targets in the cone. After 80 ticks of rest it can trigger again. Cover clips both the tell
+  and the fire. Earlier sets use a 160-tick clock with 40 ticks each of warning and fire, and turrets aim directly.
+- **Spiders** acquire within 240, release beyond 360 from home and grapple within 150 for 10 damage plus 30 ticks of
+  movement slowdown on a 50-tick cooldown.
 
 <a id="mine-fuse"></a>**Mine fuse (#2228).** Corey, 2026-12-30: "if a contestant moves over a mine across its full diameter perfectly
 at maximum default contestant speed, they should just barely miss being caught by the explosion."
 
-- **Set.** The default `content-24` gives the mine a `fuse` of 21 ticks (1.05 s), adopted from `content-mine-fuse-1`. In every set
+- **Set.** Since `content-24`, the default gives the mine a `fuse` of 21 ticks (1.05 s), adopted from `content-mine-fuse-1`. In every set
   before them the mine blows at once.
 - **Length.** The straight way across is the trigger's 65 units in and the blast's 120 out, 185 in all, at 9 units a tick without a boost.
   A step lands anywhere in the 9 units past the trigger's edge, so 20 ticks would catch about half the runners. 21 clears them all by 4 to
   13 units. Retune the fuse with those three numbers; `tests/mine-fuse.test.js` holds them together.
 - **Rule.** The step that would have set the mine off lights it. Nothing puts it out or resets it, and the blast takes whoever is in
   range and sight when the fuse ends.
-- **What it asks.** Straight across is the longest way out and turning back the shortest, so a mine catches those who sneak, stop, fight, or
+- **What it asks.** Straight across is the longest way out and turning back the shortest, so a mine catches those who slow down, stop, fight, or
   cannot run straight. Place mines where that happens.
 - **Warning.** The mine lights up, a ring shows the blast's reach, and a disc fills the ring as the fuse burns
   ([11.2.6](11.2.6-effects.md)). It does not blink, and the game has no sound yet ([16](16-deferred.md)).
@@ -466,13 +477,21 @@ Flamethrowers pointed down chokes. Turrets covering open gaps."
 
 - **Chokes and jets.** Corey, 2026-12-30: "flamethrowers cover through a choke but have a refractory period." So a jet may cover the only
   way through. It must rest, before its warning, for at least the time a contestant takes to run its whole reach twice.
-  The shipped jet rests 4 s, warns for 2 s and burns for 2 s. A room whose jet rests less than that gets no jets.
+  The shipped jet rests 4 s, waits for a target, warns for 0.5 s and burns for 2 s. A room whose jet rests less than the minimum gets no jets.
 - **The mix.** Corey, 2026-12-30: "I'd prefer it to be more like 10%" (spiders). The whole map aims for three turrets, three mines
   and three jets to each spider. Whichever kind is furthest behind takes its best remaining site. Spiders stop at a tenth, rounded up.
   The other kinds can exceed their share once the rest run out. True chokes are scarce, so jets fall short of theirs and mines pass it.
   The three equal shares are provisional.
-- **Cameras** use the existing sensor: a contestant within 180 shows on the hunters' minimap for 65 ticks, unless they sneak or are cloaked.
-  They come on top of the traps, and two are at least 360 apart.
+- **Cameras** face open ground. They spot contestants inside a 420-unit, roughly 36° cone with clear sight.
+  On a new contact the cone flashes once for the detected contestant alone. After a flash,
+  that camera needs 20 ticks (one second) and a fresh contact to flash again for that contestant.
+  Other entrants get their own flashes immediately. Re-entering during the cooldown still refreshes
+  the mark. A camera never queues a flash or repeats it for someone it keeps in view.
+  Tracking keeps the contestant on the hunters' minimap for 65 ticks after
+  the last sighting. Cover and active cloak prevent detection. Walking slowly or standing still offers
+  no protection. Corey retired the base sneak action across all sets on 2026-12-31 (#2248).
+  Earlier sets use a 180-unit radial sensor.
+  Cameras come on top of the traps, and two are at least 360 apart.
 
 The whole map resolves offers in seeded order ([M22](17.2.6-catalogue-questions.md)).
 These are **initial placement** rules in world units.
