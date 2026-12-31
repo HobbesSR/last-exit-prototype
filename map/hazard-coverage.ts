@@ -1,6 +1,6 @@
 /** What a trap would cover if it stood at an offered site (14). Everything is in the common brief frame. */
 import { passesSight } from '../shared/obstacle-types.ts';
-import { cos, hypot, sin } from '../shared/math.ts';
+import { atan2, cos, hypot, sin } from '../shared/math.ts';
 import { edgesOf, rect, transform } from '../shared/shape.ts';
 import type { Vec2 } from '../shared/types.ts';
 import type { BuiltMap, HazardSite } from './kernel/contract.ts';
@@ -14,7 +14,9 @@ const RAYS = 24, SIDE = 400;
 const LEAST_VIEW = 0.2;
 /** A passage no wider than this is a choke: a jet fills it, and a mine in it is hard to walk round. */
 export const CHOKE = 320;
-/** How near a mine counts as guarding a case. */
+/** The length of a jet's way that must be a choke, checked at a step too short to hide an opening a body fits. Past it the way may flare out. */
+export const CHOKE_LENGTH = 200, CHOKE_STEP = 10;
+/** How near a mine counts as guarding a case it has a clear line to. */
 const GUARDS_CASE = 150;
 
 interface Wall { a: Vec2; b: Vec2; sight: boolean }
@@ -45,19 +47,20 @@ export function hazardCoverage(built: BuiltMap<RegionElement>): Coverage {
   const open = (p: Vec2, angle: number, most: number, eyes: boolean): number => {
     const dx = cos(angle), dy = sin(angle);
     let nearest = most;
-    const met = new Set<string>();
-    // Half-bucket steps can clip a corner of a bucket, which is close enough for a score.
-    for (let at = 0; at < nearest + BUCKET / 2; at += BUCKET / 2) {
-      const reach = Math.min(at, most), key = `${Math.floor((p.x + dx * reach) / BUCKET)},${Math.floor((p.y + dy * reach) / BUCKET)}`;
-      if (met.has(key)) continue;
-      met.add(key);
-      for (const { a, b, sight } of buckets.get(key) ?? []) {
+    let x = Math.floor(p.x / BUCKET), y = Math.floor(p.y / BUCKET);
+    /** How far along the ray it leaves this column, and this row. */
+    const column = () => dx ? ((x + (dx > 0 ? 1 : 0)) * BUCKET - p.x) / dx : Infinity;
+    const row = () => dy ? ((y + (dy > 0 ? 1 : 0)) * BUCKET - p.y) / dy : Infinity;
+    for (let entered = 0; entered < nearest;) {
+      for (const { a, b, sight } of buckets.get(`${x},${y}`) ?? []) {
         if (eyes && sight) continue;
         const ex = b.x - a.x, ey = b.y - a.y, turn = dx * ey - dy * ex;
         if (Math.abs(turn) < 1e-9) continue;
         const ax = a.x - p.x, ay = a.y - p.y, along = (ax * ey - ay * ex) / turn, share = (ax * dy - ay * dx) / turn;
         if (along >= 0 && along < nearest && share >= 0 && share <= 1) nearest = along;
       }
+      entered = Math.min(column(), row());
+      if (column() <= row()) x += Math.sign(dx); else y += Math.sign(dy);
     }
     // Ground beyond the map is not an open gap.
     for (let at = size; at < nearest; at += size) if (!ground.has(`${Math.floor((p.x + dx * at) / size)},${Math.floor((p.y + dy * at) / size)}`)) return at;
@@ -75,13 +78,17 @@ export function hazardCoverage(built: BuiltMap<RegionElement>): Coverage {
       }
       case 'flame': {
         // Its widest point, so a jet between two crates that anyone can walk round is no choke.
-        const across = Math.max(...[40, 90, 140, 190].map(at => width(
-          { x: site.x + at * cos(site.heading), y: site.y + at * sin(site.heading) }, site.heading + Math.PI / 2)));
+        let across = 0;
+        for (let at = CHOKE_STEP; at <= CHOKE_LENGTH && across <= CHOKE; at += CHOKE_STEP) across = Math.max(across, width(
+          { x: site.x + at * cos(site.heading), y: site.y + at * sin(site.heading) }, site.heading + Math.PI / 2));
         return across > CHOKE ? undefined : 1 - across / (2 * SIDE);
       }
       case 'mine': {
         const tightest = Math.min(...[0, 1, 2, 3].map(i => width(site, i * Math.PI / 4)));
-        const guards = cases.some(c => hypot(c.x - site.x, c.y - site.y) <= GUARDS_CASE);
+        const guards = cases.some(c => {
+          const away = hypot(c.x - site.x, c.y - site.y);
+          return away <= GUARDS_CASE && open(site, atan2(c.y - site.y, c.x - site.x), away, false) >= away;
+        });
         return guards ? 0.9 : tightest > CHOKE ? undefined : 1 - tightest / (2 * SIDE);
       }
       default: return 0.5;

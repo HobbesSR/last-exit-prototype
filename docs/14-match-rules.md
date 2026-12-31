@@ -451,8 +451,8 @@ Flamethrowers pointed down chokes. Turrets covering open gaps."
 | Kind | Offered at | Must cover |
 | --- | --- | --- |
 | Turret | Buildings, containers, barriers, sealed loads, machines, parked cars | At least 20% of the ground in its range |
-| Flame jet | The side of a load, bank, machine, building or cover piece, firing along it | A passage at most 320 units wide along the jet's whole length |
-| Mine | Debris, scrap, sheds, machines, loads, cover and beside loot cases | A gap at most 320 wide, or a case within 150 |
+| Flame jet | The side of a load, bank, machine, building or cover piece, firing along it | A passage at most 320 units wide, with no opening, for the jet's first 200 units. The last 40 of its reach may flare out |
+| Mine | Debris, scrap, sheds, machines, loads, cover and beside loot cases | A gap at most 320 wide, or a case within 150 with nothing solid between |
 | Spider | Junkyard, refuse, rubble and ruins only | Nothing more |
 | Camera | An outer corner of a roofed building or container, within 130 of the way through | Nothing more |
 
@@ -460,7 +460,7 @@ Flamethrowers pointed down chokes. Turrets covering open gaps."
   way through. It must rest, before its warning, for at least the time a contestant takes to run its whole reach twice.
   The shipped jet rests 4 s, warns for 2 s and burns for 2 s. A room whose jet rests less than that gets no jets.
 - **The mix.** Corey, 2026-12-30: "I'd prefer it to be more like 10%" (spiders). The whole map aims for three turrets, three mines
-  and three jets to each spider. Whichever kind is furthest behind takes its best remaining site. Spiders never pass a tenth.
+  and three jets to each spider. Whichever kind is furthest behind takes its best remaining site. Spiders stop at a tenth, rounded up.
   The other kinds can exceed their share once the rest run out. True chokes are scarce, so jets fall short of theirs and mines pass it.
   The three equal shares are provisional.
 - **Cameras** use the existing sensor: a contestant within 180 shows on the hunters' minimap for 65 ticks, unless they sneak or are cloaked.

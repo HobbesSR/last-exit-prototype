@@ -150,6 +150,27 @@ test('a site must cover something: a turret an open view, a jet or a mine a chok
   assert.deepEqual([outcome('turret', pen), outcome('turret', [])], ['coverage', 'placed']);
 });
 
+test('a jet counts a choke only where its first 200 units have no opening, and its mouth may flare', () => {
+  const yard = region('yard', cellsOf(60, 60)), map = { cellSize: size, regions: [yard] };
+  yard.hazardSites = [{ kind: 'flame', x: 1400, y: 1400, heading: 0 }];
+  const outcome = (...north) => {
+    yard.elements = [wall(1300, 1500, 700, 40), ...north.map(([from, to]) => wall(from, 1300, to - from, 40))];
+    return resolveHazards(1, map, defaultContent(), { ...FAR, h: 2880 })[0].outcome;
+  };
+  assert.equal(outcome([1300, 1610]), 'placed', 'it opens out past 200');
+  assert.equal(outcome([1300, 1590]), 'coverage', 'it opens out before 200');
+  assert.equal(outcome([1300, 1500], [1530, 2000]), 'coverage', 'a runner fits through the 30 units left open');
+});
+
+test('a mine guards a case only when nothing solid stands between them', () => {
+  const yard = region('yard', cellsOf(60, 60)), map = { cellSize: size, regions: [yard] };
+  yard.loot = [{ kind: 'gun-case', x: 1400, y: 1400 }];
+  yard.hazardSites = [{ kind: 'mine', x: 1300, y: 1400, heading: 0 }];
+  const outcome = elements => { yard.elements = elements; return resolveHazards(1, map, defaultContent(), { ...FAR, h: 2880 })[0].outcome; };
+  assert.equal(outcome([]), 'placed');
+  assert.equal(outcome([wall(1340, 900, 12, 1000)]), 'coverage');
+});
+
 test('a jet needs a rest long enough to run past it', () => {
   const yard = region('yard', cellsOf(60, 60)), map = { cellSize: size, regions: [yard] }, content = structuredClone(defaultContent());
   yard.elements = [wall(1100, 1300, 700, 40), wall(1100, 1500, 700, 40)];
