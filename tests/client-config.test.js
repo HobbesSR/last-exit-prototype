@@ -30,10 +30,12 @@ test('client configuration states each owner\'s values, the server\'s default co
     const config = await response.json();
     assert.deepEqual(config, {
       wireVersion: WIRE_VERSION, devTools: 'none',
-      presentation: describeContent(injected()),
+      presentation: describeContent(injected(), GAME_ZONE_SIZE),
       seed: { min: 1, max: MAX_ARENA_SEED }, roomNameMaxLength: MAX_ROOM_NAME, playerNameMaxLength: MAX_PLAYER_NAME,
       sizes: ROOM_SIZE_NAMES, defaultSize: '24x12', matchmakingCountdownMs: MATCHMAKING_COUNTDOWN_MS, webTransport: null, webSocket: null,
     });
+    assert.deepEqual(config.presentation, server.rooms.get(room.id).presentation, 'the form describes the room it opens by default');
+    assert.notEqual(config.presentation.durationTicks, describeContent(injected()).durationTicks, 'whose match length follows its size');
     const text = JSON.stringify(config);
     assert.ok(!text.includes(room.id) && !text.includes(room.ownerKey), 'no room or credential');
     const transport = await fetch(base + '/api/transport');

@@ -25,6 +25,7 @@ import type { RouteMeasure, RouteMethod } from "../routes.ts";
 import { liveChainParams, liveLibrary, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
 import { PLAIN_PARAMS } from "../../room-params.ts";
+import { contentById } from "../../../shared/simulation/content.ts";
 import { MAX_ARENA_SEED } from "../../../shared/simulation/rules.ts";
 import { captureLibrary, chainDraft, describeLibrary, getLibraryState, setLibraryState, renderChainLibrary } from "./chain-author.ts";
 import { download } from "/interface/download.js";
@@ -282,7 +283,7 @@ $("solveRandom").onclick = () => {
 
 /** Set the recipe to a room's (53 "Play in the game"), with a room seed, and generate. */
 function useRoomRecipe(): void {
-  fillParams(liveChainParams(undefined, undefined, roomExperiments));
+  fillParams(liveChainParams(contentById(roomExperiments.contentId), undefined, roomExperiments));
   select("librarySource").value = roomSource;
   fillExperiments(roomSwitches);
   if (liveSeed(input("seed").value) === null)

@@ -34,11 +34,11 @@ The editor saves a reference design. A builder needs to handle many footprints, 
 
 ## Design a gladiator kit
 
-Start with a move and a response. A Striker can close the gap with **Overdrive**. Can a runner see the burst early enough to duck behind the crate?
+Start with a move and a response. This example uses the Striker, a kit from an older content set with less to trace. It can close the gap with **Overdrive**. Can a runner see the burst early enough to duck behind the crate?
 
-1. **Try the existing move.** [Host a match](README.md#start-a-game), choose **Gladiator → Striker**, then use `Q` while running. [Watch the replay](README.controls.md#replays) from a nearby contestant’s perspective. [Roles and counterplay](docs/12-player-requirements.md#information-and-counterplay)
+1. **Try the existing move.** Run `npm run dev -- --content=content-23`, open the printed URL and choose **Gladiator → Striker**, then use `Q` while running. [Watch the replay](README.controls.md#replays) from a nearby contestant’s perspective. [Roles and counterplay](docs/12-player-requirements.md#information-and-counterplay)
 2. **Trace the tuning.** Follow `kits.striker.cooldown` from the [base content](shared/config/content/content-6.json) through [match setup](shared/simulation/tick-match.ts) to [Overdrive in Rust](rust/core/src/tick/movement.rs). The cooldown controls when the next burst is available. [`OVERDRIVE_TICKS`](shared/simulation/rules.ts) controls how long this burst lasts.
-3. **Design the response.** For a new ability, give opponents a visible cue and time to react. Connect the ability to a [simulation ID](shared/enum-tables.ts), implement the action in the tick and decide when bots should use it. Check selection in the lobby, activation and cooldown in play, and the result in a replay. [Types](docs/23-types.md) · [Bot decisions](docs/27.3-tick-adapters.md#core-bot-intent-4e) · [Kit presentation](docs/22.7-content-and-presentation.md#presentation-descriptor)
+3. **Design the response.** For a new ability, give opponents a visible cue and time to react. Connect the ability to a [simulation ID](shared/enum-tables.ts), implement the action in the tick and decide when bots should use it. Check selection in the lobby, activation and cooldown in play, and the result in a replay. The default’s kits also have an ultimate and station cards. [Current kits](docs/14.2-gladiator-overhaul.md) [Types](docs/23-types.md) · [Bot decisions](docs/27.3-tick-adapters.md#core-bot-intent-4e) · [Kit presentation](docs/22.7-content-and-presentation.md#presentation-descriptor)
 
 ## Design loot
 

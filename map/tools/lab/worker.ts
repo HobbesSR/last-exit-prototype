@@ -13,14 +13,16 @@ import { firstDifference } from "../../micro/difference.ts";
 import type { BuildingTrace } from "../../micro/building/trace.ts";
 import type { RegionElement } from "../../micro/types.ts";
 import { measureRoutes } from "../routes.ts";
-import { liveMismatch, liveRecipeMismatch, type LiveRegionParams } from "../../live.ts";
+import { liveMismatch, liveRecipeMismatch } from "../../live.ts";
+import { contentById } from "../../../shared/simulation/content.ts";
+import type { ServerExperiments } from "./server-experiments.ts";
 import type { RouteMeasure, RouteMethod } from "../routes.ts";
 import type { Vec2 } from "../../../shared/types.ts";
 
 export type LabRequest =
   | { kind: "placement"; seed: string; params: object; library: unknown }
-  | { kind: "generate"; seed: string; params: object; library: unknown; roomExperiments: LiveRegionParams }
-  | { kind: "read"; saved: Uint8Array; roomExperiments: LiveRegionParams }
+  | { kind: "generate"; seed: string; params: object; library: unknown; roomExperiments: ServerExperiments }
+  | { kind: "read"; saved: Uint8Array; roomExperiments: ServerExperiments }
   | { kind: "diagnose"; map: ToolMap }
   | { kind: "drill"; brief: RegionBrief; stored: RegionResult<RegionElement> }
   | { kind: "routes"; built: BuiltMap<RegionElement>; from: Vec2; to: Vec2; method: RouteMethod };
@@ -53,11 +55,11 @@ function answer(request: LabRequest): LabReply {
     // recipe's by construction; a read one is compared with its seed's, as a save can be edited.
     case "generate": {
       const map = generate(request.seed, request.params, request.library);
-      return { kind: "map", map, ms: ms(), live: liveRecipeMismatch(map, undefined, request.roomExperiments) };
+      return { kind: "map", map, ms: ms(), live: liveRecipeMismatch(map, contentById(request.roomExperiments.contentId), request.roomExperiments) };
     }
     case "read": {
       const map = readMap(request.saved);
-      return { kind: "map", map, ms: ms(), live: liveMismatch(map, undefined, undefined, request.roomExperiments) };
+      return { kind: "map", map, ms: ms(), live: liveMismatch(map, contentById(request.roomExperiments.contentId), undefined, request.roomExperiments) };
     }
     case "diagnose":
       return { kind: "diagnosis", brokenPromises: checkMap(request.map, { diagnose: true }).brokenPromises!, ms: ms() };

@@ -65,7 +65,7 @@ export function installHttpApi(app, service, directory, replays, pool = null, ed
     const offers = edge?.() ?? null;
     res.set('Cache-Control', 'no-store').json(clientConfigResponse({
       devTools: service.devTools,
-      presentation: service.defaultPresentation(),
+      presentation: service.defaultPresentation(directory.defaultSize),
       seed: { min: 1, max: MAX_ARENA_SEED },
       roomNameMaxLength: MAX_ROOM_NAME,
       playerNameMaxLength: MAX_PLAYER_NAME,

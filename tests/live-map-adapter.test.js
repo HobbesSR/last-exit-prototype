@@ -34,6 +34,12 @@ test('a room refuses a map whose library is not the one it serves', () => {
   assert.deepEqual(liveRecipeMismatch({ ...plain, library: bundledLibrary(liveChainParams()) }), [refused], 'the chain\'s own library, without the room\'s switches');
 });
 
+test('a room refuses a map made for another roster', () => {
+  const eight = contentById('content-23'), params = liveChainParams(eight), map = { ...liveChain(), layout: { ...liveChain().layout, params }, library: liveLibrary(params) };
+  assert.deepEqual(liveRecipeMismatch(map, eight), []);
+  assert.deepEqual(liveRecipeMismatch(liveChain(), eight), ['contestantCount is 15; a room uses 8']);
+});
+
 test('a room asks for the rounded edge, the smooth tier field and every region switch, and plays only such a map (#2228)', () => {
   const { arenaEdge, tierField } = liveChainParams();
   assert.deepEqual([arenaEdge, tierField], ['enclosing', 'smooth']);

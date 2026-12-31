@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { HZ } from '../shared/simulation/rules.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { CONTENT_ID, contentById } from '../shared/simulation/content.ts';
 import { parseClassStyles } from '../map/micro/building/styles.ts';
 import { DEFAULT_LIVE_ZONE_SIZE, GAME_ZONE_SIZE } from '../map/live.ts';
 import { ROOM_PARAMS } from '../map/room-params.ts';
@@ -107,7 +107,8 @@ export async function createArenaServer({ replayDir = path.join(ROOT, 'replays')
     app.get('/dev/art', (req, res) => res.sendFile('public/dev/art.html', { root: ROOT }));
     app.get('/dev/physics', (req, res) => res.sendFile('public/dev/physics-lab.html', { root: ROOT }));
     const experiments = Object.fromEntries([...Object.keys(ROOM_PARAMS), 'buildingStyles'].map(name => [name, regionParams?.[name] ?? ROOM_PARAMS[name]]).filter(([, value]) => value));
-    app.get('/dev/experiments.json', (req, res) => res.json(experiments));
+    // With the set the map workers generate from, whose roster and bodies the map recipe states.
+    app.get('/dev/experiments.json', (req, res) => res.json({ ...experiments, contentId: selectedContent?.id ?? CONTENT_ID }));
     app.get('/dev/map', (req, res) => res.sendFile('map/tools/lab/index.html', { root: ROOT }));
     app.get('/dev/micro', (req, res) => res.sendFile('public/micro-lab.html', { root: ROOT }));
     app.get('/dev/micro/editor', (req, res) => res.sendFile('public/region-editor.html', { root: ROOT }));

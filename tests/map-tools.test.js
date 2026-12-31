@@ -7,6 +7,7 @@ import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
+import { CONTENT_ID } from '../shared/simulation/content.ts';
 import { PLAIN_PARAMS, ROOM_PARAMS, ROOM_SWITCHES } from '../map/room-params.ts';
 import { REGION_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
@@ -305,16 +306,16 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
 });
 
-test('the labs read the experiments the server gives its rooms, with the edge it really uses', async (t) => {
+test('the labs read the settings and the content the server gives its rooms', async (t) => {
   const replayDir = mkdtempSync(path.join(tmpdir(), 'test-experiments-')), real = globalThis.fetch;
   t.after(() => rmSync(replayDir, { recursive: true, force: true }));
   let base;
   t.mock.method(globalThis, 'fetch', url => real(new URL(url, base)));
-  for (const regionParams of [undefined, PLAIN_PARAMS, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
-    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams });
+  for (const [regionParams, contentId] of [[undefined, undefined], [PLAIN_PARAMS, 'content-23'], [{ arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }, undefined]]) {
+    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams, contentId });
     try {
       base = await listen(arena);
-      assert.deepEqual(await serverExperiments(), { ...ROOM_PARAMS, ...regionParams });
+      assert.deepEqual(await serverExperiments(), { ...ROOM_PARAMS, ...regionParams, contentId: contentId ?? CONTENT_ID });
     } finally { await arena.close(); }
   }
 });
