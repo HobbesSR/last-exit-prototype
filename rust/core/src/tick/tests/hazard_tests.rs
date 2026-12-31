@@ -19,6 +19,13 @@ fn trap(position: Point, kind: TrapKind) -> Trap {
     }
 }
 
+fn mine(spent: bool) -> TrapKind {
+    TrapKind::Mine {
+        spent,
+        warning: false,
+    }
+}
+
 fn has(tick: &CompletedTick, fact: Fact) -> bool {
     tick.changes.events.iter().any(|event| event.fact == fact)
 }
@@ -212,7 +219,7 @@ fn mine_requires_solved_motion_and_pushes_only_existing_surviving_bodies_next_ti
         scenario
             .state
             .traps
-            .insert(MINE, trap([0.0, 0.0], TrapKind::Mine { spent: false }));
+            .insert(MINE, trap([0.0, 0.0], mine(false)));
 
         let rules = Combat::default();
         let mut game = scenario.start(1, 10);
@@ -229,10 +236,7 @@ fn mine_requires_solved_motion_and_pushes_only_existing_surviving_bodies_next_ti
         let first = game.step(&rules).unwrap();
         let triggered = movement == 0.5;
         assert_eq!(has(&first, Fact::MineExploded { trap: MINE }), triggered);
-        assert_eq!(
-            game.state().traps[&MINE].kind,
-            TrapKind::Mine { spent: triggered }
-        );
+        assert_eq!(game.state().traps[&MINE].kind, mine(triggered));
         assert_eq!(first.solved.position(prop), Some([90.0, 30.0]));
         if !triggered {
             assert_eq!(game.state().actors[&B].vitals.health.current, 10.0);
@@ -256,6 +260,74 @@ fn mine_requires_solved_motion_and_pushes_only_existing_surviving_bodies_next_ti
         assert_eq!(pushed, [BodyId::Actor(C), BodyId::Actor(A), prop]);
         assert!(second.solved.position(prop).unwrap()[0] > 90.0);
         assert!(second.solved.position(BodyId::Actor(C)).unwrap()[0] > 100.0);
+    }
+}
+
+#[test]
+fn a_lit_mine_blows_when_its_fuse_ends_whoever_is_near_by_then() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, 25.0);
+    scenario
+        .state
+        .traps
+        .insert(MINE, trap([0.0, 0.0], mine(false)));
+    let mut rules = Combat::default();
+    rules.hazards.mine.fuse = 3;
+    let mut game = scenario.start(1, 10);
+    let step = Input {
+        movement: [0.5, 0.0],
+        ..Input::default()
+    };
+    submit(&mut game, A, 1, 1, step);
+    let health = |game: &Match| game.state().actors[&A].vitals.health.current;
+    for tick in 1..=3 {
+        let done = game.step(&rules).unwrap();
+        assert!(!has(&done, Fact::MineExploded { trap: MINE }), "{tick}");
+        let lit = game.state().traps[&MINE];
+        assert_eq!(
+            (lit.kind, lit.ready_at),
+            (
+                TrapKind::Mine {
+                    spent: false,
+                    warning: true
+                },
+                4
+            ),
+            "standing still or stepping again neither puts it out nor resets it"
+        );
+        assert_eq!(health(&game), 90.0);
+    }
+    let blast = game.step(&rules).unwrap();
+    assert!(has(&blast, Fact::MineExploded { trap: MINE }));
+    assert_eq!(game.state().traps[&MINE].kind, mine(true));
+    assert_eq!(health(&game), 45.0);
+}
+
+#[test]
+fn a_mine_without_a_fuse_ignores_a_stored_warning_and_keeps_its_deadline() {
+    // Whether the contestant is near enough to set it off, or a stored map says it is lit with nobody near.
+    for (start, stored, blows) in [(25.0, false, true), (294.0, true, false)] {
+        let mut scenario = Scenario::default();
+        add_actor(&mut scenario, A, start);
+        let kind = TrapKind::Mine {
+            spent: false,
+            warning: stored,
+        };
+        let authored = Trap {
+            ready_at: 35,
+            ..trap([0.0, 0.0], kind)
+        };
+        scenario.state.traps.insert(MINE, authored);
+        let mut game = scenario.start(1, 10);
+        let step = Input {
+            movement: [0.5, 0.0],
+            ..Input::default()
+        };
+        submit(&mut game, A, 1, 1, step);
+        let done = game.step(&Combat::default()).unwrap();
+        assert_eq!(has(&done, Fact::MineExploded { trap: MINE }), blows);
+        let after = game.state().traps[&MINE];
+        assert_eq!((after.kind, after.ready_at), (mine(blows), 35));
     }
 }
 
@@ -409,7 +481,7 @@ fn static_cover_blocks_a_mines_damage_and_its_impulse() {
     scenario
         .state
         .traps
-        .insert(MINE, trap([0.0, 0.0], TrapKind::Mine { spent: false }));
+        .insert(MINE, trap([0.0, 0.0], mine(false)));
     let rules = Combat::default();
     let mut game = scenario.start(1, 10);
     submit(
@@ -460,7 +532,7 @@ fn mine_impulse_uses_linear_falloff_deterministic_zero_distance_and_canonical_bo
     scenario
         .state
         .traps
-        .insert(MINE, trap([0.0, 0.0], TrapKind::Mine { spent: false }));
+        .insert(MINE, trap([0.0, 0.0], mine(false)));
 
     let rules = Combat::default();
     assert_eq!(rules.hazards.mine.trigger, 65.0);
@@ -526,11 +598,11 @@ fn multiple_same_tick_mines_merge_into_one_carried_impulse_per_body() {
     scenario
         .state
         .traps
-        .insert(mine_a, trap([0.0, 0.0], TrapKind::Mine { spent: false }));
+        .insert(mine_a, trap([0.0, 0.0], mine(false)));
     scenario
         .state
         .traps
-        .insert(mine_b, trap([10.0, 0.0], TrapKind::Mine { spent: false }));
+        .insert(mine_b, trap([10.0, 0.0], mine(false)));
 
     let rules = Combat::default();
     let mut game = scenario.start(1, 10);

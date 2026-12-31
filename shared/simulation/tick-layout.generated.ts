@@ -572,6 +572,7 @@ export interface MineTuning {
   trigger: number;
   blast: number;
   damage: number;
+  fuse?: number | null | undefined;
 }
 
 export interface TurretTuning {
@@ -1253,7 +1254,7 @@ export interface Trap {
 }
 
 export type TrapKind =
-  | { kind: 'mine'; spent: boolean }
+  | { kind: 'mine'; spent: boolean; warning: boolean }
   | { kind: 'turret'; aiming: boolean }
   | { kind: 'flame'; offset: number; warning: boolean; firing: boolean }
   | { kind: 'spider'; home: readonly [number, number]; target: number | null };
@@ -2259,6 +2260,7 @@ export function putMineTuning(w: WordWriter, value: MineTuning): void {
   w.finite(value.trigger);
   w.finite(value.blast);
   w.finite(value.damage);
+  w.u32(value.fuse ?? 0);
 }
 
 export function putTurretTuning(w: WordWriter, value: TurretTuning): void {
@@ -3400,7 +3402,7 @@ export function getTrap(r: WordReader): Trap {
 
 export function getTrapKind(r: WordReader): TrapKind {
   switch (r.u32()) {
-    case 0: return { kind: 'mine', spent: r.flag() };
+    case 0: return { kind: 'mine', spent: r.flag(), warning: r.flag() };
     case 1: return { kind: 'turret', aiming: r.flag() };
     case 2: return { kind: 'flame', offset: r.u32(), warning: r.flag(), firing: r.flag() };
     case 3: return { kind: 'spider', home: [r.finite(), r.finite()], target: r.flag() ? r.integer() : null };

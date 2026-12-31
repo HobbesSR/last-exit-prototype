@@ -61,6 +61,9 @@ pub struct MineTuning {
     pub trigger: f64,
     pub blast: f64,
     pub damage: f64,
+    /// Ticks from the step that sets it off to the blast. Omitted: it blows at once.
+    #[layout(optional)]
+    pub fuse: Tick,
 }
 
 /// How hard a mine's blast pushes: at most `world` for a body, and `actor` in all for an actor.
@@ -146,6 +149,7 @@ impl Default for HazardRules {
                 trigger: 65.0,
                 blast: 120.0,
                 damage: 45.0,
+                fuse: 0,
             },
             mine_push: MinePush {
                 world: 300.0,
@@ -231,17 +235,31 @@ impl HazardRules {
         for (&id, &previous) in &start.state.traps {
             let mut trap = previous;
             trap.kind = match previous.kind {
-                TrapKind::Mine { spent: true } => continue,
-                TrapKind::Mine { spent: false } => TrapKind::Mine {
-                    spent: self.mine.resolve(
-                        &self.mine_push,
-                        &targets,
-                        id,
-                        trap.position,
-                        barrel_rules,
-                        effects,
-                    ),
-                },
+                TrapKind::Mine { spent: true, .. } => continue,
+                TrapKind::Mine { warning, .. } => {
+                    // Without a fuse it can't be lit, and its deadline stays as the map authored it.
+                    let fused = self.mine.fuse > 0;
+                    let burning = fused && warning;
+                    let lit = burning || self.mine.triggered(&targets, trap.position);
+                    if fused && lit && !burning {
+                        trap.ready_at = start.tick.saturating_add(self.mine.fuse);
+                    }
+                    let spent = lit && (!fused || start.tick >= trap.ready_at);
+                    if spent {
+                        self.mine.explode(
+                            &self.mine_push,
+                            &targets,
+                            id,
+                            trap.position,
+                            barrel_rules,
+                            effects,
+                        );
+                    }
+                    TrapKind::Mine {
+                        spent,
+                        warning: lit && !spent,
+                    }
+                }
                 TrapKind::Turret { .. } => self.turret.resolve(&targets, id, &mut trap, effects),
                 TrapKind::Flame { offset, .. } => {
                     self.flame
@@ -294,7 +312,19 @@ impl Targets<'_, '_> {
 }
 
 impl MineTuning {
-    fn resolve<C, P>(
+    /// Whether a step sets it off. Nothing puts a lit mine out, and its blast takes whoever is near when the fuse ends.
+    fn triggered(&self, targets: &Targets<'_, '_>, origin: Point) -> bool {
+        targets.actors.iter().any(|&(actor, at)| {
+            distance(origin, at) < targets.start.reaches().from_point(self.trigger, actor.kind)
+                && targets
+                    .solved
+                    .distance_travelled(BodyId::Actor(actor))
+                    .is_some_and(|length| length > MINE_MOVEMENT)
+                && targets.sight.line_clear(origin, at)
+        })
+    }
+
+    fn explode<C, P>(
         &self,
         push: &MinePush,
         targets: &Targets<'_, '_>,
@@ -302,18 +332,7 @@ impl MineTuning {
         origin: Point,
         barrel_rules: Option<ExplosiveBarrelRules>,
         effects: &mut Effects<C, P>,
-    ) -> bool {
-        let triggered = targets.actors.iter().any(|&(actor, at)| {
-            distance(origin, at) < targets.start.reaches().from_point(self.trigger, actor.kind)
-                && targets
-                    .solved
-                    .distance_travelled(BodyId::Actor(actor))
-                    .is_some_and(|length| length > MINE_MOVEMENT)
-                && targets.sight.line_clear(origin, at)
-        });
-        if !triggered {
-            return false;
-        }
+    ) {
         effects.facts.push(Fact::MineExploded { trap: id });
         resolve_blast(
             targets.start.state,
@@ -347,7 +366,6 @@ impl MineTuning {
                 }
             },
         );
-        true
     }
 }
 

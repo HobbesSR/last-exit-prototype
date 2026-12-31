@@ -204,6 +204,14 @@ impl Setup {
     fn open(&mut self) -> std::result::Result<(), &'static str> {
         let opening = std::mem::take(&mut self.opening);
         self.state = opening.state(self.content.exit_slots, &self.catalogue)?;
+        // Only a fuse gives a mine's authored warning a meaning (26.1, schema 54).
+        if self.content.traps.mine.fuse == 0 {
+            for trap in self.state.traps.values_mut() {
+                if let TrapKind::Mine { warning, .. } = &mut trap.kind {
+                    *warning = false;
+                }
+            }
+        }
         if let Some(tuning) = self.content.gladiators {
             let roster = gladiators::Roster {
                 tuning,

@@ -10,8 +10,8 @@ core tick and use the same archive contract below. Default content is `content-2
 #920 retired that engine and contents 1 to 5, and #953 raised `MIN_SCHEMA` to **10** so
 archives recorded before schema 10 (pre-chain-map diamond arenas, `last-exit-0.7`, and
 experimental P1/P2 schemas 8–9 without required physics presentation) are refused with the
-existing `"no longer reads"` message while remaining downloadable. The room writes schema **53**
-and `minSchema` 53 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
+existing `"no longer reads"` message while remaining downloadable. The room writes schema **54**
+and `minSchema` 54 (`minimumReaderForMatch`, `SCHEMA` in `shared/recording.ts`). This build still reads every schema from 10. Optional appearance
 descriptors on map buildings and obstacles (#584) are presentation-only and require no recording schema bump.
 Storage-only changes must preserve frozen gameplay fixtures.
 
@@ -19,6 +19,7 @@ Storage-only changes must preserve frozen gameplay fixtures.
 
 Each schema's change record is in [26.1](26.1-schema-history.md), newest first. Where a record also defines a field's current meaning, one sentence of the rule is quoted here with its link.
 
+- [Schema 54: the mine fuse (#2228)](26.1-schema-history.md#schema-54-the-mine-fuse-2228)
 - [Schema 53: the smooth tier field (#2228)](26.1-schema-history.md#schema-53-the-smooth-tier-field-2228)
 - [Schema 52: gladiator overhaul (#2223)](26.1-schema-history.md#schema-52-gladiator-overhaul-2223)
 - [Schema 51: loot schedules (#2064)](26.1-schema-history.md#schema-51-loot-schedules-2064)
@@ -73,7 +74,7 @@ input, including schema 24 archives with `setup.items`. Stored-frame playback ig
 object and still uses reader floor 20.
 
 For start-state reconstruction (#1284), `server/replay-start.js` requires a decoded archive from
-`CORE_FRAMES_SCHEMA` through `TICK_RECORDING_SCHEMA` (26 through 53), with matching rules,
+`CORE_FRAMES_SCHEMA` through `TICK_RECORDING_SCHEMA` (26 through 54), with matching rules,
 tick rate and planner version. Maps with containers require schema 51 or later for reconstruction.
 Before schema 45 it looks up the shipped content by ID. From 45
 it reads the recorded setup content and checks its ID against the header. It builds the match with the

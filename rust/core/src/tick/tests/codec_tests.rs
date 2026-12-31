@@ -281,9 +281,13 @@ fn rich_state() -> State {
         ready_at: 33,
         kind,
     };
-    state
-        .traps
-        .insert(TrapId(1), trap(TrapKind::Mine { spent: true }));
+    state.traps.insert(
+        TrapId(1),
+        trap(TrapKind::Mine {
+            spent: true,
+            warning: true,
+        }),
+    );
     state
         .traps
         .insert(TrapId(2), trap(TrapKind::Turret { aiming: true }));
@@ -1116,6 +1120,7 @@ fn sample_content() -> MatchRules {
                 trigger: 66.0,
                 blast: 121.0,
                 damage: 46.0,
+                fuse: 22,
             },
             turret: TurretTuning {
                 range: 651.0,

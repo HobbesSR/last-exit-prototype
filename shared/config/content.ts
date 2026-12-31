@@ -43,6 +43,7 @@ import set22 from './content/content-22.json' with { type: 'json' };
 import setBleed3 from './content/content-bleed-3.json' with { type: 'json' };
 import set23 from './content/content-23.json' with { type: 'json' };
 import setGladiators1 from './content/content-gladiators-1.json' with { type: 'json' };
+import setMineFuse1 from './content/content-mine-fuse-1.json' with { type: 'json' };
 
 /** The files, by id. A file's `id` must be the name it is listed under. */
 /** Typed as imported, so `simulation/content.ts` can check every file's keys at compile time (review 1742). */
@@ -82,6 +83,7 @@ export const CONTENT_FILES = {
   'content-bleed-3': setBleed3,
   'content-23': set23,
   'content-gladiators-1': setGladiators1,
+  'content-mine-fuse-1': setMineFuse1,
 };
 
 function deepFreeze<T>(value: T): T {

@@ -44,13 +44,14 @@ export function flameField(contentId = CONTENT_ID) {
     if (!(error instanceof RangeError)) throw error;
     content = defaultContent();
   }
-  const { range, cone } = content.traps.flame;
+  const { flame: { range, cone }, mine } = content.traps;
   const halfAngle = Math.acos(cone);
   // Keep the cuts in the jet inside the actual sector. The tips stop well short of
   // the far edge, leaving a clear band in which an actor and the limit both read.
   const jet = points => path(points.map(([u, v]) => ({ x: u * range, y: v * range * Math.sin(halfAngle) })));
   cachedId = contentId;
   cachedField = {
+    mine: { blast: mine.blast, fuse: mine.fuse ?? 1 },
     range, boundary: sector(range, halfAngle, 0), stripe: sector(range, halfAngle, 4),
     teeth: teeth(range, halfAngle),
     jet: jet([[0.08, 0], [0.21, -0.14], [0.3, -0.1], [0.49, -0.24], [0.43, -0.07],

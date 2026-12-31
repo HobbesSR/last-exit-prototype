@@ -310,8 +310,10 @@ pub struct Trap {
 
 #[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum TrapKind {
+    /// Once lit, it blows at `ready_at`.
     Mine {
         spent: bool,
+        warning: bool,
     },
     Turret {
         aiming: bool,

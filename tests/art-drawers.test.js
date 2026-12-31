@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { contentById } from '../shared/simulation/content.ts';
 
 // The Polygon and Run drawers (#1698 pilot; 29.4.1 "SVG art"): what each skin's schema reads, and the depot fenced
 // lot's run (#1697's proof region) drawn with two skins over the same outline record.
@@ -174,6 +175,15 @@ test('trap hardware uses the cached view pen and low LOD omits it', async () => 
   drawTraps(g, g, images, [{ ...traps[1], x: 25 }, { ...traps[2], aiming: true }, { ...traps[3], warning: true }], view);
   assert.ok(calls.length === 5 && calls.every(call => call[6].alert), 'roaming, aiming and warning light their hardware');
   assert.ok(effects.some(([op]) => op === 'strokeCircle'), 'the web shows once the spider leaves home');
+  const { blast, fuse } = contentById('content-mine-fuse-1').traps.mine, discs = [];
+  for (const cooldown of [fuse, 1]) {
+    calls.length = effects.length = 0;
+    drawTraps(g, g, images, [{ ...traps[0], warning: true, cooldown }], view, undefined, undefined, 'content-mine-fuse-1');
+    assert.equal(calls[0][6].alert, true, 'a lit mine lights its hardware');
+    assert.equal(effects.find(([op]) => op === 'strokeCircle')[1][2], blast, 'the ring marks the blast');
+    discs.push(effects.filter(([op]) => op === 'fillCircle').at(-1)[1][2]);
+  }
+  assert.ok(discs[0] === 0 && discs[1] > blast * 0.9, 'and fills as the fuse burns');
   const threads = () => effects.filter(([op]) => op === 'strokePoints');
   effects.length = 0;
   const roaming = [{ ...traps[1], x: 25 }];

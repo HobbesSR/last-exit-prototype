@@ -147,6 +147,7 @@ function deepFreeze<T>(value: T): T {
 //   1.5 times the bleed per hit with direct damage cut to match (`weaponDamageShift`, and the kits' melee damage).
 // content-23 adopts content-bleed-3 (#2215).
 // content-gladiators-1 (#2223) opts into the four pursuit kits, station drafts, timed rail and wall impacts.
+// content-mine-fuse-1 (#2228): opt-in fuse, long enough that running straight across a mine just clears its blast (14).
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 
