@@ -63,7 +63,8 @@ async function checkControls(browser, base) {
     await page.goto(`${base}/content-fixture`);
     const result = await page.evaluate(async ({ state, arenaMap, hunterId, a, b }) => {
       const { createHUDController } = await import('/hud-controller.js');
-      const { fillKitOptions, fillFollowOptions } = await import('/ui.js');
+      const { fillFollowOptions } = await import('/ui.js');
+      const { createKitPicker } = await import('/kit-picker.js');
       const $ = id => document.getElementById(id), noop = () => {};
       const hud = createHUDController({ selectSlot: noop, skill: noop, interact: noop, moveSlot: noop, dropSlot: noop, cancelPointerFire: noop, canDrag: () => false, toggleFullscreen: noop });
       const base = { state, arenaMap, playerId: state.players[0].id, view: 'play', savedReplay: null, selection: { moveFrom: null }, visibility: { directed: true } };
@@ -180,13 +181,21 @@ async function checkControls(browser, base) {
       hud.render({ ...gladiator, presentation: null }); const kitUnknown = [$('player-name').textContent, $('skill').dataset.tip];
       hud.destroy();
       // Kit options never send anything and fall back to the default, then the first, then nothing.
-      const select = document.createElement('select'); let events = 0;
-      select.addEventListener('change', () => events++); select.addEventListener('input', () => events++);
+      const grid = document.createElement('div');
+      let events = 0;
+      const picker = createKitPicker(grid, () => events++);
       const kits = list => ({ ...a, kits: list });
-      const kept = [fillKitOptions(select, a, 'frost'), [...select.options].map(o => o.textContent)];
-      const withoutBrawler = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'brawler')), 'brawler');
-      const withoutPyromaniac = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'pyromaniac')), 'gone');
-      const none = [fillKitOptions(select, kits([]), 'pyromaniac'), select.disabled];
+      const kept = [picker.render(a, 'frost'), [...grid.querySelectorAll('button')].map(b => b.textContent),
+        grid.querySelector('.kit-picker-summary').textContent];
+      const pursuit = grid.querySelector('[data-kit="hook"] img');
+      await pursuit.decode();
+      picker.render(kits(a.kits.map(({ pursuit, ...legacy }) => legacy)));
+      const hook = grid.querySelector('[data-kit="hook"] img');
+      await hook.decode();
+      if (hook.src === pursuit.src) throw new Error('Hook needs the costume of its own era');
+      const withoutBrawler = picker.render(kits(a.kits.filter(k => k.id !== 'brawler')), 'brawler');
+      const withoutPyromaniac = picker.render(kits(a.kits.filter(k => k.id !== 'pyromaniac')), 'gone');
+      const none = [picker.render(kits([]), 'pyromaniac'), !grid.querySelector('button')];
       const follow = document.createElement('select'), roster = [{ id: 'g', name: 'Hunter', role: 'gladiator', kit: 'frost' }];
       fillFollowOptions(follow, roster, a); const followA = follow.options[1].textContent;
       fillFollowOptions(follow, roster, null); const followUnknown = follow.options[1].textContent;
@@ -231,7 +240,7 @@ async function checkControls(browser, base) {
     assert.equal(result.spectatorHidden, true, 'a view without a local player hides the channel bar');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
     assert.deepEqual(result.kitUnknown, ['PYROMANIAC', '— (Q)']);
-    assert.deepEqual(result.kept, ['frost', ['Hook / Tow line', 'Sentinel / Quake', 'Wraith / Echo', 'Brawler / Sidestep']]);
+    assert.deepEqual(result.kept, ['frost', ['Hook', 'Sentinel', 'Wraith', 'Brawler'], 'Wraith / Echo']);
     assert.equal(result.withoutBrawler, 'hook');
     assert.equal(result.withoutPyromaniac, 'hook');
     assert.deepEqual(result.none, ['', true]);
@@ -298,9 +307,9 @@ export async function checkContentPresentation(browser) {
     const roomId = await owner.evaluate(() => window.arenaDebug().room), ownerId = await owner.evaluate(() => window.arenaDebug().me.id);
     assert.deepEqual(await owner.evaluate(() => ({
       auto: document.getElementById('auto-match').disabled, deploy: document.querySelector('#deploy-form .deploy').disabled,
-      kit: document.getElementById('kit').disabled, size: document.getElementById('map-size').disabled,
-    })), { auto: true, deploy: true, kit: true, size: true }, 'form creation and matchmaking wait for configuration');
-    assert.deepEqual(await texts(owner, '#kit option'), ['Loading kits…']);
+      size: document.getElementById('map-size').disabled,
+    })), { auto: true, deploy: true, size: true }, 'form creation and matchmaking wait for configuration');
+    assert.match(await owner.locator('#kit').textContent(), /Loading kits/);
     await owner.waitForFunction(() => document.getElementById('lobby-count').textContent === '1/3 contestants / 0/2 gladiators');
     assert.deepEqual(await texts(owner, '#lobby-contestants strong'), ['Runner'], 'the default callsign, not a placeholder read');
     assert.equal(await owner.evaluate(() => window.arenaDebug().content), 'browser-content-b');
@@ -308,14 +317,14 @@ export async function checkContentPresentation(browser) {
     // The room's own kits, in its lobby.
     await owner.locator('[data-lobby-role="gladiator"]').click();
     await owner.waitForFunction(() => !document.getElementById('lobby-kit').hidden && document.getElementById('lobby-gladiators').textContent.includes('Hook'));
-    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker']);
-    assert.equal(await owner.locator('#lobby-kit').inputValue(), 'hook');
+    assert.deepEqual(await texts(owner, '#lobby-kit [data-kit]'), ['Hook', 'Guard', 'Shade']);
+    assert.equal(await owner.locator('#lobby-kit [data-kit=hook]').getAttribute('aria-pressed'), 'true');
 
     // A retry loads the options and changes nothing about the room or the player in it.
     failConfig = false;
     await owner.evaluate(() => document.getElementById('config-retry').click());
-    await owner.waitForFunction(() => !document.getElementById('kit').disabled);
-    assert.deepEqual(await texts(owner, '#kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker']);
+    await owner.waitForFunction(() => document.querySelectorAll('#kit [data-kit]').length === 3);
+    assert.deepEqual(await texts(owner, '#kit [data-kit]'), ['Hook', 'Guard', 'Shade']);
     assert.deepEqual(await owner.$$eval('#map-size option', nodes => nodes.map(n => n.value)), ['12x6', '24x12', '36x18']);
     assert.deepEqual(await owner.evaluate(() => ({
       size: document.getElementById('map-size').value, seed: document.getElementById('seed').value, seedMax: document.getElementById('seed').max,
@@ -325,7 +334,7 @@ export async function checkContentPresentation(browser) {
     })), { size: '12x6', seed: '4217', seedMax: '2147483647', callsign: 16, roomNameLimit: false, help: 'At most 24 characters.', countdown: '15 seconds', auto: false, error: true });
     assert.equal(posts.length, 1, 'no second room');
     assert.deepEqual(await owner.evaluate(() => [window.arenaDebug().room, window.arenaDebug().me.id]), [roomId, ownerId], 'membership kept');
-    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker'], 'the deploy form does not relabel the room');
+    assert.deepEqual(await texts(owner, '#lobby-kit [data-kit]'), ['Hook', 'Guard', 'Shade'], 'the deploy form does not relabel the room');
 
     // An address naming a size the server does not author goes to it as given, and stays named in the form.
     const sized = await open(/status of 400/), sizedPosts = [];
@@ -378,7 +387,7 @@ export async function checkContentPresentation(browser) {
     assert.deepEqual(await texts(dev, '#dev-focus optgroup[label="Gladiators"] option'), ['ONE / Guard', 'TWO / Shade'], 'restored to live, with live labels');
 
     // The owner's live match runs and labels content B. The browser has no rules for B, so the station kits' ability labels stay out.
-    await owner.locator('#lobby-kit').selectOption('pyromaniac');
+    await owner.locator('#lobby-kit [data-kit=pyromaniac]').click();
     await owner.waitForFunction(() => window.arenaDebug().me?.kit === 'pyromaniac');
     await owner.getByRole('button', { name: 'Start match', exact: true }).click();
     await owner.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().tick > 3, null, { timeout: 120000 });

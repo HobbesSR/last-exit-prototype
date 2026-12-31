@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
 import { arena } from './helpers/arena.js';
+import { generatedMap } from './helpers/room-harness.js';
 import path from 'node:path';
 import { checkClientControllers } from './client-controllers.mjs';
 import { checkContentPresentation } from './content-presentation.mjs';
@@ -33,6 +34,8 @@ function hall(id, x, y) {
   };
 }
 const SCENES = {
+  // The kit and touch checks each need a fresh live arena, with no second generation in flight.
+  9: size => generatedMap(9, size),
   // Fixed-coordinate sight and projectile probes: one container of cover, two chargers and the exit.
   [SCENE.geometry]: () => scene({ obstacles: [{ id: 'visibility-fixture', kind: 'container', color: 0, x: 12080, y: 5930, w: 60, h: 140 }],
     chargers: [{ id: 'charger-0', x: 3000, y: 3000 }, { id: 'charger-1', x: 15000, y: 6600 }], exit: { x: 15400, y: 6600 } }),
@@ -47,7 +50,7 @@ const maps = createMapGenerator();
 let holdNextGeneration = false, failHeldGeneration = null;
 const failableMaps = (seed, size) => {
   // A held generation comes first: a page deploys with the seed of the room it was in, which may be a scene's.
-  if (!holdNextGeneration) return SCENES[seed] ? Promise.resolve(SCENES[seed]()) : maps.generate(seed, size);
+  if (!holdNextGeneration) return SCENES[seed] ? Promise.resolve(SCENES[seed](size)) : maps.generate(seed, size);
   holdNextGeneration = false;
   return new Promise((_resolve, reject) => { failHeldGeneration = () => reject(new Error('generation failure arranged by the browser suite')); });
 };
@@ -626,14 +629,19 @@ try {
   assert.equal(await page.locator('#panel-create').isVisible(), true, 'ArrowRight switches to Create Room');
   assert.equal(await page.locator('#tab-create').getAttribute('tabindex'), '0');
   await page.getByRole('button', { name: 'Gladiator', exact: true }).click();
-  await page.locator('#kit').selectOption('brawler');
+  await page.locator('#kit [data-kit=brawler]').click();
+  await page.locator('#seed').fill('9');
   await page.screenshot({ path: 'test-results/loadout.png' });
   await page.getByRole('button', { name: 'Deploy', exact: true }).click();
   await page.getByRole('button', { name: 'Start match', exact: true }).click();
-  await page.waitForFunction(() => window.arenaDebug().me?.kit === 'brawler' && window.arenaDebug().me?.role === 'gladiator');
+  // A waiting-yard player already wears the costume. Check it again after the real match starts.
+  await page.waitForFunction(() => {
+    const { phase, me } = window.arenaDebug();
+    return phase === 'live' && me?.kit === 'brawler' && me.role === 'gladiator';
+  });
   await page.waitForTimeout(300); await page.screenshot({ path: 'test-results/gladiator.png' });
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-  await ready(mobile, `${base}/?seed=4217`, tab => arrangeRifle(tab, 'browser-mobile-rifle'));
+  await ready(mobile, `${base}/?seed=9`, tab => arrangeRifle(tab, 'browser-mobile-rifle'));
   const mx = await mobile.evaluate(() => window.arenaDebug().me.x);
   const move = await mobile.getByRole('group', { name: 'Movement stick', exact: true }).boundingBox();
   await mobile.mouse.move(move.x + move.width / 2, move.y + move.height / 2); await mobile.mouse.down(); await mobile.mouse.move(move.x + move.width - 8, move.y + move.height / 2); await mobile.waitForTimeout(400); await mobile.mouse.up();
@@ -875,9 +883,9 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Join Night shift', exact: true }).isEnabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Dev view of Night shift', exact: true }).count(), 0);
   await page.screenshot({ path: 'test-results/room-browser.png' });
-  // Auto is matchmaking: pressing Enter in the callsign field on the Find & Join tab routes to autoMatch.
-  await page.locator('#role-preference').selectOption('gladiator');
-  await page.locator('#callsign').press('Enter');
+  // Auto uses the same role chosen for a created room.
+  await page.locator('[data-role=gladiator]').click();
+  await page.locator('#auto-match').click();
   await page.waitForFunction(() => document.getElementById('lobby-dialog').open && window.arenaDebug().me?.role === 'gladiator');
   const matchedRoom = await page.evaluate(() => window.arenaDebug().room);
   assert.equal(server.rooms.get(matchedRoom).matchmade, true);
@@ -887,8 +895,9 @@ try {
   assert.equal(await choice.locator('#lobby-kit').isVisible(), true, 'a gladiator sees their kit');
   // A kit picked in the lobby survives reselecting the role held and a spell as a contestant (#264 review);
   // the deploy dialog holds another kit, which neither may send.
-  assert.notEqual(await page.locator('#kit').inputValue(), 'frost');
-  await choice.locator('#lobby-kit').selectOption('frost');
+  assert.equal(await page.locator('#kit [data-kit=frost]').getAttribute('aria-pressed'), 'false');
+  await choice.locator('#lobby-kit [data-kit=frost]').focus();
+  await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.arenaDebug().me?.kit === 'frost');
   await choice.getByRole('button', { name: 'Gladiator', exact: true }).click();
   await choice.getByRole('button', { name: 'Contestant', exact: true }).click();
@@ -896,8 +905,8 @@ try {
   await choice.getByRole('button', { name: 'Gladiator', exact: true }).click();
   await page.waitForFunction(() => window.arenaDebug().me?.role === 'gladiator');
   assert.equal(await page.evaluate(() => window.arenaDebug().me.kit), 'frost');
-  assert.equal(await choice.locator('#lobby-kit').inputValue(), 'frost');
-  await page.screenshot({ path: 'test-results/lobby-choice.png' });
+  assert.equal(await choice.locator('#lobby-kit [data-kit=frost]').getAttribute('aria-pressed'), 'true');
+  assert.match(await choice.locator('.kit-picker-summary').innerText(), /Ice hunter/);
   server.rooms.get(matchedRoom).startsAt = Date.now() - 1;
   await page.waitForFunction(() => !document.getElementById('lobby-dialog').open && window.arenaDebug().phase === 'live' && window.arenaDebug().tick > 3, null, { timeout: 120000 });
   // A building's floor must sit under its walls: tiles replay drawings in the order recorded, and a floor

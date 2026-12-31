@@ -22,6 +22,7 @@ import { drawShapes } from './svg-art.js';
 import { point } from './attack-field.js';
 import { CAMERA_MARGIN, drawCameraMount } from './camera-mount.js';
 import { drawFlameField } from './flame-field.js';
+import { drawSilk, spiderPose } from './spider-web.js';
 import { OPEN_HATCH } from './palette.js';
 import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, TURRET, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
 
@@ -480,7 +481,18 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning
   let active;
   images.begin();
   for (const trap of traps) {
-    if (trap.spent || !lit(trap.x, trap.y)) continue;
+    if (trap.spent) continue;
+    if (trap.web) {
+      const pose = spiderPose(trap, view.tick);
+      drawSilk(webG, trap, pose, view, lod);
+      const away = (trap.x - trap.homeX) ** 2 + (trap.y - trap.homeY) ** 2 > 20 ** 2;
+      if ((trap.awake || away) && nearView(pose.x, pose.y, 30) && lit(pose.x, pose.y)) {
+        images.draw(ART_BINDINGS['trap.spider'], null, null, pose.x, pose.y, pose.heading,
+          { ink, alert: trap.awake, rimWidth: pen(26) }, shadow, { lod, tint: view.shine(pose.x, pose.y) });
+      }
+      continue;
+    }
+    if (!lit(trap.x, trap.y)) continue;
     const heading = trap.heading || 0, drawOpts = { lod, tint: view.shine(trap.x, trap.y) };
     if (trap.kind === 'mine') {
       const burning = trap.warning === true;
@@ -499,6 +511,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning
       const spiderInView = nearView(trap.x, trap.y, 30);
       if (!ringInView && !spiderInView) continue;
       if (ringInView) {
+        webG.setVisible(true);
         drawEffect(webG, WEB, { x: trap.homeX, y: trap.homeY }, { radius: 240, zoom, lowLod: lod !== 'high' });
       }
       if (spiderInView) {

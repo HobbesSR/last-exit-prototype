@@ -1,0 +1,74 @@
+{
+  "id": "content-26",
+  "extends": "content-25",
+  "hazardEscape": true,
+  "spiderWeb": { "speed": 0.65, "crawlTicks": 10 },
+  "searchLoot": {
+    "starWeaponChance": 0.35,
+    "starterRadius": 1800,
+    "starterLimit": 2,
+    "starterSpacing": 96
+  },
+  "gladiators": {
+    "draftChoices": 2,
+    "cardHealth": [11, 13, 26, 17, 17, 16, 32, 19, 13, 16],
+    "cardPower": [0.13, 0.1, 0.03, 0.06, 0.08, 0.08, 0, 0.04, 0.08, 0.07],
+    "recoverTicks": 50,
+    "respawn": {
+      "populationBands": 4,
+      "deathBands": 4,
+      "firstTicks": 200,
+      "lastTicks": 600,
+      "repeatTicks": 100,
+      "capTicks": 900
+    },
+    "impact": {
+      "softSpeed": 245,
+      "hardSpeed": 550,
+      "restitution": 0.48,
+      "safeSpeed": 340,
+      "damagePerSpeed": 0.21,
+      "maximumDamage": 72
+    },
+    "jet": {
+      "heatPerTick": 2.3,
+      "coolPerTick": 1.8,
+      "lockTicks": 36,
+      "speed": 495,
+      "turn": 0.24,
+      "ultimateSpeed": 575,
+      "ultimateTurn": 0.145,
+      "auraRadius": 105,
+      "auraDamage": 17
+    },
+    "ice": {
+      "duration": 34,
+      "decay": 12,
+      "slowPerMark": 0.2,
+      "shatter": 8,
+      "waveRange": 595,
+      "waveCos": 0.68,
+      "shield": 22,
+      "shieldDelay": 100,
+      "freeze": {
+        "ticks": 24,
+        "spikeRange": 760,
+        "spikeDamage": 48,
+        "spikeRadius": 7
+      }
+    },
+    "winch": {
+      "spread": 0.105,
+      "reload": 23,
+      "reset": 10
+    },
+    "punch": {
+      "chargeTicks": 13,
+      "dashSpeed": 505,
+      "lungeTicks": 7,
+      "force": 600,
+      "chargeBonus": 34,
+      "shockRadius": 120
+    }
+  }
+}

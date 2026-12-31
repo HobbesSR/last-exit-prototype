@@ -11,7 +11,9 @@ import { regionTypeLightFields } from './micro/lighting.ts';
 import { placeLiveHazards } from './hazards.ts';
 import { tierField as tierFieldBox } from './tier-field.ts';
 import { ROOM_PARAMS } from './room-params.ts';
-import { createGenerationContext } from '../shared/map/context.ts';
+import { createGenerationContext, type LootSpot } from '../shared/map/context.ts';
+import { itemRoll } from '../shared/loot-tiers.ts';
+import { distance } from '../shared/vector.ts';
 import { TRUNK_CLEARANCE_RADIUS, trunkSpill } from '../shared/map/trunk.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { CONTAINER_BODIES, checkContainerIds, trunkContainers } from '../shared/simulation/containers.ts';
@@ -27,11 +29,11 @@ import { attachPortalGraph } from '../shared/navigation/portal-graph.ts';
 import type { ArenaEdgeName, ChainMap, ChainParams, TierFieldName } from './macro/src/chain/types.ts';
 import type { ChainLibrary } from './macro/src/chain/library.ts';
 import { CONTAINER_FOOTPRINTS } from './kernel/contract.ts';
-import type { BuiltMap, RegionElement } from './micro/types.ts';
+import type { BuiltMap, LootSite, RegionElement } from './micro/types.ts';
 import type { Box, ChargerId, Container, ContainerId, GameMap, ItemKind, LightingAppearance, MatchContent, NodeId, StationId, Vec2 } from '../shared/types.ts';
 
 /** Names live placement policy without changing the chain library or strategies. */
-const LIVE_MAP_VERSION = 'chain-live-17';
+const LIVE_MAP_VERSION = 'chain-live-18';
 /** Departure's exits: each is one slot, so three exits hold the three escapes (F-03, 17.8). */
 const LIVE_EXIT_COUNT = 3;
 const TRANSIT_STATION_COUNT = 6;
@@ -185,6 +187,34 @@ export function liveMismatch(map: Pick<ChainMap, 'layout' | 'library' | 'cellSiz
   return differs ? [`the map isn't the one its seed generates (${differs.replace(' rebuilt, ', ' from the seed, ').replace(/ stored$/, ' here')})`] : [];
 }
 
+// A first search still means entering a building. Ruins sites are inside surviving rooms
+// even where the roof is missing. Use at most one spare site per house or unroofed ruin.
+function openingWeapons(rules: MatchContent['searchLoot'], spawns: Vec2[], spots: LootSpot[], sites: LootSite[], ruins: Set<string>) {
+  const selected = new Set<number>();
+  if (!rules) return selected;
+  const guns: Vec2[] = [];
+  const candidates: { index: number; room: string; range: number }[] = [];
+  for (const [index, spot] of spots.entries()) {
+    const { kind, labels } = sites[index]!;
+    if (kind === 'starred-case' || labels?.includes('weapon')) guns.push(spot);
+    if (kind || labels?.length !== 1 || !['common', 'ammo', 'consumable'].includes(labels[0]!)) continue;
+    const room = spot.buildingId ?? spot.nodeId;
+    if (!room || (!spot.buildingId && !ruins.has(room))) continue;
+    const range = Math.min(...spawns.map(spawn => distance(spot, spawn)));
+    if (range <= rules.starterRadius) candidates.push({ index, room, range });
+  }
+  const searched = new Set<string>();
+  for (const { index, room } of candidates.sort((a, b) => a.range - b.range)) {
+    if (selected.size >= rules.starterLimit) break;
+    const spot = spots[index]!;
+    if (searched.has(room) || guns.some(gun => distance(spot, gun) < rules.starterSpacing)) continue;
+    searched.add(room);
+    selected.add(index);
+    guns.push(spot);
+  }
+  return selected;
+}
+
 /** Accept completed region results; keep their geometry and site coordinates authoritative. `light` is what macro's library chose (`macroLighting`), and `field` the smooth tier field, if any (`tier-field.ts`). */
 export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, content: MatchContent = defaultContent(), light: LightingAppearance = {}, field?: Box): GameMap {
   const context = createGenerationContext(seed), { map } = context;
@@ -238,15 +268,21 @@ export function liveMapFromBuilt(seed: number, built: BuiltMap<RegionElement>, c
   const lootSites = built.regions.flatMap(region => region.loot);
   const catalogue = itemCatalogue(content);
   const hasTool = catalogue.some(item => item.kind === 'tool');
+  const search = catalogue.some(item => item.kind === 'weapon') ? content.searchLoot : undefined;
+  const ruins = new Set(built.regions.filter(region => region.brief.type === 'ruins').map(region => region.brief.id));
+  const starters = openingWeapons(search, spawns, context.spots, lootSites, ruins);
   const hasBatteryVariants = catalogue.filter(item => item.kind === 'battery').length > 1;
   const containers: Container[] = [];
   for (const [i, spot] of context.spots.entries()) {
     const site = lootSites[i]!;
     const id = site.id ?? `${spot.nodeId ?? 'region'}:loot-${i}`;
-    const labels = [...(site.labels ?? [])];
-    const schedule = site.table as LootScheduleName;
+    // Independent of the tier and definition draws. Opening or moving another case cannot affect this one.
+    const high = site.kind === 'starred-case' && search && itemRoll(seed, JSON.stringify([id, 'star'])) < search.starWeaponChance;
+    const starter = starters.has(i);
+    const labels = high || starter ? ['weapon'] : [...(site.labels ?? [])];
+    const schedule = high ? 'high' : starter ? 'starter' : site.table as LootScheduleName;
     if (site.kind !== undefined) {
-      if (site.kind === 'starred-case' && hasTool && !labels.includes('tool')) labels.push('tool');
+      if (site.kind === 'starred-case' && !high && hasTool && !labels.includes('tool')) labels.push('tool');
       // Builders reserved the kind's authored footprint, not the body (#1535); a body that outgrew it needs a new footprint.
       // Both are compared unturned: a turn rotates the body and the footprint together (#1798).
       const { hx, hy } = CONTAINER_BODIES[site.kind], footprint = CONTAINER_FOOTPRINTS[site.kind];

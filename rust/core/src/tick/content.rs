@@ -221,6 +221,9 @@ pub struct MatchRules {
     /// Gladiators remember and investigate seen blood, then search locally (#1633).
     #[layout(optional)]
     pub blood_search: bool,
+    /// Both bot roles route out of danger before pursuing other goals.
+    #[layout(optional)]
+    pub hazard_escape: bool,
 }
 
 /// What the rules need that content does not state.
@@ -361,6 +364,7 @@ impl MatchRules {
             portals: self.hunter_planning.is_some(),
             selectable_transit: self.transit.is_some(),
             blood_search: self.blood_search,
+            hazard_escape: self.hazard_escape,
             roster,
         }
     }

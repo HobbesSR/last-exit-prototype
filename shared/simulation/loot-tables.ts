@@ -10,6 +10,7 @@ type SpatialSchedule = readonly [TierWeights, TierWeights, TierWeights, TierWeig
 export const LOOT_SCHEDULES = {
   common: [1, 0, 0, 0, 0, 0],
   starter: [0, 1, 0, 0, 0, 0],
+  high: [0, 0, 0, 20, 50, 30],
   general: [
     [0, 70, 25, 5, 0, 0],
     [0, 35, 45, 18, 2, 0],

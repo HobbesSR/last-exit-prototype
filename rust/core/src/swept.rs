@@ -126,7 +126,7 @@ impl<'a> Prepared<'a> {
     }
 }
 
-fn cross(p: [f64; 2], q: [f64; 2], r: [f64; 2]) -> f64 {
+pub(crate) fn cross(p: [f64; 2], q: [f64; 2], r: [f64; 2]) -> f64 {
     (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
 }
 

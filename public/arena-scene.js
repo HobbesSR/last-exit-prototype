@@ -27,6 +27,7 @@ import {
   FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
+import { trapSightPoints } from './spider-web.js';
 
 /**
  * The arena's Phaser scene: lifecycle, input, the camera and its eased eye, sight and shade, and the
@@ -62,7 +63,7 @@ export function makeArenaScene(api) {
       this.gateImages = new PointImages(this, gateShadowLayer, gateLayer, this.art);
       const sensorShadowLayer = this.add.container(0, 0), sensorLayer = this.add.container(0, 0);
       this.sensorImages = new PointImages(this, sensorShadowLayer, sensorLayer, this.art);
-      this.shade = this.add.graphics(); this.dynamic = this.add.graphics();
+      this.shade = this.add.graphics(); this.silk = this.add.graphics(); this.dynamic = this.add.graphics();
       // Event light (#594) adds onto the ground below the shade, so a glow spilling past a wall dims
       // with the terrain there, and below actors and items, whose identity colors it must not tint.
       this.eventLight = this.add.graphics().setBlendMode('ADD');
@@ -88,7 +89,7 @@ export function makeArenaScene(api) {
       // Blood decals lie on the ground, under the shade, so a known decal out of sight dims with the terrain (#1558).
       const bloodLayer = this.add.container(0, 0);
       this.bloodDecals = new BloodDecals(this, bloodLayer); this.bloodMemory = new Map();
-      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.attacks, this.actorRoles]);
+      this.world.add([this.decor, bloodLayer, this.fixtures, gateShadowLayer, gateLayer, sensorShadowLayer, sensorLayer, this.eventLight, this.shade, this.silk, this.dynamic, propShadowLayer, propLayer, caseShadowLayer, caseLayer, pickupShadowLayer, pickupLayer, trapShadowLayer, trapLayer, this.foreground, this.attacks, this.actorRoles]);
       this.roofs = new Map(); this.roofMembers = new Map(); this.covers = []; this.roofCovers = new Map(); this.insideBlend = 0;
       this.overheadLayer = this.add.container(0, 0);
       this.overheadCanopies = this.add.container(0, 0); this.overheadRoofs = this.add.container(0, 0);
@@ -545,7 +546,7 @@ export function makeArenaScene(api) {
         ...(api.minimapPlayers?.() ?? state.players),
         ...(state.bodies ?? []),
         ...state.items.map(item => itemBodies.get(item.id) ?? item),
-        ...(state.hookFlights ?? []), ...(state.traps ?? []), ...this.shots, ...state.effects,
+        ...(state.hookFlights ?? []), ...trapSightPoints(state.traps ?? [], view.tick), ...this.shots, ...state.effects,
         // Each exit's pad: whether it is lit decides if a fogged view learns that it is spent (15).
         ...mapExits(map),
         // Classify static interaction points in the same fog pass as moving cases.
@@ -587,9 +588,11 @@ export function makeArenaScene(api) {
       const g = this.dynamic; g.clear();
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
-      this.attacks.clear().setVisible(false);
-      if (fogged) this.attacks.setMask(this.attackMask);
-      else this.attacks.clearMask();
+      for (const layer of [this.silk, this.attacks]) {
+        layer.clear().setVisible(false);
+        if (fogged) layer.setMask(this.attackMask);
+        else layer.clearMask();
+      }
       if (journey) {
         this.drawJourney(journey);
         stop('render.frame');
@@ -635,7 +638,7 @@ export function makeArenaScene(api) {
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
       start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, this.colors, trapRules); stop('render.sensors');
       start('render.exits'); drawExits(fixed, mapExits(map), this.spentExits, view); stop('render.exits');
-      start('render.traps'); drawTraps(g, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, trapRules); stop('render.traps');
+      start('render.traps'); drawTraps(this.silk, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, trapRules); stop('render.traps');
       start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);

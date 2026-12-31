@@ -332,6 +332,7 @@ impl Movement {
                         .at(position[0], position[1])
                         .into_iter()
                         .map(|i| &self.surfaces[i as usize]),
+                    view.start.hazard_map.webs.values(),
                     MotorInput {
                         kind: id.kind,
                         position,

@@ -63,7 +63,7 @@ test('a game maps to a setup whose IDs and bodies follow the arrangement', async
     assert.deepEqual(ids.propLabels, ['a', 'b']);
     assert.deepEqual(state.stations.map(x => x.value.kind), ['charging', 'transit', 'transit']);
     assert.deepEqual(state.gates.map(g => g.value.position), [[400, 300], [700, 300]]);
-    assert.deepEqual(state.traps[1].value.kind, { kind: 'spider', home: [1260, 310], target: null });
+    assert.deepEqual(state.traps[1].value.kind, { kind: 'spider', home: [1260, 310], target: null, emergeAt: 0 });
     assert.equal(state.traps[0].value.readyAt, s.tick + 3);
     // The match's own content crosses as it is, and the core derives its tuning from it (docs/27.5 stage 8).
     assert.equal(setup.content, s.content);

@@ -16,6 +16,7 @@ import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
 import { cameraHeadings } from './security-cameras.ts';
+import { spiderWebs } from './spider-web.ts';
 import { actorWord, bodyOrder } from './tick-codec.ts';
 import { getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
 import { WordReader, WordWriter } from './words.ts';
@@ -180,6 +181,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
   return {
     setup: { seed: s.seed, timeLimit: s.timeLimit, opening, bodies: bodies.sort((a, b) => bodyOrder(a.id, b.id)),
       hazardAreas: s.map.hazards.map(h => [h.x, h.y, h.w, h.h]),
+      webs: spiderWebs(s.map, s.traps, s.content.spiderWeb),
       wall: true,
       // Actors and spots lie inside the map's box (the old collision test's first condition).
       bounds: [0, 0, s.map.width, s.map.height],

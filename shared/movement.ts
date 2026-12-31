@@ -61,6 +61,10 @@ function nearbyShapes(map: CollisionMap, x: World, y: World, radius: World): Set
       for (const shape of buckets.get(`${bx},${by}`) || []) found.add(shape);
   return found;
 }
+/** Static attachment surfaces, using the collision index prepared for this map. */
+export function obstacleShapesNear(map: CollisionMap, x: World, y: World, radius: World): Shape[] {
+  return [...nearbyShapes(map, x, y, radius)].filter(c => nearBounds(c.box, x, y, radius)).map(c => c.shape);
+}
 /**
  * The map's collision data as flat arrays for the Rust core (`rust/core/src/collision.rs`, #1233), which
  * answers `canOccupy` from them: `width, height, cellSize, cols, rows` and the playable cells; then each

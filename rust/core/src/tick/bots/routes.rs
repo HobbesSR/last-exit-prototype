@@ -19,6 +19,11 @@ const BUDGET: usize = 100_000;
 const REPAIR_BUDGET: usize = 500;
 const AVOID_TTL: Tick = 60;
 
+/// Emergency goals may start on the current tick while retaining the shared search budget.
+pub(super) fn urgent_index(tick: Tick) -> usize {
+    (REPATH - tick % REPATH) as usize
+}
+
 struct Plan {
     goal: Point,
     from: Point,

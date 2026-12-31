@@ -303,6 +303,7 @@ fn rich_state() -> State {
         trap(TrapKind::Spider {
             home: [3.0, 3.0],
             target: Some(A),
+            emerge_at: 0,
         }),
     );
     state.traps.insert(
@@ -310,6 +311,7 @@ fn rich_state() -> State {
         trap(TrapKind::Spider {
             home: [3.0, 3.0],
             target: None,
+            emerge_at: 0,
         }),
     );
     for (n, kind) in [StationKind::Charging, StationKind::Transit]
@@ -965,6 +967,7 @@ fn a_richer_snapshot_decodes_as_setup_tables() {
         state: snapshot.state.clone(),
         bodies: BTreeMap::new(),
         hazard_areas: Vec::new(),
+        webs: BTreeMap::new(),
         wall: false,
         entry_x: 0.0,
         roster: Vec::new(),
@@ -1205,6 +1208,7 @@ fn sample_content() -> MatchRules {
         hunter_planning: Some(HunterPlanning::Portals),
         transit: Some(TransitChoice::Selectable),
         blood_search: true,
+        hazard_escape: true,
     }
 }
 
@@ -1353,6 +1357,7 @@ fn sample_setup() -> Setup {
             (BodyId::Item(ItemId(9)), loot),
         ]),
         hazard_areas: vec![[1.0, 2.0, 3.0, 4.0]],
+        webs: BTreeMap::new(),
         wall: true,
         entry_x: 123.5,
         roster: Vec::new(),
@@ -1645,7 +1650,8 @@ fn an_opening_resolves_its_labels_and_countdowns() {
         spider.kind,
         TrapKind::Spider {
             home: [3.0, 4.0],
-            target: Some(A)
+            target: Some(A),
+            emerge_at: 0,
         }
     );
     assert_eq!(
@@ -1868,7 +1874,13 @@ fn a_match_derives_its_tuning_from_its_content() {
     assert_eq!(Some(hazards.burn), content.burn);
 
     let bots = content.bots(Vec::new());
-    assert!(bots.hearing && bots.portals && bots.selectable_transit && bots.blood_search);
+    assert!(
+        bots.hearing
+            && bots.portals
+            && bots.selectable_transit
+            && bots.blood_search
+            && bots.hazard_escape
+    );
     assert!(bots.hunting == Some(Hunting::Front));
 }
 
@@ -1881,6 +1893,7 @@ fn a_rule_the_content_leaves_out_is_off() {
     content.world_physics.drop_reserve = 0;
     content.hazard_close_lead_ticks = 0;
     content.blood_search = false;
+    content.hazard_escape = false;
     (content.reloading, content.death_blood) = (None, None);
     (content.explosive_barrel, content.bleed) = (None, None);
     (content.burn, content.hearing) = (None, None);
@@ -1888,7 +1901,13 @@ fn a_rule_the_content_leaves_out_is_off() {
     (content.hearing_response, content.hunting) = (None, None);
     content.hunter_planning = None;
     let bots = content.bots(Vec::new());
-    assert!(!(bots.hearing || bots.portals || bots.selectable_transit || bots.blood_search));
+    assert!(
+        !(bots.hearing
+            || bots.portals
+            || bots.selectable_transit
+            || bots.blood_search
+            || bots.hazard_escape)
+    );
     assert!(bots.hunting.is_none());
     let (scenario, combat, ..) = setup.into_scenario(Handles::default());
     assert_eq!(scenario.hazard_wall.unwrap().close_tick, 25);

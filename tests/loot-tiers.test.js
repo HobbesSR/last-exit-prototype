@@ -78,6 +78,7 @@ test('a site snaps to one of the two mixes beside it, in proportion, the same wa
   assert.deepEqual([...rows].sort(), [1, 2], 'another seed can roll it the other way');
   assert.equal(siteMix({ width: 1000, height: 500 }, 17, { ...site, x: 199 }), 1, 'without a field the zone alone decides');
   assert.equal(siteWeights(map, 1, { ...site, schedule: 'common' }), LOOT_SCHEDULES.common, 'a fixed schedule has one row');
+  assert.deepEqual(siteWeights(map, 1, { ...site, schedule: 'high' }), [0, 0, 0, 20, 50, 30]);
 });
 
 test('weighted draws match each mix over many samples and never pick a zero weight', () => {
@@ -120,9 +121,16 @@ test('live ground loot applies common tiers and only a tiered weapon takes its t
   // A rolled bandage lies on the map (chain-live-6, #1558), and content without the bandage refuses it.
   assert.ok(plain.items.some(i => i.kind === 'bandage'));
   assert.throws(() => createGameRecord(9, structuredClone(map), contentById('content-16')), /Invalid map item .* payload for content-16/);
-  // The default has tools (content-18, #1590), so the room's starred cases roll them too: each carries the Tool label.
   const starred = map.containers.filter(c => c.kind === 'starred-case');
-  assert.ok(starred.length > 0 && starred.every(c => c.labels.includes('tool')), 'every starred case can roll a tool');
+  const high = starred.filter(c => c.schedule === 'high');
+  assert.ok(high.length > 0 && high.length < starred.length, 'seed 9 has both kinds of star');
+  assert.ok(starred.filter(c => c.schedule !== 'high').every(c => c.labels.includes('tool')));
+  for (const site of high) {
+    assert.deepEqual(site.labels, ['weapon']);
+    const gun = rollLoot(definitions, map, 9, site);
+    assert.equal(gun.kind, 'weapon');
+    assert.ok(gun.tier >= 3);
+  }
 });
 
 test('weapon quality is explicit: the default content assigns none and consumes the same RNG and item ids', () => {

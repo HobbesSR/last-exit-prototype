@@ -7,17 +7,23 @@ import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js'
 import { canOccupy } from '../shared/movement.ts';
 import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
 import { MAX_INPUT_LEAD_TICKS } from '../shared/wire-schema.generated.ts';
-import { generatedMap, reusedMap } from './helpers/room-harness.js';
+import { generatedMap, reusedMap, roomPolicyMap } from './helpers/room-harness.js';
 import { stateOf } from '../shared/simulation/tick.ts';
 import { hydrateFrame } from '../shared/relational-frame.ts';
 import { readServerMessage } from '../shared/wire-schema.ts';
 
 await mkdir('test-results', { recursive: true });
-// Keep the lighting and camera scene. For the lobby handoffs, a random Auto
-// seed must not put a full map build between the countdown and the first tick.
+// Keep the original lighting and camera scene. The handoffs need a roster and one empty
+// charger for the ambush. Building a second full navigation mesh on this inline server
+// stalls the first room long enough to deliver several seconds of inputs in one burst.
 const { server, base, browser, close } = await serveDevWithBrowser({
   roomThreads: false,
-  generateMap: (seed, size) => seed === 4217 ? generatedMap(seed, size) : reusedMap(seed, size),
+  generateMap(seed, size) {
+    if (seed === 4217) return generatedMap(seed, size);
+    const map = roomPolicyMap(seed);
+    map.chargers.push({ id: 'charger-0', x: 768, y: 576 });
+    return map;
+  },
 });
 const errors = [];
 const watch = page => {
@@ -159,11 +165,18 @@ try {
   const session = [...room.clients].find(client => client.playerId === subject);
   const { deliver, datagram } = session;
   await profileAfresh();
+  await page.waitForFunction(() => window.arenaProfile().series.find(row => row.name === 'net.stateGap')?.calls >= 2);
   session.deliver = (payload, droppable) => droppable ? false : deliver(payload, droppable);
   session.datagram = () => false;
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  session.deliver = deliver;
-  session.datagram = datagram;
+  try {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    // Ignore in-flight samples from before the hold. The socket keeps its last receipt
+    // time across profiler resets, so only the first new frame can report this gap.
+    await profileAfresh();
+  } finally {
+    session.deliver = deliver;
+    session.datagram = datagram;
+  }
   await page.waitForFunction(() => window.arenaProfile().series.find(row => row.name === 'net.stateGap')?.calls >= 5);
   const withheld = await gaps();
   assert.ok(withheld.max >= 800, `a withheld second is measured on the live socket in the dev view: ${JSON.stringify(withheld)}`);
@@ -387,7 +400,7 @@ try {
   await dev.close();
 
   // The lobby browser (#254) offers a dev view of a listed room under this policy. The role Join uses
-  // is the dialog's own choice: entering a dev view, or Auto with no preference, must not replace it.
+  // is the dialog's own choice, which also applies to Auto after entering a dev view.
   const named = await (await fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"seed":9,"name":"Night shift"}' })).json();
   const browse = async () => {
     await clickArenaAction(page, 'Lobbies');
@@ -413,7 +426,7 @@ try {
   await settle(7); assert.equal(await shown(), null, 'a room transition abandons a pending load');
   await page.evaluate(() => { window.fetch = window.realFetch; });
   await browse();
-  await page.locator('#role-preference').selectOption('any');
+  await page.locator('[data-role=contestant]').click();
   await page.getByRole('button', { name: 'Auto', exact: true }).click();
   await page.waitForFunction(() => document.getElementById('lobby-dialog').open && window.arenaDebug().me);
   // Stepped out to the dev view from the lobby (it is not modal, #236), the start must not lay the player's

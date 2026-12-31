@@ -71,6 +71,16 @@ export const TURRET = { travel: 8, ticks: 3 };
 /** A lit mine: the blast's reach at once, and a disc that fills it as the fuse burns down. */
 export const FUSE_REACH = [disc('warning', 0.12), { ...ring('warning', 3, 1), pen: true }];
 export const FUSE_BURN = [disc('blast', 0.4)];
+export const SILK = {
+  edge: colour('shell'), thread: colour('web'), taut: colour('flash'), knot: colour('warning'),
+  rest: .56, warning: .95, anchorRadius: 2.2,
+  edgeAlpha: .68, strandAlpha: .81, penScale: .38, minPixels: .85,
+  loops: [.3, .59, .84], sag: .17,
+  hub: { seam: .58, floor: .43, depth: .53 },
+  // Interior pins in edge order from seam B, across the floor, then back to seam A.
+  pins: { right: .63, floor: [.34, .7], left: .5 },
+  crawl: { steps: 5, sway: 1.4, turn: .12 },
+};
 export const WEB = [
   ring('web', 1.5, 0.29),
   { shape: 'spokes', colour: colour('web'), alpha: 0.22, width: 1, count: 8, detail: true },

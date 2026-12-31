@@ -27,12 +27,22 @@ pub(super) struct HazardMap {
     areas: Vec<[f64; 4]>,
     grid: Grid,
     wall: Option<Wall>,
+    pub(super) webs: BTreeMap<TrapId, SpiderWeb>,
 }
 
 impl HazardMap {
-    pub(super) fn new(areas: Vec<[f64; 4]>, wall: Option<Wall>) -> Self {
+    pub(super) fn new(
+        areas: Vec<[f64; 4]>,
+        wall: Option<Wall>,
+        webs: BTreeMap<TrapId, SpiderWeb>,
+    ) -> Self {
         let grid = Grid::for_bounds(areas.iter().copied());
-        Self { areas, grid, wall }
+        Self {
+            areas,
+            grid,
+            wall,
+            webs,
+        }
     }
 
     pub(super) fn wall_at(&self, tick: Tick) -> Option<f64> {
@@ -274,9 +284,7 @@ impl HazardRules {
                     self.flame
                         .resolve(&targets, id, &mut trap, offset, self.burn.flame, effects)
                 }
-                TrapKind::Spider { home, target } => self
-                    .spider
-                    .resolve(&targets, id, &mut trap, home, target, effects),
+                TrapKind::Spider { .. } => self.spider.resolve(&targets, id, &mut trap, effects),
             };
             if trap != previous {
                 effects.lifecycle.push(Lifecycle::UpdateTrap { id, trap });
@@ -299,6 +307,17 @@ impl Targets<'_, '_> {
         origin: Point,
         eligible: impl Fn(ActorId, Point, f64) -> bool,
     ) -> Option<(ActorId, Point)> {
+        self.closest_contact(trap, origin, |id, at, range| {
+            eligible(id, at, range) && self.sight.line_clear(origin, at)
+        })
+    }
+
+    fn closest_contact(
+        &self,
+        trap: TrapId,
+        origin: Point,
+        eligible: impl Fn(ActorId, Point, f64) -> bool,
+    ) -> Option<(ActorId, Point)> {
         let contest = TARGET_CONTEST ^ u64::from(trap.0);
         let rank = |id| {
             (
@@ -310,8 +329,7 @@ impl Targets<'_, '_> {
             .iter()
             .filter_map(|&(id, at)| {
                 let range = distance(origin, at);
-                (eligible(id, at, range) && self.sight.line_clear(origin, at))
-                    .then_some((id, at, range))
+                eligible(id, at, range).then_some((id, at, range))
             })
             .min_by(|&(a, _, da), &(b, _, db)| {
                 da.total_cmp(&db).then_with(|| rank(a).cmp(&rank(b)))
@@ -547,26 +565,63 @@ impl SpiderTuning {
         targets: &Targets<'_, '_>,
         id: TrapId,
         trap: &mut Trap,
-        home: Point,
-        target: Option<ActorId>,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
-        let target = target
+        let TrapKind::Spider {
+            home,
+            target,
+            emerge_at,
+        } = trap.kind
+        else {
+            unreachable!()
+        };
+        let tick = targets.start.tick;
+        let web = targets.start.hazard_map.webs.get(&id);
+        let retained = target
             .filter(|&actor| {
                 targets.start.state.active(actor)
                     && targets.start.state.actors[&actor].hunter.is_none()
             })
             .and_then(|actor| Some((actor, targets.solved.position(BodyId::Actor(actor))?)))
-            .filter(|&(_, at)| distance(home, at) < self.leash)
-            .or_else(|| {
-                targets.nearest(id, trap.position, |target, at, _| {
-                    distance(home, at)
-                        < targets
-                            .start
-                            .reaches()
-                            .from_point(self.acquire, target.kind)
-                })
-            });
+            .filter(|&(_, at)| distance(home, at) < self.leash);
+        let target = retained.or_else(|| {
+            if let Some(web) = web {
+                // A runner can round a corner on the last substep. The silk felt
+                // the crossing, but the grapple still needs a clear line below.
+                return targets.closest_contact(id, home, |actor, _, range| {
+                    actor.kind == ActorKind::Contestant
+                        && range < self.leash
+                        && targets
+                            .solved
+                            .path(BodyId::Actor(actor))
+                            .is_some_and(|path| path.windows(2).any(|p| web.touches(p[0], p[1])))
+                });
+            }
+            targets.nearest(id, trap.position, |target, at, _| {
+                distance(home, at)
+                    < targets
+                        .start
+                        .reaches()
+                        .from_point(self.acquire, target.kind)
+            })
+        });
+        if let Some(web) = web
+            && let Some((actor, at)) = target
+            && (tick < emerge_at
+                || (retained.is_none() && distance(home, trap.position) <= SPIDER_REACHED))
+        {
+            trap.heading = heading(home, at);
+            trap.position = home;
+            return TrapKind::Spider {
+                home,
+                target: Some(actor),
+                emerge_at: if tick < emerge_at {
+                    emerge_at
+                } else {
+                    tick.saturating_add(web.crawl_ticks)
+                },
+            };
+        }
         let destination = target.map_or(home, |(_, at)| at);
         trap.heading = heading(trap.position, destination);
         if distance(trap.position, destination) > SPIDER_REACHED {
@@ -576,7 +631,6 @@ impl SpiderTuning {
                 trap.position = next;
             }
         }
-        let tick = targets.start.tick;
         if let Some((actor, at)) = target
             && tick >= trap.ready_at
             && distance(trap.position, at)
@@ -600,6 +654,7 @@ impl SpiderTuning {
         TrapKind::Spider {
             home,
             target: target.map(|(actor, _)| actor),
+            emerge_at: 0,
         }
     }
 }

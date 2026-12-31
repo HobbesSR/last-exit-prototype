@@ -2,7 +2,10 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default [`content-25`](../shared/config/content/content-25.json) adds proximity-triggered jets, leading turrets, directional cameras and
+The default [`content-26`](../shared/config/content/content-26.json) adds [escape goals for bots](18-bot-intelligence.md#escaping-the-hazard-wall-2251),
+[early weapons and high-tier stars](14.1-equipment-and-loot.md#opening-searches-and-starred-cases),
+[two-card drafts](14.2-gladiator-overhaul.md#deaths-and-drafts) and [contact webs](#traps).
+Its parent [`content-25`](../shared/config/content/content-25.json) adds proximity-triggered jets, leading turrets, directional cameras and
 the [Ice hunter's freeze and shatter](14.2-gladiator-overhaul.md#pursuit) (#2248). Its parent `content-24` (Corey, 2026-12-30:
 "I want all preview content merged and live", "including the gladiator kits") adopts
 `content-gladiators-1`, the [four pursuit kits](14.2-gladiator-overhaul.md) with 15 contestants and three gladiators (#2223), and
@@ -341,8 +344,13 @@ For the hunter exclusions, in the default since `content-24`, see
   to 10 ticks of warning and 40 of flame even if the runner leaves. It deals 6 damage on ignition and every five ticks
   thereafter to exposed targets in the cone. After 80 ticks of rest it can trigger again. Cover clips both the tell
   and the fire. Earlier sets use a 160-tick clock with 40 ticks each of warning and fire, and turrets aim directly.
-- **Spiders** acquire within 240, release beyond 360 from home and grapple within 150 for 10 damage plus 30 ticks of
-  movement slowdown on a 50-tick cooldown.
+- **Spiders** in `content-26` wake when a contestant's centre touches the mesh or crosses its side strand,
+  including between solved substeps. The mesh multiplies ordinary walking speed by 0.65 once at tick start.
+  The strand only alerts. A spider at home takes 10 ticks to crawl from its seam before it can move or hit.
+  The first contact chooses the closest eligible runner to home. A retained target keeps priority until inactive or
+  360 units from home. A grapple requires sight within 150 and deals 10 damage plus 30 ticks of movement
+  slowdown on a 50-tick cooldown. Earlier sets acquire by sight within 240. See the
+  [attachment and warning checks](reports/issue-2258/README.md).
 
 <a id="mine-fuse"></a>**Mine fuse (#2228).** Corey, 2026-12-30: "if a contestant moves over a mine across its full diameter perfectly
 at maximum default contestant speed, they should just barely miss being caught by the explosion."
@@ -420,7 +428,7 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-17` (`map/live.ts`): the authored chain library at
+Live matches use `chain-live-18` (`map/live.ts`), with the [search-site rules](14.1-equipment-and-loot.md#opening-searches-and-starred-cases) on the authored chain library at
 48 world units per cell, on the diamond zone plan (55). Since `chain-live-17` a room also asks for the
 [rounded edge](55-zone-plans.md#rounded-edge), the [smooth tier field](14.1-equipment-and-loot.md#smooth-tier-field), region yards,
 hazard sites and scene lighting ([22.3](22.3-server.md#region-playtests)), which the chain itself leaves off. A map is 37,824 by

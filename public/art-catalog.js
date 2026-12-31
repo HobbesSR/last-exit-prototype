@@ -370,5 +370,7 @@ export const MINIMAP_ART = Object.freeze({
   self: { role: 'minimap.self', shape: 'dot', radius: 3.5 },
   gladiator: { role: 'minimap.gladiator', shape: 'dot', radius: 2 },
   contestant: { role: 'minimap.contestant', shape: 'dot', radius: 2 },
+  spotted: { role: 'minimap.spotted', shape: 'dot', radius: 3.5, period: 1.2, pulses: 2, staticPhase: .2, inset: 6, expansion: 7, lineWidth: 2.2 },
+  spottedRim: { role: 'minimap.spottedRim', lineWidth: 1.5 },
   heard: { role: 'minimap.heard', shape: 'ring', radius: 3, expansion: 5, lineWidth: 1.5, endAlpha: 0.3 },
 });

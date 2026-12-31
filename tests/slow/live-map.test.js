@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveChain, generateLiveMap, liveChainParams, liveLibrary, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
+import { generateLiveChain, liveChainParams, liveLibrary, liveMapFromBuilt, liveRecipeMismatch, LIVE_ZONE_SIZES } from '../../map/live.ts';
+import { generatedMap } from '../helpers/room-harness.js';
 import { generateMacro } from '../../map/chain.ts';
 import { tierField } from '../../map/tier-field.ts';
 import { mapViews } from '../../map/macro/src/chain/map.ts';
@@ -30,7 +31,8 @@ test('combat-neutralized bots fill every extraction slot on representative live 
   const content = defaultContent();
   for (const seed of [1, 9]) {
     // Seed 1's map is the file's shared one (equal to generateLiveMap's, tests/slow/live-map-adapter), cloned since the match edits it.
-    const game = await createGame(seed, seed === 1 ? structuredClone(live()) : generateLiveMap(seed, content), content);
+    // Seed 9 and its graph already have an equality check in slow/room-arena.
+    const game = await createGame(seed, seed === 1 ? structuredClone(live()) : generatedMap(seed), content);
     try {
       game.traps = [];
       for (const player of game.players) {
@@ -65,7 +67,7 @@ test('at the larger authored size macro states a room recipe, and its briefs giv
 
 test('a chain live map supplies usable authored sites and retained loot metadata', () => {
   const map = live(), content = defaultContent();
-  assert.equal(map.generator, 'chain-live-17');
+  assert.equal(map.generator, 'chain-live-18');
   assert.deepEqual([map.width, map.height], [18912, 9408]);
   assert.equal(map.playableArea.cellSize, 48);
   assert.ok(map.playableArea.rows.length > 0);
@@ -110,7 +112,7 @@ test('each live site and item keeps its own source region and place', () => {
     for (const site of sites) assert.ok(regions.get(site.nodeId)?.coreElements.some(source => kinds.includes(source.kind) && world(source) === `${site.x},${site.y}`),
       `${kind} at ${site.x},${site.y} is a ${kind} of ${site.nodeId}`);
   }
-  let commonSites = 0;
+  let commonSites = 0, starters = 0;
   for (const item of map.items) {
     const region = regions.get(item.nodeId);
     assert.ok(region, `${item.id} names its region`);
@@ -120,13 +122,19 @@ test('each live site and item keeps its own source region and place', () => {
     if (item.kind === 'bandage') assert.equal(item.tier, 0);
     if (item.kind === 'med') assert.equal(item.tier, 1);
     if (item.kind === 'ammo') assert.equal(item.tier, 0);
-    if (source.labels?.includes('common')) {
+    if (item.kind === 'weapon' && !source.labels?.includes('weapon')) {
+      starters++;
+      assert.equal(item.tier, 1);
+      assert.ok(item.buildingId || region.brief.type === 'ruins', 'starter requires an indoor search');
+      assert.ok(map.spawns.some(spawn => distance(item, spawn) <= defaultContent().searchLoot.starterRadius));
+    } else if (source.labels?.includes('common')) {
       commonSites++;
       assert.ok(['ammo', 'bandage'].includes(item.kind));
       assert.equal(item.tier, 0);
     }
   }
   assert.ok(commonSites > 0);
+  assert.ok(starters > 0 && starters <= defaultContent().searchLoot.starterLimit);
   assert.ok(map.items.some(item => item.kind !== 'tool'), 'region loot is retained');
   assert.ok(map.containers.length > 0, 'region containers are retained');
   assert.deepEqual(map.containers.filter(c => c.kind === 'trunk'), trunkContainers(map.obstacles));

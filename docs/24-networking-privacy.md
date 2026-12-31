@@ -145,6 +145,20 @@ recipient's identity stays in the core.
 Both sides derive camera bearings from the static map and content. Wire 37
 retires the sneak button. The input sanitizer discards that field if supplied.
 
+### Hunter status and spider silk (wire 38, #2256 and #2258)
+
+`MatchState.hunters` lists the pursuit-kit seats even outside body range.
+Each row names a roster `playerIdx` and a `down` flag. Only a gladiator
+view gets the `respawnAt` tick of a down hunter. Contestant and directed
+views omit the deadline. The client joins names and kits from the roster
+revision for that frame. This list grants no actor, body, position or build.
+
+An admitted spider can carry `web` (the five world-space pins `seamA`,
+`seamB`, `footA`, `footB`, `trip`, walking multiplier `speed` and
+`crawlTicks`), whether it is `awake` and, during emergence, `emergeAt`.
+The target stays private. The predictor uses only silk present in its frame.
+[15](15-information-rules.md#gladiator-stations-and-casts-2223) covers what the client displays.
+
 ## Client authority
 
 Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `ultimate`, `recover`, `draft`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `draft` is an integer from 1 through 65535 encoding `1 + 3 * already picked + offered column`. The tick validates the choice against the current offer.

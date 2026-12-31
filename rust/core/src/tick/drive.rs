@@ -99,6 +99,7 @@ pub(super) fn drive<'a>(
     tick: Tick,
     tuning: &MotorTuning,
     surfaces: impl IntoIterator<Item = &'a MotorSurface>,
+    webs: impl IntoIterator<Item = &'a super::SpiderWeb>,
     walk: MotorInput,
     carry: Option<Carry>,
 ) -> Motor {
@@ -108,7 +109,16 @@ pub(super) fn drive<'a>(
             acceleration: DASH_ACCEL,
         };
     }
-    let walking = motor(tuning, surfaces, walk);
+    let mut walking = motor(tuning, surfaces, walk);
+    // Count overlapping silk once. Forced movement keeps its own velocity.
+    if carry.is_none()
+        && walk.kind == super::ActorKind::Contestant
+        && let Some(web) = webs.into_iter().find(|w| w.contains(walk.position))
+    {
+        for v in &mut walking.velocity {
+            *v *= web.speed;
+        }
+    }
     match carry {
         Some(Carry::Rope) => Motor {
             acceleration: walking.acceleration * ROPED_GRIP,

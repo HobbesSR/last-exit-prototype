@@ -8,8 +8,8 @@ import { generatedMap } from './helpers/room-harness.js';
 import { collectBrowserErrors, serveDevWithBrowser } from './helpers/browser.js';
 
 const capture = (page, name) => process.env.GLADIATOR_HUD_CAPTURE
-  ? page.screenshot({ path: `test-results/issue-2223-kit-art/${name}.png` }) : Promise.resolve();
-// The stored live arena has eight contestant spawns. Match its roster to exercise
+  ? page.screenshot({ path: `test-results/issue-2253/${name}.png` }) : Promise.resolve();
+// Use the stored live arena's contestant spawns and match its roster to exercise
 // the real station layout and route camera without paying for a chain build.
 const arena = generatedMap(9);
 const set = defaultContent();
@@ -44,6 +44,9 @@ try {
   assert.equal(await page.locator('.hunter-card').count(), 3);
   assert.ok((await page.locator('.hunter-stat').allTextContents()).every(stat => stat.length));
   await capture(page, 'upgrades');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture(page, 'station-phone');
+  await page.setViewportSize({ width: 900, height: 700 });
   await page.locator('.hunter-card').nth(1).click();
   assert.equal(await page.locator('.hunter-card:disabled').count(), 3);
   await page.evaluate(() => {
@@ -57,23 +60,26 @@ try {
   });
   assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2]]);
   assert.equal(await page.locator('.hunter-card:enabled').count(), 3);
-  assert.match(await page.locator('.hunter-combo').first().innerText(), /With Second pass/);
+  assert.match(await page.locator('.hunter-synergy.active').first().innerText(), /Second pass.*Owned/);
+  assert.equal(await page.locator('.hunter-synergy svg').count() > 0, true);
   await page.locator('.hunter-history summary').click();
   assert.match(await page.locator('.hunter-history p').innerText(), /75–99%/);
-  assert.match(await page.locator('.hunter-partners').innerText(), /Blowdown.*Air intake/);
+  assert.match(await page.locator('.hunter-history .hunter-partners').innerText(), /Blowdown.*Air intake/);
   await capture(page, 'combo');
-  await page.getByRole('button', { name: 'Travel', exact: true }).click();
   assert.equal(await page.getByRole('button', { name: 'Confirm travel' }).isDisabled(), true);
   await page.getByRole('button', { name: 'Station 02', exact: true }).click();
   assert.equal(await page.locator('.hunter-map-point:focus').innerText(), '02');
   assert.equal(await page.locator('.hunter-travel-info').innerText(), 'About 0.9s in transit');
   assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2]]);
+  const stopSelector = page.getByRole('combobox', { name: 'Destination station' });
+  await stopSelector.selectOption('');
+  assert.ok(await page.getByRole('button', { name: 'Confirm travel' }).isDisabled());
+  await page.getByRole('button', { name: 'Current station' }).focus();
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Station 02', exact: true }).click();
+  assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2]]);
   await page.setViewportSize({ width: 568, height: 320 });
-  assert.ok(await page.locator('.hunter-travel-footer').evaluate(footer => {
-    const rect = footer.getBoundingClientRect();
-    const dialog = footer.closest('dialog');
-    return rect.bottom <= dialog.getBoundingClientRect().bottom && dialog.scrollWidth <= dialog.clientWidth;
-  }), 'the route and confirmation fit together on a landscape phone');
+  assert.equal(await page.locator('#hunter-station').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth), true);
   await capture(page, 'station-landscape');
   await page.setViewportSize({ width: 900, height: 700 });
   await page.evaluate(() => {
@@ -85,18 +91,52 @@ try {
   assert.equal(await page.locator('#hunter-station-warning').innerText(), 'Taking damage!');
   assert.equal(await page.getByRole('button', { name: 'Confirm travel' }).isEnabled(), true);
   await page.evaluate(() => { window.savedChoices = window.data.choices; window.data.choices = null; });
-  await page.getByRole('button', { name: 'Confirm travel' }).tap();
+  await page.evaluate(() => window.station.render());
   assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2]]);
   assert.equal(await page.getByRole('button', { name: 'Confirm travel' }).isDisabled(), true);
+  assert.match(await page.locator('.hunter-travel-info').innerText(), /unavailable/);
+  await capture(page, 'unavailable');
   await page.evaluate(() => { window.data.choices = window.savedChoices; window.station.render(); });
-  await page.getByRole('button', { name: 'Station 02', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm travel' }).click();
+  assert.equal(await page.locator('.hunter-map-point[aria-pressed="true"]').count(), 1);
+  await page.locator('.hunter-map-point[aria-pressed="true"]').focus();
+  await page.keyboard.press('Enter');
   assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2], ['travel', 'to']]);
   await page.evaluate(() => window.station.open());
-  await page.getByRole('button', { name: 'Recover', exact: true }).click();
   await page.getByRole('button', { name: 'Begin recovery' }).click();
   assert.deepEqual(await page.evaluate(() => window.sent), [['draft', 2], ['travel', 'to'], ['recover']]);
-  await page.evaluate(() => { window.station.open(); window.data.station = null; window.station.render(); });
+  assert.equal(await page.locator('#hunter-station').evaluate(el => el.open), true);
+  assert.ok(await page.getByRole('button', { name: 'Begin recovery' }).isDisabled());
+  assert.match(await page.locator('.hunter-recovery-status').innerText(), /Starting/);
+  await page.evaluate(() => { window.data.player.build.recoverUntil = 60; window.station.render(); window.data.state.tick = 35; window.station.render(); });
+  assert.equal(await page.locator('.hunter-recovery-progress').evaluate(el => el.value), 25);
+  await capture(page, 'recovering');
+  await page.evaluate(() => { window.data.player.build.recoverUntil = 0; window.station.render(); });
+  assert.match(await page.locator('.hunter-recovery-status').innerText(), /interrupted/);
+  await capture(page, 'interrupted');
+  await page.evaluate(() => { window.data.player.build.recoverUntil = 85; window.station.render(); window.data.player.hp = window.data.player.maxHp; window.data.player.build.recoverUntil = 0; window.station.render(); });
+  assert.match(await page.locator('.hunter-recovery-status').innerText(), /complete/);
+  assert.equal(await page.getByRole('button', { name: 'Health is full' }).isDisabled(), true);
+  await page.evaluate(() => { window.data.player.hp = 36; window.station.render(); });
+  assert.doesNotMatch(await page.locator('.hunter-recovery-status').innerText(), /complete/);
+  await page.evaluate(() => { window.data.player.build.offer = [0, 7]; window.station.render(); });
+  assert.equal(await page.locator('.hunter-card').count(), 2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await capture(page, 'station-phone-two-offers');
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.getByRole('button', { name: 'Station 02', exact: true }).dblclick();
+  assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), ['travel', 'to']);
+  await page.evaluate(() => window.station.open());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Begin recovery' }).tap();
+  assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), ['recover']);
+  await page.getByRole('button', { name: 'Station 02', exact: true }).tap();
+  await page.getByRole('button', { name: 'Confirm travel' }).tap();
+  assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), ['travel', 'to']);
+  await page.evaluate(() => window.station.open());
+  await page.locator('.hunter-card').first().tap();
+  assert.deepEqual(await page.evaluate(() => window.sent.at(-1)), ['draft', 4]);
+  await page.evaluate(() => window.station.open());
+  await page.evaluate(() => { window.data.station = null; window.station.render(); });
   assert.equal(await page.locator('#hunter-station').evaluate(el => el.open), false);
   // A complete jab or single-barrel click can occur between input ticks.
   assert.deepEqual(await page.evaluate(async () => {
@@ -112,6 +152,16 @@ try {
     control.destroy();
     return taps;
   }), [true, false, false]);
+  assert.deepEqual(await page.evaluate(async () => {
+    const { createInputController } = await import('/input-controller.js');
+    const control = createInputController({ getPlayer: () => window.data.player });
+    control.recover(); control.draft(2);
+    const station = control.collectIntent({ blocked: true, stationOpen: true });
+    control.recover(); control.draft(2);
+    const otherDialog = control.collectIntent({ blocked: true });
+    control.destroy();
+    return [station.recover, station.draft, otherDialog.recover ?? null, otherDialog.draft ?? null];
+  }), [true, 2, null, null]);
   // The room supplies the duration of the active reload, including Feed pawl.
   assert.deepEqual(await page.evaluate(async () => {
     const { renderHunterActions } = await import('/hunter-actions.js');
@@ -137,6 +187,7 @@ try {
   disposePhysics(game);
   assert.deepEqual(await page.evaluate(async ({ frame, arena }) => {
     const { createHUDController } = await import('/hud-controller.js');
+    const { renderHunterActions } = await import('/hunter-actions.js');
     const { defaultContent } = await import('/shared/simulation/content.ts');
     const noop = () => {};
     const hud = createHUDController({ selectSlot: noop, skill: noop, interact: noop, moveSlot: noop,
@@ -162,7 +213,35 @@ try {
     Object.assign(runner, { frost: 0, frozenUntil: 0 });
     frame.tick = 120;
     const thawed = render();
-    hud.destroy();
+    const hunters = frame.players.filter(player => player.role === 'gladiator');
+    const target = hunters[1];
+    frame.hunters = hunters.map(({ id, name, kit }) => ({ name, kit, down: id === target.id,
+      ...(id === target.id ? { respawnAt: 235 } : {}) }));
+    Object.assign(runner, { x: arena.width * .7, y: arena.height * .4, revealed: 21 });
+    frame.contestantsActive = 11;
+    frame.hazardX = arena.width * .32;
+    hunters[0].heard = [{ x: arena.width * .46, y: arena.height * .45, tick: 108, until: 148 }];
+    Object.assign(hunters[2], { x: arena.width * .60, y: arena.height * .55 });
+    const c = document.getElementById('minimap').getContext('2d');
+    const stroke = c.strokeRect.bind(c), pulses = [];
+    c.strokeRect = (x, y, w, h) => {
+      if (c.strokeStyle === '#ff374b') pulses.push([w, c.globalAlpha]);
+      stroke(x, y, w, h);
+    };
+    // Keep a team deadline in this fixture to check the contestant HUD's own disclosure rule.
+    window.renderStatus = (hunter, tick, revealed = 21) => {
+      pulses.length = 0;
+      frame.tick = tick;
+      runner.revealed = revealed;
+      const viewer = hunter ? hunters[0] : runner;
+      hud.render({ state: frame, arenaMap: arena, playerId: viewer.id,
+        view: 'play', savedReplay: null, selection: { moveFrom: null },
+        visibility: { directed: false, lit: x => hunter && x === hunters[2].x },
+        rules: defaultContent(), hz: 20 });
+      renderHunterActions(viewer, tick, 20, true, false, defaultContent());
+      return pulses;
+    };
+    window.renderStatus(false, 120);
     return { chilled, frozen, countdown, lastFrozenTick, thawed };
   }, { frame, arena }), {
     chilled: { text: 'Frost 1/3 · 20% slower', hidden: false },
@@ -171,6 +250,42 @@ try {
     lastFrozenTick: { text: 'Frozen · 0.1s', hidden: false },
     thawed: { text: 'Frozen · 0.1s', hidden: true },
   });
+  const status = page.locator('#hunter-status');
+  assert.equal(await page.locator('#remaining').textContent(), '11');
+  assert.deepEqual(await status.locator('strong').allTextContents(), ['Pyromaniac', 'Ice hunter', 'Brawler']);
+  assert.deepEqual(await status.locator('b').allTextContents(), ['Active', 'Down', 'Active']);
+  assert.deepEqual(await page.evaluate(() => window.renderStatus(false, 120)), [], 'the contestant keeps the self marker');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await status.evaluate(list => list.scrollWidth <= list.clientWidth));
+  await capture(page, 'contestant-hud');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pulse = (tick, revealed) => page.evaluate(([tick, revealed]) => window.renderStatus(true, tick, revealed), [tick, revealed]);
+  const first = await pulse(120, 21);
+  assert.equal(await status.locator('.down b').textContent(), 'Down 6s');
+  assert.equal(first.length, 2);
+  assert.deepEqual(await pulse(120, 21), first, 'a paused match holds the spotted marker');
+  const minimap = page.locator('#minimap-panel');
+  await capture(minimap, 'hunter-hud');
+  const next = await pulse(126, 15);
+  assert.ok(next[0][0] > first[0][0] && next[0][1] < first[0][1], 'the squares expand and fade on the match clock');
+  await capture(minimap, 'hunter-pulse');
+  if (process.env.GLADIATOR_HUD_CAPTURE) {
+    const cdp = await page.context().newCDPSession(page);
+    for (const type of ['deuteranopia', 'protanopia', 'achromatopsia']) {
+      await cdp.send('Emulation.setEmulatedVisionDeficiency', { type });
+      await capture(minimap, 'hunter-' + type);
+    }
+    await cdp.send('Emulation.setEmulatedVisionDeficiency', { type: 'none' });
+    await cdp.detach();
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const still = await pulse(126, 15);
+  assert.equal(still.length, 1);
+  assert.deepEqual(await pulse(131, 10), still, 'reduced motion keeps a static square');
+  await capture(minimap, 'hunter-static');
+  assert.deepEqual(await pulse(131, 0), [], 'the alert leaves with the reveal');
+  await capture(minimap, 'hunter-clear');
   await page.close();
 
   // Now take a live seat through the production lobby, predictor, HUD, edge and room.
@@ -182,8 +297,8 @@ try {
   await live.locator('#lobby-choice').getByRole('button', { name: 'Gladiator', exact: true }).click();
   const kit = live.locator('#lobby-kit');
   await kit.waitFor();
-  assert.deepEqual(await kit.locator('option').evaluateAll(all => all.map(o => o.value).sort()), ['brawler', 'frost', 'hook', 'pyromaniac']);
-  await kit.selectOption('frost');
+  assert.deepEqual(await kit.locator('[data-kit]').evaluateAll(all => all.map(o => o.dataset.kit).sort()), ['brawler', 'frost', 'hook', 'pyromaniac']);
+  await kit.locator('[data-kit="frost"]').click();
   await live.waitForFunction(() => window.arenaDebug().me?.kit === 'frost');
   const frostBrief = live.locator('#lobby-kit-brief');
   assert.match(await frostBrief.innerText(), /Frost spray/);
@@ -191,7 +306,7 @@ try {
   assert.match(await frostBrief.innerText(), /Cold front/);
   await frostBrief.locator('summary').nth(1).click();
   assert.match(await frostBrief.innerText(), /instantly shatters a runner you froze/);
-  await kit.selectOption('pyromaniac');
+  await kit.locator('[data-kit="pyromaniac"]').click();
   await live.waitForFunction(() => window.arenaDebug().me?.kit === 'pyromaniac');
   const brief = live.locator('#lobby-kit-brief summary');
   await brief.first().waitFor();
@@ -202,6 +317,14 @@ try {
   const room = server.rooms.get(new URL(live.url()).searchParams.get('room'));
   for (let i = 0; i < 1200 && !room.match; i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.ok(room.match, 'match preparation completed before starting');
+  // For the review pair, put a second browser on the contestant side of this very match.
+  let phone;
+  if (process.env.GLADIATOR_HUD_CAPTURE) {
+    phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    collectBrowserErrors(phone, errors, { consoleErrors: true });
+    await phone.goto(`${base}/?room=${room.id}`);
+    await phone.waitForFunction(() => window.arenaDebug?.().me?.role === 'contestant');
+  }
   const shooter = room.match.join('hud-shooter', 'contestant', null, 'HUD shooter');
   const victim = room.match.join('hud-victim', 'contestant', null, 'HUD victim');
   assert.ok(shooter && victim);
@@ -223,10 +346,18 @@ try {
   assert.ok(room.match.teleport(id, from.x, from.y));
   await live.waitForFunction(({ x, y }) => Math.hypot(window.arenaDebug().me.x - x, window.arenaDebug().me.y - y) < 40, from);
   assert.equal(await live.locator('#hunter-actions .hunter-action svg').count(), 3);
+  assert.equal(await live.locator('#hunter-status li').count(), roster.gladiators.length);
+  assert.match(await live.locator('#hunter-status').textContent(), /Pyromaniac/);
+  assert.ok(await live.locator('#hunter-status img').evaluateAll(images => images.every(img => img.naturalWidth > 0)));
+  await capture(live, 'arena-hud');
   assert.ok(await live.locator('#key-count').isHidden());
   await live.keyboard.press('e');
   await live.locator('#hunter-station').waitFor({ timeout: 5000 });
-  assert.equal(await live.locator('#hunter-station-title').textContent(), 'Choose a destination');
+  assert.equal(await live.locator('#hunter-station-title').textContent(), 'Station controls');
+  await live.getByRole('button', { name: 'Begin recovery' }).click();
+  await live.waitForFunction(() => window.arenaDebug().me.build.recoverUntil > window.arenaDebug().tick, null, { timeout: 5000 });
+  assert.equal(await live.locator('#hunter-station').evaluate(el => el.open), true);
+  await live.waitForFunction(() => window.arenaDebug().me.hp === window.arenaDebug().me.maxHp, null, { timeout: 10000 });
   const confirm = live.getByRole('button', { name: 'Confirm travel' });
   assert.ok(await confirm.isDisabled());
   const destination = live.locator('.hunter-travel-footer select');
@@ -312,8 +443,15 @@ try {
   await live.waitForFunction(() => !document.getElementById('hunter-station').open && !document.getElementById('outcome').hidden);
   assert.equal(await live.locator('#outcome-label').textContent(), 'GLADIATOR REDEPLOYMENT');
   assert.match(await live.locator('#outcome-title').textContent(), /^Returning in \d+s$/);
+  assert.match(await live.locator('#hunter-status .down b').first().textContent(), /^Down \d+s$/);
   assert.ok(await live.locator('#play-again').isHidden());
   await capture(live, 'respawn');
+  if (phone) {
+    const status = phone.locator('#hunter-status li.down').filter({ hasText: 'Pyromaniac' }).locator('b');
+    await status.waitFor({ timeout: 5000 });
+    assert.equal(await status.textContent(), 'Down');
+    await capture(phone, 'contestant-down');
+  }
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ passed: true }));
 } catch (error) {

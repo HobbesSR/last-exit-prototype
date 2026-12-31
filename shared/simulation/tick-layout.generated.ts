@@ -163,6 +163,7 @@ export interface Setup {
   opening: Opening;
   bodies: readonly Row<BodyId, BodySpec>[];
   hazardAreas: readonly (readonly [number, number, number, number])[];
+  webs: readonly Row<number, SpiderWeb>[];
   wall: boolean;
   bounds: readonly [number, number, number, number] | null;
   entryX: number;
@@ -357,6 +358,16 @@ export interface BodyParams {
   groups: number;
 }
 
+export interface SpiderWeb {
+  seamA: Spot;
+  seamB: Spot;
+  footA: Spot;
+  footB: Spot;
+  trip: Spot;
+  speed: number;
+  crawlTicks: number;
+}
+
 export interface RosterBot {
   actor: number;
   opportunistic: boolean;
@@ -391,6 +402,7 @@ export interface MatchRules extends ItemSwitches {
   hunterPlanning?: HunterPlanning | null | undefined;
   transit?: TransitChoice | null | undefined;
   bloodSearch?: boolean | null | undefined;
+  hazardEscape?: boolean | null | undefined;
 }
 
 export interface ItemSwitches {
@@ -493,6 +505,7 @@ export interface Profile {
 }
 
 export interface GladiatorTuning {
+  draftChoices?: number | null | undefined;
   cardHealth: readonly [number, number, number, number, number, number, number, number, number, number];
   cardPower: readonly [number, number, number, number, number, number, number, number, number, number];
   recoverTicks: number;
@@ -899,6 +912,7 @@ export interface PredictionFrame {
   body: PredictionBody | null;
   tethered: boolean;
   tuning: MotorTuning;
+  webs: readonly SpiderWeb[];
   hunter?: PredictedHunter | null | undefined;
   frost?: PredictedFrost | null | undefined;
   launchUntil?: number | null | undefined;
@@ -1271,7 +1285,7 @@ export type TrapKind =
   | { kind: 'mine'; spent: boolean; warning: boolean }
   | { kind: 'turret'; aiming: boolean }
   | { kind: 'flame'; offset: number; warning: boolean; firing: boolean }
-  | { kind: 'spider'; home: readonly [number, number]; target: number | null };
+  | { kind: 'spider'; home: readonly [number, number]; target: number | null; emergeAt: number };
 
 export interface Container {
   kind: ContainerKind;
@@ -1508,7 +1522,7 @@ export interface BotTrace {
   movement: readonly [number, number];
 }
 
-export const GoalKindNames = Object.freeze(['none', 'channel', 'nearest', 'lead', 'trail', 'sweep', 'transit', 'exit', 'battery', 'charger', 'lootItem', 'lootContainer', 'explore', 'stay', 'search'] as const);
+export const GoalKindNames = Object.freeze(['none', 'channel', 'nearest', 'lead', 'trail', 'sweep', 'transit', 'exit', 'battery', 'charger', 'lootItem', 'lootContainer', 'explore', 'stay', 'search', 'hazardEscape'] as const);
 export type GoalKind = typeof GoalKindNames[number];
 
 export const RouteStatusNames = Object.freeze(['complete', 'speculative', 'noKnownRoute', 'invalidEndpoint', 'budgetExhausted'] as const);
@@ -1548,6 +1562,11 @@ export function putSetup(w: WordWriter, value: Setup): void {
     w.finite(item0[1]);
     w.finite(item0[2]);
     w.finite(item0[3]);
+  }
+  w.u32(value.webs.length);
+  for (const row0 of value.webs) {
+    w.u32(row0.id);
+    putSpiderWeb(w, row0.value);
   }
   w.flag(value.wall);
   if (value.bounds === null) w.flag(false);
@@ -1973,6 +1992,16 @@ export function putBodyParams(w: WordWriter, value: BodyParams): void {
   w.u32(value.groups);
 }
 
+export function putSpiderWeb(w: WordWriter, value: SpiderWeb): void {
+  putSpot(w, value.seamA);
+  putSpot(w, value.seamB);
+  putSpot(w, value.footA);
+  putSpot(w, value.footB);
+  putSpot(w, value.trip);
+  w.finite(value.speed);
+  w.u32(value.crawlTicks);
+}
+
 export function putRosterBot(w: WordWriter, value: RosterBot): void {
   w.integer(value.actor);
   w.flag(value.opportunistic);
@@ -2056,6 +2085,7 @@ export function putMatchRules(w: WordWriter, value: MatchRules): void {
     w.name(TransitChoiceNames, value.transit);
   }
   w.flag(value.bloodSearch ?? false);
+  w.flag(value.hazardEscape ?? false);
 }
 
 export function putItemSwitches(w: WordWriter, value: ItemSwitches): void {
@@ -2187,6 +2217,11 @@ export function putProfile(w: WordWriter, value: Profile): void {
 }
 
 export function putGladiatorTuning(w: WordWriter, value: GladiatorTuning): void {
+  if (value.draftChoices == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.u32(value.draftChoices);
+  }
   w.expect(value.cardHealth.length, 10);
   for (const item0 of value.cardHealth) {
     w.finite(item0);
@@ -2819,6 +2854,10 @@ export function putPredictionFrame(w: WordWriter, value: PredictionFrame): void 
   }
   w.flag(value.tethered);
   putMotorTuning(w, value.tuning);
+  w.u32(value.webs.length);
+  for (const item0 of value.webs) {
+    putSpiderWeb(w, item0);
+  }
   if (value.hunter == null) w.flag(false);
   else {
     w.flag(true);
@@ -3448,7 +3487,7 @@ export function getTrapKind(r: WordReader): TrapKind {
     case 0: return { kind: 'mine', spent: r.flag(), warning: r.flag() };
     case 1: return { kind: 'turret', aiming: r.flag() };
     case 2: return { kind: 'flame', offset: r.u32(), warning: r.flag(), firing: r.flag() };
-    case 3: return { kind: 'spider', home: [r.finite(), r.finite()], target: r.flag() ? r.integer() : null };
+    case 3: return { kind: 'spider', home: [r.finite(), r.finite()], target: r.flag() ? r.integer() : null, emergeAt: r.u32() };
     default: return r.unknownTag();
   }
 }

@@ -1,6 +1,6 @@
 use super::*;
 use crate::physics::{DT, SUBSTEPS};
-use crate::tick::gladiators::{Frost, card};
+use crate::tick::gladiators::{DRAFT_COLUMNS, Frost, card};
 
 /// A sound or fresh trail is worth following past a distant station while healthy.
 pub(super) fn station(
@@ -46,7 +46,7 @@ pub(super) fn draft(pilot: Kit, hunter: &super::super::gladiators::Hunter) -> Op
             });
         (!completes, rank, !card::kit(id))
     })?;
-    Some(1 + 3 * hunter.cards.len() as u32 + column as u32)
+    Some(1 + DRAFT_COLUMNS * hunter.cards.len() as u32 + column as u32)
 }
 
 /// Hunters know the static map. Ignore gates here so a wall probe beyond a
@@ -193,6 +193,10 @@ mod tests {
         hunter.offer = vec![0, 3, 7];
         assert_eq!(draft(Kit::Pyromaniac, &hunter), Some(8)); // Pilot ring + Wide exhaust.
         assert_eq!(draft(Kit::Frost, &hunter), Some(7)); // Snowball + Insulated tips.
+        hunter.offer = vec![6, 3];
+        let token = draft(Kit::Pyromaniac, &hunter).unwrap();
+        assert_eq!(hunter.choice(token), Some(card::WIDE_EXHAUST));
+        assert_eq!(hunter.choice(9), None); // Reserved third column is empty.
         hunter.banked = 0;
         assert_eq!(draft(Kit::Pyromaniac, &hunter), None);
     }

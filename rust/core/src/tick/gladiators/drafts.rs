@@ -69,7 +69,7 @@ impl Hunter {
             .sum::<f64>()
     }
 
-    fn deal(&mut self, seed: u64, id: ActorId) {
+    fn deal(&mut self, seed: u64, id: ActorId, choices: Option<u32>) {
         self.offer.clear();
         if self.banked == 0 {
             return;
@@ -86,21 +86,23 @@ impl Hunter {
                 card,
             )
         });
-        // Every hand includes a kit variant and a shared card.
-        self.offer.extend_from_slice(&deck[..2]);
-        let third = deck[2..]
+        // Reserve the last draw for the missing pool. If both are present,
+        // take the next card in deck order, as in the original three-card deal.
+        let (first, rest) = deck.split_at(choices.unwrap_or(DRAFT_COLUMNS) as usize - 1);
+        self.offer.extend_from_slice(first);
+        let last = rest
             .iter()
-            .find(|&&id| card::kit(id) != card::kit(deck[0]) || card::kit(id) != card::kit(deck[1]))
-            .expect("at least three choices per pool");
-        self.offer.push(*third);
+            .find(|&&id| first.iter().any(|&other| card::kit(id) != card::kit(other)))
+            .expect("both pools have more cards than a hand can contain");
+        self.offer.push(*last);
     }
 
     pub(crate) fn choice(&self, token: u32) -> Option<u8> {
-        let index = token.checked_sub(1)? as usize;
-        if self.banked == 0 || index / 3 != self.cards.len() {
+        let index = token.checked_sub(1)?;
+        if self.banked == 0 || (index / DRAFT_COLUMNS) as usize != self.cards.len() {
             return None;
         }
-        self.offer.get(index % 3).copied()
+        self.offer.get((index % DRAFT_COLUMNS) as usize).copied()
     }
 
     pub(super) fn cooldown(&self, kit: Kit, base: Tick, ultimate: bool) -> Tick {
@@ -130,7 +132,7 @@ impl Roster {
             if let Some(hunter) = &mut actor.hunter {
                 hunter.banked += earned;
                 if hunter.offer.is_empty() {
-                    hunter.deal(seed, id);
+                    hunter.deal(seed, id, self.tuning.draft_choices);
                 }
             }
         }
@@ -148,6 +150,6 @@ impl Roster {
         hunter.cards.push(card);
         let hp = self.tuning.card_health[usize::from(card)];
         actor.vitals.grow(hp, hp);
-        hunter.deal(seed, id);
+        hunter.deal(seed, id, self.tuning.draft_choices);
     }
 }

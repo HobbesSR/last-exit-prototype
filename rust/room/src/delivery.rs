@@ -493,6 +493,7 @@ mod tests {
             slots: 0,
             exit_slots: Vec::new(),
             contestants_active: 0,
+            hunters: None,
             bodies: Some(Layer::Plain(Rc::new(bodies))),
             tethers: Some(Layer::default()),
             hook_flights: None,

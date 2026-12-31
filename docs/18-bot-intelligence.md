@@ -49,6 +49,34 @@ decides independently whether to build any of them.
   it back inside the danger radius. The detour checks for walls and gates and accounts for
   the advancing hazard.
 
+## Escaping the hazard wall (#2251)
+
+With `hazardEscape` enabled in `content-26`, both roles give escape priority when
+the wall overtakes them or comes within 200 units. They keep escaping until they
+are more than 400 units ahead. Escape interrupts a held channel and takes priority
+over fighting, loot, recovery and healing. Gate interactions name a usable gate explicitly.
+A runner can still dash ahead along a clear escape line.
+
+The bot holds a safe-side destination and follows the existing tile planner around
+buildings and through usable gates. Emergency searches can start immediately and
+share the ordinary per-tick expansion allowance. A definite failed endpoint tries
+another safe-side cell or known triangle. Contestants use their own surveyed cells
+and remembered doors, with the normal optimistic hypothesis for unknown ground
+([22.6.2](22.6.2-knowledge-and-doors.md)). Gladiators retain full map access.
+While a search is pending, an obstructed destination keeps the bot waiting for a
+route. The advancing wall can move its destination farther ahead. If the map has
+no reachable safe ground, the bot retains its escape goal and retries.
+
+## Spider silk (#2258)
+
+Contestants look for a short clear detour around visible spider mesh and its trip
+strand. The local detour uses surveyed ground and remembered gates, and falls back
+to the original path when no clear short bypass is available or the bot is already
+on the mesh. Hazard escape and immediate flight retain priority. Gladiators ignore
+silk. A web is considered for this steering only while its defining points are in
+sight, including cover and obstacle concealment. The local search considers up to
+the eight nearest visible webs.
+
 ## Gladiator kits (#2223)
 
 These estimates describe what a bot match would need to exercise the

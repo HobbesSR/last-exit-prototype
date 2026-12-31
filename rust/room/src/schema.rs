@@ -47,6 +47,10 @@ pub fn schema() -> Schema {
     schema.constant("MAX_INPUT_LEAD_TICKS", MAX_LEAD);
     schema.constant("MAX_VIEW_LAG_TICKS", MAX_REWIND_TICKS as Tick);
     schema.constant("REPEAT_TICKS", REPEAT_TICKS);
+    schema.constant(
+        "DRAFT_COLUMNS",
+        last_exit_core::tick::gladiators::DRAFT_COLUMNS,
+    );
     for &(name, id) in last_exit_core::tick::gladiators::CARD_IDS {
         schema.constant(name, u32::from(id));
     }
@@ -101,6 +105,9 @@ pub struct MatchState {
     pub slots: u32,
     pub exit_slots: Vec<u32>,
     pub contestants_active: u32,
+    /// Public roster status for the pursuit kits, independent of body admission.
+    #[wire(key = "playerIdx")]
+    pub hunters: Option<Vec<HunterStatus>>,
     #[wire(key = "id")]
     pub bodies: Option<Layer<Rc<Body>>>,
     #[wire(key = "id")]
@@ -132,6 +139,14 @@ pub struct MatchState {
     /// The roster the frame was projected against (#1131), added by the transport.
     #[wire(envelope)]
     pub roster_revision: u32,
+}
+
+#[derive(Clone, Json, Wire)]
+pub struct HunterStatus {
+    pub player_idx: u32,
+    pub down: bool,
+    /// Only hunters know the return deadline.
+    pub respawn_at: Option<u32>,
 }
 
 /// The waiting yard's frame (`shared/simulation/waiting.ts`), in the match frame's shape.
@@ -407,6 +422,27 @@ pub struct Trap {
     pub aiming: Option<bool>,
     pub firing: Option<bool>,
     pub warning: Option<bool>,
+    pub web: Option<Web>,
+    pub awake: Option<bool>,
+    pub emerge_at: Option<u32>,
+}
+
+// Exact pins keep the predicted motor and the server on the same side of the edge.
+#[derive(Clone, Copy, Debug, Json, Wire)]
+pub struct Pin {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Clone, Copy, Debug, Json, Wire)]
+pub struct Web {
+    pub seam_a: Pin,
+    pub seam_b: Pin,
+    pub foot_a: Pin,
+    pub foot_b: Pin,
+    pub trip: Pin,
+    pub speed: f64,
+    pub crawl_ticks: u32,
 }
 
 #[derive(Clone, Debug, Json, PartialEq, Wire)]

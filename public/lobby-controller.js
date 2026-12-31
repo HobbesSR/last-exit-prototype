@@ -1,5 +1,6 @@
 import { DEFAULT_KIT } from '/shared/simulation/rules.ts';
-import { $, kitName, fillKitOptions } from '/ui.js';
+import { $, kitName } from '/ui.js';
+import { createKitPicker } from './kit-picker.js';
 
 // The pre-match lobby dialog: the roster the room last announced, a player's own role and kit choice,
 // and the start countdown. It never touches the socket: the application sends what it asks for, and
@@ -15,6 +16,11 @@ export function createLobbyController({
   let ready = true, starting = false;
   // The gladiator kit this player last held or picked in the lobby, kept across a spell as a contestant.
   let kit = DEFAULT_KIT;
+  let requestedRole = null;
+  const kitPicker = createKitPicker($('lobby-kit'), selected => {
+    kit = selected;
+    choose('gladiator', kit);
+  });
   // The lobby message last shown, so new labels can redraw it without changing what it said.
   let shown = {};
   const open = () => $('lobby-dialog').open;
@@ -59,6 +65,13 @@ export function createLobbyController({
     const me = players.find(p => p.id === getPlayerId());
     $('lobby-choice').hidden = !me || !!started;
     if (!me) return;
+    // A fallback belongs to the original join. Clear it once the player has their preferred side.
+    if (requestedRole === me.role) requestedRole = null;
+    const notice = $('lobby-role-notice');
+    if (requestedRole && notice.hidden) {
+      notice.textContent = `The ${requestedRole} side was full. You joined as a ${me.role}.`;
+    }
+    notice.hidden = !requestedRole;
     for (const button of document.querySelectorAll('[data-lobby-role]')) {
       const role = button.dataset.lobbyRole, mine = role === me.role;
       button.setAttribute('aria-pressed', String(mine));
@@ -68,7 +81,7 @@ export function createLobbyController({
     if (me.role === 'gladiator') kit = me.kit;
     $('lobby-kit').hidden = me.role !== 'gladiator';
     // The room's own kits, not the deploy form's: rebuilt without asking for anything.
-    kit = fillKitOptions($('lobby-kit'), getPresentation(), kit) || kit;
+    kit = kitPicker.render(getPresentation(), kit) || kit;
     onOwnChoice(me.role, me.kit);
   }
   function waiting(matchmade) {
@@ -82,7 +95,6 @@ export function createLobbyController({
     // Back to gladiator with the lobby's latest kit; a contestant's kit is never shown.
     choose(role, role === 'gladiator' ? kit : undefined);
   });
-  $('lobby-kit').onchange = () => { kit = $('lobby-kit').value; choose('gladiator', kit); };
   $('start-match').onclick = () => start();
   $('copy-lobby-link').onclick = () => copyLink();
   setInterval(() => {
@@ -98,8 +110,11 @@ export function createLobbyController({
     show(data) { update(data); if (!open()) $('lobby-dialog').show(); },
     hide() { if (open()) $('lobby-dialog').close(); },
     /** A new connection: nothing of the last room's roster or countdown, and the kit this one joins with. */
-    reset(joinKit) {
+    reset(joinKit, role) {
       $('lobby-title').textContent = 'Arena lobby.';
+      requestedRole = role;
+      $('lobby-role-notice').hidden = true;
+      $('lobby-role-notice').textContent = '';
       players = []; shown = {}; capacity = null; startsAt = null; ready = true; starting = false; kit = joinKit;
       // The countdown timer is now idle, so the last room's "Match starts in" line would otherwise stay on screen
       // until this room's first lobby message (#994).

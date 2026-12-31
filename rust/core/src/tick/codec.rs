@@ -32,6 +32,7 @@ pub struct Setup {
     pub state: State,
     pub bodies: BTreeMap<BodyId, BodySpec>,
     pub hazard_areas: Vec<[f64; 4]>,
+    pub webs: BTreeMap<TrapId, SpiderWeb>,
     /// Whether the hazard wall closes, as the content times it.
     pub wall: bool,
     /// The world box actors and spots must lie in: `min x, min y, max x, max y`.
@@ -261,6 +262,14 @@ impl Setup {
     /// (`placement.rs`): active actors, placed items, props and containers. Unplaced items wait for placement.
     fn opening_refused(&self) -> Option<&'static str> {
         let state = &self.state;
+        if self.webs.keys().any(|id| {
+            !matches!(
+                state.traps.get(id).map(|t| t.kind),
+                Some(TrapKind::Spider { .. })
+            )
+        }) {
+            return Some("web needs a spider");
+        }
         if self.content.traps.camera.is_some()
             && self.world.camera_headings.len() != state.sensors.len()
         {
@@ -338,6 +347,7 @@ impl Setup {
         let mut scenario = Scenario::default();
         scenario.impacts = combat.rules.gladiators.as_ref().map(|g| g.tuning.impact);
         scenario.state = self.state;
+        scenario.webs = self.webs;
         for (id, spec) in self.bodies {
             scenario.body(id, spec);
         }

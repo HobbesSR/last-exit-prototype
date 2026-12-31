@@ -241,18 +241,27 @@ export async function checkClientControllers(browser, base) {
       key('KeyM'); dedicatedLayout.toolArrangeSource = input.selection().moveFrom;
       // A new connection with the lobby still open drops the last room's countdown (#994).
       const { createLobbyController } = await import('/lobby-controller.js');
-      const lobby = createLobbyController({ getRoomId: () => 'a', getPlayerId: () => null, isOwner: () => false, getPresentation: () => null,
+      const lobby = createLobbyController({ getRoomId: () => 'a', getPlayerId: () => 'me', isOwner: () => false, getPresentation: () => null,
         choose() {}, start() {}, copyLink() {}, onOwnChoice() {}, icons() {} });
       const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
       lobby.show({ players: [], startsAt: Date.now() + 60000, matchmade: true }); await wait(300);
       const countingDown = $('lobby-waiting').textContent;
       lobby.reset('pistol'); await wait(300);
       const afterReset = $('lobby-waiting').textContent;
+      lobby.reset('hook', 'gladiator');
+      lobby.update({ players: [{ id: 'me', name: 'Runner', role: 'contestant' }] });
+      const roleNotice = $('lobby-role-notice').textContent;
+      const noticeVisible = !$('lobby-role-notice').hidden;
+      lobby.update({ players: [{ id: 'me', name: 'Runner', role: 'gladiator', kit: 'hook' }] });
+      const noticeDismissed = $('lobby-role-notice').hidden;
+      lobby.reset('hook', 'contestant');
+      lobby.update({ players: [{ id: 'me', name: 'Runner', role: 'contestant' }] });
+      const noticeCleared = $('lobby-role-notice').hidden;
       lobby.hide();
       const beforeDestroy = { selectionChanges, fullscreenActions, replayActions };
       input.destroy(); hud.destroy(); key('KeyD'); key('KeyF'); $('fullscreen-toggle').click(); key('KeyG');
       const destroyed = collect(false);
-      return { first, second, blurred, arranged, blocked, afterBlocked, reset, dialog, hidden, clicked, countingDown, afterReset, draggedMove, draggedDrop, cancelledDrag, tappedSlot, cancelledGestures, pinnedDrop, afterPinnedDrop, blockedDragDrop, destroyed,
+      return { first, second, blurred, arranged, blocked, afterBlocked, reset, dialog, hidden, clicked, countingDown, afterReset, roleNotice, noticeVisible, noticeDismissed, noticeCleared, draggedMove, draggedDrop, cancelledDrag, tappedSlot, cancelledGestures, pinnedDrop, afterPinnedDrop, blockedDragDrop, destroyed,
         dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, dedicatedLayout, minimapDiscovery, replayTimers,
         deathOutcomeVisible, deathOutcomeHiddenInDev, deathOutcomeHiddenInReplay, deathOutcomeRestored,
         beforeDestroy, afterDestroy: { selectionChanges, fullscreenActions, replayActions }, buttonsAfterDestroy: $('equipment-slots').children.length,
@@ -279,6 +288,10 @@ export async function checkClientControllers(browser, base) {
       assert.equal(result[name].moveSlot, undefined, name); assert.equal(result[name].slot, undefined, name);
     }
     assert.deepEqual(result.arranged.moveSlot, { from: 0, to: 5 });
+    assert.equal(result.noticeVisible, true);
+    assert.match(result.roleNotice, /gladiator side was full.*contestant/);
+    assert.equal(result.noticeDismissed, true);
+    assert.equal(result.noticeCleared, true);
     assert.match(result.countingDown, /^Match starts in \d+s/, 'the lobby counts down to a matchmade start');
     assert.doesNotMatch(result.afterReset, /Match starts in/, 'a new connection drops the last room\'s countdown (#994)');
     assert.deepEqual(result.clicked.moveSlot, { from: 0, to: 5 }); assert.equal(result.clicked.drop, true); assert.equal(result.clicked.interact, true);

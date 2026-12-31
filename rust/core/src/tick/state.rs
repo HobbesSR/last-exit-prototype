@@ -339,6 +339,8 @@ pub enum TrapKind {
     Spider {
         home: Point,
         target: Option<ActorId>,
+        /// Independent of the grapple cooldown. Zero when the spider is out or at rest.
+        emerge_at: Tick,
     },
 }
 

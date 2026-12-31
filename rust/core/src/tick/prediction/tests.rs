@@ -57,6 +57,7 @@ fn frame(tick: Tick, spent: Option<u64>, x: f64) -> PredictionFrame {
             spec: own,
         }),
         tethered: false,
+        webs: vec![],
         hunter: None,
         frost: None,
         launch_until: None,

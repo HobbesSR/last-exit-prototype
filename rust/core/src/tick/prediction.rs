@@ -68,6 +68,7 @@ pub struct PredictionFrame {
     /// Pulled by a hook, which is the server's alone to move.
     pub tethered: bool,
     pub tuning: MotorTuning,
+    pub webs: Vec<super::SpiderWeb>,
     #[layout(optional)]
     pub hunter: Option<PredictedHunter>,
     #[layout(optional)]
@@ -481,6 +482,7 @@ impl Walker {
             tick,
             &frame.tuning,
             surfaces,
+            &frame.webs,
             MotorInput {
                 kind: frame.kind,
                 position: self.at,

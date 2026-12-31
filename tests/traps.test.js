@@ -112,6 +112,55 @@ test('before content-24, spiders grapple either role, release targets beyond the
 });
 
 
+test('silk attaches to the exposed face, ignores a nearby runner behind cover and spares a hunter on the mesh', async t => {
+  const { s, p, g } = await fixture('spider', { cover: true });
+  t.after(() => disposePhysics(s));
+  step(s);
+  const { seamA, seamB, footA, footB } = playerView(s, p.id).traps[0].web;
+  assert.equal(seamA.x, 625.5);
+  assert.equal(seamB.x, seamA.x);
+  assert.ok(footA.x > 640 && footB.x > 640);
+  assert.equal(playerView(s, g.id).traps.length, 0, 'distant traps and their silk stay out of the frame');
+  assert.ok(startGame(s).room.teleport(g.id, [665, at.y]));
+  for (let i = 0; i < 12; i++) step(s);
+  assert.equal(stateOf(s).traps[0].targetId, null);
+  assert.equal(now(s, g).stun, 0);
+});
+
+test('crossing just the trip strand gives a full crawl warning before the spider can grapple', async t => {
+  const { s, p, trap } = await fixture('spider', { playerAt: { x: 560, y: 710 } });
+  t.after(() => disposePhysics(s));
+  const visible = () => playerView(s, p.id).traps[0];
+  step(s);
+  const { footB, trip, crawlTicks } = visible().web;
+  assert.ok(footB.y < 710 && trip.y > 710);
+  assert.equal(visible().awake, false, 'proximity is safe');
+  const moves = [];
+  for (let i = 0; i < 9 && !visible().awake; i++) {
+    const x = now(s, p).x;
+    setInput(s, p.id, { seq: i, x: 1, y: 0 });
+    step(s);
+    moves.push(now(s, p).x - x);
+  }
+  assert.equal(visible().awake, true);
+  assert.equal(visible().emergeAt, s.tick + crawlTicks);
+  assert.equal(Object.hasOwn(visible(), 'targetId'), false);
+  assert.ok(moves.length >= 4 && Math.abs(moves.at(-1) - moves.at(-2)) < 1e-6, 'the signal strand does not slow');
+  setInput(s, p.id, { seq: 10, x: 0, y: 0 });
+  for (let i = 1; i < crawlTicks; i++) {
+    step(s);
+    assert.equal(now(s, p).stun, 0);
+    assert.deepEqual([visible().x, visible().y], [trap.homeX, trap.homeY]);
+  }
+  step(s);
+  assert.equal(visible().emergeAt, undefined);
+  assert.ok(now(s, p).stun > 0);
+  assert.ok(startGame(s).room.teleport(p.id, [trap.homeX - 500, at.y]));
+  step(s);
+  assert.equal(visible().awake, false);
+  assert.equal(stateOf(s).traps[0].targetId, null);
+});
+
 test('triggered flame stays tucked without sight, latches on acquisition, and rests after firing', async () => {
   for (const cover of [false, true]) {
     const { s, p } = await fixture('flame', { cover, playerAt: { x: 200, y: at.y } });

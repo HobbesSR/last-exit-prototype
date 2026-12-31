@@ -102,6 +102,7 @@ fn spider_steps_into_range_and_lethal_grapple_uses_solved_victim_pose() {
             kind: TrapKind::Spider {
                 home: [0.0, 0.0],
                 target: None,
+                emerge_at: 0,
             },
         },
     );
@@ -151,6 +152,7 @@ fn spider_retains_a_target_beyond_acquisition_range_and_steps_only_into_clear_sp
                 kind: TrapKind::Spider {
                     home: [0.0, 0.0],
                     target: Some(A),
+                    emerge_at: 0,
                 },
             },
         );
@@ -200,6 +202,7 @@ fn spider_sees_gate_toggles_and_ignores_solid_props() {
             kind: TrapKind::Spider {
                 home: [0.0, 0.0],
                 target: Some(A),
+                emerge_at: 0,
             },
         },
     );

@@ -124,7 +124,7 @@ function hunterStationContext() {
   const player = me(), predicted = prediction.predicted();
   if (!player?.build || player.status !== 'active' || !predicted || !arenaMap || !state || state.phase !== 'live' || !room.isOpen() || replayController.active() || devView.feeding() || room.paused()) return null;
   const steeringOnly = player.kit === 'pyromaniac' && player.hunter.ultimateUntil > state.tick;
-  if (player.stun > 0 || steeringOnly || player.hunter.lungeUntil > state.tick) return null;
+  if ((player.stun > 0 && !$('hunter-station').open) || steeringOnly || player.hunter.lungeUntil > state.tick) return null;
   const content = displayedRules();
   if (!content) return null;
   const position = { ...player, x: predicted.x, y: predicted.y };
@@ -132,7 +132,7 @@ function hunterStationContext() {
   if (!station) return null;
   const door = nearbyGate(arenaMap, position, { accepts: gate => gate.kind === 'door', order: 'nearest', reach: contentReach(content, 'gate', 'gladiator') });
   if (door) return null;
-  return { player, station, state, map: arenaMap, content, rate: HZ, choices: transitChoices() };
+  return { player, station, state, map: arenaMap, content, rate: HZ, choices: player.stun > 0 ? null : transitChoices() };
 }
 /** The descriptor of whatever is shown: the open recording, the dev feed, or the live room. */
 function displayPresentation() {
@@ -162,14 +162,14 @@ function hideLobby() {
 const room = createRoomConnection({
   toast, showStatus: connection,
   // Nothing of the previous room's view carries over.
-  onJoining({ kit, takeover }) {
+  onJoining({ kit, takeover, requestedRole }) {
     if (takeover) { devView.leave(); devView.forget(); }
     clearInput(); prediction.reset();
     state = null; snapshots.reset(); presentation = null;
     // A replay still loading belongs to the view being left.
     replayController.cancel();
     resetDiagnostics();
-    lobby.reset(kit); director.reset(); archive.reset();
+    lobby.reset(kit, requestedRole); director.reset(); archive.reset();
   },
   onWelcome(data) {
     devView.offer(data.devTools);
@@ -351,6 +351,7 @@ const ArenaScene = makeArenaScene({
     if (!isDirected && !minimapPending) return;
     minimapPending = false;
     hudController.drawMinimap({ state: isDirected ? presentationFrame() : state, arenaMap, playerId: room.playerId(),
+      hz: replayController.active() ? replayController.hz() : HZ,
       visibility: { directed: isDirected, fogged: isDirected && director.fog() && !!director.followId(),
         viewer: director.viewer(), lit: scene?.view.lit, spentExits: scene?.spentExits },
       discovery: room.discovered(), transit: me()?.build ? null : transitChoices() });
@@ -387,7 +388,9 @@ function inputTick() {
   // Nothing is sent until a frame has shown where the server's ticks are.
   const stamp = prediction.stamp(room.roundTripMs());
   if (!stamp) return false;
-  const input = { type: CLIENT_MESSAGE.INPUT, ...stamp, ...inputController.collectIntent({ blocked, pointerAim }) };
+  const modals = document.querySelectorAll('dialog:modal');
+  const stationOpen = modals.length === 1 && modals[0].id === 'hunter-station';
+  const input = { type: CLIENT_MESSAGE.INPUT, ...stamp, ...inputController.collectIntent({ blocked, stationOpen, pointerAim }) };
   room.sendInput(input); prediction.apply(input, state);
   inputController.consumeActions();
   return true;

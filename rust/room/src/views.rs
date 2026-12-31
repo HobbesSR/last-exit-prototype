@@ -16,8 +16,8 @@ use crate::frames::{Frame, Frames, Outward};
 use crate::ids::WireIds;
 use crate::records as frame;
 use crate::schema::{
-    AmmoFamily, Body, Dash, EffectKind, Event, EventKind, Fling, Gate, Heard, Item, MatchState,
-    Observed, Own, Owner, PlayerStatus, Projectile, Reload, State, Trap,
+    AmmoFamily, Body, Dash, EffectKind, Event, EventKind, Fling, Gate, Heard, HunterStatus, Item,
+    MatchState, Observed, Own, Owner, PlayerStatus, Projectile, Reload, State, Trap,
 };
 use crate::wire::{Layer, PerKind, Wire};
 
@@ -202,6 +202,9 @@ fn trap(trap: &frame::Trap) -> Trap {
         aiming: trap.aiming,
         firing: trap.firing,
         warning: trap.warning,
+        web: trap.web,
+        awake: trap.awake,
+        emerge_at: trap.emerge_at,
     }
 }
 
@@ -252,12 +255,32 @@ impl Frame {
         let active = |p: &&frame::Player| {
             p.role == frame::Role::Contestant && p.status == PlayerStatus::Active
         };
+        let hunter_view =
+            viewer.is_some_and(|slot| self.players[slot as usize].role == frame::Role::Gladiator);
+        let hunters: Vec<_> = self
+            .players
+            .iter()
+            .filter(|p| p.build.is_some())
+            .map(|p| {
+                let down = p.status == PlayerStatus::Respawning;
+                HunterStatus {
+                    player_idx: p.player_idx,
+                    down,
+                    respawn_at: if hunter_view && down {
+                        p.respawn_at
+                    } else {
+                        None
+                    },
+                }
+            })
+            .collect();
         MatchState {
             tick: self.tick,
             hazard_x: self.hazard_x,
             slots: self.slots,
             exit_slots: self.exit_slots.clone(),
             contestants_active: self.players.iter().filter(active).count() as u32,
+            hunters: (!hunters.is_empty()).then_some(hunters),
             bodies: None,
             tethers: None,
             hook_flights: None,

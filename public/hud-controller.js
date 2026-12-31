@@ -4,7 +4,7 @@ import { playableAreaRects, voidBoxes, voidEdges } from '/shared/playable-area.t
 import { nearbyGate } from '/shared/gate-query.ts';
 import { INITIAL_ESCAPE_SLOTS } from '/shared/simulation/rules.ts';
 import { defaultReach } from '/shared/simulation/content.ts';
-import { seesActor } from '/shared/view.ts';
+import { revealsActor, seesActor } from '/shared/view.ts';
 import { carriedCell, reserveForFamily, SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment.ts';
 import { applyHudPalette } from './hud-palette.js';
 import { hunterPortrait } from './actor-art.js';
@@ -20,6 +20,7 @@ import { resolveArtRole } from './appearance.js';
 import { DEFAULT_THEME, css, themeColors } from './palette.js';
 
 export const coarsePointer = globalThis.matchMedia?.('(pointer: coarse)');
+const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
 // A frame's own tick value when it has one: present values beat the descriptor, zero included.
 const ticksOf = value => Number.isSafeInteger(value) && value > 0 ? value : null;
@@ -126,6 +127,27 @@ function drawMapMarker(c, x, y, art, { spent = false, age = 0 } = {}) {
   c.lineWidth = 1;
 }
 
+function drawSpotted(c, x, y, art, rim, phase) {
+  // The square outline distinguishes the alert from a sound ring even without colour or motion.
+  const square = age => {
+    const r = art.inset + art.expansion * age;
+    c.globalAlpha = 1 - age;
+    c.lineWidth = art.lineWidth + rim.lineWidth;
+    c.strokeStyle = rim.color;
+    c.strokeRect(x - r, y - r, 2 * r, 2 * r);
+    c.lineWidth = art.lineWidth;
+    c.strokeStyle = art.color;
+    c.strokeRect(x - r, y - r, 2 * r, 2 * r);
+  };
+  if (reducedMotion?.matches) square(art.staticPhase);
+  else for (let i = 0; i < art.pulses; i++) square((phase + i / art.pulses) % 1);
+  drawMapMarker(c, x, y, art);
+  c.strokeStyle = rim.color;
+  c.lineWidth = rim.lineWidth;
+  c.stroke();
+  c.lineWidth = 1;
+}
+
 export function createHUDController(actions) {
   for (const node of document.querySelectorAll('[data-hud-icon]')) node.outerHTML = hudIcon(node.dataset.hudIcon);
   const listeners = new AbortController(), buttons = [];
@@ -170,6 +192,35 @@ export function createHUDController(actions) {
   };
   const setText = (el, text) => { const s = String(text); if (el.textContent !== s) el.textContent = s; };
   const setHidden = (el, val) => { const b = Boolean(val); if (el.hidden !== b) el.hidden = b; };
+  const hunterList = $('hunter-status');
+  hunterList.replaceChildren();
+  const rows = [];
+  function showHunters(hunters, viewer, presentation, tick, rate) {
+    while (rows.length > hunters.length) rows.pop().item.remove();
+    for (const [i, hunter] of hunters.entries()) {
+      if (!rows[i]) {
+        const item = document.createElement('li'), icon = document.createElement('img');
+        const name = document.createElement('strong'), callsign = document.createElement('small');
+        const status = document.createElement('b');
+        icon.alt = '';
+        item.append(icon, name, callsign, status);
+        hunterList.append(item);
+        rows.push({ item, icon, name, callsign, status });
+      }
+      const row = rows[i];
+      if (row.kit !== hunter.kit || row.presentation !== presentation) {
+        row.kit = hunter.kit;
+        row.presentation = presentation;
+        row.icon.src = hunterPortrait({ role: 'gladiator', kit: hunter.kit, hunter: {} }, presentation?.kits) ?? HUD_PORTRAITS.gladiator;
+        setText(row.name, kitName(hunter.kit, presentation));
+      }
+      setText(row.callsign, hunter.name);
+      row.item.classList.toggle('down', hunter.down);
+      const seconds = viewer?.role === 'gladiator' && hunter.respawnAt > tick
+        ? Math.ceil((hunter.respawnAt - tick) / rate) : 0;
+      setText(row.status, !hunter.down ? 'Active' : seconds ? `Down ${seconds}s` : 'Down');
+    }
+  }
   // Show `bar` at a health-track segment's place, or hide it for none.
   const placeSegment = (bar, segment) => {
     setHidden(bar, !segment);
@@ -263,7 +314,8 @@ export function createHUDController(actions) {
     const duration = ticksOf(state.duration) ?? presentation?.durationTicks ?? null;
     setText($('clock'), duration === null ? UNAVAILABLE : time(duration - state.tick, hz));
     setText($('slots'), state.slots);
-    setText($('remaining'), `${state.contestantsActive ?? state.players.filter(p => p.role === 'contestant' && p.status === 'active').length} CONTESTANTS`);
+    setText($('remaining'), state.contestantsActive ?? state.players.filter(p => p.role === 'contestant' && p.status === 'active').length);
+    showHunters(state.hunters ?? [], me, presentation, state.tick, rate);
     
     const feedTexts = state.events.slice(-3).map(e => formatEvent(e));
     const feedStr = feedTexts.join('|');
@@ -563,7 +615,7 @@ export function createHUDController(actions) {
     } else {
       lastVital = null;
     }
-    if (!visibility?.deferMinimap) drawMinimap({ arenaMap, state, playerId, visibility, discovery, transit });
+    if (!visibility?.deferMinimap) drawMinimap({ arenaMap, state, playerId, visibility, discovery, transit, hz });
   }
   // Transit route selection (#692, 12): while the player can transit, the minimap rings every station it may go
   // to, the default more strongly, and a click or tap on one sends the choice.
@@ -592,7 +644,7 @@ export function createHUDController(actions) {
     try { paintMinimap(frame); }
     finally { profiler.stop('render.minimap'); }
   }
-  function paintMinimap({ arenaMap, state, playerId, visibility, discovery, transit }) {
+  function paintMinimap({ arenaMap, state, playerId, visibility, discovery, transit, hz }) {
     transitShown = null;
     if (!arenaMap || !state) return;
     const c = $('minimap').getContext('2d'); const sx = 260 / arenaMap.width, sy = 124 / arenaMap.height;
@@ -684,8 +736,14 @@ export function createHUDController(actions) {
     const shown = p => visibility?.directed
       ? !visibility.fogged || !!visibility.viewer && (p.id === visibility.viewer.id || seesActor(visibility.lit ?? unseen, visibility.viewer, p))
       : p.id === playerId || seesActor(visibility?.lit ?? unseen, mine, p);
+    const viewer = visibility?.directed ? visibility.viewer : mine;
     for (const p of mine?.status === 'transit' && !visibility?.directed ? [] : state.players) {
       if (p.status !== 'active' || !shown(p)) continue;
+      if (p.role === 'contestant' && revealsActor(viewer, p)) {
+        const phase = state.tick / (tickRate(hz) * mapArt.spotted.period) % 1;
+        drawSpotted(c, p.x * sx, p.y * sy, mapArt.spotted, mapArt.spottedRim, phase);
+        continue;
+      }
       const kind = p.id === playerId ? 'self' : p.role === 'gladiator' ? 'gladiator' : 'contestant';
       mark(p, mapArt[kind]);
     }
