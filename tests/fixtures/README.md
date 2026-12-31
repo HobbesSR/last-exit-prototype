@@ -487,7 +487,8 @@ play on it through `generatedMap(9)` (`tests/helpers/room-harness.js`) instead o
 (31, "Test arenas"). It is not a behaviour baseline: `tests/slow/room-arena.test.js` fails when it
 is no longer seed 9's map, and the change that moved the map recaptures it with
 `node tools/room-arena.mjs` (`--check` compares without writing).
-Recaptured for `types-78` / `chain-live-16` (#1743): only the map's light and the generator stamp differ. Previously recaptured for
+Recaptured for `chain-live-17` / `content-24` (#2223, #2228): rooms' five map settings and starts for 15 contestants, so the whole map moved.
+Previously recaptured for `types-78` / `chain-live-16` (#1743): only the map's light and the generator stamp differ. Previously recaptured for
 `chain-live-15` (#1743), which dropped five `focalEdge` entries, and for the #2163 cut (`types-77`, `chain-live-14`, `content-23`): new
 districts and builders, so the whole map moved. Before that, recaptured for #2211 (`chain-live-13`, `content-22`). The generator stamp changed
 and the eight starter tools left the end of the item list. The first 210 items,
