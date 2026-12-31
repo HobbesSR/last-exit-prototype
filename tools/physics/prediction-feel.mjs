@@ -93,7 +93,7 @@ async function play(scenario, profile, seed) {
   const send = () => {
     const tick = clock.stamp(now, profile.rtt);
     if (tick !== null) {
-      const input = { seq: seq++, tick, ...scenario.move(tick), sneak: false, ...(scenario.skill?.(tick) ? { skill: true } : {}), ...(scenario.aim ? { aim: scenario.aim(tick) } : { aim: 0 }) };
+      const input = { seq: seq++, tick, ...scenario.move(tick), ...(scenario.skill?.(tick) ? { skill: true } : {}), ...(scenario.aim ? { aim: scenario.aim(tick) } : { aim: 0 }) };
       shift = now - tick * TICK;
       timed(() => predictor.input(input));
       const { x, y } = predictor.value();

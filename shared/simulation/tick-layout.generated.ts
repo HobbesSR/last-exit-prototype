@@ -204,7 +204,6 @@ export interface Place extends Spot {
   level: number;
   status: PlayerStatus;
   heading: number;
-  input: HeldInput;
   viewLagTicks?: number | null | undefined;
   cooldown: number;
   attackCd: number;
@@ -229,10 +228,6 @@ export interface Spot {
 
 export const PlayerStatusNames = Object.freeze(['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit'] as const);
 export type PlayerStatus = typeof PlayerStatusNames[number];
-
-export interface HeldInput {
-  sneak?: boolean | null | undefined;
-}
 
 export interface HeldItem extends Item {
   instanceId?: number | null | undefined;
@@ -784,7 +779,6 @@ export interface MotorTuning {
   baseSpeed: readonly [number, number];
   boost: readonly [number, number];
   stun: number;
-  sneak: number;
   acceleration: number;
   braking: number;
 }
@@ -829,7 +823,6 @@ export type CommandSource = typeof CommandSourceNames[number];
 export interface Input {
   movement: readonly [number, number];
   aim: number | null;
-  sneak: boolean;
   attack: boolean;
   utilitySlot: number | null;
   skill: boolean;
@@ -976,7 +969,6 @@ export interface PredictionInput {
   tick: number;
   movement: readonly [number, number];
   aim: number;
-  sneak: boolean;
   skill: boolean;
   ultimate?: boolean | null | undefined;
   attack?: boolean | null | undefined;
@@ -1050,7 +1042,6 @@ export interface Actor {
   kills: number;
   vitals: Vitals;
   aim: number;
-  sneak: boolean;
   viewLag: number;
   inventory: Inventory;
   hunter: Hunter | null;
@@ -1658,7 +1649,6 @@ export function putPlace(w: WordWriter, value: Place): void {
   w.u32(value.level);
   w.name(PlayerStatusNames, value.status);
   w.finite(value.heading);
-  putHeldInput(w, value.input);
   w.u32(value.viewLagTicks ?? 0);
   w.u32(value.cooldown);
   w.u32(value.attackCd);
@@ -1706,10 +1696,6 @@ export function putPlace(w: WordWriter, value: Place): void {
 export function putSpot(w: WordWriter, value: Spot): void {
   w.finite(value.x);
   w.finite(value.y);
-}
-
-export function putHeldInput(w: WordWriter, value: HeldInput): void {
-  w.flag(value.sneak ?? false);
 }
 
 export function putHeldItem(w: WordWriter, value: HeldItem): void {
@@ -2541,7 +2527,6 @@ export function putMotorTuning(w: WordWriter, value: MotorTuning): void {
   w.finite(value.boost[0]);
   w.finite(value.boost[1]);
   w.finite(value.stun);
-  w.finite(value.sneak);
   w.finite(value.acceleration);
   w.finite(value.braking);
 }
@@ -2614,7 +2599,6 @@ export function putInput(w: WordWriter, value: Input): void {
     w.flag(true);
     w.finite(value.aim);
   }
-  w.flag(value.sneak);
   w.flag(value.attack);
   if (value.utilitySlot === null) w.flag(false);
   else {
@@ -2941,7 +2925,6 @@ export function putPredictionInput(w: WordWriter, value: PredictionInput): void 
   w.finite(value.movement[0]);
   w.finite(value.movement[1]);
   w.finite(value.aim);
-  w.flag(value.sneak);
   w.flag(value.skill);
   w.flag(value.ultimate ?? false);
   w.flag(value.attack ?? false);
@@ -3049,7 +3032,6 @@ export function getInput(r: WordReader): Input {
   return {
     movement: [r.finite(), r.finite()],
     aim: r.flag() ? r.finite() : null,
-    sneak: r.flag(),
     attack: r.flag(),
     utilitySlot: r.flag() ? r.u32() : null,
     skill: r.flag(),
@@ -3186,7 +3168,6 @@ export function getActor(r: WordReader): Actor {
     kills: r.u32(),
     vitals: getVitals(r),
     aim: r.finite(),
-    sneak: r.flag(),
     viewLag: r.u32(),
     inventory: getInventory(r),
     hunter: r.flag() ? getHunter(r) : null,

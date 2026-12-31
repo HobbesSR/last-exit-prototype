@@ -29,6 +29,8 @@ export const EXIT_SLOTS_SCHEMA = 31;
 
 /** The schema the default tick writes. See [26.1](../docs/26.1-schema-history.md) for changes by schema. */
 export const SCHEMA = 55;
+/** The first schema without a held stance in the player's recorded frame. */
+export const STANCE_REMOVED_SCHEMA = 55;
 /** Container sites carry an explicit schedule and labels in the recorded live map. */
 export const LOOT_SCHEDULE_SCHEMA = 51;
 /** The first schema whose replay setup carries the match's effective content values (26, #1566). */

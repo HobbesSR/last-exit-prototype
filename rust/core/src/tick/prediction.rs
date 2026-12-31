@@ -45,7 +45,6 @@ pub struct PredictionInput {
     pub tick: Tick,
     pub movement: Point,
     pub aim: f64,
-    pub sneak: bool,
     pub skill: bool,
     #[layout(optional)]
     pub ultimate: bool,
@@ -488,7 +487,6 @@ impl Walker {
                 axes,
                 boosted: self.boost > 0,
                 stunned,
-                sneak: input.is_some_and(|i| i.sneak),
             },
             (dash.map(Carry::Dash)).or(self.fling.map(Carry::Fling)),
         );

@@ -390,7 +390,6 @@ function inputTick() {
   const input = { type: CLIENT_MESSAGE.INPUT, ...stamp, ...inputController.collectIntent({ blocked, pointerAim }) };
   room.sendInput(input); prediction.apply(input, state);
   inputController.consumeActions();
-  hudController.setSneak(input.sneak);
   return true;
 }
 const lobby = createLobbyController({

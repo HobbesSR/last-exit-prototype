@@ -341,8 +341,7 @@ impl InteractionRules {
                     },
                 ));
             }
-            if !actor.sneak
-                && !actor.has_status(Status::Cloak, view.start.tick)
+            if !actor.has_status(Status::Cloak, view.start.tick)
                 && self.detects(view, origin, id, &mut effects.camera_contacts)
             {
                 extend(effects, id, Status::Reveal, view.start.tick, REVEAL_TICKS);

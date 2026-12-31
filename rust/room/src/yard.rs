@@ -150,7 +150,6 @@ impl YardFrames {
                     input: Input {
                         movement: [input.x, input.y],
                         aim: Some(input.aim),
-                        sneak: input.sneak,
                         ..Input::default()
                     },
                 }),

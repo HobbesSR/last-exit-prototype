@@ -17,7 +17,7 @@ const body = (extra = {}) => ({ id: 1, owner: { kind: 'actor', playerIdx: 0 }, k
   shape: { kind: 'circle', radius: 9.6 }, x: 100, y: 200, angle: 0, vx: 0, vy: 0, generation: 1, ...extra });
 const frame = (tick, extra = {}) => ({ tick, physicsProfile: 'P2', predictionMotor: { acceleration: 3600, braking: 3600, maxSpeed: 614.4, surfaces: true },
   players: [player()], bodies: [body()], tethers: [], gates: [], ...extra });
-const right = seq => ({ seq, tick: seq + 2, x: 1, y: 0, sneak: false, attack: true, interact: true });
+const right = seq => ({ seq, tick: seq + 2, x: 1, y: 0, attack: true, interact: true });
 const using = async (on, run) => { const p = await createPhysicsPrediction(on, 'self'); try { return run(p); } finally { p.dispose(); } };
 /** Where eight ticks of walking right end. */
 const walked = (on, first = frame(1)) => using(on, p => { p.correct(first); for (let seq = 0; seq < 8; seq++) p.input(right(seq)); return p.value().x; });

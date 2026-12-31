@@ -61,13 +61,13 @@ test('a contestant running straight across a mine at full speed just clears its 
   }
 });
 
-test('stopping or sneaking on a mine is caught, and turning back is not', async () => {
-  const [stopped, sneaking, back] = await lanes([
+test('a mine catches runners who stop or cross at half speed and misses a runner who turns back', async () => {
+  const [stopped, slow, back] = await lanes([
     { from: 110, drive: trap => ({ x: trap.warning || trap.spent ? 0 : 1 }) },
-    { from: 110, drive: () => ({ x: 1, sneak: true }) },
+    { from: 110, drive: () => ({ x: 0.5 }) },
     { from: 110, drive: trap => ({ x: trap.warning || trap.spent ? -1 : 1 }) },
   ]);
   assert.ok(stopped.lost > 0);
-  assert.ok(sneaking.lost > 0);
+  assert.ok(slow.lost > 0);
   assert.equal(back.lost, 0);
 });

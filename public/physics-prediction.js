@@ -95,9 +95,9 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
   }
   return {
     correct,
-    input: ({ seq, tick, x, y, aim = 0, sneak = false, skill = false, ultimate = false, attack = false, slot, drop = false }) =>
+    input: ({ seq, tick, x, y, aim = 0, skill = false, ultimate = false, attack = false, slot, drop = false }) =>
       // As the room reads it (`spent`, rust/room/src/intake.rs): a slot sent with a drop is the one dropped, not a selection.
-      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, sneak: Boolean(sneak), skill: Boolean(skill),
+      show(predictor.input({ seq, tick, movement: [x ?? 0, y ?? 0], aim, skill: Boolean(skill),
         ultimate: Boolean(ultimate), attack: Boolean(attack),
         slot: drop ? null : slot ?? null, drop: !drop ? null : slot === undefined ? { kind: 'selected' } : { kind: 'slot', slot } })),
     value: () => value,

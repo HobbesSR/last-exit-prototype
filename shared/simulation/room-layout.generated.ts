@@ -155,7 +155,6 @@ export interface ClientInput {
   x: number;
   y: number;
   aim: number;
-  sneak: boolean;
   attack: boolean;
   skill: boolean;
   interact: boolean;
@@ -480,7 +479,6 @@ export function putClientInput(w: WordWriter, value: ClientInput): void {
   w.finite(value.x);
   w.finite(value.y);
   w.finite(value.aim);
-  w.flag(value.sneak);
   w.flag(value.attack);
   w.flag(value.skill);
   w.flag(value.interact);

@@ -17,7 +17,6 @@ async function fixture(kind, { extra = {}, cover = false, content = defaultConte
   const { s, players: [p, g] } = await stagePhysics(map, { content,
     actors: [{ role: 'contestant', bot: false, ...playerAt }, { role: 'gladiator', bot: false, x: 2400, y: at.y },
       { role: 'contestant', bot: false, x: 2400, y: 150 }] });
-  for (const q of s.players) q.input = {};
   return { s, p, g, trap: s.traps[0] };
 }
 
@@ -147,7 +146,7 @@ test('directional cameras reveal a visible runner and flash only on acquisition'
     { name: 'outside range', x: 1050, y: 600 },
     { name: 'outside narrow cone', x: 800, y: 680 },
     { name: 'blocked', x: 800, y: 600, blocked: true },
-    { name: 'sneaking', x: 800, y: 600, sneak: true },
+    { name: 'retired sneak input', x: 800, y: 600, legacy: true, detected: true },
   ]) {
     const gates = scenario.blocked ? [{ id: 'door', kind: 'door', x: 690, y: 600, w: 10, h: 100, open: false, locked: true }] : [];
     const sensors = scenario.detected ? [sensor, { ...sensor, id: 'next', x: 835 }] : [sensor];
@@ -159,7 +158,10 @@ test('directional cameras reveal a visible runner and flash only on acquisition'
     ] });
     try {
       if (scenario.scan) p.revealed = 110;
-      if (scenario.sneak) setInput(s, p.id, { seq: 1, sneak: true });
+      if (scenario.legacy) {
+        const accepted = setInput(s, p.id, { seq: 1, sneak: true });
+        assert.ok(accepted && !('sneak' in accepted));
+      }
       step(s);
       assert.equal(now(s, p).revealed > 0, !!scenario.detected, scenario.name);
       if (scenario.scan) assert.ok(now(s, p).revealed > 65, 'a camera preserves the longer scan');
@@ -172,12 +174,34 @@ test('directional cameras reveal a visible runner and flash only on acquisition'
         assert.ok(startGame(s).room.teleport(p.id, [900, 600]));
         step(s);
         assert.deepEqual(flashes().map(effect => effect.x), [600, 835], 'each camera flashes on its own acquisition');
-        setInput(s, p.id, { seq: 1, sneak: true });
+        assert.ok(startGame(s).room.teleport(p.id, [400, 600]));
         step(s);
-        setInput(s, p.id, { seq: 2, sneak: false });
+        assert.ok(startGame(s).room.teleport(p.id, [900, 600]));
         step(s);
         assert.deepEqual(flashes().map(effect => effect.x), [600, 835, 600, 835], 'both cameras reacquire after a break');
       }
     } finally { disposePhysics(s); }
   }
+});
+
+test('a camera spots a frozen runner only when their cloak expires', async t => {
+  const { map } = openField(3000, { sensors: [{ id: 'sensor', x: 600, y: 600 }] });
+  const { s, players: [runner, hunter] } = await stagePhysics(map, { actors: [
+    { role: 'contestant', bot: false, x: 800, y: 600 },
+    { role: 'gladiator', kit: 'frost', bot: false, x: 800, y: 450 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const flashes = () => snapshot(s).effects.filter(effect => effect.kind === 'camera-flash');
+  runner.cloak = 15;
+  setInput(s, hunter.id, { seq: 1, ultimate: true, aim: Math.PI / 2 });
+  while (s.tick < runner.cloak - 1) {
+    step(s);
+    assert.equal(now(s, runner).revealed, 0, `cloaked on tick ${s.tick}`);
+    assert.equal(flashes().length, 0);
+  }
+  assert.ok(now(s, runner).frozenUntil > s.tick + 1, 'Cold front froze the cloaked runner');
+  step(s);
+  assert.equal(now(s, runner).cloak, 0);
+  assert.ok(now(s, runner).revealed > 0);
+  assert.equal(flashes().length, 1);
 });

@@ -105,7 +105,7 @@ function attachSeat(player: Player, seat: number): void {
 export const playerName = (name: string): string => name.slice(0, MAX_PLAYER_NAME).toWellFormed();
 /** A roster place as a match first holds it, before the map has placed it. */
 export function makePlayer(id: PlayerId, name: string, role: Role, kit: Kit, index: number): Player {
-  return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, input: {}, lastSeq: -1 };
+  return { id, name, role, kit, bot: true, x: role === 'contestant' ? 1500 + index * 33 : WORLD_WIDTH - 1700 - index * 130, y: WORLD_HEIGHT / 2 + (role === 'contestant' ? (index % 3 - 1) * 25 : 0), hp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, maxHp: role === 'contestant' ? CONTESTANT_HP : GLADIATOR_HP, shield: 0, keys: 0, weapon: 0, kills: 0, level: 1, status: 'active', cooldown: 0, attackCd: 0, railCd: 0, cloak: 0, revealed: 0, boost: 0, stun: 0, heading: 0, lastSeq: -1 };
 }
 /** createGameRecord checks the vocabulary. A match can offer a subset of it. */
 export function hasKit(game: Game, name: string | undefined): name is Kit {
@@ -114,7 +114,7 @@ export function hasKit(game: Game, name: string | undefined): name is Kit {
 
 /** A place changes hands before its match starts: nothing is known of the new connection, or of the bot. */
 export function startConnection(p: Player): void {
-  p.input = {}; p.lastSeq = -1; p.inputStalled = 0;
+  p.lastSeq = -1; p.inputStalled = 0;
   delete p.inputLeadTicks; delete p.viewLagTicks;
 }
 

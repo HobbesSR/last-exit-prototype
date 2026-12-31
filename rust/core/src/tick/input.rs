@@ -45,7 +45,6 @@ pub struct DropAmmo {
 pub struct Input {
     pub movement: Point,
     pub aim: Option<f64>,
-    pub sneak: bool,
     pub attack: bool,
     pub utility_slot: Option<u8>,
     pub skill: bool,
@@ -69,7 +68,6 @@ impl Input {
         Self {
             movement: self.movement,
             aim: self.aim,
-            sneak: self.sneak,
             ..Self::default()
         }
     }

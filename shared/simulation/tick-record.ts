@@ -139,6 +139,7 @@ export function inboundOfRecorded(ids: MatchIds, rows: readonly RecordedCommand[
     }
   };
   const input = (recorded: RecordedInput): Input => {
+    if ('sneak' in recorded && recorded.sneak) throw new RangeError('Replay uses the retired sneak command');
     const { target: t, transit, ...rest } = recorded;
     return { ...emptyInput(), ...structuredClone(rest), ...(t === undefined ? {} : { target: target(t) }),
       ...(transit === undefined ? {} : { transit: station(transit) }) };

@@ -173,12 +173,12 @@ test('countdowns become deadlines and windows at the game\'s tick', async () => 
   const s = await game();
   try {
     const [c, , g] = s.players;
-    Object.assign(c, { attackCd: 4, railCd: 2, boost: 3, cloak: 1, stun: 0, revealed: 7, heading: 1.25 }); c.input = { sneak: true };
+    Object.assign(c, { attackCd: 4, railCd: 2, boost: 3, cloak: 1, stun: 0, revealed: 7, heading: 1.25 });
     Object.assign(g, { cooldown: 9 });
     const { actors } = openingState(s), a = actors[0].value, b = actors[2].value;
     assert.deepEqual(a.deadlines, { skillReadyAt: 0, weaponReadyAt: 4, transitReadyAt: 2 });
     assert.deepEqual(a.statuses, [{ id: 'boost', value: { activeFrom: 0, expiresAt: 3 } }, { id: 'cloak', value: { activeFrom: 0, expiresAt: 1 } }, { id: 'reveal', value: { activeFrom: 0, expiresAt: 7 } }]);
-    assert.equal(a.aim, 1.25); assert.equal(a.sneak, true);
+    assert.equal(a.aim, 1.25);
     assert.equal(b.deadlines.skillReadyAt, 9);
     // The old tick's first step (tick 1) counts a 1 down to 0: out of effect and ready; a window [0, 1) agrees.
     const cloak = a.statuses[1].value;

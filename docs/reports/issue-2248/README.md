@@ -60,6 +60,34 @@ ffmpeg -framerate 20 -start_number 1 -i traps/motion/%d.png -filter_complex 'spl
 ffmpeg -framerate 20 -start_number 1 -i kits/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 frost.gif
 ```
 
+## Recovery after a freeze
+
+Using `stagePhysics` and `openField(2400)` on the follow-up revision linked
+from #2248, keep a base Ice hunter at (500, 600). Aim at the runner's current
+position and hold spray for 60 ticks. Start the runner at (690, 600) and hold
+still until the first freeze (tick 15) ends. From the first playable tick
+(40), delay 0 through 17 ticks, then hold full movement down. Repeat each
+delay with a building at (620, 610), width 18 and height 200.
+
+| Scene | Delay after thaw | Hits after thaw | HP at tick 60 | Second freeze |
+| --- | ---: | --- | ---: | --- |
+| Open | 0–17 | 43, 50, 57 | 19 | 57 |
+| Corner | 0–2 | None | 46 | — |
+| Corner | 3–8 | 43 | 37 | — |
+| Corner | 9–15 | 43, 50 | 28 | — |
+| Corner | 16–17 | 43, 50, 57 | 19 | 57 |
+
+Movement ran on ticks 40–57 inclusive before the next lock in the open.
+The corner was close enough to break sight even with a 15-tick delay. In human
+play, check how often runners can reach cover with a moving hunter in pursuit.
+
+## Touch controls
+
+Run `npm run brief -- test:set browser rooms:browser`. The live contestant
+scene on seed 4217 writes `test-results/mobile.png` at 390 × 844 and device
+scale 1 after moving right and aiming up. Check the spacing of Use and
+Reload between the two sticks after removing the sneak button.
+
 ## Client cost
 
 2026-12-31, Windows 11 Pro 10.0.26300, Ryzen 9 5900X, Node 24.15.0,

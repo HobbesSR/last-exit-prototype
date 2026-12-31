@@ -96,7 +96,7 @@ export function semanticSpecimens(base) {
   add('ping rtt null', { type: 'ping', token: 'abc', rtt: null });
   add('ping rtt number', { type: 'ping', token: 'abc', rtt: 12.5 });
   add('ping rtt zero', { type: 'ping', token: '', rtt: 0 });
-  add('input with every optional field', { type: 'input', seq: 9, x: 0.5, y: -1, aim: 3.14, attack: true, skill: false, interact: true, drop: false, sneak: true, reload: false,
+  add('input with every optional field', { type: 'input', seq: 9, x: 0.5, y: -1, aim: 3.14, attack: true, skill: false, interact: true, drop: false, reload: false,
     slot: 3, moveSlot: { from: 1, to: 2 }, dropAmmo: { family: 'rifle', count: 30 }, transit: 'door-1' });
   add('input minimal', { type: 'input', seq: 0 });
   add('input seq negative', { type: 'input', seq: -1 });

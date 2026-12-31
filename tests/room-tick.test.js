@@ -109,11 +109,12 @@ test('a frame captured before the next tick shows a seat change, and a finish in
     const tick = room.match.tick;
     h.service.disconnect(first.session);
     assert.equal(room.match.tick, tick, 'no tick ran');
-    assert.deepEqual([seat().bot, seat().viewLagTicks, seat().input], [true, undefined, {}], 'a leave hands the seat to its bot at once');
+    assert.deepEqual([seat().bot, seat().viewLagTicks], [true, undefined], 'a leave hands the seat to its bot at once');
     const second = h.joined(room, { role: 'gladiator', name: 'Second' });
     assert.equal(second.messages.find(m => m.type === 'welcome').state.self.playerIdx, slot, 'the second joiner takes the same seat');
-    assert.deepEqual([seat().id, seat().bot, seat().viewLagTicks, seat().input], [second.session.playerId, false, undefined, {}],
+    assert.deepEqual([seat().id, seat().bot, seat().viewLagTicks, seat().lastSeq], [second.session.playerId, false, undefined, -1],
       'a join hands it over at once, without the previous occupant lag');
+    assert.equal('input' in seat(), false, 'current frames omit the retired held stance');
     owner.send({ type: 'finish' });
     await room.finalization;
     assert.equal(room.match.tick, tick, 'the finish ran no tick');
@@ -374,6 +375,17 @@ test('a graph-backed replay rebuilds tick zero with the exact archived graph and
   t.after(() => rebuilt.dispose());
   assert.equal(rebuilt.tick, 0);
   assert.deepEqual(rebuilt.recordingSetup(), archive.setup, 'reconstruction uploads the same graph bytes');
+});
+
+test('a pre-55 replay opens with an idle stance and refuses to resimulate a sneak command', async t => {
+  const { archive, playerId } = await openingArchive(t, { content: contentById('content-24') });
+  archive.schema = 54;
+  for (const p of archive.frames[0].state.players) p.input = { sneak: false };
+  const rebuilt = await reconstructReplayStart(archive);
+  t.after(() => rebuilt.dispose());
+  assert.equal(archive.frames[0].state.players[0].input.sneak, false);
+  const command = { type: 'command', id: playerId, source: 'player', tick: 1, seq: 0, input: { sneak: true } };
+  assert.throws(() => rebuilt.replay([command]), /retired sneak command/);
 });
 
 test('schema 27 replay reconstruction translates the old firearm name', async t => {

@@ -85,8 +85,11 @@ commands before the opening `start` and restores the view lag and input lead fro
 players. It then starts the match and compares its opening frame with the stored frame in the
 archive's JSON representation. Before #1493 a name cut to its length could end in half a surrogate pair, where a match now
 holds U+FFFD. No schema marks the change, so reconstruction translates a stored opening name when it is exactly the cut of
-the name that player joined with. Any other name difference is an opening mismatch. Missing inputs, unsupported versions and opening mismatches are
-reported by reconstruction. The caller owns the returned match and disposes it.
+the name that player joined with. Any other name difference is an opening mismatch.
+Reconstruction translates the retired idle stance in a pre-55 opening
+([26.1](26.1-schema-history.md#schema-55-traps-and-freeze-2248)). Missing inputs,
+unsupported versions and opening mismatches are reported by reconstruction.
+The caller owns the returned match and disposes it.
 
 `verifyBotCommands` (`server/replay-verify.js`) resimulates from that start and checks every committed tick's
 `botCommandDigest`. For each frame it applies the room's roster commands as the live room did between ticks: a `join`

@@ -67,8 +67,8 @@ export async function checkClientControllers(browser, base) {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
       document.dispatchEvent(new Event('visibilitychange')); delete document.hidden;
       const hidden = collect(false);
-      const sneakRelease = new PointerEvent('pointerup', { cancelable: true });
-      $('sneak').dispatchEvent(sneakRelease);
+      key('ShiftLeft'); key('ShiftRight');
+      const shiftInput = collect(false);
       const eye = { x: me.x, y: me.y }, points = Array.from({ length: 64 }, (_, i) => {
         const angle = -Math.PI + i * Math.PI * 2 / 64;
         return { angle, x: eye.x + Math.cos(angle) * 500, y: eye.y + Math.sin(angle) * 500 };
@@ -256,7 +256,7 @@ export async function checkClientControllers(browser, base) {
         dots: { visible, noSight, cloaked, roof, revealedUnderRoof, outsideViewport, directed }, slots, dedicatedLayout, minimapDiscovery, replayTimers,
         deathOutcomeVisible, deathOutcomeHiddenInDev, deathOutcomeHiddenInReplay, deathOutcomeRestored,
         beforeDestroy, afterDestroy: { selectionChanges, fullscreenActions, replayActions }, buttonsAfterDestroy: $('equipment-slots').children.length,
-        tooltip, sneakReleaseCancelled: sneakRelease.defaultPrevented };
+        tooltip, shiftInput };
     }, { state, arenaMap });
     assert.equal(result.deathOutcomeVisible, true, 'death outcome dialogue is visible when eliminated');
     assert.equal(result.deathOutcomeHiddenInDev, true, 'death outcome dialogue is hidden in dev view');
@@ -311,6 +311,6 @@ export async function checkClientControllers(browser, base) {
     assert.deepEqual(result.replayTimers, { skill: '3.0s', rail: '1.5s', respawn: 'Returning in 5s' }, 'HUD countdowns use the displayed match tick rate');
     assert.equal(result.slots.length, 6); assert.match(result.slots[5], /^Slot 6: /);
     assert.deepEqual(result.beforeDestroy, result.afterDestroy); assert.equal(result.beforeDestroy.fullscreenActions, 3); assert.equal(result.buttonsAfterDestroy, 0);
-    assert.equal(result.sneakReleaseCancelled, true, 'preserve the original property handler return-false behavior');
+    assert.equal('sneak' in result.shiftInput, false, 'Shift does not produce a sneak intent');
   } finally { await page.close(); }
 }

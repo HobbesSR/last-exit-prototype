@@ -26,6 +26,11 @@ portal graph bots plan with, and the graph holds typed arrays that JSON drops.
 trace (1.3 s); `tests/slow/characterization-physics-bots.test.js` replays the bot matches
 (31 s). Both run from `tests/characterization-physics-scenarios.js`.
 
+The pinned script and bots always left the retired sneak action off. The test
+adapters in `helpers/tick-names.js` and `helpers/frame-order.js` encode that
+inactive field in the checkpoint's actor, command and frame order. Remove
+those conversions before the #2247 recapture.
+
 Current checkpoint `2163-preview-cut` lands the #2179 batch: both arenas refresh to `types-77` / `chain-live-14` (#2163),
 the pin moves to `content-23` (#2215), a player's own view carries `dash` (#2178), roofs hide nothing from bots
 (#2185), and gladiators investigate blood from a distance (#2189). The rules version stays `last-exit-0.12-physics`.

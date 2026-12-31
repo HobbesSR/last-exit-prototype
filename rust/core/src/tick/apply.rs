@@ -967,7 +967,6 @@ pub(super) fn sync(
         synced.placed.push(BodyId::Actor(id));
         let record = state.actors.get_mut(&id).expect("admitted actor");
         record.presence = Presence::Active;
-        record.sneak = false;
         match arrival {
             ActorArrival::Respawn => {
                 record.respawn_at = None;

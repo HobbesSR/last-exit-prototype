@@ -41,7 +41,6 @@ During play, open **Arena menu** in the upper left for recent events, the arena 
 | Interact with a gate, pickup, charger, exit or station | `E` | Hand button |
 | Use a tool or kit ability | `Q` | Ability button |
 | Use a gladiator’s ultimate | `R` | Ultimate button |
-| Sneak through a camera's field of view | Hold `Shift` | Hold **Stealth** |
 | Toggle fullscreen | `F` | Fullscreen button |
 
 ### Equipment

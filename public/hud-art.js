@@ -28,7 +28,6 @@ export const HUD_ICONS = Object.freeze({
   crosshair: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM12 2v6m0 8v6M2 12h6m8 0h6',
   wind: 'M3 8h10a3 3 0 1 0-3-3M5 12h14a2 2 0 1 0-2-2M3 16h10a3 3 0 1 1-3 3',
   hand: 'M8 14V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8l-4 6H9l-6-9q-1-4 2-2Z',
-  footprints: 'M4 12Q2 4 7 3q4 0 3 8zm1 4 5-1v3q-4 3-5-2ZM14 14q-1-8 3-8 5 1 3 9zm0 4 5 1q-1 5-5 2z',
   move: 'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   x: 'M5 5l14 14M5 19 19 5',

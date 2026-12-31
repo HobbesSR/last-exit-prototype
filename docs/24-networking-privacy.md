@@ -139,7 +139,8 @@ visible actor's strongest `frost` count and the Ice hunter still gets its own
 marks on visible actors. The predictor consumes inputs during the lock and
 resumes with any remaining slow. The new `camera-flash` and `shatter` effects follow
 the ordinary effect filter. A flash carries a lens position and no target id.
-Both sides derive camera bearings from the static map and content.
+Both sides derive camera bearings from the static map and content. Wire 37
+retires the sneak button. The input sanitizer discards that field if supplied.
 
 ## Client authority
 

@@ -250,11 +250,6 @@ pub struct Place {
 }
 
 #[derive(Clone, Copy, Debug, Json)]
-pub struct Input {
-    pub sneak: Option<bool>,
-}
-
-#[derive(Clone, Copy, Debug, Json)]
 pub struct Reserves {
     pub pistol: u32,
     pub automatic: u32,
@@ -300,7 +295,6 @@ pub struct Player {
     pub boost: Tick,
     pub stun: Tick,
     pub heading: f64,
-    pub input: Input,
     pub last_seq: i32,
     pub seat: Option<u32>,
     pub inventory: Option<Vec<Option<CarriedItem>>>,
@@ -504,9 +498,6 @@ impl Player {
             boost: status_left(actor, Status::Boost, tick),
             stun: status_left(actor, Status::Stun, tick),
             heading: actor.aim,
-            input: Input {
-                sneak: c.handover.is_none().then_some(actor.sneak),
-            },
             last_seq: receiver.consumed as i32 - 1,
             seat: c.place.seat,
             inventory: kept.then(|| {

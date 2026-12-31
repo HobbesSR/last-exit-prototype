@@ -6,7 +6,7 @@ import { SLOT_COUNT, TOOL_LAYOUT_SLOT_COUNT, TOOL_SLOT } from '/shared/equipment
 export function createInputController({ getPlayer, onSelectionChange, onToggleFullscreen, onToggleReplay, onMarkLag, onInteract = () => false }) {
   const listeners = new AbortController(), releaseCaptures = [];
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
-  let pulseSkill = false, pulseInteract = false, pointerFire = false, sneakHeld = false, currentAim = 0;
+  let pulseSkill = false, pulseInteract = false, pointerFire = false, currentAim = 0;
   let tappedFire = false;
   let selectedSlot;
   let pulseDrop = false, pulseReload = false, pulseUltimate = false, pulseRecover = false, pendingDraft = null, pendingAmmoDrop = null, pendingTransit = null;
@@ -61,7 +61,6 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
     held.clear();
     pointerFire = false;
     tappedFire = false;
-    sneakHeld = false;
     pulseSkill = false;
     pulseInteract = false;
     pulseDrop = false;
@@ -103,9 +102,7 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
   listen(document, 'keyup', e => held.delete(e.code));
   listen(window, 'blur', clearInput);
   listen(document, 'visibilitychange', () => { if (document.hidden) clearInput(); });
-  listen(window, 'pointerup', e => { if (e.pointerType !== 'touch') { pointerFire = false; sneakHeld = false; } });
-  listen($('sneak'), 'pointerdown', e => { sneakHeld = true; e.currentTarget.setPointerCapture(e.pointerId); });
-  for (const type of ['pointerup', 'pointercancel']) listen($('sneak'), type, e => { sneakHeld = false; e.preventDefault(); });
+  listen(window, 'pointerup', e => { if (e.pointerType !== 'touch') pointerFire = false; });
   function bindStick(id, stick) {
     const element = $(id), thumb = element.querySelector('span'); let activePointer;
     const move = e => {
@@ -137,7 +134,6 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
       attack: !blocked && firing,
       skill: !blocked && pulseSkill,
       interact: !blocked && pulseInteract,
-      sneak: !blocked && (held.has('ShiftLeft') || held.has('ShiftRight') || sneakHeld),
       aim: currentAim,
     };
     if (pointerAim !== undefined) {

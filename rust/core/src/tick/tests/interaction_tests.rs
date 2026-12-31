@@ -366,7 +366,7 @@ fn a_charger_channel_adds_exactly_one_charge_and_then_the_cell_funds_an_exit_cha
 }
 
 #[test]
-fn sensor_reveal_starts_next_tick_and_respects_sneak_and_cloak() {
+fn sensor_reveal_starts_next_tick_and_respects_cloak() {
     let mut scenario = Scenario::default();
     add_actor(&mut scenario, A, 0.0);
     add_actor(&mut scenario, C, 20.0);
@@ -379,16 +379,6 @@ fn sensor_reveal_starts_next_tick_and_respects_sneak_and_cloak() {
         },
     );
     let mut game = scenario.start(50, 10);
-    submit(
-        &mut game,
-        C,
-        1,
-        1,
-        Input {
-            sneak: true,
-            ..Input::default()
-        },
-    );
     let rules = Combat::default();
     game.step(&rules).unwrap();
     assert!(
@@ -396,26 +386,9 @@ fn sensor_reveal_starts_next_tick_and_respects_sneak_and_cloak() {
             .statuses
             .contains_key(&Status::Reveal)
     );
-    assert!(
-        !game.state().actors[&C]
-            .statuses
-            .contains_key(&Status::Reveal)
-    );
-    submit(
-        &mut game,
-        A,
-        2,
-        2,
-        Input {
-            attack: true,
-            ..Input::default()
-        },
-    );
-    submit(&mut game, C, 2, 2, Input::default());
-    game.step(&rules).unwrap();
     let reveal = game.state().actors[&C].statuses[&Status::Reveal];
-    assert!(!reveal.contains(2));
-    assert!(reveal.contains(3));
+    assert!(!reveal.contains(1));
+    assert!(reveal.contains(2));
 }
 
 #[test]

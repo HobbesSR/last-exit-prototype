@@ -466,7 +466,6 @@ mod tests {
             kills: 0,
             vitals: Vitals::new(Pool::new(100.0, 100.0), Pool::new(0.0, 0.0)),
             aim: 0.0,
-            sneak: false,
             view_lag: 0,
             inventory: Default::default(),
             channel: None,

@@ -819,7 +819,6 @@ export interface PlayerInput {
   skill?: boolean | undefined;
   interact?: boolean | undefined;
   drop?: boolean | undefined;
-  sneak?: boolean | undefined;
   slot?: SlotIndex | undefined;
   moveSlot?: SlotMove | undefined;
   /** L2 one-shot commands; present only when sent, so older inputs and snapshots keep their shape. */
@@ -888,7 +887,6 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
     recoverAt: Tick; recoverUntil: Tick; deaths: number } | undefined;
   journey?: { x: number; y: number; toX: number; toY: number; started: Tick; until: Tick } | undefined;
   heading: number;
-  input: PlayerInput;
   /** The newest sequence a tick has *consumed*. What the client reconciles against. */
   lastSeq: number;
   /** Consecutive ticks with no input to spend, so a repeat is distinguishable from a real input. */

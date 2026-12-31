@@ -29,7 +29,7 @@ export function sanitizeInput(input: PlayerInput, seq: number): SanitizedInput {
     ...(safeInteger(input.tick) && input.tick >= 0 ? { tick: input.tick } : {}),
     x: axis(input.x), y: axis(input.y), aim: finite(input.aim) ? input.aim : 0,
     attack: input.attack === true, skill: input.skill === true, interact: input.interact === true && !failed,
-    drop: input.drop === true, sneak: input.sneak === true,
+    drop: input.drop === true,
     slot: integer(input.slot) && input.slot >= 0 && input.slot < SLOT_COUNT ? input.slot as SlotIndex : undefined,
     moveSlot: input.moveSlot && integer(input.moveSlot.from) && integer(input.moveSlot.to)
       && input.moveSlot.from >= 0 && input.moveSlot.from < SLOT_COUNT && input.moveSlot.to >= 0 && input.moveSlot.to < SLOT_COUNT

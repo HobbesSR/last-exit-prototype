@@ -161,7 +161,6 @@ pub struct IntakeView<'a> {
 pub struct Intake {
     pub aim: BTreeMap<ActorId, f64>,
     pub hunters: BTreeMap<ActorId, gladiators::Hunter>,
-    pub sneak: BTreeMap<ActorId, bool>,
     pub boosts: BTreeMap<ActorId, Window>,
     pub dashes: BTreeMap<ActorId, Option<Dash>>,
     pub flings: BTreeMap<ActorId, Option<Fling>>,
@@ -773,11 +772,6 @@ impl Match {
         for (id, aim) in writes.aim {
             if let Some(actor) = self.state.actors.get_mut(&id) {
                 actor.aim = aim;
-            }
-        }
-        for (id, sneak) in writes.sneak {
-            if let Some(actor) = self.state.actors.get_mut(&id) {
-                actor.sneak = sneak;
             }
         }
         for (id, window) in writes.boosts {

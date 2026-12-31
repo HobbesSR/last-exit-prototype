@@ -536,7 +536,6 @@ export function createHUDController(actions) {
       interact = { label, tip: interactTip, caseEligible: !gladiator, door: !!nearbyDoor || !!station, showHint: isPlay && !channel };
       showInteract();
       
-      setHidden($('sneak'), gladiator);
       setHidden($('hazard-warning'), !isPlay || me.x - state.hazardX > 230);
       
       setHidden($('outcome'), !isOutcome || me.status === 'transit');
@@ -740,7 +739,6 @@ export function createHUDController(actions) {
       profiler.start('render.hud');
       try { hud(props); } finally { profiler.stop('render.hud'); }
     },
-    setSneak: value => $('sneak').classList.toggle('active', value),
     cancelDrag,
     destroy() { cancelDrag(); clearReloadVisuals(); clearCooldownVisuals(); lastVital = null; lastReload = null; lastToolCooldown = null; $('health-bar')?.parentElement?.classList.remove('low-hp'); $('health-bar')?.parentElement?.querySelectorAll('.health-chunk').forEach(el => el.remove()); listeners.abort(); for (const button of buttons) button.remove(); }
   };

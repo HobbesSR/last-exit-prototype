@@ -149,7 +149,6 @@ pub struct Actor {
     pub kills: u32,
     pub vitals: Vitals,
     pub aim: f64,
-    pub sneak: bool,
     pub view_lag: Tick,
     pub inventory: Inventory,
     /// Kit state exists only for hunters in the gladiator content.

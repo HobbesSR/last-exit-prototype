@@ -354,7 +354,7 @@ at maximum default contestant speed, they should just barely miss being caught b
   13 units. Retune the fuse with those three numbers; `tests/mine-fuse.test.js` holds them together.
 - **Rule.** The step that would have set the mine off lights it. Nothing puts it out or resets it, and the blast takes whoever is in
   range and sight when the fuse ends.
-- **What it asks.** Straight across is the longest way out and turning back the shortest, so a mine catches those who sneak, stop, fight, or
+- **What it asks.** Straight across is the longest way out and turning back the shortest, so a mine catches those who slow down, stop, fight, or
   cannot run straight. Place mines where that happens.
 - **Warning.** The mine lights up, a ring shows the blast's reach, and a disc fills the ring as the fuse burns
   ([11.2.6](11.2.6-effects.md)). It does not blink, and the game has no sound yet ([16](16-deferred.md)).
@@ -484,7 +484,9 @@ Flamethrowers pointed down chokes. Turrets covering open gaps."
   The three equal shares are provisional.
 - **Cameras** face open ground. They spot contestants inside a 420-unit, roughly 36° cone with clear sight.
   Each acquisition flashes the lens. Tracking keeps the contestant on the hunters' minimap for 65 ticks after
-  the last sighting. Sneaking and cloaking prevent detection. Earlier sets use a 180-unit radial sensor.
+  the last sighting. Cover and active cloak prevent detection. Walking slowly or standing still offers
+  no protection. Corey retired the base sneak action across all sets on 2026-12-31 (#2248).
+  Earlier sets use a 180-unit radial sensor.
   Cameras come on top of the traps, and two are at least 360 apart.
 
 The whole map resolves offers in seeded order ([M22](17.2.6-catalogue-questions.md)).

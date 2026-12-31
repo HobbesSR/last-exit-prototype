@@ -33,7 +33,6 @@ impl Default for Movement {
                 base_speed: [180.0, 160.0],
                 boost: [1.45, 1.5],
                 stun: 0.35,
-                sneak: 0.55,
                 acceleration: 3600.0,
                 braking: 3600.0,
             },
@@ -206,10 +205,6 @@ impl Movement {
             if input.aim.is_some() {
                 writes.aim.insert(id, aim);
             }
-            let sneak = input.sneak && id.kind == ActorKind::Contestant;
-            if sneak != actor.sneak {
-                writes.sneak.insert(id, sneak);
-            }
             let mut boosted = actor.has_status(Status::Boost, tick);
             let stunned = actor.incapacitated(tick);
             let mut active_dash = actor.dash.filter(|dash| dash.carries(tick, stunned));
@@ -343,7 +338,6 @@ impl Movement {
                         axes: input.movement,
                         boosted,
                         stunned,
-                        sneak,
                     },
                     carry,
                 ),

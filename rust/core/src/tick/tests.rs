@@ -127,7 +127,6 @@ fn actor(presence: Presence) -> Actor {
         kills: 0,
         vitals: Vitals::new(Pool::new(90.0, 100.0), Pool::new(0.0, 15.0)),
         aim: 0.0,
-        sneak: false,
         view_lag: 0,
         inventory: Inventory::default(),
         channel: None,
@@ -406,7 +405,8 @@ fn input_for_inactive_actor_is_discarded_and_only_spent_input_can_repeat() {
             _ => {
                 assert_eq!(commands.len(), 1);
                 assert_eq!(commands[0].seq, 3);
-                assert!(commands[0].input.sneak);
+                assert_eq!(commands[0].input.movement, [0.5, -1.0]);
+                assert_eq!(commands[0].input.aim, Some(1.25));
                 assert!(!commands[0].input.skill);
             }
         }
@@ -417,7 +417,8 @@ fn input_for_inactive_actor_is_discarded_and_only_spent_input_can_repeat() {
     let mut game = scenario.start(4217, 20);
     let input = Input {
         skill: true,
-        sneak: true,
+        movement: [0.5, -1.0],
+        aim: Some(1.25),
         ..Input::default()
     };
     submit(&mut game, A, 1, 1, input);
