@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { collectBrowserErrors, serveWithBrowser } from './helpers/browser.js';
-import { contentReach } from '../shared/simulation/content.ts';
+import { contentById, contentReach } from '../shared/simulation/content.ts';
 import { transitOptions } from '../shared/simulation/transit.ts';
 
 // Place a gladiator at a station and check that clicking a non-default minimap destination takes it there (#692, 12).
+// Only kits without cards travel by the minimap, so it plays content-23's; the travel panel is gladiator-hud.browser.mjs's.
 // The screenshot is for visual review of the destination rings.
-const { server, base, browser } = await serveWithBrowser({ profileSummary: false, roomThreads: false,
+const { server, base, browser } = await serveWithBrowser({ profileSummary: false, roomThreads: false, content: () => structuredClone(contentById('content-23')),
   replayDir: path.resolve('test-results/transit-replays') });
 const errors = [];
 try {

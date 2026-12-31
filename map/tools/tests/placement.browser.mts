@@ -4,13 +4,15 @@ import { mkdir } from 'node:fs/promises';
 import { stateFragment } from '../tool-state.ts';
 import { tracePlacement } from '../placement-trace.ts';
 import { CHAIN_LIBRARY } from '../../chain.ts';
+import { PLAIN_PARAMS } from '../../room-params.ts';
 import { placementSeams } from '../../macro/src/chain/partial-connectivity.ts';
 // @ts-expect-error The test helpers are JavaScript without declarations.
 import { collectBrowserErrors, serveDevWithBrowser } from '../../../tests/helpers/browser.js';
 
+// On the chain's plain recipe, which the traces here are taken from.
 const out = 'test-results/map-lab';
 await mkdir(out, { recursive: true });
-const { base: url, browser, close } = await serveDevWithBrowser({ strictProtocol: false });
+const { base: url, browser, close } = await serveDevWithBrowser({ strictProtocol: false, regionParams: PLAIN_PARAMS });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors: string[] = [];

@@ -14,15 +14,15 @@ import { SCHEMA, MIN_SCHEMA } from '../shared/recording.ts';
 import { generatedMap } from './helpers/room-harness.js';
 
 // Two content sets this browser does not ship, sharing weapon and kit ids but labelled differently (22.7).
-// B is what the live server runs (removing striker to verify omitted optional kits); A is what a recording embeds.
+// B is what the live server runs (removing brawler to verify omitted optional kits); A is what a recording embeds.
 function contentB() {
   const c = structuredClone(defaultContent());
   c.id = 'browser-content-b';
   c.weapons.pistol.name = 'Sidearm'; c.weapons.pistol.ammo = 7; c.weapons.rifle.name = 'Carbine'; c.weapons.rifle.ammo = 21;
-  c.kits.warden.name = 'Guard'; c.kits.warden.skill = 'Stomp'; c.kits.specter.name = 'Shade'; c.kits.specter.skill = 'Flicker';
-  delete c.kits.striker;
+  c.kits.pyromaniac.name = 'Guard'; c.kits.pyromaniac.skill = 'Stomp'; c.kits.frost.name = 'Shade'; c.kits.frost.skill = 'Flicker';
+  delete c.kits.brawler;
   c.roster.contestants = ['Ada', 'Bo', 'Cy'];
-  c.roster.gladiators = [{ name: 'ONE', kit: 'warden' }, { name: 'TWO', kit: 'specter' }];
+  c.roster.gladiators = [{ name: 'ONE', kit: 'pyromaniac' }, { name: 'TWO', kit: 'frost' }];
   c.durationTicks = 3000;
   delete c.durationTicksBySize;
   return c;
@@ -31,7 +31,7 @@ function contentA() {
   const c = structuredClone(defaultContent());
   c.id = 'browser-content-a';
   c.weapons.pistol.name = 'Blaster'; c.weapons.pistol.ammo = 11; c.weapons.rifle.name = 'Longarm'; c.weapons.rifle.ammo = 33;
-  c.kits.warden.name = 'Sentinel'; c.kits.warden.skill = 'Quake'; c.kits.specter.name = 'Wraith'; c.kits.specter.skill = 'Echo';
+  c.kits.pyromaniac.name = 'Sentinel'; c.kits.pyromaniac.skill = 'Quake'; c.kits.frost.name = 'Wraith'; c.kits.frost.skill = 'Echo';
   c.durationTicks = 9000;
   delete c.durationTicksBySize;
   return c;
@@ -174,7 +174,8 @@ async function checkControls(browser, base) {
       hud.render({ ...base, state: atTick(18, { hp: 95, maxHp: 100, shield: 0, bleed: 0, bleedDrained: 67, hitDamaged: 84 }), presentation: a });
       const healGain = [health.style.transitionDuration, healBar.style.width, shieldBar.style.width, track.querySelectorAll('.health-chunk').length];
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const gladiator = { ...base, playerId: hunterId };
+      // Without a card build, the HUD labels the ability itself; the station kits' actions panel is gladiator-hud.browser.mjs's.
+      const gladiator = { ...base, playerId: hunterId, state: { ...state, players: state.players.map(p => p.id === hunterId ? { ...p, build: undefined } : p) } };
       hud.render({ ...gladiator, presentation: a }); const kitA = [$('player-name').textContent, $('skill').dataset.tip];
       hud.render({ ...gladiator, presentation: null }); const kitUnknown = [$('player-name').textContent, $('skill').dataset.tip];
       hud.destroy();
@@ -182,15 +183,15 @@ async function checkControls(browser, base) {
       const select = document.createElement('select'); let events = 0;
       select.addEventListener('change', () => events++); select.addEventListener('input', () => events++);
       const kits = list => ({ ...a, kits: list });
-      const kept = [fillKitOptions(select, a, 'specter'), [...select.options].map(o => o.textContent)];
-      const withoutStriker = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'striker')), 'striker');
-      const withoutWarden = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'warden')), 'gone');
-      const none = [fillKitOptions(select, kits([]), 'warden'), select.disabled];
-      const follow = document.createElement('select'), roster = [{ id: 'g', name: 'Hunter', role: 'gladiator', kit: 'specter' }];
+      const kept = [fillKitOptions(select, a, 'frost'), [...select.options].map(o => o.textContent)];
+      const withoutBrawler = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'brawler')), 'brawler');
+      const withoutPyromaniac = fillKitOptions(select, kits(a.kits.filter(k => k.id !== 'pyromaniac')), 'gone');
+      const none = [fillKitOptions(select, kits([]), 'pyromaniac'), select.disabled];
+      const follow = document.createElement('select'), roster = [{ id: 'g', name: 'Hunter', role: 'gladiator', kit: 'frost' }];
       fillFollowOptions(follow, roster, a); const followA = follow.options[1].textContent;
       fillFollowOptions(follow, roster, null); const followUnknown = follow.options[1].textContent;
       fillFollowOptions(follow, roster); const followShipped = follow.options[1].textContent;
-      return { first, replaced, unknown, unknownTimed, fallback, channel, healing, bleedCleared, burnt, burntHidden, trackHeight, healthStyle, normalLowHp, activeLowHp, deadLowHp, shieldShown, bleedGain, bleedTick, directHit, mixedHit, lethalHit, bleedElim, risingMixedHit, fractionalBleed, catchupHealHit, healGain, shieldTransitions, bleedTransitions, bandage, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutStriker, withoutWarden, none, events, followA, followUnknown, followShipped };
+      return { first, replaced, unknown, unknownTimed, fallback, channel, healing, bleedCleared, burnt, burntHidden, trackHeight, healthStyle, normalLowHp, activeLowHp, deadLowHp, shieldShown, bleedGain, bleedTick, directHit, mixedHit, lethalHit, bleedElim, risingMixedHit, fractionalBleed, catchupHealHit, healGain, shieldTransitions, bleedTransitions, bandage, waitingHidden, spectatorHidden, kitA, kitUnknown, kept, withoutBrawler, withoutPyromaniac, none, events, followA, followUnknown, followShipped };
     }, { state, arenaMap: { ...game.map, gates: [] }, hunterId: hunter.id, a: describeContent(contentA()), b: describeContent(contentB()) });
     assert.deepEqual(result.first.slots, [['Slot 1: Blaster 11 · Tier 1', 'Blaster · Tier 1 · 11 rounds'], ['Slot 2: Longarm 0 · Tier 1', 'Longarm · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'descriptor ammo fills in; recorded zero stays zero');
     assert.deepEqual(result.replaced.slots, [['Slot 1: Sidearm 7 · Tier 1', 'Sidearm · Tier 1 · 7 rounds'], ['Slot 2: Carbine 0 · Tier 1', 'Carbine · Tier 1 · 0 rounds'], ['Slot 3: Power cell 1', 'Power cell']], 'labels follow a replaced descriptor');
@@ -229,13 +230,13 @@ async function checkControls(browser, base) {
     assert.equal(result.waitingHidden, true, 'a waiting frame hides the channel bar');
     assert.equal(result.spectatorHidden, true, 'a view without a local player hides the channel bar');
     assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
-    assert.deepEqual(result.kitUnknown, ['WARDEN', '— (Q)']);
-    assert.deepEqual(result.kept, ['specter', ['Sentinel / Quake', 'Wraith / Echo', 'Striker / Overdrive', 'Hook / Hook / release']]);
-    assert.equal(result.withoutStriker, 'warden');
-    assert.equal(result.withoutWarden, 'specter');
+    assert.deepEqual(result.kitUnknown, ['PYROMANIAC', '— (Q)']);
+    assert.deepEqual(result.kept, ['frost', ['Hook / Tow line', 'Sentinel / Quake', 'Wraith / Echo', 'Brawler / Sidestep']]);
+    assert.equal(result.withoutBrawler, 'hook');
+    assert.equal(result.withoutPyromaniac, 'hook');
     assert.deepEqual(result.none, ['', true]);
     assert.equal(result.events, 0, 'rebuilding kit options chooses nothing');
-    assert.deepEqual([result.followA, result.followUnknown, result.followShipped], ['Hunter / Wraith', 'Hunter / specter', 'Hunter / Specter']);
+    assert.deepEqual([result.followA, result.followUnknown, result.followShipped], ['Hunter / Wraith', 'Hunter / frost', 'Hunter / Ice hunter']);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
@@ -306,15 +307,15 @@ export async function checkContentPresentation(browser) {
 
     // The room's own kits, in its lobby.
     await owner.locator('[data-lobby-role="gladiator"]').click();
-    await owner.waitForFunction(() => !document.getElementById('lobby-kit').hidden && document.getElementById('lobby-gladiators').textContent.includes('Guard'));
-    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Guard / Stomp', 'Shade / Flicker', 'Hook / Hook / release']);
-    assert.equal(await owner.locator('#lobby-kit').inputValue(), 'warden');
+    await owner.waitForFunction(() => !document.getElementById('lobby-kit').hidden && document.getElementById('lobby-gladiators').textContent.includes('Hook'));
+    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker']);
+    assert.equal(await owner.locator('#lobby-kit').inputValue(), 'hook');
 
     // A retry loads the options and changes nothing about the room or the player in it.
     failConfig = false;
     await owner.evaluate(() => document.getElementById('config-retry').click());
     await owner.waitForFunction(() => !document.getElementById('kit').disabled);
-    assert.deepEqual(await texts(owner, '#kit option'), ['Guard / Stomp', 'Shade / Flicker', 'Hook / Hook / release']);
+    assert.deepEqual(await texts(owner, '#kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker']);
     assert.deepEqual(await owner.$$eval('#map-size option', nodes => nodes.map(n => n.value)), ['12x6', '24x12', '36x18']);
     assert.deepEqual(await owner.evaluate(() => ({
       size: document.getElementById('map-size').value, seed: document.getElementById('seed').value, seedMax: document.getElementById('seed').max,
@@ -324,7 +325,7 @@ export async function checkContentPresentation(browser) {
     })), { size: '12x6', seed: '4217', seedMax: '2147483647', callsign: 16, roomNameLimit: false, help: 'At most 24 characters.', countdown: '15 seconds', auto: false, error: true });
     assert.equal(posts.length, 1, 'no second room');
     assert.deepEqual(await owner.evaluate(() => [window.arenaDebug().room, window.arenaDebug().me.id]), [roomId, ownerId], 'membership kept');
-    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Guard / Stomp', 'Shade / Flicker', 'Hook / Hook / release'], 'the deploy form does not relabel the room');
+    assert.deepEqual(await texts(owner, '#lobby-kit option'), ['Hook / Tow line', 'Guard / Stomp', 'Shade / Flicker'], 'the deploy form does not relabel the room');
 
     // An address naming a size the server does not author goes to it as given, and stays named in the form.
     const sized = await open(/status of 400/), sizedPosts = [];
@@ -356,7 +357,7 @@ export async function checkContentPresentation(browser) {
       clock: document.getElementById('clock').textContent,
       follow: [...document.querySelectorAll('#replay-focus optgroup[label="Gladiators"] option')].map(o => o.textContent),
     }));
-    const expectedReplay = { slots: [['Slot 1: Blaster 0 · Tier 1', 'Blaster · Tier 1 · 0 rounds'], ['Slot 2: Longarm 33 · Tier 1', 'Longarm · Tier 1 · 33 rounds']], clock: '05:00', follow: ['IRONCLAD / Sentinel', 'VESPER / Wraith', 'BLAZE / Striker'] };
+    const expectedReplay = { slots: [['Slot 1: Blaster 0 · Tier 1', 'Blaster · Tier 1 · 0 rounds'], ['Slot 2: Longarm 33 · Tier 1', 'Longarm · Tier 1 · 33 rounds']], clock: '05:00', follow: ['FUSE / Sentinel', 'RIME / Wraith', 'RIVET / Brawler'] };
     await dev.waitForFunction(() => document.getElementById('clock').textContent === '05:00');
     assert.deepEqual(await replayView(), expectedReplay, 'the recording\'s own labels, ammo and frame clock');
     release();
@@ -376,10 +377,12 @@ export async function checkContentPresentation(browser) {
     await dev.waitForFunction(() => [...document.querySelectorAll('#dev-focus option')].some(o => o.textContent === 'ONE / Guard'));
     assert.deepEqual(await texts(dev, '#dev-focus optgroup[label="Gladiators"] option'), ['ONE / Guard', 'TWO / Shade'], 'restored to live, with live labels');
 
-    // The owner's live match runs and labels content B.
+    // The owner's live match runs and labels content B. The browser has no rules for B, so the station kits' ability labels stay out.
+    await owner.locator('#lobby-kit').selectOption('pyromaniac');
+    await owner.waitForFunction(() => window.arenaDebug().me?.kit === 'pyromaniac');
     await owner.getByRole('button', { name: 'Start match', exact: true }).click();
     await owner.waitForFunction(() => window.arenaDebug().phase === 'live' && window.arenaDebug().tick > 3, null, { timeout: 120000 });
-    assert.deepEqual(await owner.evaluate(() => [document.getElementById('player-name').textContent, document.getElementById('skill').dataset.tip]), ['GUARD', 'Stomp (Q)']);
+    assert.deepEqual(await owner.evaluate(() => [document.getElementById('player-name').textContent, document.getElementById('hunter-actions').hidden]), ['GUARD', true]);
     assert.match(await owner.locator('#clock').textContent(), /^02:[0-2]\d$/, 'B\'s 3000-tick match');
     // Stepping out to the dev feed labels its roster from that feed's own descriptor.
     await clickArenaAction(owner, 'Dev view');

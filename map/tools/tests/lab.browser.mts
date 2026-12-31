@@ -19,13 +19,15 @@ import { mapViews } from "../../macro/src/chain/map.ts";
 import { GAME_ENGINES } from "../../engines.ts";
 import { measureRoutes } from "../routes.ts";
 import { generateLiveChain } from "../../live.ts";
+import { PLAIN_PARAMS } from "../../room-params.ts";
 // @ts-expect-error The test helpers are JavaScript without declarations.
 import { collectBrowserErrors, serveDevWithBrowser } from "../../../tests/helpers/browser.js";
 
 const OUT = "test-results/map-lab";
 await mkdir(OUT, { recursive: true });
 // The game's server, which the lab links to as its peer (20.5) for "Play in the game".
-const { base: gameUrl, browser, close } = await serveDevWithBrowser({ strictProtocol: false });
+// On the chain's plain recipe, which the maps compared here use; its rooms take it too, so Play in the game still matches.
+const { base: gameUrl, browser, close } = await serveDevWithBrowser({ strictProtocol: false, regionParams: PLAIN_PARAMS });
 // A room's player waits in the yard (#236) until its owner starts the match, so the first map a
 // room shows is the yard's. The linked room is the page's own, so it starts the match and waits
 // for the map it was asked for.
@@ -2579,7 +2581,7 @@ try {
   // A room's map doesn't keep regions; its playable mask is every region's cells, so the
   // regions match when the masks do.
   assert.deepEqual(played.playableArea, playable.world.playableArea);
-  assert.equal(playable.builtRegions, generateLiveChain("4217").results.length);
+  assert.equal(playable.builtRegions, generateLiveChain("4217", undefined, undefined, PLAIN_PARAMS).results.length);
   await room.screenshot({ path: `${OUT}/play-room.png` });
   await room.close();
   // A larger authored size is a room's too, and the link carries it: the room opens at the size
@@ -2614,7 +2616,7 @@ try {
   // misalign its sides with its neighbours' (or the map's outside), which a load refuses, so pick a
   // slot whose alternate orientation still derives briefs. `mapViews` is lazy: reading `.briefs`
   // runs the same resolution and brief derivation the loader's does, where a refused seam throws.
-  const turned = generateLiveChain("4217");
+  const turned = generateLiveChain("4217", undefined, undefined, PLAIN_PARAMS);
   const byDesign = new Map(turned.library.tiles.map((tile) => [tile.id, tile]));
   let turnedIndex = -1;
   for (let i = 0; i < turned.layout.slots.length; i++) {

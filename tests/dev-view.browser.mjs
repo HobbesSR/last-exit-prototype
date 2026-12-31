@@ -435,7 +435,7 @@ try {
   const currentRoom = server.rooms.get(await page.evaluate(() => window.arenaDebug().room));
   const currentMe = await page.evaluate(() => window.arenaDebug().me);
   const victim = () => stateOf(currentRoom.game).players.find(p => p.id === currentMe.id);
-  const attacker = currentRoom.match.join('dev-view-attacker', 'gladiator', 'warden', 'Outcome witness');
+  const attacker = currentRoom.match.join('dev-view-attacker', 'gladiator', 'pyromaniac', 'Outcome witness');
   assert.ok(attacker);
   const { map, content } = currentRoom.game, { players } = stateOf(currentRoom.game);
   const radii = content.actorPhysics.geometry;
@@ -448,9 +448,9 @@ try {
   assert.ok(currentRoom.match.teleport(currentMe.id, at.x, at.y));
   assert.ok(currentRoom.match.teleport(attacker.id, from.x, from.y));
   await until(() => Math.hypot(victim().x - at.x, victim().y - at.y) < 1, () => 'the combat witness warps in');
-  for (let seq = 1; seq <= 8 && victim().status === 'active'; seq++) {
+  for (let seq = 1; seq <= 20 && victim().status === 'active'; seq++) {
     const before = currentRoom.match.tick;
-    assert.ok(currentRoom.match.acceptInput(attacker.id, { seq, attack: true, skill: seq === 1, aim: Math.atan2(at.y - from.y, at.x - from.x) }));
+    assert.ok(currentRoom.match.acceptInput(attacker.id, { seq, attack: true, aim: Math.atan2(at.y - from.y, at.x - from.x) }));
     await until(() => victim().status === 'eliminated' || currentRoom.match.tick >= before + 14, () => 'the combat witness advances');
   }
   assert.equal(victim().status, 'eliminated');

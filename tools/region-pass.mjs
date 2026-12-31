@@ -18,6 +18,7 @@ import { hazardReservation } from '../map/micro/hazards.ts';
 import { microMetrics } from '../map/micro/metrics.ts';
 import { portalStands } from '../map/micro/portals.ts';
 import { sealedShapes } from '../map/micro/sealed.ts';
+import { PLAIN_PARAMS } from '../map/room-params.ts';
 import { tierField } from '../map/tier-field.ts';
 import { ROOF_CELL_SIZE } from '../shared/map/element.ts';
 import { canOccupy } from '../shared/movement.ts';
@@ -30,7 +31,7 @@ const { positionals: seeds, values } = parseArgs({ allowPositionals: true, optio
   size: { type: 'string', default: '12x6' }, mode: { type: 'string', default: 'off,switches' }, out: { type: 'string' },
 } });
 const size = LIVE_ZONE_SIZES.find(s => zoneSizeName(s) === values.size);
-const off = { arenaEdge: 'stepped', tierField: 'zones', regionYards: 'off', hazardSites: 'off', sceneLighting: 'off' };
+const off = PLAIN_PARAMS;
 const options = { off, yards: { ...off, regionYards: 'on' }, sites: { ...off, hazardSites: 'on' }, scenes: { ...off, sceneLighting: 'on' },
   switches: { ...off, regionYards: 'on', hazardSites: 'on', sceneLighting: 'on' }, room: {} };
 const modes = values.mode.split(',');

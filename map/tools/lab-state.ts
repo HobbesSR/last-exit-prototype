@@ -93,7 +93,7 @@ export function mapExperiments(value: unknown = {}): MapExperiments {
 export function experimentLibrary({ connectivitySkeleton: _, ...library }: ChainLibrary, experiments: MapExperiments = {}): ChainLibrary {
   const params = experimentParameters(experiments);
   return {
-    ...(Object.keys(params).length ? withRegionParams(library, params) : library),
+    ...withRegionParams(library, params),
     ...(experiments.skeleton !== undefined ? { connectivitySkeleton: { algorithm: experiments.skeleton, extraOpenShare: experiments.skeletonExtraOpen ?? DEFAULT_EXTRA_OPEN, shortcutPriority: true } } : {}),
   };
 }

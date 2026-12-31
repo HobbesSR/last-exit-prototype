@@ -7,7 +7,7 @@ import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { ROOM_PARAMS, ROOM_SWITCHES } from '../map/room-params.ts';
+import { PLAIN_PARAMS, ROOM_PARAMS, ROOM_SWITCHES } from '../map/room-params.ts';
 import { REGION_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
@@ -310,12 +310,11 @@ test('the labs read the experiments the server gives its rooms, with the edge it
   t.after(() => rmSync(replayDir, { recursive: true, force: true }));
   let base;
   t.mock.method(globalThis, 'fetch', url => real(new URL(url, base)));
-  for (const regionParams of [undefined, { hazardSites: 'off' }, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
+  for (const regionParams of [undefined, PLAIN_PARAMS, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
     const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams });
     try {
       base = await listen(arena);
-      const { hazardSites, ...rest } = { ...ROOM_PARAMS, ...regionParams };
-      assert.deepEqual(await serverExperiments(), hazardSites === 'off' ? rest : { ...rest, hazardSites });
+      assert.deepEqual(await serverExperiments(), { ...ROOM_PARAMS, ...regionParams });
     } finally { await arena.close(); }
   }
 });
