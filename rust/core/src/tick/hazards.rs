@@ -237,11 +237,14 @@ impl HazardRules {
             trap.kind = match previous.kind {
                 TrapKind::Mine { spent: true, .. } => continue,
                 TrapKind::Mine { warning, .. } => {
-                    let lit = warning || self.mine.triggered(&targets, trap.position);
-                    if lit && !warning {
+                    // Without a fuse it can't be lit, and its deadline stays as the map authored it.
+                    let fused = self.mine.fuse > 0;
+                    let burning = fused && warning;
+                    let lit = burning || self.mine.triggered(&targets, trap.position);
+                    if fused && lit && !burning {
                         trap.ready_at = start.tick.saturating_add(self.mine.fuse);
                     }
-                    let spent = lit && start.tick >= trap.ready_at;
+                    let spent = lit && (!fused || start.tick >= trap.ready_at);
                     if spent {
                         self.mine.explode(
                             &self.mine_push,

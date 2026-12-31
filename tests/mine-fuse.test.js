@@ -29,6 +29,22 @@ async function lanes(runners, ticks = 60) {
   } finally { disposePhysics(s); }
 }
 
+test('a stored map plays as it did before the fuse when its content has none', async () => {
+  const content = structuredClone(contentById('content-23'));
+  content.roster = { contestants: ['near', 'far'], gladiators: [] };
+  const mine = (id, y, extra) => ({ id, kind: 'mine', x: MINE_X, y, homeX: MINE_X, homeY: y, heading: 0, offset: 0, cooldown: 35, spent: false, ...extra });
+  const { map } = openField(1200, { rows: 5, spawns: [{ x: MINE_X - 60, y: 300 }, { x: MINE_X + 294, y: 700 }],
+    traps: [mine('mine-0', 300), mine('mine-1', 700, { warning: true })] });
+  const s = await createGame(1, map, content), traps = () => snapshot(s).traps.map(({ spent, cooldown, warning }) => ({ spent, cooldown, warning }));
+  try {
+    for (const p of s.players) p.bot = false;
+    assert.equal(traps()[1].warning, undefined, 'nothing is lit in the opening frame either');
+    setInput(s, s.players[0].id, { seq: 1, x: 1 });
+    step(s);
+    assert.deepEqual(traps(), [{ spent: true, cooldown: 34, warning: undefined }, { spent: false, cooldown: 34, warning: undefined }]);
+  } finally { disposePhysics(s); }
+});
+
 const onward = () => ({ x: 1 });
 
 test('a contestant running straight across a mine at full speed just clears its blast, wherever the first step lands', async () => {
