@@ -19,8 +19,9 @@ kit's moves. Only the owner gets the bank, offers, build, weapon resources
 and remaining cooldowns. Other players can read attack direction and active
 tells on visible actors. An Ice hunter sees its own marks on a visible
 target. Other viewers see the strongest stack. An ice shell shows a freeze
-to anyone who sees the runner. Only the runner gets the exact thaw tick
-and countdown. A hidden target cannot shorten an on-screen muzzle streak.
+to anyone who sees the runner. Only the runner gets the exact thaw tick,
+countdown and timing of each step down in their slow. A hidden target
+cannot shorten an on-screen muzzle streak.
 
 Security cameras flash at the lens on acquisition. The flash follows local
 effect visibility. The sensor's reveal follows the [match rules](14-match-rules.md#authored-hazards-1936).

@@ -77,7 +77,8 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
     const hunter = hunterMotion(content, player, frame.tick);
     const predicted = predictor.correct({
       hunter, frost: player.frost && content?.gladiators ? {
-        marks: player.frost, slowPerMark: content.gladiators.ice.slowPerMark, frozenUntil: player.frozenUntil ?? null,
+        chillThrough: player.chillThrough ?? [], slowPerMark: content.gladiators.ice.slowPerMark,
+        frozenUntil: player.frozenUntil ?? null,
       } : null,
       launchUntil: player.launchUntil ?? null,
       tick: frame.tick, spent: player.lastSeq >= 0 ? player.lastSeq : null, kind: player.role, at: [body?.x ?? player.x, body?.y ?? player.y],

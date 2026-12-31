@@ -132,10 +132,12 @@ Admitted players can carry `hunter` presentation state, the strongest `frost` ma
 ### Traps and freeze (wire 37, #2248)
 
 The runner's `self.frozenUntil` is the first tick that can accept movement after a
-freeze. It is absent outside the lock. Other players receive only the visible
-actor's strongest `frost` count and the Ice hunter still gets its own marks on
-visible actors. The predictor consumes inputs during the lock and resumes at
-the same tick as the match. The new `camera-flash` and `shatter` effects follow
+freeze. It is absent outside the lock. For partial stacks, `self.chillThrough`
+gives the last movement tick at each level of slow, starting at one mark.
+It combines all hunters without identifying them. Other players receive the
+visible actor's strongest `frost` count and the Ice hunter still gets its own
+marks on visible actors. The predictor consumes inputs during the lock and
+resumes with any remaining slow. The new `camera-flash` and `shatter` effects follow
 the ordinary effect filter. A flash carries a lens position and no target id.
 Both sides derive camera bearings from the static map and content.
 

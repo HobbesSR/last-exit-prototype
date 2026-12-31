@@ -333,11 +333,11 @@ test('gladiator presentation and private build cross the wire', async () => {
     primed: true, triggerDown: true, heat: 0.123456789, lockedUntil: 23, ammo: 2,
     reloadUntil: 25, recoverAt: 26, recoverUntil: 27, deaths: 1 };
   const journey = { x: 10.125, y: -3.25, toX: 200.333333, toY: 44.25, started: 28, until: 40 };
-  Object.assign(message.state.self, { hunter, frost: 3, frozenUntil: 39, launchUntil: 42, attackCd: 4, build, journey });
+  Object.assign(message.state.self, { hunter, frost: 3, frozenUntil: 39, chillThrough: [54, 42], launchUntil: 42, attackCd: 4, build, journey });
   message.state.players = [{ playerIdx: 1, heading: 0, status: 'active', hp: 100, maxHp: 100,
     shield: 0, weapon: 0, cloak: 0, revealed: 0, x: 10, y: 20, hunter, frost: 2, slamAt: 11 }];
   assert.deepEqual(roundTrip(message), message);
-  for (const name of ['build', 'journey', 'attackCd', 'frozenUntil']) {
+  for (const name of ['build', 'journey', 'attackCd', 'frozenUntil', 'chillThrough']) {
     assert.ok(fieldNames('Own').includes(name));
     assert.ok(!fieldNames('Observed').includes(name));
   }

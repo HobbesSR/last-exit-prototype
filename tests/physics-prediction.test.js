@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPhysicsPrediction } from '../public/physics-prediction.js';
-import { createGame, disposePhysics, setInput, stateOf, step } from '../shared/simulation.ts';
+import { createGame, disposePhysics, playerView, setInput, stateOf, step } from '../shared/simulation.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { arena, openArea, openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
@@ -230,6 +230,45 @@ test('prediction applies the strongest chill and resumes movement on the matchâ€
   const stopped = walk();
   while (s.tick < thaw - 1) assert.equal(walk(s.tick < thaw - 3), stopped);
   assert.ok(walk(false) > stopped, 'a predicted thaw needs no correction');
+});
+
+test('prediction carries a second hunterâ€™s chill through thaw and its next decay', async t => {
+  const { map } = openField(2200);
+  const { s, players: [wave, spray, runner] } = await stagePhysics(map, { actors: [
+    { role: 'gladiator', kit: 'frost', bot: false, x: 500, y: 576 },
+    { role: 'gladiator', kit: 'frost', bot: false, x: 620, y: 420 },
+    { role: 'contestant', bot: false, x: 620, y: 576 },
+  ] });
+  t.after(() => disposePhysics(s));
+  const prediction = await createPhysicsPrediction(s.map, runner.id, s.content.id);
+  t.after(() => prediction.dispose());
+  const secondHit = 1 + s.content.kits.frost.profile.attackTicks;
+  const decay = secondHit + s.content.gladiators.ice.duration;
+  // From 120 units away a cast on tick 11 leaves a single tick between thaw and decay.
+  while (s.tick < decay - 5) {
+    const tick = s.tick + 1;
+    if (tick === 1 || tick === secondHit) setInput(s, spray.id, { seq: tick, aim: Math.PI / 2, attack: true });
+    if (tick === 11) setInput(s, wave.id, { seq: tick, aim: 0, ultimate: true });
+    step(s);
+  }
+  const { self } = playerView(s, runner.id);
+  assert.equal(self.frost, 3);
+  assert.deepEqual(self.chillThrough, [decay + s.content.gladiators.ice.decay, decay]);
+  const observed = playerView(s, wave.id).players.find(p => p.playerIdx === self.playerIdx);
+  assert.equal(observed.frost, 3);
+  assert.equal(observed.chillThrough, undefined);
+  assert.ok(s.tick < self.frozenUntil && self.frozenUntil < decay);
+  prediction.correct(renderedPlayerView(s, runner.id));
+  while (s.tick < decay + 2) {
+    const input = { seq: s.tick + 1, tick: s.tick + 1, x: 1, y: 0 };
+    const guess = prediction.input(input);
+    setInput(s, runner.id, input);
+    step(s);
+    const actual = now(s, runner);
+    if (s.tick === self.frozenUntil) assert.equal(actual.frost, 2);
+    if (s.tick === decay) assert.equal(actual.frost, 1);
+    assert.ok(Math.abs(guess.x - actual.x) < 1e-6, `prediction on tick ${s.tick}`);
+  }
 });
 
 test('gladiator prediction follows a glancing jet across a wall join', async t => {

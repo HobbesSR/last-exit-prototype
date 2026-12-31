@@ -877,6 +877,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   frost?: number | undefined;
   /** First playable tick after freezing. Present on the owner's projection while locked. */
   frozenUntil?: Tick | undefined;
+  /** Last movement tick at each level of slow, starting at one mark. Owner only. */
+  chillThrough?: Tick[] | undefined;
   launchUntil?: Tick | undefined;
   slamAt?: Tick | undefined;
   /** The gladiator's private draft and ability state. */

@@ -180,6 +180,7 @@ fn own(
         slam_at: p.slam_at,
         launch_until: p.launch_until,
         frozen_until: p.frozen_until,
+        chill_through: p.chill_through.clone(),
         build,
         journey: p.journey.clone(),
         attack_cd: (p.build.is_some() && p.attack_cd > 0).then_some(p.attack_cd),

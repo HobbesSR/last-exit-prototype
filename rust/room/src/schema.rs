@@ -203,6 +203,7 @@ pub struct Own {
     pub slam_at: Option<u32>,
     pub launch_until: Option<u32>,
     pub frozen_until: Option<u32>,
+    pub chill_through: Option<Vec<u32>>,
     pub build: Option<HunterBuild>,
     pub journey: Option<Journey>,
     /// Recovery between hunter shots, for the FIRE meter and Hammer run prediction.

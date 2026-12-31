@@ -329,6 +329,7 @@ pub struct Player {
     pub hunter: Option<Hunter>,
     pub frost: Option<u32>,
     pub frozen_until: Option<Tick>,
+    pub chill_through: Option<Vec<Tick>>,
     pub slam_at: Option<Tick>,
     pub launch_until: Option<Tick>,
     pub build: Option<HunterBuild>,
@@ -355,6 +356,7 @@ pub struct PlayerContext<'a> {
     /// Where an actor without a body last stood.
     pub at: Option<Point>,
     pub channel_ticks: Tick,
+    pub frost_decay: Option<Tick>,
     pub stations: &'a [Station],
     pub label: &'a dyn Fn(ActorId) -> Rc<str>,
 }
@@ -568,6 +570,9 @@ impl Player {
                 .then_some(actor.slam_at),
             launch_until: actor.launched_by.map(|by| by.expires_at),
             frozen_until: actor.frozen_until(),
+            chill_through: c
+                .frost_decay
+                .and_then(|interval| actor.chill_through(interval)),
             frost: actor
                 .strongest_frost()
                 .map(|f| u32::from(f.marks))

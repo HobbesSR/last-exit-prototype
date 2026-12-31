@@ -372,6 +372,7 @@ export const WIRE_RECORDS = {
     { name: 'slamAt', type: 'uint', optional: true },
     { name: 'launchUntil', type: 'uint', optional: true },
     { name: 'frozenUntil', type: 'uint', optional: true },
+    { name: 'chillThrough', type: { list: 'uint' }, optional: true },
     { name: 'build', type: 'HunterBuild', optional: true },
     { name: 'journey', type: 'Journey', optional: true },
     { name: 'attackCd', type: 'uint', optional: true },

@@ -956,7 +956,7 @@ export interface Pursuit {
 }
 
 export interface PredictedFrost {
-  marks: number;
+  chillThrough: readonly number[];
   slowPerMark: number;
   frozenUntil: number | null;
 }
@@ -2912,7 +2912,10 @@ export function putPursuit(w: WordWriter, value: Pursuit): void {
 }
 
 export function putPredictedFrost(w: WordWriter, value: PredictedFrost): void {
-  w.u32(value.marks);
+  w.u32(value.chillThrough.length);
+  for (const item0 of value.chillThrough) {
+    w.u32(item0);
+  }
   w.finite(value.slowPerMark);
   if (value.frozenUntil === null) w.flag(false);
   else {
