@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use super::admission::{Learned, Radii, Spatial};
 use super::apply::{Event, Fact};
 use super::output::{Changes, Discontinuity, Pose};
-use super::{ActorId, BodyId, ItemCatalogue, ItemId, Memory, Point, State, Tick, ToolKind};
+use super::{ActorId, BodyId, Combat, ItemId, Memory, Point, State, Tick, ToolKind};
 use crate::math::{cos, sin};
 
 /// How long an effect is drawn, in ticks: its `life` on the tick it is made.
@@ -160,8 +160,7 @@ impl Presentation {
         changes: &Changes,
         discontinuities: &[Discontinuity],
         state: &State,
-        blast: f64,
-        catalogue: &ItemCatalogue,
+        rules: &Combat,
     ) -> &[Effect] {
         self.tick = tick;
         self.space.take(changes, discontinuities);
@@ -173,7 +172,7 @@ impl Presentation {
         self.effects.retain(|e| e.expires_at > tick);
         let made = self.effects.len();
         for (index, event) in changes.events.iter().enumerate() {
-            if let Some((kind, at, radius)) = self.effect_of(event, state, blast, catalogue) {
+            if let Some((kind, at, radius)) = self.effect_of(event, state, rules) {
                 self.effects.push(Effect {
                     event: index as u32,
                     kind,
@@ -190,8 +189,7 @@ impl Presentation {
         &self,
         event: &Event,
         state: &State,
-        blast: f64,
-        catalogue: &ItemCatalogue,
+        rules: &Combat,
     ) -> Option<(EffectKind, Point, f64)> {
         let actor = |id: ActorId| {
             self.at(id)
@@ -220,7 +218,11 @@ impl Presentation {
             Fact::TransitDeparted { actor: id, .. } | Fact::TransitLanded { actor: id, .. } => {
                 (EffectKind::Rail, actor(id), RAIL)
             }
-            Fact::MineExploded { trap } => (EffectKind::Shock, state.traps[&trap].position, blast),
+            Fact::MineExploded { trap } => (
+                EffectKind::Shock,
+                state.traps[&trap].position,
+                rules.hazards.mine.blast,
+            ),
             Fact::CameraSpotted { sensor } => (
                 EffectKind::CameraFlash,
                 state.sensors[sensor as usize],
@@ -240,7 +242,9 @@ impl Presentation {
                     ToolKind::ConcussionGrenade => EffectKind::Concussion,
                     _ => return None,
                 };
-                let radius = catalogue
+                let radius = rules
+                    .items
+                    .catalogue
                     .throwable(tool)
                     .map_or(0.0, |tuning| tuning.blast_radius);
                 (kind, at.position(), radius)

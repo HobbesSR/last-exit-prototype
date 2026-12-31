@@ -559,8 +559,7 @@ impl LiveMatch {
             &tick.changes,
             &tick.discontinuities,
             self.game.state(),
-            self.rules.hazards.mine.blast,
-            &self.rules.items.catalogue,
+            &self.rules,
         );
         let step = LiveStep {
             completed: tick,

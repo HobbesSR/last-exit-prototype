@@ -154,8 +154,7 @@ fn shot_ignites_barrel_then_wall_blocked_falloff_blast_damages_pushes_and_remove
             &done.changes,
             &done.discontinuities,
             game.state(),
-            120.0,
-            &combat.items.catalogue,
+            &combat,
         );
         if ignited_tick.is_none() && game.state().barrels.get(&0).and_then(|b| b.fuse).is_some() {
             ignited_tick = Some(done.tick);

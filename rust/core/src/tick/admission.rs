@@ -545,14 +545,7 @@ mod tests {
         gone: &[Discontinuity],
     ) {
         let tick = presented.tick + 1;
-        presented.take(
-            tick,
-            changes,
-            gone,
-            state,
-            0.0,
-            &crate::tick::ItemCatalogue::default(),
-        );
+        presented.take(tick, changes, gone, state, &crate::tick::Combat::default());
     }
 
     #[test]

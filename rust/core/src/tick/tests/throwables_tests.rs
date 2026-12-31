@@ -359,8 +359,7 @@ fn explosive_grenade_stops_at_wall_and_applies_damage_impulse_and_explosion_effe
         &detonation.changes,
         &detonation.discontinuities,
         game.state(),
-        0.0,
-        &rules.items.catalogue,
+        &rules,
     );
     assert!(effects.iter().any(|e| {
         e.kind == presentation::EffectKind::Explosion && (e.radius - 120.0).abs() < 1e-6
@@ -442,8 +441,7 @@ fn flashbang_extends_stun_window_without_adding_and_emits_flash_effect() {
         &detonation.changes,
         &detonation.discontinuities,
         game.state(),
-        0.0,
-        &rules.items.catalogue,
+        &rules,
     );
     assert!(
         effects.iter().any(|e| {
@@ -489,8 +487,7 @@ fn concussion_grenade_applies_physical_impulse_without_damage_and_emits_concussi
         &detonation.changes,
         &detonation.discontinuities,
         game.state(),
-        0.0,
-        &rules.items.catalogue,
+        &rules,
     );
     assert!(effects.iter().any(|e| {
         e.kind == presentation::EffectKind::Concussion && (e.radius - 130.0).abs() < 1e-6
