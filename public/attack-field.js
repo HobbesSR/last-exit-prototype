@@ -3,6 +3,7 @@
 // thin pillar cuts a real notch, even between two widely spaced flame tips.
 import { lineClear } from '../shared/sight.ts';
 import { cameraHeadings } from '../shared/simulation/security-cameras.ts';
+import { cameraAnchor } from './camera-mount.js';
 
 const turn = 2 * Math.PI;
 export const point = (at, angle, d) => ({ x: at.x + Math.cos(angle) * d, y: at.y + Math.sin(angle) * d });
@@ -24,6 +25,9 @@ export class AttackFields {
   constructor(sight, map) {
     this.sight = sight;
     this.map = { ...map, gates: map.gates.map(gate => ({ ...gate })) };
+    this.mounts = (map.sensors ?? []).map(sensor => ({
+      sensor, anchor: cameraAnchor(sensor, map.obstacles), heading: 0,
+    }));
     this.fixed = new Map();
   }
 
@@ -36,12 +40,21 @@ export class AttackFields {
     }
   }
 
-  headings(range) {
+  cameras(range) {
     if (this.cameraRange !== range) {
       this.cameraRange = range;
-      this.angles = cameraHeadings(this.map, range);
+      const headings = cameraHeadings(this.map, range);
+      for (const [i, mount] of this.mounts.entries()) mount.heading = headings[i];
     }
-    return this.angles;
+    return this.mounts;
+  }
+
+  cameraFlash(at, camera) {
+    // The effect carries only the origin. Allow for the live wire's 1/256-unit position grid.
+    const mount = this.cameras(camera.range).find(({ sensor }) =>
+      Math.abs(sensor.x - at.x) <= 1 / 256 && Math.abs(sensor.y - at.y) <= 1 / 256);
+    if (!mount) return null;
+    return this.cone(mount.sensor, mount.heading, camera.range, Math.acos(camera.cone), mount.sensor);
   }
 
   // A held weapon sits beside the actor. Join its muzzle to the clipped field

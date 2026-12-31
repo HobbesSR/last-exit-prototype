@@ -1,6 +1,7 @@
 import { EFFECT_LIFE } from '../shared/simulation/rules.ts';
 import { mix } from './palette.js';
 import { CRYSTAL, GLOW } from './effect-recipes.js';
+import { fieldPath } from './attack-field.js';
 
 export const effectRemaining = (life, alpha) => Math.min(1, Math.max(0, life - alpha) / EFFECT_LIFE);
 
@@ -53,9 +54,32 @@ export function drawShard(g, root, angle, length, width, alpha, pen = 0) {
   }
 }
 
+// The clipped rays form a fan. A short ray ends at a brighter part of the
+// flash, so an obstruction never casts a dark stripe back towards the lens.
+function drawField(g, field, colour, alpha, sourceColour, sourceAlpha) {
+  const points = fieldPath(field, ray => ray.length);
+  if (!g.scene?.game?.renderer?.gl) {
+    // Phaser's Canvas renderer only supports solid fills.
+    g.fillPoints(points, true);
+    return;
+  }
+  let previousColour, previousAlpha;
+  for (let i = 0; i < field.rays.length; i++) {
+    const fraction = field.rays[i].length / field.range;
+    const tint = mix(sourceColour, colour, fraction);
+    const opacity = sourceAlpha + (alpha - sourceAlpha) * fraction;
+    if (i) {
+      g.fillGradientStyle(sourceColour, previousColour, tint, tint, sourceAlpha, previousAlpha, opacity, opacity);
+      g.fillTriangle(field.x, field.y, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y);
+    }
+    previousColour = tint;
+    previousAlpha = opacity;
+  }
+}
+
 // Layers are local to the supplied anchor. A line ends there and starts at the
 // authorized source, or trails along the projected velocity. No retained clock.
-export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, pen } = {}) {
+export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, field, zoom = 1, lowLod, pen } = {}) {
   const { x, y } = point;
   for (const layer of layers) {
     if (layer.detail && lowLod) continue;
@@ -88,6 +112,9 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
           x - point.dx * layer.trail, y - point.dy * layer.trail);
         break;
       }
+      case 'field':
+        drawField(g, field, colour, alpha, layer.sourceColour, sampleTrack(layer.sourceAlpha, remaining));
+        break;
       case 'cone':
         g.fillTriangle(x, y,
           x + Math.cos(angle - layer.spread) * size, y + Math.sin(angle - layer.spread) * size,

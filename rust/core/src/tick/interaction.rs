@@ -347,16 +347,12 @@ impl InteractionRules {
                 extend(effects, id, Status::Reveal, view.start.tick, REVEAL_TICKS);
             }
         }
-        // Each camera flashes once even if it picks up a group together.
-        let flashes: BTreeSet<_> = effects
-            .camera_contacts
-            .difference(view.camera_contacts)
-            .map(|&(sensor, _)| sensor)
-            .collect();
+        // Each runner gets their own feedback, even when a group crosses together.
         effects.facts.extend(
-            flashes
-                .into_iter()
-                .map(|sensor| Fact::CameraSpotted { sensor }),
+            effects
+                .camera_contacts
+                .difference(view.camera_contacts)
+                .map(|&(sensor, actor)| Fact::CameraSpotted { sensor, actor }),
         );
     }
 

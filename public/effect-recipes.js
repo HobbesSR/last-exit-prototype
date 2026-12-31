@@ -39,12 +39,10 @@ export const EFFECTS = {
     { ...ring('spark', 2, fade, [0.5, 1]), detail: true },
   ],
   flash: [disc('flash', [0.35, 0]), { ...ring('flare', 3, fade), pen: true }],
-  'camera-flash': [
-    disc('flash', [.48, 0], [.95, .08]),
-    { shape: 'spokes', colour: colour('flash'), width: 3, count: 2, diameter: true, alpha: fade, scale: [1, .08] },
-    { shape: 'spokes', colour: colour('spark'), width: 2, count: 4, diameter: true, alpha: fade, scale: [.68, 0], detail: true },
-    disc('flash', fade, [.42, 0]),
-  ],
+  'camera-flash': [{
+    shape: 'field', colour: colour('reach'), alpha: [.22, 0],
+    sourceColour: colour('flash'), sourceAlpha: [.61, 0],
+  }],
   shatter: [
     disc('wave', [.42, 0], [.6, .12]),
     { shape: 'fragments', colour: colour('crest'), width: 2, alpha: fade, scale: [.32, .72], detail: true },
@@ -69,7 +67,6 @@ export const ROPE = [{ ...line('rope', 3, 0.85), pen: true }];
 export const HOOK = [...ROPE, disc('tip', 0.95, 4)];
 export const HEARD_RING = [ring('heard', 3, [0.85, 0]), ring('heard', 2, [0.5, 0], [1, 1.6])];
 export const HEARD_ARROW = [{ ...cone('heard', [0.95, 0.35], 0.5), scale: 18 }];
-export const CAMERA = { tint: colour('reach'), opacity: .055, near: .53, nearOpacity: .036 };
 export const TURRET = { travel: 8, ticks: 3 };
 /** A lit mine: the blast's reach at once, and a disc that fills it as the fuse burns down. */
 export const FUSE_REACH = [disc('warning', 0.12), { ...ring('warning', 3, 1), pen: true }];

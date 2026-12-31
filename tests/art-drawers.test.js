@@ -36,7 +36,14 @@ const { createGenerationContext } = await import('../shared/map/context.ts');
 const asset = name => compileSvg(readFileSync(new URL(`../public/assets/art/${name}.svg`, import.meta.url), 'utf8'), `${name}.svg`);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** A recorder that keeps its calls as `[method, args]`. */
-const recorder = () => { const calls = []; const g = new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); return g; } }); return { g, calls }; };
+const recorder = (properties = {}) => {
+  const calls = [];
+  const g = new Proxy(properties, { get: (target, method) => target[method] ?? ((...args) => {
+    calls.push([method, args]);
+    return g;
+  }) });
+  return { g, calls };
+};
 
 test('hook contact keeps the flight pen and loses the tip, release and missing ends leave no geometry', () => {
   const { g, calls } = recorder();
@@ -118,6 +125,34 @@ test('case and sensor housings receive the camera pen above marker detail', asyn
   }
 });
 
+test('an idle camera brackets to solid tall geometry with its lens at the sensor', async () => {
+  const { drawSensors } = await import('../public/frame-drawing.js');
+  const { recordCameraPlates } = await import('../public/camera-mount.js');
+  const sensors = [{ x: 120, y: 100 }];
+  const obstacles = [
+    { kind: 'building', buildingId: 'depot', x: 26, y: 20, w: 80, h: 66 },
+    { kind: 'crate', x: 110, y: 98, w: 3, h: 4 },
+    { kind: 'window', x: 116, y: 87, w: 8, h: 3 },
+  ];
+  const fields = new AttackFields(null, { sensors, gates: [], obstacles });
+  const view = { fields, zoom: 1.12, nearView: () => true, light: () => 0xffffff };
+  const { g, calls } = recorder();
+  drawSensors(g, g, sensors, view);
+  const arm = calls.find(([op]) => op === 'lineBetween')[1];
+  assert.ok(near(arm[0], 106) && near(arm[1], 86), 'the arm meets the building corner past low clutter and glass');
+  assert.deepEqual(arm.slice(2), [120, 100]);
+  assert.deepEqual(calls.find(([op]) => op === 'draw')[1].slice(3, 5), [120, 100]);
+  assert.ok(!calls.some(([op]) => op.startsWith('fill')), 'idle hardware casts no field');
+
+  const tiles = recorder(), cap = recorder();
+  recordCameraPlates(tiles.g, fields.mounts, new Map([['depot', {}]]));
+  const [, [, , drawPlate, key]] = tiles.calls.find(([op]) => op === 'recordWall');
+  assert.equal(key, 'roof:depot', 'the plate fades with the roof that covers the bracket');
+  drawPlate(cap.g, 2, false, true);
+  const plate = cap.calls.find(([op]) => op === 'lineBetween')[1];
+  assert.deepEqual(plate.slice(0, 2), arm.slice(0, 2), 'the eave and wall share a mounting point');
+});
+
 test('only the warning has an outline, moving fire draws last and a paused frame repeats', async () => {
   const { drawTraps } = await import('../public/frame-drawing.js');
   const warning = { kind: 'flame', x: 0, y: 0, heading: 0, warning: true };
@@ -148,16 +183,18 @@ test('only the warning has an outline, moving fire draws last and a paused frame
   assert.deepEqual(capture([{ ...warning, warning: false }]), []);
 });
 
-test('the warning, fire and camera stop at cover and refresh when the known door opens', async () => {
+test('the warning, fire and camera flash stop at cover and refresh when the known door opens', async () => {
   const { drawSensors, drawTraps } = await import('../public/frame-drawing.js');
   const sensors = [{ x: 20, y: 150 }];
   const gate = { id: 'door', kind: 'door', x: 110, y: 150, w: 6, h: 300, open: false };
   const fields = new AttackFields(await initCoreSight(), { sensors, gates: [gate], obstacles: [] });
-  const view = { fields, zoom: 1.12, tick: 5, nearView: () => true, lit: () => true, shine: () => 0xffffff, light: () => 0xffffff };
+  const view = { fields, zoom: 1.12, tick: 5, alpha: 0, nearView: () => true, lit: () => true, shine: () => 0xffffff, light: () => 0xffffff };
+  const flash = { kind: 'camera-flash', x: 20.001, y: 150, radius: defaultContent().traps.camera.range, life: 12 };
   const trap = { id: 'jet', ...sensors[0], kind: 'flame', warning: true, heading: 0 };
   const paint = () => {
     const { g, calls } = recorder();
     drawSensors(g, g, sensors, view);
+    drawEffects(g, [flash], view);
     drawTraps(g, g, g, [trap, { ...trap, firing: true }], view);
     assert.ok(!calls.some(([op]) => op === 'strokeCircle' || op === 'fillCircle'), 'no sweeping radar');
     return calls.filter(([op]) => op === 'fillPoints').flatMap(([, args]) => args[0]);
@@ -168,6 +205,24 @@ test('the warning, fire and camera stop at cover and refresh when the known door
   assert.ok(paint().some(p => p.x > 400), 'the camera sees past the shorter flame sector');
   fields.setGates([gate]);
   assert.deepEqual(paint(), closed);
+
+  const beam = (effect, overrides = {}, camera = defaultContent().traps.camera) => {
+    const layer = recorder({ scene: { game: { renderer: { gl: {} } } } }), foreground = recorder();
+    drawEffects(foreground.g, [effect], { ...view, ...overrides }, camera, layer.g);
+    assert.deepEqual(foreground.calls, [], 'the cone uses the sight-masked layer without a separate burst');
+    return layer.calls;
+  };
+  const opacity = calls => calls.find(([op]) => op === 'fillGradientStyle')[1][4];
+  const onset = beam(flash);
+  const fan = onset.filter(([op]) => op === 'fillTriangle');
+  assert.ok(fan.length && fan.every(([, [x, y, ax, , bx]]) =>
+    x === 20 && y === 150 && Math.max(ax, bx) <= gate.x - gate.w / 2 + .01), 'lit rays run from the camera to the closed door');
+  assert.ok(opacity(onset) > opacity(beam({ ...flash, life: 6 })), 'the cone fades');
+  assert.deepEqual(beam({ ...flash, x: 21 }), [], 'an unmatched origin cannot flash a nearby camera');
+  assert.deepEqual(beam(flash, {}, null), [], 'directed playback omits personal feedback');
+  assert.deepEqual(beam(flash, { lit: () => false }), [], 'a hidden sensor gives away no acquisition');
+  assert.deepEqual(beam({ ...flash, life: 1 }, { alpha: 1 }), [], 'no cone after expiry');
+  assert.deepEqual(beam(flash), onset, 'resampling a player frame restores the same flash');
 });
 
 test('trap hardware uses the cached view pen and low LOD omits it', async () => {

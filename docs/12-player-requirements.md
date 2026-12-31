@@ -56,8 +56,10 @@ player can pick Hook. The two-gladiator `content-1` is retired.
 
 Solid walls and closed doors block ordinary sight and projectile travel. Windows
 pass sight and shots, while roofs hide interiors on screen until the player
-is inside or near an opening ([15](15-information-rules.md#covers)). A security camera flashes when it spots
-an exposed contestant in its narrow cone. A contestant can break sight with cover or
+is inside or near an opening ([15](15-information-rules.md#covers)). When a mounted security
+camera spots an exposed contestant, only that contestant sees its narrow cone
+flash. Each camera can flash for each contestant at most once per second.
+A contestant can break sight with cover or
 avoid detection while cloaked. Camera marks appear on the schematic minimap even
 when direct sight is blocked. Camera viewing stations are deferred.
 

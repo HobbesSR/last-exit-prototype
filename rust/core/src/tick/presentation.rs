@@ -1,11 +1,10 @@
-//! What a completed tick presents beside its records (27.2 "Projection and knowledge"): the
-//! effects T's facts make, with where each one is drawn. Derived from the core's own output,
-//! never simulation truth, so nothing here reaches a rule, a snapshot or a recording.
+//! Presentation and admission data derived from completed ticks (27.2 "Projection and knowledge").
+//! Game rules use the simulation state independently of this bookkeeping.
 //!
-//! - **Effects.** A fact that is drawn (a slash, a pulse, a pickup, a rail, a blast, …) makes
-//!   one effect of a fixed kind and radius at the committed poses. Node's frame store gives each
-//!   its serial and record; the core keeps where it is and until when, which is what deciding
-//!   who may receive it needs (#1357).
+//! - **Effects.** A fact can make one effect at the committed poses. Camera sightings have a
+//!   separate flash cooldown here so every acquisition still counts. The room gives each effect
+//!   its serial and frame record. The core keeps its position, expiry and any private recipient
+//!   for admission (#1357).
 //! - **Where an actor stands.** Its body's committed pose, or, without a body, where it last
 //!   stood.
 //! - **Who may receive what, and what each contestant has learned** (`admission.rs`, #1357): the
@@ -23,6 +22,8 @@ use crate::math::{cos, sin};
 
 /// How long an effect is drawn, in ticks: its `life` on the tick it is made.
 pub const EFFECT_LIFE: Tick = 12;
+/// One second between flashes from the same camera for one runner.
+const CAMERA_FLASH_COOLDOWN: Tick = 20;
 
 /// The effects' kinds.
 #[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
@@ -58,7 +59,6 @@ const RAIL: f64 = 60.0;
 const CHARGE: f64 = 70.0;
 const GRAPPLE: f64 = 35.0;
 const DASH: f64 = 42.0;
-const CAMERA_FLASH: f64 = 25.0;
 const SHATTER: f64 = 56.0;
 
 /// One effect a tick made: the event it presents (its index in T's events), its kind, where it
@@ -70,6 +70,9 @@ pub struct Effect {
     pub at: Point,
     pub radius: f64,
     pub expires_at: Tick,
+    /// Only the core's admission check needs the identity of a detected runner.
+    #[layout(skip)]
+    pub(super) recipient: Option<ActorId>,
 }
 
 #[derive(Default)]
@@ -80,6 +83,8 @@ pub struct Presentation {
     at: BTreeMap<ActorId, Point>,
     /// The effects still drawn, oldest first.
     effects: Vec<Effect>,
+    /// First tick on which each (sensor, runner) pair can flash again.
+    camera_ready_at: BTreeMap<(u32, ActorId), Tick>,
     /// Where the drawn bodies, ground items and traps are, indexed by cell.
     pub(super) space: Spatial,
     /// Each remembering contestant's discovered cells, in the order they were learned.
@@ -99,6 +104,7 @@ impl Presentation {
             tick: 0,
             at: at.collect(),
             effects: Vec::new(),
+            camera_ready_at: BTreeMap::new(),
             space: Spatial::start(state, poses, radii),
             learned: BTreeMap::new(),
         }
@@ -114,6 +120,7 @@ impl Presentation {
             at,
             radius,
             expires_at,
+            recipient: None,
         });
     }
 
@@ -172,6 +179,16 @@ impl Presentation {
         self.effects.retain(|e| e.expires_at > tick);
         let made = self.effects.len();
         for (index, event) in changes.events.iter().enumerate() {
+            let recipient = if let Fact::CameraSpotted { sensor, actor } = event.fact {
+                let ready_at = self.camera_ready_at.entry((sensor, actor)).or_default();
+                if tick < *ready_at {
+                    continue;
+                }
+                *ready_at = tick.saturating_add(CAMERA_FLASH_COOLDOWN);
+                Some(actor)
+            } else {
+                None
+            };
             if let Some((kind, at, radius)) = self.effect_of(event, state, rules) {
                 self.effects.push(Effect {
                     event: index as u32,
@@ -179,6 +196,7 @@ impl Presentation {
                     at,
                     radius,
                     expires_at: tick + EFFECT_LIFE,
+                    recipient,
                 });
             }
         }
@@ -223,10 +241,10 @@ impl Presentation {
                 state.traps[&trap].position,
                 rules.hazards.mine.blast,
             ),
-            Fact::CameraSpotted { sensor } => (
+            Fact::CameraSpotted { sensor, .. } => (
                 EffectKind::CameraFlash,
                 state.sensors[sensor as usize],
-                CAMERA_FLASH,
+                rules.interactions.camera?.range,
             ),
             Fact::Shattered { at, .. } => (EffectKind::Shatter, at.position(), SHATTER),
             Fact::BarrelExploded { at, radius, .. } => {

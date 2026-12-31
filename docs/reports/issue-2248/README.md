@@ -2,8 +2,10 @@
 
 The [trap](../../14-match-rules.md#traps) and [hunter](../../14.2-gladiator-overhaul.md#pursuit)
 rules use `content-25`. Compare the captures on #2248 at the revision linked from
-the issue comment. The reference is `f7e12654c97381feef1f3697a35e20f4cf925a5f`
-with `content-24`. Run from the repository root after `npm ci`.
+the issue comment. The trap and Ice reference is `f7e12654c97381feef1f3697a35e20f4cf925a5f`
+with `content-24`. The camera comparison starts from the first directional
+cameras in `6a633c1cbffc94a4d521d817c599285abcea7a14`. Run from the repository
+root after `npm ci`.
 
 ```sh
 npm run core:build
@@ -14,23 +16,37 @@ node tools/gladiator-playtest.mjs pursuits 9,4217 test-results/issue-2248/pursui
 ```
 
 The first two tools write `traps/` and `kits/` under `test-results/issue-2248/`.
-For reference stills use the same two capture drivers in a reference checkout
-without `--motion`. Set `TRAP_CAPTURE_OUTPUT` and `KIT_CAPTURE_OUTPUT` to the
+For reference stills use the drivers from each reference checkout without
+`--motion`. Set `TRAP_CAPTURE_OUTPUT` and `KIT_CAPTURE_OUTPUT` to the
 desired reference directories. The comparison sheets put reference on the
 left and current on the right, at one image pixel per screen pixel.
 
 ## What to look for
 
 Headless Chrome 158.0.8127.108, Phaser WebGL, signature palette, device scale
-1, directed camera with fog off and open ground for the two cast sequences.
+1. The fixed comparison views and Ice sequence use a directed camera with
+full visibility. Both trap clips follow the runner with ordinary player sight.
 The clips play committed simulation frames at 20 Hz. The live browser also
 draws between ticks. The scripted inputs omit network delay.
+
+- **Personal feedback.** In the seed 9 arena, `sensor-6701` faces away from
+  the corner of `building-3557`. Follow contestant c0 through the cone for
+  48 ticks at 1.12×. Look for the bracket across the roof lip, a flash on
+  tick 13 and a clear lane again by tick 25. The mark persists at tick 48.
+  Compare two player views of tick 13 side by side. The left crop comes
+  from `street-building-spotted` at (12, 57), the right from
+  `street-building-bystander` at (70, 138), both 784 × 542. Contestant c1
+  sees the camera and c0 without seeing the cone.
+- **Idle cameras.** Compare the two `street-turret` and `street-flame`
+  pairs at 626 × 240, cropped at (357, 286) and (87, 210). The bracket
+  runs to the nearest tall solid edge. On this seed all 17 sensors have a
+  support within 20 units, seven on buildings and ten on containers.
 
 - **Trap comparison.** The 1000 × 680 lane centers on (1000, 680) at 1.12×.
   Compare `idle` (crop 768 × 231 at 95, 30), then `warning` and `active`
   (768 × 418 at 95, 149). A 20 × 105 wall cuts the jet. In the last pair
   the right nozzle warns while the left burns. The live clip isolates a
-  single jet. Look for the lens flash at tick 26, warning at 62, fire at
+  single jet. Look for the cone flash at tick 26, warning at 62, fire at
   72 and the flush hatch at 112. The turret loses sight behind the wall.
 - **Other surfaces.** `street-turret`, `street-flame` and `street-mine` use
   the nearest camera to a trap of that kind in the stored arena for seed 9.
@@ -56,7 +72,8 @@ draws between ticks. The scripted inputs omit network delay.
 Encode the motion frames from `test-results/issue-2248/` with FFmpeg.
 
 ```sh
-ffmpeg -framerate 20 -start_number 1 -i traps/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 ambush.gif
+ffmpeg -framerate 20 -start_number 1 -i traps/camera/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 mounted-camera.gif
+ffmpeg -framerate 20 -start_number 1 -i traps/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 camera-ambush.gif
 ffmpeg -framerate 20 -start_number 1 -i kits/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 frost.gif
 ```
 
@@ -97,23 +114,35 @@ same Chrome as above. Sequential runs with the benchmark lock.
 npm run brief -- bench:client --prebuild --size=12x6 --seed=4217 --location=effects --viewport=1600x900 --dpr=1 --seconds=12 --tile-build
 ```
 
-| Measure | Reference | Current |
-| --- | ---: | ---: |
-| Rendered frames in 12.01 s | 719 | 713 |
-| Frame delta p95 / max, ms | 16.8 / 18.7 | 16.8 / 18.1 |
-| Draw mean / p95, ms | 2.188 / 3.2 | 2.104 / 3.0 |
-| Scene update mean / p95, ms | 1.662 / 2.1 | 1.637 / 2.0 |
-| Nonempty tile builds | 47 | 47 |
-| Tile total / p95, ms | 347.5 / 20.6 | 371.1 / 18.8 |
+| Measure | Trap reference | Camera reference | Current |
+| --- | ---: | ---: | ---: |
+| Rendered frames in ~12 s | 719 | 713 | 713 |
+| Frame delta p95 / max, ms | 16.8 / 18.7 | 16.9 / 18.0 | 16.8 / 18.1 |
+| Draw mean / p95, ms | 2.188 / 3.2 | 2.159 / 3.0 | 2.313 / 3.1 |
+| Scene update mean / p95, ms | 1.662 / 2.1 | 1.668 / 2.1 | 1.799 / 2.3 |
+| Nonempty tile builds | 47 | 47 | 47 |
+| Tile total / p95, ms | 347.5 / 20.6 | 440.9 / 27.5 | 364.7 / 18.5 |
 
 This measures the existing 36 synthetic effects and 12 active lights in
-the stationary player view. The sample describes frame pacing under that
-workload. Use the crossing below to see the added commands for the plume.
+the stationary player view. This workload excludes camera flashes. Use the
+crossing below to see the added commands for the plume.
+
+For the camera itself, inspect tick 13 in Chrome's deuteranopia and
+achromatopsia modes. Both retain the bright edge across the runner.
+On tick 49, move c0 to (13000, 6840) inside the building. Let the roof
+fade and the indoor zoom settle at 1.288×. Switch to the prototype palette
+with lighting off, restore signature lighting and sample ticks 13, 48 and
+49 three times. The attack graphics buffer held 707 entries at detection
+and zero while tracking or indoors. Texture count went from 61 outdoors
+to 71 indoors and 58 after restyling, then held at 75 across the last
+two cycles. JS heap after garbage collection ranged from 53.2 to 54.8 MiB
+in those two cycles.
 
 The [overlap capture](../../../tools/effect-overlap-capture.mjs) uses ten
 actors, a firing jet, a warning, a barrel and a pulse at 840 × 420. The
-reference run served the reference revision's public renderer and art to
-the same driver. Both renderers displayed all 38 scripted ticks at each
+reference run served the trap reference revision's public renderer and art to
+the same driver. The comparison below predates the camera follow-up.
+Both renderers displayed all 38 scripted ticks at each
 zoom. `test-results/issue-1887/playback.json` records the playback intervals,
 foreground command lengths and texture counts for the 228-frame zoom sweep.
 

@@ -23,8 +23,10 @@ to anyone who sees the runner. Only the runner gets the exact thaw tick,
 countdown and timing of each step down in their slow. A hidden target
 cannot shorten an on-screen muzzle streak.
 
-Security cameras flash at the lens on acquisition. The flash follows local
-effect visibility. The sensor's reveal follows the [match rules](14-match-rules.md#authored-hazards-1936).
+Only the contestant a security camera just spotted sees its cone flash.
+Even a nearby observer with a clear view of both sees only the hardware.
+The origin must pass local effect visibility. The contestant's sight mask clips
+the flash. The hunters' minimap mark follows the [match rules](14-match-rules.md#authored-hazards-1936).
 Trap, spray, wave and security camera fields clip against the viewer's known
 cover, including remembered gates.
 

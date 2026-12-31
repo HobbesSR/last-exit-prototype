@@ -1364,7 +1364,7 @@ export type Fact =
   | { kind: typeof FactId['heard']; listener: number; at: readonly [number, number]; until: number }
   | { kind: typeof FactId['contact']; contact: Contact }
   | { kind: typeof FactId['finished'] }
-  | { kind: typeof FactId['cameraSpotted']; sensor: number }
+  | { kind: typeof FactId['cameraSpotted']; sensor: number; actor: number }
   | { kind: typeof FactId['shattered']; actor: number; at: readonly [number, number] };
 
 export type Rejection =
@@ -3563,7 +3563,7 @@ export function getFact(r: WordReader): Fact {
     case 36: return { kind: 36, listener: r.integer(), at: [r.finite(), r.finite()], until: r.u32() };
     case 37: return { kind: 37, contact: getContact(r) };
     case 38: return { kind: 38 };
-    case 39: return { kind: 39, sensor: r.u32() };
+    case 39: return { kind: 39, sensor: r.u32(), actor: r.integer() };
     case 40: return { kind: 40, actor: r.integer(), at: [r.finite(), r.finite()] };
     default: return r.unknownTag();
   }

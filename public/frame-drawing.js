@@ -19,10 +19,11 @@ import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.j
 import { ART_BINDINGS, GROUND_WEAPON, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawShapes } from './svg-art.js';
-import { fieldPath, point } from './attack-field.js';
+import { point } from './attack-field.js';
+import { CAMERA_MARGIN, drawCameraMount } from './camera-mount.js';
 import { drawFlameField } from './flame-field.js';
 import { OPEN_HATCH } from './palette.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, CAMERA, TURRET, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, TURRET, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -435,21 +436,19 @@ export function drawItems(foreground, pickupImages, items, itemBodies, view, sha
   pickupImages.end();
 }
 
-/** Cameras face their field of view. Only a new sighting lights the lens. */
+/** The bracket and housing are fixtures. The beam belongs to the sighting effect. */
 export function drawSensors(fixed, images, sensors, view, ink, { camera } = defaultTraps) {
   const { nearView, fields } = view, lod = frameLod(view);
-  const headings = camera && sensors.length ? fields.headings(camera.range) : null;
+  const mounts = camera && sensors.length ? fields.cameras(camera.range) : fields?.mounts;
+  const rimWidth = lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22);
   images.begin();
   for (let i = 0; i < sensors.length; i++) {
-    const sensor = sensors[i], heading = headings?.[i] ?? 0;
-    if (!nearView(sensor.x, sensor.y, camera?.range ?? 20)) continue;
-    if (camera && lod === 'high') {
-      const field = fields.cone(sensor, heading, camera.range, Math.acos(camera.cone), sensor);
-      fixed.fillStyle(CAMERA.tint, CAMERA.opacity).fillPoints(fieldPath(field, ray => ray.length), true);
-      fixed.fillStyle(CAMERA.tint, CAMERA.nearOpacity).fillPoints(fieldPath(field, () => camera.range * CAMERA.near), true);
-    }
-    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, heading,
-      { ink, rimWidth: lod === 'low' ? undefined : cachedPenWidth(view.zoom ?? 1, 22) }, null, { lod, tint: view.light(sensor.x, sensor.y) });
+    const sensor = sensors[i], mount = mounts?.[i];
+    if (!nearView(sensor.x, sensor.y, CAMERA_MARGIN)) continue;
+    const tint = view.light(sensor.x, sensor.y);
+    if (mount && rimWidth) drawCameraMount(fixed, mount, tint, rimWidth, lod === 'high');
+    images.draw(ART_BINDINGS['sensor.node'], null, null, sensor.x, sensor.y, mount?.heading ?? 0,
+      { ink, rimWidth }, null, { lod, tint });
   }
   images.end();
 }
@@ -580,7 +579,7 @@ function firstAccent(effects, view) {
   return 0;
 }
 
-export function drawEffects(g, effects, view) {
+export function drawEffects(g, effects, view, camera = defaultTraps.camera, fieldGraphics = g) {
   if (!effects.length) return;
   const first = firstAccent(effects, view);
   const options = { remaining: 0, radius: 0, lowLod: false, pen: silhouetteWidth(view.zoom ?? 1) };
@@ -589,6 +588,11 @@ export function drawEffects(g, effects, view) {
     if (!visibleEffect(e, view)) continue;
     options.remaining = effectRemaining(e.life, view.alpha);
     if (options.remaining <= 0) continue;
+    if (e.kind === 'camera-flash') {
+      const field = camera && view.fields.cameraFlash(e, camera);
+      if (field) drawEffect(fieldGraphics.setVisible(true), EFFECTS[e.kind], e, { field, remaining: options.remaining ** 2 });
+      continue;
+    }
     options.radius = e.radius;
     options.lowLod = i < first;
     drawEffect(g, EFFECTS[e.kind] ?? EFFECTS.fallback, e, options);

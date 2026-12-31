@@ -34,8 +34,9 @@ export const lootSpace = (kind: HazardSite['kind']): number => kind === 'sensor'
 export const TRAP_SPACING = 530;
 /** Of each kind of trap, a region offers about one site for every this many cells, this far apart. The whole map picks among them (14). */
 const CELLS_PER_OFFER = 45, MOST_OFFERS = 24, OFFER_SPACING = 240;
-/** How far a camera sees (`SENSOR_REACH`, rust/core/src/tick/interaction.rs), and how near the way through one must stand to be worth mounting. */
+/** Placement radius inherited from radial sensors. Content sets directional cameras' sight range (14). */
 export const SENSOR_REACH = 180;
+/** Maximum distance to the route and room for the housing at the corner. */
 const CAMERA_WATCH = 130, CAMERA_BODY = 12;
 /** Half the side, in cells, of the ground round a case that a mine beside it stands outside. */
 const BAIT = 1.2;

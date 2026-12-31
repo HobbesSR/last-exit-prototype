@@ -14,6 +14,7 @@ import { contestantLook, hunterTint } from './appearance.js';
 import { bakeMapLight, baseLight, lightingFields, mapLight } from './map-light.js';
 import { resolveEventLights, drawEventLights } from './event-light.js';
 import { AttackFields } from './attack-field.js';
+import { recordCameraPlates } from './camera-mount.js';
 import { TileCache } from './tile-cache.js';
 import { recordStatic } from './static-drawing.js';
 import { ART_ASSETS, compileCatalog } from './art-catalog.js';
@@ -183,6 +184,7 @@ export function makeArenaScene(api) {
       this.labels.forEach(l => l.destroy()); this.labels = [];
       const recorded = recordStatic(this.tileCache, map, { ink: this.colors, palette: this.paletteId, lighting: this.lighting, wear: this.wear, overrides: this.overrides, art: this.art, light },
         priorGroups, (x, y, text, color, size) => this.label(x, y, text, color, size));
+      recordCameraPlates(this.tileCache, this.view.fields.mounts, recorded.roofs);
       this.usePoints = staticUsePoints(map.trunks ?? map.containers);
       this.roofs = recorded.roofs; this.roofMembers = recorded.roofMembers;
       this.buildingsById = recorded.buildingsById; this.covers = recorded.covers; this.roofCovers = recorded.roofCovers;
@@ -345,10 +347,6 @@ export function makeArenaScene(api) {
       const tier = actorPenTier(this.cameras.main.zoom, this.marker);
       const actorGeometry = api.geometryOverlay?.();
       const rules = api.rules?.(), tick = state.tick + this.view.alpha;
-      if (rules?.gladiators) {
-        if (fogged) this.attacks.setMask(this.attackMask);
-        else this.attacks.clearMask();
-      }
       const ids = new Set();
       for (const rawPlayer of state.players) {
         const body = actorBodies.byActor(rawPlayer.playerIdx ?? rawPlayer.id);
@@ -590,6 +588,8 @@ export function makeArenaScene(api) {
       const foreground = this.foreground; foreground.clear();
       const fixed = this.fixtures; fixed.clear();
       this.attacks.clear().setVisible(false);
+      if (fogged) this.attacks.setMask(this.attackMask);
+      else this.attacks.clearMask();
       if (journey) {
         this.drawJourney(journey);
         stop('render.frame');
@@ -639,7 +639,9 @@ export function makeArenaScene(api) {
       start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);
-      drawEffects(foreground, state.effects, view);
+      // Full replay frames include anonymous camera events. Only a playing
+      // client's projection has selected the flashes belonging to its runner.
+      drawEffects(foreground, state.effects, view, directed ? null : trapRules?.camera, this.attacks);
       drawHazard(fixed, state.hazardX, map);
       // Read from the frame's own record: a predicted copy of the player may not carry the latest cues.
       drawHeardCues(foreground, api.directed() ? [] : state.players.find(player => player.id === api.playerId())?.heard ?? [], state.tick, view);

@@ -483,7 +483,11 @@ Flamethrowers pointed down chokes. Turrets covering open gaps."
   The other kinds can exceed their share once the rest run out. True chokes are scarce, so jets fall short of theirs and mines pass it.
   The three equal shares are provisional.
 - **Cameras** face open ground. They spot contestants inside a 420-unit, roughly 36° cone with clear sight.
-  Each acquisition flashes the lens. Tracking keeps the contestant on the hunters' minimap for 65 ticks after
+  On a new contact the cone flashes once for the detected contestant alone. After a flash,
+  that camera needs 20 ticks (one second) and a fresh contact to flash again for that contestant.
+  Other entrants get their own flashes immediately. Re-entering during the cooldown still refreshes
+  the mark. A camera never queues a flash or repeats it for someone it keeps in view.
+  Tracking keeps the contestant on the hunters' minimap for 65 ticks after
   the last sighting. Cover and active cloak prevent detection. Walking slowly or standing still offers
   no protection. Corey retired the base sneak action across all sets on 2026-12-31 (#2248).
   Earlier sets use a 180-unit radial sensor.

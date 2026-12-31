@@ -360,8 +360,10 @@ pub enum Fact {
     },
     Contact(Contact),
     Finished,
+    /// A newly exposed contestant. Order simultaneous sightings by camera, then actor.
     CameraSpotted {
         sensor: u32,
+        actor: ActorId,
     },
     Shattered {
         actor: ActorId,

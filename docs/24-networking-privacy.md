@@ -137,8 +137,11 @@ gives the last movement tick at each level of slow, starting at one mark.
 It combines all hunters without identifying them. Other players receive the
 visible actor's strongest `frost` count and the Ice hunter still gets its own
 marks on visible actors. The predictor consumes inputs during the lock and
-resumes with any remaining slow. The new `camera-flash` and `shatter` effects follow
-the ordinary effect filter. A flash carries a lens position and no target id.
+resumes with any remaining slow. The `shatter` effect follows the ordinary
+effect filter. A `camera-flash` also requires the viewer to be the contestant
+who triggered it. Other players, dev views and delayed spectators receive no
+flash. The effect carries the sensor position and full camera range. The
+recipient's identity stays in the core.
 Both sides derive camera bearings from the static map and content. Wire 37
 retires the sneak button. The input sanitizer discards that field if supplied.
 
