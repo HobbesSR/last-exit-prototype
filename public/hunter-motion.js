@@ -3,10 +3,12 @@
 import { lineClear } from '/shared/sight.ts';
 import { HUNTER_FX as fx } from './effect-recipes.js';
 import { silhouetteWidth } from './silhouette-pen.js';
+import { extent, point, tongue } from './attack-field.js';
+import { drawPlume } from './flame-field.js';
+import { drawColdFront, drawIceShell, drawSpike, drawSpray } from './frost-field.js';
 
 const turn = Math.PI * 2;
 const unit = n => Math.min(1, Math.max(0, n));
-const point = (at, angle, d) => ({ x: at.x + Math.cos(angle) * d, y: at.y + Math.sin(angle) * d });
 const attackAge = (h, tick) => h.attackAt ? tick - h.attackAt : Infinity;
 
 export function hunterPose(actor, player, rot, swing, tick, alpha, rules) {
@@ -14,7 +16,7 @@ export function hunterPose(actor, player, rot, swing, tick, alpha, rules) {
   const fists = player.kit === 'brawler';
   const reach = Math.sin(unit((age + 1) / (pose.jab + 1)) * Math.PI);
   const draw = h.chargeAt ? unit((tick - h.chargeAt) / rules.gladiators.punch.chargeTicks) : 0;
-  const firing = player.kit === 'pyromaniac' && h.firing;
+  const firing = h.firing;
   const kick = firing ? pose.streamKick + Math.sin(tick * pose.streamRate) * pose.streamPulse : unit(1 - age / pose.kick) ** 2;
   const stride = swing * (fists ? pose.fistSwing : pose.gunSwing);
   const cos = Math.cos(rot), sin = Math.sin(rot);
@@ -40,45 +42,6 @@ export function hunterPose(actor, player, rot, swing, tick, alpha, rules) {
     actor.weapon.setPosition(x * cos - pose.gripY * sin, x * sin + pose.gripY * cos)
       .setRotation(rot - kick * pose.kickTilt).setAlpha(alpha);
   }
-}
-
-// Trim a blocked spoke against the viewer's known cover. An unobstructed
-// stream only tests the outer edge once per spoke.
-function extent(map, at, angle, range) {
-  if (lineClear(map, at, point(at, angle, range))) return range;
-  let lo = 0, hi = range;
-  while (hi - lo > 3) {
-    const mid = (lo + hi) / 2;
-    if (lineClear(map, at, point(at, angle, mid))) lo = mid;
-    else hi = mid;
-  }
-  return lo;
-}
-
-function tongue(g, at, angle, size, width, color, alpha) {
-  const base = angle + Math.PI / 2;
-  g.fillStyle(color, alpha).fillPoints([point(at, base, -width), point(at, angle, size), point(at, base, width)], true);
-}
-
-function plume(g, map, at, angle, profile, tick, pen, fine) {
-  const f = fx.fire, count = fine ? f.spokes : f.spokes / 2;
-  const arc = Math.acos(profile.arcCos);
-  const tip = point(point(at, angle, f.nozzle), angle + Math.PI / 2, f.offset);
-  const nozzle = lineClear(map, at, tip) ? tip : at;
-  const outer = [nozzle], middle = [nozzle], core = [nozzle];
-  for (let i = 0; i <= count; ++i) {
-    const direction = angle + arc * (2 * i / count - 1);
-    const d = extent(map, at, direction, profile.range);
-    const breath = Math.sin(tick * 1.3 + i * 3.6);
-    const length = i % 2 ? f.peak + f.peakSwing * breath : f.trough + f.troughSwing * breath;
-    outer.push(point(at, direction, d * length));
-    middle.push(point(at, direction, d * (f.midLength + f.midSwing * breath)));
-    if (fine) core.push(point(at, direction, d * (f.coreLength + f.coreSwing * breath)));
-  }
-  g.lineStyle(pen * 2, fx.ink, f.edge).strokePoints(outer, true);
-  g.fillStyle(fx.orange, f.plume).fillPoints(outer, true);
-  g.fillStyle(fx.gold, f.middle).fillPoints(middle, true);
-  if (fine) g.fillStyle(fx.cream, f.root).fillPoints(core, true);
 }
 
 // A moving, scalloped ring leaves the inside legible when the hunter
@@ -111,28 +74,6 @@ function exhaust(g, at, angle, tick, fine) {
     const length = jet.length + jet.flare * Math.sin(2 * tick + side);
     tongue(g, root, angle + Math.PI, length, jet.width, fx.gold, jet.opacity);
     if (fine) tongue(g, root, angle + Math.PI, jet.core, jet.coreWidth, fx.cream, 1);
-  }
-}
-
-function wave(g, map, h, tick, tuning, pen, fine) {
-  const at = { x: h.waveX, y: h.waveY }, w = fx.wave;
-  const arc = Math.acos(tuning.waveCos);
-  const radius = tuning.waveRange * unit((tick - h.ultimateAt + 1) / Math.max(1, h.ultimateUntil - h.ultimateAt));
-  const count = fine ? w.count : w.count / 2;
-  let previous;
-  for (let i = 0; i <= count; ++i) {
-    const angle = h.waveAim + arc * (2 * i / count - 1);
-    const edge = point(at, angle, radius);
-    if (!lineClear(map, at, edge)) { previous = null; continue; }
-    if (previous) {
-      g.lineStyle(w.width + pen * 2, fx.ink, w.edge).lineBetween(previous.x, previous.y, edge.x, edge.y);
-      g.lineStyle(w.width, fx.ice, 1).lineBetween(previous.x, previous.y, edge.x, edge.y);
-    }
-    if (fine && i % w.spacing === 1) {
-      const length = w.tooth + w.swing * Math.sin(i + tick);
-      tongue(g, edge, angle + Math.PI, Math.min(radius, length), w.root, fx.snow, w.opacity);
-    }
-    previous = edge;
   }
 }
 
@@ -191,7 +132,8 @@ function brawler(g, at, h, angle, tick, age, rules, profile, pen) {
 }
 
 /** Only called for a visible caster. The layer also carries the viewer's sight mask. */
-export function drawHunterAttack(g, map, view, at, player, angle, tick, rules) {
+export function drawHunterAttack(g, view, at, player, angle, tick, rules) {
+  const { fields } = view, { map } = fields;
   const { kit, hunter: h } = player;
   const active = h.ultimateUntil > tick, boosting = h.boostUntil > tick;
   const age = attackAge(h, tick);
@@ -205,11 +147,20 @@ export function drawHunterAttack(g, map, view, at, player, angle, tick, rules) {
     else if (h.attackKind === 3 && age < fx.fire.ventTicks) {
       fireRing(g, map, at, h.reach, tick, pen, fine, 1 - age / fx.fire.ventTicks);
     }
-    if (h.firing && !active) plume(g, map, at, angle, profile, tick, pen, fine);
+    if (h.firing && !active) {
+      drawPlume(g, fields.stream(at, angle, profile, fx.pose.nozzle, fx.pose.gripY), tick, fine);
+    }
     if (boosting || active) exhaust(g, at, angle, tick, fine);
   } else if (kit === 'frost') {
-    if (active) wave(g, map, h, tick, rules.gladiators.ice, pen, fine);
-    if (age < v.ticks) volley(g, map, at, h, age, pen, false);
+    const ice = rules.gladiators.ice;
+    if (active) drawColdFront(g, fields, h, tick, ice, pen, fine);
+    if (!ice.freeze && age < v.ticks) volley(g, map, at, h, age, pen, false);
+    if (ice.freeze && h.firing) {
+      drawSpray(g, fields.stream(at, angle, profile, fx.pose.nozzle, fx.pose.gripY), tick, fine);
+    }
+    if (ice.freeze && h.attackKind === 2 && age < profile.skillTicks) {
+      drawSpike(g, map, at, h, age, profile.skillTicks, pen);
+    }
   } else if (kit === 'hook') {
     if (age < v.ticks) volley(g, map, at, h, age, pen, true);
     if (active) {
@@ -223,8 +174,9 @@ export function drawHunterAttack(g, map, view, at, player, angle, tick, rules) {
   }
 }
 
-export function drawContactMarks(g, player, tick, viewer) {
+export function drawContactMarks(g, overlay, player, tick, viewer, rules) {
   const f = fx.frost, s = fx.slam;
+  if (player.frost === 3 && rules?.gladiators?.ice.freeze) drawIceShell(overlay, tick);
   const marks = viewer?.kit === 'frost' && viewer.build
     ? viewer.build.frosted?.find(mark => mark.playerIdx === player.playerIdx)?.marks
     : player.frost;

@@ -40,8 +40,15 @@ const kits: Record<HunterKit, KitGuide> = {
   },
 };
 
-export function kitGuide(kit: HunterKit): KitGuide {
-  return kits[kit];
+const freezeGuide: KitGuide = {
+  weapon: 'Frost spray', skill: 'Ice spike', ultimate: 'Cold front',
+  weaponTip: 'Hold to damage and slow everyone in the spray. Three marks freeze a runner for 1.2s. Your shield recharges out of combat.',
+  skillTip: 'Fire a long-range spike. It spends your marks for extra damage and instantly shatters a runner you froze.',
+  ultimateTip: 'Send a wave down your aim line. Its leading edge instantly freezes exposed runners. Follow up with Ice spike.',
+};
+
+export function kitGuide(kit: HunterKit, tuning?: MatchContent['gladiators']): KitGuide {
+  return kit === 'frost' && tuning?.ice.freeze ? freezeGuide : kits[kit];
 }
 
 type Move = 'weapon' | 'skill' | 'ultimate';
@@ -56,12 +63,12 @@ const variants: Record<HunterKit, Record<number, Card>> = {
     [CardId.BLOWDOWN]: ['Blowdown', 'Release fire at 75–99% heat to unleash a burst all around you. Cool below 35% to prime it again.', 'weapon'],
   },
   frost: {
-    [CardId.INSULATED_TIPS]: ['Insulated tips', 'Frost lasts 0.6s longer per rank. Open from long range to apply two marks with one rivet.', 'weapon'],
+    [CardId.INSULATED_TIPS]: ['Insulated tips', 'Unspent marks last 0.6s longer per rank. Open near maximum range to apply two marks at once.', 'weapon'],
     [CardId.SPLIT_SEAM]: ['Split seam', 'Deal 10% more damage per rank from spent marks. Breaking three marks sprays fragments behind the target.', 'skill'],
-    [CardId.COLD_RETURN]: ['Cold return', 'Fire rivets 16% faster per rank. Landing Shatter readies the next rivet immediately.', 'weapon'],
-    [CardId.PACKING_SNOW]: ['Packing snow', 'Raise the shield recharge limit by 6 per rank. Shatter restores 6 shield per mark spent.', 'skill'],
-    [CardId.SNOWBALL]: ['Snowball', 'Rivet a runner with two or more marks to spread a mark and half the hit to nearby runners.', 'weapon'],
-    [CardId.SNAP_THAW]: ['Snap thaw', 'Break three marks with Shatter to recover it within one second.', 'skill'],
+    [CardId.COLD_RETURN]: ['Cold return', 'Apply frost 16% faster per rank. Landing your skill readies the next shot immediately.', 'weapon'],
+    [CardId.PACKING_SNOW]: ['Packing snow', 'Raise the shield recharge limit by 6 per rank. Restore 6 shield per mark spent.', 'skill'],
+    [CardId.SNOWBALL]: ['Snowball', 'Fire on a runner with two or more marks to spread a mark and half the hit to nearby runners.', 'weapon'],
+    [CardId.SNAP_THAW]: ['Snap thaw', 'Break three marks to recover your skill within one second.', 'skill'],
   },
   hook: {
     [CardId.LONG_SPOOL]: ['Long spool', 'Reach 18% farther per rank. Start winding faster on a long catch.', 'skill'],
@@ -102,9 +109,9 @@ const pairs: Record<HunterKit, readonly Pair[]> = {
   ],
   frost: [
     [CardId.INSULATED_TIPS, CardId.SNOWBALL, 'Open at range to spread frost on your second hit.'],
-    [CardId.SPLIT_SEAM, CardId.SNAP_THAW, 'Break three marks to spray fragments and reset Shatter quickly.'],
-    [CardId.COLD_RETURN, CardId.PACKING_SNOW, 'Shatter to refill shield and start marking again at once.'],
-    [CardId.INSULATED_TIPS, CardId.SNAP_THAW, 'Two rivets from range can set up the quick reset.'],
+    [CardId.SPLIT_SEAM, CardId.SNAP_THAW, 'Break three marks to spray fragments and reset your skill quickly.'],
+    [CardId.COLD_RETURN, CardId.PACKING_SNOW, 'Spend marks to refill shield and start marking again at once.'],
+    [CardId.INSULATED_TIPS, CardId.SNAP_THAW, 'Two hits from range can set up the quick reset.'],
   ],
   hook: [
     [CardId.FEED_PAWL, CardId.CHOKE_SLEEVE, 'Cut the line by hand for a fresh, tight shot.'],

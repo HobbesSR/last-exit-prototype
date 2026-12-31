@@ -202,6 +202,7 @@ pub struct Own {
     pub frost: Option<u32>,
     pub slam_at: Option<u32>,
     pub launch_until: Option<u32>,
+    pub frozen_until: Option<u32>,
     pub build: Option<HunterBuild>,
     pub journey: Option<Journey>,
     /// Recovery between hunter shots, for the FIRE meter and Hammer run prediction.
@@ -384,7 +385,7 @@ pub struct Gate {
     pub locked: bool,
 }
 
-/// No production map places traps yet (24.3). Authored traps carry only the fields their kind uses, and `spent` is set only once a mine fires (`tick/hazards.rs`).
+/// Authored traps carry only the fields their kind uses. A mine becomes `spent` on detonation (`tick/hazards.rs`).
 #[derive(Clone, Json, Wire)]
 pub struct Trap {
     pub id: String,
@@ -662,6 +663,8 @@ pub enum EffectKind {
     Explosion,
     Flash,
     Concussion,
+    CameraFlash,
+    Shatter,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Json, Layout, PartialEq, Wire)]

@@ -42,6 +42,7 @@ export const EDITS = [
   { asset: 'gate-exit-open', edit: 'resave', actions: [] },
   { asset: 'trap-mine', edit: 'grow-core', actions: ['select-by-id:core', 'transform-scale:1.25'] },
   { asset: 'trap-spider', edit: 'move-eye', actions: ['select-by-id:eye', 'transform-translate:1,0'] },
+  { asset: 'trap-hatch', edit: 'resave', actions: [] },
   { asset: 'trap-turret-base', edit: 'resave', actions: [] },
   { asset: 'trap-turret-barrel', edit: 'move-shine', actions: ['select-by-id:shine', 'transform-translate:1,0'] },
   { asset: 'trap-flame-base', edit: 'resave', actions: [] },

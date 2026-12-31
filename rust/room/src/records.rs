@@ -41,6 +41,7 @@ same_names! {
     core::ProjectorPhase => ProjectorState { Unpowered, Charging, Active, Recovering }
     core::presentation::EffectKind => EffectKind {
         Slash, Shock, Scan, Upgrade, Loot, Rail, Charge, Grapple, StunPulse, Dash, Explosion, Flash, Concussion,
+        CameraFlash, Shatter,
     }
 }
 
@@ -327,6 +328,7 @@ pub struct Player {
     pub player_idx: u32,
     pub hunter: Option<Hunter>,
     pub frost: Option<u32>,
+    pub frozen_until: Option<Tick>,
     pub slam_at: Option<Tick>,
     pub launch_until: Option<Tick>,
     pub build: Option<HunterBuild>,
@@ -565,11 +567,10 @@ impl Player {
             slam_at: (actor.slam_at != 0 && tick.saturating_sub(actor.slam_at) <= 8)
                 .then_some(actor.slam_at),
             launch_until: actor.launched_by.map(|by| by.expires_at),
+            frozen_until: actor.frozen_until(),
             frost: actor
-                .frost
-                .iter()
+                .strongest_frost()
                 .map(|f| u32::from(f.marks))
-                .max()
                 .filter(|&n| n > 0),
             build: actor.hunter.as_ref().map(|h| HunterBuild {
                 banked: h.banked,

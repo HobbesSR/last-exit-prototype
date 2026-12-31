@@ -273,7 +273,7 @@ function updateHUD() {
   minimapPending = !!scene;
   devView.labelLeave(playerEnded);
   hudController.render({ state, arenaMap, playerId: room.playerId(), view: currentView(), savedReplay: room.savedReplay(),
-    presentation: displayPresentation(), hz: replayController.active() ? replayController.hz() : HZ,
+    presentation: displayPresentation(), rules: displayedRules(), hz: replayController.active() ? replayController.hz() : HZ,
     selection: inputController.selection(), transit: me()?.build ? null : transitChoices(), station: hunterStationContext()?.station,
     visibility: { directed: directed(), fogged: directed() && director.fog() && !!director.followId(), viewer: director.viewer(), deferMinimap: minimapPending },
     discovery: room.discovered()

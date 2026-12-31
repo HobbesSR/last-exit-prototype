@@ -94,6 +94,7 @@ const EXPECT = {
   'gate-exit-open/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'trap-mine/grow-core': (art, src) => assert.ok(near(boundsOf(part(art, 'core')).w, boundsOf(part(src, 'core')).w * 1.25, 0.02)),
   'trap-spider/move-eye': (art, src) => assert.ok(near(boundsOf(part(art, 'eye')).x, boundsOf(part(src, 'eye')).x + 1)),
+  'trap-hatch/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'trap-turret-base/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),
   'trap-turret-barrel/move-shine': (art, src) => assert.ok(near(boundsOf(part(art, 'shine')).x, boundsOf(part(src, 'shine')).x + 1)),
   'trap-flame-base/resave': (art, src) => assert.ok(sameBox(boundsOf(part(art, 'footprint')), boundsOf(part(src, 'footprint')))),

@@ -23,7 +23,7 @@ test('closed enum tables preserve the established vocabulary order', () => {
   assert.deepEqual(TOOL_KINDS, ['grappling-hook', 'shield-projector', 'stun-pulse', 'dash', 'explosive-grenade', 'flashbang', 'concussion-grenade', 'throwing-star']);
   assert.deepEqual(BODY_KINDS, ['actor', 'prop', 'static']);
   assert.deepEqual(SHAPE_KINDS, ['circle', 'box', 'convex']);
-  assert.deepEqual(EFFECT_KINDS, ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion']);
+  assert.deepEqual(EFFECT_KINDS, ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'camera-flash', 'shatter']);
   assert.deepEqual(TRAP_KINDS, ['mine', 'turret', 'flame', 'spider']);
   assert.deepEqual(EVENT_KINDS, ['pod_powered', 'cell_charged', 'eliminated', 'respawned', 'match_finished', 'shield_cracked', 'stun_pulse']);
   // Sent as indices by the descriptor codec (#1131): reordering it changes the wire's meaning.

@@ -15,6 +15,7 @@ import { checkContainerIds, containerBody } from './containers.ts';
 import { siteWeights } from './loot-tables.ts';
 import { createRuntimeNavigation } from '../navigation/runtime-map.ts';
 import { contentSizes } from './content.ts';
+import { cameraHeadings } from './security-cameras.ts';
 import { actorWord, bodyOrder } from './tick-codec.ts';
 import { getBotRoute, getCue, getLabDiagnostics, getLiveStep, getMemory, getSnapshot, getTracedBot, putInbound, putLabSpring, putSetup } from './tick-layout.generated.ts';
 import { WordReader, WordWriter } from './words.ts';
@@ -188,6 +189,7 @@ export function matchSetup(s: Game, extraProps: readonly BodySpec[] = []): { set
       // The core derives the tick's tuning from these (`rust/core/src/tick/content.rs`).
       content: s.content, catalogue: itemCatalogue(s.content),
       world: { sizes: contentSizes(s.content), motor: motorTuning(s.content.actorPhysics), surfaces, boostDuration: OVERDRIVE_TICKS,
+        cameraHeadings: s.content.traps.camera ? cameraHeadings(s.map, s.content.traps.camera.range) : [],
         contestantHealth: CONTESTANT_HP, extent: [s.map.width, s.map.height], tile: TILE, discoveryCellSize: DISCOVERY_CELL_SIZE,
         optionalBodyCapacity: DYNAMIC_BODY_CAPACITY, bodyCapacity: DYNAMIC_BODY_CAPACITY },
       known: knownOf(s, actorOfPlayer, gateIndex), endless: false },

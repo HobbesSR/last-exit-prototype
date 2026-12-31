@@ -360,6 +360,13 @@ pub enum Fact {
     },
     Contact(Contact),
     Finished,
+    CameraSpotted {
+        sensor: u32,
+    },
+    Shattered {
+        actor: ActorId,
+        at: EventPoint,
+    },
 }
 
 impl Fact {
@@ -394,6 +401,7 @@ impl Fact {
             | Self::MeleeSwung { actor }
             | Self::WardenPulsed { actor }
             | Self::SpecterScanned { actor }
+            | Self::Shattered { actor, .. }
             | Self::Heard {
                 listener: actor, ..
             } => Entity::Actor(actor),
@@ -403,7 +411,7 @@ impl Fact {
             Self::MineExploded { trap } | Self::SpiderGrappled { trap, .. } => Entity::Trap(trap),
             Self::BarrelExploded { prop, .. } => Entity::Prop(prop),
             Self::Contact(contact) => Entity::from(contact.a),
-            Self::Finished => Entity::Match,
+            Self::CameraSpotted { .. } | Self::Finished => Entity::Match,
         }
     }
 }
@@ -421,6 +429,7 @@ pub struct Effects<C, P> {
     pub kits: Vec<super::gladiators::KitEffect>,
     pub vitals: Vec<(ActorId, VitalEffect)>,
     pub statuses: Vec<(ActorId, Status, StatusEffect)>,
+    pub camera_contacts: BTreeSet<(u32, ActorId)>,
     pub impulses: Vec<(BodyId, Point)>,
     pub claims: Vec<(ActorId, C)>,
     pub placements: Vec<P>,
@@ -440,6 +449,7 @@ impl<C, P> Default for Effects<C, P> {
             kits: Vec::new(),
             vitals: Vec::new(),
             statuses: Vec::new(),
+            camera_contacts: BTreeSet::new(),
             impulses: Vec::new(),
             claims: Vec::new(),
             placements: Vec::new(),

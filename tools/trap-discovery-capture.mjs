@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createGame, disposePhysics, setInput, snapshot, step } from '../shared/simulation.ts';
+import { arena } from '../tests/helpers/arena.js';
 import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 import { collectBrowserErrors, serveWithBrowser } from '../tests/helpers/browser.js';
+import { generatedMap } from '../tests/helpers/room-harness.js';
+import { stagePhysics } from '../tests/helpers/scenario.js';
 
-const out = process.env.TRAP_CAPTURE_OUTPUT || 'test-results/issue-1875';
+const out = process.env.TRAP_CAPTURE_OUTPUT || 'test-results/issue-2248/traps';
 await mkdir(out, { recursive: true });
 const lock = await acquireMachineLock('bench');
 try {
@@ -17,13 +21,16 @@ try {
       body: '<body style="margin:0"><script type="importmap">{"imports":{"sat":"/sat-browser.js"}}</script><script src="/vendor/sat/SAT.js"></script><script src="/vendor/phaser/phaser.min.js"></script></body>',
     }));
     await page.goto(base + '/trap-witness');
-    await page.evaluate(async () => {
+    const lane = await page.evaluate(async () => {
       const { makeArenaScene } = await import('/arena-scene.js');
       const { initCoreSight } = await import('/shared/sight-core.ts');
+      const { defaultContent } = await import('/shared/simulation/content.ts');
+      const cooldown = defaultContent().traps.turret.cooldown;
       const map = {
-        seed: 17, width: 2000, height: 1400, hazards: [], gaps: [], stations: [], sensors: [], gates: [], buildings: [],
+        seed: 17, width: 2000, height: 1400, hazards: [], gaps: [], stations: [],
+        sensors: [{ id: 'camera', x: 700, y: 472 }], gates: [], buildings: [],
         playableArea: { cellSize: 40, rows: Array.from({ length: 35 }, (_, y) => ({ y, runs: [[0, 50]] })) },
-        obstacles: [{ id: 'cover', kind: 'building', x: 996, y: 703, w: 20, h: 105 }],
+        obstacles: [{ id: 'cover', kind: 'building', x: 938, y: 682, w: 20, h: 105 }],
         appearance: {
           surfaces: [
             { id: 'concrete', bounds: { x: 555, y: 400, w: 445, h: 570 }, material: 'coolConcrete' },
@@ -50,27 +57,33 @@ try {
         tick: 1, players: [player], items: [{ id: 'pickup', kind: 'med', x: 825, y: 592 }],
         traps: [...hardware, first, second], gates: [], effects: [], projectiles: [], bodies: [],
       };
-      const fixture = window.trapWitness = { zoom: 1.12 };
+      const fixture = window.trapWitness = { map, state, camera: { x: 1000, y: 680, zoom: 1.12 } };
       const scene = makeArenaScene({
-        sight: await initCoreSight(), map: () => map, state: () => state, self: () => null,
+        sight: await initCoreSight(), map: () => fixture.map, state: () => fixture.state, self: () => null,
         playerId: () => 'director', directed: () => true, palette: () => 'signature',
         follow: () => null, replay: () => false,
-        director: { step() {}, viewer: () => null, fog: () => false, frame: () => ({ x: 1000, y: 680, zoom: fixture.zoom }) },
+        director: { step() {}, viewer: () => null, fog: () => false, frame: () => fixture.camera },
         onFrame() {}, onReady(scene) { fixture.scene = scene; }, onFire() {}, frameAlpha: () => 0, aim: () => 0,
       });
       const game = new Phaser.Game({ type: Phaser.WEBGL, width: 1000, height: 680, audio: { noAudio: true },
         render: { preserveDrawingBuffer: true }, scene });
-      fixture.sample = async ({ phase, zoom, gray, reverse }) => {
-        fixture.zoom = zoom;
+      fixture.sample = async ({ phase, zoom, gray, reverse, tick = 31 }) => {
+        fixture.camera.zoom = zoom;
         first.warning = phase === 'warning';
-        first.firing = phase === 'active';
+        first.firing = phase === 'active' || phase === 'jet';
         second.warning = phase === 'active';
+        hardware[3].aiming = first.firing;
+        hardware[3].cooldown = phase === 'jet' ? cooldown - (tick - 31) : 0;
+        player.y = phase === 'spotted' ? 510 : 650;
+        state.effects = phase === 'spotted'
+          ? [{ ...map.sensors[0], kind: 'camera-flash', radius: 25, life: 12 }] : [];
         state.traps = reverse ? [second, first, ...hardware] : [...hardware, first, second];
-        state.tick += 30;
+        state.tick = tick;
         game.canvas.style.filter = gray ? 'grayscale(1)' : '';
         await new Promise(resolve => game.events.once('postrender', resolve));
         return { hardwareImages: fixture.scene.trapImages.used, atlasEntries: fixture.scene.trapImages.bobUsed };
       };
+      return { obstacles: map.obstacles, sensors: map.sensors, traps: [first, hardware[3]] };
     });
     await page.waitForFunction(() => window.trapWitness.scene?.trapImages?.used > 0);
     const evidence = {};
@@ -85,7 +98,11 @@ try {
     await capture('idle-compact', { phase: 'idle', zoom: 0.2 });
     await capture('idle-marker', { phase: 'idle', zoom: 0.16 });
     await capture('warning', { phase: 'warning', zoom: 1.12 });
+    await capture('spotted', { phase: 'spotted', zoom: 1.12 });
+    await capture('jet', { phase: 'jet', zoom: 1.12 });
+    await capture('jet-later', { phase: 'jet', zoom: 1.12, tick: 35 });
     const active = await capture('active', { phase: 'active', zoom: 1.12 });
+    await capture('active-later', { phase: 'active', zoom: 1.12, tick: 35 });
     const reversed = await capture('active-reversed', { phase: 'active', zoom: 1.12, reverse: true });
     await capture('active-gray', { phase: 'active', zoom: 1.12, gray: true });
     await capture('active-medium', { phase: 'active', zoom: 0.5 });
@@ -111,6 +128,32 @@ try {
       return changed;
     }, [active.toString('base64'), reversed.toString('base64')]);
     evidence.idleReturnMatches = idle.equals(returned);
+    if (process.argv.includes('--motion')) await captureRun(page, lane);
+    // Also inspect the fittings among actual roofs, wear, props and lighting.
+    // Find the closest pair each time so a stored arena refresh can move them.
+    const game = await createGame(9, generatedMap(9));
+    try {
+      await page.evaluate(({ map, state }) => {
+        const fixture = window.trapWitness;
+        Object.assign(fixture, { map, state });
+        fixture.scene.buildMap();
+      }, { map: game.map, state: snapshot(game) });
+      for (const kind of ['turret', 'flame', 'mine']) {
+        evidence[kind] = await page.evaluate(async kind => {
+          const { map, state, camera } = window.trapWitness;
+          const pairs = state.traps.filter(t => t.kind === kind).flatMap(trap => map.sensors.map(sensor =>
+            ({ trap, sensor, distance: Math.hypot(trap.x - sensor.x, trap.y - sensor.y) })));
+          const { trap, sensor } = pairs.sort((a, b) => a.distance - b.distance)[0];
+          camera.x = (trap.x + sensor.x) / 2;
+          camera.y = (trap.y + sensor.y) / 2;
+          await new Promise(requestAnimationFrame);
+          await new Promise(requestAnimationFrame);
+          return { sensor: sensor.id, trap: trap.id, camera };
+        }, kind);
+        await page.waitForFunction(() => window.trapWitness.scene.tileCache.settled);
+        await page.screenshot({ path: out + '/street-' + kind + '.png' });
+      }
+    } finally { disposePhysics(game); }
     await writeFile(out + '/counts.json', JSON.stringify(evidence, null, 2) + '\n');
     assert.deepEqual(errors, []);
   } finally {
@@ -118,4 +161,28 @@ try {
   }
 } finally {
   await lock.release();
+}
+
+// Cross a camera's beam, turn down the choke and break the turret's sight.
+// Play back committed frames one at a time to keep slow screenshot reads off the clock.
+async function captureRun(page, lane) {
+  const traps = lane.traps.map(t => ({ ...t, homeX: t.x, homeY: t.y, offset: 0, cooldown: 0, spent: false }));
+  const { map } = arena({ cols: 50, rows: 35, cellSize: 40, seed: 17, ...lane, traps });
+  const { s, players: [runner] } = await stagePhysics(map, {
+    seed: 17, actors: [{ role: 'contestant', bot: false, x: 590, y: 485 }],
+  });
+  try {
+    for (let tick = 1; tick <= 124; tick++) {
+      const x = tick > 9 && tick <= 44 ? 1 : 0, y = tick > 44 && tick <= 88 ? 1 : 0;
+      setInput(s, runner.id, { seq: tick, x, y, aim: tick > 44 ? Math.PI / 2 : 0 });
+      step(s);
+      await page.evaluate(async frame => {
+        frame.players[0].name = 'Runner';
+        const f = window.trapWitness;
+        f.state = frame;
+        await new Promise(resolve => f.scene.game.events.once('postrender', resolve));
+      }, snapshot(s));
+      await page.screenshot({ path: `${out}/motion/${tick}.png` });
+    }
+  } finally { disposePhysics(s); }
 }

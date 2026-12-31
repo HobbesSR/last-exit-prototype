@@ -105,6 +105,7 @@ pub struct PredictedHunter {
 pub struct PredictedFrost {
     pub marks: u8,
     pub slow_per_mark: f64,
+    pub frozen_until: Option<Tick>,
 }
 
 #[derive(Clone, Layout)]
@@ -457,7 +458,10 @@ impl Walker {
         // The record counts the tick it was taken after, so a status ends one tick before it reads zero.
         self.boost = self.boost.saturating_sub(1);
         self.stun = self.stun.saturating_sub(1);
-        let stunned = self.stun > 0;
+        let thaw = frame.frost.and_then(|f| f.frozen_until);
+        let frozen = thaw.is_some_and(|until| tick < until);
+        let input = input.filter(|_| !frozen);
+        let stunned = self.stun > 0 || frozen;
         let dropping = input.is_some_and(|i| drops_tool(i.drop, self.selected));
         if let Some(input) = input
             && uses_tool(input.skill, stunned, dropping)
@@ -488,8 +492,10 @@ impl Walker {
             },
             (dash.map(Carry::Dash)).or(self.fling.map(Carry::Fling)),
         );
-        if let Some(frost) = frame.frost {
-            slow(&mut motor, frost.marks, frost.slow_per_mark);
+        if let Some(frost) = frame.frost
+            && (thaw.is_none() || frozen)
+        {
+            slow(&mut motor, frost.marks, frost.slow_per_mark, frozen);
         }
         launch(&mut motor, tick, frame.launch_until);
         if let Some(hunter) = &mut self.hunter {

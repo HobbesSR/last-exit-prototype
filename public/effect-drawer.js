@@ -1,6 +1,6 @@
 import { EFFECT_LIFE } from '../shared/simulation/rules.ts';
 import { mix } from './palette.js';
-import { GLOW } from './effect-recipes.js';
+import { CRYSTAL, GLOW } from './effect-recipes.js';
 
 export const effectRemaining = (life, alpha) => Math.min(1, Math.max(0, life - alpha) / EFFECT_LIFE);
 
@@ -34,9 +34,28 @@ const strand = Array.from({ length: 32 }, (_, i) => {
 });
 const thread = strand.map(() => ({ x: 0, y: 0 }));
 
+// A long cut face, dark underside and a sliver of reflected light. The same
+// cut appears in the spray, the spike and the fragments that fly off a shatter.
+export function drawShard(g, root, angle, length, width, alpha, pen = 0) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const vertex = (along, across) => ({
+    x: root.x + dx * along * length - dy * across * width,
+    y: root.y + dy * along * length + dx * across * width,
+  });
+  const tip = vertex(1, 0), left = vertex(.28, -1), right = vertex(.4, 1);
+  const hull = [root, left, tip, right];
+  if (pen) g.lineStyle(pen * 2, CRYSTAL.edge, alpha).strokePoints(hull, true);
+  g.fillStyle(CRYSTAL.side, alpha).fillPoints(hull, true);
+  g.fillStyle(CRYSTAL.light, alpha).fillPoints([root, left, tip], true);
+  if (pen) {
+    g.fillStyle(CRYSTAL.face, alpha).fillPoints([root, vertex(.38, -.22), tip, vertex(.42, .46)], true);
+    g.fillStyle(CRYSTAL.shine, alpha).fillPoints([left, vertex(.32, -.52), tip], true);
+  }
+}
+
 // Layers are local to the supplied anchor. A line ends there and starts at the
 // authorized source, or trails along the projected velocity. No retained clock.
-export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, pen, now } = {}) {
+export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle = 0, source, zoom = 1, lowLod, pen } = {}) {
   const { x, y } = point;
   for (const layer of layers) {
     if (layer.detail && lowLod) continue;
@@ -81,6 +100,17 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
           g.lineBetween(x + a.x * size, y + a.y * size, x + b.x * size, y + b.y * size);
         }
         break;
+      case 'shards':
+        for (let i = 0; i < layer.count; i += lowLod ? 2 : 1) {
+          const a = i * 2 * Math.PI / layer.count + layer.spread * Math.sin(i * 4);
+          const d = size * (.58 + .26 * Math.cos(i * 2.5));
+          const scale = .75 + .25 * Math.sin(i * 1.7);
+          const rotation = a + layer.tumble * Math.sin(i) * (1 - remaining);
+          const root = { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d };
+          drawShard(g, root, rotation, radius * layer.length * scale * (.6 + remaining * .4),
+            radius * layer.widthRatio * scale, alpha, lowLod ? 0 : (pen ?? 0) * .55);
+        }
+        break;
       case 'strand':
         for (let i = 0; i < strand.length; i++) {
           thread[i].x = x + strand[i].x * size;
@@ -98,7 +128,6 @@ export function drawEffect(g, layers, point, { remaining = 1, radius = 1, angle 
       case 'spokes': {
         let turn = angle;
         if (layer.spin) turn += (x + y) * layer.spin;
-        if (layer.msPerRadian) turn += now / layer.msPerRadian;
         const step = (layer.diameter ? Math.PI : 2 * Math.PI) / layer.count;
         for (let i = 0; i < layer.count; i++) {
           const dx = Math.cos(turn + i * step) * size, dy = Math.sin(turn + i * step) * size;
@@ -120,6 +149,10 @@ const scratch = unit.map(() => ({ x: 0, y: 0 }));
 
 export function drawGlow(g, light) {
   g.fillStyle(light.tint, light.strength / GLOW.steps);
+  if (light.cut) {
+    for (const path of light.cut.paths) g.fillPoints(path, true);
+    return;
+  }
   for (let i = 0; i < GLOW.steps; i++) {
     const r = light.radius * (GLOW.steps - i) / GLOW.steps;
     for (let k = 0; k < unit.length; k++) {

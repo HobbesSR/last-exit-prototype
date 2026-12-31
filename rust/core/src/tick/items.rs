@@ -162,10 +162,7 @@ impl ItemRules {
                 continue;
             }
             let mut inventory = actor.inventory;
-            let stunned = actor
-                .statuses
-                .get(&Status::Stun)
-                .is_some_and(|window| window.contains(tick));
+            let stunned = actor.incapacitated(tick);
             if let Some((weapon, rounds)) = inventory.complete_reload(tick, stunned, self) {
                 writes.facts.push(Fact::Reloaded {
                     actor: id,

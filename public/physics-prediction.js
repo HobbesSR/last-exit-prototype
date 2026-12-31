@@ -76,7 +76,9 @@ export async function createPhysicsPrediction(map, playerId, contentId) {
     const dashes = player.inventory?.[TOOL_SLOT]?.tool === 'dash';
     const hunter = hunterMotion(content, player, frame.tick);
     const predicted = predictor.correct({
-      hunter, frost: player.frost && content?.gladiators ? { marks: player.frost, slowPerMark: content.gladiators.ice.slowPerMark } : null,
+      hunter, frost: player.frost && content?.gladiators ? {
+        marks: player.frost, slowPerMark: content.gladiators.ice.slowPerMark, frozenUntil: player.frozenUntil ?? null,
+      } : null,
       launchUntil: player.launchUntil ?? null,
       tick: frame.tick, spent: player.lastSeq >= 0 ? player.lastSeq : null, kind: player.role, at: [body?.x ?? player.x, body?.y ?? player.y],
       body: body && { id: body.id, generation: body.generation, placed: Boolean(body.discontinuity),

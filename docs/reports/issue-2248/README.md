@@ -1,0 +1,109 @@
+# Ambushes and Ice hunter
+
+The [trap](../../14-match-rules.md#traps) and [hunter](../../14.2-gladiator-overhaul.md#pursuit)
+rules use `content-25`. Compare the captures on #2248 at the revision linked from
+the issue comment. The reference is `f7e12654c97381feef1f3697a35e20f4cf925a5f`
+with `content-24`. Run from the repository root after `npm ci`.
+
+```sh
+npm run core:build
+node tools/trap-discovery-capture.mjs --motion
+node tools/gladiator-art-capture.mjs --motion
+node tools/effect-overlap-capture.mjs
+node tools/gladiator-playtest.mjs pursuits 9,4217 test-results/issue-2248/pursuits.json
+```
+
+The first two tools write `traps/` and `kits/` under `test-results/issue-2248/`.
+For reference stills use the same two capture drivers in a reference checkout
+without `--motion`. Set `TRAP_CAPTURE_OUTPUT` and `KIT_CAPTURE_OUTPUT` to the
+desired reference directories. The comparison sheets put reference on the
+left and current on the right, at one image pixel per screen pixel.
+
+## What to look for
+
+Headless Chrome 158.0.8127.108, Phaser WebGL, signature palette, device scale
+1, directed camera with fog off and open ground for the two cast sequences.
+The clips play committed simulation frames at 20 Hz. The live browser also
+draws between ticks. The scripted inputs omit network delay.
+
+- **Trap comparison.** The 1000 × 680 lane centers on (1000, 680) at 1.12×.
+  Compare `idle` (crop 768 × 231 at 95, 30), then `warning` and `active`
+  (768 × 418 at 95, 149). A 20 × 105 wall cuts the jet. In the last pair
+  the right nozzle warns while the left burns. The live clip isolates a
+  single jet. Look for the lens flash at tick 26, warning at 62, fire at
+  72 and the flush hatch at 112. The turret loses sight behind the wall.
+- **Other surfaces.** `street-turret`, `street-flame` and `street-mine` use
+  the nearest camera to a trap of that kind in the stored arena for seed 9.
+  The ordinary roofs, props and lighting stay in the frame. `counts.json`
+  records the camera and object IDs. The lane also covers grayscale, 0.5×,
+  0.2× and 0.16×. At 1.12× the idle hardware uses six images, down from nine.
+  Active hardware uses nine. Restoring idle reproduced the initial PNG.
+  Reversing input order in the crossing test moved four of 680,000 pixels
+  by one RGB level near the right nozzle. The warning still drew first.
+- **Ice comparison.** The four-kit view is 1120 × 620 at (1110, 576). Compare
+  ticks 2, 11 and 16 at 1.12× (478 × 286 at 538, 6). Also inspect 1.288×,
+  0.5×, 0.2× in grayscale and 1.12× with deuteranopia emulation. The 585 × 310
+  clip uses the same floor and seed 4217 with just one hunter. Spray freezes a
+  moving runner on tick 20. Ice spike shatters them on tick 29. Cold front
+  starts on tick 65, catches the distant runner and sets up the second spike
+  on tick 99. The script checks both freezes and kills before rendering.
+- **Pursuit.** At a gap of 325, the Ice hunter caught all eight scripted
+  runners in the open. The straight runs ended on tick 27 and the weaving
+  runs on tick 24, with and without a tier 1 pistol. Both seeds used one
+  ultimate and one spike per encounter. Cover, other players and varied
+  starts change the opportunity for this combo.
+
+Encode the motion frames from `test-results/issue-2248/` with FFmpeg.
+
+```sh
+ffmpeg -framerate 20 -start_number 1 -i traps/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 ambush.gif
+ffmpeg -framerate 20 -start_number 1 -i kits/motion/%d.png -filter_complex 'split[a][b],[a]palettegen[p],[b][p]paletteuse=dither=bayer:bayer_scale=4' -loop 0 frost.gif
+```
+
+## Client cost
+
+2026-12-31, Windows 11 Pro 10.0.26300, Ryzen 9 5900X, Node 24.15.0,
+same Chrome as above. Sequential runs with the benchmark lock.
+
+```sh
+npm run brief -- bench:client --prebuild --size=12x6 --seed=4217 --location=effects --viewport=1600x900 --dpr=1 --seconds=12 --tile-build
+```
+
+| Measure | Reference | Current |
+| --- | ---: | ---: |
+| Rendered frames in 12.01 s | 719 | 713 |
+| Frame delta p95 / max, ms | 16.8 / 18.7 | 16.8 / 18.1 |
+| Draw mean / p95, ms | 2.188 / 3.2 | 2.104 / 3.0 |
+| Scene update mean / p95, ms | 1.662 / 2.1 | 1.637 / 2.0 |
+| Nonempty tile builds | 47 | 47 |
+| Tile total / p95, ms | 347.5 / 20.6 | 371.1 / 18.8 |
+
+This measures the existing 36 synthetic effects and 12 active lights in
+the stationary player view. The sample describes frame pacing under that
+workload. Use the crossing below to see the added commands for the plume.
+
+The [overlap capture](../../../tools/effect-overlap-capture.mjs) uses ten
+actors, a firing jet, a warning, a barrel and a pulse at 840 × 420. The
+reference run served the reference revision's public renderer and art to
+the same driver. Both renderers displayed all 38 scripted ticks at each
+zoom. `test-results/issue-1887/playback.json` records the playback intervals,
+foreground command lengths and texture counts for the 228-frame zoom sweep.
+
+| Zoom | Interval p95, ms, reference / current | Peak foreground entries, reference / current |
+| --- | ---: | ---: |
+| 1.12× | 17.1 / 17.1 | 709 / 1292 |
+| 0.5× | 17.1 / 17.3 | 636 / 1005 |
+| 0.2× | 17.1 / 17.1 | 577 / 946 |
+
+At the first frame with all actors, after the zoom sweep, after playback
+and after restyling with lighting off, count `game.textures.getTextureKeys()`
+and read Chrome's `Runtime.getHeapUsage` after `HeapProfiler.collectGarbage`.
+These single samples cover the JS heap. GPU allocations and game-server
+memory fall outside this reading.
+
+| Stage | Texture count, reference / current | JS heap MiB, reference / current |
+| --- | ---: | ---: |
+| First view | 57 / 55 | 9.21 / 9.32 |
+| Zoom sweep | 132 / 130 | 10.15 / 10.28 |
+| Warm playback | 140 / 135 | 10.29 / 10.45 |
+| Lighting off | 51 / 51 | 9.91 / 10.43 |

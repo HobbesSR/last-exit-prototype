@@ -101,7 +101,7 @@ export interface Effect {
   life: number;
 }
 
-export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const);
+export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'camera-flash', 'shatter'] as const);
 export type EffectKind = typeof EffectKindNames[number];
 
 export interface Event {

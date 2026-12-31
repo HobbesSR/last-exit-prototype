@@ -111,7 +111,13 @@ fn thrust(motor: &mut Motor, angle: f64, speed: f64) {
     motor.acceleration = 13_000.0;
 }
 
-pub fn slow(motor: &mut Motor, marks: u8, slow_per_mark: f64) {
+pub fn slow(motor: &mut Motor, marks: u8, slow_per_mark: f64, frozen: bool) {
+    if frozen {
+        motor.velocity = [0.0; 2];
+        // Brake a full sprint in one tick. Contacts and pulls still go through solve.
+        motor.acceleration = 13_000.0;
+        return;
+    }
     let speed = (1.0 - f64::from(marks) * slow_per_mark).max(0.5);
     motor.velocity = motor.velocity.map(|v| v * speed);
 }

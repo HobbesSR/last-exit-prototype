@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { createMatch } from '../server/match.js';
-import { contentById } from '../shared/simulation/content.ts';
+import { defaultContent } from '../shared/simulation/content.ts';
 import { throwableTuning, weaponVariant } from '../shared/simulation/item-catalogue.ts';
 import { TOOL_SLOT } from '../shared/equipment.ts';
 import { CardId, KIT_CARD_COUNT } from '../shared/gladiator-cards.ts';
@@ -17,7 +17,7 @@ import { identifyItems } from '../tests/helpers/item-identity.js';
 import { now, stagePhysics } from '../tests/helpers/scenario.js';
 import { acquireMachineLock } from '../tests/helpers/machine-lock.js';
 
-const content = contentById('content-gladiators-1');
+const content = defaultContent();
 const kits = Object.keys(content.kits);
 const size = { zoneWidth: 24, zoneHeight: 12 };
 const distance = (a, b) => Math.hypot(b.y - a.y, b.x - a.x);
@@ -187,7 +187,8 @@ function engage(g, runner, tick) {
       return { ...input, attack: inReach && !(build.cards.includes(CardId.BLOWDOWN) && build.heat >= 75 && build.triggerDown),
         skill: ready && d > 170 };
     case 'frost':
-      return { ...input, attack: inReach, skill: ready && runner.frost >= 2 };
+      return { ...input, attack: inReach,
+        skill: ready && (runner.frost === 3 || !inReach && d <= content.gladiators.ice.freeze.spikeRange) };
     case 'hook':
       return { ...input, attack: d < 145 && build.ammo > 0 && !g.attackCd && !build.triggerDown,
         skill: ready && d > 100 };

@@ -36,8 +36,13 @@ impl Roster {
                 continue;
             };
             if let Some(motor) = writes.motors.get_mut(&body) {
-                if let Some(marks) = actor.frost.iter().map(|f| f.marks).max() {
-                    motion::slow(motor, marks, self.tuning.ice.slow_per_mark);
+                if let Some(frost) = actor.strongest_frost() {
+                    motion::slow(
+                        motor,
+                        frost.marks,
+                        self.tuning.ice.slow_per_mark,
+                        frost.frozen,
+                    );
                 }
                 motion::launch(motor, tick, actor.launched_by.map(|by| by.expires_at));
             }
@@ -96,10 +101,7 @@ impl Cast<'_> {
     }
 
     fn stunned(&self) -> bool {
-        self.actor
-            .statuses
-            .get(&Status::Stun)
-            .is_some_and(|window| window.contains(self.tick))
+        self.actor.incapacitated(self.tick)
     }
 
     fn start(&mut self, writes: &mut Intake) {
@@ -272,12 +274,23 @@ impl Cast<'_> {
                 if self.ultimate() {
                     fire(Attack::Wave);
                 }
+                let freeze = self.tuning.ice.freeze;
                 if self.hunter.skill_at == self.tick {
                     self.mark_attack(2, self.profile.skill_ticks, writes);
+                    if let Some(ice) = freeze {
+                        self.hunter.reach = ice.spike_range;
+                    }
                     fire(Attack::Shatter);
-                } else if held && ready {
-                    self.mark_attack(1, self.cadence(card::COLD_RETURN), writes);
-                    fire(Attack::Rivet);
+                } else if held {
+                    if ready {
+                        self.mark_attack(1, self.cadence(card::COLD_RETURN), writes);
+                        fire(if freeze.is_some() {
+                            Attack::Spray
+                        } else {
+                            Attack::Rivet
+                        });
+                    }
+                    self.hunter.firing = freeze.is_some() && self.hunter.attack_kind == 1;
                 }
             }
             Kit::Hook => {

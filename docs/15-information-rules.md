@@ -17,9 +17,15 @@ Camera coverage is capped at 2,400 x 1,600 world units, and the server's potenti
 In [14.2](14.2-gladiator-overhaul.md), the lobby and personal HUD name the
 kit's moves. Only the owner gets the bank, offers, build, weapon resources
 and remaining cooldowns. Other players can read attack direction and active
-tells on visible actors. The ice hunter sees its own marks on a visible
-target. Other viewers see the strongest stack. A hidden target cannot
-shorten an on-screen muzzle streak.
+tells on visible actors. An Ice hunter sees its own marks on a visible
+target. Other viewers see the strongest stack. An ice shell shows a freeze
+to anyone who sees the runner. Only the runner gets the exact thaw tick
+and countdown. A hidden target cannot shorten an on-screen muzzle streak.
+
+Security cameras flash at the lens on acquisition. The flash follows local
+effect visibility. The sensor's reveal follows the [match rules](14-match-rules.md#authored-hazards-1936).
+Trap, spray, wave and security camera fields clip against the viewer's known
+cover, including remembered gates.
 
 The station map uses the known city outline and station locations, the chosen
 route and the wall. Until departure the player still occupies the arena.

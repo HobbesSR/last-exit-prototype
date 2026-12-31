@@ -1,91 +1,59 @@
-import { CONTENT_ID, contentById, defaultContent } from '/shared/simulation/content.ts';
-import { resolveArtRole } from './appearance.js';
+import { clearDepth, fieldPath, point, tongue } from './attack-field.js';
+import { HUNTER_FX as fx } from './effect-recipes.js';
 import { silhouetteWidth } from './silhouette-pen.js';
 
-const segments = 16;
-const warning = resolveArtRole('effect.warning');
-const fire = resolveArtRole('effect.blast');
-const outline = resolveArtRole('effect.shell');
-const flash = resolveArtRole('effect.flash');
-let cachedId, cachedField;
-
-// Phaser copies the coordinates to its command buffer. Each path keeps its local outline and
-// one reusable world-space copy for all visible nozzles, including after a replay seek.
-function path(local) {
-  return { local, world: local.map(() => ({ x: 0, y: 0 })) };
-}
-
-function sector(range, halfAngle, inset) {
-  const radius = range - inset;
-  const angle = halfAngle - Math.asin(inset / radius);
-  const arc = Array.from({ length: segments + 1 }, (_, i) => {
-    const a = angle * (2 * i / segments - 1);
-    return { x: radius * Math.cos(a), y: radius * Math.sin(a) };
-  });
-  return path([{ x: inset / Math.sin(halfAngle), y: 0 }, ...arc]);
-}
-
-function teeth(range, halfAngle) {
-  return Array.from({ length: 5 }, (_, i) => {
-    const a = (i - 2) * halfAngle * 0.4, c = Math.cos(a), s = Math.sin(a);
-    const point = (x, y) => ({ x: c * x - s * y, y: s * x + c * y });
-    return path([point(range - 5, -7), point(range - 23, 0), point(range - 5, 7)]);
-  });
-}
-
-// Live and replay presentations name the shipped set. Unrecognised recordings
-// have no client tuning, so use the same fallback as an unlabelled scene.
-export function flameField(contentId = CONTENT_ID) {
-  if (cachedField && cachedId === contentId) return cachedField;
-  let content;
-  try {
-    content = contentById(contentId);
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    content = defaultContent();
-  }
-  const { flame: { range, cone }, mine } = content.traps;
-  const halfAngle = Math.acos(cone);
-  // Keep the cuts in the jet inside the actual sector. The tips stop well short of
-  // the far edge, leaving a clear band in which an actor and the limit both read.
-  const jet = points => path(points.map(([u, v]) => ({ x: u * range, y: v * range * Math.sin(halfAngle) })));
-  cachedId = contentId;
-  cachedField = {
-    mine: { blast: mine.blast, fuse: mine.fuse ?? 1 },
-    range, boundary: sector(range, halfAngle, 0), stripe: sector(range, halfAngle, 4),
-    teeth: teeth(range, halfAngle),
-    jet: jet([[0.08, 0], [0.21, -0.14], [0.3, -0.1], [0.49, -0.24], [0.43, -0.07],
-      [0.58, 0.02], [0.34, 0.06], [0.43, 0.17], [0.24, 0.11], [0.16, 0.09]]),
-    heart: jet([[0.1, 0], [0.23, -0.07], [0.27, -0.02], [0.4, -0.04], [0.24, 0.06]]),
+// Ripples travel down the cone and fade out at its sides. Preserve the caster's
+// corner samples within each tongue instead of connecting tips across a wall.
+export function drawPlume(g, field, tick, fine) {
+  const f = fx.fire;
+  const t = tick * f.rate;
+  const reach = (u, phase) => {
+    const wave = Math.sin(u * 19 - t + phase) + .52 * Math.sin(u * 33 + t * 1.63);
+    return Math.max(0, Math.min(1, f.reach - .24 * u * u + f.swing * wave));
   };
-  return cachedField;
-}
-
-function aim({ local, world }, x, y, cos, sin) {
-  for (let i = 0; i < local.length; i++) {
-    world[i].x = x + cos * local[i].x - sin * local[i].y;
-    world[i].y = y + sin * local[i].x + cos * local[i].y;
+  const layer = (color, opacity, scale, phase) => {
+    const path = fieldPath(field, ray => ray.length * scale * reach(ray.u, phase));
+    g.fillStyle(color, opacity).fillPoints(path, true);
+  };
+  layer(fx.orange, f.heat, 1, Math.PI);
+  layer(fx.orange, f.plume, 1, 0);
+  layer(fx.gold, f.middle, f.mid, 1.2);
+  if (!fine) return;
+  layer(fx.cream, f.root, f.core, 2.3);
+  // Detached, staggered tongues. Sample the presentation clock so a seek or
+  // paused frame reproduces every ember without a particle pool or game RNG.
+  for (let i = 0; i < f.sparks; i++) {
+    const age = (tick / f.cycle + i * .618) % 1;
+    const u = .87 * Math.sin(i * 4.45) + .06 * Math.sin(t + i);
+    const angle = field.heading + field.half * u;
+    const d = field.range * (.35 + .64 * age);
+    const width = f.width * (1.3 - age);
+    const length = f.fleck * (1.4 - age);
+    if (d + length > clearDepth(field, u, width / (field.half * d))) continue;
+    tongue(g, point(field, angle, d), angle + .15 * Math.sin(t + i), length, width,
+      i % 3 === 0 ? fx.cream : fx.gold, Math.sin(age * Math.PI));
   }
-  return world;
 }
 
-export function drawFlameField(g, trap, field, zoom = 1) {
-  const { x, y, heading = 0, firing } = trap;
-  const cos = Math.cos(heading), sin = Math.sin(heading);
-  const boundary = aim(field.boundary, x, y, cos, sin);
-  g.fillStyle(firing ? fire : warning, firing ? 0.65 : 0.18);
-  g.fillPoints(boundary, true);
-  g.lineStyle(silhouetteWidth(zoom), outline, 1);
-  g.strokePoints(boundary, true);
-  g.lineStyle(zoom > 0.5 ? 3 : 5, firing ? flash : warning, 1);
-  g.strokePoints(aim(field.stripe, x, y, cos, sin), true);
-  if (firing) {
-    g.fillStyle(warning, 1);
-    g.fillPoints(aim(field.jet, x, y, cos, sin), true);
-    g.fillStyle(flash, 1);
-    g.fillPoints(aim(field.heart, x, y, cos, sin), true);
-  } else if (zoom > 0.5) {
-    g.fillStyle(warning, 1);
-    for (const tooth of field.teeth) g.fillPoints(aim(tooth, x, y, cos, sin), true);
+export function drawFlameField(g, trap, flame, view) {
+  const { zoom = 1, tick = 0 } = view;
+  const field = view.fields.cone(trap, trap.heading || 0, flame.range, Math.acos(flame.cone), trap.id);
+  if (trap.firing) {
+    drawPlume(g, field, tick, zoom > .5);
+    return;
+  }
+  const warning = fx.warning;
+  const limit = fieldPath(field, ray => ray.length);
+  const pen = silhouetteWidth(zoom);
+  g.fillStyle(fx.gold, warning.fill).fillPoints(limit, true);
+  g.lineStyle(pen, fx.ink, warning.edge).strokePoints(limit, true);
+  const stripe = fieldPath(field, ray => ray.length - warning.inset);
+  g.lineStyle(pen * .72, fx.gold, warning.edge).strokePoints(stripe, true);
+  if (zoom <= .5) return;
+  for (let i = 0; i < warning.teeth; i++) {
+    const u = (i + .5) * 2 / warning.teeth - 1;
+    const angle = field.heading + field.half * u;
+    if (clearDepth(field, u, warning.width / (field.half * field.range)) < field.range) continue;
+    tongue(g, point(field, angle, field.range - 6), angle + Math.PI, warning.depth, warning.width, fx.gold, 1);
   }
 }

@@ -7,7 +7,7 @@ export const AmmoFamilyNames = Object.freeze(['pistol', 'automatic', 'shotgun'] 
 export const BodyKindNames = Object.freeze(['actor', 'prop', 'static'] as const);
 export const ContainerVariantNames = Object.freeze(['gun-case', 'starred-case', 'ammo-canister'] as const);
 export const DiscontinuityNames = Object.freeze(['placed'] as const);
-export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'] as const);
+export const EffectKindNames = Object.freeze(['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'camera-flash', 'shatter'] as const);
 export const EventKindNames = Object.freeze(['pod_powered', 'cell_charged', 'eliminated', 'respawned', 'match_finished', 'shield_cracked', 'stun_pulse'] as const);
 export const ItemKindNames = Object.freeze(['weapon', 'med', 'cell', 'access', 'ammo', 'bandage', 'tool'] as const);
 export const PlayerStatusNames = Object.freeze(['active', 'eliminated', 'respawning', 'escaped', 'stranded', 'transit'] as const);
@@ -371,6 +371,7 @@ export const WIRE_RECORDS = {
     { name: 'frost', type: 'uint', optional: true },
     { name: 'slamAt', type: 'uint', optional: true },
     { name: 'launchUntil', type: 'uint', optional: true },
+    { name: 'frozenUntil', type: 'uint', optional: true },
     { name: 'build', type: 'HunterBuild', optional: true },
     { name: 'journey', type: 'Journey', optional: true },
     { name: 'attackCd', type: 'uint', optional: true },

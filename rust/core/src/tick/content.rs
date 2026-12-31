@@ -79,6 +79,22 @@ pub struct Traps {
     pub turret: TurretTuning,
     pub flame: FlameTuning,
     pub spider: SpiderTuning,
+    #[layout(optional)]
+    pub camera: Option<CameraTuning>,
+}
+
+#[derive(Clone, Copy, Layout)]
+#[layout(check = CameraTuning::refused)]
+pub struct CameraTuning {
+    pub range: f64,
+    pub cone: f64,
+}
+
+impl CameraTuning {
+    fn refused(&self) -> Option<&'static str> {
+        (self.range <= 0.0 || !(0.0..1.0).contains(&self.cone))
+            .then_some("invalid camera range or cone")
+    }
 }
 
 /// Each weapon's bleed per projectile, at every tier. A weapon left out adds none.
@@ -211,6 +227,8 @@ pub struct MatchRules {
 #[derive(Clone, Layout)]
 #[layout(check = MatchWorld::refused)]
 pub struct MatchWorld {
+    /// Fixed bearings chosen against static sight geometry, in map sensor order.
+    pub camera_headings: Vec<f64>,
     /// Each role's sizes, resolved from the content's geometry (`contentSizes`).
     pub sizes: ActorSizes,
     pub motor: MotorTuning,
@@ -311,6 +329,8 @@ impl Combat {
                 },
             },
             interactions: InteractionRules {
+                camera: traps.camera,
+                camera_headings: world.camera_headings,
                 tile: world.tile,
                 transit_base: transit.base,
                 transit_per_unit: transit.per_unit,

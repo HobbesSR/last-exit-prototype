@@ -210,14 +210,8 @@ impl Movement {
             if sneak != actor.sneak {
                 writes.sneak.insert(id, sneak);
             }
-            let status = |kind| {
-                actor
-                    .statuses
-                    .get(&kind)
-                    .is_some_and(|window| window.contains(tick))
-            };
-            let mut boosted = status(Status::Boost);
-            let stunned = status(Status::Stun);
+            let mut boosted = actor.has_status(Status::Boost, tick);
+            let stunned = actor.incapacitated(tick);
             let mut active_dash = actor.dash.filter(|dash| dash.carries(tick, stunned));
             if id.kind == ActorKind::Contestant
                 && uses_tool(

@@ -128,7 +128,7 @@ export type TrapKind = 'mine' | 'turret' | 'flame' | 'spider';
 /** See 29 for the sight, reach and collision rules of see-through obstacles. */
 export type ObstacleKind = 'ruin-wall' | 'building' | 'window' | 'container' | 'crate' | 'pipe' | 'low-rubble'
   | 'tree' | 'hedge' | 'chain-link' | 'concrete-barrier' | 'bed' | 'desk' | 'table';
-export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion';
+export type EffectKind = 'shock' | 'scan' | 'slash' | 'loot' | 'upgrade' | 'rail' | 'charge' | 'grapple' | 'stun-pulse' | 'dash' | 'explosion' | 'flash' | 'concussion' | 'camera-flash' | 'shatter';
 export type SlotIndex = number;
 
 /**
@@ -875,6 +875,8 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
     boostUntil: Tick; boostAim: number; chargeAt: Tick; lunges: number; firing: boolean; waveX: number; waveY: number;
     waveAim: number; attackAim: number; reach: number; spread: number; halo: number; lungeUntil: Tick } | undefined;
   frost?: number | undefined;
+  /** First playable tick after freezing. Present on the owner's projection while locked. */
+  frozenUntil?: Tick | undefined;
   launchUntil?: Tick | undefined;
   slamAt?: Tick | undefined;
   /** The gladiator's private draft and ability state. */

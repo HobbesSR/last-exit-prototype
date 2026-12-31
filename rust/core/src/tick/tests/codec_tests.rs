@@ -1116,6 +1116,7 @@ fn sample_content() -> MatchRules {
             brawler: None,
         },
         traps: Traps {
+            camera: None,
             mine: MineTuning {
                 trigger: 66.0,
                 blast: 121.0,
@@ -1128,6 +1129,7 @@ fn sample_content() -> MatchRules {
                 speed: 25.0,
                 damage: 13.0,
                 life: 31,
+                lead: false,
             },
             flame: FlameTuning {
                 cycle: 161,
@@ -1137,6 +1139,7 @@ fn sample_content() -> MatchRules {
                 range: 241.0,
                 cone: 0.6,
                 damage: 5.0,
+                trigger_delay: 0,
             },
             spider: SpiderTuning {
                 leash: 401.0,
@@ -1291,6 +1294,7 @@ fn sample_setup() -> Setup {
         cooldown: 17,
     });
     let world = MatchWorld {
+        camera_headings: Vec::new(),
         // Neither role at the shipped sizes, so the words cannot match a default by accident.
         sizes: ActorSizes {
             contestant: RoleSizes {

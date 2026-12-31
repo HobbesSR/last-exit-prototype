@@ -79,8 +79,8 @@ Deferred within map generation, by Corey's answers in [17](17-open-questions.md)
   - reworking authoring, and specially recognized region types (M18)
   - squeezes required from macro (M21)
   - final tuning of cross-region hazard spacing and of cameras (sensors) (M22).
-    [#1936](14-match-rules.md#authored-hazards-1936) trials builder sites and
-    map-wide spacing for the existing traps, explosive barrels and cameras. Default maps still place none.
+    [Authored hazards](14-match-rules.md#authored-hazards-1936) use builder sites and
+    map-wide spacing in live rooms. Cameras use directional sight since #2248.
   - how to reason about locked doors (M23)
   - what an `open` region may hold. For now it is pure open cells (M25)
 - **The connectivity skeleton** (#883, [42.42](42.42-connectivity-skeleton-experiment.md)):

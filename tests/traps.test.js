@@ -10,12 +10,12 @@ import { now, stagePhysics } from './helpers/scenario.js';
 // gladiator far off, all played by the test. A second contestant stands far off too, so the match goes on
 // when the first is eliminated. Cover is part of the map, which the engine pins at creation.
 const at = { x: 600, y: 576 };
-async function fixture(kind, { extra = {}, cover = false, content = defaultContent() } = {}) {
+async function fixture(kind, { extra = {}, cover = false, content = defaultContent(), playerAt = at } = {}) {
   const trap = { id: 'trap', kind, x: at.x + 40, y: at.y, homeX: at.x + 40, homeY: at.y, heading: Math.PI, cooldown: 0, offset: 0, ...extra };
   const obstacles = cover ? [{ id: 'cover', x: at.x + 20, y: at.y - 60, w: 4, h: 120 }] : [];
   const { map } = openField(3000, { traps: [trap], obstacles });
   const { s, players: [p, g] } = await stagePhysics(map, { content,
-    actors: [{ role: 'contestant', bot: false, ...at }, { role: 'gladiator', bot: false, x: 2400, y: at.y },
+    actors: [{ role: 'contestant', bot: false, ...playerAt }, { role: 'gladiator', bot: false, x: 2400, y: at.y },
       { role: 'contestant', bot: false, x: 2400, y: 150 }] });
   for (const q of s.players) q.input = {};
   return { s, p, g, trap: s.traps[0] };
@@ -23,6 +23,7 @@ async function fixture(kind, { extra = {}, cover = false, content = defaultConte
 
 // Before content-24 a mine had no fuse (mine-fuse.test.js) and traps took gladiators as targets (gladiator-hazards.test.js).
 const before24 = contentById('content-23');
+const content24 = contentById('content-24');
 test('before content-24, a motion mine ignores stationary players and damages either role when triggered once', async () => {
   const { s, p, g, trap } = await fixture('mine', { content: before24 });
   try {
@@ -49,8 +50,26 @@ test('a turret exposes its aim and shot in the committed frame', async () => {
   } finally { disposePhysics(s); }
 });
 
+test('a turret leads a moving runner in the live match', async () => {
+  const { s, p } = await fixture('turret', { extra: { x: at.x + 300, cooldown: 10 } });
+  try {
+    const run = () => {
+      setInput(s, p.id, { seq: s.tick + 1, y: 1 });
+      step(s);
+    };
+    for (let i = 0; i < 10; i++) run();
+    const frame = snapshot(s);
+    assert.equal(frame.projectiles.length, 1);
+    const shot = frame.projectiles[0], runner = now(s, p), turret = frame.traps[0];
+    const directSlope = (runner.y - turret.y) / (turret.x - runner.x);
+    assert.ok(shot.dy / -shot.dx > directSlope, 'the shot aims ahead of the moving runner');
+    for (let i = 0; i < 20; i++) run();
+    assert.ok(now(s, p).hp < p.maxHp, 'a runner maintaining that velocity is hit');
+  } finally { disposePhysics(s); }
+});
+
 test('a flame trap exposes warning and firing states in committed frames', async () => {
-  const { s, p } = await fixture('flame', { extra: { offset: 115 } });
+  const { s, p } = await fixture('flame', { content: content24, extra: { offset: 115 } });
   try {
     step(s);
     let trap = snapshot(s).traps[0];
@@ -64,7 +83,7 @@ test('a flame trap exposes warning and firing states in committed frames', async
 
 test('flame reaches 220 units on axis only with clear sight', async () => {
   for (const cover of [false, true]) {
-    const { s, p } = await fixture('flame', { cover, extra: { x: at.x + 220, offset: 115 } });
+    const { s, p } = await fixture('flame', { content: content24, cover, extra: { x: at.x + 220, offset: 115 } });
     try {
       const life = () => now(s, p).hp + now(s, p).shield;
       step(s);
@@ -90,4 +109,75 @@ test('before content-24, spiders grapple either role, release targets beyond the
     for (let i = 0; i <= s.content.traps.spider.cooldown; i++) step(s);
     assert.ok(now(s, g).stun > 0); assert.ok(now(s, g).hp < before);
   } finally { disposePhysics(s); }
+});
+
+
+test('triggered flame stays tucked without sight, latches on acquisition, and rests after firing', async () => {
+  for (const cover of [false, true]) {
+    const { s, p } = await fixture('flame', { cover, playerAt: { x: 200, y: at.y } });
+    try {
+      const room = startGame(s).room;
+      for (let i = 0; i < 160; i++) step(s);
+      const phase = () => [snapshot(s).traps[0].warning, snapshot(s).traps[0].firing];
+      assert.deepEqual(phase(), [false, false], 'old timer alone does not activate the jet');
+      assert.ok(room.teleport(p.id, [at.x, at.y]));
+      step(s);
+      assert.deepEqual(phase(), [!cover, false], 'only a visible target triggers warning');
+      if (cover) continue;
+      assert.ok(room.teleport(p.id, [200, at.y]));
+      for (let i = 0; i < 10; i++) step(s);
+      assert.deepEqual(phase(), [false, true], 'warning remains latched after the target leaves');
+      for (let i = 0; i < 40; i++) step(s);
+      assert.deepEqual(phase(), [false, false]);
+      assert.ok(room.teleport(p.id, [at.x, at.y]));
+      step(s);
+      assert.deepEqual(phase(), [false, false], 'the jet cannot immediately retrigger');
+      for (let i = 0; i < 79; i++) step(s);
+      assert.deepEqual(phase(), [true, false], 'the jet reacquires after its refractory period');
+    } finally { disposePhysics(s); }
+  }
+});
+
+test('directional cameras reveal a visible runner and flash only on acquisition', async () => {
+  const sensor = { id: 'sensor', x: 600, y: 600 };
+  for (const scenario of [
+    { name: 'ahead', x: 800, y: 600, detected: true },
+    { name: 'during a longer scan', x: 800, y: 600, detected: true, scan: true },
+    { name: 'behind', x: 400, y: 600 },
+    { name: 'outside range', x: 1050, y: 600 },
+    { name: 'outside narrow cone', x: 800, y: 680 },
+    { name: 'blocked', x: 800, y: 600, blocked: true },
+    { name: 'sneaking', x: 800, y: 600, sneak: true },
+  ]) {
+    const gates = scenario.blocked ? [{ id: 'door', kind: 'door', x: 690, y: 600, w: 10, h: 100, open: false, locked: true }] : [];
+    const sensors = scenario.detected ? [sensor, { ...sensor, id: 'next', x: 835 }] : [sensor];
+    const { map } = openField(3000, { sensors, gates });
+    const { s, players: [p] } = await stagePhysics(map, { actors: [
+      { role: 'contestant', bot: false, x: scenario.x, y: scenario.y },
+      { role: 'gladiator', bot: false, x: 2400, y: 600 },
+      { role: 'contestant', bot: false, x: 2400, y: 150 },
+    ] });
+    try {
+      if (scenario.scan) p.revealed = 110;
+      if (scenario.sneak) setInput(s, p.id, { seq: 1, sneak: true });
+      step(s);
+      assert.equal(now(s, p).revealed > 0, !!scenario.detected, scenario.name);
+      if (scenario.scan) assert.ok(now(s, p).revealed > 65, 'a camera preserves the longer scan');
+      const flashes = () => snapshot(s).effects.filter(effect => effect.kind === 'camera-flash');
+      assert.equal(flashes().length, scenario.detected ? 1 : 0, scenario.name);
+      if (scenario.detected) {
+        const id = flashes()[0].id;
+        step(s);
+        assert.deepEqual(flashes().map(effect => effect.id), [id], 'tracking does not emit another flash');
+        assert.ok(startGame(s).room.teleport(p.id, [900, 600]));
+        step(s);
+        assert.deepEqual(flashes().map(effect => effect.x), [600, 835], 'each camera flashes on its own acquisition');
+        setInput(s, p.id, { seq: 1, sneak: true });
+        step(s);
+        setInput(s, p.id, { seq: 2, sneak: false });
+        step(s);
+        assert.deepEqual(flashes().map(effect => effect.x), [600, 835, 600, 835], 'both cameras reacquire after a break');
+      }
+    } finally { disposePhysics(s); }
+  }
 });

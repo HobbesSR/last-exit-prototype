@@ -11,11 +11,14 @@ import { EFFECT_LIFE } from './shared/simulation/rules.ts';
 import { drawEffects, drawShots, projectShots, drawTethers, drawHookFlights, drawHeardCues, drawTraps, drawSensors } from './public/frame-drawing.js';
 import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './public/blood-drawing.js';
 import { drawEventLights, resolveEventLights } from './public/event-light.js';
+import { AttackFields } from './public/attack-field.js';
 
 const width = 300, height = 220, columns = 4;
 const panels = [];
-const view = { light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: () => true, nearView: () => true, fogged: false, lowLod: false, medLod: false, now: 600 };
-const kinds = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'smoke'];
+const sensors = [{ x: 35, y: 120 }];
+const fields = new AttackFields(null, { obstacles: [], gates: [], sensors });
+const view = { fields, tick: 12, light: () => 0xffffff, shine: (_x, _y, color = 0xffffff) => color, lit: () => true, nearView: () => true, fogged: false, lowLod: false, medLod: false };
+const kinds = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'smoke', 'camera-flash', 'shatter'];
 for (const kind of kinds) for (const life of [EFFECT_LIFE, EFFECT_LIFE / 2, 2]) {
   panels.push({ label: kind + ' / life ' + life, draw(scene, g) {
     const effect = { id: 1, kind, x: 150, y: 122, radius: 60, life };
@@ -66,10 +69,10 @@ panels.push({ label: 'spider web', draw(scene, g) {
   g.setScale(0.38).setPosition(g.x + 93, g.y + 76);
   drawTraps(g, g, images, [{ kind: 'spider', x: 150, y: 120, homeX: 150, homeY: 120 }], view, null, 0);
 }});
-panels.push({ label: 'sensor sweep', draw(scene, g) {
+panels.push({ label: 'camera field', draw(scene, g) {
   const images = { begin() {}, end() {}, draw() {} };
   g.setScale(0.48).setPosition(g.x + 78, g.y + 62);
-  drawSensors(g, images, [{ x: 150, y: 120 }], view, null, 0);
+  drawSensors(g, images, sensors, view, 0);
 }});
 const rows = Math.ceil(panels.length / columns);
 new Phaser.Game({ type: Phaser.WEBGL, width: width * columns, height: height * rows, backgroundColor: '#111b20', banner: false,

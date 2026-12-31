@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { EVENT_LIGHT, EVENT_LIGHT_TINTS, resolveEventLights, drawEventLights, eventLightAt, liftByEventLight } from '../public/event-light.js';
 import { G } from '../public/palette.js';
+import { AttackFields } from '../public/attack-field.js';
+import { initCoreSight } from '../shared/sight-core.ts';
 
 const frame = () => ({
   effects: [
@@ -55,6 +57,20 @@ test('an event the viewer cannot see lights nothing, even where its glow would r
   assert.equal(hiddenGlowCentre.some(l => l.id === 'trap:flame-a'), true, 'a seen flame firing into a wall still lights');
   // Nothing at all when no source is visible.
   assert.deepEqual(resolveEventLights(frame(), { lit: () => false }), []);
+});
+
+test('a flame jet clips its glow and the light on nearby objects at the same known door', async () => {
+  const gate = { id: 'door', kind: 'door', x: 500, y: 400, w: 8, h: 300, open: false };
+  const fields = new AttackFields(await initCoreSight(), { obstacles: [], gates: [gate] });
+  const jet = { traps: frame().traps };
+  const lights = resolveEventLights(jet, { fields });
+  const points = [];
+  drawEventLights({ clear() {}, fillStyle() {}, fillPoints(path) { points.push(...path); } }, lights);
+  assert.ok(points.length && points.every(p => p.x <= gate.x - gate.w / 2 + .01));
+  assert.ok(eventLightAt(lights, 480, 400)[0] > 0);
+  assert.equal(eventLightAt(lights, 540, 400)[0], 0);
+  fields.setGates([{ ...gate, open: true }]);
+  assert.ok(eventLightAt(resolveEventLights(jet, { fields }), 540, 400)[0] > 0);
 });
 
 test('switching lighting off removes every glow', () => {

@@ -269,6 +269,15 @@
       ]
     },
     {
+      "asset": "trap-hatch",
+      "edit": "resave",
+      "actions": [],
+      "files": [
+        "trap-hatch--resave--inkscape.svg",
+        "trap-hatch--resave--plain.svg"
+      ]
+    },
+    {
       "asset": "trap-turret-base",
       "edit": "resave",
       "actions": [],

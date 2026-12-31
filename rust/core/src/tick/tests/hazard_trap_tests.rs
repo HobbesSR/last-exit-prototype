@@ -1,4 +1,6 @@
 use super::*;
+use crate::math::{atan2, cos};
+use crate::physics::SUBSTEPS;
 
 const TRAP: TrapId = TrapId(1);
 
@@ -253,4 +255,155 @@ fn an_edge_trap_range_adds_only_the_targets_radius() {
     assert!(!hit_at(Reaches::default(), 245.0), "centre: 245 > 240");
     assert!(hit_at(edge, 245.0), "edge: 245 < 240 + 12");
     assert!(!hit_at(edge, 252.0), "the limit is exclusive, as it was");
+}
+
+#[test]
+fn triggered_flame_waits_for_cooldown_then_latches_and_rearms() {
+    let mut scenario = Scenario::default();
+    add_actor(&mut scenario, A, [100.0, 0.0], 1000.0);
+    let mut jet = flame(129);
+    jet.ready_at = 4;
+    scenario.state.traps.insert(TRAP, jet);
+    let mut game = scenario.start(1, 300);
+    let mut rules = Combat::default();
+    rules.hazards.flame.trigger_delay = 10;
+    for _ in 0..3 {
+        assert!(!hit(&game.step(&rules).unwrap(), A));
+        assert!(matches!(
+            game.state().traps[&TRAP].kind,
+            TrapKind::Flame {
+                warning: false,
+                firing: false,
+                ..
+            }
+        ));
+    }
+    game.step(&rules).unwrap();
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame {
+            warning: true,
+            firing: false,
+            ..
+        }
+    ));
+    for _ in 0..9 {
+        assert!(!hit(&game.step(&rules).unwrap(), A));
+    }
+    assert!(hit(&game.step(&rules).unwrap(), A));
+    for _ in 0..39 {
+        game.step(&rules).unwrap();
+    }
+    game.step(&rules).unwrap();
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame {
+            warning: false,
+            firing: false,
+            ..
+        }
+    ));
+    for _ in 0..79 {
+        game.step(&rules).unwrap();
+    }
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame {
+            warning: false,
+            firing: false,
+            ..
+        }
+    ));
+    game.step(&rules).unwrap();
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame {
+            warning: true,
+            firing: false,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn turret_leads_solved_velocity_and_shot_matches_heading() {
+    for lead in [false, true] {
+        let mut scenario = Scenario::default();
+        scenario.state.actors.insert(A, actor(Presence::Active));
+        let mut moving = body(150.0);
+        moving.params.pose[4] = 400.0;
+        scenario.body(BodyId::Actor(A), moving);
+        scenario.state.traps.insert(
+            TRAP,
+            Trap {
+                position: [0.0, 0.0],
+                heading: 0.0,
+                ready_at: 0,
+                kind: TrapKind::Turret { aiming: false },
+            },
+        );
+        let mut game = scenario.start(1, 30);
+        let mut rules = Combat::default();
+        rules.hazards.turret.lead = lead;
+        let first = game.step(&rules).unwrap();
+        let at = first.solved.position(BodyId::Actor(A)).unwrap();
+        let direct = atan2(at[1], at[0]);
+        let trap = game.state().traps[&TRAP];
+        let shot = game.state().projectiles[&ProjectileId(1)];
+        assert!((atan2(shot.velocity[1], shot.velocity[0]) - trap.heading).abs() < 1e-10);
+        if lead {
+            let path = first.solved.path(BodyId::Actor(A)).unwrap();
+            let velocity = (path[SUBSTEPS][1] - path[SUBSTEPS - 1][1]) * SUBSTEPS as f64;
+            // The target moves only along y. At the instant the shot reaches
+            // its x coordinate, both y coordinates should agree.
+            let time = at[0] / shot.velocity[0];
+            assert!((shot.velocity[1] * time - (at[1] + velocity * time)).abs() < 1e-8);
+        } else {
+            assert!((trap.heading - direct).abs() < 1e-10);
+        }
+    }
+}
+
+#[test]
+fn triggered_flame_stays_tucked_without_a_target_and_fires_after_target_leaves() {
+    let mut scenario = Scenario::default();
+    scenario.state.actors.insert(A, actor(Presence::Active));
+    let mut moving = body(100.0);
+    moving.params.pose[4] = 1000.0;
+    scenario.body(BodyId::Actor(A), moving);
+    scenario.state.traps.insert(TRAP, flame(0));
+    let mut rules = Combat::default();
+    rules.hazards.flame.trigger_delay = 10;
+    let mut game = scenario.start(1, 100);
+    game.step(&rules).unwrap();
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame { warning: true, .. }
+    ));
+    let mut last = game.step(&rules).unwrap();
+    for _ in 1..10 {
+        last = game.step(&rules).unwrap();
+    }
+    let at = last.solved.position(BodyId::Actor(A)).unwrap();
+    assert!(cos(atan2(at[1], at[0])) <= rules.hazards.flame.cone);
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame { firing: true, .. }
+    ));
+
+    let mut empty = Scenario::default();
+    add_actor(&mut empty, A, [-100.0, 0.0], 90.0);
+    empty.state.traps.insert(TRAP, flame(129));
+    let mut game = empty.start(1, 30);
+    for _ in 0..20 {
+        game.step(&rules).unwrap();
+    }
+    assert!(matches!(
+        game.state().traps[&TRAP].kind,
+        TrapKind::Flame {
+            warning: false,
+            firing: false,
+            ..
+        }
+    ));
 }

@@ -9,6 +9,7 @@ pub enum Attack {
     Flame,
     Aura,
     Rivet,
+    Spray,
     Shatter,
     Wave,
     Breach,
@@ -76,6 +77,8 @@ impl Roster {
             range = h.reach;
         } else if matches!(attack, Attack::Flame) {
             range = range.max(h.halo);
+        } else if matches!(attack, Attack::Shatter) {
+            range = h.reach;
         }
         let sight = if wave {
             view.current()
@@ -99,9 +102,14 @@ impl Roster {
                     facing >= self.tuning.ice.wave_cos && distance >= range - step - radius
                 }
                 Attack::Breach => facing > 0.0,
+                Attack::Spray => facing >= profile.arc_cos && distance <= range,
                 Attack::Rivet | Attack::Shatter => {
-                    facing >= profile.arc_cos
-                        || (facing > 0.0 && (sin(angle - aim) * distance).abs() <= radius)
+                    let across = (sin(angle - aim) * distance).abs();
+                    if let (Attack::Shatter, Some(spike)) = (attack, self.tuning.ice.freeze) {
+                        facing > 0.0 && across <= radius + spike.spike_radius
+                    } else {
+                        facing >= profile.arc_cos || (facing > 0.0 && across <= radius)
+                    }
                 }
                 Attack::Flame => {
                     (facing >= profile.arc_cos && distance <= profile.range) || distance <= h.halo
@@ -222,7 +230,7 @@ impl Strike<'_> {
                     if self.h.wave_hits.contains(&id) {
                         continue;
                     }
-                    self.chill(effects, id, 3);
+                    self.chill(effects, id, Frost::FULL);
                     effects.kits.push(KitEffect::WaveHit {
                         caster: self.caster,
                         target: id,
@@ -253,6 +261,14 @@ impl Strike<'_> {
                     self.damage(effects, point.body, DamageKind::Direct, self.damage + bonus);
                 }
             }
+            Attack::Spray => {
+                for point in &self.targets {
+                    if let BodyId::Actor(target) = point.body {
+                        self.frost_hit(effects, target, point, self.h.reach * 0.7);
+                    }
+                    self.damage(effects, point.body, DamageKind::Direct, self.damage);
+                }
+            }
             Attack::Rivet | Attack::Shatter => {
                 let Some(first) = self.targets.first() else {
                     return;
@@ -261,21 +277,15 @@ impl Strike<'_> {
                     self.damage(effects, first.body, DamageKind::Direct, self.damage);
                     return;
                 };
-                let bonus = match attack {
+                let damage = match attack {
                     Attack::Rivet => {
-                        let long = first.range >= 260.0
-                            && self.h.rank(card::INSULATED_TIPS) > 0.0
-                            && self.marks(target) == 0;
-                        self.chill(effects, target, if long { 2 } else { 1 });
-                        if self.h.rank(card::SNOWBALL) > 0.0 && self.marks(target) >= 2 {
-                            self.snowball(effects, target, first.at);
-                        }
-                        0.0
+                        self.frost_hit(effects, target, first, 260.0);
+                        self.damage
                     }
                     Attack::Shatter => self.shatter(effects, target, first.at),
                     _ => unreachable!(),
                 };
-                self.damage(effects, first.body, DamageKind::Direct, self.damage + bonus);
+                self.damage(effects, first.body, DamageKind::Direct, damage);
             }
         }
     }
@@ -310,12 +320,20 @@ impl Strike<'_> {
         }
     }
 
-    fn marks(&self, target: ActorId) -> u8 {
-        self.view.start.state.actors[&target]
-            .frost
-            .iter()
-            .find(|f| f.source == self.caster)
-            .map_or(0, |f| f.marks)
+    fn frost_hit(
+        &self,
+        effects: &mut Outcome,
+        target: ActorId,
+        point: &ContactPoint,
+        long_range: f64,
+    ) {
+        let marks = self.view.start.state.actors[&target].marks_from(self.caster);
+        let long =
+            point.range >= long_range && self.h.rank(card::INSULATED_TIPS) > 0.0 && marks == 0;
+        self.chill(effects, target, if long { 2 } else { 1 });
+        if self.h.rank(card::SNOWBALL) > 0.0 && marks >= 2 {
+            self.snowball(effects, target, point.at);
+        }
     }
 
     fn chill(&self, effects: &mut Outcome, target: ActorId, marks: u8) {
@@ -326,11 +344,10 @@ impl Strike<'_> {
             .saturating_add((12.0 * self.h.rank(card::INSULATED_TIPS)) as Tick);
         effects.kits.push(KitEffect::Chill {
             target,
-            frost: Frost {
-                source: self.caster,
-                marks,
-                expires_at: self.view.start.tick.saturating_add(duration),
-            },
+            caster: self.caster,
+            marks,
+            expires_at: self.view.start.tick.saturating_add(duration),
+            freeze_ticks: self.config.ice.freeze.map_or(0, |ice| ice.ticks),
         });
     }
 
@@ -353,7 +370,8 @@ impl Strike<'_> {
     }
 
     fn shatter(&self, effects: &mut Outcome, target: ActorId, at: Point) -> f64 {
-        let marks = self.marks(target);
+        let runner = &self.view.start.state.actors[&target];
+        let marks = runner.marks_from(self.caster);
         effects.kits.push(KitEffect::Shatter {
             caster: self.caster,
             target,
@@ -365,7 +383,7 @@ impl Strike<'_> {
                 .push((self.caster, VitalEffect::Shield(6.0 * f64::from(marks))));
         }
         let split = self.h.rank(card::SPLIT_SEAM);
-        if marks == 3 && split > 0.0 {
+        if marks == Frost::FULL && split > 0.0 {
             let sight = self.view.rewound(self.caster);
             for other in opponents(self.view, self.caster).filter(|&id| id != target) {
                 let Some(point) = sight.position(other) else {
@@ -385,6 +403,22 @@ impl Strike<'_> {
                 }
             }
         }
-        f64::from(marks) * self.config.ice.shatter * (1.0 + 0.10 * split)
+        let ice = self.config.ice;
+        if marks == Frost::FULL && ice.freeze.is_some() {
+            let body = BodyId::Actor(target);
+            effects.facts.push(Fact::Shattered {
+                actor: self.caster,
+                at: self
+                    .view
+                    .solved
+                    .position(body)
+                    .expect("exposed target")
+                    .into(),
+            });
+            // Keep credit, absorption, death drops and assists on the usual hit path.
+            return runner.vitals.lethal_direct();
+        }
+        let base = ice.freeze.map_or(self.damage, |f| f.spike_damage);
+        base + f64::from(marks) * ice.shatter * (1.0 + 0.10 * split)
     }
 }

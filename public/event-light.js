@@ -5,6 +5,8 @@
 
 import { drawGlow, effectRemaining, sampleTrack } from './effect-drawer.js';
 import { EVENT_LIGHT_TINTS, SHOT_LIGHT as SHOT, FLAME_LIGHT as FLAME, GLOW } from './effect-recipes.js';
+import { lineClear } from '../shared/sight.ts';
+import { extent, fieldPath } from './attack-field.js';
 
 export { EVENT_LIGHT_TINTS };
 
@@ -16,6 +18,21 @@ export const EVENT_LIGHT = Object.freeze({ max: 12, peak: 0.18, radius: 240, min
 
 const order = (a, b) => b.strength - a.strength || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
 
+// A jet holds its glow against the same walls as its flame. Reuse its four
+// silhouettes until a change of map or known gate invalidates the field.
+const glowCuts = new WeakMap();
+function jetGlow(fields, light) {
+  const field = fields.cone(light, 0, light.radius, Math.PI, light.id);
+  if (glowCuts.has(field)) return glowCuts.get(field);
+  const cut = field.rays.some(ray => ray.length < light.radius) ? {
+    map: fields.map,
+    paths: Array.from({ length: GLOW.steps }, (_, i) =>
+      fieldPath(field, () => light.radius * (GLOW.steps - i) / GLOW.steps)),
+  } : null;
+  glowCuts.set(field, cut);
+  return cut;
+}
+
 /**
  * Glows for one rendered frame, strongest first, at most `max`.
  *
@@ -26,13 +43,15 @@ const order = (a, b) => b.strength - a.strength || (String(a.id) < String(b.id) 
  *
  * The result depends only on the frame and `alpha`, so it needs no reset on seek, cut or view change.
  */
-export function resolveEventLights(frame, { lighting = true, lit = () => true, inView = () => true, alpha = 0, max = EVENT_LIGHT.max } = {}) {
+export function resolveEventLights(frame, { lighting = true, lit = () => true, inView = () => true, alpha = 0, fields, max = EVENT_LIGHT.max } = {}) {
   if (lighting === false || !frame) return [];
   const lights = [];
   // `source` is the point the renderer tests to draw the event; the glow may sit elsewhere.
   const add = (id, x, y, radius, tint, strength, source = { x, y }) => {
     if (strength <= 0 || !lit(source.x, source.y) || !inView(x, y, radius)) return;
-    lights.push({ id, x, y, radius, tint, strength: Number((EVENT_LIGHT.peak * strength).toFixed(4)) });
+    const light = { id, x, y, radius, tint, strength: Number((EVENT_LIGHT.peak * strength).toFixed(4)) };
+    lights.push(light);
+    return light;
   };
   for (const e of frame.effects || []) {
     const tint = EVENT_LIGHT_TINTS[e.kind];
@@ -49,7 +68,10 @@ export function resolveEventLights(frame, { lighting = true, lit = () => true, i
     // The source is the nozzle, which is all the renderer tests before drawing the jet; the glow
     // sits a little way down the jet, so a seen flame firing into a wall still lights its side.
     const heading = trap.heading || 0;
-    add(`trap:${trap.id}`, trap.x + Math.cos(heading) * FLAME.reach, trap.y + Math.sin(heading) * FLAME.reach, FLAME.radius, FLAME.tint, FLAME.strength, trap);
+    const reach = fields ? extent(fields.map, trap, heading, FLAME.reach) : FLAME.reach;
+    const glow = add(`trap:${trap.id}`, trap.x + Math.cos(heading) * reach, trap.y + Math.sin(heading) * reach,
+      FLAME.radius, FLAME.tint, FLAME.strength, trap);
+    if (glow && fields) glow.cut = jetGlow(fields, glow);
   }
   lights.sort(order);
   return lights.length > max ? lights.slice(0, max) : lights;
@@ -70,7 +92,7 @@ export function eventLightAt(lights, x, y) {
     const d = Math.hypot(x - light.x, y - light.y);
     let discs = 0;
     for (let i = 0; i < STEPS; i++) if (d < light.radius * (STEPS - i) / STEPS) discs++;
-    if (!discs) continue;
+    if (!discs || (light.cut && !lineClear(light.cut.map, light, { x, y }))) continue;
     const a = light.strength * discs / STEPS;
     r += (light.tint >> 16 & 255) * a; g += (light.tint >> 8 & 255) * a; b += (light.tint & 255) * a;
   }

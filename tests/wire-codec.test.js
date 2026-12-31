@@ -312,7 +312,7 @@ test('gunzip and compressed envelopes round-trip stored, fixed and dynamic block
 });
 
 test('effect wire enum retains its published byte ordinals', () => {
-  const names = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion'];
+  const names = ['shock', 'scan', 'slash', 'loot', 'upgrade', 'rail', 'charge', 'grapple', 'stun-pulse', 'dash', 'explosion', 'flash', 'concussion', 'camera-flash', 'shatter'];
   const kind = STATE_SCHEMA.records.Effect.fields.find(field => field.name === 'kind').type;
   const effectKind = scalar(kind);
   for (const [ordinal, name] of names.entries()) {
@@ -333,11 +333,11 @@ test('gladiator presentation and private build cross the wire', async () => {
     primed: true, triggerDown: true, heat: 0.123456789, lockedUntil: 23, ammo: 2,
     reloadUntil: 25, recoverAt: 26, recoverUntil: 27, deaths: 1 };
   const journey = { x: 10.125, y: -3.25, toX: 200.333333, toY: 44.25, started: 28, until: 40 };
-  Object.assign(message.state.self, { hunter, frost: 3, launchUntil: 42, attackCd: 4, build, journey });
+  Object.assign(message.state.self, { hunter, frost: 3, frozenUntil: 39, launchUntil: 42, attackCd: 4, build, journey });
   message.state.players = [{ playerIdx: 1, heading: 0, status: 'active', hp: 100, maxHp: 100,
     shield: 0, weapon: 0, cloak: 0, revealed: 0, x: 10, y: 20, hunter, frost: 2, slamAt: 11 }];
   assert.deepEqual(roundTrip(message), message);
-  for (const name of ['build', 'journey', 'attackCd']) {
+  for (const name of ['build', 'journey', 'attackCd', 'frozenUntil']) {
     assert.ok(fieldNames('Own').includes(name));
     assert.ok(!fieldNames('Observed').includes(name));
   }

@@ -8,7 +8,10 @@ use crate::math::hypot;
 pub enum KitEffect {
     Chill {
         target: ActorId,
-        frost: Frost,
+        caster: ActorId,
+        marks: u8,
+        expires_at: Tick,
+        freeze_ticks: Tick,
     },
     Shatter {
         caster: ActorId,
@@ -149,13 +152,9 @@ impl Roster {
 
     pub(crate) fn decay(&self, state: &mut State, tick: Tick) {
         for actor in state.actors.values_mut() {
-            actor.frost.retain_mut(|frost| {
-                if tick >= frost.expires_at {
-                    frost.marks = frost.marks.saturating_sub(1);
-                    frost.expires_at = tick.saturating_add(self.tuning.ice.decay);
-                }
-                frost.marks > 0
-            });
+            actor
+                .frost
+                .retain_mut(|f| f.decay(tick, self.tuning.ice.decay));
             if actor
                 .launched_by
                 .is_some_and(|launch| tick >= launch.expires_at)
@@ -187,15 +186,20 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
     let mut launches = BTreeMap::<ActorId, (f64, ActorId)>::new();
     for effect in effects {
         match effect {
-            KitEffect::Chill { target, frost } => {
-                let marks = &mut state.actors.get_mut(&target).expect("chilled actor").frost;
-                if let Some(entry) = marks.iter_mut().find(|f| f.source == frost.source) {
-                    entry.marks = entry.marks.saturating_add(frost.marks).min(3);
-                    entry.expires_at = entry.expires_at.max(frost.expires_at);
-                } else {
-                    marks.push(frost);
-                    marks.sort_unstable_by_key(|f| f.source);
-                }
+            KitEffect::Chill {
+                target,
+                caster,
+                marks,
+                expires_at,
+                freeze_ticks,
+            } => {
+                state.actors.get_mut(&target).expect("chilled actor").chill(
+                    caster,
+                    marks,
+                    expires_at,
+                    tick,
+                    freeze_ticks,
+                );
             }
             KitEffect::Shatter { caster, marks, .. } => {
                 let actor = state.actors.get_mut(&caster).expect("ice hunter");
@@ -203,7 +207,7 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
                 if h.rank(card::COLD_RETURN) > 0.0 {
                     actor.deadlines.weapon_ready_at = tick.saturating_add(1);
                 }
-                if marks == 3 && h.rank(card::SNAP_THAW) > 0.0 {
+                if marks == Frost::FULL && h.rank(card::SNAP_THAW) > 0.0 {
                     actor.deadlines.skill_ready_at =
                         actor.deadlines.skill_ready_at.min(tick.saturating_add(20));
                 }

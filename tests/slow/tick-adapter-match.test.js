@@ -18,7 +18,9 @@ let played;
 function play() {
   return played ??= (async () => {
     const map = generatedMap(9);
-    const s = await createGame(9, map, defaultContent());
+    // With triggered traps and freeze, seed 9 leaves nobody at a pod. Keep the
+    // same stored arena and use a match seed with multiple escapes (#2248).
+    const s = await createGame(4217, map, defaultContent());
     try {
       const session = startGame(s), { match, room } = session, facts = new Map(), left = [];
       const words = s.players.map(p => match.ids.actorOfPlayer.get(p.id));

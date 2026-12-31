@@ -41,6 +41,8 @@ pub enum EffectKind {
     Explosion,
     Flash,
     Concussion,
+    CameraFlash,
+    Shatter,
 }
 
 /// Radii for the visual effects derived from match events.
@@ -56,6 +58,8 @@ const RAIL: f64 = 60.0;
 const CHARGE: f64 = 70.0;
 const GRAPPLE: f64 = 35.0;
 const DASH: f64 = 42.0;
+const CAMERA_FLASH: f64 = 25.0;
+const SHATTER: f64 = 56.0;
 
 /// One effect a tick made: the event it presents (its index in T's events), its kind, where it
 /// is drawn and how far it reaches, and the first tick it is no longer drawn.
@@ -217,6 +221,12 @@ impl Presentation {
                 (EffectKind::Rail, actor(id), RAIL)
             }
             Fact::MineExploded { trap } => (EffectKind::Shock, state.traps[&trap].position, blast),
+            Fact::CameraSpotted { sensor } => (
+                EffectKind::CameraFlash,
+                state.sensors[sensor as usize],
+                CAMERA_FLASH,
+            ),
+            Fact::Shattered { at, .. } => (EffectKind::Shatter, at.position(), SHATTER),
             Fact::BarrelExploded { at, radius, .. } => {
                 (EffectKind::Explosion, at.position(), f64::from(radius))
             }

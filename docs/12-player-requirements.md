@@ -37,7 +37,7 @@ The default plays the four kits below by the rules in [14.2](14.2-gladiator-over
 | --- | --- | --- | --- |
 | Contestant | Smaller body, faster movement, four ordinary slots and one tool slot, no innate ability | Fragile; escape places are scarce | Weapons, batteries, tools, healing |
 | Pyromaniac | Flamethrower and a forward jet boost | Overheating locks the weapon | Station cards |
-| Ice hunter | Rivets that slow, and Shatter to spend the marks | Marks fall away without more hits | Station cards |
+| Ice hunter | Frost spray slows and freezes. Ice spike shatters. | A freeze lasts briefly and the spike can miss | Station cards |
 | Hook | A tow line that reels a runner in | Windows and solid props stop the line | Station cards |
 | Brawler | Jabs, heavy punches and a sidestep | Must reach its target | Station cards |
 
@@ -56,8 +56,8 @@ player can pick Hook. The two-gladiator `content-1` is retired.
 
 Solid walls and closed doors block ordinary sight and projectile travel. Windows
 pass sight and shots, while roofs hide interiors on screen until the player
-is inside or near an opening ([15](15-information-rules.md#covers)). Sensors reveal
-nearby running contestants; sneaking bypasses detection. Sensor marks appear on the schematic minimap even when direct sight
+is inside or near an opening ([15](15-information-rules.md#covers)). A security camera flashes when it spots
+an exposed contestant in its narrow cone. Sneaking or cloaking bypasses detection. Camera marks appear on the schematic minimap even when direct sight
 is blocked. Camera viewing stations are deferred.
 
 Default transit cycles gladiators among stations ahead of the hazard and has a

@@ -171,6 +171,20 @@ pub struct Actor {
     pub statuses: BTreeMap<Status, Window>,
 }
 
+impl Actor {
+    pub(super) fn has_status(&self, status: Status, tick: Tick) -> bool {
+        self.statuses
+            .get(&status)
+            .is_some_and(|window| window.contains(tick))
+    }
+
+    /// Stun and freeze interrupt the same movement, inventory and channel actions.
+    /// Freeze also consumes the entire control sample during command intake.
+    pub(super) fn incapacitated(&self, tick: Tick) -> bool {
+        self.has_status(Status::Stun, tick) || self.frozen_until().is_some()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Layout, Ord, PartialEq, PartialOrd)]
 pub enum WeaponKind {
     Pistol,
