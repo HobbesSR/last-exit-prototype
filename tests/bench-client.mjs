@@ -30,7 +30,6 @@ const [viewportWidth, viewportHeight] = (args.get('viewport') ?? '1440x1000').sp
 const deviceScaleFactor = Number(args.get('dpr') ?? 1);
 const contentId = args.get('content') ?? defaultContent().id;
 const seed = args.get('seed') ?? 4217;
-const regionParams = args.has('preview') ? (await import('../map/tools/lab-state.ts')).PREVIEW_ROOM : undefined;
 
 // Isolate steady-state rendering from long lobby waits on large maps. Use the same
 // worker and packed representation as the room directory, before any client joins.
@@ -38,7 +37,7 @@ async function prebuildMap() {
   const size = roomSize({ size: args.get('size') });
   if (!size || !Number.isSafeInteger(Number(seed))) throw new Error('Prebuild needs an authored size and integer seed');
   const content = contentById(contentId);
-  const generator = createMapGenerator(content, regionParams);
+  const generator = createMapGenerator(content);
   try {
     const packed = await generator.generate(Number(seed), size);
     return (requestedSeed, requestedSize) => {
@@ -59,7 +58,7 @@ const generateMap = args.has('prebuild') ? await prebuildMap().catch(error => {
   lock.release();
   throw error;
 }) : undefined;
-const server = await createArenaServer({ generateMap, regionParams,
+const server = await createArenaServer({ generateMap,
   replayDir: path.resolve('test-results/replays'), roomThreads: false, strictProtocol: true,
   content: () => contentById(contentId),
   ...(args.has('server-profile') ? { profile: true, profileSummary: false } : {}) });
@@ -176,7 +175,7 @@ try {
     await mkdir(path.dirname(path.resolve(args.get('diagnostics'))), { recursive: true });
     await (await download).saveAs(path.resolve(args.get('diagnostics')));
   }
-  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, tiles, regionParams, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
+  if (args.has('json')) console.log(JSON.stringify({ frames, wallMs: elapsedSeconds * 1000, cpuMs, contention, series, tiles, ...(physics ? { physics, content: contentId } : {}), ...(workload ? { workload, crowd } : {}), ...(serverProfile ? { server: serverProfile } : {}) }, null, 2));
   else {
     const benchmarkLabel = spectator ? 'spectator (whole arena)' : args.get('location') || 'entry';
     console.log(`Last Exit client benchmark — ${benchmarkLabel}, ${elapsedSeconds.toFixed(2)}s (Node process CPU ${cpuMs.toFixed(0)} ms${contention.contended ? `, CONTENDED ${(contention.otherBusyShare * 100).toFixed(1)}%` : ''}), ${frames} rendered frames (${(frames / elapsedSeconds).toFixed(1)} fps average)`);
@@ -186,7 +185,6 @@ try {
     console.log(format(series.filter(s => s !== delta && s !== gap && s !== bytes)));
     console.log('\nrender.frame is inclusive: camera, vision, cover, world and actors are counted inside it.');
     console.log('Headless Chrome may fall back to software GL, so treat GPU-bound draw cost as a ceiling.');
-    if (regionParams) console.log('Room preview:', regionParams);
     if (physics) console.log('Physics workload:', JSON.stringify({ content: contentId, ...physics }));
     if (workload) console.log(workload.location === 'effects' ? 'Effects workload:' : 'Crowd workload:', JSON.stringify({ ...workload, ...crowd }));
     if (tiles) console.log('Tile builds:', JSON.stringify(tiles));

@@ -63,7 +63,7 @@ test('a live match gives its bot traces in the shape the diagnostics read', asyn
     hunterSpawns: [{ x: 1000, y: 300 }],
   });
   const content = structuredClone(defaultContent());
-  content.roster = { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'striker' }] };
+  content.roster = { contestants: ['C0'], gladiators: [{ name: 'G', kit: 'brawler' }] };
   const s = await createGame(11, map, content);
   let match;
   try {

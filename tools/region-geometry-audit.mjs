@@ -1,9 +1,8 @@
 // Matched scale study and region geometry experiments (42.98). Run from the repository root.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { generate } from '../map/chain.ts';
 import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
-import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
+import { generateLiveChain, liveMapFromBuilt } from '../map/live.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { builtMapFrame, builtPlayableArea, stampBuiltMap } from '../map/micro/adapter.ts';
 import { lineClear } from '../shared/sight.ts';
@@ -302,7 +301,7 @@ function rubbleCoverage(regions) {
 }
 
 // Hold the actual layout fixed, including hints and margins. Check delegated lots separately.
-const chain = generate(seed, liveChainParams());
+const chain = generateLiveChain(seed);
 {
   const results = chain.results;
   const built = composeRegions(results);

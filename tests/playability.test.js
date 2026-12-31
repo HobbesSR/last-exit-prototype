@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, step, setInput, stateOf } from '../shared/simulation.ts';
 import { actorRadius } from '../shared/simulation/actor-physics.ts';
-import { defaultContent } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { SHIPPED_ITEMS } from '../shared/simulation/item-catalogue.ts';
 import { ItemMemory } from '../shared/simulation/bot-memory.ts';
 import { HZ } from '../shared/simulation/rules.ts';
@@ -23,7 +23,7 @@ import { everywhere, now, stagePhysics, nextSeq } from './helpers/scenario.js';
 const content = defaultContent();
 const Y = 576, LENGTH = 3600;
 const PARK = [{ role: 'contestant', bot: false, x: 200, y: 150 }, { role: 'gladiator', bot: false, x: 200, y: 1000 }];
-const stage = (map, actors) => stagePhysics(map, { content, actors: [...actors, ...PARK] });
+const stage = (map, actors, cast = content) => stagePhysics(map, { content: cast, actors: [...actors, ...PARK] });
 const dispose = async (made, body) => { try { await body(made); } finally { disposePhysics(made.s); } };
 const press = (s, p, values) => { setInput(s, p.id, { seq: nextSeq(s, p), ...values }); step(s); };
 const hold = (s, p, values, ticks) => { for (let i = 0; i < ticks; i++) press(s, p, values); };
@@ -134,10 +134,11 @@ test('dropping a selected charged cell frees a slot, preserves charge, and does 
   });
 });
 
-test('gladiators killed by contestants respawn after twenty seconds with upgrades retained and safe placement', async () => {
+// The four kits return sooner, by their own schedule (gladiator-station.test.js).
+test('before content-24, gladiators killed by contestants respawn after twenty seconds with upgrades retained and safe placement', async () => {
   const station = { id: 'respawn', x: 3300, y: Y };
   const { map } = openField(LENGTH, { stations: [station] });
-  await dispose(await stage(map, [{ role: 'contestant', bot: false, x: 1500, y: Y }, { role: 'gladiator', bot: false, x: 1532, y: Y }]), ({ s, players: [p, g] }) => {
+  await dispose(await stage(map, [{ role: 'contestant', bot: false, x: 1500, y: Y }, { role: 'gladiator', bot: false, x: 1532, y: Y }], contentById('content-23')), ({ s, players: [p, g] }) => {
     Object.assign(g, { hp: 1, maxHp: 400, level: 3, kills: 2 });
     p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', instanceId: itemId(s, 'pistol-1'), lineageId: itemId(s, 'pistol-1') };
     setInput(s, p.id, { seq: nextSeq(s, p), attack: true, aim: 0 });

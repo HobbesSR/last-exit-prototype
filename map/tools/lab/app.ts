@@ -24,6 +24,8 @@ import type { RegionNotablePoint } from "../../micro/sdk.ts";
 import type { RouteMeasure, RouteMethod } from "../routes.ts";
 import { liveChainParams, liveLibrary, liveSeed } from "../../live.ts";
 import { builtMapFrame, builtPlayableArea } from "../../micro/adapter.ts";
+import { PLAIN_PARAMS } from "../../room-params.ts";
+import { contentById } from "../../../shared/simulation/content.ts";
 import { MAX_ARENA_SEED } from "../../../shared/simulation/rules.ts";
 import { captureLibrary, chainDraft, describeLibrary, getLibraryState, setLibraryState, renderChainLibrary } from "./chain-author.ts";
 import { download } from "/interface/download.js";
@@ -178,9 +180,10 @@ function fillExperiments(experiments: MapExperiments): void {
 
 /** A shared view must carry any departure from the bundled library,
  * including classes styled by a particular server. */
+// The switches are applied over this from their own controls.
 function libraryOverride(params: ChainParams, source: string): ChainLibrary | undefined {
   if (source === "draft") return chainDraft();
-  if (source === "room") return liveLibrary(params, { buildingStyles: roomExperiments.buildingStyles });
+  if (source === "room") return liveLibrary(params, { ...PLAIN_PARAMS, buildingStyles: roomExperiments.buildingStyles });
   return undefined;
 }
 
@@ -280,9 +283,9 @@ $("solveRandom").onclick = () => {
 
 /** Set the recipe to a room's (53 "Play in the game"), with a room seed, and generate. */
 function useRoomRecipe(): void {
-  fillParams(liveChainParams(undefined, undefined, roomExperiments));
+  fillParams(liveChainParams(contentById(roomExperiments.contentId), undefined, roomExperiments));
   select("librarySource").value = roomSource;
-  fillExperiments(roomExperiments);
+  fillExperiments(roomSwitches);
   if (liveSeed(input("seed").value) === null)
     input("seed").value = String(1 + (crypto.getRandomValues(new Uint32Array(1))[0]! % MAX_ARENA_SEED));
   generateMap();
@@ -1208,6 +1211,7 @@ async function applyView(raw: { tool: string }) {
 fillParams(DEFAULT_CHAIN_PARAMS);
 // Before any link is opened, since a link states its own.
 const roomExperiments = await serverExperiments();
+const roomSwitches = mapExperiments(Object.fromEntries(REGION_EXPERIMENTS.map((name) => [name, roomExperiments[name]])));
 const roomSource = roomExperiments.buildingStyles ? "room" : "bundled";
 if (roomExperiments.buildingStyles) {
   const source = select("librarySource");
@@ -1216,7 +1220,7 @@ if (roomExperiments.buildingStyles) {
 }
 select("arenaEdge").value = roomExperiments.arenaEdge ?? "stepped";
 select("tierField").value = roomExperiments.tierField ?? "zones";
-fillExperiments(roomExperiments);
+fillExperiments(roomSwitches);
 installDevLab({
   get tool() { return $("chainViewContainer").hidden ? "map" : "library"; },
   tools: ["map", "library"],

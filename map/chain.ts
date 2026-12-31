@@ -47,6 +47,7 @@ export function generate(seed: unknown, params: object = {}, library?: unknown, 
 
 /** The library with `params` handed to every region's builder, under whatever a class states itself. */
 export function withRegionParams(library: ChainLibrary, params: Record<string, string>): ChainLibrary {
+  if (!Object.keys(params).length) return library;
   const cellClasses = Object.fromEntries(Object.entries(library.cellClasses)
     .map(([name, cls]) => [name, { ...cls, params: { ...params, ...cls.params } }]));
   const configured = { ...library, cellClasses };

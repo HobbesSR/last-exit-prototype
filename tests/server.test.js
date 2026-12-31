@@ -91,7 +91,7 @@ test('resume credentials restore the same player even while the previous socket 
       const ws = await open(base);
       const welcome = next(ws, 'welcome'); ws.send(JSON.stringify({ type: 'join', room: room.id, ...extra })); return { ws, welcome: await welcome };
     };
-    const a = await join({ ownerKey: room.ownerKey, role: 'gladiator', kit: 'striker' });
+    const a = await join({ ownerKey: room.ownerKey, role: 'gladiator', kit: 'brawler' });
     const p = server.rooms.get(room.id).game.players.find(p => p.id === a.welcome.id); p.hp = 215;
     const b = await join({ ownerKey: room.ownerKey, resumeKey: a.welcome.resumeKey });
     assert.equal(b.welcome.id, a.welcome.id); assert.equal(b.welcome.owner, true);
@@ -99,7 +99,7 @@ test('resume credentials restore the same player even while the previous socket 
     assert.equal(server.rooms.get(room.id).game.players.find(p => p.id === b.welcome.id), p); assert.equal(p.hp, 215);
     assert.ok(b.welcome.state.players.some(p => p.id === b.welcome.id));
     assert.notEqual(b.welcome.resumeKey, a.welcome.resumeKey, 'resume token rotates');
-    assert.equal(p.bot, false); assert.equal(p.kit, 'striker');
+    assert.equal(p.bot, false); assert.equal(p.kit, 'brawler');
     const guest = await join({}); assert.notEqual(guest.welcome.id, b.welcome.id); assert.equal(guest.welcome.owner, false);
     a.ws.close(); b.ws.close(); guest.ws.close();
   } finally { await server.close(); await rm(dir, { recursive: true, force: true }); }

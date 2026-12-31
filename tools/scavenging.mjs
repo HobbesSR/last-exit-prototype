@@ -2,8 +2,8 @@
 // node tools/scavenging.mjs [--size 12] [--macro] [--approaches] [--bots] [--save DIR] 1 9 11
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { bundledLibrary, generate, generateMacro } from '../map/chain.ts';
-import { liveChainParams, liveMapFromBuilt, LIVE_ZONE_SIZES } from '../map/live.ts';
+import { generate, generateMacro } from '../map/chain.ts';
+import { liveChainParams, liveLibrary, liveMapFromBuilt, LIVE_ZONE_SIZES } from '../map/live.ts';
 import { mapViews } from '../map/macro/src/chain/map.ts';
 import { largestRectangle } from '../map/micro/bays.ts';
 import { composeRegions } from '../map/micro/compose.ts';
@@ -27,7 +27,7 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: {
 const size = LIVE_ZONE_SIZES.find(s => s.zoneWidth === Number(values.size));
 if (!size) throw Error('Choose size 12, 24 or 36.');
 const content = defaultContent(), catalogue = itemCatalogue(content);
-const params = liveChainParams(content, size), library = bundledLibrary(params);
+const params = liveChainParams(content, size), library = liveLibrary(params);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const key = p => p.x + ',' + p.y;
 

@@ -99,7 +99,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   await page.goto(`${base}/?seed=4217`);
   await page.getByRole('button', { name: 'Start match', exact: true }).waitFor();
-  await page.waitForFunction(() => document.querySelector('#lobby-count')?.textContent === '1/8 contestants / 0/3 gladiators');
+  await page.waitForFunction(() => document.querySelector('#lobby-count')?.textContent === '1/15 contestants / 0/3 gladiators');
   const ownerRoom = new URL(page.url()).searchParams.get('room');
   // The lobby opens before the map exists (#258), with the player already in the waiting yard (#236).
   const myId = async () => (await page.waitForFunction(() => window.arenaDebug?.().me?.id, null, { timeout: 120000 })).jsonValue();
@@ -626,11 +626,11 @@ try {
   assert.equal(await page.locator('#panel-create').isVisible(), true, 'ArrowRight switches to Create Room');
   assert.equal(await page.locator('#tab-create').getAttribute('tabindex'), '0');
   await page.getByRole('button', { name: 'Gladiator', exact: true }).click();
-  await page.locator('#kit').selectOption('striker');
+  await page.locator('#kit').selectOption('brawler');
   await page.screenshot({ path: 'test-results/loadout.png' });
   await page.getByRole('button', { name: 'Deploy', exact: true }).click();
   await page.getByRole('button', { name: 'Start match', exact: true }).click();
-  await page.waitForFunction(() => window.arenaDebug().me?.kit === 'striker' && window.arenaDebug().me?.role === 'gladiator');
+  await page.waitForFunction(() => window.arenaDebug().me?.kit === 'brawler' && window.arenaDebug().me?.role === 'gladiator');
   await page.waitForTimeout(300); await page.screenshot({ path: 'test-results/gladiator.png' });
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   await ready(mobile, `${base}/?seed=4217`, tab => arrangeRifle(tab, 'browser-mobile-rifle'));
@@ -887,19 +887,19 @@ try {
   assert.equal(await choice.locator('#lobby-kit').isVisible(), true, 'a gladiator sees their kit');
   // A kit picked in the lobby survives reselecting the role held and a spell as a contestant (#264 review);
   // the deploy dialog holds another kit, which neither may send.
-  assert.notEqual(await page.locator('#kit').inputValue(), 'specter');
-  await choice.locator('#lobby-kit').selectOption('specter');
-  await page.waitForFunction(() => window.arenaDebug().me?.kit === 'specter');
+  assert.notEqual(await page.locator('#kit').inputValue(), 'frost');
+  await choice.locator('#lobby-kit').selectOption('frost');
+  await page.waitForFunction(() => window.arenaDebug().me?.kit === 'frost');
   await choice.getByRole('button', { name: 'Gladiator', exact: true }).click();
   await choice.getByRole('button', { name: 'Contestant', exact: true }).click();
   await page.waitForFunction(() => window.arenaDebug().me?.role === 'contestant' && document.getElementById('lobby-kit').hidden);
   await choice.getByRole('button', { name: 'Gladiator', exact: true }).click();
   await page.waitForFunction(() => window.arenaDebug().me?.role === 'gladiator');
-  assert.equal(await page.evaluate(() => window.arenaDebug().me.kit), 'specter');
-  assert.equal(await choice.locator('#lobby-kit').inputValue(), 'specter');
+  assert.equal(await page.evaluate(() => window.arenaDebug().me.kit), 'frost');
+  assert.equal(await choice.locator('#lobby-kit').inputValue(), 'frost');
   await page.screenshot({ path: 'test-results/lobby-choice.png' });
   server.rooms.get(matchedRoom).startsAt = Date.now() - 1;
-  await page.waitForFunction(() => !document.getElementById('lobby-dialog').open && window.arenaDebug().phase === 'live' && window.arenaDebug().tick > 3);
+  await page.waitForFunction(() => !document.getElementById('lobby-dialog').open && window.arenaDebug().phase === 'live' && window.arenaDebug().tick > 3, null, { timeout: 120000 });
   // A building's floor must sit under its walls: tiles replay drawings in the order recorded, and a floor
   // recorded after the obstacles once painted over every interior wall (#207), leaving the doors floating.
   // A fixed floor/partition witness, the walls scene, keeps the draw-order regression independent

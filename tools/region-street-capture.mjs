@@ -1,7 +1,7 @@
 // Capture named live-world cameras at play size, with the production arena scene.
-// node tools/region-street-capture.mjs --seed=1 --views=test-results/views.json [--size=12x6] [--preview] [--out=test-results/street]
-// --preview turns on the region switches only, not dev:preview's rounded arena edge: that edge moves the map's origin and
-// plan, so recorded views would no longer show what they were set up for.
+// node tools/region-street-capture.mjs --seed=1 --views=test-results/views.json [--size=12x6] [--stepped] [--out=test-results/street]
+// --stepped draws the map without its rounded edge, for views recorded before rooms had one: the edge moves the map's
+// origin and plan.
 // Views are [{"name":"street","x":1000,"y":1000,"zoom":1.12,"gray":false}].
 // Add "actor":{"x":1000,"y":1000},"tick":45 to simulate a stationary
 // contestant through that match tick. Actor positions must be occupiable; ticks
@@ -11,7 +11,6 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_LIVE_ZONE_SIZE, generateLiveMap, LIVE_ZONE_SIZES, liveSeed, zoneSizeName } from '../map/live.ts';
-import { PREVIEW_EXPERIMENTS } from '../map/tools/lab-state.ts';
 import { canOccupy } from '../shared/movement.ts';
 import { disposePhysics, snapshot, step } from '../shared/simulation.ts';
 import { contentSizes, defaultContent } from '../shared/simulation/content.ts';
@@ -41,10 +40,9 @@ for (const view of views) {
       || !Number.isInteger(view.tick) || view.tick < 0 || view.tick > 1000))) throw new Error('invalid or duplicate view');
   names.add(view.name);
 }
-const preview = args.has('preview');
 const content = defaultContent();
 const radius = contentSizes(content).contestant.hurt;
-const map = generateLiveMap(seed, content, size, preview ? PREVIEW_EXPERIMENTS : {});
+const map = generateLiveMap(seed, content, size, args.has('stepped') ? { arenaEdge: 'stepped' } : {});
 const bodies = [
   ...authoredProps({ map, content }).map(({ spec, profile }) => ({ ...spec, owner: { kind: 'prop', profile } })),
   ...(map.containers ?? []).filter(c => c.kind !== 'trunk').map(c => ({

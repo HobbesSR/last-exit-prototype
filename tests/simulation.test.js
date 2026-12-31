@@ -108,8 +108,8 @@ test('snapshots are independent copies including bot routes and input acknowledg
 });
 
 test('joining claims an active bot and refuses a finished match', () => {
-  const s = still(); const p = joinGame(s, 'human', 'gladiator', 'striker', 'Guest');
-  assert.equal(p.bot, false); assert.equal(p.kit, 'striker');
+  const s = still(); const p = joinGame(s, 'human', 'gladiator', 'brawler', 'Guest');
+  assert.equal(p.bot, false); assert.equal(p.kit, 'brawler');
   s.phase = 'finished'; assert.equal(joinGame(s, 'late'), null);
 });
 

@@ -270,7 +270,8 @@ test('resolveGroundAppearance emits layers in fixed order and gates wear/scars a
 });
 
 test('DEFAULT_KIT_COLORS fallback table matches simulation MatchContent definitions (#736, #610)', () => {
-  const content = defaultContent();
+  // The first four kits. The later ones follow through hunterTint, since the new Hook shares the old one's ID.
+  const content = contentById('content-23');
   for (const [kitId, kit] of Object.entries(content.kits)) {
     if (typeof kit.color === 'number') {
       assert.equal(
@@ -280,7 +281,7 @@ test('DEFAULT_KIT_COLORS fallback table matches simulation MatchContent definiti
       );
     }
   }
-  for (const [kit, { color }] of Object.entries(contentById('content-gladiators-1').kits)) {
+  for (const [kit, { color }] of Object.entries(defaultContent().kits)) {
     assert.equal(hunterTint({ kit, hunter: {} }), color, kit);
   }
 });

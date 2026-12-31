@@ -12,26 +12,30 @@ import { createGameRecord, joinGame } from '../shared/simulation.ts';
 import { MAX_ARENA_SEED, MAX_PLAYER_NAME } from '../shared/simulation/rules.ts';
 import { defaultContent } from '../shared/simulation/content.ts';
 import { describeContent } from '../shared/presentation.ts';
+import { GAME_ZONE_SIZE } from '../map/live.ts';
 
-const injected = () => { const c = structuredClone(defaultContent()); c.id = 'config-content'; c.kits.warden.name = 'Guard'; return c; };
+const injected = () => { const c = structuredClone(defaultContent()); c.id = 'config-content'; c.kits.pyromaniac.name = 'Guard'; return c; };
 
 test('client configuration states each owner\'s values, the server\'s default content, and nothing of a room', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'last-exit-config-'));
   // Configuration and room names are served before either room needs a map.
   const pendingMap = new Promise(() => {});
-  const server = await createArenaServer({ replayDir: dir, generateMap: () => pendingMap, content: injected, roomThreads: false });
+  const server = await createArenaServer({ replayDir: dir, generateMap: () => pendingMap, content: injected, roomThreads: false, defaultSize: GAME_ZONE_SIZE });
   try {
     const base = await listen(server), post = name => fetch(base + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ seed: 9, name }) });
     const room = await (await post('Configured')).json();
+    assert.equal(room.size, '24x12', 'a room that names no size opens at the server\'s default');
     const response = await fetch(base + '/api/client-config');
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const config = await response.json();
     assert.deepEqual(config, {
       wireVersion: WIRE_VERSION, devTools: 'none',
-      presentation: describeContent(injected()),
+      presentation: describeContent(injected(), GAME_ZONE_SIZE),
       seed: { min: 1, max: MAX_ARENA_SEED }, roomNameMaxLength: MAX_ROOM_NAME, playerNameMaxLength: MAX_PLAYER_NAME,
-      sizes: ROOM_SIZE_NAMES, defaultSize: '12x6', matchmakingCountdownMs: MATCHMAKING_COUNTDOWN_MS, webTransport: null, webSocket: null,
+      sizes: ROOM_SIZE_NAMES, defaultSize: '24x12', matchmakingCountdownMs: MATCHMAKING_COUNTDOWN_MS, webTransport: null, webSocket: null,
     });
+    assert.deepEqual(config.presentation, server.rooms.get(room.id).presentation, 'the form describes the room it opens by default');
+    assert.notEqual(config.presentation.durationTicks, describeContent(injected()).durationTicks, 'whose match length follows its size');
     const text = JSON.stringify(config);
     assert.ok(!text.includes(room.id) && !text.includes(room.ownerKey), 'no room or credential');
     const transport = await fetch(base + '/api/transport');

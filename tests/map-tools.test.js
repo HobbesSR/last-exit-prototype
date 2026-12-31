@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chainMapToBson, chainMapToJson } from '../map/macro/src/chain/saving.ts';
 import { CHAIN_LIBRARY, batch, chainParams, generate, readMap } from '../map/tools/core.ts';
 import { picture, picturePng, pictureSvg } from '../map/tools/picture.ts';
 import { CONTAINER_COLOURS, HAZARD_COLOURS, NAKED_LOOT, colour, elementPartOutlines, rgb } from '../map/tools/drawing.ts';
-import { PREVIEW_EXPERIMENTS, PREVIEW_ROOM, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
+import { CONTENT_ID } from '../shared/simulation/content.ts';
+import { PLAIN_PARAMS, ROOM_PARAMS, ROOM_SWITCHES } from '../map/room-params.ts';
+import { REGION_EXPERIMENTS, experimentParameters, experimentLibrary, mapExperiments, mapLabFragment, mapLabState, mapLabStateFromFragment, stateOf } from '../map/tools/lab-state.ts';
 import { regionBuild } from '../map/tools/region-build.ts';
 import { buildRegion } from '../map/micro/region-types.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { createArenaServer } from '../server/index.js';
-import { contentById } from '../shared/simulation/content.ts';
 import { serverExperiments } from '../map/tools/lab/server-experiments.ts';
 import { run } from './helpers/map-tool.js';
 import { listen } from './helpers/listen.js';
@@ -107,18 +108,11 @@ test('a focused picture keeps a neighbour that crosses the frame with every corn
   assert.equal(focused.summary.regions, 1);
 });
 
-test('preview switches match dev:preview and pass through map and region state', async () => {
-  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:preview'];
-  const { content, ...all } = Object.fromEntries([...script.matchAll(/--([\w-]+)=(\S+)/g)]
-    .map(([, name, value]) => [name.replace(/-(\w)/g, (_, letter) => letter.toUpperCase()), value]));
-  assert.equal(contentById(content).id, content, 'the match content is no part of the map');
-  assert.deepEqual(PREVIEW_ROOM, all);
-  // The arena's edge and the tier field are map params, so they are no library switch and no region's parameter.
-  const { arenaEdge, tierField, ...flags } = all;
-  assert.deepEqual([arenaEdge, tierField], ['enclosing', 'smooth']);
-  assert.deepEqual(PREVIEW_EXPERIMENTS, flags);
-  assert.deepEqual(experimentParameters(PREVIEW_EXPERIMENTS), flags);
-  const library = experimentLibrary(CHAIN_LIBRARY, PREVIEW_EXPERIMENTS);
+test('the switches a room uses pass through map and region state', async () => {
+  const flags = { ...ROOM_SWITCHES };
+  assert.deepEqual(Object.keys(flags), [...REGION_EXPERIMENTS], 'the lab has a control for each');
+  assert.deepEqual(experimentParameters(ROOM_SWITCHES), flags);
+  const library = experimentLibrary(CHAIN_LIBRARY, ROOM_SWITCHES);
   const hall = library.setPieces.find(p => p.id === 'pillar-hall-winged');
   assert.equal(hall.tiles.filter(t => t.tileSetId === 'hall-impound').length, 4);
   const lot = library.tiles.find(t => t.id === 'hall-impound').defaultCellClass;
@@ -126,15 +120,15 @@ test('preview switches match dev:preview and pass through map and region state',
   assert.deepEqual(library.cellClasses[lot], library.cellClasses.junkyard);
   assert.equal(CHAIN_LIBRARY.tiles.some(t => t.id === 'hall-impound'), false);
   const draft = { ...CHAIN_LIBRARY, tileSets: library.tileSets };
-  assert.deepEqual(experimentLibrary(draft, PREVIEW_EXPERIMENTS).setPieces, draft.setPieces, 'a draft already using this name owns it');
+  assert.deepEqual(experimentLibrary(draft, ROOM_SWITCHES).setPieces, draft.setPieces, 'a draft already using this name owns it');
   for (const open of [{ regionType: 'cover' }, { regionType: 'open', params: { regionYards: 'off' } }]) {
     const local = { ...CHAIN_LIBRARY, cellClasses: { ...CHAIN_LIBRARY.cellClasses, open } };
-    assert.deepEqual(experimentLibrary(local, PREVIEW_EXPERIMENTS).setPieces, local.setPieces, 'the draft owns repurposed fields');
+    assert.deepEqual(experimentLibrary(local, ROOM_SWITCHES).setPieces, local.setPieces, 'the draft owns repurposed fields');
   }
   for (const [name, cls] of Object.entries(CHAIN_LIBRARY.cellClasses)) {
     assert.deepEqual(library.cellClasses[name].params, { ...flags, ...cls.params }, name);
   }
-  const state = stateOf('preview', SMALL, PREVIEW_EXPERIMENTS);
+  const state = stateOf('preview', SMALL, ROOM_SWITCHES);
   assert.deepEqual((await mapLabStateFromFragment(await mapLabFragment(state))).experiments, flags);
   const map = generate('preview', SMALL, library);
   const region = map.results[0];
@@ -312,16 +306,16 @@ test("the developer tools serve the map lab, strip types, and nothing else", asy
     assert.ok([403, 404].includes((await fetch(`${base}${refused}`)).status), refused);
 });
 
-test('the labs read the experiments the server gives its rooms, with the edge it really uses', async (t) => {
+test('the labs read the settings and the content the server gives its rooms', async (t) => {
   const replayDir = mkdtempSync(path.join(tmpdir(), 'test-experiments-')), real = globalThis.fetch;
   t.after(() => rmSync(replayDir, { recursive: true, force: true }));
   let base;
   t.mock.method(globalThis, 'fetch', url => real(new URL(url, base)));
-  for (const regionParams of [undefined, PREVIEW_ROOM, { arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }]) {
-    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams });
+  for (const [regionParams, contentId] of [[undefined, undefined], [PLAIN_PARAMS, 'content-23'], [{ arenaEdge: 'inscribed', buildingStyles: 'storefront: violet-brick' }, undefined]]) {
+    const arena = await createArenaServer({ replayDir, profileSummary: false, devTools: 'all', regionParams, contentId });
     try {
       base = await listen(arena);
-      assert.deepEqual(await serverExperiments(), { ...regionParams });
+      assert.deepEqual(await serverExperiments(), { ...ROOM_PARAMS, ...regionParams, contentId: contentId ?? CONTENT_ID });
     } finally { await arena.close(); }
   }
 });

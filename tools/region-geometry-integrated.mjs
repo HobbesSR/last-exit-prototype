@@ -1,8 +1,7 @@
 // Audit production geometry across the live map and supplementary street.
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { generate } from '../map/chain.ts';
-import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
+import { generateLiveChain, liveMapFromBuilt } from '../map/live.ts';
 import { createGenerationContext } from '../shared/map/context.ts';
 import { regionExample } from '../map/micro/region-examples.ts';
 import { DEFAULT_CELL_SIZE } from '../map/engines.ts';
@@ -122,7 +121,7 @@ async function audit(name, built, map) {
 }
 
 export function integratedGeometry() {
-  const { results } = generate(seed, liveChainParams());
+  const { results } = generateLiveChain(seed);
   const built = composeRegions(results);
   const map = liveMapFromBuilt(seed, built);
   return { built, map };

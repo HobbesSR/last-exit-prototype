@@ -17,7 +17,7 @@ import {
   MAX_ROOM_NAME,
   ROOM_SIZE_NAMES,
 } from './protocol.js';
-import { DEFAULT_LIVE_ZONE_SIZE, zoneSizeName } from '../map/live.ts';
+import { zoneSizeName } from '../map/live.ts';
 import { MATCHMAKING_COUNTDOWN_MS } from './room-service.js';
 
 /**
@@ -65,11 +65,11 @@ export function installHttpApi(app, service, directory, replays, pool = null, ed
     const offers = edge?.() ?? null;
     res.set('Cache-Control', 'no-store').json(clientConfigResponse({
       devTools: service.devTools,
-      presentation: service.defaultPresentation(),
+      presentation: service.defaultPresentation(directory.defaultSize),
       seed: { min: 1, max: MAX_ARENA_SEED },
       roomNameMaxLength: MAX_ROOM_NAME,
       playerNameMaxLength: MAX_PLAYER_NAME,
-      sizes: ROOM_SIZE_NAMES, defaultSize: zoneSizeName(DEFAULT_LIVE_ZONE_SIZE),
+      sizes: ROOM_SIZE_NAMES, defaultSize: zoneSizeName(directory.defaultSize),
       matchmakingCountdownMs: MATCHMAKING_COUNTDOWN_MS,
       webTransport: offers?.webTransport ?? null,
       webSocket: offers?.webSocket ?? null,
@@ -81,7 +81,7 @@ export function installHttpApi(app, service, directory, replays, pool = null, ed
     if (!directory.hasCapacity()) return res.status(429).json(httpErrorResponse('All arena slots are occupied. Try again after a match ends.'));
     const seed = roomSeed(req.body);
     if (seed === null) return res.status(400).json(httpErrorResponse(`Seed must be an integer from 1 to ${MAX_ARENA_SEED}.`));
-    const size = roomSize(req.body);
+    const size = roomSize(req.body, directory.defaultSize);
     if (size === null) return res.status(400).json(httpErrorResponse(`Size must be one of ${ROOM_SIZE_NAMES.join(', ')}.`));
     const name = roomName(req.body);
     if (name === false) return res.status(400).json(httpErrorResponse(`A room name is at most ${MAX_ROOM_NAME} characters of text.`));

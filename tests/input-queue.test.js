@@ -15,7 +15,7 @@ const scene = body => async () => {
   const { map } = openField(3000);
   const { s } = await stagePhysics(map, { content: defaultContent(), actors: [{ role: 'contestant', x: 600, y: 576 },
     { role: 'contestant', x: 600, y: 200 }, { role: 'gladiator', x: 2800, y: 1000 }] });
-  const p = joinGame(s, 'human', 'contestant', 'warden', 'Runner');
+  const p = joinGame(s, 'human', 'contestant', 'pyromaniac', 'Runner');
   try { await body({ s, p }); } finally { disposePhysics(s); }
 };
 const own = (s, p) => playerView(s, p.id).players.find(v => v.id === p.id);

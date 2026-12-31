@@ -5,20 +5,18 @@ import { stepsLength } from '../../map/tools/grid-level.ts';
 import { meshReach } from '../../shared/navigation/mesh-level.ts';
 import { gridRoute } from '../../map/tools/route.ts';
 import { TILE } from '../../shared/movement.ts';
-import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { microMetrics } from '../../map/micro/metrics.ts';
 import { builtMapCollision, builtMapFrame } from '../../map/micro/adapter.ts';
-import { generateLiveMap, liveChainParams } from '../../map/live.ts';
+import { generateLiveChain, generateLiveMap } from '../../map/live.ts';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
 import { defaultActorSizes, defaultContent } from '../../shared/simulation/content.ts';
-import { DEFAULT_CELL_SIZE } from '../../map/engines.ts';
 import { buildPortalGraph } from '../../map/navigation.ts';
 
 // Moved from tests/portal-graph.test.js (#849): each builds a live map, slow-tier work (31).
 
 test('on a live map every promised pair connects over the mesh, and routes stay close to the unrestricted grid search', () => {
-  const built = composeRegions(generate(1, liveChainParams(), undefined, DEFAULT_CELL_SIZE).results);
+  const built = composeRegions(generateLiveChain(1).results);
   const { origin } = builtMapFrame(built), collision = builtMapCollision(built);
   const graph = buildPortalGraph(built, origin);
   assert.deepEqual(buildPortalGraph(built, origin), graph, 'derivation is deterministic');

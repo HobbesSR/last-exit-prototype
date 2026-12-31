@@ -343,7 +343,7 @@ export function createRoomService({ replays, devTools = 'none', wallNow = Date.n
 
   return {
     rooms, devTools, threads, accepting: () => !closing, summaries, metrics, makeRoom, connect, validate, receive, acknowledge, disconnect, advance, close, setProfiling, roomProfiles,
-    /** How a room created now would be labelled: the deploy form's default, never a particular room's. */
-    defaultPresentation: () => describeContent(content()),
+    /** How a room created now at `size` would be labelled: the deploy form's default, never a particular room's. */
+    defaultPresentation: size => describeContent(content(), size),
   };
 }

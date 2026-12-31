@@ -4,8 +4,8 @@
 // node tools/region-pilots.mjs [--bots] [--save] [--sample] 1 2 3
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { generate, bundledLibrary } from '../map/chain.ts';
-import { liveChainParams, liveMapFromBuilt } from '../map/live.ts';
+import { generate } from '../map/chain.ts';
+import { liveChainParams, liveLibrary, liveMapFromBuilt } from '../map/live.ts';
 import { composeRegions } from '../map/micro/compose.ts';
 import { diagnoseBuiltMap } from '../map/micro/diagnose.ts';
 import { portalStands, validatePortalReach } from '../map/micro/portals.ts';
@@ -151,7 +151,7 @@ const salvage = flags.includes('--salvage');
 const folder = salvage ? 'test-results/issue-1974' : 'test-results/issue-1837';
 if (flags.includes('--save')) mkdirSync(folder, { recursive: true });
 const params = liveChainParams();
-const library = bundledLibrary(params);
+const library = liveLibrary(params);
 const variants = new Map([['live', library]]);
 if (salvage) {
   // Restore Park on identical seams to measure the lost hedge turns.

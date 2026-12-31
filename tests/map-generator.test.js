@@ -17,10 +17,10 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 // The joins, a leave, a resume and changes of role, in the order a lobby might see them.
 function crowd(h, room) {
   const owner = h.joined(room, { ownerKey: room.ownerKey, name: 'Owner' });
-  const striker = h.joined(room, { role: 'gladiator', kit: 'striker', name: 'Striker' });
+  const striker = h.joined(room, { role: 'gladiator', kit: 'brawler', name: 'Striker' });
   const gone = h.joined(room, { name: 'Gone' }); h.service.disconnect(gone.session);
   const late = h.joined(room, { name: 'Late' });
-  late.send({ type: 'choose', role: 'gladiator', kit: 'specter' });
+  late.send({ type: 'choose', role: 'gladiator', kit: 'frost' });
   owner.send({ type: 'choose', role: 'gladiator' }); owner.send({ type: 'choose', role: 'contestant' });
   const back = h.joined(room, { resumeKey: striker.messages.find(m => m.type === 'welcome').resumeKey });
   return { owner, striker, late, back };

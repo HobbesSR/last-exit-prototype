@@ -5,11 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
-import { generate } from '../../map/chain.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { builtMapCollision, builtMapFrame } from '../../map/micro/adapter.ts';
-import { liveChainParams, LIVE_ZONE_SIZES, zoneSizeName } from '../../map/live.ts';
-import { DEFAULT_CELL_SIZE } from '../../map/engines.ts';
+import { generateLiveChain, LIVE_ZONE_SIZES, zoneSizeName } from '../../map/live.ts';
 import { buildPortalGraph } from '../../map/navigation.ts';
 import { createPortalPlanner, regionTables, standJoins } from '../../shared/navigation/portal-graph.ts';
 import { meshReach, regionMeshes } from '../../shared/navigation/mesh-level.ts';
@@ -49,7 +47,7 @@ function compareTables(graph, built, mesh, grid) {
 }
 
 function measureMap(size, seed) {
-  const generated = time(() => composeRegions(generate(seed, liveChainParams(undefined, size), undefined, DEFAULT_CELL_SIZE).results));
+  const generated = time(() => composeRegions(generateLiveChain(seed, undefined, size).results));
   const built = generated.value, collision = builtMapCollision(built), { origin } = builtMapFrame(built);
   const graphed = time(() => buildPortalGraph(built, origin)), graph = graphed.value;
   const world = site => ({ x: site.x + origin.x, y: site.y + origin.y });

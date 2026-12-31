@@ -1,8 +1,8 @@
 import { itemLabel } from '../../shared/item-instances.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
-import { generate } from '../../map/chain.ts';
+import { generateLiveChain, generateLiveMap, liveChainParams, liveMapFromBuilt } from '../../map/live.ts';
+import { tierField } from '../../map/tier-field.ts';
 import { composeRegions } from '../../map/micro/compose.ts';
 import { contentById, defaultContent } from '../../shared/simulation/content.ts';
 import { createMatch } from '../../server/match.js';
@@ -12,8 +12,8 @@ import { loadMapWeapons } from '../../shared/simulation/ammo.ts';
 // map is the one a room generates is held here; tests/slow/live-map.test.js leans on it. One build of
 // seed 1's chain serves the file; no case mutates it.
 let defaultBuilt;
-const liveBuilt = () => defaultBuilt ??= composeRegions(generate('1', liveChainParams()).results);
-const live = () => liveMapFromBuilt(1, liveBuilt());
+const liveBuilt = () => defaultBuilt ??= composeRegions(generateLiveChain('1').results);
+const live = () => liveMapFromBuilt(1, liveBuilt(), undefined, undefined, tierField(liveChainParams(), 48));
 
 test('the adapter is deterministic, content-sized, and is the default match map', async () => {
   // The match generates its own map, a second generation from the seed: equal, so deterministic and the default.
@@ -51,17 +51,17 @@ test('the adapter rejects missing and extra required core sites', () => {
   const extra = structuredClone(built);
   const exitRegion = extra.regions.find(region => region.coreElements.some(site => site.kind === 'exit'));
   exitRegion.coreElements.push({ ...exitRegion.coreElements.find(site => site.kind === 'exit') });
-  assert.throws(() => liveMapFromBuilt(1, extra), /3 exits; got 8, 3, 4/);
+  assert.throws(() => liveMapFromBuilt(1, extra), /3 exits; got 15, 3, 4/);
 });
 
 // Content sizes the roles independently (#1982), so an exit must hold whichever body is larger, here the contestant's.
-// Seed 1's second exit, moved 8 units east, has 27 units of room: a 23 hunter fits, a 30 contestant doesn't.
+// Seed 1's second exit, moved 8 units south, has 27 units of room: a 23 hunter fits, a 30 contestant doesn't.
 test('the adapter checks an exit at the larger of the content\'s bodies', () => {
   const content = defaultContent(), { geometry } = content.actorPhysics;
   const bare = (role, bodyRadius) => ({ headRadius: geometry[role].headRadius, bodyRadius });
   const wideContestant = { ...content, actorPhysics: { ...content.actorPhysics, geometry: { contestant: bare('contestant', 30), gladiator: bare('gladiator', 23) } } };
   const moved = structuredClone(liveBuilt());
-  moved.regions.flatMap(region => region.coreElements.filter(site => site.kind === 'exit'))[1].x += 8;
+  moved.regions.flatMap(region => region.coreElements.filter(site => site.kind === 'exit'))[1].y += 8;
   assert.doesNotThrow(() => liveMapFromBuilt(1, moved), 'the moved exit holds the default bodies');
   assert.throws(() => liveMapFromBuilt(1, moved, wideContestant), /Live exit is obstructed/);
 });

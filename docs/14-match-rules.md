@@ -2,7 +2,10 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default `content-23` (#2215, Corey 2026-12-27) adopts `content-bleed-3`'s longer bleed
+The default `content-24` (Corey, 2026-12-30: "I want all preview content merged and live", "including the gladiator kits") adopts
+`content-gladiators-1`, the [four pursuit kits](14.2-gladiator-overhaul.md) with 15 contestants and three gladiators (#2223), and
+`content-mine-fuse-1`'s [mine fuse](#mine-fuse) (#2228) over `content-23`. Sections here that name Warden, Specter or Striker
+describe the kits of `content-23` and older. `content-23` (#2215, Corey 2026-12-27) adopts `content-bleed-3`'s longer bleed
 ([14.1](14.1-equipment-and-loot.md)) over `content-22` (#2037), which derives gladiator route clearance from the physics body
 and configured margin. It inherits tier-zero bandages and loose ammunition from
 `content-21` (#1986), which adopted them from the retired experiment `content-common-tier-1`.
@@ -18,13 +21,13 @@ Accepted-but-unimplemented changes live in [13](13-accepted-features.md).
 | Child | Load for |
 | --- | --- |
 | [14.1](14.1-equipment-and-loot.md) | Items and loot: the contestant tools (grappling hook, shield projector, stun pulse, dash, throwables), inventory drag and drop, item instances, weapon quality and tiers, bleed and healing loot, loot tables, containers and reloading |
-| [14.2](14.2-gladiator-overhaul.md) | Select `content-gladiators-1` for four kits, death drafts, station actions, variable respawn, wall impacts and hunter hazard rules (#2223 and #1973). |
+| [14.2](14.2-gladiator-overhaul.md) | The default's four kits, death drafts, station actions, variable respawn, wall impacts and hunter hazard rules (#2223 and #1973). |
 
 ## Capacities and the objective
 
 Contestants must charge a battery before escaping through an exit. Each exit has one slot (`exitSlots`, #1538), and the match ends once every exit is spent. A live map has three exits, all in the departure region (#1538). A spent exit is drawn as used, and the HUD counts a battery in whole charges and shows the player's own channel as it fills ([29.4](29.4-drawing.md#exits-and-channels)). The content set gives each map size its [match duration](#tick-pacing-and-match-completion), and the HUD displays it ([22.7](22.7-content-and-presentation.md#presentation-descriptor)).
 
-The default match contains eight contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
+The default match contains 15 contestant slots, three gladiator slots, one slot per exit, a seeded generated map, and bot occupants for unclaimed player slots. A connection is a viewer until it explicitly claims a contestant or gladiator slot. Spectators consume no slot, start no recording, and have no input authority.
 
 `content-6`, the first physics set (#523) and the default until #865, states whole what the legacy
 mover's sets had arrived at. Its roster appends BLAZE (Striker) after IRONCLAD (Warden) and VESPER
@@ -325,16 +328,16 @@ Tools, inventory controls, item instances, weapon quality, bleed and healing loo
 
 ## Traps
 
-For the hunter exclusions in `content-gladiators-1`, see
+For the hunter exclusions, in the default since `content-24`, see
 [14.2](14.2-gladiator-overhaul.md#contact-and-hazards).
 
 Mine radius is 65 with a 120-unit blast and 45 damage; actual movement above 0.5 units triggers it once. Turrets target either role within 650 units and fire 12-damage shots on a 35-tick cooldown. Flame cycles last 160 ticks, warn for 40, then fire for 40; cone reach is 240 with wall checks. Spider webs acquire within 240, release targets beyond 360 from home, and grapple within 150 for 10 damage plus 30 ticks of movement slowdown on a 50-tick cooldown. All are prototype balance values.
 
-<a id="mine-fuse"></a>**Mine fuse (#2228), an experiment.** Corey, 2026-12-30: "if a contestant moves over a mine across its full diameter perfectly
+<a id="mine-fuse"></a>**Mine fuse (#2228).** Corey, 2026-12-30: "if a contestant moves over a mine across its full diameter perfectly
 at maximum default contestant speed, they should just barely miss being caught by the explosion."
 
-- **Set.** `content-mine-fuse-1` gives the mine a `fuse` of 21 ticks (1.05 s). `npm run dev:preview` plays it. In every other set the mine
-  still blows at once.
+- **Set.** The default `content-24` gives the mine a `fuse` of 21 ticks (1.05 s), adopted from `content-mine-fuse-1`. In every set
+  before them the mine blows at once.
 - **Length.** The straight way across is the trigger's 65 units in and the blast's 120 out, 185 in all, at 9 units a tick without a boost.
   A step lands anywhere in the 9 units past the trigger's edge, so 20 ticks would catch about half the runners. 21 clears them all by 4 to
   13 units. Retune the fuse with those three numbers; `tests/mine-fuse.test.js` holds them together.
@@ -362,10 +365,13 @@ the room draws a random one from 1 to 2147483647 (#234), so general play varies;
 a named seed reproduces a map, and the room's seed is in its recording. The
 deploy dialog starts with a random seed, and `?seed=` still names one. `size` is
 a zone size written `12x6`, `24x12` or `36x18`, the sizes a library is authored
-for (55); the default is `12x6`, and any other value is refused with a 400 naming
-the sizes. The lobby shows the room's size. A 12 × 6 map is 17,280 by 8,640 world
-units; each larger size is two and three times that in each direction.
-Matchmade rooms are always 12 × 6 with a random seed. The map is generated on a
+for (55); the default is `24x12`, and any other value is refused with a 400 naming
+the sizes. The lobby shows the room's size. A 12 × 6 zone plan is 17,280 by 8,640 world
+units; each larger size is two and three times that in each direction, and the rounded edge adds a margin.
+Corey chose 24 × 12 as the default on 2026-12-30: "let's just switch to the tuned map size as the default map size". It is the size
+the [gladiator kits](12.1-gladiator-kits.md#balance-checks) and their 15 contestants are tuned for. The server's command line sets it
+(`GAME_ZONE_SIZE`). Tests and tools that name no size keep 12 × 6, the quickest to build.
+Matchmade rooms are always the default size with a random seed. The map is generated on a
 worker thread, so other rooms keep running meanwhile (#253). The room exists, and
 the request answers, at once (#258): players join its lobby while the map is
 generated, which takes seconds at the larger sizes and tens of seconds for some
@@ -403,9 +409,11 @@ A shorter custom match gives the wall at least half of the ticks after the openi
 
 ## Live chain maps
 
-Live matches use `chain-live-16` (`map/live.ts`): the authored chain library at
-48 world units per cell, on the diamond zone plan at its default size (55),
-yielding a 17,280 by 8,640 map. Departure places three exits
+Live matches use `chain-live-17` (`map/live.ts`): the authored chain library at
+48 world units per cell, on the diamond zone plan (55). Since `chain-live-17` a room also asks for the
+[rounded edge](55-zone-plans.md#rounded-edge), the [smooth tier field](14.1-equipment-and-loot.md#smooth-tier-field), region yards,
+hazard sites and scene lighting ([22.3](22.3-server.md#region-playtests)), which the chain itself leaves off. A map is 37,824 by
+18,912 at 24 × 12 and 18,912 by 9,408 at 12 × 6. Departure places three exits
 (`exitCount` 3), each with one slot; the map lists them in `exits`, and `exit`
 is the first, for readers that take one point (hunters' fallback start, static
 drawing). Each exit carries a discovery beacon. Core sites supply contestant starts,
@@ -437,7 +445,7 @@ builders put them (#2211).
 
 ### Authored hazards (#1936)
 
-`hazardSites` is an experiment, off by default ([22.3](22.3-server.md#region-playtests),
+`hazardSites` is on in every room and off by default in the map chain ([22.3](22.3-server.md#region-playtests),
 [batch #2228](/corey/astra_test/issues/2228)). Builders propose barrels, mines,
 flame jets, turrets, spiders and cameras on ground they know. They keep a hunter route
 between entrances and hold every body and mine trigger off that route. A turret can

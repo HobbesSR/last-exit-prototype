@@ -10,7 +10,8 @@ import { arena } from './helpers/arena.js';
 import { collectBrowserErrors, serveWithBrowser, takeTool } from './helpers/browser.js';
 import { readArchive } from './helpers/recordings.js';
 
-const content = { ...structuredClone(contentById(CONTENT_ID)),
+// The mines go off at once, as before content-24: its fuse lets this runner past them.
+const content = { ...structuredClone(contentById(CONTENT_ID)), traps: structuredClone(contentById('content-23').traps),
   roster: { contestants: ['Runner', 'Other'], gladiators: [] } };
 const makeMap = () => {
   const { map } = arena({ cols: 12, rows: 6, spawns: [{ x: 500, y: 300 }, { x: 1400, y: 800 }],

@@ -12,7 +12,7 @@ import { buildRegion, REGION_TYPES } from '/map/micro/region-types.ts';
 import { regionExample, REGION_SHAPES } from '/map/micro/region-examples.ts';
 import { drawAllocation, drawDesignGraph, drawOpenings, drawSpans, guidanceNotMet, traceSummary } from '/map/micro/building/draw.ts';
 import { briefFromFragment } from '/map/micro/brief-link.ts';
-import { PREVIEW_EXPERIMENTS, experimentParameters } from '/map/tools/lab-state.ts';
+import { ROOM_SWITCHES } from '/map/room-params.ts';
 import { serverExperiments } from '/map/tools/lab/server-experiments.ts';
 import { resolveSwatch } from './appearance.js';
 import { firstDifference } from '/map/micro/difference.ts';
@@ -60,7 +60,7 @@ const specOf = r => ({ ...r.brief, bodyProfile: author?.isActive() ? author.getB
 function briefFromControls() {
   const brief = regionExample({ type: regionType(), seed: Number($('seed').value), shape: $('region-shape').value === 'rect' ? 'rectangle' : $('region-shape').value,
     width: Number($('region-width').value), height: Number($('region-height').value), tier: Number($('loot-tier').value), northPortal: $('north-port').checked });
-  return $('preview-layouts').checked ? { ...brief, parameters: { ...experimentParameters(PREVIEW_EXPERIMENTS), ...brief.parameters } } : brief;
+  return $('preview-layouts').checked ? { ...brief, parameters: { ...ROOM_SWITCHES, ...brief.parameters } } : brief;
 }
 function local(point) { return { x: point.x - origin.x, y: point.y - origin.y }; }
 function resetAvatar() {
@@ -663,9 +663,9 @@ function applyView(state) {
 }
 
 if (!editing) {
-  // Ticked when this server plays every preview experiment, as `npm run dev:preview` does.
+  // Ticked when this server's rooms use every switch, as they do unless it was started otherwise.
   const served = await serverExperiments();
-  $('preview-layouts').checked = Object.entries(PREVIEW_EXPERIMENTS).every(([name, value]) => served[name] === value);
+  $('preview-layouts').checked = Object.entries(ROOM_SWITCHES).every(([name, value]) => served[name] === value);
 }
 installDevLab({
   tool, tools: editing ? [tool] : [tool, 'region-workshop'], ownsState: true,

@@ -103,7 +103,7 @@ test('shipped content ids return independent deeply frozen copies, and retired i
   assert.ok(Object.isFrozen(six.roster.gladiators));
   assert.ok(Object.isFrozen(six.roster.gladiators[0]));
   assert.throws(() => { six.roster.gladiators.push({ name: 'NOPE', kit: 'warden' }); }, TypeError);
-  assert.deepEqual(current.roster, six.roster);
+  assert.deepEqual(contentById('content-23').roster, six.roster);
   // The legacy mover's sets and the deprecated loot/ammo forks (#920, #1427) are retired; recordings that name them are labelled from presentation.ts.
   for (const id of ['content-1', 'content-5', 'content-equipment-1', 'content-loot-1', 'content-ammo-1', 'missing-content']) assert.throws(() => contentById(id), RangeError, id);
 });
@@ -118,43 +118,37 @@ test('compatibility exports are detached copies of the shipped tables', () => {
   const saved = structuredClone({ WEAPONS, KITS });
   try {
     WEAPONS.pistol.damage = 999; WEAPONS.shotgun.spread.push(1); WEAPONS.shotgun.spread[0] = 5;
-    KITS.warden.cooldown = 1; KITS.specter.name = 'Changed';
-    for (const id of ['content-6', CONTENT_ID]) {
+    KITS.hook.cooldown = 1; KITS.hook.name = 'Changed';
+    for (const [id, cooldown] of [['content-6', 140], [CONTENT_ID, 104]]) {
       const content = contentById(id);
       assert.equal(content.weapons.pistol.damage, 10, id);
       assert.deepEqual(content.weapons.shotgun.spread, [-0.18, -0.09, 0, 0.09, 0.18], id);
-      assert.equal(content.kits.warden.cooldown, 110, id);
-      assert.equal(content.kits.specter.name, 'Specter', id);
+      assert.equal(content.kits.hook.cooldown, cooldown, id);
+      assert.equal(content.kits.hook.name, 'Hook', id);
     }
     assert.deepEqual(existing.content.weapons.shotgun.spread, [-0.18, -0.09, 0, 0.09, 0.18], 'nor a match already created');
-    assert.equal(game().content.kits.warden.cooldown, 110, 'nor one created afterwards');
+    assert.equal(game().content.kits.hook.name, 'Hook', 'nor one created afterwards');
   } finally {
     for (const [name, table] of Object.entries({ WEAPONS, KITS })) for (const key of Object.keys(table)) table[key] = saved[name][key];
   }
   assert.deepEqual(WEAPONS, shipped.weapons);
 });
 
-test('the shipped content defaults to eight contestants and three hunters, each hunter at its authored start', () => {
+test('the shipped content defaults to fifteen contestants and three hunters, each hunter at its authored start', () => {
   const s = game();
   const contestants = s.players.filter(p => p.role === 'contestant');
   const hunters = s.players.filter(p => p.role === 'gladiator');
-  assert.equal(contestants.length, 8);
+  assert.equal(contestants.length, 15);
   assert.equal(hunters.length, 3);
-  assert.deepEqual(s.players.slice(0, 10).map(p => [p.id, p.name, p.role, p.kit]), [
-    ['c0', 'Mica', 'contestant', 'warden'], ['c1', 'Juno', 'contestant', 'warden'],
-    ['c2', 'Patch', 'contestant', 'warden'], ['c3', 'Pip', 'contestant', 'warden'],
-    ['c4', 'Nova', 'contestant', 'warden'], ['c5', 'Rook', 'contestant', 'warden'],
-    ['c6', 'Echo', 'contestant', 'warden'], ['c7', 'Sol', 'contestant', 'warden'],
-    ['g0', 'IRONCLAD', 'gladiator', 'warden'], ['g1', 'VESPER', 'gladiator', 'specter'],
-  ]);
-  const blaze = hunters[2];
-  assert.deepEqual([blaze.id, blaze.name, blaze.kit], ['g2', 'BLAZE', 'striker']);
-  assert.deepEqual([blaze.x, blaze.y], [s.map.hunterSpawns[2].x, s.map.hunterSpawns[2].y]);
+  assert.deepEqual(contestants.map(p => [p.id, p.name]), ['Mica', 'Juno', 'Patch', 'Pip', 'Nova', 'Rook', 'Echo', 'Sol', 'Ike', 'Raya', 'Dust', 'Lake', 'Lou', 'Quill', 'Max'].map((name, i) => [`c${i}`, name]));
+  assert.deepEqual(hunters.map(p => [p.id, p.name, p.kit]), [['g0', 'FUSE', 'pyromaniac'], ['g1', 'RIME', 'frost'], ['g2', 'RIVET', 'brawler']]);
+  const last = hunters[2];
+  assert.deepEqual([last.x, last.y], [s.map.hunterSpawns[2].x, s.map.hunterSpawns[2].y]);
 });
 
 test('the current roster permits all three hunter claims and rejects a fourth', () => {
   const s = game();
-  const claims = ['warden', 'specter', 'striker'].map((kit, i) => joinGame(s, `hunter-${i}`, 'gladiator', kit, `Hunter ${i}`));
+  const claims = ['pyromaniac', 'frost', 'brawler'].map((kit, i) => joinGame(s, `hunter-${i}`, 'gladiator', kit, `Hunter ${i}`));
   assert.deepEqual(claims.map(p => p?.id), ['hunter-0', 'hunter-1', 'hunter-2']);
   assert.equal(joinGame(s, 'hunter-3', 'gladiator', 'warden', 'Hunter 3'), null);
 });
@@ -170,7 +164,7 @@ test('a match cannot edit the balance it is running under', () => {
   const s = game();
   assert.throws(() => { s.content.weapons.pistol.damage = 999; }, TypeError, 'weapon specs are frozen');
   assert.throws(() => { s.content.durationTicks = 1; }, TypeError, 'so are the tick rules');
-  assert.throws(() => { s.content.kits.warden.cooldown = 0; }, TypeError, 'and the kit table');
+  assert.throws(() => { s.content.kits.hook.cooldown = 0; }, TypeError, 'and the kit table');
 });
 
 test('the simulation reads the pinned content, not the shipped constants', async () => {
@@ -293,7 +287,10 @@ test('a frame from before schema 16 is drawn without a seat and keeps the id fal
 test('trap balance is read from the match, not from the module it defaults in', async () => {
   // A mine set to hit harder must hit harder. Reach, damage and cadence are balance; the arithmetic
   // that makes the trap work is not, and stays in the core's tick/hazards.rs.
-  const content = structuredClone(defaultContent());
+  // Without its fuse, so the step that sets it off is the step that hurts.
+  const plain = structuredClone(defaultContent());
+  delete plain.traps.mine.fuse;
+  const content = structuredClone(plain);
   content.id = 'heavy-mines';
   content.traps.mine.damage = 80;
   Object.freeze(content);
@@ -308,7 +305,7 @@ test('trap balance is read from the match, not from the module it defaults in', 
       return now(s, victim).hp;
     } finally { disposePhysics(s); }
   };
-  const standard = await detonate(defaultContent());
+  const standard = await detonate(plain);
   const heavier = await detonate(content);
   assert.ok(heavier < standard, `pinned trap content decides damage, got ${heavier} against ${standard}`);
 });
@@ -384,6 +381,8 @@ test('content-bleed-3 moves direct damage into a slower bleed, at every tier and
   }
   for (const [kit, spec] of Object.entries(oldKits)) assert.deepEqual(kits[kit], { ...spec, damage: spec.damage + oldBleed.melee - bleed.melee });
   assert.deepEqual({ ...contentById('content-23'), id: after.id }, after, 'content-23 adopts it whole (#2215)');
+  assert.deepEqual(contentById('content-24'), { ...contentById('content-gladiators-1'), id: 'content-24', traps: contentById('content-mine-fuse-1').traps },
+    'content-24 adopts the gladiators and the mine fuse whole (#2223, #2228)');
   for (const smg of [-100, NaN, Infinity]) assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { smg } }), /damage/);
   assert.throws(() => itemCatalogue({ ...after, weaponDamageShift: { pistl: -3 } }), /unknown weapon pistl/);
 });

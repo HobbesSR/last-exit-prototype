@@ -1,3 +1,4 @@
+import { PLAIN_PARAMS } from '../map/room-params.ts';
 import { assertLabStateRoundTrip } from './helpers/lab-state.js';
 // Region Builder Explorer acceptance: node tests/region-explorer.browser.mjs
 import assert from 'node:assert/strict';
@@ -8,7 +9,7 @@ import { regionExample } from '../map/micro/region-examples.ts';
 import { builtMapCollision } from '../map/micro/adapter.ts';
 import { canOccupy } from '../shared/movement.ts';
 
-const { base, browser, close } = await serveDevWithBrowser();
+const { base, browser, close } = await serveDevWithBrowser({ regionParams: PLAIN_PARAMS }); // The builders' plain layouts, which regionExample builds.
 try {
   await mkdir('test-results', { recursive: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1100 }, deviceScaleFactor: 2 });

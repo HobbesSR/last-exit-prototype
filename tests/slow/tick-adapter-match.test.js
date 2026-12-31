@@ -1,28 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { deserialize } from 'node:v8';
-import { gunzipSync } from 'node:zlib';
 import { createGame, disposePhysics } from '../../shared/simulation.ts';
 import { defaultContent } from '../../shared/simulation/content.ts';
 import { factName } from '../../shared/enum-tables.ts';
-import { copyTraceArena } from '../characterization-physics-scenarios.js';
+import { generatedMap } from '../helpers/room-harness.js';
 import { startGame } from '../../shared/simulation/tick.ts';
 import { stepTick } from '../../shared/simulation/tick-step.ts';
 import { checkFrame, checkKept, checkKnowledge } from '../helpers/tick-frame.js';
 
-// A whole bot match on the new tick's path (27.3 "Node adapter (3d.2)"), on a chain arena stored in the frozen fixture, so no
+// A whole bot match on the new tick's path (27.3 "Node adapter (3d.2)"), on the pregenerated room arena (#849), so no
 // map is generated here. The match runs on an in-process session with today's default content to its end. Each tick's
 // frame (27.3 "Frames (3d.3)") is held to the snapshot's poses, what each view says its player knows to the core's cues
 // every tick and to its memory wherever a tick's discovery changed it, and the last frame to one made afresh. The cheap witness is ../tick-adapter.test.js.
-
-const { arenas } = deserialize(gunzipSync(readFileSync(new URL('../fixtures/behavior-physics-1.v8.gz', import.meta.url))));
 
 /** One whole match on arena 9, checked every tick; the count of each fact kind. Run once, shared by the cases below. */
 let played;
 function play() {
   return played ??= (async () => {
-    const map = copyTraceArena(arenas[9]);
+    const map = generatedMap(9);
     const s = await createGame(9, map, defaultContent());
     try {
       const session = startGame(s), { match, room } = session, facts = new Map(), left = [];

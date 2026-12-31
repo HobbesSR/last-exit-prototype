@@ -179,7 +179,7 @@ test('liveMapFromBuilt emits containers and resolves naked points, including amm
   const content = {
     ...base,
     discovery: false,
-    roster: { contestants: ['A', 'B'], gladiators: [{ name: 'H1', kit: 'warden' }] },
+    roster: { contestants: ['A', 'B'], gladiators: [{ name: 'H1', kit: 'pyromaniac' }] },
   };
   // No builder turns a container yet; an authored one may, and the live map keeps its turn (#1798).
   const turned = regions.find(r => r.brief.id === 'depot').loot.find(site => site.kind);

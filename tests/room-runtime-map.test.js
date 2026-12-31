@@ -28,7 +28,7 @@ function archivedGraphSections(bytes) {
 
 test('matches use eager and deferred flat maps across WASM growth and disposal', async t => {
   const seed = 4217, base = defaultContent();
-  const content = { ...base, roster: { contestants: ['C0'], gladiators: [{ name: 'G0', kit: 'warden' }] } };
+  const content = { ...base, roster: { contestants: ['C0'], gladiators: [{ name: 'G0', kit: 'pyromaniac' }] } };
   const { map } = arena({ cols: 10, rows: 6, corridor: { gaps: [3] }, spawns: [{ x: 300, y: 660 }],
     hunterSpawns: [{ x: 1450, y: 660 }], gates: [{ id: 'door', kind: 'door', x: 960, y: 660, w: 40, h: 96, open: true }] });
   const current = await createMatch(seed, undefined, unpackMap(packMap(map, tiles(map))), content);

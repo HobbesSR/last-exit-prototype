@@ -1,6 +1,6 @@
 # Last Exit
 
-**Last Exit** is an open-source multiplayer escape game. Eight contestants race to charge batteries and reach three single-use exits. Three gladiators hunt them as a wall closes in.
+**Last Exit** is an open-source multiplayer escape game. Fifteen contestants race to charge batteries and reach three single-use exits. Three gladiators hunt them as a wall closes in.
 
 Host a match for friends or play solo against bots. Build new regions in the browser, design kits and loot in code, or use the physics and networking to build a game of your own.
 

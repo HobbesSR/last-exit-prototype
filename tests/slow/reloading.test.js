@@ -8,6 +8,7 @@ import { itemCatalogue, weaponVariant } from '../../shared/simulation/item-catal
 import { drawLoot, siteWeights } from '../../shared/simulation/loot-tables.ts';
 import { generatedMap } from '../helpers/room-harness.js';
 import { rounds } from '../helpers/rounds.js';
+import { identifyItems } from '../helpers/item-identity.js';
 
 // Moved from tests/reloading.test.js (#1071): a whole bot match is slow-tier work (31). The fast file
 // keeps the scripted reload, conservation and recording cases.
@@ -15,6 +16,12 @@ test('bots reload from their reserves, and a whole bot match conserves every rou
   // The shipped content reloads, so the match plays the pregenerated room arena it was generated for (#1540).
   const s = await createGame(17, generatedMap(9), defaultContent());
   t.after(() => disposePhysics(s));
+  // Each contestant starts with a pistol that needs a reload early: on this arena bots otherwise arm too rarely to be sure of one.
+  for (const p of s.players) if (p.role === 'contestant') {
+    p.inventory[0] = { kind: 'weapon', weaponType: 'pistol', ammo: 2, instanceId: `${p.id}-gun`, lineageId: `${p.id}-gun` };
+    p.reserves.pistol = 24;
+  }
+  identifyItems(s);
   // The game is the start's arrangement until it is stepped; after that the rounds are the core's records.
   const total = g => ['pistol', 'automatic', 'shotgun'].reduce((n, family) => n + rounds(g, family), 0);
   const start = total(s);

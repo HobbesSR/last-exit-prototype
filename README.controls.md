@@ -16,16 +16,18 @@
 
 ## How do I catch a runner?
 
-Look for runners where they have to stop. At a transit station, press `E` or tap the hand button to take the highlighted route. To pick a different destination, click or tap its ring on the minimap. Look for stations ahead of the wall. [Transit](docs/12-player-requirements.md#transit-route-selection-692)
+Look for runners where they have to stop. At a transit station, press `E` or tap the hand button, then choose **Upgrade**, **Recover** or **Travel**. Travel shows the stations and takes a moment to arrive. Look for stations ahead of the wall. [Stations](docs/14.2-gladiator-overhaul.md#recovery-travel-and-return)
 
-| Pick a gladiator kit | Use `Q` or the ability button to… |
-| --- | --- |
-| Warden | Fire a shockwave at close range. |
-| Specter | Scan for nearby contestants, even behind cover. |
-| Striker | Trigger a burst of speed to close the gap. |
-| Hook | Launch a tether at an enemy. Press again to release it. |
+| Pick a gladiator kit | Fire | `Q` or the ability button | `R`, the ultimate |
+| --- | --- | --- | --- |
+| Pyromaniac | Hold for a flamethrower. Let it cool before it overheats. | Boost forward on a jet. | Run inside a ring of fire. |
+| Ice hunter | Fire rivets that slow whoever they hit. | Shatter the marks for extra damage. | Send out a cold front that marks everyone it reaches. |
+| Hook | Fire a close-range breach gun. | Launch a line that reels a runner in. Press again to cut it. | Reel in faster and reload with each catch. |
+| Brawler | Tap to jab, or hold to charge a heavy punch. | Sidestep. | Make up to three long lunges. |
 
-Eliminated gladiators keep their upgrades. After 20 seconds, you can return as soon as a station is safe. [Roles and counterplay](docs/12-player-requirements.md#roles-in-the-current-prototype) · [Hook](docs/14-match-rules.md#hook-profile-446) · [Redeployment](docs/14-match-rules.md#contestant-pvp-bots-spawns-and-gladiator-respawn)
+When a contestant dies, you earn an upgrade to pick. [All the moves](docs/14.2-gladiator-overhaul.md)
+
+Eliminated gladiators keep their upgrades and come back at a safe station after a countdown. [Roles and counterplay](docs/12-player-requirements.md#roles-in-the-current-prototype) · [Hook](docs/14-match-rules.md#hook-profile-446) · [Redeployment](docs/14.2-gladiator-overhaul.md#recovery-travel-and-return)
 
 ## Match controls
 
@@ -38,6 +40,7 @@ During play, open **Arena menu** in the upper left for recent events, the arena 
 | Fire, melee or use the selected item | Hold the left mouse button | Push the right stick |
 | Interact with a gate, pickup, charger, exit or station | `E` | Hand button |
 | Use a tool or kit ability | `Q` | Ability button |
+| Use a gladiator’s ultimate | `R` | Ultimate button |
 | Sneak past sensors | Hold `Shift` | Hold **Stealth** |
 | Toggle fullscreen | `F` | Fullscreen button |
 
