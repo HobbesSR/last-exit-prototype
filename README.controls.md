@@ -18,12 +18,14 @@
 
 Look for runners where they have to stop. At a transit station, press `E` or tap the hand button, then choose **Upgrade**, **Recover** or **Travel**. Travel shows the stations and takes a moment to arrive. Look for stations ahead of the wall. [Stations](docs/14.2-gladiator-overhaul.md#recovery-travel-and-return)
 
-| Pick a gladiator kit | Fire | `Q` or the ability button | `R`, the ultimate |
+| Pick a gladiator kit | Fire | `Left Shift` or the ability button | `Q`, the ultimate |
 | --- | --- | --- | --- |
 | Pyromaniac | Hold for a flamethrower. Let it cool before it overheats. | Boost forward on a jet. | Run inside a ring of fire. |
 | Ice hunter | Hold Frost spray to slow runners. Three marks freeze them. | Fire a long-range Ice spike. Shatter a runner you froze for an instant kill. | Send Cold front through a lane to freeze runners as the wave reaches them. |
 | Hook | Fire a close-range breach gun. | Launch a line that reels a runner in. Press again to cut it. | Reel in faster and reload with each catch. |
 | Brawler | Tap to jab, or hold to charge a heavy punch. | Sidestep. | Make up to three long lunges. |
+
+The Ice hunter's spray and spike share a coolant tank. Each spray pulse costs 10%. A spike costs 30% and has a 3.4-second cooldown. Pause fire to refill at 10% per second after weapon recovery. Refill pauses during transit. [Ice hunter details](docs/14.2-gladiator-overhaul.md#pursuit)
 
 When a contestant dies, you earn an upgrade to pick. [All the moves](docs/14.2-gladiator-overhaul.md)
 
@@ -39,8 +41,9 @@ During play, open **Arena menu** in the upper left for recent events, the arena 
 | Aim | Point the mouse | Right stick |
 | Fire, melee or use the selected item | Hold the left mouse button | Push the right stick |
 | Interact with a gate, pickup, charger, exit or station | `E` | Hand button |
-| Use a tool or kit ability | `Q` | Ability button |
-| Use a gladiator’s ultimate | `R` | Ultimate button |
+| Use a contestant tool | Either `Shift` key | Ability button |
+| Use a gladiator’s signature ability | `Left Shift` | Ability button |
+| Use a gladiator’s ultimate | `Q` | Ultimate button |
 | Toggle fullscreen | `F` | Fullscreen button |
 
 ### Equipment
@@ -50,14 +53,14 @@ During play, open **Arena menu** in the upper left for recent events, the arena 
 | Select an item | `1`–`4` | Tap a slot |
 | Move, swap or merge | Drag between slots, or `M` then the destination number | Drag between slots |
 | Drop an item | Drag it onto the arena, or `G` for the selected slot | Drag it onto the arena |
-| Reload | `R` | **Reload** |
+| Reload a contestant weapon | `R` | **Reload** |
 | Drop a whole ammo reserve | Click its ammo chip | Tap its ammo chip |
 
 These are the default controls. Some older presets have six ordinary slots (`1`–`6`) or disable reloading. [Match rules](docs/14-match-rules.md#equipment-and-inventory)
 
 **Why did I walk past a gun?** Use `E` or the hand button to take it. A gun fills the first free ordinary slot or replaces your selected item if all four are full. Walk over loose ammo to refill reserves. With compatible ammo, firing an empty gun starts a reload. Keep holding fire to resume shooting. [Reloading](docs/14.1-equipment-and-loot.md#reloading)
 
-**Where did my tool go?** Tools have their own `Q` slot. Interact to pick one up. A different tool replaces yours and leaves the old one on the ground. Matching throwables can top up a stack. The shield projector works automatically. [Tool pickup](docs/14.1-equipment-and-loot.md#tool-pickup)
+**Where did my tool go?** Tools have their own slot marked `Shift`. Interact to pick one up. A different tool replaces yours and leaves the old one on the ground. Matching throwables can top up a stack. The shield projector works automatically. [Tool pickup](docs/14.1-equipment-and-loot.md#tool-pickup)
 
 **How do I stop bleeding?** Walk over a bandage while bleeding. It stops bleeding immediately and takes no slot. To restore health too, select a medkit and use the fire control. Stay still for three seconds to heal up to 40 HP and stop bleeding. Starting a medkit interrupts charging or escaping. [Healing](docs/14.1-equipment-and-loot.md#bleed-and-healing-loot-1558)
 

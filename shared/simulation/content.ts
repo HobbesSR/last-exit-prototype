@@ -55,7 +55,7 @@ export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryK
  * swaps a tool, #1741) and the explosive barrel's rules (#1739), which pair with region barrel placement (#1656).
  * `content-19` (#1625) adopts the playtest batch: size-based match and hazard timing, slower bleed,
  * manual firearm pickup, auto-reload on empty fire, and death blood with gladiator investigation.
- * `content-18` (#1590) adopts stage 8's `content-tools-5`: the Q-slot grappling hook, shield projector with 1-, 2- and 3-charge
+ * `content-18` (#1590) adopts stage 8's `content-tools-5`: the grappling hook, shield projector with 1-, 2- and 3-charge
  * cells, stun pulse, dash and four throwables, and bots that use the stun pulse and throwables (F-21, B-10). Corey adopted the
  * whole set to playtest it as the default; its tiers and tuning are stand-ins (17.8).
  * `content-17` (#1558) adopts stage 7's `content-bleed-1`: bleed with its blood, the bandage, the channelled health kit and

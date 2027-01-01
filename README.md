@@ -52,8 +52,8 @@ Both commands enable [in-match dev tools](README.controls.md#spectating-and-in-m
 
 ## How a match works
 
-- **[Contestants](README.controls.md#how-do-i-get-out)** need a battery and a way out. At a charger, press `E` or tap the hand button and stay still for three seconds. Do the same at an unused exit in the east. Other contestants can shoot you and beat you to an exit.
-- **[Gladiators](README.controls.md#how-do-i-catch-a-runner)** use transit stations to get ahead of the runners. Press `Q` to use your kit. If you fall, you keep your upgrades and can redeploy after a short wait at a safe station.
+- **[Contestants](README.controls.md#how-do-i-get-out)** need a battery and a way out. At a charger, press `E` or tap the hand button and stay still for three seconds. Do the same at an unused exit in the east. Other contestants can shoot you and beat you to an exit. Use a tool with either `Shift` key and reload a weapon with `R`.
+- **[Gladiators](README.controls.md#how-do-i-catch-a-runner)** use transit stations to get ahead of the runners. Press `Left Shift` for your kit's signature and `Q` for its ultimate. If you fall, you keep your upgrades and can redeploy after a short wait at a safe station.
 - **Both sides** play on a procedurally generated map. Roofs hide what’s inside. Windows let you see and shoot through them. The advancing wall forces everyone east.
 
 [Match rules](docs/14-match-rules.md) · [Sight and concealment](docs/15-information-rules.md) · [Keyboard and touch controls](README.controls.md#match-controls)

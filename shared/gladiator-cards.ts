@@ -89,7 +89,7 @@ const variants: Record<HunterKit, Record<number, Card>> = {
     [CardId.RETURN_SPRING]: ['Return spring', 'Recover from a punch 16% faster per rank. Landing a jab primes the next punch with 40% charge.', 'weapon'],
     [CardId.CROSS_STEP]: ['Cross step', 'Recharge Sidestep 18% faster per rank. A heavy hit during or just after a full step grants one quick half-step during cooldown.', 'skill'],
     [CardId.SHOCK_MOUNT]: ['Shock mount', 'Take less impact damage. Slam a runner into a wall to gain 18 shield.', 'weapon'],
-    [CardId.TRANSFER_PLATE]: ['Transfer plate', 'Add 20% launch force per rank. Nearby runners take 65% of the wall impact damage.', 'weapon'],
+    [CardId.TRANSFER_PLATE]: ['Transfer plate', 'Add 20% launch force per rank. Nearby runners missed by the punch take 65% of the wall impact damage.', 'weapon'],
     [CardId.FLYWHEEL]: ['Flywheel', 'Slam a runner into a wall to ready your next punch. During Hammer run, restore at most one lunge per run instead.', 'ultimate'],
     [CardId.SCISSOR_STEP]: ['Scissor step', 'The first punch you land during or just after Sidestep launches up to two runners at 65% charge or more.', 'skill'],
   },

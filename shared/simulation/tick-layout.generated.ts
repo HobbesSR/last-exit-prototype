@@ -1076,7 +1076,7 @@ export interface Actor {
   inventory: Inventory;
   hunter: Hunter | null;
   frost: readonly Frost[];
-  launchedBy: Aggression | null;
+  launchedBy: PunchLaunch | null;
   slamAt: number;
   projector: Projector | null;
   dash: Dash | null;
@@ -1201,9 +1201,10 @@ export interface Frost {
   frozen: boolean;
 }
 
-export interface Aggression {
+export interface PunchLaunch {
   source: number;
   expiresAt: number;
+  otherTarget: number | null;
 }
 
 export interface Projector {
@@ -1246,6 +1247,11 @@ export interface Transit {
   destination: number;
   origin: readonly [number, number];
   arriveAt: number;
+}
+
+export interface Aggression {
+  source: number;
+  expiresAt: number;
 }
 
 export interface Deadlines {
@@ -3259,7 +3265,7 @@ export function getActor(r: WordReader): Actor {
     inventory: getInventory(r),
     hunter: r.flag() ? getHunter(r) : null,
     frost: r.list(getFrost),
-    launchedBy: r.flag() ? getAggression(r) : null,
+    launchedBy: r.flag() ? getPunchLaunch(r) : null,
     slamAt: r.u32(),
     projector: r.flag() ? getProjector(r) : null,
     dash: r.flag() ? getDash(r) : null,
@@ -3404,10 +3410,11 @@ export function getFrost(r: WordReader): Frost {
   };
 }
 
-export function getAggression(r: WordReader): Aggression {
+export function getPunchLaunch(r: WordReader): PunchLaunch {
   return {
     source: r.integer(),
     expiresAt: r.u32(),
+    otherTarget: r.flag() ? r.integer() : null,
   };
 }
 
@@ -3463,6 +3470,13 @@ export function getTransit(r: WordReader): Transit {
     destination: r.u32(),
     origin: [r.finite(), r.finite()],
     arriveAt: r.u32(),
+  };
+}
+
+export function getAggression(r: WordReader): Aggression {
+  return {
+    source: r.integer(),
+    expiresAt: r.u32(),
   };
 }
 

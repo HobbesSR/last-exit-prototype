@@ -134,7 +134,10 @@ impl Roster {
             if h.rank(card::TRANSFER_PLATE) > 0.0
                 && let Some(at) = view.solved.position(BodyId::Actor(id))
             {
-                for other in opponents(view, by.source).filter(|&other| other != id) {
+                for other in opponents(view, by.source) {
+                    if other == id || Some(other) == by.other_target {
+                        continue;
+                    }
                     let Some(to) = view.solved.position(BodyId::Actor(other)) else {
                         continue;
                     };
@@ -308,17 +311,20 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
             }
         }
     }
-    for (target, (force, source)) in launches {
+    for (&target, &(force, source)) in &launches {
+        // One punch per caster this tick, with at most two targets. Pair them now:
+        // the first slam clears its launch before a later slam can check it.
+        let other_target = launches.iter().find_map(|(&other, &(_, caster))| {
+            (caster == source && other != target).then_some(other)
+        });
         // The impulse lands on T+1. Cap reduced grip even if Transfer Plate
         // stacks beyond the speed limit. A slam restores traction immediately.
         let flight = ((force / 120.0).round() as Tick).clamp(1, 8);
-        state
-            .actors
-            .get_mut(&target)
-            .expect("launch target")
-            .launched_by = Some(Aggression {
+        let actor = state.actors.get_mut(&target).expect("launch target");
+        actor.launched_by = Some(PunchLaunch {
             source,
             expires_at: tick.saturating_add(1 + flight),
+            other_target,
         });
     }
 }

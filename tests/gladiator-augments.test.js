@@ -30,7 +30,7 @@ test('every Rust card ID names its station upgrade and stat slot', () => {
 async function upgraded(t, kit, positions, obstacles = [], { content = gladiators, seed = 5, picks = [4, 5] } = {}) {
   const stations = [{ id: 'st', nodeId: 'st', x: 500, y: 576 }];
   const { map } = openField(2200, { stations, obstacles });
-  const { s, players: [hunter, support, a, b, first, second] } = await stagePhysics(map, {
+  const { s, players: [hunter, support, a, b, first, second, bystander] } = await stagePhysics(map, {
     content, seed, actors: [
       { role: 'gladiator', kit, bot: false, x: 500, y: 576 },
       { role: 'gladiator', kit: 'pyromaniac', bot: false, x: 1600, y: 576 },
@@ -52,12 +52,12 @@ async function upgraded(t, kit, positions, obstacles = [], { content = gladiator
   function pick(id) {
     const { offer, cards } = now(s, hunter).build;
     const column = offer.indexOf(id);
-    assert.ok(column >= 0);
+    assert.ok(column >= 0, `expected card ${id} in [${offer}] for seed ${seed}`);
     return send({ draft: 1 + 3 * cards.length + column });
   }
   for (const id of picks) pick(id);
   assert.deepEqual(now(s, hunter).build.cards, picks);
-  return { s, hunter, first, second, send, pick };
+  return { s, hunter, first, second, bystander, send, pick };
 }
 
 test('Pilot ring catches a runner behind the jet and Blowdown spends a hot release once', async t => {
@@ -155,6 +155,34 @@ test('a late Brawler cannot one-shot a healthy runner or cycle full steps off on
   assert.equal(runner.hp, 100 - maximumDamage - impactCap);
   assert.equal(runner.status, 'active');
 });
+
+for (const [timing, secondX] of [['together', 570], ['on different ticks', 555]]) {
+  test(`Transfer plate spares both Scissor step targets when they slam ${timing}`, async t => {
+    const content = structuredClone(defaultContent());
+    content.gladiators.cardPower[CardId.TRANSFER_PLATE] = 0.9;
+    const { chargeTicks, maximumDamage, impactCap } = content.gladiators.punch;
+    const wall = { id: 'wall', x: 625, y: 260, w: 24, h: 450 };
+    // The bystander is within splash range of the first wall impact only.
+    const positions = [[570, 563], [secondX, 589], [595, 456]];
+    const { s, first, second, bystander, send } = await upgraded(t, 'brawler', positions, [wall], {
+      content, seed: 46, picks: [CardId.SCISSOR_STEP, CardId.TRANSFER_PLATE],
+    });
+    for (let i = 0; i < chargeTicks; i++) send({ attack: true });
+    const punch = send({ attack: true, skill: true, x: 1 });
+    assert.equal(punch.hunter.attackKind, 4);
+    for (const runner of [first, second]) assert.equal(now(s, runner).hp, 100 - maximumDamage);
+    assert.equal(now(s, bystander).hp, 100);
+    for (let i = 0; i < 5; i++) send();
+    for (const runner of [first, second]) {
+      const after = now(s, runner);
+      assert.ok(after.slamAt);
+      assert.equal(after.hp, 100 - maximumDamage - impactCap);
+      assert.equal(after.status, 'active');
+    }
+    assert.equal(now(s, first).slamAt === now(s, second).slamAt, timing === 'together');
+    assert.ok(Math.abs(now(s, bystander).hp - (100 - 0.65 * impactCap)) < 1);
+  });
+}
 
 test('Flywheel restores one Hammer run lunge and leaves the weapon recovery in place', async t => {
   const walls = [

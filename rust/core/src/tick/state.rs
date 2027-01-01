@@ -156,7 +156,7 @@ pub struct Actor {
     /// Frost is banked by source. Only the strongest current slow affects movement.
     pub frost: Vec<super::gladiators::Frost>,
     /// Credit a slam to the actor who most recently launched this body.
-    pub launched_by: Option<Aggression>,
+    pub launched_by: Option<PunchLaunch>,
     pub slam_at: Tick,
     pub projector: Option<super::projector::Projector>,
     pub dash: Option<Dash>,
@@ -196,6 +196,14 @@ pub enum WeaponKind {
 pub struct Aggression {
     pub source: ActorId,
     pub expires_at: Tick,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+pub struct PunchLaunch {
+    pub source: ActorId,
+    pub expires_at: Tick,
+    /// The other runner hit by this Scissor step, even if their slam settles first.
+    pub other_target: Option<ActorId>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
