@@ -159,6 +159,21 @@ An admitted spider can carry `web` (the five world-space pins `seamA`,
 The target stays private. The predictor uses only silk present in its frame.
 [15](15-information-rules.md#gladiator-stations-and-casts-2223) covers what the client displays.
 
+### Station lamps, turret motion and coolant (wire 39, #2261)
+
+The gladiator client sets `stationOpen` while reading the station panel.
+The tick checks that the hunter can interact with a station at the solved
+position. The client supplies neither a source ID nor a light deadline.
+The optional `litStations` array names lit map stations within ordinary
+transport reach. The renderer requires sight of the pad. A lamp reveals
+neither a traveller's identity nor an arrival time.
+
+An admitted turret can carry absolute `deployedAt` and `retractAt` ticks.
+These describe the stroke of the mount. Only a raised gun tracking a
+visible target sets `aiming`. The target stays private. The Ice hunter's
+remaining `coolant` travels in the owner's `build`. Capacity and costs
+come from the match's kit tuning.
+
 ## Client authority
 
 Clients send bounded movement axes, aim, button state, monotonic sequence numbers and, on every input, the tick it is for (#1096, [below](24.7-input-timing-and-lag-compensation.md#tick-stamped-input)). One-shot commands ride along only when sent: `reload`, `ultimate`, `recover`, `draft`, `dropAmmo`, and `transit`, a station id of at most 64 characters naming a gladiator's transit destination (#692, 14). A destination is checked against the map when the tick spends it, so an unknown one is refused there. `draft` is an integer from 1 through 65535 encoding `1 + 3 * already picked + offered column`. The tick validates the choice against the current offer.

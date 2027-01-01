@@ -107,6 +107,7 @@ pub enum InteractionIntent {
     Rail(StationId),
     Draft(u32),
     Recover,
+    Attend,
 }
 
 impl InteractionIntent {
@@ -145,6 +146,7 @@ pub enum InteractionClaim {
     Rail(Transit),
     Draft(u32),
     Recover(StationId),
+    Attend(StationId),
     EndRecovery {
         completed: bool,
     },
@@ -227,7 +229,10 @@ impl InteractionRules {
                                 && rewind.line_clear(origin, station.position)
                         })?;
                         let actor = &state.actors[&id];
-                        match station_action {
+                        let claim = match station_action {
+                            InteractionIntent::Attend => {
+                                return Some(InteractionClaim::Attend(source));
+                            }
                             InteractionIntent::Rail(to) => {
                                 self.rail(view, id, origin, source, Some(to))
                             }
@@ -241,7 +246,9 @@ impl InteractionRules {
                                 Some(InteractionClaim::Recover(source))
                             }
                             _ => None,
-                        }
+                        }?;
+                        effects.claims.push((id, InteractionClaim::Attend(source)));
+                        Some(claim)
                     }
                 });
             if let Some(claim) = claim {
@@ -250,6 +257,8 @@ impl InteractionRules {
                 effects.facts.push(Fact::Rejected {
                     actor: id,
                     reason: match intent {
+                        // Reading the panel is a presence signal, never an action to reject.
+                        InteractionIntent::Attend => continue,
                         InteractionIntent::Interact(Some(Target::Item(item))) => {
                             Rejection::Pickup(item)
                         }
@@ -614,8 +623,18 @@ impl InteractionRules {
         let mut pickups = Vec::new();
         let mut charging = ChargeChanges::default();
         let mut advances = Vec::new();
+        let hold = combat.station_light_ticks();
+        let lights_out = stage.tick.saturating_add(hold);
+        // A panel or recovery still active on T can first disengage on T+1.
+        let after_disengaging = lights_out.saturating_add(1);
+        state.station_lights.retain(|_, until| *until > stage.tick);
         for (actor, claim) in claims {
             match claim {
+                InteractionClaim::Attend(station) => {
+                    if hold > 0 {
+                        state.station_lights.insert(station, after_disengaging);
+                    }
+                }
                 InteractionClaim::Item(item) => pickups.push((actor, item)),
                 InteractionClaim::Gate { id, open, can_pay } => {
                     gates.entry(id).or_default().push((actor, open, can_pay))
@@ -891,6 +910,23 @@ impl InteractionRules {
                     actor,
                     Rejection::Interaction(Some(Target::Container(container))),
                 );
+            }
+        }
+        // Include departures committed above and arrivals still waiting for a clear landing.
+        // An open menu, a channel and several trips may all illuminate the same station.
+        if hold > 0 {
+            for actor in state.actors.values() {
+                if let Some(ride) = actor.transit {
+                    let until = state.station_lights.entry(ride.destination).or_default();
+                    *until = (*until).max(lights_out);
+                }
+                if let Some(id) = actor
+                    .hunter
+                    .as_ref()
+                    .and_then(|hunter| hunter.recovery_station)
+                {
+                    state.station_lights.insert(id, after_disengaging);
+                }
             }
         }
         pickups.retain(|(actor, _)| state.active(*actor));

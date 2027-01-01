@@ -2,7 +2,9 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default [`content-26`](../shared/config/content/content-26.json) adds [escape goals for bots](18-bot-intelligence.md#escaping-the-hazard-wall-2251),
+The default [`content-27`](../shared/config/content/content-27.json) adds [timed turrets](#traps),
+[hazard and crowd avoidance](18-bot-intelligence.md), and [station lights, Ice coolant and Brawler limits](14.2-gladiator-overhaul.md) (#2261).
+Its parent [`content-26`](../shared/config/content/content-26.json) adds [escape goals for bots](18-bot-intelligence.md#escaping-the-hazard-wall-2251),
 [early weapons and high-tier stars](14.1-equipment-and-loot.md#opening-searches-and-starred-cases),
 [two-card drafts](14.2-gladiator-overhaul.md#deaths-and-drafts) and [contact webs](#traps).
 Its parent [`content-25`](../shared/config/content/content-25.json) adds proximity-triggered jets, leading turrets, directional cameras and
@@ -14,7 +16,7 @@ describe the kits of `content-23` and older. `content-23` (#2215, Corey 2026-12-
 ([14.1](14.1-equipment-and-loot.md)) over `content-22` (#2037), which derives gladiator route clearance from the physics body
 and configured margin. It inherits tier-zero bandages and loose ammunition from
 `content-21` (#1986), which adopted them from the retired experiment `content-common-tier-1`.
-`content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's Q-slot tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
+`content-20` (#1788, Corey 2026-12-13) adopted manual tool pickup (#1741, [14.1](14.1-equipment-and-loot.md)) and the explosive barrel's rules (#1739, [20.8](20.8-placeables.md)) over `content-19`. Since `types-72` (#1656) `depot`, `plant`, `checkpoint` and `compound` place the barrels. `content-19` (#1625) adopted the 2026-12-05 playtest changes over `content-18`: match and hazard timing by map size, bleed draining 15% with a fixed 2 HP floor, manual firearm pickup, automatic reload on firing an empty weapon, death blood for both roles, and gladiator investigation of fresh blood. `content-18` (#1590: stage 8's tools, adopted whole from `content-tools-5` over `content-17`; #1602 removed the ordinary `shield` consumable altogether), `content-17` (#1558: stage 7's bleed with its blood, the bandage, the channelled health kit and burn, adopted from `content-bleed-1` over `content-16`), `content-16` (#1538: battery charging and escape by a 3 s channel, and a list of one-slot exits, over `content-15`), and `content-15` (#1531, adopting `content-weapons-1`'s weapon tiers and tiering medkit 1 and battery 3 over `content-14`'s dedicated tool slot, reloading and ammo catalogue items) remain selectable under `last-exit-0.12-physics` rules: the physics engine, described in the
 sections below. These choices adopt the existing opt-in sets `content-auto-reload-1` (#1615), `content-bleed-2` (#1620), `content-match-timing-1` (#1613), `content-manual-weapon-pickup-1` (#1607), `content-death-blood-1` (#1621) and `content-blood-search-1` (#1633) over `content-18`. Every physics match carries that one rules version (#921) and requires
 `actorPhysics`, `itemInstances`, `worldPhysics`, `hook` (`kits.hook`) and `dynamicNavigation: true`
 (#976). Every match runs on the physics engine: #920 retired the legacy mover, its rules version
@@ -222,8 +224,9 @@ overhaul (L1/L2) and jelly/squish stay outside the default.
 Bots avoid currently visible active actors and solid props within 192 units,
 regardless of sleep. Loot remains a sensor. A temporary local route rejoins at
 most 256 units ahead; it never moves an actor directly or edits static meshes.
-At most eight nearby blockers supply detour corners; every observed blocker
-still judges every segment. Search admits at most 192 edges per attempt and
+At most eight nearby blockers supply individual detour corners. A contestant
+can also pass the outside of a group ([22.6.4](22.6.4-dynamic-overlay.md)).
+Every observed blocker still judges every segment. Search admits at most 192 edges per attempt and
 1,536 per room tick, with new attempts staggered across four ticks. Cached next
 legs are checked against fresh observations. When the local visibility graph
 fails to reach its goal (for example when the goal lies inside an actor's
@@ -337,14 +340,18 @@ For the hunter exclusions, in the default since `content-24`, see
 [14.2](14.2-gladiator-overhaul.md#contact-and-hazards).
 
 - **Mines** trip once on actual movement above 0.5 units within 65. A blast reaches 120 and deals 45 damage.
-- **Turrets** acquire exposed targets within 650 and fire 12-damage shots every 35 ticks. The barrel rises on acquisition
-  and retracts when the target is lost. It leads a runner holding their velocity, aiming directly at the runner if the
-  intercept would be behind cover or beyond the shot's 30 ticks of flight at 24 units per tick.
+- **Turrets** start rising on sight of an eligible contestant within 650. The gun takes 10 ticks (0.5 s) to
+  deploy before it can aim or fire. Losing the last target stops tracking and starts a 20-tick (1 s) hold.
+  The gun then lowers over 10 ticks. Reacquiring during the hold allows immediate tracking on a raised gun.
+  Reacquiring partway down reverses the stroke, taking one tick to recover each tick of descent.
+  Each shot deals 12 damage. The 35-tick shot cooldown continues throughout. The turret leads a moving
+  runner, aiming directly if the intercept would be behind cover or beyond 30 ticks of flight at 24 units
+  per tick. Earlier content through `content-26` has an instant mount.
 - **Flame jets** wait until an eligible runner is visible inside the 240-unit, roughly 74° cone. The jet then commits
   to 10 ticks of warning and 40 of flame even if the runner leaves. It deals 6 damage on ignition and every five ticks
   thereafter to exposed targets in the cone. After 80 ticks of rest it can trigger again. Cover clips both the tell
   and the fire. Earlier sets use a 160-tick clock with 40 ticks each of warning and fire, and turrets aim directly.
-- **Spiders** in `content-26` wake when a contestant's centre touches the mesh or crosses its side strand,
+- **Spiders** since `content-26` wake when a contestant's centre touches the mesh or crosses its side strand,
   including between solved substeps. The mesh multiplies ordinary walking speed by 0.65 once at tick start.
   The strand only alerts. A spider at home takes 10 ticks to crawl from its seam before it can move or hit.
   The first contact chooses the closest eligible runner to home. A retained target keeps priority until inactive or

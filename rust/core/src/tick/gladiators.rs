@@ -84,6 +84,16 @@ pub struct IceTuning {
     /// Absent on the original rivet and pressure-wave kit.
     #[layout(optional)]
     pub freeze: Option<FreezeTuning>,
+    #[layout(optional)]
+    pub tank: Option<IceTank>,
+}
+
+#[derive(Clone, Copy, Debug, Layout)]
+pub struct IceTank {
+    pub capacity: u32,
+    pub spray_cost: u32,
+    pub spike_cost: u32,
+    pub regen_per_tick: u32,
 }
 
 #[derive(Clone, Copy, Debug, Layout)]
@@ -109,6 +119,10 @@ pub struct PunchTuning {
     pub force: f64,
     pub charge_bonus: f64,
     pub shock_radius: f64,
+    #[layout(optional)]
+    pub maximum_damage: Option<f64>,
+    #[layout(optional)]
+    pub impact_cap: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Layout)]
@@ -120,6 +134,8 @@ pub struct GladiatorTuning {
     pub card_health: [f64; 10],
     pub card_power: [f64; 10],
     pub recover_ticks: Tick,
+    #[layout(optional)]
+    pub station_light_ticks: Tick,
     pub respawn: RespawnGrid,
     pub impact: ImpactTuning,
     pub jet: JetTuning,
@@ -184,6 +200,12 @@ impl GladiatorTuning {
             || self.ice.shatter < 0.0
             || self.ice.shield < 0.0
             || self.ice.wave_range <= 0.0
+            || self.ice.tank.is_some_and(|tank| {
+                self.ice.freeze.is_none()
+                    || !(1..=tank.capacity).contains(&tank.spray_cost)
+                    || !(1..=tank.capacity).contains(&tank.spike_cost)
+                    || tank.regen_per_tick == 0
+            })
             || self.ice.freeze.is_some_and(|ice| {
                 ice.ticks == 0
                     || ice.spike_range <= 0.0
@@ -199,6 +221,8 @@ impl GladiatorTuning {
             || self.punch.dash_speed <= 0.0
             || self.punch.force <= 0.0
             || self.punch.charge_bonus < 0.0
+            || self.punch.maximum_damage.is_some_and(|cap| cap <= 0.0)
+            || self.punch.impact_cap.is_some_and(|cap| cap < 0.0)
             || self.punch.shock_radius <= 0.0)
             .then_some("invalid gladiator tuning")
     }
@@ -238,6 +262,7 @@ pub struct Hunter {
     pub ultimate_total: Tick,
     pub skill_total: Tick,
     pub heat: f64,
+    pub coolant: Option<u32>,
     pub locked_until: Tick,
     pub ammo: u8,
     pub reload_at: Tick,
@@ -254,6 +279,7 @@ pub struct Hunter {
     pub trigger_down: bool,
     pub next_chamber: bool,
     pub boost_refund: bool,
+    pub flywheel_used: bool,
     pub primed: bool,
     pub vented: bool,
     pub lunge_until: Tick,
@@ -272,7 +298,7 @@ impl Hunter {
     }
 
     /// A death never spends a draft or refreshes the ultimate.
-    fn die(&mut self, kit: Kit) {
+    fn die(&mut self, kit: Kit, coolant: Option<u32>) {
         *self = Self {
             deaths: self.deaths.saturating_add(1),
             banked: self.banked,
@@ -281,6 +307,7 @@ impl Hunter {
             ultimate_ready_at: self.ultimate_ready_at,
             ultimate_total: self.ultimate_total,
             skill_total: self.skill_total,
+            coolant,
             ammo: if kit == Kit::Hook { 2 } else { 0 },
             ..Self::default()
         };
@@ -288,6 +315,14 @@ impl Hunter {
 }
 
 impl Roster {
+    fn initial_coolant(&self, kit: Kit) -> Option<u32> {
+        self.tuning
+            .ice
+            .tank
+            .filter(|_| kit == Kit::Frost)
+            .map(|tank| tank.capacity)
+    }
+
     fn rules(&self, kit: Kit) -> Option<KitRules> {
         match kit {
             Kit::Pyromaniac => self.kits.pyromaniac,
@@ -310,7 +345,7 @@ impl Roster {
             actor.frost.clear();
             actor.launched_by = None;
             if let (Some(hunter), Some(kit)) = (&mut actor.hunter, actor.kit) {
-                hunter.die(kit);
+                hunter.die(kit, self.initial_coolant(kit));
             }
         }
     }
@@ -356,6 +391,7 @@ impl Roster {
             actor.hunter = Some(Hunter {
                 skill_total: rules.cooldown,
                 ultimate_total: profile.ultimate_cooldown,
+                coolant: self.initial_coolant(kit),
                 ammo: if kit == Kit::Hook { 2 } else { 0 },
                 ..Hunter::default()
             });

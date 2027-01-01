@@ -5,8 +5,58 @@ import { roofGroups, roofOverhang, roofCellBorders, roofRevealed, canopyRevealed
 import { FOG_LIT, initCoreSight } from '../shared/sight-core.ts';
 import { readArena } from '../tools/room-arena.mjs';
 import { hypot } from '../shared/math.ts';
+import { observeTrunks, observeTraps } from '../shared/view.ts';
 
 const { visibilityPolygon, fogPoints } = await initCoreSight();
+
+test('trunks learn only the visible rear and retain its state beyond transport reach', () => {
+  const points = [{ index: 0, x: 0, y: 0 }, { index: 1, x: 100, y: 0 }], memory = new Map();
+  assert.deepEqual(observeTrunks(points, [0, 1], () => false, memory), []);
+  assert.equal(memory.size, 0, 'an unseen opened trunk is unknown');
+  assert.deepEqual(observeTrunks(points, [], x => x === 0, memory), []);
+  assert.deepEqual([...memory], [[0, false]], 'seeing a closed trunk records its state');
+  assert.deepEqual(observeTrunks(points, [0, 1], () => false, memory), []);
+  assert.deepEqual(observeTrunks(points, [0, 1], x => x === 0, memory), [0]);
+  assert.deepEqual(observeTrunks(points, undefined, () => false, memory), [0], 'range omission keeps the last opening');
+  assert.deepEqual(observeTrunks(points, [0, 1], () => true, memory), [0, 1], 're-sighting refreshes each rear');
+});
+
+test('traps retain a frozen sighting through hidden changes and refresh only on re-sighting', () => {
+  const memory = new Map(), trap = { id: 0, kind: 'mine', x: 10, y: 20, heading: 1, spent: false, warning: false };
+  assert.deepEqual(observeTraps([trap], 1, () => false, memory), []);
+  assert.equal(memory.size, 0);
+  assert.deepEqual(observeTraps([trap], 2, () => true, memory), [trap]);
+  const old = structuredClone(memory.get(0));
+  Object.assign(trap, { warning: true, heading: 3, spent: true });
+  assert.deepEqual(observeTraps([trap], 3, () => false, memory), [old]);
+  assert.deepEqual(observeTraps([], 4, () => false, memory), [old], 'transport omission retains hardware');
+  assert.deepEqual(observeTraps([trap], 5, () => true, memory), [trap]);
+  assert.equal(memory.get(0).spent, true, 'visible spent hardware retires on re-sighting');
+  assert.equal(memory.get(0).lastSeenTick, 5);
+  assert.deepEqual(observeTraps([], 6, () => true, memory), [], 'a visible empty site is forgotten');
+  assert.equal(memory.size, 0);
+});
+
+test('a moving trap keeps its last visible pose until the old site is seen empty', () => {
+  const memory = new Map(), trap = { id: 0, kind: 'spider', x: 10, y: 20, homeX: 0, homeY: 0, awake: true,
+    web: { seamA: { x: 0, y: 0 }, seamB: { x: 0, y: 1 }, footA: { x: 1, y: 0 }, footB: { x: 1, y: 1 }, trip: { x: 2, y: 0 } } };
+  const pose = (value, tick) => ({ x: value.x + tick, y: value.y });
+  observeTraps([trap], 2, () => true, memory, pose);
+  trap.x = 100; trap.web.seamA.x = 200;
+  const hidden = observeTraps([trap], 3, () => false, memory, pose);
+  assert.equal(hidden[0].x, 10);
+  assert.equal(hidden[0].web.seamA.x, 0, 'nested hardware state is frozen too');
+  assert.equal(hidden[0].lastSeenTick, 2);
+  assert.deepEqual(observeTraps([trap], 4, x => x === 12, memory, pose), []);
+  assert.equal(memory.size, 0, 'seeing the old empty pose reveals no new location');
+  assert.deepEqual(observeTraps([trap], 5, x => x === 105, memory, pose), [trap]);
+  memory.clear();
+  assert.deepEqual(observeTraps([trap], 6, x => x === 2, memory, pose), [trap], 'silk is exposed independently');
+  assert.equal(memory.size, 0, 'seeing silk never learns the hidden mobile body');
+  trap.awake = false; trap.x = trap.homeX; trap.y = trap.homeY;
+  observeTraps([trap], 7, () => true, memory, pose);
+  assert.equal(memory.size, 0, 'a dormant spider body stays unobserved even under visible silk');
+});
 
 test('full viewport corners are visible across supported sizes and zooms within server coverage', () => {
   const eye = { x: 3000, y: 2000 }, map = { obstacles: [], gates: [] };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { disposePhysics, playerView, setInput, step } from '../shared/simulation.ts';
+import { disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
 import { roomOf } from '../shared/simulation/tick.ts';
 import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { CardId, DRAFT_COLUMNS } from '../shared/wire-schema.generated.ts';
@@ -10,9 +10,9 @@ import { nextSeq, now, stagePhysics } from './helpers/scenario.js';
 
 const stations = [500, 2000, 3500].map((x, i) => ({ id: `st${i}`, nodeId: `n${i}`, x, y: 576 }));
 
-async function scene(set = contentById('content-gladiators-1')) {
+async function scene(set = contentById('content-gladiators-1'), transitTicks = 20) {
   const { map } = openField(4400, { stations: structuredClone(stations) });
-  const content = { ...set, transitTime: { base: 20, perUnit: 0 } };
+  const content = { ...set, transitTime: { base: transitTicks, perUnit: 0 } };
   const { s, players: [g, other, shooter, victim, survivor, victim2] } = await stagePhysics(map, { content, actors: [
     { role: 'gladiator', kit: 'brawler', bot: false, x: 500, y: 576 },
     { role: 'gladiator', kit: 'frost', bot: false, x: 2000, y: 576 },
@@ -85,8 +85,45 @@ test('recover channels at a station and movement interrupts it', async () => {
   } finally { disposePhysics(s); }
 });
 
-test('explicit station destination starts a timed journey', async () => {
-  const { s, g, other, send, advance } = await scene();
+test('a station stays lit while attended and briefly after the hunter disengages', async t => {
+  const { s, g, shooter, survivor, send, advance } = await scene(defaultContent());
+  t.after(() => disposePhysics(s));
+  const hold = s.content.gladiators.stationLightTicks;
+  const lights = () => snapshot(s).litStations;
+  send(shooter, { stationOpen: true });
+  assert.equal(lights(), undefined);
+  for (let tick = 0; tick <= hold; tick++) send(g, { stationOpen: true });
+  assert.deepEqual(lights(), ['st0']);
+  assert.equal(playerView(s, survivor.id).litStations, undefined, 'outside transport reach');
+  assert.equal(now(s, g).status, 'active');
+  advance(hold);
+  assert.deepEqual(lights(), ['st0']);
+  advance(1);
+  assert.equal(lights(), undefined);
+  send(g, { recover: true });
+  advance(hold + 1);
+  assert.deepEqual(lights(), ['st0'], 'a channel by itself keeps the station bright');
+  assert.ok(roomOf(s).teleport(g.id, [950, 576]));
+  for (let tick = 0; tick < hold; tick++) send(g, { stationOpen: true });
+  assert.deepEqual(lights(), ['st0'], 'the final tick of the recovery grace period');
+  send(g, { stationOpen: true });
+  assert.equal(lights(), undefined, 'an out-of-range panel cannot keep the lamp on');
+});
+
+test('an instant trip lights the destination for the arrival grace period', async t => {
+  const { s, g, send, advance } = await scene(defaultContent(), 0);
+  t.after(() => disposePhysics(s));
+  send(g, { transit: 'st2' });
+  assert.equal(now(s, g).status, 'active');
+  assert.ok(Math.abs(now(s, g).x - 3500) < 100);
+  advance(s.content.gladiators.stationLightTicks - 1);
+  assert.deepEqual(snapshot(s).litStations, ['st0', 'st2']);
+  advance(1);
+  assert.deepEqual(snapshot(s).litStations, ['st0']);
+});
+
+test('explicit station destination lights through the journey and the same grace period after landing', async () => {
+  const { s, g, other, send, advance } = await scene(defaultContent());
   try {
     send(g, { interact: true });
     assert.equal(now(s, g).status, 'active');
@@ -96,17 +133,24 @@ test('explicit station destination starts a timed journey', async () => {
     assert.equal(now(s, g).transit.arriveAt, departed + 20);
     const own = playerView(s, g.id);
     assert.equal(own.self.status, 'transit');
+    assert.equal(own.litStations, undefined);
     assert.deepEqual(own.self.journey, { x: 500, y: 576, toX: 3500, toY: 576, started: departed, until: departed + 20 });
     assert.equal(own.players.length, 0, 'traveller cannot see dynamic actors');
     assert.ok(!own.bodies.some(b => b.owner.kind === 'actor'), 'traveller receives no actor bodies');
     const observer = playerView(s, other.id);
     assert.equal(observer.self.journey, undefined);
+    assert.deepEqual(observer.litStations, ['st0', 'st2']);
     assert.ok(!observer.players.some(p => p.playerIdx === s.players.indexOf(g)), 'other players cannot see traveller');
     advance(19);
     assert.equal(now(s, g).status, 'transit');
+    assert.deepEqual(snapshot(s).litStations, ['st0', 'st2']);
     advance(1);
     assert.equal(now(s, g).status, 'active');
     assert.ok(Math.abs(now(s, g).x - 3500) < 100);
+    advance(s.content.gladiators.stationLightTicks - 1);
+    assert.deepEqual(snapshot(s).litStations, ['st2']);
+    advance(1);
+    assert.equal(snapshot(s).litStations, undefined);
   } finally { disposePhysics(s); }
 });
 

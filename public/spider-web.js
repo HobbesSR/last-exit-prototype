@@ -22,12 +22,20 @@ export function spiderPose(trap, tick) {
   };
 }
 
-export function trapSightPoints(traps, tick) {
+export function trapSightPoints(traps, tick, memory) {
   const points = [];
   for (const trap of traps) {
     if (!trap.web) { points.push(trap); continue; }
     const { seamA, seamB, footA, footB, trip } = trap.web;
     points.push(spiderPose(trap, tick), { x: trap.homeX, y: trap.homeY }, seamA, seamB, footA, footB, trip);
+  }
+  // A moving or omitted body may have left a remembered position in the viewer's sight.
+  if (memory?.size) {
+    const current = new Set(traps.map(trap => trap.id));
+    for (const trap of memory.values()) {
+      if (trap.kind === 'spider') points.push(spiderPose(trap, trap.lastSeenTick));
+      else if (!current.has(trap.id)) points.push(trap);
+    }
   }
   return points;
 }

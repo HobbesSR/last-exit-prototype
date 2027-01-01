@@ -37,11 +37,18 @@ const projectile = ({ source, position, velocity, damage, bleed, activeFrom, exp
   ({ source: entity(source), position, velocity, damage, ...some('bleed', bleed), activeFrom, expiresAt, ...some('tool', tool) });
 const container = ({ kind: { kind, ...face }, opened, roll }) => ({ kind, ...(kind === 'trunk' ? { face } : {}), opened, roll });
 const blood = ({ radius, ...record }) => ({ ...record, radius });
+// The pinned content has instant turrets. Preserve every nonzero deadline in newer traces.
+const trap = ({ kind, ...record }) => {
+  if (kind.kind !== 'turret') return { ...record, kind };
+  const { deployedAt, retractAt, ...mount } = kind;
+  return { ...record, kind: { ...mount, ...some('deployedAt', deployedAt), ...some('retractAt', retractAt) } };
+};
 
 /** A state's tables, or a tick's changes to them. */
 const tables = t => ({
   actors: t.actors.map(actorEntry), items: rows(t.items, 'item', i => ({ ...unbuilt(i), loot: loot(i.loot) })),
-  projectiles: rows(t.projectiles, 'projectile', projectile), hooks: rows(t.hooks, 'hook', same), gates: rows(t.gates, 'gate', unbuilt), traps: rows(t.traps, 'trap', same),
+  projectiles: rows(t.projectiles, 'projectile', projectile), hooks: rows(t.hooks, 'hook', same), gates: rows(t.gates, 'gate', unbuilt), traps: rows(t.traps, 'trap', trap),
+  ...filled('stationLights', t.stationLights),
   ...(t.stations ? { stations: rows(t.stations, 'station', same) } : {}), ...filled('containers', rows(t.containers, 'container', container)),
   ...filled('barrels', rows(t.barrels, 'barrel', b => ({ ...b, igniter: b.igniter && entity(b.igniter) }))),
   exits: t.exits, ...(t.sensors ? { sensors: t.sensors } : {}), hazardX: t.hazardX, ...filled('blood', rows(t.blood, 'blood', blood)) });
@@ -52,8 +59,8 @@ const observation = ({ kind, kit, botLabel, ...rest }) => ({ kind: observationNa
   ...(kit == null ? {} : { kit: kitName(kit) }), ...some('botLabel', botLabel) });
 // The pinned trace includes the retired stance on actors and commands. Its bots and script never used it.
 // It predates station and ultimate pulses. Retain a pulse if a command actually has one.
-const input = ({ movement, aim, ultimate, recover, draft, ...prior }) => ({ movement, aim, sneak: false, ...prior, target: target(prior.target),
-  ...some('ultimate', ultimate), ...some('recover', recover), ...some('draft', draft) });
+const input = ({ movement, aim, ultimate, recover, stationOpen, draft, ...prior }) => ({ movement, aim, sneak: false, ...prior, target: target(prior.target),
+  ...some('ultimate', ultimate), ...some('recover', recover), ...some('stationOpen', stationOpen), ...some('draft', draft) });
 const inboundRow = row => row.kind === 'command' ? { type: 'command', command: { ...row.command, input: input(row.command.input) } }
   : row.kind === 'observation' ? { type: 'observation', observation: observation(row.observation) }
   : { type: 'carried', carried: { ...row.carried, kind: carriedName(row.carried.kind), ...(row.carried.body ? { body: entity(row.carried.body) } : {}) } };

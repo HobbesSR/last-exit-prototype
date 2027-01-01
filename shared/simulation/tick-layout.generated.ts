@@ -403,6 +403,7 @@ export interface MatchRules extends ItemSwitches {
   transit?: TransitChoice | null | undefined;
   bloodSearch?: boolean | null | undefined;
   hazardEscape?: boolean | null | undefined;
+  botAvoidance?: boolean | null | undefined;
 }
 
 export interface ItemSwitches {
@@ -509,6 +510,7 @@ export interface GladiatorTuning {
   cardHealth: readonly [number, number, number, number, number, number, number, number, number, number];
   cardPower: readonly [number, number, number, number, number, number, number, number, number, number];
   recoverTicks: number;
+  stationLightTicks?: number | null | undefined;
   respawn: RespawnGrid;
   impact: ImpactTuning;
   jet: JetTuning;
@@ -557,6 +559,7 @@ export interface IceTuning {
   shield: number;
   shieldDelay: number;
   freeze?: FreezeTuning | null | undefined;
+  tank?: IceTank | null | undefined;
 }
 
 export interface FreezeTuning {
@@ -564,6 +567,13 @@ export interface FreezeTuning {
   spikeRange: number;
   spikeDamage: number;
   spikeRadius: number;
+}
+
+export interface IceTank {
+  capacity: number;
+  sprayCost: number;
+  spikeCost: number;
+  regenPerTick: number;
 }
 
 export interface WinchTuning {
@@ -579,6 +589,8 @@ export interface PunchTuning {
   force: number;
   chargeBonus: number;
   shockRadius: number;
+  maximumDamage?: number | null | undefined;
+  impactCap?: number | null | undefined;
 }
 
 export interface Traps {
@@ -603,6 +615,8 @@ export interface TurretTuning {
   damage: number;
   life: number;
   lead?: boolean | null | undefined;
+  deployTicks?: number | null | undefined;
+  holdTicks?: number | null | undefined;
 }
 
 export interface FlameTuning {
@@ -847,6 +861,7 @@ export interface Input {
   reload: boolean;
   ultimate?: boolean | null | undefined;
   recover?: boolean | null | undefined;
+  stationOpen?: boolean | null | undefined;
   draft: number | null;
   dropAmmo: DropAmmo | null;
   transit: number | null;
@@ -1039,6 +1054,7 @@ export interface Changes {
   hooks: readonly Row<number, Hook>[];
   gates: readonly Row<number, Gate>[];
   traps: readonly Row<number, Trap>[];
+  stationLights: readonly Row<number, number>[];
   containers: readonly Row<number, Container>[];
   barrels: readonly Row<number, Barrel>[];
   exits: readonly Extraction[];
@@ -1060,7 +1076,7 @@ export interface Actor {
   inventory: Inventory;
   hunter: Hunter | null;
   frost: readonly Frost[];
-  launchedBy: Aggression | null;
+  launchedBy: PunchLaunch | null;
   slamAt: number;
   projector: Projector | null;
   dash: Dash | null;
@@ -1154,6 +1170,7 @@ export interface Hunter {
   ultimateTotal: number;
   skillTotal: number;
   heat: number;
+  coolant: number | null;
   lockedUntil: number;
   ammo: number;
   reloadAt: number;
@@ -1170,6 +1187,7 @@ export interface Hunter {
   triggerDown: boolean;
   nextChamber: boolean;
   boostRefund: boolean;
+  flywheelUsed: boolean;
   primed: boolean;
   vented: boolean;
   lungeUntil: number;
@@ -1183,9 +1201,10 @@ export interface Frost {
   frozen: boolean;
 }
 
-export interface Aggression {
+export interface PunchLaunch {
   source: number;
   expiresAt: number;
+  otherTarget: number | null;
 }
 
 export interface Projector {
@@ -1228,6 +1247,11 @@ export interface Transit {
   destination: number;
   origin: readonly [number, number];
   arriveAt: number;
+}
+
+export interface Aggression {
+  source: number;
+  expiresAt: number;
 }
 
 export interface Deadlines {
@@ -1283,7 +1307,7 @@ export interface Trap {
 
 export type TrapKind =
   | { kind: 'mine'; spent: boolean; warning: boolean }
-  | { kind: 'turret'; aiming: boolean }
+  | { kind: 'turret'; aiming: boolean; deployedAt: number; retractAt: number }
   | { kind: 'flame'; offset: number; warning: boolean; firing: boolean }
   | { kind: 'spider'; home: readonly [number, number]; target: number | null; emergeAt: number };
 
@@ -1455,6 +1479,7 @@ export interface State {
   gates: readonly Row<number, Gate>[];
   traps: readonly Row<number, Trap>[];
   stations: readonly Row<number, Station>[];
+  stationLights: readonly Row<number, number>[];
   containers: readonly Row<number, Container>[];
   barrels: readonly Row<number, Barrel>[];
   exits: readonly Extraction[];
@@ -2086,6 +2111,7 @@ export function putMatchRules(w: WordWriter, value: MatchRules): void {
   }
   w.flag(value.bloodSearch ?? false);
   w.flag(value.hazardEscape ?? false);
+  w.flag(value.botAvoidance ?? false);
 }
 
 export function putItemSwitches(w: WordWriter, value: ItemSwitches): void {
@@ -2231,6 +2257,7 @@ export function putGladiatorTuning(w: WordWriter, value: GladiatorTuning): void 
     w.finite(item0);
   }
   w.u32(value.recoverTicks);
+  w.u32(value.stationLightTicks ?? 0);
   putRespawnGrid(w, value.respawn);
   putImpactTuning(w, value.impact);
   putJetTuning(w, value.jet);
@@ -2283,6 +2310,11 @@ export function putIceTuning(w: WordWriter, value: IceTuning): void {
     w.flag(true);
     putFreezeTuning(w, value.freeze);
   }
+  if (value.tank == null) w.flag(false);
+  else {
+    w.flag(true);
+    putIceTank(w, value.tank);
+  }
 }
 
 export function putFreezeTuning(w: WordWriter, value: FreezeTuning): void {
@@ -2290,6 +2322,13 @@ export function putFreezeTuning(w: WordWriter, value: FreezeTuning): void {
   w.finite(value.spikeRange);
   w.finite(value.spikeDamage);
   w.finite(value.spikeRadius);
+}
+
+export function putIceTank(w: WordWriter, value: IceTank): void {
+  w.u32(value.capacity);
+  w.u32(value.sprayCost);
+  w.u32(value.spikeCost);
+  w.u32(value.regenPerTick);
 }
 
 export function putWinchTuning(w: WordWriter, value: WinchTuning): void {
@@ -2305,6 +2344,16 @@ export function putPunchTuning(w: WordWriter, value: PunchTuning): void {
   w.finite(value.force);
   w.finite(value.chargeBonus);
   w.finite(value.shockRadius);
+  if (value.maximumDamage == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.finite(value.maximumDamage);
+  }
+  if (value.impactCap == null) w.flag(false);
+  else {
+    w.flag(true);
+    w.finite(value.impactCap);
+  }
 }
 
 export function putTraps(w: WordWriter, value: Traps): void {
@@ -2333,6 +2382,8 @@ export function putTurretTuning(w: WordWriter, value: TurretTuning): void {
   w.finite(value.damage);
   w.u32(value.life);
   w.flag(value.lead ?? false);
+  w.u32(value.deployTicks ?? 0);
+  w.u32(value.holdTicks ?? 0);
 }
 
 export function putFlameTuning(w: WordWriter, value: FlameTuning): void {
@@ -2666,6 +2717,7 @@ export function putInput(w: WordWriter, value: Input): void {
   w.flag(value.reload);
   w.flag(value.ultimate ?? false);
   w.flag(value.recover ?? false);
+  w.flag(value.stationOpen ?? false);
   if (value.draft === null) w.flag(false);
   else {
     w.flag(true);
@@ -3082,6 +3134,7 @@ export function getInput(r: WordReader): Input {
     reload: r.flag(),
     ultimate: r.flag(),
     recover: r.flag(),
+    stationOpen: r.flag(),
     draft: r.flag() ? r.u32() : null,
     dropAmmo: r.flag() ? getDropAmmo(r) : null,
     transit: r.flag() ? r.u32() : null,
@@ -3188,6 +3241,7 @@ export function getChanges(r: WordReader): Changes {
     hooks: r.table(r => r.u32(), getHook),
     gates: r.table(r => r.u32(), getGate),
     traps: r.table(r => r.u32(), getTrap),
+    stationLights: r.table(r => r.u32(), r => r.u32()),
     containers: r.table(r => r.u32(), getContainer),
     barrels: r.table(r => r.u32(), getBarrel),
     exits: r.list(getExtraction),
@@ -3211,7 +3265,7 @@ export function getActor(r: WordReader): Actor {
     inventory: getInventory(r),
     hunter: r.flag() ? getHunter(r) : null,
     frost: r.list(getFrost),
-    launchedBy: r.flag() ? getAggression(r) : null,
+    launchedBy: r.flag() ? getPunchLaunch(r) : null,
     slamAt: r.u32(),
     projector: r.flag() ? getProjector(r) : null,
     dash: r.flag() ? getDash(r) : null,
@@ -3322,6 +3376,7 @@ export function getHunter(r: WordReader): Hunter {
     ultimateTotal: r.u32(),
     skillTotal: r.u32(),
     heat: r.finite(),
+    coolant: r.flag() ? r.u32() : null,
     lockedUntil: r.u32(),
     ammo: r.u32(),
     reloadAt: r.u32(),
@@ -3338,6 +3393,7 @@ export function getHunter(r: WordReader): Hunter {
     triggerDown: r.flag(),
     nextChamber: r.flag(),
     boostRefund: r.flag(),
+    flywheelUsed: r.flag(),
     primed: r.flag(),
     vented: r.flag(),
     lungeUntil: r.u32(),
@@ -3354,10 +3410,11 @@ export function getFrost(r: WordReader): Frost {
   };
 }
 
-export function getAggression(r: WordReader): Aggression {
+export function getPunchLaunch(r: WordReader): PunchLaunch {
   return {
     source: r.integer(),
     expiresAt: r.u32(),
+    otherTarget: r.flag() ? r.integer() : null,
   };
 }
 
@@ -3413,6 +3470,13 @@ export function getTransit(r: WordReader): Transit {
     destination: r.u32(),
     origin: [r.finite(), r.finite()],
     arriveAt: r.u32(),
+  };
+}
+
+export function getAggression(r: WordReader): Aggression {
+  return {
+    source: r.integer(),
+    expiresAt: r.u32(),
   };
 }
 
@@ -3485,7 +3549,7 @@ export function getTrap(r: WordReader): Trap {
 export function getTrapKind(r: WordReader): TrapKind {
   switch (r.u32()) {
     case 0: return { kind: 'mine', spent: r.flag(), warning: r.flag() };
-    case 1: return { kind: 'turret', aiming: r.flag() };
+    case 1: return { kind: 'turret', aiming: r.flag(), deployedAt: r.u32(), retractAt: r.u32() };
     case 2: return { kind: 'flame', offset: r.u32(), warning: r.flag(), firing: r.flag() };
     case 3: return { kind: 'spider', home: [r.finite(), r.finite()], target: r.flag() ? r.integer() : null, emergeAt: r.u32() };
     default: return r.unknownTag();
@@ -3697,6 +3761,7 @@ export function getState(r: WordReader): State {
     gates: r.table(r => r.u32(), getGate),
     traps: r.table(r => r.u32(), getTrap),
     stations: r.table(r => r.u32(), getStation),
+    stationLights: r.table(r => r.u32(), r => r.u32()),
     containers: r.table(r => r.u32(), getContainer),
     barrels: r.table(r => r.u32(), getBarrel),
     exits: r.list(getExtraction),

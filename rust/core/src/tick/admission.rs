@@ -14,7 +14,7 @@ use super::placement::LOOT_RADIUS;
 use super::presentation::{EffectKind, Presentation};
 use super::{
     ActorId, ActorKind, BloodId, BodyId, BodySpec, ContainerId, ContainerKind, Entity, HookId,
-    HookPhase, ItemId, Point, Presence, ProjectileId, State, Status, TrapId,
+    HookPhase, ItemId, Point, Presence, ProjectileId, State, StationId, Status, TrapId,
 };
 use crate::math::hypot;
 use crate::physics::{SHAPE_BOX, SHAPE_CIRCLE};
@@ -284,6 +284,7 @@ pub struct Admitted {
     /// Blood whose landing point is within reach, ascending; the viewer's client decides which it has seen (15).
     pub blood: Vec<BloodId>,
     pub opened_trunks: Vec<ContainerId>,
+    pub lit_stations: Vec<StationId>,
 }
 
 impl Presentation {
@@ -425,6 +426,12 @@ impl Presentation {
             projectiles,
             effects,
             blood,
+            lit_stations: state
+                .station_lights
+                .keys()
+                .copied()
+                .filter(|id| near(Some(state.stations[id].position), 0.0))
+                .collect(),
             opened_trunks: state
                 .containers
                 .iter()

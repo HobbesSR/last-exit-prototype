@@ -181,6 +181,78 @@ try {
     hook.build.attackTotal = 12;
     return [...reload, testMeter(115)];
   }), ['0.000', '0.526', '0.333']);
+  // Exercise the production action strip and touch controls with both current and legacy content.
+  const actionStates = await page.evaluate(async () => {
+    const { renderHunterActions } = await import('/hunter-actions.js');
+    const { contentById } = await import('/shared/simulation/content.ts');
+    const { kitGuide, cardGuide, CardId } = await import('/shared/gladiator-cards.ts');
+    const rules = contentById('content-27');
+    const legacy = contentById('content-26');
+    const player = { ...window.data.player, kit: 'frost', cooldown: 0, attackCd: 4,
+      hunter: { ultimateUntil: 0, boostUntil: 0, lungeUntil: 0 },
+      build: { coolant: 50, attackTotal: 10, skillTotal: 100, ultimateCd: 0, banked: 0, recoverUntil: 0 } };
+    const render = () => {
+      renderHunterActions(player, 100, 20, true, false, rules);
+      const rows = document.querySelectorAll('#hunter-actions .hunter-action');
+      return { tank: rows[0].querySelector('.hunter-tank')?.textContent,
+        attack: rows[0].querySelector('strong').textContent,
+        skill: rows[1].querySelector('strong').textContent,
+        disabled: document.getElementById('skill').disabled,
+        hint: document.querySelector('.hunter-status').textContent };
+    };
+    window.renderIceFixture = () => { player.kit = 'frost'; player.cooldown = 0; player.build.coolant = 50; render(); };
+    const low = render();
+    player.hunter.firing = true; const spraying = render();
+    player.hunter.firing = false;
+    player.attackCd = 0;
+    player.build.coolant = 0; const dry = render();
+    player.build.coolant = 59; const almost = render();
+    player.build.coolant = 60; const ready = render();
+    player.cooldown = 20; const cooling = render();
+    player.kit = 'brawler'; player.build.followUntil = 110; const follow = render();
+    player.build.followUntil = 100; const expired = render();
+    return { low, spraying, dry, almost, ready, cooling, follow, expired,
+      currentSkill: kitGuide('brawler', rules.gladiators).skillTip,
+      oldSpray: kitGuide('frost', legacy.gladiators).weaponTip,
+      ice: kitGuide('frost', rules.gladiators).weaponTip,
+      cross: cardGuide('brawler', CardId.CROSS_STEP, rules.gladiators).description,
+      flywheel: cardGuide('brawler', CardId.FLYWHEEL, rules.gladiators).description };
+  });
+  assert.equal(actionStates.low.tank, 'Tank 25%');
+  assert.equal(actionStates.low.attack, '0.2s');
+  assert.equal(actionStates.low.skill, 'Low tank');
+  assert.equal(actionStates.low.disabled, true);
+  assert.equal(actionStates.spraying.attack, 'Spray 0.2s');
+  assert.equal(actionStates.dry.attack, 'Refill 1.0s');
+  assert.equal(actionStates.almost.tank, 'Tank 29%');
+  assert.equal(actionStates.almost.disabled, true);
+  assert.match(actionStates.low.hint, /pause fire to refill/i);
+  assert.equal(actionStates.ready.tank, 'Tank 30%');
+  assert.equal(actionStates.ready.disabled, false);
+  assert.equal(actionStates.cooling.skill, '1.0s');
+  assert.equal(actionStates.cooling.disabled, true);
+  assert.equal(actionStates.follow.skill, 'Quick step');
+  assert.equal(actionStates.follow.disabled, false);
+  assert.equal(actionStates.expired.disabled, true);
+  assert.match(actionStates.currentSkill, /one quarter/);
+  assert.doesNotMatch(actionStates.oldSpray, /coolant|tank/);
+  assert.match(actionStates.ice, /dry trigger/);
+  assert.match(actionStates.cross, /one quick half-step/);
+  assert.match(actionStates.flywheel, /at most one lunge/);
+  for (const viewport of [{ width: 900, height: 700 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 360, height: 640 }]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => window.renderIceFixture());
+    const fit = await page.locator('.hunter-tank').evaluate(el => {
+      const rect = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
+      return { text: el.textContent, visible: rect.width > 0 && rect.height > 0,
+        fits: el.scrollWidth <= el.clientWidth && rect.left >= row.left && rect.right <= row.right && rect.bottom <= row.bottom };
+    });
+    assert.deepEqual(fit, { text: 'Tank 25%', visible: true, fits: true }, `tank fits ${viewport.width}x${viewport.height}`);
+    if (process.env.ARENA_FEEDBACK_CAPTURE) {
+      await page.locator('#hunter-actions').screenshot({ path: `test-results/issue-2261/tank-${viewport.width}.png` });
+    }
+  }
+  await page.setViewportSize({ width: 900, height: 700 });
   // Render the runner's own projected status with the production HUD and current rules.
   const game = await createGame(4217, generatedMap(9), set);
   const frame = snapshot(game);
@@ -346,6 +418,7 @@ try {
   assert.ok(room.match.teleport(id, from.x, from.y));
   await live.waitForFunction(({ x, y }) => Math.hypot(window.arenaDebug().me.x - x, window.arenaDebug().me.y - y) < 40, from);
   assert.equal(await live.locator('#hunter-actions .hunter-action svg').count(), 3);
+  assert.deepEqual(await live.locator('#hunter-actions kbd').allTextContents(), ['FIRE', 'L SHIFT', 'Q']);
   assert.equal(await live.locator('#hunter-status li').count(), roster.gladiators.length);
   assert.match(await live.locator('#hunter-status').textContent(), /Pyromaniac/);
   assert.ok(await live.locator('#hunter-status img').evaluateAll(images => images.every(img => img.naturalWidth > 0)));
@@ -354,6 +427,9 @@ try {
   await live.keyboard.press('e');
   await live.locator('#hunter-station').waitFor({ timeout: 5000 });
   assert.equal(await live.locator('#hunter-station-title').textContent(), 'Station controls');
+  // Opening the panel alone must reach the server before any recovery or travel request.
+  await live.exposeFunction('stationIsLit', () => room.match.frame().litStations?.includes(from.id) === true);
+  await live.waitForFunction(() => window.stationIsLit(), null, { timeout: 5000 });
   await live.getByRole('button', { name: 'Begin recovery' }).click();
   await live.waitForFunction(() => window.arenaDebug().me.build.recoverUntil > window.arenaDebug().tick, null, { timeout: 5000 });
   assert.equal(await live.locator('#hunter-station').evaluate(el => el.open), true);
@@ -414,9 +490,9 @@ try {
   await live.waitForFunction(() => window.arenaDebug().me.build.heat >= 22, null, { timeout: 5000 });
   await capture(live, 'flamethrower');
   await live.mouse.up();
-  await live.keyboard.press('q');
+  await live.keyboard.press('ShiftLeft');
   await live.waitForFunction(() => window.arenaDebug().me.cooldown > 0, null, { timeout: 5000 });
-  await live.keyboard.press('r');
+  await live.keyboard.press('q');
   await live.waitForFunction(() => {
     const { tick, me } = window.arenaDebug();
     return me.hunter.ultimateUntil > tick && tick > me.hunter.ultimateAt + 8;

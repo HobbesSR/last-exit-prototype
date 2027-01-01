@@ -2,10 +2,11 @@
 use super::Context;
 use crate::math::distance;
 use crate::swept::{Shape, segment_shape_distance};
-use crate::tick::{ActorId, ActorKind, Point, Presence, StationKind, Tick};
+use crate::tick::{ActorId, ActorKind, BodyId, Point, Presence, StationKind, Tick};
 
-const RANGE: f64 = 192.0;
+pub(super) const RANGE: f64 = 192.0;
 const MARGIN: f64 = 2.0;
+const CORNER_LIMIT: usize = 8;
 const EDGES_PER_BOT: usize = 192;
 const EDGES_PER_TICK: usize = 1536;
 const PASS_TRIGGER_TICKS: u32 = 2;
@@ -101,6 +102,93 @@ fn clear_bodies(bodies: &[Body], a: Point, b: Point, radius: f64, actors_only: b
         .iter()
         .all(|body| (actors_only && !body.is_actor()) || body_clears_segment(body, a, b, radius))
 }
+
+/// Neighbouring actors' individual passing points often lie inside one another.
+/// Find the outside corners of the group in the direction of travel, so even
+/// the back row can contribute a waypoint without expanding the local graph.
+fn crowd_flanks(
+    ctx: &Context<'_>,
+    bodies: &[Body],
+    blocker: &Body,
+    waypoint: &Waypoint,
+    dir: Point,
+    radius: f64,
+    stalled: bool,
+) -> Option<[[Point; 2]; 2]> {
+    if bodies.len() < 3 || (!stalled && bodies.len() <= CORNER_LIMIT) {
+        return None;
+    }
+    let pos = waypoint.pos;
+    let project = |body: &Body| {
+        let [x, y] = origin(&body.shape);
+        let (dx, dy) = (x - pos[0], y - pos[1]);
+        let along = dx * dir[0] + dy * dir[1];
+        let across = dy * dir[0] - dx * dir[1];
+        let clearance = radius + MARGIN + shape_radius(&body.shape);
+        [
+            along - clearance,
+            along + clearance,
+            across - clearance,
+            across + clearance,
+        ]
+    };
+    let settled = |b: &Body| {
+        stalled
+            || b.actor_id
+                .and_then(|id| ctx.bodies.velocity(BodyId::Actor(id)))
+                .is_some_and(|[vx, vy]| vx * vx + vy * vy < 30.0 * 30.0)
+    };
+    if !settled(blocker) {
+        return None;
+    }
+    let [mut front, mut back, mut left, mut right] = project(blocker);
+    let mut nearby: Vec<_> = bodies
+        .iter()
+        .filter(|b| b.is_actor() && b.actor_id != blocker.actor_id && settled(b))
+        .map(project)
+        .collect();
+    let count = nearby.len();
+    loop {
+        let before = nearby.len();
+        nearby.retain(|&[a, b, l, r]| {
+            if b < 0.0 || a > back || b < front || l > right || r < left {
+                return true;
+            }
+            front = front.min(a);
+            back = back.max(b);
+            left = left.min(l);
+            right = right.max(r);
+            false
+        });
+        if nearby.len() == before {
+            break;
+        }
+    }
+    // Never run past an occupied objective, in particular a charging queue.
+    const PAD: f64 = 6.0;
+    let size = 1 + count - nearby.len();
+    if size < 3
+        || (!stalled && size <= CORNER_LIMIT)
+        || distance(pos, waypoint.destination) <= back + PAD
+    {
+        return None;
+    }
+    let flank = |side: f64| {
+        [(front - PAD).max(0.0), back + PAD].map(|along| {
+            [
+                pos[0] + dir[0] * along - dir[1] * side,
+                pos[1] + dir[1] * along + dir[0] * side,
+            ]
+        })
+    };
+    // Take the nearer flank, breaking ties to travel-relative right.
+    let mut sides = [right + PAD, left - PAD];
+    if sides[1].abs() < sides[0].abs() {
+        sides.swap(0, 1);
+    }
+    Some(sides.map(flank))
+}
+
 fn should_yield(ctx: &Context<'_>, id: ActorId, blocker: ActorId) -> bool {
     let rank = |actor: ActorId| {
         ctx.lexical
@@ -409,9 +497,10 @@ impl Detour {
             };
         }
 
-        // 3. Existing Detour.saved and Dijkstra graph search as first resort.
+        // 3. Keep a selected route until the way straight ahead opens or a leg fills.
         if let Some(old) = &mut self.saved
-            && old.generation == route_generation
+            && (old.generation == route_generation
+                || ctx.settings.avoidance && old.goal == destination)
             && distance(old.last, pos) < 64.0
             && distance(old.goal, destination) < 24.0
         {
@@ -431,12 +520,47 @@ impl Detour {
         self.saved = None;
         let mut budget_exhausted = false;
         if (ctx.view.tick as usize + idx).is_multiple_of(4) {
+            // A group too large for the corner sample needs a wide pass before
+            // contact. For smaller groups, give the lane time to clear first.
+            if ctx.settings.avoidance
+                && id.kind == ActorKind::Contestant
+                && moved.is_finite()
+                && let Some(blocker) = blocker
+                && let Some(flanks) = crowd_flanks(
+                    ctx,
+                    &bodies,
+                    blocker,
+                    &waypoint,
+                    dir,
+                    radius,
+                    self.blocked_ticks >= PASS_TRIGGER_TICKS,
+                )
+            {
+                for [entry, exit] in flanks {
+                    if distance(pos, exit) > RANGE + 64.0
+                        || check_edge(pos, entry, &mut used, edges) != Some(true)
+                        || check_edge(entry, exit, &mut used, edges) != Some(true)
+                    {
+                        continue;
+                    }
+                    self.saved = Some(Saved {
+                        goal: destination,
+                        last: pos,
+                        route: vec![entry, exit],
+                        generation: route_generation,
+                    });
+                    return Outcome {
+                        point: entry,
+                        blocked_retreat: None,
+                    };
+                }
+            }
             let mut nodes = vec![pos, goal];
             let mut nearest: Vec<_> = bodies.iter().collect();
             nearest.sort_by(|a, b| {
                 distance(pos, origin(&a.shape)).total_cmp(&distance(pos, origin(&b.shape)))
             });
-            for body in nearest.into_iter().take(8) {
+            for body in nearest.into_iter().take(CORNER_LIMIT) {
                 let [x, y, w, h] = body.shape.bounds();
                 let pad = radius + MARGIN + 1.0;
                 for px in [x - pad, x + w + pad] {

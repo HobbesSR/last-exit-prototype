@@ -148,7 +148,7 @@ try {
   const hookArena = await page.locator('#arena').boundingBox();
   await page.mouse.move(hookArena.x + hookArena.width * 700 / 800, hookArena.y + hookArena.height * 400 / 800);
   await page.locator('#arena').focus();
-  await page.keyboard.press('KeyQ');
+  await page.keyboard.press('ShiftLeft');
   await page.evaluate(() => document.querySelector('#step').click());
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const hook = JSON.parse(await page.locator('#recording').inputValue());
@@ -177,7 +177,7 @@ try {
     await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Tick 0'));
     await page.locator(selector).focus();
     // A number field accepts "e" and a select moves on an arrow, so only the text area takes E and arrows.
-    const typed = selector === '#recording' ? ['KeyD', 'ArrowRight', 'KeyQ', 'KeyE'] : ['KeyD', 'KeyQ'];
+    const typed = selector === '#recording' ? ['KeyD', 'ArrowRight', 'ShiftLeft', 'KeyE'] : ['KeyD', 'ShiftLeft'];
     for (const key of typed) await page.keyboard.down(key);
     await page.evaluate(() => document.querySelector('#step').click());
     for (const key of typed.toReversed()) await page.keyboard.up(key);
@@ -198,7 +198,7 @@ try {
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const focusRecord = JSON.parse(await page.locator('#recording').inputValue());
   assert.equal(focusRecord.trace[0].input.x, 0, 'focusing a form field clears held movement');
-  for (const key of ['KeyE', 'KeyQ']) {
+  for (const key of ['KeyE', 'ShiftLeft']) {
     await page.getByRole('button', { name: 'Start / Reset' }).click();
     await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Tick 0'));
     await page.locator('#arena').focus();
@@ -212,7 +212,7 @@ try {
     assert.equal(record.trace.length, 2, `held ${key} adds no extra Step clicks after button focus`);
     assert.equal(record.frames.length, 3, `held ${key} advances exactly the stepped ticks`);
     assert.equal(record.trace[0].input.interact, key === 'KeyE', `${key} pressed on the arena interacts only for E`);
-    assert.equal(record.trace[0].input.skill, key === 'KeyQ', `${key} pressed on the arena uses skill only for Q`);
+    assert.equal(record.trace[0].input.skill, key === 'ShiftLeft', `${key} pressed on the arena uses skill only for Left Shift`);
     assert.equal(record.trace[1].input.interact || record.trace[1].input.skill, false, `${key} is a one-shot press like the live client, not held`);
   }
   await page.getByRole('button', { name: 'Start / Reset' }).click();

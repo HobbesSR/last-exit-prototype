@@ -352,7 +352,10 @@ export function compileCatalog(textOf, assets = ART_ASSETS) {
 export const GROUND_WEAPON = Object.freeze({ size: 36, pipY: 19 });
 
 // Transit platform colors shared by arena art and its compact map marker.
-export const TRANSIT_ART = Object.freeze({ body: 0x274c57, edge: 0x9bd6e6 });
+export const TRANSIT_ART = Object.freeze({
+  body: 0x274c57, edge: 0x9bd6e6,
+  light: 0xffc458, lamp: 0xfff9c9, bezel: 0x563d2c,
+});
 
 // Minimap LOD. Use the bound world skin's reduced ink even when a binding
 // changes skins. Dimensions here are in minimap pixels.

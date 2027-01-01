@@ -156,7 +156,7 @@ pub struct Actor {
     /// Frost is banked by source. Only the strongest current slow affects movement.
     pub frost: Vec<super::gladiators::Frost>,
     /// Credit a slam to the actor who most recently launched this body.
-    pub launched_by: Option<Aggression>,
+    pub launched_by: Option<PunchLaunch>,
     pub slam_at: Tick,
     pub projector: Option<super::projector::Projector>,
     pub dash: Option<Dash>,
@@ -196,6 +196,14 @@ pub enum WeaponKind {
 pub struct Aggression {
     pub source: ActorId,
     pub expires_at: Tick,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
+pub struct PunchLaunch {
+    pub source: ActorId,
+    pub expires_at: Tick,
+    /// The other runner hit by this Scissor step, even if their slam settles first.
+    pub other_target: Option<ActorId>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Layout, PartialEq)]
@@ -324,12 +332,13 @@ pub struct Trap {
 #[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum TrapKind {
     /// Once lit, it blows at `ready_at`.
-    Mine {
-        spent: bool,
-        warning: bool,
-    },
+    Mine { spent: bool, warning: bool },
     Turret {
         aiming: bool,
+        /// Zero when stowed. Otherwise the first tick at full extension.
+        deployed_at: Tick,
+        /// Zero while tracking. Starts on the first tick without a target.
+        retract_at: Tick,
     },
     Flame {
         offset: Tick,
@@ -490,6 +499,8 @@ pub struct State {
     pub gates: BTreeMap<GateId, Gate>,
     pub traps: BTreeMap<TrapId, Trap>,
     pub stations: BTreeMap<StationId, Station>,
+    /// The first dark tick for each illuminated transit station.
+    pub station_lights: BTreeMap<StationId, Tick>,
     pub containers: BTreeMap<ContainerId, Container>,
     /// Explosive barrel props keyed by their `BodyId::Prop` numeric ID (#1739). Empty when none exist.
     pub barrels: BTreeMap<u32, Barrel>,

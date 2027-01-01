@@ -41,6 +41,12 @@ viewer sees the exposed part of the mesh independently of the moving spider.
 Trap, spray, wave and security camera fields clip against the viewer's known
 cover, including remembered gates.
 
+A viewer sees the lamps only while the station is in sight (#2261).
+An occupied panel, a recovery or an inbound trip can illuminate the
+same pad. The lamps identify neither the hunter nor the destination
+of a hunter standing there. [24](24-networking-privacy.md#station-lamps-turret-motion-and-coolant-wire-39-2261)
+defines the projection.
+
 The station map uses the known city outline and station locations, the chosen
 route and the wall. Until departure the player still occupies the arena.
 During a trip, the camera and minimap trace the route over terrain. The
@@ -65,9 +71,21 @@ case reach (#1978). A usable charger or extraction takes priority. A full
 cell at a charger or an exhausted exit leaves the trunk available. Cases,
 trunks, gates and manual pickups compete by distance. A visible solid prop
 or closed gate blocking the spill suppresses the trunk hint. The client marks an
-opened hatch only while its rear is visible, with the car's open boot at full size. Bots learn the rear marker by
+opened hatch once its rear has been seen open, with the car's open boot at full size.
+The last observed trunk state stays in fog and beyond transport reach. A hidden
+opening is learned only when the rear comes into sight. Bots learn the rear marker by
 sight and approach from the usable side. They skip spills blocked by surveyed
 terrain, remembered closed gates or visible props. See [27.2](27.2-tick-architecture.md).
+
+Traps retain the hardware and pose last observed in sight. Hidden movement,
+activation and spending do not update that observation. Re-sighting refreshes
+the hardware, and seeing an old location empty removes its remembered pose.
+Remembered hardware is shaded and frozen. Attack fields, fuse warnings and
+spider silk require current exposure. A remembered spider body stays at its last
+visible pose. A dormant spider's unseen body is never drawn. This presentation
+memory belongs to the viewed player, map and forward playback history. A new
+map, connection, camera cut or replay seek clears it. An omniscient view uses
+current state and supplies no player memory.
 
 Contestants know only the map geometry and features they have discovered (#275); gladiators have full map access. The contestant minimap reflects this by clipping terrain to discovered coarse cells and drawing stations, chargers, and exits only when discovered (#274), while gladiators and directed viewers retain full map access. The server authoritatively tracks coarse grid discovery (192 world units, 4x4 map cells) for every active contestant, sampling every 10 ticks staggered by player (`shared/discovery.ts`).
 

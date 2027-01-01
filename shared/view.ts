@@ -4,7 +4,7 @@ import { contains, overlaps, prepare, type Prepared } from './shape-queries.ts';
 import type { Shape } from './shape.ts';
 import type { VisibilityPoint } from './sight.ts';
 import { bloodLanded, bloodRemains } from './blood.ts';
-import type { BloodDrop, Building, Cell, CollisionMap, Decal, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Vec2, ViewBounds, World } from './types.ts';
+import type { BloodDrop, Building, Cell, CollisionMap, Decal, GameMap, Gate, GateId, ObservedGate, PlayableArea, Player, Roof, Tick, Trap, TrapId, Vec2, ViewBounds, World } from './types.ts';
 import { hypot } from './math.ts';
 
 /** A gate as last seen, kept per client so an unobserved gate is drawn stale rather than current. */
@@ -117,6 +117,51 @@ export function observeExits(exits: readonly Vec2[], exitSlots: readonly number[
     return seen.state;
   });
 }
+
+/** Static trunks retain the opened state seen at their rear, including outside transport reach. */
+export function observeTrunks(points: readonly (Vec2 & { index: number })[], opened: readonly number[] | undefined,
+  lit: (x: World, y: World) => boolean, memory: Map<number, boolean>): number[] {
+  const current = new Set(opened);
+  return points.filter(point => {
+    const seen = observed(memory, point.index, lit(point.x, point.y) ? current.has(point.index) : undefined, false);
+    remember(memory, point.index, seen);
+    return seen.state;
+  }).map(point => point.index);
+}
+
+/** A frozen hardware observation. Its clock and pose cannot advance from hidden live state. */
+export type RememberedTrap = Trap & { remembered: true; lastSeenTick: Tick };
+
+/** Learn only visible traps, retaining their last pose until that spot is seen empty or updated. */
+export function observeTraps(traps: readonly Trap[], tick: Tick, lit: (x: World, y: World) => boolean,
+  memory: Map<TrapId, RememberedTrap>, pose: (trap: Trap, tick: Tick) => Vec2 = trap => trap): (Trap | RememberedTrap)[] {
+  const visible = new Set<TrapId>();
+  const shown: (Trap | RememberedTrap)[] = [];
+  for (const trap of traps) {
+    const at = pose(trap, tick);
+    const bodyExposed = !trap.web || trap.awake || hypot(trap.x - trap.homeX, trap.y - trap.homeY) > 20;
+    if (!bodyExposed || !lit(at.x, at.y)) {
+      // Exposed silk is independent of the mobile body and never learns that body's pose.
+      const web = trap.web;
+      if (web && [{ x: trap.homeX, y: trap.homeY }, web.seamA, web.seamB, web.footA, web.footB, web.trip]
+        .some(point => lit(point.x, point.y))) shown.push(trap);
+      continue;
+    }
+    visible.add(trap.id);
+    const snapshot: RememberedTrap = { ...trap, remembered: true, lastSeenTick: tick };
+    if (trap.web) snapshot.web = structuredClone(trap.web);
+    memory.set(trap.id, snapshot);
+    shown.push(trap);
+  }
+  for (const [id, trap] of memory) {
+    if (visible.has(id)) continue;
+    const at = pose(trap, trap.lastSeenTick);
+    if (lit(at.x, at.y)) memory.delete(id);
+    else shown.push(trap);
+  }
+  return shown;
+}
+
 /**
  * The blood decals a fogged view knows of at `tick` (13 F-23, 15, 17.8 LR9): each landed decal it sees lit now is
  * learned, and a learned one stays known out of sight and out of reach until it leaves at its `until` tick. Only where a

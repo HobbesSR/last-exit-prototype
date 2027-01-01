@@ -129,6 +129,13 @@ pub enum CombatIntent {
 }
 
 impl Combat {
+    pub(super) fn station_light_ticks(&self) -> Tick {
+        self.rules
+            .gladiators
+            .as_ref()
+            .map_or(0, |roster| roster.tuning.station_light_ticks)
+    }
+
     pub fn prepare(
         &self,
         view: &IntakeView<'_>,
@@ -778,7 +785,7 @@ impl Mechanics for Combat {
         commit: &mut Commit,
     ) -> BTreeMap<SpawnKey, Spawn> {
         let tick = view.tick;
-        let spawns = placement::place(state, view, &self.items, &self.respawn, placement, commit);
+        let spawns = placement::place(state, view, self, placement, commit);
         let charging = std::mem::take(&mut commit.charging);
         self.interactions
             .charge(state, tick, charging, &self.items, commit);

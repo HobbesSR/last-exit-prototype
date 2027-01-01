@@ -59,7 +59,7 @@ test('content-13 keeps the dedicated tool slot empty through setup and input', a
   assert.equal(now(s, p).selectedSlot, 4);
 });
 
-test('oversized ground throwables load cleanly and split into a full Q stack (#1588)', async t => {
+test('oversized ground throwables load cleanly and split into a full tool stack (#1588)', async t => {
   const groundGrenades = { id: 'grenades-4', kind: 'tool', tool: 'explosive-grenade', count: 4, x: 120, y: 200 };
   const map = { ...arena(), items: [groundGrenades] };
   const s = await createGame(17, map, { ...structuredClone(contentById(CONTENT_ID)),

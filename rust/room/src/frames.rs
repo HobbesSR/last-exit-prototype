@@ -170,6 +170,7 @@ pub struct Frame {
     pub projectiles: Vec<Projectile>,
     pub effects: Vec<Effect>,
     pub opened_trunks: Vec<u32>,
+    pub lit_stations: Vec<String>,
     pub events: Vec<Event>,
     pub blood: Vec<Blood>,
     pub item_serial: Option<u32>,
@@ -998,6 +999,11 @@ impl Frames {
                 .filter(|(_, container)| container.opened && variant(container.kind).is_none())
                 .map(|(id, _)| id.0)
                 .collect(),
+            lit_stations: state
+                .station_lights
+                .keys()
+                .map(|id| self.opening.stations[id.0 as usize].id.clone())
+                .collect(),
             events: self.stage.events.clone(),
             blood: state
                 .blood
@@ -1025,7 +1031,7 @@ pub struct Recorder {
 }
 
 /// A frame's members in recorded order.
-pub const MEMBERS: [&str; 22] = [
+pub const MEMBERS: [&str; 23] = [
     "version",
     "duration",
     "tick",
@@ -1041,6 +1047,7 @@ pub const MEMBERS: [&str; 22] = [
     "projectiles",
     "effects",
     "openedTrunks",
+    "litStations",
     "events",
     "blood",
     "itemSerial",
@@ -1094,6 +1101,9 @@ impl Recorder {
         self.member("effects", &frame.effects);
         if !frame.opened_trunks.is_empty() {
             self.member("openedTrunks", &frame.opened_trunks);
+        }
+        if !frame.lit_stations.is_empty() {
+            self.member("litStations", &frame.lit_stations);
         }
         self.member("events", &frame.events);
         if !frame.blood.is_empty() {

@@ -54,13 +54,13 @@ try {
   const tool = page.locator('#equipment-slots .tool-slot');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Dash'));
   assert.match(await tool.getAttribute('aria-label'), /Dash/);
-  assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
+  assert.equal(await tool.locator('.slot-number').textContent(), 'Shift');
   assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), 'READY');
 
   const before = await page.evaluate(() => ({ x: window.arenaDebug().me.x, y: window.arenaDebug().me.y, tick: window.arenaDebug().tick }));
   await page.mouse.move(960, 400);
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
   await page.waitForFunction(() => {
     const slot = document.querySelector('#equipment-slots .tool-slot');
@@ -84,7 +84,7 @@ try {
     x: window.arenaDebug().me.x,
   }));
   await page.mouse.move(960, 400);
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.getElementById('skill')?.disabled === true);
   await page.waitForFunction(
     ({ tick, startX }) => window.arenaDebug().tick >= tick + 8 && window.arenaDebug().me.x > startX + 20,

@@ -284,6 +284,83 @@ test('the warning, fire and camera flash stop at cover and refresh when the know
   assert.deepEqual(beam(flash), onset, 'resampling a player frame restores the same flash');
 });
 
+test('remembered trap hardware stays shaded and frozen without live danger fields', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const { g, calls: effects } = recorder(), bodies = [];
+  const images = { begin() {}, end() {}, draw(...args) { bodies.push(args); } };
+  const view = { tick: 500, alpha: .75, zoom: 1.12, lit: () => false, nearView: () => true,
+    shine: (_x, _y, color = 0xffffff) => color };
+  const trap = { x: 100, y: 100, homeX: 100, homeY: 100, heading: 1, remembered: true, lastSeenTick: 15 };
+  drawTraps(g, g, images, [{ ...trap, kind: 'mine', warning: true, cooldown: 1 },
+    { ...trap, kind: 'flame', firing: true }, { ...trap, kind: 'spider', x: 130 }], view);
+  assert.equal(bodies.length, 4, 'mine, flame hardware and the old spider pose remain');
+  assert.ok(bodies.every(args => args[8].alpha === .55), 'remembered hardware falls into shade');
+  assert.deepEqual(effects, [], 'old fuse, flame field and home ring stay quiet');
+  bodies.length = 0;
+  drawTraps(g, g, images, [{ ...trap, kind: 'mine', spent: true }, { ...trap, kind: 'mine', remembered: false }], view);
+  assert.deepEqual(bodies, [], 'observed spent traps and unobserved live traps remain hidden');
+
+  const web = { seamA: { x: 0, y: -15 }, seamB: { x: 0, y: 15 }, footA: { x: 110, y: -66 },
+    footB: { x: 110, y: 66 }, trip: { x: 75, y: 162 }, crawlTicks: 10 };
+  const spider = { ...trap, kind: 'spider', x: 60, y: 0, homeX: 60, homeY: 0, web, awake: true, emergeAt: 20 };
+  drawTraps(g, g, images, [spider], view);
+  const old = structuredClone(bodies);
+  assert.equal(bodies[0][3], 30, 'emergence holds its last seen pose');
+  bodies.length = 0;
+  drawTraps(g, g, images, [spider], { ...view, tick: 900, alpha: 0 });
+  assert.deepEqual(bodies, old, 'hidden elapsed time cannot move the spider');
+  assert.deepEqual(effects, [], 'hidden silk cannot acquire a warning');
+});
+
+test('a seen transit platform lights only while the server reports attendance or arrival', async () => {
+  const { drawStationLights } = await import('../public/frame-drawing.js');
+  const { g, calls } = recorder();
+  const stations = [{ id: 'surface', x: 100, y: 80 }, { id: 'hidden', x: 300, y: 80 }];
+  const view = { lit: x => x < 200, nearView: () => true };
+  drawStationLights(g, stations, ['hidden'], view);
+  drawStationLights(g, stations, undefined, view);
+  assert.deepEqual(calls, []);
+  drawStationLights(g, stations, ['surface', 'hidden'], view);
+  assert.equal(calls.filter(([op]) => op === 'strokeRoundedRect').length, 1);
+  assert.equal(calls.filter(([op, args]) => op === 'fillRoundedRect' && args[2] === 8).length, 6);
+});
+
+test('the turret rises from the hatch, holds, reverses continuously and freezes out of sight', async () => {
+  const { drawTraps } = await import('../public/frame-drawing.js');
+  const trap = { kind: 'turret', x: 100, y: 100, deployedAt: 20 };
+  const render = (tick, state = {}) => {
+    const bodies = [];
+    const images = { begin() {}, end() {}, draw(binding, w, h, x, y, angle, ink, shadow, opts) {
+      bodies.push([binding.asset, opts.scale ?? 1, x, y]);
+    } };
+    drawTraps(null, null, images, [{ ...trap, ...state }], {
+      tick, alpha: tick % 1, nearView: () => true, lit: () => !state.remembered, shine: () => 0xffffff,
+    });
+    return bodies;
+  };
+  const closed = render(10), halfway = render(15), open = render(20, { aiming: true });
+  assert.deepEqual(closed.map(([asset]) => asset), ['trap-hatch']);
+  assert.deepEqual(halfway.map(([asset]) => asset), ['trap-hatch', 'trap-turret-base', 'trap-turret-barrel']);
+  assert.ok(halfway[2][1] > 0 && halfway[2][1] < halfway[1][1] && halfway[1][1] < 1);
+  assert.deepEqual(open.map(([asset]) => asset), ['trap-turret-base', 'trap-turret-barrel']);
+  assert.deepEqual(render(40, { retractAt: 40 }), open);
+  assert.deepEqual(render(45, { retractAt: 40 }), halfway);
+  assert.deepEqual(render(45, { deployedAt: 50 }), halfway);
+  assert.deepEqual(render(50, { retractAt: 40 }), closed);
+  assert.deepEqual(render(500, { lastSeenTick: 15.5, remembered: true }), render(15.5));
+  const shot = { cooldown: defaultContent().traps.turret.cooldown, aiming: true };
+  assert.deepEqual(render(500, { ...shot, lastSeenTick: 20.25, remembered: true }), render(20.25, shot));
+});
+
+test('known opened trunks draw through fog while their interaction hint still needs sight', () => {
+  const { g, calls } = recorder();
+  const point = { index: 0, x: 100, y: 100, normal: { x: 1, y: 0 } };
+  const view = { lit: () => false, nearView: () => true, light: () => 0xffffff };
+  drawOpenedTrunks(g, [point], [0], view);
+  assert.ok(calls.length > 0, 'the hatch is drawn beneath the normal static fog shade');
+  assert.equal(nearbyTrunk([point], { role: 'contestant', status: 'active', x: 105, y: 100 }, view), undefined);
+});
+
 test('trap hardware uses the cached view pen and low LOD omits it', async () => {
   const { drawTraps } = await import('../public/frame-drawing.js');
   const { cachedPenWidth } = await import('../public/silhouette-pen.js');

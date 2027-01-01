@@ -173,7 +173,7 @@ test('a wall between a contestant and the rear blocks an explicit search', async
   assert.deepEqual(stateOf(s).items, []);
 });
 
-test('a container hook equips in the Q slot, reels toward a wall and cancels on Q', async t => {
+test('a container hook equips in the tool slot, reels toward a wall and cancels on a second press', async t => {
   const site = { ...container('tool-case', 160, 200, 'starred-case'), schedule: 'general', labels: ['tool'] };
   const map = arena([site]);
   map.obstacles.push({ id: 'hook-wall', x: 300, y: 120, w: 24, h: 160 });

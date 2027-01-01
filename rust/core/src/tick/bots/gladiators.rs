@@ -126,7 +126,7 @@ pub(super) fn combat(
         return;
     };
     let ready = tick >= actor.deadlines.weapon_ready_at;
-    let skill = tick >= actor.deadlines.skill_ready_at;
+    let skill = tick >= actor.deadlines.skill_ready_at || tick < h.follow_until;
     let ultimate = tick >= h.ultimate_ready_at;
     match actor.kit {
         Some(Kit::Pyromaniac) if tick >= h.ultimate_until => {

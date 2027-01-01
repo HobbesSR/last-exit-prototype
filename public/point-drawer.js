@@ -405,7 +405,7 @@ export class PointImages {
     return placement;
   }
   /** Draw one point: `binding`, box size `w`×`h` (footprint when omitted), pose, role context and `shadow` (`{ color, tiers }`). */
-  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1, under = null } = {}) {
+  draw(binding, w, h, x, y, angle, context, shadow, { lod = 'high', tint = 0xffffff, alpha = 1, scale = 1, under = null } = {}) {
     count('calls.pointDraw');
     const entry = this.catalog.get(binding.asset);
     const back = under ? this.catalog.get(under.asset) : null;
@@ -413,7 +413,7 @@ export class PointImages {
     const shadowTier = (binding.shadow ?? under?.shadow)?.tier ?? null;
     const shadowSpec = shadowTier && shadow?.tiers ? shadow.tiers[shadowTier] : null;
     const t = this.texture(entry, w, h, context, lod, back, shadowTier, shadowSpec);
-    if (t.key === LOW_ATLAS_KEY && angle === 0 && this.scene.add.blitter) {
+    if (t.key === LOW_ATLAS_KEY && angle === 0 && scale === 1 && this.scene.add.blitter) {
       if (!this.blitter) {
         this.blitter = this.scene.add.blitter(0, 0, LOW_ATLAS_KEY);
         this.layer.add(this.blitter);
@@ -446,23 +446,25 @@ export class PointImages {
         skey: null, sox: null, soy: null, sscale: null, sx: null, sy: null, sangle: null, scolor: null, salpha: null, svis: null,
       };
     }
+    // Scale the cached picture and its cast together without rasterising each pose.
+    const size = t.scale * scale;
     if (t.shadowKey && shadowSpec) {
       this.anyShadows = true;
-      const skey = t.shadowKey, ss = t.scale;
+      const skey = t.shadowKey, shadowAlpha = shadowSpec.alpha * alpha;
       if (s.skey !== skey) { cast.setTexture(skey); s.skey = skey; }
       if (s.sox !== t.shadowOriginX || s.soy !== t.shadowOriginY) { cast.setOrigin(t.shadowOriginX, t.shadowOriginY); s.sox = t.shadowOriginX; s.soy = t.shadowOriginY; }
-      if (s.sscale !== ss) { cast.setScale(ss); s.sscale = ss; }
+      if (s.sscale !== size) { cast.setScale(size); s.sscale = size; }
       if (s.sx !== x || s.sy !== y) { cast.setPosition(x, y); s.sx = x; s.sy = y; }
       if (s.sangle !== angle) { cast.setRotation(angle); s.sangle = angle; }
       if (s.scolor !== shadow.color) { cast.setTint(shadow.color); s.scolor = shadow.color; }
-      if (s.salpha !== shadowSpec.alpha) { cast.setAlpha(shadowSpec.alpha); s.salpha = shadowSpec.alpha; }
+      if (s.salpha !== shadowAlpha) { cast.setAlpha(shadowAlpha); s.salpha = shadowAlpha; }
       if (!s.svis) { cast.setVisible(true); s.svis = true; }
     } else if (s.svis !== false) {
       cast.setVisible(false); s.svis = false;
     }
     if (s.key !== t.key || s.frame !== t.frame) { image.setTexture(t.key, t.frame); s.key = t.key; s.frame = t.frame; }
     if (s.ox !== t.originX || s.oy !== t.originY) { image.setOrigin(t.originX, t.originY); s.ox = t.originX; s.oy = t.originY; }
-    if (s.scale !== t.scale) { image.setScale(t.scale); s.scale = t.scale; }
+    if (s.scale !== size) { image.setScale(size); s.scale = size; }
     if (s.x !== x || s.y !== y) { image.setPosition(x, y); s.x = x; s.y = y; }
     if (s.angle !== angle) { image.setRotation(angle); s.angle = angle; }
     if (s.tint !== tint) { image.setTint(tint); s.tint = tint; }

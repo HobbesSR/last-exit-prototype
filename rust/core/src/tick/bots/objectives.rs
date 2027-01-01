@@ -150,7 +150,7 @@ impl Pursuit {
 const MEDKIT_LINE: f64 = 65.0;
 
 /// Health once the pending bleed has drained: what a bot judges its health by (B-06).
-fn after_bleed(vitals: &Vitals) -> f64 {
+pub(super) fn after_bleed(vitals: &Vitals) -> f64 {
     vitals.health.current - vitals.bleed.map_or(0.0, |bleed| bleed.pending)
 }
 
@@ -591,7 +591,13 @@ pub(super) fn choose(
         Some(Goal::Loot(target)) => Some(target),
         _ => None,
     };
-    let in_loot_range = |target, at| nearby_loot(pos, at, previous_loot == Some(target));
+    // Range selects a new errand. A real route around a wall can initially
+    // increase both distance and backtracking. Keep the same progress clock
+    // until the item is lost, outranked, unreachable or stalled.
+    let in_loot_range = |target, at| {
+        let retained = previous_loot == Some(target);
+        ctx.settings.avoidance && retained || nearby_loot(pos, at, retained)
+    };
     let loot = if item_rules.switches.dedicated_tool_slot && pursuing_battery && free_slots <= 1 {
         None
     } else if actor.channel.is_none() && enemy.is_none_or(|d| d > 250.0) {

@@ -586,6 +586,7 @@ impl Player {
                 primed: h.primed,
                 trigger_down: c.handover.is_none() && h.trigger_down,
                 heat: h.heat,
+                coolant: h.coolant,
                 locked_until: h.locked_until,
                 ammo: h.ammo.into(),
                 reload_until: h.reload_until,
@@ -630,6 +631,8 @@ pub struct Trap {
     pub cooldown: Tick,
     pub spent: bool,
     pub aiming: Option<bool>,
+    pub deployed_at: Option<Tick>,
+    pub retract_at: Option<Tick>,
     pub firing: Option<bool>,
     pub warning: Option<bool>,
     /// Who a spider holds, or null; absent for any other trap.
@@ -674,6 +677,8 @@ impl Trap {
             cooldown: remaining(trap.ready_at, tick),
             spent: authored.spent,
             aiming: None,
+            deployed_at: None,
+            retract_at: None,
             firing: None,
             warning: None,
             target_id: None,
@@ -687,9 +692,15 @@ impl Trap {
                 // Absent until it is lit.
                 record.warning = warning.then_some(true);
             }
-            core::TrapKind::Turret { aiming } => {
+            core::TrapKind::Turret {
+                aiming,
+                deployed_at,
+                retract_at,
+            } => {
                 record.kind = TrapKind::Turret;
                 record.aiming = Some(aiming);
+                record.deployed_at = (deployed_at > 0).then_some(deployed_at);
+                record.retract_at = (retract_at > 0).then_some(retract_at);
             }
             core::TrapKind::Flame {
                 warning, firing, ..

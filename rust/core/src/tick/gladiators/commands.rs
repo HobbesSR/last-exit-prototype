@@ -144,8 +144,14 @@ impl Cast<'_> {
             }
             self.reload();
         } else if input.skill && !self.locked() {
-            if tick >= self.actor.deadlines.skill_ready_at && !self.stunned() {
-                self.set_skill(writes);
+            let follow = self.kit == Kit::Brawler && tick < self.hunter.follow_until;
+            let ready = tick >= self.actor.deadlines.skill_ready_at || follow;
+            if ready && !self.stunned() && self.spend_coolant(|tank| tank.spike_cost) {
+                if follow {
+                    self.hunter.skill_at = tick;
+                } else {
+                    self.set_skill(writes);
+                }
                 if matches!(self.kit, Kit::Brawler | Kit::Pyromaniac) {
                     self.hunter.boost_until = Pursuit::boost_end(
                         self.kit,
@@ -154,7 +160,7 @@ impl Cast<'_> {
                         &mut self.hunter.follow_until,
                     );
                     self.hunter.boost_aim = Pursuit::direction(self.kit, input.movement, self.aim);
-                    self.hunter.boost_refund = true;
+                    self.hunter.boost_refund = !follow;
                     if self.kit == Kit::Pyromaniac && self.hunter.rank(card::AIR_INTAKE) > 0.0 {
                         self.hunter.heat = (self.hunter.heat - 30.0).max(0.0);
                     }
@@ -206,6 +212,7 @@ impl Cast<'_> {
             }
             Kit::Brawler => {
                 h.lunges = 3;
+                h.flywheel_used = false;
                 h.charge_at = 0;
             }
             _ => unreachable!(),
@@ -233,19 +240,39 @@ impl Cast<'_> {
             .insert(self.id, self.tick.saturating_add(cooldown));
     }
 
+    // Only the spray kit has a tank. Debit an accepted cast once, even on a miss.
+    fn spend_coolant(&mut self, cost: impl FnOnce(IceTank) -> u32) -> bool {
+        let Some(remaining) = &mut self.hunter.coolant else {
+            return true;
+        };
+        let cost = cost(self.tuning.ice.tank.expect("tank for this hunter"));
+        if *remaining < cost {
+            return false;
+        }
+        *remaining -= cost;
+        true
+    }
+
     fn interact(
         &self,
         source: CommandSource,
         intents: &mut Vec<CombatIntent>,
         writes: &mut Intake,
     ) {
-        let Some(intent) = InteractionIntent::from_input(self.input) else {
-            return;
-        };
         let busy = self.input.movement != [0.0; 2]
             || self.input.attack
             || self.input.skill
             || self.input.ultimate;
+        let Some(intent) = InteractionIntent::from_input(self.input) else {
+            if self.input.station_open && !busy && !self.locked() && !self.stunned() {
+                intents.push(CombatIntent::Interaction(
+                    self.id,
+                    source,
+                    InteractionIntent::Attend,
+                ));
+            }
+            return;
+        };
         if self.locked()
             || self.stunned()
             || (self.input.recover && (busy || self.hunter.recovery_station.is_some()))
@@ -281,16 +308,22 @@ impl Cast<'_> {
                         self.hunter.reach = ice.spike_range;
                     }
                     fire(Attack::Shatter);
-                } else if held {
-                    if ready {
+                } else if ready {
+                    if held && self.spend_coolant(|tank| tank.spray_cost) {
                         self.mark_attack(1, self.cadence(card::COLD_RETURN), writes);
+                        self.hunter.firing = freeze.is_some();
                         fire(if freeze.is_some() {
                             Attack::Spray
                         } else {
                             Attack::Rivet
                         });
+                    } else if let (Some(tank), Some(left)) =
+                        (self.tuning.ice.tank, &mut self.hunter.coolant)
+                    {
+                        *left = left.saturating_add(tank.regen_per_tick).min(tank.capacity);
                     }
-                    self.hunter.firing = freeze.is_some() && self.hunter.attack_kind == 1;
+                } else {
+                    self.hunter.firing = held && freeze.is_some() && self.hunter.attack_kind == 1;
                 }
             }
             Kit::Hook => {

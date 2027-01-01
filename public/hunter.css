@@ -81,6 +81,18 @@
 .hunter-action.engaged { border-color: var(--ui-info); }
 .hunter-action.engaged svg,
 .hunter-action.engaged strong { color: var(--ui-info); }
+.hunter-tank {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding-bottom: 5px;
+  background: linear-gradient(to right, var(--ui-info) calc(var(--tank) * 100%), var(--ui-line-strong) 0) left bottom / 100% 3px no-repeat;
+  color: var(--ui-info);
+  font: 700 10px var(--ui-font-mono);
+  white-space: nowrap;
+}
+.hunter-tank.low, .hunter-action.low strong, .hunter-action.low svg { color: var(--ui-warning); }
+.hunter-action.low::after { background: var(--ui-warning); }
+.hunter-tank[hidden] { display: none; }
 .hunter-status {
   grid-column: 1 / -1;
   justify-self: end;
@@ -229,7 +241,7 @@
   .hunter-upgrades { grid-column: auto; }
   #hunter-actions { grid-template-columns: 1fr; gap: 2px; }
   .hunter-action {
-    grid-template-columns: 18px 24px minmax(68px, 1fr) auto;
+    grid-template-columns: 18px 40px minmax(68px, 1fr) auto;
     grid-template-rows: 20px;
     padding: 4px 6px;
     font-size: 10px;
@@ -237,6 +249,7 @@
   .hunter-action span, .hunter-action strong { grid-column: auto; }
   .hunter-action svg { width: 16px; height: 16px; }
   .hunter-action strong, .hunter-action kbd { font-size: 9px; }
+  .hunter-tank { font-size: 9px; }
   .hunter-action kbd { justify-self: start; padding: 0; border: none; }
   .hunter-status { font-size: 10px; }
   .hunter-station { padding: 14px; }

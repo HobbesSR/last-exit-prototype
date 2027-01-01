@@ -21,7 +21,7 @@ export const actorWord = (kind: 'contestant' | 'gladiator', seat: number): numbe
 /** An input with nothing pressed. */
 export const emptyInput = (): Input => ({ movement: [0, 0], aim: null, attack: false, utilitySlot: null, skill: false,
   interact: false, target: null, slot: null, moveSlot: null, drop: null, reload: false, dropAmmo: null, transit: null,
-  ultimate: false, recover: false, draft: null });
+  ultimate: false, recover: false, stationOpen: false, draft: null });
 
 // ---------------------------------------------------------------------------
 // Folding a change list into a snapshot (`Snapshot::apply`)
@@ -65,7 +65,8 @@ export function foldChanges(snapshot: Snapshot, tick: Tick, changes: Changes, di
     else throw new RangeError(`tick-codec: ${entityName(gone.kind)} is never removed`);
   }
   const state: State = { actors: upsert(s.actors, changes.actors), items, projectiles, hooks, gates: upsert(s.gates, changes.gates),
-    traps: upsert(s.traps, changes.traps), stations: s.stations, containers: upsert(s.containers, changes.containers), barrels,
+    traps: upsert(s.traps, changes.traps), stations: s.stations, stationLights: changes.stationLights,
+    containers: upsert(s.containers, changes.containers), barrels,
     exits: changes.exits.length ? changes.exits : s.exits, sensors: s.sensors, hazardX: changes.hazardX ?? s.hazardX,
     blood, bloodThrown: Math.max(s.bloodThrown, (changes.blood.at(-1)?.id ?? -1) + 1) };
   const poses = new Map(snapshot.poses.map(p => [bodyKey(p.id), p] as const));

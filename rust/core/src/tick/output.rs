@@ -18,8 +18,8 @@ use super::apply::{Event, Fact, Lifecycle, Synced};
 use super::solve::{Bodies, Solved};
 use super::{
     Actor, ActorId, Barrel, Blood, BloodId, BodyId, Container, ContainerId, Entity, Extraction,
-    Gate, GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State, Tick,
-    Trap, TrapId,
+    Gate, GateId, GroundItem, Hook, HookId, ItemId, Point, Projectile, ProjectileId, State,
+    StationId, Tick, Trap, TrapId,
 };
 
 /// A body that moved without the solver, so a viewer must not interpolate across it.
@@ -55,6 +55,8 @@ pub struct Changes {
     pub hooks: BTreeMap<HookId, Hook>,
     pub gates: BTreeMap<GateId, Gate>,
     pub traps: BTreeMap<TrapId, Trap>,
+    /// The complete set, so expiry also clears the last illuminated station.
+    pub station_lights: BTreeMap<StationId, Tick>,
     /// Containers that opened in the tick.
     pub containers: BTreeMap<ContainerId, Container>,
     /// Explosive barrels whose fuse changed in the tick.
@@ -94,6 +96,7 @@ impl Snapshot {
         state.hooks.extend(changes.hooks.clone());
         state.gates.extend(changes.gates.clone());
         state.traps.extend(changes.traps.clone());
+        state.station_lights.clone_from(&changes.station_lights);
         state.containers.extend(changes.containers.clone());
         state.barrels.extend(changes.barrels.clone());
         if !changes.exits.is_empty() {
@@ -335,6 +338,7 @@ pub(super) fn changes(
         hooks,
         gates,
         traps,
+        station_lights: state.station_lights.clone(),
         containers,
         barrels,
         exits: if state.exits != before.exits {
@@ -397,6 +401,10 @@ fn check_complete(before: &State, after: &State, changes: &Changes, tick: Tick) 
         changed(&before.barrels, &after.barrels, &mut removed, Entity::Prop) != changes.barrels,
     );
     full("stations", before.stations != after.stations);
+    full(
+        "station lights",
+        changes.station_lights != after.station_lights,
+    );
     full("sensors", before.sensors != after.sensors);
     let mut blood = before.blood.clone();
     super::blood::expire(&mut blood, tick);

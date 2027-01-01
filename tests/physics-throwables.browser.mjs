@@ -63,7 +63,7 @@ try {
   await takeTool(page);
   const tool = page.locator('#equipment-slots .tool-slot');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Explosive grenade'));
-  assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
+  assert.equal(await tool.locator('.slot-number').textContent(), 'Shift');
   assert.equal(await tool.locator('.slot-count').textContent(), '2');
   assert.equal(await tool.evaluate(el => el.classList.contains('cooldown-ready') && !el.classList.contains('cooling')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), 'READY');
@@ -88,14 +88,14 @@ try {
   }, targetId);
   assert.ok(aim, 'target actor and camera available for aim');
   await page.mouse.move(aim.x, aim.y);
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot .slot-count')?.textContent === '2');
   assert.equal(await page.locator('#skill').isDisabled(), true);
   assert.equal(await tool.evaluate(el => el.classList.contains('cooling') && !el.classList.contains('cooldown-ready') && /^\d+\.\ds$/.test(el.querySelector('.tool-cooldown')?.textContent ?? '')), true);
 
-  // Cooldown rejection: pressing Q during cooldown does not consume unit 2.
+  // Cooldown rejection: pressing Shift during cooldown does not consume unit 2.
   const tickAfterFirstThrow = await page.evaluate(() => window.arenaDebug().tick);
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(t => window.arenaDebug().tick >= t + 4, tickAfterFirstThrow);
   assert.equal(await tool.locator('.slot-count').textContent(), '2');
 
@@ -120,12 +120,12 @@ try {
     'explosion impulse or reaction displaced target',
   );
 
-  // Wait for cooldown, throw unit 2 (2 -> 1), then unit 3 (1 -> empty Q slot).
+  // Wait for cooldown, throw unit 2 (2 -> 1), then unit 3 (1 -> empty tool slot).
   await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 5000 });
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot .slot-count')?.textContent === '1');
   await page.waitForFunction(() => document.getElementById('skill-cd')?.textContent === 'READY', null, { timeout: 5000 });
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.dataset.occupied === 'false');
   assert.equal(await tool.evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
 
@@ -165,7 +165,7 @@ try {
   assert.ok(replaySample.targetX > 625, `replay retains target knockback displacement (${replaySample.targetX})`);
 
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ passed: true, checks: ['starred case stack pickup', 'stack merge', 'one-unit consumption', 'cooldown rejection', 'last unit clears Q', 'explosion damage & impulse', 'archive replay'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['starred case stack pickup', 'stack merge', 'one-unit consumption', 'cooldown rejection', 'last unit clears the tool slot', 'explosion damage & impulse', 'archive replay'] }));
 } finally {
   await browser.close();
   await server.close();

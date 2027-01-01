@@ -67,7 +67,8 @@ export const ROPE = [{ ...line('rope', 3, 0.85), pen: true }];
 export const HOOK = [...ROPE, disc('tip', 0.95, 4)];
 export const HEARD_RING = [ring('heard', 3, [0.85, 0]), ring('heard', 2, [0.5, 0], [1, 1.6])];
 export const HEARD_ARROW = [{ ...cone('heard', [0.95, 0.35], 0.5), scale: 18 }];
-export const TURRET = { travel: 8, ticks: 3 };
+export const TURRET = { travel: 8, ticks: 3, wellScale: 0.48, barrelStart: 0.16 };
+export const REMEMBERED_HARDWARE_ALPHA = 0.55;
 /** A lit mine: the blast's reach at once, and a disc that fills it as the fuse burns down. */
 export const FUSE_REACH = [disc('warning', 0.12), { ...ring('warning', 3, 1), pen: true }];
 export const FUSE_BURN = [disc('blast', 0.4)];

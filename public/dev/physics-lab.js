@@ -11,11 +11,11 @@ const byId = id => document.getElementById(id);
 const canvas = byId('arena'), ctx = canvas.getContext('2d');
 const keys = new Set();
 let playing = null, aim = 0, skillPending = false, interactPending = false;
-// The live client's bindings (input-controller.js): WASD or arrows move, Q is the skill, E interacts.
+// The live client's bindings (input-controller.js): WASD or arrows move, Left Shift is the skill, E interacts.
 // Both are one-shot presses. Space is the live replay toggle and has no meaning here.
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'];
 // I queues the impulse dial's current value; the live game has no such key, so it takes one the live client leaves free.
-const ARENA_KEYS = [...MOVE_KEYS, 'KeyQ', 'KeyE', 'KeyI', 'Space'];
+const ARENA_KEYS = [...MOVE_KEYS, 'ShiftLeft', 'KeyE', 'KeyI', 'Space'];
 const status = message => { byId('status').textContent = message; };
 const button = (id, action) => byId(id).addEventListener('click', () => Promise.resolve(action()).catch(error => status(error.message)));
 
@@ -267,7 +267,7 @@ window.addEventListener('keydown', event => {
   if (event.target !== canvas || !ARENA_KEYS.includes(event.code)) return;
   event.preventDefault();
   if (event.repeat) return;
-  if (event.code === 'KeyQ') skillPending = true;
+  if (event.code === 'ShiftLeft') skillPending = true;
   else if (event.code === 'KeyE') interactPending = true;
   else if (event.code === 'KeyI') { try { queueImpulse(); } catch (error) { status(error.message); } }
   else if (MOVE_KEYS.includes(event.code)) keys.add(event.code);

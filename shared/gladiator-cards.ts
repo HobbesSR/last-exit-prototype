@@ -35,7 +35,7 @@ const kits: Record<HunterKit, KitGuide> = {
   brawler: {
     weapon: 'Piston gloves', skill: 'Sidestep', ultimate: 'Hammer run',
     weaponTip: 'Tap to jab or hold for an automatic heavy punch. Aim through a runner toward a wall to deal impact damage.',
-    skillTip: 'Burst in your movement direction while aiming independently. Land a punch after stepping to refund half the cooldown.',
+    skillTip: 'Burst in your movement direction while aiming independently. Land a punch during or just after a full step to refund one quarter of its cooldown.',
     ultimateTip: 'Prime three lunges. Press fire for each one. The first runner in reach takes a full-force punch.',
   },
 };
@@ -48,6 +48,13 @@ const freezeGuide: KitGuide = {
 };
 
 export function kitGuide(kit: HunterKit, tuning?: MatchContent['gladiators']): KitGuide {
+  if (tuning?.ice.tank && kit === 'frost') {
+    const { capacity, sprayCost, spikeCost } = tuning.ice.tank;
+    return { ...freezeGuide,
+      weaponTip: `Each spray pulse costs ${100 * sprayCost / capacity}% coolant. Three marks freeze a runner for 1.2s. The tank refills after weapon recovery, even with a dry trigger held.`,
+      skillTip: `Spend ${100 * spikeCost / capacity}% coolant on a long-range spike. It consumes marks for extra damage and instantly shatters a runner you froze.`,
+    };
+  }
   return kit === 'frost' && tuning?.ice.freeze ? freezeGuide : kits[kit];
 }
 
@@ -80,10 +87,10 @@ const variants: Record<HunterKit, Record<number, Card>> = {
   },
   brawler: {
     [CardId.RETURN_SPRING]: ['Return spring', 'Recover from a punch 16% faster per rank. Landing a jab primes the next punch with 40% charge.', 'weapon'],
-    [CardId.CROSS_STEP]: ['Cross step', 'Recharge Sidestep 18% faster per rank. A heavy hit readies an immediate short step.', 'skill'],
+    [CardId.CROSS_STEP]: ['Cross step', 'Recharge Sidestep 18% faster per rank. A heavy hit during or just after a full step grants one quick half-step during cooldown.', 'skill'],
     [CardId.SHOCK_MOUNT]: ['Shock mount', 'Take less impact damage. Slam a runner into a wall to gain 18 shield.', 'weapon'],
-    [CardId.TRANSFER_PLATE]: ['Transfer plate', 'Add 20% launch force per rank. Nearby runners take 65% of the wall impact damage.', 'weapon'],
-    [CardId.FLYWHEEL]: ['Flywheel', 'Slam a runner into a wall to ready your next punch. During Hammer run, recover one lunge too.', 'ultimate'],
+    [CardId.TRANSFER_PLATE]: ['Transfer plate', 'Add 20% launch force per rank. Nearby runners missed by the punch take 65% of the wall impact damage.', 'weapon'],
+    [CardId.FLYWHEEL]: ['Flywheel', 'Slam a runner into a wall to ready your next punch. During Hammer run, restore at most one lunge per run instead.', 'ultimate'],
     [CardId.SCISSOR_STEP]: ['Scissor step', 'The first punch you land during or just after Sidestep launches up to two runners at 65% charge or more.', 'skill'],
   },
 };
@@ -120,10 +127,10 @@ const pairs: Record<HunterKit, readonly Pair[]> = {
     [CardId.CHOKE_SLEEVE, CardId.THROUGH_SHOT, 'Aim down a lane to send more pellets through both targets.'],
   ],
   brawler: [
-    [CardId.CROSS_STEP, CardId.SCISSOR_STEP, 'Step into a punch to earn another short step.'],
-    [CardId.SHOCK_MOUNT, CardId.FLYWHEEL, 'Slam to gain shield and punch again immediately.'],
+    [CardId.CROSS_STEP, CardId.SCISSOR_STEP, 'Step into a heavy punch to earn a short step.'],
+    [CardId.SHOCK_MOUNT, CardId.FLYWHEEL, 'Slam to gain shield and set up another strike.'],
     [CardId.TRANSFER_PLATE, CardId.FLYWHEEL, 'Launch into a crowd by a wall, then chain a second strike.'],
-    [CardId.RETURN_SPRING, CardId.CROSS_STEP, 'Follow a jab with a quick heavy hit to ready a short step.'],
+    [CardId.RETURN_SPRING, CardId.CROSS_STEP, 'Use the charge from a jab to land a heavy hit after Sidestep.'],
   ],
 };
 

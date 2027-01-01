@@ -28,7 +28,7 @@ export const AMMO_NAMES_SCHEMA = 28;
 export const EXIT_SLOTS_SCHEMA = 31;
 
 /** The schema the default tick writes. See [26.1](../docs/26.1-schema-history.md) for changes by schema. */
-export const SCHEMA = 56;
+export const SCHEMA = 57;
 /** The first schema without a held stance in the player's recorded frame. */
 export const STANCE_REMOVED_SCHEMA = 55;
 /** Container sites carry an explicit schedule and labels in the recorded live map. */

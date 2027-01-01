@@ -39,14 +39,50 @@ test('before content-24, a motion mine ignores stationary players and damages ei
   } finally { disposePhysics(s); }
 });
 
-test('a turret exposes its aim and shot in the committed frame', async () => {
-  const { s } = await fixture('turret');
+test('a turret raises before aiming and firing, holds after losing sight and reverses a partial retraction', async () => {
+  const { s, p } = await fixture('turret', { extra: { heading: 0 } });
   try {
-    step(s);
+    const advance = ticks => { for (let i = 0; i < ticks; i++) step(s); };
+    const mount = () => snapshot(s).traps[0];
+    const move = x => {
+      assert.ok(startGame(s).room.teleport(p.id, [x, at.y]));
+      step(s);
+    };
+    advance(1);
+    const raised = s.tick + 10;
+    assert.equal(mount().deployedAt, raised);
+    assert.equal(playerView(s, p.id).traps[0].deployedAt, raised);
+    advance(9);
+    assert.equal(mount().aiming, false);
+    assert.equal(mount().heading, 0, 'the gun cannot track a runner while rising');
+    assert.equal(snapshot(s).projectiles.length, 0);
+    advance(1);
     const frame = snapshot(s);
+    assert.equal(s.tick, raised);
     assert.equal(frame.traps[0].aiming, true);
     assert.equal(frame.projectiles.length, 1);
     assert.ok(frame.projectiles[0].dx < 0, 'the shot travels toward the contestant');
+    move(1700);
+    assert.equal(mount().aiming, false);
+    assert.equal(mount().retractAt, s.tick + 20);
+    advance(23);
+    move(720);
+    assert.equal(mount().retractAt, undefined);
+    assert.equal(mount().deployedAt, s.tick + 4, 'only the four lowered ticks must be made up');
+    advance(3);
+    assert.equal(mount().aiming, false);
+    advance(1);
+    assert.equal(mount().aiming, true);
+    assert.equal(mount().heading, 0);
+    assert.equal(snapshot(s).projectiles.length, 0, 'redeployment preserves the shot clock');
+    move(1700);
+    advance(29);
+    assert.ok(mount().deployedAt);
+    advance(1);
+    assert.equal(mount().deployedAt, undefined);
+    assert.equal(mount().retractAt, undefined);
+    move(at.x);
+    assert.equal(mount().deployedAt, s.tick + 10);
   } finally { disposePhysics(s); }
 });
 
@@ -57,7 +93,7 @@ test('a turret leads a moving runner in the live match', async () => {
       setInput(s, p.id, { seq: s.tick + 1, y: 1 });
       step(s);
     };
-    for (let i = 0; i < 10; i++) run();
+    for (let i = 0; i <= s.content.traps.turret.deployTicks; i++) run();
     const frame = snapshot(s);
     assert.equal(frame.projectiles.length, 1);
     const shot = frame.projectiles[0], runner = now(s, p), turret = frame.traps[0];
