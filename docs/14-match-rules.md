@@ -2,7 +2,9 @@
 
 Every number here is a tuning default, not a design constant.
 
-The default [`content-26`](../shared/config/content/content-26.json) adds [escape goals for bots](18-bot-intelligence.md#escaping-the-hazard-wall-2251),
+The default [`content-27`](../shared/config/content/content-27.json) adds [timed turrets](#traps),
+[hazard and crowd avoidance](18-bot-intelligence.md), and [station lights, Ice coolant and Brawler limits](14.2-gladiator-overhaul.md) (#2261).
+Its parent [`content-26`](../shared/config/content/content-26.json) adds [escape goals for bots](18-bot-intelligence.md#escaping-the-hazard-wall-2251),
 [early weapons and high-tier stars](14.1-equipment-and-loot.md#opening-searches-and-starred-cases),
 [two-card drafts](14.2-gladiator-overhaul.md#deaths-and-drafts) and [contact webs](#traps).
 Its parent [`content-25`](../shared/config/content/content-25.json) adds proximity-triggered jets, leading turrets, directional cameras and
@@ -222,8 +224,9 @@ overhaul (L1/L2) and jelly/squish stay outside the default.
 Bots avoid currently visible active actors and solid props within 192 units,
 regardless of sleep. Loot remains a sensor. A temporary local route rejoins at
 most 256 units ahead; it never moves an actor directly or edits static meshes.
-At most eight nearby blockers supply detour corners; every observed blocker
-still judges every segment. Search admits at most 192 edges per attempt and
+At most eight nearby blockers supply individual detour corners. A contestant
+can also pass the outside of a group ([22.6.4](22.6.4-dynamic-overlay.md)).
+Every observed blocker still judges every segment. Search admits at most 192 edges per attempt and
 1,536 per room tick, with new attempts staggered across four ticks. Cached next
 legs are checked against fresh observations. When the local visibility graph
 fails to reach its goal (for example when the goal lies inside an actor's
@@ -337,14 +340,18 @@ For the hunter exclusions, in the default since `content-24`, see
 [14.2](14.2-gladiator-overhaul.md#contact-and-hazards).
 
 - **Mines** trip once on actual movement above 0.5 units within 65. A blast reaches 120 and deals 45 damage.
-- **Turrets** acquire exposed targets within 650 and fire 12-damage shots every 35 ticks. The barrel rises on acquisition
-  and retracts when the target is lost. It leads a runner holding their velocity, aiming directly at the runner if the
-  intercept would be behind cover or beyond the shot's 30 ticks of flight at 24 units per tick.
+- **Turrets** start rising on sight of an eligible contestant within 650. The gun takes 10 ticks (0.5 s) to
+  deploy before it can aim or fire. Losing the last target stops tracking and starts a 20-tick (1 s) hold.
+  The gun then lowers over 10 ticks. Reacquiring during the hold allows immediate tracking on a raised gun.
+  Reacquiring partway down reverses the stroke, taking one tick to recover each tick of descent.
+  Each shot deals 12 damage. The 35-tick shot cooldown continues throughout. The turret leads a moving
+  runner, aiming directly if the intercept would be behind cover or beyond 30 ticks of flight at 24 units
+  per tick. Earlier content through `content-26` has an instant mount.
 - **Flame jets** wait until an eligible runner is visible inside the 240-unit, roughly 74° cone. The jet then commits
   to 10 ticks of warning and 40 of flame even if the runner leaves. It deals 6 damage on ignition and every five ticks
   thereafter to exposed targets in the cone. After 80 ticks of rest it can trigger again. Cover clips both the tell
   and the fire. Earlier sets use a 160-tick clock with 40 ticks each of warning and fire, and turrets aim directly.
-- **Spiders** in `content-26` wake when a contestant's centre touches the mesh or crosses its side strand,
+- **Spiders** since `content-26` wake when a contestant's centre touches the mesh or crosses its side strand,
   including between solved substeps. The mesh multiplies ordinary walking speed by 0.65 once at tick start.
   The strand only alerts. A spider at home takes 10 ticks to crawl from its seam before it can move or hit.
   The first contact chooses the closest eligible runner to home. A retained target keeps priority until inactive or

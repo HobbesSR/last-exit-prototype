@@ -162,6 +162,7 @@ export interface ClientInput {
   reload: boolean;
   ultimate?: boolean | null | undefined;
   recover?: boolean | null | undefined;
+  stationOpen?: boolean | null | undefined;
   draft: number | null;
   slot: number | null;
   moveSlot: readonly [number, number] | null;
@@ -486,6 +487,7 @@ export function putClientInput(w: WordWriter, value: ClientInput): void {
   w.flag(value.reload);
   w.flag(value.ultimate ?? false);
   w.flag(value.recover ?? false);
+  w.flag(value.stationOpen ?? false);
   if (value.draft === null) w.flag(false);
   else {
     w.flag(true);

@@ -106,10 +106,13 @@ impl Roster {
                     scale /= 1.0 + h.rank(card::SHOCK_MOUNT) * 0.35;
                 }
             }
-            let damage = ((speed - rules.safe_speed) * rules.damage_per_speed)
-                .min(rules.maximum_damage)
-                * scale;
             let launch = target.launched_by.filter(|by| by.expires_at > tick);
+            let cap = launch
+                .and(self.tuning.punch.impact_cap)
+                .unwrap_or(rules.maximum_damage);
+            let damage = ((speed - rules.safe_speed) * rules.damage_per_speed)
+                .min(rules.maximum_damage.min(cap))
+                * scale;
             let source = launch.map_or(Entity::Match, |by| Entity::Actor(by.source));
             hit(effects, source, id, &[(DamageKind::Direct, damage)]);
             effects.kits.push(KitEffect::Slam(id));
@@ -241,15 +244,15 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
                     actor.deadlines.skill_ready_at = actor
                         .deadlines
                         .skill_ready_at
-                        .saturating_sub(h.skill_total / 2);
+                        .saturating_sub(h.skill_total / 4);
+                    if charge >= 0.65 && h.rank(card::CROSS_STEP) > 0.0 {
+                        // The extra half-step expires without erasing the underlying cooldown.
+                        h.follow_until = tick.saturating_add(10);
+                    }
                     h.boost_refund = false;
                 }
                 if charge < 0.65 && h.rank(card::RETURN_SPRING) > 0.0 {
                     h.primed = true;
-                }
-                if charge >= 0.65 && h.rank(card::CROSS_STEP) > 0.0 {
-                    actor.deadlines.skill_ready_at = tick.saturating_add(1);
-                    h.follow_until = tick.saturating_add(10);
                 }
             }
             KitEffect::Slam(id) => {
@@ -259,10 +262,12 @@ pub(crate) fn apply_effects(state: &mut State, tick: Tick, effects: Vec<KitEffec
             }
             KitEffect::Flywheel(id) => {
                 let actor = state.actors.get_mut(&id).expect("brawler");
-                actor.deadlines.weapon_ready_at = tick.saturating_add(1);
                 let h = actor.hunter.as_mut().expect("piston gloves");
-                if tick < h.ultimate_until {
+                if tick >= h.ultimate_until {
+                    actor.deadlines.weapon_ready_at = tick.saturating_add(1);
+                } else if !h.flywheel_used {
                     h.lunges = (h.lunges + 1).min(3);
+                    h.flywheel_used = true;
                 }
             }
             KitEffect::ShieldDelay { actor, until } => {

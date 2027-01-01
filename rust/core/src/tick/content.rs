@@ -224,6 +224,9 @@ pub struct MatchRules {
     /// Both bot roles route out of danger before pursuing other goals.
     #[layout(optional)]
     pub hazard_escape: bool,
+    /// Contestants steer around known threats and groups of other bodies.
+    #[layout(optional)]
+    pub bot_avoidance: bool,
 }
 
 /// What the rules need that content does not state.
@@ -365,6 +368,7 @@ impl MatchRules {
             selectable_transit: self.transit.is_some(),
             blood_search: self.blood_search,
             hazard_escape: self.hazard_escape,
+            avoidance: self.bot_avoidance,
             roster,
         }
     }

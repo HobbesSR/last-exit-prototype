@@ -97,6 +97,8 @@ pub struct ClientInput {
     pub ultimate: bool,
     #[layout(optional)]
     pub recover: bool,
+    #[layout(optional)]
+    pub station_open: bool,
     pub draft: Option<u32>,
     pub slot: Option<u8>,
     pub move_slot: Option<[u8; 2]>,
@@ -203,6 +205,7 @@ mod tests {
             reload: false,
             ultimate: false,
             recover: false,
+            station_open: false,
             draft: None,
             slot: None,
             move_slot: None,

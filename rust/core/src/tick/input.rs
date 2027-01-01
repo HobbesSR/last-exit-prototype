@@ -58,6 +58,8 @@ pub struct Input {
     pub ultimate: bool,
     #[layout(optional)]
     pub recover: bool,
+    #[layout(optional)]
+    pub station_open: bool,
     pub draft: Option<u32>,
     pub drop_ammo: Option<DropAmmo>,
     pub transit: Option<StationId>,

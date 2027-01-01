@@ -2,10 +2,137 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, stateOf } from '../shared/simulation.ts';
 import { startGame, stepGame } from '../shared/simulation/tick.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { arena, openField } from './helpers/arena.js';
 import { everywhere, now, stagePhysics } from './helpers/scenario.js';
 import { identifyItems } from './helpers/item-identity.js';
+
+test('a remembered key stays the goal while the path around a wall leaves pickup search range', async t => {
+  const key = { id: 'key', kind: 'access', x: 450, y: 400 };
+  const { map } = arena({ cols: 12, rows: 8, cellSize: 100, items: [key], exit: { x: 270, y: 400 },
+    obstacles: [{ id: 'wall', x: 330, y: 150, w: 25, h: 570 }] });
+  const { s, players: [bot] } = await stagePhysics(map, {
+    content: defaultContent(), actors: [{ role: 'contestant', x: 510, y: 150, knows: 'everything' }],
+  });
+  t.after(() => disposePhysics(s));
+  const { match, room } = startGame(s);
+  stepGame(s);
+  assert.equal(match.memory(bot.id).items.length, 1);
+  assert.ok(room.teleport(bot.id, [250, 400]));
+  let outside = false;
+  for (let i = 0; i < 110 && !now(s, bot).keys; i++) {
+    stepGame(s);
+    const trace = match.botTraces()[0];
+    if (trace.goalKind === 'lootItem' && Math.hypot(trace.pos.x - key.x, trace.pos.y - key.y) > 240) outside = true;
+  }
+  assert.ok(outside, 'the planned detour leaves the original 240-unit retention radius');
+  assert.equal(now(s, bot).keys, 1, 'the contestant finishes the detour instead of looping back to the exit');
+});
+
+test('a contestant passes the outside of a crowd wider than the local graph sample', async t => {
+  const { map } = arena({ cols: 8, rows: 8, cellSize: 100, exit: { x: 750, y: 700 },
+    items: [{ id: 'goal', kind: 'cell', x: 500, y: 400, charge: 0 }] });
+  const crowd = Array.from({ length: 15 }, (_, i) => ({
+    role: 'contestant', bot: false, x: 300 + Math.floor(i / 5) * 30, y: 340 + (i % 5) * 30,
+  }));
+  const { s, players: [bot] } = await stagePhysics(map, {
+    content: defaultContent(), actors: [{ role: 'contestant', x: 150, y: 400 }, ...crowd],
+  });
+  t.after(() => disposePhysics(s));
+  startGame(s);
+  let offset = 0;
+  for (let i = 0; i < 90 && !now(s, bot).inventory.some(item => item?.kind === 'cell'); i++) {
+    stepGame(s);
+    offset = Math.max(offset, Math.abs(now(s, bot).y - 400));
+  }
+  assert.ok(offset > 70, 'the route went around the five-person column');
+  assert.ok(now(s, bot).inventory.some(item => item?.kind === 'cell'));
+});
+
+test('a column can spread out at a shared charger without repeatedly backing up', async t => {
+  const { map } = arena({ cols: 20, rows: 8, cellSize: 100, exit: { x: 1800, y: 400 },
+    chargers: [{ id: 'charger', x: 1450, y: 400 }], obstacles: [
+      { id: 'top', x: 0, y: 0, w: 2000, h: 310 }, { id: 'bottom', x: 0, y: 490, w: 2000, h: 310 },
+    ] });
+  const actors = Array.from({ length: 12 }, (_, i) => ({
+    role: 'contestant', x: 600 - (i % 3) * 35, y: 352 + Math.floor(i / 3) * 32,
+  }));
+  const { s, players } = await stagePhysics(map, { actors, content: { ...defaultContent(), exitSlots: actors.length } });
+  t.after(() => disposePhysics(s));
+  for (const [i, player] of players.entries()) {
+    player.inventory[0] = { kind: 'cell', charge: 0, instanceId: `cell-${i}`, lineageId: `cell-${i}` };
+  }
+  identifyItems(s);
+  startGame(s);
+  const approach = players.map(({ x }) => ({ x, arrived: false, backing: false, retreats: 0 }));
+  for (let i = 0; i < 300 && approach.some(p => !p.arrived); i++) {
+    stepGame(s);
+    for (const [index, player] of stateOf(s).players.entries()) {
+      const track = approach[index];
+      if (track.arrived) continue;
+      track.arrived = !!player.channel;
+      // Count a sustained retreat once and ignore sub-unit contact jitter.
+      const dx = player.x - track.x;
+      if (dx < -1 && !track.backing) track.retreats++;
+      if (Math.abs(dx) > 1) track.backing = dx < 0;
+      track.x = player.x;
+    }
+  }
+  assert.ok(approach.every(p => p.arrived), 'all twelve runners started charging');
+  assert.ok(approach.every(p => p.retreats <= 2), JSON.stringify(approach));
+});
+
+for (const kind of ['turret', 'flame', 'mine']) {
+  test(`a contestant skirts a visible ${kind} on the way to a battery`, async t => {
+    const { map } = arena({ cols: 10, rows: 8, cellSize: 100, exit: { x: 950, y: 700 },
+      items: [{ id: 'goal', kind: 'cell', x: 650, y: 400, charge: 0 }],
+      traps: [{ id: 'trap', kind, x: 400, y: 400, homeX: 400, homeY: 400, heading: Math.PI, cooldown: 0, offset: 0 }] });
+    const { s, players: [bot] } = await stagePhysics(map, {
+      content: defaultContent(), actors: [{ role: 'contestant', x: 200, y: 400 }],
+    });
+    t.after(() => disposePhysics(s));
+    const { match } = startGame(s);
+    let avoided = false;
+    for (let i = 0; i < 100 && !now(s, bot).inventory.some(item => item?.kind === 'cell'); i++) {
+      stepGame(s);
+      const trace = match.botTraces()[0];
+      avoided ||= trace.flee && trace.goalKind === 'battery';
+      if (kind === 'mine') assert.ok(!stateOf(s).traps[0].warning, 'the runner avoids the trigger');
+    }
+    assert.ok(avoided);
+    assert.equal(now(s, bot).hp, bot.maxHp);
+    assert.ok(now(s, bot).inventory.some(item => item?.kind === 'cell'));
+  });
+}
+
+for (const hp of [100, 12]) {
+  test(`a ${hp} HP contestant weighs incoming turret shots against finishing a charge`, async t => {
+    const { map } = arena({ cols: 10, rows: 8, cellSize: 100, exit: { x: 880, y: 675 },
+      chargers: [{ id: 'charger', x: 300, y: 400 }],
+      traps: [{ id: 'gun', kind: 'turret', x: 600, y: 400, homeX: 600, homeY: 400, heading: Math.PI, cooldown: 0, offset: 0 }] });
+    const { s, players: [bot] } = await stagePhysics(map, {
+      content: defaultContent(), actors: [{ role: 'contestant', x: 300, y: 400 }],
+    });
+    t.after(() => disposePhysics(s));
+    bot.inventory[0] = { kind: 'cell', charge: 0, instanceId: 'cell', lineageId: 'cell' };
+    bot.hp = hp;
+    identifyItems(s);
+    const { match } = startGame(s);
+    let dodged = false;
+    for (let i = 0; i < 80 && !now(s, bot).inventory[0]?.charge; i++) {
+      stepGame(s);
+      dodged ||= match.botTraces()[0]?.flee;
+    }
+    const runner = now(s, bot);
+    if (hp === 100) {
+      assert.equal(runner.inventory[0]?.charge, 1);
+      assert.ok(runner.hp > 0);
+    } else {
+      assert.ok(dodged, 'abandon a lethal hold to sidestep the shot');
+      assert.equal(runner.hp, hp);
+    }
+  });
+}
 
 for (const role of ['contestant', 'gladiator']) {
   test(`a ${role} escapes an advancing hazard through a gate around a building`, async t => {

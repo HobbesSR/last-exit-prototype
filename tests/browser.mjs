@@ -110,6 +110,24 @@ try {
   // Until the start players walk about a waiting yard (#236): the lobby stays open and the arena hidden.
   await page.waitForFunction(() => window.arenaDebug?.().phase === 'waiting');
   assert.equal(await page.evaluate(() => window.arenaDebug().map.width), 1400, 'the yard, not the arena');
+  // A real lobby button loses focus when the player clicks back into the yard.
+  const roleButton = page.locator('#lobby-choice [data-lobby-role="contestant"]');
+  await roleButton.focus();
+  assert.equal(await roleButton.evaluate(el => document.activeElement === el), true);
+  await page.mouse.click(10, 500);
+  assert.equal(await roleButton.evaluate(el => document.activeElement === el), false);
+  // Simulate an editable lobby control, then click the arena where pointer handlers may suppress default focus.
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.id = 'waiting-focus-test';
+    document.getElementById('lobby-dialog').append(field);
+    field.focus();
+  });
+  await page.keyboard.type('w');
+  assert.equal(await page.locator('#waiting-focus-test').inputValue(), 'w');
+  await page.mouse.click(10, 500);
+  assert.equal(await page.locator('#waiting-focus-test').evaluate(el => document.activeElement === el), false);
+  await page.locator('#waiting-focus-test').evaluate(el => el.remove());
   const waitingX = await page.evaluate(() => window.arenaDebug().me.x);
   await page.keyboard.down('KeyD'); await page.waitForTimeout(650); await page.keyboard.up('KeyD');
   await page.waitForFunction(x => window.arenaDebug().me.x > x + 40, waitingX, { timeout: 5000 });
@@ -134,7 +152,7 @@ try {
   await ready(page, page.url(), tab => arrangeRifle(tab, 'browser-rifle'));
   // Contestants have no innate skill, so the ability key shows no skill readout.
   assert.equal(await page.evaluate(() => window.arenaDebug().me.inventory[4]), null, 'ability slot starts empty');
-  await page.keyboard.press('KeyQ');
+  await page.keyboard.press('ShiftLeft');
   assert.equal(await page.locator('#skill').isVisible(), false, 'contestants have no innate skill');
   const before = await page.evaluate(() => window.arenaDebug().me.x);
   await page.keyboard.down('KeyD');
@@ -667,9 +685,11 @@ try {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [leftPoint] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [leftPoint, rightPoint] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...leftPoint, x: leftPoint.x + 35 }, { ...rightPoint, y: rightPoint.y - 35 }] });
-  await mobile.waitForTimeout(350);
-  const touchState = await mobile.evaluate(() => window.arenaDebug());
-  assert.ok(touchState.me.x > startTouchX + 20 && Math.abs(touchState.me.heading + Math.PI / 2) < 0.1, 'simultaneous move and aim');
+  // Check both sticks in the same authoritative frame, allowing for the input and snapshot buffers.
+  await mobile.waitForFunction(start => {
+    const { me } = window.arenaDebug();
+    return me.x > start + 20 && Math.abs(me.heading + Math.PI / 2) < 0.1;
+  }, startTouchX, { timeout: 3000 });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   const mobileInfo = await mobile.evaluate(() => window.arenaDebug());
   const mobileGame = server.rooms.get(mobileInfo.room).game;

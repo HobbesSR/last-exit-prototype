@@ -41,6 +41,7 @@ struct Strike<'a> {
     view: &'a ResolveView<'a>,
     config: &'a GladiatorTuning,
     damage: f64,
+    damage_cap: f64,
     aim: f64,
     power: f64,
     barrels: Option<ExplosiveBarrelRules>,
@@ -180,6 +181,11 @@ impl Roster {
             view,
             config: &self.tuning,
             damage: rules.damage,
+            damage_cap: if kit == Kit::Brawler {
+                self.tuning.punch.maximum_damage.unwrap_or(f64::INFINITY)
+            } else {
+                f64::INFINITY
+            },
             aim,
             targets,
             power: h.power(&self.tuning),
@@ -293,7 +299,7 @@ impl Strike<'_> {
     fn damage(&self, effects: &mut Outcome, body: BodyId, kind: DamageKind, base: f64) {
         match body {
             BodyId::Actor(target) => {
-                let damage = self.power * base;
+                let damage = (self.power * base).min(self.damage_cap);
                 hit(
                     effects,
                     Entity::Actor(self.caster),

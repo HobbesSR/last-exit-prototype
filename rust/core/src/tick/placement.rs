@@ -51,11 +51,11 @@ impl Request {
 pub(super) fn place(
     state: &mut State,
     view: ClaimView<'_>,
-    items: &ItemRules,
-    respawn: &Respawn,
+    combat: &Combat,
     placement: Placement<DropRequest>,
     commit: &mut Commit,
 ) -> BTreeMap<SpawnKey, Spawn> {
+    let items = &combat.items;
     let mut reserved = placement.reserved;
     let mut requests: Vec<_> = placement.pending.into_iter().map(Request::Drop).collect();
     requests.extend(state.actors.iter().filter_map(|(&id, actor)| {
@@ -116,7 +116,7 @@ pub(super) fn place(
                 };
                 let radius = body.radius();
                 let to = match arrival {
-                    ActorArrival::Respawn => respawn_position(&field, respawn, radius),
+                    ActorArrival::Respawn => respawn_position(&field, &combat.respawn, radius),
                     ActorArrival::Arrival { at, .. } => {
                         nearest_position(at, |point| field.clear(point, radius))
                     }
@@ -169,6 +169,12 @@ pub(super) fn place(
                     angle: actor.aim,
                 });
                 set_rail_cooldown(state, view.tick, commit, id);
+                // A zero-duration trip never enters the in-transit set. Light it only on success.
+                let hold = combat.station_light_ticks();
+                if hold > 0 {
+                    let until = state.station_lights.entry(destination).or_default();
+                    *until = (*until).max(view.tick.saturating_add(hold));
+                }
                 commit.facts.push(Fact::TransitDeparted {
                     actor: id,
                     destination,

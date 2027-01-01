@@ -150,7 +150,14 @@ fn wall_area_and_flame_merge_before_extraction_and_turret_keeps_its_s0_target() 
         TURRET,
         Trap {
             ready_at: 60,
-            ..trap([0.0, 0.0], TrapKind::Turret { aiming: false })
+            ..trap(
+                [0.0, 0.0],
+                TrapKind::Turret {
+                    aiming: false,
+                    deployed_at: 0,
+                    retract_at: 0,
+                },
+            )
         },
     );
     let mut game = scenario.start(1, 61);
@@ -338,10 +345,17 @@ fn turret_ties_use_the_seed_and_the_shot_first_sweeps_next_tick() {
         let mut scenario = Scenario::default();
         add_actor(&mut scenario, A, 35.0);
         add_actor(&mut scenario, B, -35.0);
-        scenario
-            .state
-            .traps
-            .insert(TURRET, trap([0.0, 0.0], TrapKind::Turret { aiming: false }));
+        scenario.state.traps.insert(
+            TURRET,
+            trap(
+                [0.0, 0.0],
+                TrapKind::Turret {
+                    aiming: false,
+                    deployed_at: 0,
+                    retract_at: 0,
+                },
+            ),
+        );
         let rules = Combat::default();
         let mut game = scenario.start(seed, 10);
         let first = game.step(&rules).unwrap();
@@ -419,10 +433,17 @@ fn turret_reads_s0_gate_and_its_next_tick_sweep_reads_the_closed_gate() {
         )),
     );
     scenario.gate_box_body(gate, [20.0, -10.0, 2.0, 20.0]);
-    scenario
-        .state
-        .traps
-        .insert(TURRET, trap([0.0, 0.0], TrapKind::Turret { aiming: false }));
+    scenario.state.traps.insert(
+        TURRET,
+        trap(
+            [0.0, 0.0],
+            TrapKind::Turret {
+                aiming: false,
+                deployed_at: 0,
+                retract_at: 0,
+            },
+        ),
+    );
     let rules = Combat::default();
     let mut game = scenario.start(1, 10);
     submit(
@@ -458,7 +479,11 @@ fn turret_reads_s0_gate_and_its_next_tick_sweep_reads_the_closed_gate() {
     assert!(game.state().projectiles.is_empty());
     assert_eq!(
         game.state().traps[&TURRET].kind,
-        TrapKind::Turret { aiming: false }
+        TrapKind::Turret {
+            aiming: false,
+            deployed_at: 0,
+            retract_at: 0
+        }
     );
 }
 

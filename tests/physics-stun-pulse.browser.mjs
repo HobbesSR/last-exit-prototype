@@ -50,10 +50,15 @@ try {
   const tool = page.locator('#equipment-slots .tool-slot');
   await page.waitForFunction(() => document.querySelector('#equipment-slots .tool-slot')?.getAttribute('aria-label')?.includes('Stun pulse'));
   assert.match(await tool.getAttribute('aria-label'), /Stun pulse/);
-  assert.equal(await tool.locator('.slot-number').textContent(), 'Q');
+  assert.equal(await tool.locator('.slot-number').textContent(), 'Shift');
+  assert.ok(await tool.evaluate(el => el.querySelector('.slot-number').getBoundingClientRect().bottom
+    <= el.querySelector('.slot-art').getBoundingClientRect().top), 'the Shift label clears the tool icon');
+  if (process.env.ARENA_FEEDBACK_CAPTURE) {
+    await page.locator('#equipment-slots').screenshot({ path: 'test-results/issue-2261/slot.png' });
+  }
   assert.equal(await tool.evaluate(el => !el.classList.contains('cooling') && !el.classList.contains('cooldown-ready')), true);
   assert.equal(await page.locator('#skill-cd').textContent(), '1 CHARGE');
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(() => document.querySelectorAll('.cell-pips i.filled').length === 0);
   await page.waitForFunction(() => {
     const feed = document.getElementById('event-feed').textContent.toLowerCase();
@@ -63,7 +68,7 @@ try {
   assert.equal(await page.locator('#skill-cd').textContent(), 'NO CHARGE');
   assert.equal(await page.locator('#skill').isDisabled(), true);
   const tickBeforeEmptyCast = await page.evaluate(() => window.arenaDebug().tick);
-  await page.keyboard.press('q');
+  await page.keyboard.press('ShiftLeft');
   await page.waitForFunction(tick => window.arenaDebug().tick >= tick + 10, tickBeforeEmptyCast);
 
   await clickArenaAction(page, 'Replays');

@@ -219,6 +219,7 @@ fn spent(
         reload: input.reload,
         ultimate: input.ultimate,
         recover: input.recover,
+        station_open: input.station_open,
         draft: input.draft,
         drop_ammo: input.drop_ammo,
         transit: transit.flatten(),

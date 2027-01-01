@@ -27,7 +27,7 @@
         <div class="group">
           <h2>Actor</h2>
           <label>Selected actor<select id="actor" class="ui-select"></select></label>
-          <div class="button-row"><button id="skill" data-tip="The same as pressing Q on the arena" class="ui-button">Skill next tick</button><button id="cast" data-tip="A look-ahead along your aim; nothing moves" class="ui-button">Cast ahead</button></div>
+          <div class="button-row"><button id="skill" data-tip="The same as pressing Left Shift on the arena" class="ui-button">Skill next tick</button><button id="cast" data-tip="A look-ahead along your aim; nothing moves" class="ui-button">Cast ahead</button></div>
           <p class="hint">Cast ahead shows where a wall or crate would stop you, 200 units along your aim. A look-ahead only.</p>
         </div>
         <div class="group">
@@ -41,7 +41,7 @@
       <section class="panel preview ui-panel" aria-label="Simulation arena">
         <div class="preview-bar"><h2>Arena</h2><span class="badge">800 &times; 800 world units</span></div>
         <div class="arena-surface"><canvas id="arena" width="800" height="800" tabindex="0" aria-label="Physics playtest arena" aria-describedby="arena-help"></canvas></div>
-        <div class="caption"><output id="status" role="status">Select a scene and start.</output><output id="readout"></output><output id="events"></output><p class="hint" id="arena-help">Click arena to control &middot; WASD or arrows move &middot; Pointer aim &middot; Q skill &middot; E interact &middot; I impulse</p></div>
+        <div class="caption"><output id="status" role="status">Select a scene and start.</output><output id="readout"></output><output id="events"></output><p class="hint" id="arena-help">Click arena to control &middot; WASD or arrows move &middot; Pointer aim &middot; Left Shift skill &middot; E interact &middot; I impulse</p></div>
       </section>
       <aside class="panel inspector ui-panel" aria-label="Tuning, recording and help">
         <fieldset id="tuning"><legend>Character tuning</legend>

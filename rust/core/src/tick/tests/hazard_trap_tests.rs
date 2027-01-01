@@ -342,7 +342,11 @@ fn turret_leads_solved_velocity_and_shot_matches_heading() {
                 position: [0.0, 0.0],
                 heading: 0.0,
                 ready_at: 0,
-                kind: TrapKind::Turret { aiming: false },
+                kind: TrapKind::Turret {
+                    aiming: false,
+                    deployed_at: 0,
+                    retract_at: 0,
+                },
             },
         );
         let mut game = scenario.start(1, 30);

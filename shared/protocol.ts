@@ -18,8 +18,8 @@ import type { ContentPresentation, GameMap, Kit, PlayerId, PlayerInput, Projecte
  * - Pregenerated map chain binary artifact (`CHAIN_WIRE_VERSION`): `map/macro/src/chain/saving.ts` (docs/53)
  */
 
-/** Version 38 adds seat-level hunter status and admitted spider silk and warning timing. */
-export const WIRE_VERSION = 38;
+/** Version 39 adds station attendance and lights, turret timing and private coolant. */
+export const WIRE_VERSION = 39;
 
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_BUFFERED_BYTES = 512 * 1024;

@@ -321,6 +321,42 @@ test('Frost spray hits exposed runners together, freezes at three and cannot pro
   assert.ok(now(s, near).y > near.y);
 });
 
+test('spray and spike share a private tank, including on misses and dry trigger pulls', async t => {
+  const content = defaultContent();
+  const { s, hunter, hit, send } = await scene('frost', 700, content);
+  t.after(() => disposePhysics(s));
+  const { capacity, sprayCost, spikeCost, regenPerTick } = content.gladiators.ice.tank;
+  const { attackTicks } = content.kits.frost.profile;
+  const tank = () => playerView(s, hunter.id).self.build.coolant;
+  send({ skill: true, attack: true, aim: Math.PI });
+  assert.equal(tank(), capacity - spikeCost, 'spike takes priority and pays once');
+  assert.equal(now(s, hunter).cooldown, content.kits.frost.cooldown);
+  assert.ok(playerView(s, hit.id).players.every(p => !p.build));
+  send({ skill: true });
+  assert.equal(tank(), capacity - spikeCost, 'a rejected skill costs nothing');
+  while (now(s, hunter).attackCd > 1) send();
+  for (let left = capacity - spikeCost; left >= sprayCost; left -= sprayCost) {
+    send({ attack: true });
+    assert.equal(tank(), left - sprayCost);
+    for (let i = 1; i < attackTicks; i++) send({ attack: true });
+  }
+  assert.equal(tank(), 0);
+  send({ attack: true });
+  assert.equal(now(s, hunter).hunter.firing, false);
+  assert.equal(tank(), regenPerTick);
+  while (now(s, hunter).cooldown > 0) send();
+  assert.ok(tank() < spikeCost);
+  send({ skill: true, aim: 0 });
+  assert.equal(now(s, hunter).cooldown, 0, 'too little coolant cannot start the cooldown');
+  assert.equal(now(s, hit).hp, hit.maxHp);
+  while (tank() < spikeCost) send();
+  send({ skill: true, aim: 0 });
+  assert.equal(tank(), 0);
+  assert.ok(now(s, hit).hp < hit.maxHp);
+  for (let i = 0; i < capacity + 10; i++) step(s);
+  assert.equal(tank(), capacity);
+});
+
 test('Ice spike reaches beyond the spray and shatters only the caster’s frozen target', async t => {
   const content = defaultContent();
   const { s, hunter, hit, send } = await scene('frost', 700, content);

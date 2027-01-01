@@ -200,6 +200,8 @@ fn trap(trap: &frame::Trap) -> Trap {
         cooldown: Some(trap.cooldown.into()),
         spent: Some(trap.spent),
         aiming: trap.aiming,
+        deployed_at: trap.deployed_at,
+        retract_at: trap.retract_at,
         firing: trap.firing,
         warning: trap.warning,
         web: trap.web,
@@ -294,6 +296,7 @@ impl Frame {
             projectiles: Vec::new(),
             effects: Vec::new(),
             opened_trunks: None,
+            lit_stations: None,
             blood: None,
             events: Some(sent(
                 &self.events,
@@ -333,6 +336,7 @@ impl Frame {
                 Clone::clone,
             ),
             opened_trunks: some(self.opened_trunks.clone()),
+            lit_stations: (!self.lit_stations.is_empty()).then(|| self.lit_stations.clone()),
             blood: (!self.blood.is_empty())
                 .then(|| sent(&self.blood, ids, |_, _| true, Clone::clone)),
             ..self.shared(ids, None)
@@ -464,6 +468,13 @@ impl Frames {
             ),
             opened_trunks: (!admitted.opened_trunks.is_empty())
                 .then(|| admitted.opened_trunks.iter().map(|id| id.0).collect()),
+            lit_stations: (!admitted.lit_stations.is_empty()).then(|| {
+                admitted
+                    .lit_stations
+                    .iter()
+                    .map(|id| self.stations()[id.0 as usize].id.clone())
+                    .collect()
+            }),
             blood: (!blood.is_empty()).then_some(blood),
             ..frame.shared(ids, Some(slot))
         })

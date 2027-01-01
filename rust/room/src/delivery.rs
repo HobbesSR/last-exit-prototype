@@ -507,6 +507,7 @@ mod tests {
             projectiles: Vec::new(),
             effects: Vec::new(),
             opened_trunks: None,
+            lit_stations: None,
             blood: None,
             events: None,
             roster_revision: 0,

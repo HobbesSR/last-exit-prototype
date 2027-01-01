@@ -544,14 +544,16 @@ impl PredictedHunter {
             }
         }
         if input.skill
-            && tick >= self.skill_ready_at
+            && (tick >= self.skill_ready_at || tick < self.follow_until)
             && matches!(d.kit, Kit::Brawler | Kit::Pyromaniac)
         {
             d.skill_at = tick;
+            if tick >= self.follow_until {
+                self.skill_ready_at = Tick::MAX;
+            }
             d.boost_until =
                 Pursuit::boost_end(d.kit, tick, d.profile.skill_ticks, &mut self.follow_until);
             d.boost_aim = Pursuit::direction(d.kit, input.movement, input.aim);
-            self.skill_ready_at = Tick::MAX;
         }
         if d.kit == Kit::Brawler
             && pressed

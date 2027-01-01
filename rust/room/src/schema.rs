@@ -131,6 +131,7 @@ pub struct MatchState {
     #[wire(key = "id")]
     pub effects: Vec<Effect>,
     pub opened_trunks: Option<Vec<u32>>,
+    pub lit_stations: Option<Vec<String>>,
     /// Present only while blood lies within reach (#1558 step 4).
     #[wire(key = "id")]
     pub blood: Option<Vec<Blood>>,
@@ -277,6 +278,7 @@ pub struct HunterBuild {
     pub trigger_down: bool,
     #[wire(raw)]
     pub heat: f64,
+    pub coolant: Option<u32>,
     pub locked_until: u32,
     pub ammo: u32,
     pub reload_until: u32,
@@ -420,6 +422,8 @@ pub struct Trap {
     pub cooldown: Option<f64>,
     pub spent: Option<bool>,
     pub aiming: Option<bool>,
+    pub deployed_at: Option<u32>,
+    pub retract_at: Option<u32>,
     pub firing: Option<bool>,
     pub warning: Option<bool>,
     pub web: Option<Web>,

@@ -38,6 +38,7 @@ export function sanitizeInput(input: PlayerInput, seq: number): SanitizedInput {
     ...(input.reload === true ? { reload: true as const } : {}),
     ...(input.ultimate === true ? { ultimate: true } : {}),
     ...(input.recover === true ? { recover: true } : {}),
+    ...(input.stationOpen === true ? { stationOpen: true } : {}),
     ...(integer(input.draft) && input.draft > 0 && input.draft <= 65535 ? { draft: input.draft } : {}),
     ...(input.dropAmmo && isAmmoFamily(input.dropAmmo.family) && safeInteger(input.dropAmmo.count) && input.dropAmmo.count > 0 && input.dropAmmo.count <= MAX_AMMO_DROP
       ? { dropAmmo: { family: input.dropAmmo.family, count: input.dropAmmo.count } } : {}),

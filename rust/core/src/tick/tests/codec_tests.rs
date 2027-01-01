@@ -287,9 +287,14 @@ fn rich_state() -> State {
             warning: true,
         }),
     );
-    state
-        .traps
-        .insert(TrapId(2), trap(TrapKind::Turret { aiming: true }));
+    state.traps.insert(
+        TrapId(2),
+        trap(TrapKind::Turret {
+            aiming: true,
+            deployed_at: 12,
+            retract_at: 0,
+        }),
+    );
     state.traps.insert(
         TrapId(3),
         trap(TrapKind::Flame {
@@ -621,6 +626,7 @@ fn changes_round_trip_every_field() {
         hooks: state.hooks.clone(),
         gates: state.gates.clone(),
         traps: state.traps.clone(),
+        station_lights: BTreeMap::from([(StationId(1), 88)]),
         containers: state.containers.clone(),
         barrels: state.barrels.clone(),
         exits: state.exits.clone(),
@@ -681,6 +687,7 @@ fn every_input() -> Vec<Input> {
     let full = Input {
         ultimate: true,
         recover: true,
+        station_open: true,
         draft: Some(32),
         movement: [0.5, -1.0],
         aim: Some(1.25),
@@ -1131,6 +1138,8 @@ fn sample_content() -> MatchRules {
                 damage: 13.0,
                 life: 31,
                 lead: false,
+                deploy_ticks: 10,
+                hold_ticks: 20,
             },
             flame: FlameTuning {
                 cycle: 161,
@@ -1209,6 +1218,7 @@ fn sample_content() -> MatchRules {
         transit: Some(TransitChoice::Selectable),
         blood_search: true,
         hazard_escape: true,
+        bot_avoidance: true,
     }
 }
 

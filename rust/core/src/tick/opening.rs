@@ -427,6 +427,8 @@ impl MapTrap {
             },
             MapTrapKind::Turret => TrapKind::Turret {
                 aiming: self.aiming,
+                deployed_at: 0,
+                retract_at: 0,
             },
             MapTrapKind::Flame => TrapKind::Flame {
                 offset: self.offset,

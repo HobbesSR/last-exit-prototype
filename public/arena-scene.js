@@ -3,7 +3,7 @@ import { sweptClear } from '/shared/movement.ts';
 import { playableAreaRects } from '/shared/playable-area.ts';
 import { mapExits } from '/shared/map/world.ts';
 import { bloodLanded } from '/shared/blood.ts';
-import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, observeBlood, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
+import { playerZoom, markerScale, labelScale, LABEL_FONT_PX, viewBounds, viewRadius, seesActor, observeGates, observeExits, observeTrunks, observeTraps, observeBlood, previewGateViews, rememberGates, buildingOpenings, INSIDE_ZOOM, LOD_LABEL_ZOOM } from '/shared/view.ts';
 import { bodyRadius } from '/shared/physics/presentation-geometry.ts';
 import { observe, start, stop, count, frame as endProfileFrame } from '/shared/profiler.ts';
 import { noteFrame } from '/diagnostics.js';
@@ -24,10 +24,10 @@ import { BloodDecals, drawBloodInFlight, projectBloodFlights } from './blood-dra
 import { actorCostume, actorPenTier, actorWeapon, loadActorArt, registerActorFrames } from './actor-art.js';
 import { drawContactMarks, drawHunterAttack, drawRoute, hunterPose } from './hunter-motion.js';
 import {
-  FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
+  FrameView, visibleBodies, staticUsePoints, interactionHints, drawOpenedTrunks, drawStationLights, drawTethers, drawHookFlights, drawProps, drawContainers, drawGates, drawItems,
   drawSensors, drawExits, drawTraps, projectShots, drawShots, drawEffects, drawHazard, drawHeardCues,
 } from './frame-drawing.js';
-import { trapSightPoints } from './spider-web.js';
+import { trapSightPoints, spiderPose } from './spider-web.js';
 
 /**
  * The arena's Phaser scene: lifecycle, input, the camera and its eased eye, sight and shade, and the
@@ -149,6 +149,7 @@ export function makeArenaScene(api) {
       if (!map?.obstacles) return;
       this.gateMemory = new Map(); this.exitMemory = new Map(); this.spentExits = []; this.rememberedGates = []; this.eye = null; this.insideBlend = 0;
       this.bloodMemory = new Map(); this.bloodDecals.reset();
+      this.trunkMemory = new Map(); this.trapMemory = new Map(); this.hardwareSubject = null; this.hardwareTick = null;
       this.view.setSight(null); this.vision.clear(); this.castGates = {};
       this.actors.forEach(a => { a.container.destroy(); }); this.actors.clear(); this.reloadTrackers.clear();
       for (const pool of this.pointPools) pool.reset();
@@ -253,9 +254,18 @@ export function makeArenaScene(api) {
       this.bloodSubject = id; this.bloodTick = tick;
       return this.bloodMemory;
     }
+    /** Hardware observations belong to one fogged subject and forward match time. */
+    hardwareMemoryFor(subject, tick) {
+      const id = subject?.playerIdx ?? subject?.id ?? null;
+      if (id !== this.hardwareSubject || tick < (this.hardwareTick ?? 0)) {
+        this.trunkMemory = new Map(); this.trapMemory = new Map();
+      }
+      this.hardwareSubject = id; this.hardwareTick = tick;
+    }
     /** Drop the smoothed eye and the old subject's gate memory, so the next frame cuts to a new subject. */
     cutTo() {
       this.eye = null; this.view.setSight(null);
+      this.trunkMemory?.clear(); this.trapMemory?.clear();
       this.gateMemory?.clear(); this.exitMemory?.clear(); this.rememberedGates = []; this.reloadTrackers?.clear(); this.vision?.clear(); this.updateCamera();
     }
     updateCamera() {
@@ -539,6 +549,7 @@ export function makeArenaScene(api) {
       // in JS so the core can classify all points before sending one result back.
       const view = this.view, camera = this.cameras.main;
       view.fogged = fogged; view.alpha = api.frameAlpha(); view.tick = state.tick + view.alpha;
+      this.hardwareMemoryFor(fogged ? rawViewer : null, state.tick);
       this.shots = projectShots(state.projectiles, view.alpha);
       this.bloodFlights = projectBloodFlights(state.blood ?? [], state.tick + view.alpha);
       const points = fogged && eye ? [
@@ -546,11 +557,11 @@ export function makeArenaScene(api) {
         ...(api.minimapPlayers?.() ?? state.players),
         ...(state.bodies ?? []),
         ...state.items.map(item => itemBodies.get(item.id) ?? item),
-        ...(state.hookFlights ?? []), ...trapSightPoints(state.traps ?? [], view.tick), ...this.shots, ...state.effects,
+        ...(state.hookFlights ?? []), ...trapSightPoints(state.traps ?? [], view.tick, this.trapMemory), ...this.shots, ...state.effects,
         // Each exit's pad: whether it is lit decides if a fogged view learns that it is spent (15).
         ...mapExits(map),
         // Classify static interaction points in the same fog pass as moving cases.
-        ...this.usePoints, ...(map.chargers ?? []), ...(state.gates ?? map.gates ?? []),
+        ...this.usePoints, ...(map.chargers ?? []), ...(map.stations ?? []), ...(state.gates ?? map.gates ?? []),
         // Where blood lands: whether it is lit decides if a fogged view learns of the decal (15, #1558). Blood in flight
         // is lit where it is now, as a shot is.
         ...(state.blood ?? []), ...this.bloodFlights,
@@ -572,6 +583,10 @@ export function makeArenaScene(api) {
       // view what it has seen, learned from this frame's sight first; an unfogged view the truth.
       const exits = mapExits(map);
       this.spentExits = fogged ? observeExits(exits, state.exitSlots, view.lit, this.exitMemory) : exits.map((_, i) => state.exitSlots?.[i] === 0);
+      const knownTrunks = journey ? [] : fogged ? observeTrunks(this.usePoints, state.openedTrunks, view.lit, this.trunkMemory)
+        : state.openedTrunks ?? [];
+      const knownTraps = journey ? [] : fogged ? observeTraps(state.traps ?? [], view.tick, view.lit, this.trapMemory,
+        (trap, tick) => trap.web ? spiderPose(trap, tick) : trap) : state.traps ?? [];
       // Which blood decals this view knows of: a fogged view those it has seen, kept until they leave; an unfogged view all
       // that have landed. Each is drawn in its colour at the current tick (17.8 "Blood colour and age").
       const knownBlood = journey ? [] : fogged ? observeBlood(state.blood, state.tick, view.lit, this.bloodMemoryFor(rawViewer, state.tick))
@@ -632,13 +647,14 @@ export function makeArenaScene(api) {
       start('render.blood'); this.bloodDecals.draw(knownBlood, state.tick, view); stop('render.blood');
       const shadow = { color: this.colors.groundShadow, tiers: groundShadowTiers(this.paletteId) };
       start('render.props'); drawProps(g, this.propImages, bodies, state.items || [], view, shadow); stop('render.props');
-      drawOpenedTrunks(fixed, this.usePoints, state.openedTrunks ?? [], view, this.openBoots);
+      drawOpenedTrunks(fixed, this.usePoints, knownTrunks, view, this.openBoots);
+      drawStationLights(fixed, map.stations, state.litStations, view);
       start('render.cases'); drawContainers(this.caseImages, bodies, view, shadow, this.colors); stop('render.cases');
       start('render.gates'); drawGates(this.gateImages, fogged ? this.rememberedGates : state.gates, view, shadow, this.colors); stop('render.gates');
       start('render.items'); drawItems(foreground, this.pickupImages, state.items, itemBodies, view, shadow, this.colors); stop('render.items');
       start('render.sensors'); drawSensors(fixed, this.sensorImages, map.sensors, view, this.colors, trapRules); stop('render.sensors');
       start('render.exits'); drawExits(fixed, mapExits(map), this.spentExits, view); stop('render.exits');
-      start('render.traps'); drawTraps(this.silk, foreground, this.trapImages, state.traps || [], view, shadow, this.colors, trapRules); stop('render.traps');
+      start('render.traps'); drawTraps(this.silk, foreground, this.trapImages, knownTraps, view, shadow, this.colors, trapRules); stop('render.traps');
       start('render.shots');
       drawShots(foreground, this.shots, view);
       drawBloodInFlight(foreground, this.bloodFlights, view);

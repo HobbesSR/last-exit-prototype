@@ -35,7 +35,7 @@ const toolSkillHud = new Map([
   ['stun-pulse', inventory => {
     const hasCharge = inventory.some(item => item?.kind === 'cell' && item.charge > 0);
     return {
-      tipSuffix: ' (Q) · 1 battery charge',
+      tipSuffix: ' (Shift) · 1 battery charge',
       status: hasCharge ? '1 CHARGE' : 'NO CHARGE',
       disabled: !hasCharge,
     };
@@ -381,7 +381,7 @@ export function createHUDController(actions) {
         if (button.dataset.item !== itemKey) {
           const pips = display.tier && display.tier.tier > 0 ? '<span class="slot-tier-pips" aria-hidden="true">' + '<i></i>'.repeat(display.tier.tier) + '</span>' : '';
           const cellPips = display.capacity ? '<span class="cell-pips" aria-hidden="true">' + Array.from({ length: display.capacity }, (_, i) => `<i class="${i < item.charge ? 'filled' : ''}"></i>`).join('') + '</span>' : '';
-          const key = toolSlot ? (passiveTool ? '' : 'Q') : index + 1;
+          const key = toolSlot ? (passiveTool ? '' : 'Shift') : index + 1;
           const keyLabel = key ? `<span class="slot-number">${key}</span>` : '';
           const cooldownLabel = toolSlot && hasTool ? '<span class="tool-cooldown" aria-hidden="true"></span>' : '';
           button.innerHTML = HUD_FRAME + keyLabel + display.glyph + pips + cellPips + '<span class="slot-count">' + display.count + '</span>' + cooldownLabel;
@@ -420,7 +420,7 @@ export function createHUDController(actions) {
         button.dataset.occupied = String(!!item);
         button.classList.toggle('empty-ammo', item?.kind === 'weapon' && item.ammo === 0);
         
-        const slotLabel = toolSlot ? passiveTool ? 'Passive tool slot' : 'Tool slot (Q)' : 'Slot ' + (index + 1);
+        const slotLabel = toolSlot ? passiveTool ? 'Passive tool slot' : 'Tool slot (Shift)' : 'Slot ' + (index + 1);
         const tierLabel = display.tier ? ' · Tier ' + display.tier.tier : '';
         const cooldownText = toolSlot && toolCooldownState
           ? (toolCooling ? ` · Cooldown ${(toolCooldownState.remaining / rate).toFixed(1)}s` : ' · Ready')
@@ -550,7 +550,7 @@ export function createHUDController(actions) {
       const skillStatus = toolHud?.status ?? (state.hookActive ? 'RELEASE' : me.cooldown ? `${(me.cooldown / rate).toFixed(1)}s` : 'READY');
       // The station kits render this button alongside their weapon and ultimate.
       if (!me.build) {
-        const skillTip = skillName + (toolHud?.tipSuffix ?? ' (Q)');
+        const skillTip = skillName + (toolHud?.tipSuffix ?? (gladiator ? ' (Left Shift)' : ' (Shift)'));
         if ($('skill').dataset.tip !== skillTip) $('skill').dataset.tip = skillTip;
         setText($('skill-cd'), skillStatus);
         // A deployed hook can be released even on cooldown.
@@ -576,7 +576,7 @@ export function createHUDController(actions) {
           : `Frost ${me.frost}/3 · ${Math.round(100 * me.frost * ice.slowPerMark)}% slower`);
       } else if (!abilityStatus.hidden) {
         const transitStatus = gladiator && me.railCd ? ` · Rail ${rail}` : '';
-        setText(abilityStatus, `Q · ${skillName} · ${skillStatus}${transitStatus}`);
+        setText(abilityStatus, `${gladiator ? 'Left Shift' : 'Shift'} · ${skillName} · ${skillStatus}${transitStatus}`);
       }
       // A proximity hint in map order, deliberately not the simulation's nearest-gate choice (22.7).
       // The client has no match content yet (#1566), so the hint's reach is the shipped default content's.

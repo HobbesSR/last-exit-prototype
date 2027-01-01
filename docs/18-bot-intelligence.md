@@ -41,8 +41,11 @@ decides independently whether to build any of them.
   Portal legs keep their forward progress across region seams ([22.6.3](22.6.3-bot-adoption.md)).
 - A contestant keeps its nearby loot target while it is eligible and no higher-ranked loot
   appears. It initially seeks loot less than 210 units away and at most 60 units behind it.
-  The selected target gets 30 more units on both limits. The existing stall timeout continues
-  to apply while it pursues that loot.
+  In `content-27` those limits apply when choosing new loot. A detour around a wall can
+  leave that window without losing the chosen goal. The stall timeout still applies.
+  Earlier sets extend each limit by 30 units once a target is chosen.
+- After investigating gunfire, a contestant ignores another nearby cue within 500 units
+  if the last cue was at most 60 ticks ago. A distant lead can still take over.
 - A contestant flees from the nearest visible gladiator within 170 units. With no visible
   gladiator inside that radius, it can still steer around the one it was fleeing from if it
   remains visible within 260 units and the next 90 units of its intended heading would take
@@ -51,7 +54,7 @@ decides independently whether to build any of them.
 
 ## Escaping the hazard wall (#2251)
 
-With `hazardEscape` enabled in `content-26`, both roles give escape priority when
+With `hazardEscape` enabled since `content-26`, both roles give escape priority when
 the wall overtakes them or comes within 200 units. They keep escaping until they
 are more than 400 units ahead. Escape interrupts charging and healing and takes
 priority over fighting, loot and recovery. A runner can still dash ahead along a
@@ -80,6 +83,25 @@ and remembered doors, with the normal optimistic hypothesis for unknown ground
 While a search is pending, an obstructed destination keeps the bot waiting for a
 route. The advancing wall can move its destination farther ahead. If the map has
 no reachable safe ground, the bot retains its escape goal and retries.
+
+## Visible dangers (#2261)
+
+With `botAvoidance` (`content-27`), contestants keep their route but steer around
+visible mine triggers and blasts, warning and firing jet cones, active spiders,
+hazard areas and the close range of a deploying or raised turret. They compare
+the next eight ticks of incoming turret fire with their proposed movement.
+They can sidestep a leading shot without abandoning the battery or exit.
+The steering samples the next 96 units and checks candidate moves against
+surveyed ground, remembered gates and solid geometry. It favors progress
+around an idle threat. A live warning or incoming hit can justify backing out.
+Escaping the closing wall takes priority.
+
+An incoming shot can delay a new channel. A runner already charging compares
+the hits it expects before completion with its shield and health after bleeding.
+It moves for a lethal shot or a live area threat. Staying for a survivable hit
+lets it finish where the gun fires more often than a channel can complete.
+See [14](14-match-rules.md#traps) for the hazard timings and
+[22.6.4](22.6.4-dynamic-overlay.md) for movement around other contestants.
 
 ## Spider silk (#2258)
 
@@ -117,7 +139,7 @@ From [17.8](17.8-loot-rework.md) and F-03, F-06 and F-21 to F-25 in [13](13-acce
 | B-06 | Bleed and cures (F-23) | Seek a cure or heal when bleeding badly. | Bots bleed out from survivable wounds. | Useful | Low: like seeking any item | Built, default in `content-17` (#1558 step 6): bleeding badly is health less pending bleed below the medkit line (Corey, 2026-12-04); the kit is channelled only with no threat in sight; a bandage in sight nearby is sought. |
 | B-07 | Blood trails (F-23) | Gladiators follow fresh blood they can see. | Hunters ignore a cue humans use, which favours human contestants. | Useful | Medium: a short-lived lead, like heard gunfire | Blood tracking became default in `content-17` (#1559). `content-19` (#1625) adopts #1633: gladiators follow the freshest bleed or death decal in sight, count it investigated from a distance, then search nearby. Since 2026-12-23 they ignore blood they saw shed and do not go back to old leads. Sight, sound and fresh blood can interrupt the search. Contestant bots ignore blood (Corey, 2026-12-04). Rules in [14.1](14.1-equipment-and-loot.md#bleed-and-healing-loot-1558), knowledge rules in [15](15-information-rules.md). |
 | B-08 | Burn (F-23) | Weigh reduced max health when choosing fights. | Bots fight on with no headroom. | Flavour | Low | Built, default in `content-17` (#1558 step 6): an opportunist burnt below 75% of its base maximum plays cautious; it still answers attacks. |
-| B-13 | Fire (F-23) | Route around known flame traps and fire for the burn they deal. | Bots walk through fire and lose maximum health. | Flavour | Medium: bots avoid no trap today | None (Corey chose not to build it in #1558 step 6) |
+| B-13 | Fire and environmental hazards (F-05, F-23) | Avoid visible traps and incoming fire while pursuing an objective. | Bots walk through warnings or stay exposed to lethal hits. | Useful | Medium | [Local avoidance](#visible-dangers-2261) in `content-27`. |
 | B-09 | Tier colours and starred cases (F-12, F-24) | Prefer a better weapon over one in hand; detour for a starred case. | Bots keep their first weapon. | Useful | Low | Built (#1468). Reload and refill eligibility use the weapon's tier parameters. In `content-weapons-1`, SMG fire uses a shorter engagement range than rifle fire (#1522). |
 | B-10 | Tools (F-21) | Use the carried tool at a sensible moment. Each tool is its own entry when designed. | Tools sit unused in bot hands. | Useful per tool | Per tool | Built for dash (#1587), stun pulse and throwables (#1589), and shield projector (#1603). `tools::wants_tool` limits pickup to an empty tool slot or a matching throwable stack. With manual tool pickup (default since `content-20`, #1741, #1788) bots nominate such a tool through E instead of walking over it. The core would let a nominated tool swap out the held one, but bots never nominate one for that. Grappling hook use (medium priority) needs anchor reach and progress evaluation. Tool-for-tool swaps are low priority. |
 | B-10 (grappling hook) | Mobility | Choose a reachable geometry anchor and reel when it makes useful progress. | An aim into obstructed geometry can waste the cooldown. | Useful | Per tool | Human activation in the first experiment (#1582). Bot use and pickup are pending (medium priority); contestant bots suppress the blind `input.skill` trigger while holding it. |

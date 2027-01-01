@@ -16,7 +16,7 @@ import { NEUTRAL_LIGHT, lightColor } from './map-light.js';
 import { eventLightAt, liftByEventLight } from './event-light.js';
 import { itemTier } from './weapon-tiers.js';
 import { cachedPenWidth, minimumSpan, silhouetteWidth } from './silhouette-pen.js';
-import { ART_BINDINGS, GROUND_WEAPON, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
+import { ART_BINDINGS, GROUND_WEAPON, TRANSIT_ART, containerBinding, gateBinding, pickupBinding } from './art-catalog.js';
 import { drawEffect, effectRemaining } from './effect-drawer.js';
 import { drawShapes } from './svg-art.js';
 import { point } from './attack-field.js';
@@ -24,7 +24,7 @@ import { CAMERA_MARGIN, drawCameraMount } from './camera-mount.js';
 import { drawFlameField } from './flame-field.js';
 import { drawSilk, spiderPose } from './spider-web.js';
 import { OPEN_HATCH } from './palette.js';
-import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, TURRET, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
+import { EFFECTS, SHOTS, ROPE, HOOK, HEARD_RING, HEARD_ARROW, TURRET, REMEMBERED_HARDWARE_ALPHA, WEB, FUSE_REACH, FUSE_BURN, SNARE_REACH } from './effect-recipes.js';
 
 // The per-frame layers, drawn by the arena scene's `update` in the order listed there. Each is
 // handed its graphics target, its slice of the frame and the frame's view; none keeps state.
@@ -218,13 +218,37 @@ export function interactionHints(bodies, points, items, itemBodies, me, view, ma
   return candidates[0] ?? {};
 }
 
+/** Light the transit plate and two banks of lamps clear of an arriving hunter's feet. */
+export function drawStationLights(g, stations, litStations, view) {
+  if (!litStations?.length) return;
+  const { light, lamp, bezel } = TRANSIT_ART;
+  for (const { id, x, y } of stations) {
+    if (!litStations.includes(id) || !view.nearView(x, y, 62) || !view.lit(x, y)) continue;
+    if (!view.lowLod) {
+      g.fillStyle(light, 0.13);
+      g.fillRoundedRect(x - 53, y - 46, 106, 92, 23);
+      g.fillRoundedRect(x - 47, y - 40, 94, 80, 17);
+    }
+    g.lineStyle(view.lowLod ? 8 : 5, light);
+    g.strokeRoundedRect(x - 36, y - 29, 72, 58, 7);
+    if (view.lowLod) continue;
+    for (const side of [-1, 1]) {
+      const cx = x + side * 37;
+      g.fillStyle(bezel);
+      g.fillRoundedRect(cx - 6, y - 22, 12, 44, 4);
+      g.fillStyle(lamp);
+      for (const offset of [-13, 0, 13]) g.fillRoundedRect(cx - 4, y + offset - 5, 8, 10, 2);
+    }
+  }
+}
+
 /**
- * Draw each opened boot whose rear is visible: a full-size car's own open-boot art (`openBoots`, from `recordStatic`), the
+ * Draw each boot the view knows is open: a full-size car's own open-boot art (`openBoots`, from `recordStatic`), the
  * same as a car that starts emptied, and a mark at the hatch of the small sedan. Drawn on the ground side of the shade, as the car is.
  */
 export function drawOpenedTrunks(g, points, opened, view, openBoots = new Map()) {
   for (const point of points) {
-    if (!opened.includes(point.index) || !view.lit(point.x, point.y)) continue;
+    if (!opened.includes(point.index)) continue;
     const boot = openBoots.get(String(point.id));
     // The art reaches well past the rear face, so any of it near the view draws it.
     const seen = boot
@@ -473,6 +497,14 @@ export function drawExits(fixed, exits, spent, { nearView, lowLod }) {
   }
 }
 
+// Recompute from the two match deadlines, including for seeks and a reversed stroke.
+function turretLift(trap, tick, duration) {
+  if (!duration || !trap.deployedAt) return trap.aiming ? 1 : 0;
+  const lowered = Math.max(0, trap.deployedAt - tick, trap.retractAt ? tick - trap.retractAt : 0);
+  const t = Math.max(0, 1 - lowered / duration);
+  return t * t * (3 - 2 * t);
+}
+
 /** Draw visible warnings first, then only the admitted active fields. */
 export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning = defaultTraps) {
   const { nearView, lit } = view, zoom = view.zoom ?? 1, lod = frameLod(view);
@@ -482,22 +514,25 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning
   images.begin();
   for (const trap of traps) {
     if (trap.spent) continue;
+    const remembered = trap.remembered === true;
+    const tick = remembered ? trap.lastSeenTick : view.tick;
+    const drawOpts = { lod, tint: view.shine(trap.x, trap.y), alpha: remembered ? REMEMBERED_HARDWARE_ALPHA : 1 };
     if (trap.web) {
-      const pose = spiderPose(trap, view.tick);
-      drawSilk(webG, trap, pose, view, lod);
+      const pose = spiderPose(trap, tick);
+      if (!remembered) drawSilk(webG, trap, pose, view, lod);
       const away = (trap.x - trap.homeX) ** 2 + (trap.y - trap.homeY) ** 2 > 20 ** 2;
-      if ((trap.awake || away) && nearView(pose.x, pose.y, 30) && lit(pose.x, pose.y)) {
+      if ((trap.awake || away) && nearView(pose.x, pose.y, 30) && (remembered || lit(pose.x, pose.y))) {
         images.draw(ART_BINDINGS['trap.spider'], null, null, pose.x, pose.y, pose.heading,
-          { ink, alert: trap.awake, rimWidth: pen(26) }, shadow, { lod, tint: view.shine(pose.x, pose.y) });
+          { ink, alert: trap.awake, rimWidth: pen(26) }, shadow, { ...drawOpts, tint: view.shine(pose.x, pose.y) });
       }
       continue;
     }
-    if (!lit(trap.x, trap.y)) continue;
-    const heading = trap.heading || 0, drawOpts = { lod, tint: view.shine(trap.x, trap.y) };
+    if (!remembered && !lit(trap.x, trap.y)) continue;
+    const heading = trap.heading || 0;
     if (trap.kind === 'mine') {
       const burning = trap.warning === true;
       if (!nearView(trap.x, trap.y, burning ? tuning.mine.blast + 3 : 20)) continue;
-      if (burning) {
+      if (burning && !remembered) {
         const { blast, fuse = 1 } = tuning.mine;
         drawEffect(flameG, FUSE_REACH, trap, { radius: blast, zoom });
         drawEffect(flameG, FUSE_BURN, trap, { radius: blast * (1 - Math.min(1, trap.cooldown / fuse)), zoom });
@@ -507,7 +542,7 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning
       // Only show the web while visibly away from the nest. The spider stops within
       // 20 units on its way home (tick/hazards.rs). Target identity is private.
       const roaming = (trap.x - trap.homeX) ** 2 + (trap.y - trap.homeY) ** 2 > 20 ** 2;
-      const ringInView = roaming && nearView(trap.homeX, trap.homeY, 240);
+      const ringInView = !remembered && roaming && nearView(trap.homeX, trap.homeY, 240);
       const spiderInView = nearView(trap.x, trap.y, 30);
       if (!ringInView && !spiderInView) continue;
       if (ringInView) {
@@ -519,28 +554,34 @@ export function drawTraps(webG, flameG, images, traps, view, shadow, ink, tuning
       }
     } else {
       const flame = trap.kind === 'flame';
-      const alert = flame ? trap.warning || trap.firing : trap.aiming;
+      const alert = flame ? trap.warning || trap.firing : trap.aiming || tick < trap.deployedAt;
       if (!nearView(trap.x, trap.y, flame && alert ? tuning.flame.range + 20 : 42)) continue;
-      if (!alert) {
+      const lift = flame ? Number(!!alert) : turretLift(trap, tick, tuning.turret.deployTicks);
+      if (lift < 1) {
         images.draw(ART_BINDINGS['trap.hatch'], null, null, trap.x, trap.y, 0,
           { ink, rimWidth: pen(38) }, null, drawOpts);
-        continue;
+        if (!lift) continue;
       }
+      const raised = lift === 1 ? drawOpts : {
+        ...drawOpts, scale: TURRET.wellScale + (1 - TURRET.wellScale) * lift,
+        alpha: drawOpts.alpha * Math.min(1, lift / TURRET.barrelStart),
+      };
       images.draw(ART_BINDINGS[flame ? 'trap.flame.base' : 'trap.turret.base'], null, null, trap.x, trap.y, 0,
-        { ink, alert, trapKind: trap.kind, rimWidth: pen(38) }, shadow, drawOpts);
-      if (lod !== 'low') {
-        // The first shot lifts the gun from the hatch. Subsequent shots repeat
-        // the short recoil. Derive both from the shot clock for seeks and pauses.
+        { ink, alert, trapKind: trap.kind, rimWidth: pen(38) }, shadow, raised);
+      if (lod !== 'low' && lift > TURRET.barrelStart) {
+        // The barrel unfolds after the well opens. Only an actual shot kicks it back.
         let mount = trap;
         if (!flame && trap.cooldown) {
-          const age = tuning.turret.cooldown - trap.cooldown + (view.alpha ?? 0);
+          const fraction = remembered ? tick - Math.floor(tick) : view.alpha ?? 0;
+          const age = tuning.turret.cooldown - trap.cooldown + fraction;
           const recoil = Math.max(0, 1 - Math.max(0, age) / TURRET.ticks);
           mount = point(trap, heading, -TURRET.travel * recoil ** 2);
         }
+        const barrel = lift === 1 ? drawOpts : { ...drawOpts, scale: (lift - TURRET.barrelStart) / (1 - TURRET.barrelStart) };
         images.draw(ART_BINDINGS[flame ? 'trap.flame.nozzle' : 'trap.turret.barrel'], null, null, mount.x, mount.y, heading,
-          { ink, alert, trapKind: trap.kind, rimWidth: pen(flame ? 24 : 14) }, shadow, drawOpts);
+          { ink, alert, trapKind: trap.kind, rimWidth: pen(flame ? 24 : 14) }, shadow, barrel);
       }
-      if (flame) {
+      if (flame && !remembered) {
         if (trap.firing) (active ??= []).push(trap);
         else drawFlameField(flameG, trap, tuning.flame, view);
       }

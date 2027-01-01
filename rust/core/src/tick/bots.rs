@@ -13,6 +13,7 @@ use super::*;
 
 mod barrels;
 mod containers;
+mod dangers;
 mod dynamic;
 mod gladiators;
 mod hazard;
@@ -39,6 +40,7 @@ pub struct Settings {
     pub selectable_transit: bool,
     pub blood_search: bool,
     pub hazard_escape: bool,
+    pub avoidance: bool,
     /// In roster order.
     pub roster: Vec<RosterBot>,
 }
@@ -470,13 +472,22 @@ fn lead(ctx: &Context<'_>, id: ActorId, pos: Point, state: &mut Option<Lead>) ->
     if let Some(cue) = ctx.cues.heard(id, tick).last()
         && state.as_ref().is_none_or(|lead| cue.tick > lead.heard)
     {
+        let at = standing(ctx, id, cue.at);
+        // After investigating, don't turn back for each new shot along the
+        // edge of the same skirmish. A distant lead still takes over at once.
+        let nearby_repeat = ctx.settings.avoidance
+            && id.kind == ActorKind::Contestant
+            && state
+                .as_ref()
+                .is_some_and(|lead| lead.done && tick - lead.heard <= 60)
+            && distance(pos, at) < 500.0;
         *state = Some(Lead {
-            at: standing(ctx, id, cue.at),
+            at,
             heard: cue.tick,
             since: tick,
             closest: f64::INFINITY,
             progressed: tick,
-            done: false,
+            done: nearby_repeat,
         });
     }
     let lead = state.as_mut()?;
@@ -719,9 +730,12 @@ fn intent(
         .flatten();
     let threatened = threat.is_some();
     let barrel_danger = barrels::flee(ctx, id, pos, [0.0, 0.0]).is_some();
+    let dangers = dangers::Dangers::observe(ctx, id, pos);
+    let urgent = !escaping && dangers.urgent(ctx, actor, pos);
     if contestant
         && let Some(channel) = actor.channel
         && !barrel_danger
+        && !urgent
         && (!escaping || hazard::can_hold(ctx, id, pos, channel))
     {
         // A held channel stands still until it completes or something interrupts it (17.8 LR12). The core advances
@@ -902,7 +916,7 @@ fn intent(
         ctx,
         id,
         inventory && !escaping,
-        threatened || barrel_danger,
+        threatened || barrel_danger || urgent,
     );
     let mut exploring = false;
     let mut loot = None;
@@ -1085,6 +1099,20 @@ fn intent(
             }
         }
     }
+    // A queue can cover the last corner before a charger or exit. Let each
+    // runner approach from its own lane when the entire final leg is clear.
+    if ctx.settings.avoidance
+        && contestant
+        && matches!(goal_kind, GoalKind::Charger | GoalKind::Exit)
+        && let [corner, end] = bot.route.route.as_slice()
+        && *end == target
+        && distance(pos, *corner) <= 2.0 * ctx.radius(id)
+        && distance(pos, target) <= dynamic::RANGE
+        && dynamic::known_segment(ctx, id, pos, target, ctx.clearance(id))
+        && ctx.swept_clear(Some(id), pos, target, ctx.clearance(id))
+    {
+        bot.route.route.remove(0);
+    }
     let direct = distance(pos, target) < 55.0 && ctx.line(pos, target);
     let waypoint = if search.is_some() && hunter_station.is_none()
         || direct
@@ -1171,17 +1199,23 @@ fn intent(
             fled = true;
         }
     }
-    let mut fleeing_barrel = false;
+    let mut evading = urgent;
     if let Some([bx, by]) = (!escaping)
         .then(|| barrels::flee(ctx, id, pos, [dx, dy]))
         .flatten()
     {
         (dx, dy) = (bx, by);
         fled = true;
-        fleeing_barrel = true;
-    }
-    if contestant && !escaping && !fled {
-        let destination = silk::waypoint(ctx, id, pos, [pos[0] + dx, pos[1] + dy]);
+        evading = true;
+    } else if contestant && !escaping {
+        let mut destination = [pos[0] + dx, pos[1] + dy];
+        if !fled {
+            destination = silk::waypoint(ctx, id, pos, destination);
+        }
+        if let Some(safer) = dangers.steer(ctx, id, pos, destination) {
+            destination = safer;
+            fled = true;
+        }
         (dx, dy) = (destination[0] - pos[0], destination[1] - pos[1]);
     }
     let outcome = bot.detour.waypoint(
@@ -1221,9 +1255,7 @@ fn intent(
     } else {
         55.0
     };
-    if start_exit
-        || !escaping && !threatened && !fleeing_barrel && channel_in_reach(charger_reach, 55.0)
-    {
+    if start_exit || !escaping && !threatened && !evading && channel_in_reach(charger_reach, 55.0) {
         input.interact = true;
         if start_exit {
             input.target = Some(Target::Extraction);
@@ -1253,10 +1285,10 @@ fn intent(
     }
     input.transit = transit;
     let length = hypot(dx, dy).max(9.0);
-    if fleeing_barrel && equipment.kit_start {
+    if evading && equipment.kit_start {
         input.utility_slot = None;
     }
-    input.movement = if equipment.kit_start && !fleeing_barrel {
+    input.movement = if equipment.kit_start && !evading {
         [0.0, 0.0]
     } else {
         [dx / length, dy / length]
@@ -1351,6 +1383,18 @@ fn intent(
             spike_range,
             &mut input,
         );
+        if let (Some(tank), Some(left)) = (roster.tuning.ice.tank, hunter.coolant) {
+            // Bank a spike before committing Cold front or starting another full freeze.
+            input.skill &= left >= tank.spike_cost;
+            input.ultimate &= left >= tank.spike_cost;
+            let pulses = u32::from(super::gladiators::Frost::FULL.saturating_sub(marks));
+            let reserve = tank
+                .spike_cost
+                .saturating_add(tank.spray_cost.saturating_mul(pulses));
+            input.attack &= left >= reserve.min(tank.capacity)
+                && !input.ultimate
+                && tick >= hunter.ultimate_until;
+        }
         if kit == Kit::Hook && input.skill {
             let aim = seen
                 .and_then(|target| gladiators::tow_aim(ctx, id, pos, target, previous_sighting));
@@ -1440,10 +1484,10 @@ fn intent(
             input.target = nomination;
         }
     }
-    // With a threat in sight or while escaping a lit barrel, an untargeted E could start a channel: the core prefers
+    // With a threat in sight or while evading a hazard, an untargeted E could start a channel: the core prefers
     // one over a gate, and checks reach from where the bot ends the tick, which may be in reach though it starts
     // outside. So E then names what it is for, a nominated item or case or a closed gate, or is not pressed (B-04, B-14).
-    input.interact = if threatened || fleeing_barrel {
+    input.interact = if threatened || evading {
         if input.target.is_none() {
             input.target = closed_gate.map(Target::Gate);
         }

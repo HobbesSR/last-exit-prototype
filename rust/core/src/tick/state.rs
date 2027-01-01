@@ -324,12 +324,13 @@ pub struct Trap {
 #[derive(Clone, Copy, Debug, Layout, PartialEq)]
 pub enum TrapKind {
     /// Once lit, it blows at `ready_at`.
-    Mine {
-        spent: bool,
-        warning: bool,
-    },
+    Mine { spent: bool, warning: bool },
     Turret {
         aiming: bool,
+        /// Zero when stowed. Otherwise the first tick at full extension.
+        deployed_at: Tick,
+        /// Zero while tracking. Starts on the first tick without a target.
+        retract_at: Tick,
     },
     Flame {
         offset: Tick,
@@ -490,6 +491,8 @@ pub struct State {
     pub gates: BTreeMap<GateId, Gate>,
     pub traps: BTreeMap<TrapId, Trap>,
     pub stations: BTreeMap<StationId, Station>,
+    /// The first dark tick for each illuminated transit station.
+    pub station_lights: BTreeMap<StationId, Tick>,
     pub containers: BTreeMap<ContainerId, Container>,
     /// Explosive barrel props keyed by their `BodyId::Prop` numeric ID (#1739). Empty when none exist.
     pub barrels: BTreeMap<u32, Barrel>,

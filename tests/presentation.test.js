@@ -10,7 +10,7 @@ const frozenThrough = value => Object.isFrozen(value) && Object.values(value).ev
 test('a descriptor lists display data in table order and nothing private', () => {
   const p = describeContent(defaultContent());
   assert.deepEqual(p, {
-    contentId: 'content-26',
+    contentId: 'content-27',
     weapons: [{ id: 'pistol', name: 'Pistol', ammo: 48 }, { id: 'rifle', name: 'Rifle', ammo: 90 }, { id: 'shotgun', name: 'Shotgun', ammo: 24 }, { id: 'smg', name: 'SMG', ammo: 24 }],
     kits: [{ id: 'hook', name: 'Hook', skill: 'Tow line', color: 0xfab85c, pursuit: true },
       { id: 'pyromaniac', name: 'Pyromaniac', skill: 'Jet boost', color: 0xff7620, pursuit: true },

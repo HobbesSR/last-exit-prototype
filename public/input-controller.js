@@ -88,12 +88,14 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
     held.add(e.code);
     if (!e.repeat && e.code === 'KeyG') pulseDrop = true;
     if (/^Digit[1-6]$/.test(e.code)) selectSlot(Number(e.code.slice(-1)) - 1);
-    if (!e.repeat && e.code === 'KeyR') {
-      if (getPlayer()?.build) pulseUltimate = true;
-      else pulseReload = true;
-    }
+    if (!e.repeat && e.code === 'KeyR' && !getPlayer()?.build) pulseReload = true;
     if (!e.repeat && e.code === 'KeyM') toggleArrange();
-    if (!e.repeat && e.code === 'KeyQ') pulseSkill = true;
+    if (!e.repeat && (e.code === 'ShiftLeft' || e.code === 'ShiftRight' && getPlayer()?.role === 'contestant')) pulseSkill = true;
+    if (!e.repeat && e.code === 'KeyQ') {
+      const player = getPlayer();
+      if (player?.build) pulseUltimate = true;
+      else if (player?.inventory?.length === SLOT_COUNT) pulseSkill = true;
+    }
     if (!e.repeat && e.code === 'KeyE' && !onInteract()) pulseInteract = true;
     if (!e.repeat && e.code === 'KeyF') onToggleFullscreen();
     if (!e.repeat && e.code === 'KeyB') onMarkLag();
@@ -151,6 +153,7 @@ export function createInputController({ getPlayer, onSelectionChange, onToggleFu
       if (pendingTransit) input.transit = pendingTransit;
       if (pulseUltimate) input.ultimate = true;
     }
+    if (stationOpen) input.stationOpen = true;
     if ((!blocked || stationOpen) && pulseRecover) input.recover = true;
     pendingTransit = null;
     pulseUltimate = false;

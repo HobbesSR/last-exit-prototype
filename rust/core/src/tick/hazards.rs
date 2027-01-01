@@ -24,7 +24,7 @@ pub struct Wall {
 }
 
 pub(super) struct HazardMap {
-    areas: Vec<[f64; 4]>,
+    pub(super) areas: Vec<[f64; 4]>,
     grid: Grid,
     wall: Option<Wall>,
     pub(super) webs: BTreeMap<TrapId, SpiderWeb>,
@@ -91,6 +91,11 @@ pub struct TurretTuning {
     pub life: Tick,
     #[layout(optional)]
     pub lead: bool,
+    /// Time for a full stroke in either direction. Zero is the instant mount.
+    #[layout(optional)]
+    pub deploy_ticks: Tick,
+    #[layout(optional)]
+    pub hold_ticks: Tick,
 }
 
 #[derive(Clone, Copy, Layout)]
@@ -179,6 +184,8 @@ impl Default for HazardRules {
                 damage: 12.0,
                 life: 30,
                 lead: false,
+                deploy_ticks: 0,
+                hold_ticks: 0,
             },
             flame: FlameTuning {
                 cycle: 160,
@@ -407,10 +414,13 @@ impl TurretTuning {
         trap: &mut Trap,
         effects: &mut Effects<C, P>,
     ) -> TrapKind {
-        let Some((actor, at)) = targets.nearest(id, trap.position, |target, _, range| {
+        let target = targets.nearest(id, trap.position, |target, _, range| {
             range < targets.start.reaches().from_point(self.range, target.kind)
-        }) else {
-            return TrapKind::Turret { aiming: false };
+        });
+        let tick = targets.start.tick;
+        let mount = self.mount(trap.kind, tick, target.is_some());
+        let (TrapKind::Turret { aiming: true, .. }, Some((actor, at))) = (mount, target) else {
+            return mount;
         };
         let aim = if self.lead {
             targets
@@ -423,7 +433,6 @@ impl TurretTuning {
             at
         };
         trap.heading = heading(trap.position, aim);
-        let tick = targets.start.tick;
         if tick >= trap.ready_at {
             trap.ready_at = tick.saturating_add(self.cooldown);
             let active_from = tick.saturating_add(1);
@@ -442,7 +451,44 @@ impl TurretTuning {
                 },
             );
         }
-        TrapKind::Turret { aiming: true }
+        mount
+    }
+
+    /// Reversing the stroke takes exactly as long as the barrel has been descending.
+    /// Shot recovery runs independently of the mount, including while stowed.
+    fn mount(&self, previous: TrapKind, tick: Tick, seen: bool) -> TrapKind {
+        let TrapKind::Turret {
+            mut deployed_at,
+            mut retract_at,
+            ..
+        } = previous
+        else {
+            unreachable!()
+        };
+        if self.deploy_ticks > 0 {
+            if seen {
+                if deployed_at == 0 {
+                    deployed_at = tick.saturating_add(self.deploy_ticks);
+                } else if retract_at != 0 && tick > retract_at {
+                    let lowered = (tick - retract_at).min(self.deploy_ticks);
+                    deployed_at = tick.saturating_add(lowered);
+                }
+                retract_at = 0;
+            } else if deployed_at != 0 {
+                if retract_at == 0 {
+                    retract_at = tick.saturating_add(self.hold_ticks).max(deployed_at);
+                }
+                if tick >= retract_at.saturating_add(self.deploy_ticks) {
+                    deployed_at = 0;
+                    retract_at = 0;
+                }
+            }
+        }
+        TrapKind::Turret {
+            aiming: seen && tick >= deployed_at,
+            deployed_at,
+            retract_at,
+        }
     }
 
     // Solve |target + velocity * t - origin| = speed * t in full game ticks.

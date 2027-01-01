@@ -716,6 +716,8 @@ export interface Trap extends Vec2 {
   cooldown: Tick;
   spent: boolean;
   aiming?: boolean | undefined;
+  deployedAt?: Tick;
+  retractAt?: Tick;
   firing?: boolean | undefined;
   warning?: boolean | undefined;
   targetId?: PlayerId | null | undefined;
@@ -832,6 +834,8 @@ export interface PlayerInput {
   reload?: true | undefined;
   ultimate?: boolean | undefined;
   recover?: boolean | undefined;
+  /** Held only while reading the station menu. The core checks reach and sight. */
+  stationOpen?: boolean | undefined;
   /** 1 + DRAFT_COLUMNS * already picked + offered column. Unoffered columns are invalid. */
   draft?: number | undefined;
   dropAmmo?: { family: AmmoFamily; count: number } | undefined;
@@ -890,7 +894,7 @@ export interface Player<I extends ItemKey = ItemId> extends Vec2 {
   /** The gladiator's private draft and ability state. */
   build?: { banked: number; cards: number[]; offer: number[]; ultimateCd: Tick; ultimateTotal: Tick;
     skillTotal: Tick; attackTotal: Tick; frosted?: { playerIdx: number; marks: number }[];
-    followUntil: Tick; primed: boolean; triggerDown: boolean; heat: number; lockedUntil: Tick; ammo: number; reloadUntil: Tick;
+    followUntil: Tick; primed: boolean; triggerDown: boolean; heat: number; coolant?: number; lockedUntil: Tick; ammo: number; reloadUntil: Tick;
     recoverAt: Tick; recoverUntil: Tick; deaths: number } | undefined;
   journey?: { x: number; y: number; toX: number; toY: number; started: Tick; until: Tick } | undefined;
   heading: number;
@@ -1109,6 +1113,8 @@ export interface Snapshot<I extends ItemKey = ItemId> {
   blood?: BloodDrop[];
   /** Map container indices for opened static trunks in the projected area. */
   openedTrunks?: number[];
+  /** Active transit lights only. They reveal neither the visitor nor their route. */
+  litStations?: StationId[];
 }
 
 /**

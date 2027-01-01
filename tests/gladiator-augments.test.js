@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { disposePhysics, playerView, setInput, snapshot, step } from '../shared/simulation.ts';
-import { contentById } from '../shared/simulation/content.ts';
+import { contentById, defaultContent } from '../shared/simulation/content.ts';
 import { CardId, KIT_CARD_COUNT, cardGuide } from '../shared/gladiator-cards.ts';
 import { openField } from './helpers/arena.js';
 import { now, stagePhysics } from './helpers/scenario.js';
@@ -126,6 +126,59 @@ test('Through shot penetrates the first runner and Breech cam reloads at standof
   assert.equal(g.build.ammo, 2);
   assert.ok(g.attackCd <= 1);
   assert.ok(s.tick < fired + 23, 'completed before the normal reload');
+});
+
+test('a late Brawler cannot one-shot a healthy runner or cycle full steps off one hit', async t => {
+  const content = structuredClone(defaultContent());
+  // Fold a late build's damage ranks into one real pick.
+  content.gladiators.cardPower[CardId.CROSS_STEP] = 1.5;
+  const wall = { id: 'wall', x: 630, y: 260, w: 24, h: 450 };
+  const { s, first, send } = await upgraded(t, 'brawler', [[570, 576]], [wall], {
+    content, seed: 2, picks: [CardId.CROSS_STEP],
+  });
+  const { chargeTicks, maximumDamage, impactCap } = content.gladiators.punch;
+  for (let i = 0; i < chargeTicks; i++) send({ attack: true });
+  const full = send({ attack: true, skill: true, x: 1 });
+  assert.equal(now(s, first).hp, 100 - maximumDamage);
+  assert.equal(full.cooldown, full.build.skillTotal - Math.floor(full.build.skillTotal / 4));
+  assert.ok(full.build.followUntil > s.tick);
+  const quick = send({ skill: true, x: -1 });
+  assert.equal(quick.cooldown, full.cooldown - 1);
+  assert.equal(quick.build.followUntil, 0);
+  assert.equal(quick.hunter.boostUntil - s.tick, Math.floor(content.kits.brawler.profile.skillTicks / 2));
+  for (let i = 0; i < 5; i++) {
+    const rejected = send({ skill: true, x: -1 });
+    assert.ok(rejected.hunter.boostUntil <= quick.hunter.boostUntil, 'no chain of extra steps');
+  }
+  const runner = now(s, first);
+  assert.ok(runner.slamAt);
+  assert.equal(runner.hp, 100 - maximumDamage - impactCap);
+  assert.equal(runner.status, 'active');
+});
+
+test('Flywheel restores one Hammer run lunge and leaves the weapon recovery in place', async t => {
+  const walls = [
+    { id: 'east', x: 610, y: 460, w: 20, h: 220 },
+    { id: 'south', x: 350, y: 686, w: 250, h: 20 },
+  ];
+  const { s, first, second, send } = await upgraded(t, 'brawler', [[570, 576], [500, 646]], walls,
+    { content: defaultContent(), picks: [CardId.FLYWHEEL] });
+  assert.equal(send({ ultimate: true }).hunter.lunges, 3);
+  const hit = send({ attack: true });
+  assert.equal(hit.hunter.lunges, 2);
+  const ready = s.tick + hit.attackCd;
+  send();
+  const impact = send();
+  assert.equal(now(s, first).slamAt, s.tick);
+  assert.equal(impact.hunter.lunges, 3);
+  assert.equal(send({ attack: true }).hunter.lunges, 3, 'a fresh press is still on cooldown');
+  while (s.tick < ready - 1) send();
+  assert.equal(send({ attack: true, aim: Math.PI / 2 }).hunter.lunges, 2);
+  send();
+  const again = send();
+  assert.equal(now(s, second).slamAt, s.tick);
+  assert.equal(again.hunter.lunges, 2, 'a second slam grants no further lunge');
+  assert.equal(again.attackCd, hit.attackCd - 2);
 });
 
 test('Scissor step launches two runners and Flywheel readies the next punch on impact', async t => {

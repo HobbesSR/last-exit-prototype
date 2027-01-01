@@ -16,8 +16,8 @@ export function renderHunterBrief(role, kit, rules, rate) {
   panel.replaceChildren();
   const entries = [
     ['weapon', 'Fire', profile.attackTicks],
-    ['skill', 'Q', rules.kits[kit].cooldown],
-    ['ultimate', 'R', profile.ultimateCooldown],
+    ['skill', 'Left Shift', rules.kits[kit].cooldown],
+    ['ultimate', 'Q', profile.ultimateCooldown],
   ];
   for (const [move, key, ticks] of entries) {
     const row = document.createElement('details');
@@ -52,7 +52,7 @@ function face(kit, move, key, guide) {
 }
 
 function meter(row, label, remaining = 0, total = 0, active = false) {
-  update(row.lastElementChild, label);
+  update(row.querySelector('strong'), label);
   const progress = total > 0 ? 1 - remaining / total : 1;
   row.style.setProperty('--ready', Math.min(1, Math.max(0, progress)).toFixed(3));
   row.classList.toggle('cooling', remaining > 0);
@@ -82,8 +82,8 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
     status.className = 'hunter-status';
     panel.replaceChildren(
       face(kit, 'weapon', 'FIRE', guide),
-      face(kit, 'skill', 'Q', guide),
-      face(kit, 'ultimate', 'R', guide),
+      face(kit, 'skill', 'L SHIFT', guide),
+      face(kit, 'ultimate', 'Q', guide),
       status,
     );
     panel.dataset.kit = kit;
@@ -98,6 +98,23 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
   const boosting = hunter.boostUntil > tick;
   const attackCd = player.attackCd ?? 0;
   const attackTotal = build.attackTotal;
+  const tank = kit === 'frost' && rules.gladiators.ice.tank && Number.isFinite(build.coolant)
+    ? rules.gladiators.ice.tank : null;
+  let tankMeter = weapon.querySelector('.hunter-tank');
+  if (tank && !tankMeter) {
+    tankMeter = document.createElement('div');
+    tankMeter.className = 'hunter-tank';
+    weapon.append(tankMeter);
+  }
+  if (tankMeter) {
+    tankMeter.hidden = !tank;
+    if (tank) {
+      const fraction = Math.max(0, Math.min(1, build.coolant / tank.capacity));
+      update(tankMeter, `Tank ${Math.floor(100 * build.coolant / tank.capacity)}%`);
+      tankMeter.style.setProperty('--tank', fraction.toFixed(3));
+      tankMeter.classList.toggle('low', build.coolant < tank.spikeCost);
+    }
+  }
   if (jet) meter(weapon, 'Steer only', 0, 0, true);
   else if (kit === 'pyromaniac') {
     // Match the 75% vent threshold and show 100% only once the nozzle locks.
@@ -105,6 +122,11 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
     const lock = build.lockedUntil - tick;
     if (lock > 0) meter(weapon, `Locked ${time(lock)}`, lock, rules.gladiators.jet.lockTicks);
     else meter(weapon, `${heat}% heat`, heat, 100, hunter.firing);
+  } else if (kit === 'frost' && hunter.firing) {
+    meter(weapon, `Spray ${time(attackCd)}`, attackCd, attackTotal, true);
+  } else if (tank && !attackCd && build.coolant < tank.sprayCost) {
+    const wait = Math.ceil((tank.sprayCost - build.coolant) / tank.regenPerTick);
+    meter(weapon, `Refill ${time(wait)}`, wait, Math.ceil(tank.sprayCost / tank.regenPerTick));
   } else if (kit === 'hook') {
     const reload = build.ammo ? 0 : build.reloadUntil - tick;
     const wait = Math.max(attackCd, reload);
@@ -117,9 +139,12 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
     const label = hunter.lungeUntil > tick ? 'Lunging' : build.primed && !attackCd ? '40% primed' : time(attackCd);
     meter(weapon, label, attackCd, attackTotal, hunter.lungeUntil > tick);
   }
-  const skillStatus = hooked ? 'Release' : locked ? 'Locked' : boosting ? 'Active' :
-    build.followUntil > tick && !cooldown ? 'Quick step' : time(cooldown);
-  meter(signature, skillStatus, cooldown, build.skillTotal, hooked || boosting);
+  const quickStep = kit === 'brawler' && build.followUntil > tick;
+  const lowTank = tank && build.coolant < tank.spikeCost;
+  const skillStatus = hooked ? 'Release' : locked ? 'Locked' : quickStep ? 'Quick step' :
+    boosting ? 'Active' : cooldown > 0 ? time(cooldown) : lowTank ? 'Low tank' : 'Ready';
+  meter(signature, skillStatus, quickStep ? 0 : cooldown, build.skillTotal, hooked || boosting);
+  signature.classList.toggle('low', lowTank && !cooldown && !locked);
   const remaining = hunter.ultimateUntil - tick;
   const ultStatus = hunter.lunges ? `${hunter.lunges}× · ${time(remaining)}` : activeUlt ? `Active ${time(remaining)}` : time(build.ultimateCd);
   meter(ultimate, ultStatus, build.ultimateCd, build.ultimateTotal, activeUlt);
@@ -128,6 +153,7 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
   const prompt = coarsePointer?.matches ? 'Tap Station nearby' : 'E at a station';
   let hint = build.banked ? bank + ' · ' + prompt : prompt;
   if (recovery > 0) hint = `Recovering · ${time(recovery)} · Hold still`;
+  else if (lowTank && !cooldown) hint = 'Pause fire to refill for Ice spike';
   if (jet) hint = 'Steer the fire ring into runners';
   else if (locked) hint = player.stun > 0 ? `Stunned · ${time(player.stun)}` : 'Lunging';
   update(status, hint);
@@ -137,8 +163,8 @@ export function renderHunterActions(player, tick, rate, playing, hooked, rules) 
   touchIcon(ult, kit + '-ultimate');
   update(skill.querySelector('span'), skillStatus);
   update(ult.querySelector('span'), activeUlt ? time(remaining) : build.ultimateCd ? time(build.ultimateCd) : 'Ultimate');
-  skill.disabled = locked || (cooldown > 0 && !hooked);
+  skill.disabled = locked || (!hooked && !quickStep && (cooldown > 0 || lowTank));
   ult.disabled = locked || build.ultimateCd > 0;
-  skill.dataset.tip = guide.skill + ' (Q) · ' + guide.skillTip;
-  ult.dataset.tip = guide.ultimate + ' (R) · ' + guide.ultimateTip;
+  skill.dataset.tip = guide.skill + ' (Left Shift) · ' + guide.skillTip;
+  ult.dataset.tip = guide.ultimate + ' (Q) · ' + guide.ultimateTip;
 }

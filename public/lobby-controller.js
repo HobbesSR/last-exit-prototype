@@ -24,6 +24,13 @@ export function createLobbyController({
   // The lobby message last shown, so new labels can redraw it without changing what it said.
   let shown = {};
   const open = () => $('lobby-dialog').open;
+  // Canvas pointer handlers may prevent the browser's usual focus transfer.
+  document.addEventListener('pointerdown', event => {
+    const dialog = $('lobby-dialog');
+    if (dialog.open && !dialog.contains(event.target) && dialog.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+  }, true);
   function update(data = {}) {
     shown = data;
     startsAt = data.startsAt || null;

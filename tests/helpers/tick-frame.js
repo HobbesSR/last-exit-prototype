@@ -38,8 +38,8 @@ export function checkFrame(frame, snap, tick, words) {
  */
 export function checkKept(s) {
   const { match, room } = startGame(s), fresh = new RoomMatch(s, match);
-  const comparable = ({ players, items, gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, blood, bodies }) => ({
-    players: players.map(({ lastSeq, inputStalled, inputMargin, inputLeadTicks, ...player }) => player), gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, blood,
+  const comparable = ({ players, items, gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, litStations, blood, bodies }) => ({
+    players: players.map(({ lastSeq, inputStalled, inputMargin, inputLeadTicks, ...player }) => player), gates, traps, projectiles, slots, exitSlots, hazardX, openedTrunks, litStations, blood,
     items: items.map(({ nodeId, tier, ...item }) => item).sort((a, b) => a.id - b.id),
     bodies: bodies.map(({ id, generation, discontinuity, ...body }) => body) });
   assert.deepEqual(comparable(room.frame()), comparable(fresh.frame()), `tick ${s.tick}: the kept frame`);

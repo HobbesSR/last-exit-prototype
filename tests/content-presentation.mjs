@@ -238,8 +238,8 @@ async function checkControls(browser, base) {
     assert.deepEqual(result.bandage, { ground: bandageSvg, slot: bandageSvg }, 'ground and inventory use the served bandage art');
     assert.equal(result.waitingHidden, true, 'a waiting frame hides the channel bar');
     assert.equal(result.spectatorHidden, true, 'a view without a local player hides the channel bar');
-    assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Q)']);
-    assert.deepEqual(result.kitUnknown, ['PYROMANIAC', '— (Q)']);
+    assert.deepEqual(result.kitA, ['SENTINEL', 'Quake (Left Shift)']);
+    assert.deepEqual(result.kitUnknown, ['PYROMANIAC', '— (Left Shift)']);
     assert.deepEqual(result.kept, ['frost', ['Hook', 'Sentinel', 'Wraith', 'Brawler'], 'Wraith / Echo']);
     assert.equal(result.withoutBrawler, 'hook');
     assert.equal(result.withoutPyromaniac, 'hook');

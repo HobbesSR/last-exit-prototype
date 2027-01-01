@@ -72,7 +72,7 @@ export const CONTENT_KEYS_CHECKED: [NoKeys<UnknownKeys>, NoKeys<UnknownGeometryK
  * for the physics engine (#523). Content 1 to 5 and `content-equipment-1` ran the retired legacy mover (#920);
  * old recordings that name them are labelled from `presentation.ts`, and this module no longer builds them.
  */
-export const CONTENT_ID = 'content-26';
+export const CONTENT_ID = 'content-27';
 
 /** Recursively freeze, so a match cannot edit the balance it is running under. */
 function deepFreeze<T>(value: T): T {
@@ -151,6 +151,7 @@ function deepFreeze<T>(value: T): T {
 // content-24 adopts both sets above (#2223, #2228).
 // content-25 (#2248) adds triggered jets, predictive turrets, directional cameras and freeze with Ice spike.
 // content-26 (#2251, #2252, #2254, #2258) adds wall escape, searchable weapons, two-card drafts and anchored webs.
+// content-27 (#2261) adds station lamps, turret deployment, bot avoidance, a frost tank and slower Brawler pursuit.
 // The files are data, not checked against `MatchContent` here: the content tests and the frozen fixture are the check.
 const SHIPPED = CONTENT_SETS as unknown as Readonly<Record<string, MatchContent>>;
 
