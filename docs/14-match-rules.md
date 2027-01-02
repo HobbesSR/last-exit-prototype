@@ -106,6 +106,9 @@ when it finds no way there, or after 60 seconds.
 
 Bots read only the cues they heard, never the shooter (15). The distances and times are placeholders.
 
+The proposed [nearby hearing trial](15-information-rules.md#proposed-nearby-sounds) uses actual walking
+rhythm for footsteps ([13](13-accepted-features.md) F-30). #2265 tracks playback and the remaining decisions.
+
 <a id="transit"></a>
 
 **Transit.** A gladiator within 70 units of a transit station, with its rail cooldown spent, transits by

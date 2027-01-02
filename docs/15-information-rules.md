@@ -103,33 +103,40 @@ Heard gunfire (#684, [14](14-match-rules.md#heard-gunfire)) is the one kind of d
 
 ### Proposed nearby sounds
 
-**Listening trial, pending a gameplay decision.** A runner who stops behind a shutter to heal risks giving
-away the opportunity to rush them. A pursuer who moves up risks giving away the approach. Let another
-active player of either role hear these two actions through walls and roofs, even off screen. The same
-rule applies when the source is in sight. The [trial](11.3-sound-bible.md#the-shutter-test) should tell
-us whether that trade is worthwhile.
+**Real gait is part of the [listening trial](11.3-sound-bible.md#the-shutter-test).** Corey chose to let
+other players infer speed or role from the rhythm ([17.3](17.3-product-gameplay.md) #34, F-30).
+A faster walker covers a stride sooner. Over several steps a listener may even narrow down a hunter kit
+or a Running gear upgrade. The public roster can help a listener guess which hunter that is. Keep the
+actual timing for the walker and every admitted listener.
+
+**Proposed reach and cover rules.** A runner who heals behind a shutter risks giving a pursuer an
+opening. The pursuer risks giving away the approach. Try letting active players of either role hear
+these actions through walls and roofs, even off screen. Use the same rule in sight. #2265 tracks the
+decisions on cover, reach, spatial detail, bot reactions, captions and adoption.
 
 | Action | Proposed reach in world units | What the listener learns |
 | --- | ---: | --- |
-| A walking contact by either role | Under 384 | A foot came down, roughly which side, close or farther away. |
-| One pull of a health-kit wrap | Under 288 | Someone is working a kit nearby, with the same coarse direction and distance. |
+| A walking contact by either role | Under 384 | A foot came down, when, roughly which side, close or farther away. |
+| One pull of a health-kit wrap | Under 288 | A contestant is using a health kit. Only contestants can do this. Each pull carries the same coarse direction and distance as a step. |
 
-Use committed body centres at the pulse tick. Within 192 units is close. Within 48 units use centre.
+Use committed body centres at the pulse tick. Under 192 units is close. Under 48 units use centre.
 Otherwise, if the horizontal separation is at least half the distance, use left or right by its sign.
 Use centre for the rest. Keep that bearing fixed for the short sound. A single game cell is 48 units.
 The proposed reaches give a runner at 180 units/s about 2.1 or 1.6 seconds of straight travel from the edge.
 They are tuning hypotheses. The much longer [gunfire ranges](14-match-rules.md#heard-gunfire) serve a different purpose.
 
 Only the family, tick, side and band pass to this listener. Multiple contacts of one family on one side
-in the same tick collapse to the closer band. Keep identities, role, equipment, surface, positions,
-distance within a band, health, progress and outcome private. A listener can infer movement or likely
-completion from the rhythm. A missed pull, an interruption and somebody moving out of range can all leave
-the same gap. These pulses grant no discovery, reveal, target, map marker or durable tracking memory.
+in the same tick collapse to the closer band. Omit source IDs, role and loadout fields, surface, exact
+positions, speed, health, progress and outcome. A listener can count pulls and guess when the kit will
+finish. An interruption, a missed pull, leaving range and a completed kit can all leave the same gap.
+Only the kit owner gets confirmation of a spend. These pulses grant no discovery, reveal, target, map marker
+or durable tracking memory.
 
-Both human and bot bodies make the sounds. The trial gives them to live players. Giving bots another
-lead changes pursuit and needs its own [bot decision](18-bot-intelligence.md). Travel, loss of the active
-subject and a change of control cut off the previous listener. Spectators, dev views and replays get
-only their own authorised presentation as described in [25.1](25.1-match-audio.md#which-clock-and-which-listener).
+Both human and bot bodies make the sounds. Only human players receive them in the trial. Giving bots
+another lead changes pursuit and needs its own [bot decision](18-bot-intelligence.md#nearby-sounds-2265).
+Travel, loss of the active subject and a change of control cut off the previous listener.
+Spectators, dev views and replays get only their own authorised presentation as described in
+[25.1](25.1-match-audio.md#which-clock-and-which-listener).
 
 Keep chargers, exits and station recovery private during the trial. Hearing an extraction pump through
 a wall could locate a particular exit in use. A later listening test could try one indistinct motor
