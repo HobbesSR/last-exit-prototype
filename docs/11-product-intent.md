@@ -52,6 +52,9 @@ roofs and overlapping floors on discrete collision planes; their navigation and
 transition rules remain future work. See [11.1](11.1-world-and-art-direction.md) for world design, nocturnal urban art direction, palettes, theatrical lighting, and validation criteria, [13](13-accepted-features.md) F-01 and
 F-04 for status, and [16](16-deferred.md) for what is postponed.
 
+The [sound bible](11.3-sound-bible.md) proposes how that street and the broadcast should sound
+in play, with a listening test for following a runner by ear.
+
 ## Bots and learning
 
 Players can jump straight in. Nobody is expected to learn every mechanic in a ten-minute

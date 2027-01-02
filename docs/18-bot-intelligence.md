@@ -32,6 +32,16 @@ Weights and costs are agent estimates unless the entry says otherwise. A mechani
 issue adds or updates its entries when the mechanic is designed. The issue still
 decides independently whether to build any of them.
 
+## Nearby sounds (#2265)
+
+The [trial](15-information-rules.md#proposed-nearby-sounds) lets human players hear the steps of both
+roles and the wrapping of a contestant's health kit. Bots make the same sounds but receive neither cue.
+Their existing [gunfire leads](14-match-rules.md#heard-gunfire) use a different rule.
+
+| ID | Mechanic | Intelligence | Without it | Weight | Cost | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| B-18 | Nearby steps and wraps (F-30, #2265) | Use the same coarse side, range band and rhythm a player gets to approach a likely heal or avoid a nearby walker. Let a lead expire quickly. Require sight to target anyone. | A human can hear a bot approaching or healing behind a shutter. A bot misses that warning or opportunity. | Useful | Medium, weigh short-lived directions against existing goals without a known source position | None. Bot responses need a separate decision. |
+
 ## Keeping movement goals stable (#1618)
 
 - A gladiator that loses sight of its target pursues the last visible position for up to 60
