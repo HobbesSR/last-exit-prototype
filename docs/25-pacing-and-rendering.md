@@ -1,5 +1,8 @@
 # 25. Pacing and rendering
 
+[25.1](25.1-match-audio.md) proposes how match audio follows the current listener, accepted ticks,
+visible scene and replay clock.
+
 ## Authoritative pacing
 
 The room loop paces itself against real time rather than against the timer. Platform timer granularity

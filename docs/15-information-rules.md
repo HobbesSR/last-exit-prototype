@@ -97,6 +97,45 @@ Discovery is private to each contestant, projected only in their own player proj
 
 Blood decals (#1558 step 4, [14.1](14.1-equipment-and-loot.md#bleed-and-healing-loot-1558)) are dynamic state learned by line of sight and then remembered. The server sends blood landing within the potential-visibility radius; the client learns a landed decal when its spot is lit and keeps it, out of sight and out of reach, until the decal's `until` tick, the same rule the core removes it by. The memory belongs to the fogged view's subject and to time running forward: following another player, or seeking back in a replay, starts it empty (Corey: the client manages these memories, 2026-12-04). Like gate memory this is local presentation within the trust model above. A decal's age is perfect information: what is kept is where it lies and its ticks, and it is drawn in its colour at the current tick, never as last seen (17.8). Directed and unfogged views draw every landed decal. Contestant bots keep no blood memory (Corey, 2026-12-04). Before `content-19`, a gladiator bot follows only decals currently in line of sight and remembers only the one it follows. With blood search enabled (`content-19`, #1633 / #1625), gladiator bots discover both bleed and death decals by that sight test while each is at most half aged. They look on their staggered discovery interval and again when they investigate a decal, and keep an unfollowed decal in mind only until a chase, heard gunfire or a failed lead. Blood they saw a contestant shed is no lead ([14.1](14.1-equipment-and-loot.md#bleed-and-healing-loot-1558)). This is private bot knowledge, separate from the client's remembered decal presentation. Contestant bots still keep no blood memory.
 
+## Hearing
+
 Heard gunfire (#684, [14](14-match-rules.md#heard-gunfire)) is the one kind of dynamic information that passes walls and roofs, and it reveals an area, not an actor: a hearer learns the centre of the coarse discovery cell a shot came from, for a few seconds. It is private to the hearer, projected only in their own player projection (`heard`, each cue's cell centre and the ticks it was heard and fades), never in another player's record, and never in a directed, spectator or dev view, which, as with discovery, do not recreate a player's private history. Bots act only on cues they heard themselves (#685); a bot's remembered lead is private to it, like its remembered items, and is never projected or recorded. Cues themselves stay out of snapshots and recordings: a shot's projectiles and positions are recorded, so a reader can approximate the cues, but not exactly, since hearers' positions mid-tick are not.
+
+### Proposed nearby sounds
+
+**Listening trial, pending a gameplay decision.** A runner who stops behind a shutter to heal risks giving
+away the opportunity to rush them. A pursuer who moves up risks giving away the approach. Let another
+active player of either role hear these two actions through walls and roofs, even off screen. The same
+rule applies when the source is in sight. The [trial](11.3-sound-bible.md#the-shutter-test) should tell
+us whether that trade is worthwhile.
+
+| Action | Proposed reach in world units | What the listener learns |
+| --- | ---: | --- |
+| A walking contact by either role | Under 384 | A foot came down, roughly which side, close or farther away. |
+| One pull of a health-kit wrap | Under 288 | Someone is working a kit nearby, with the same coarse direction and distance. |
+
+Use committed body centres at the pulse tick. Within 192 units is close. Within 48 units use centre.
+Otherwise, if the horizontal separation is at least half the distance, use left or right by its sign.
+Use centre for the rest. Keep that bearing fixed for the short sound. A single game cell is 48 units.
+The proposed reaches give a runner at 180 units/s about 2.1 or 1.6 seconds of straight travel from the edge.
+They are tuning hypotheses. The much longer [gunfire ranges](14-match-rules.md#heard-gunfire) serve a different purpose.
+
+Only the family, tick, side and band pass to this listener. Multiple contacts of one family on one side
+in the same tick collapse to the closer band. Keep identities, role, equipment, surface, positions,
+distance within a band, health, progress and outcome private. A listener can infer movement or likely
+completion from the rhythm. A missed pull, an interruption and somebody moving out of range can all leave
+the same gap. These pulses grant no discovery, reveal, target, map marker or durable tracking memory.
+
+Both human and bot bodies make the sounds. The trial gives them to live players. Giving bots another
+lead changes pursuit and needs its own [bot decision](18-bot-intelligence.md). Travel, loss of the active
+subject and a change of control cut off the previous listener. Spectators, dev views and replays get
+only their own authorised presentation as described in [25.1](25.1-match-audio.md#which-clock-and-which-listener).
+
+Keep chargers, exits and station recovery private during the trial. Hearing an extraction pump through
+a wall could locate a particular exit in use. A later listening test could try one indistinct motor
+sound across all three, with the same protection for progress, destination and success. Doors, traps,
+reloads, hunter attacks and projectiles gain no new through-cover exception from this proposal.
+
+## Contestant bot knowledge
 
 Contestant bots follow the same rule as people (#230). A bot decides from its discovery memory: chargers and each exit only once discovered. A charged bot heads for the nearest exit with a free slot that it has discovered, and explores while it knows of none, and cells and loot only as it has had them in line of sight (the visibility polygon out to 1,200 units, with [covers](#covers) concealing what is under them), sampled with discovery. It remembers a loose item or unopened case where it last saw it, including the case kind and orientation. It forgets the site once it sees that spot empty or sees that the case has opened. It may walk to a battery someone else has taken or a case that has since been pushed away. When it knows of nothing it needs, it explores the frontier of the cells it has *seen* (`memory.seen`), since a cell the view window has discovered may still hide loot. Each bot's memory is its own; bots share nothing. A bot also remembers each door as it last observed it, in line of sight or by trying it, and every cell its view window has covered, void or not (`memory.surveyed`). Production contestant bots plan with this knowledge ([22.6.2](22.6.2-knowledge-and-doors.md#knowledge-and-optimistic-planning)). The remembered items, cases, doors and cells, like discovery itself, stay out of snapshots, recordings and every projection. Gladiator bots keep full map access.

@@ -27,7 +27,8 @@ current proof of concept:
 4. Richer projectile and hazard physics beyond the current engine. Rigid-body physics already uses four substeps inside each 20 Hz tick ([29.2](29.2-physics-state-networking.md)); lab-only height ballistics and its live-promotion questions remain in [17.3](17.3-product-gameplay.md), entry 12.
 5. Wedge-culling for server `lineClear` queries if profiling shows it matters; client visibility already uses the optimized sweep.
 6. Persistent gladiator unlocks, contestant perks, card/sticker packs, pre-game cards, cosmetics, and a fair monetization model.
-7. Destructible cover, command-center interactions, hunter-triggered hazards, richer camera/sensor stations, audio, authentication, public deployment, and retention policies. Trap variety and single-server matchmaking are implemented as tracked in [13](13-accepted-features.md); richer variants and public infrastructure remain separate work.
+7. Destructible cover, command-center interactions, hunter-triggered hazards, richer camera/sensor stations, authentication, public deployment, and retention policies. Trap variety and single-server matchmaking are implemented as tracked in [13](13-accepted-features.md); richer variants and public infrastructure remain separate work.
+8. Match audio playback. [11.3](11.3-sound-bible.md) proposes the sounds and their production, [15](15-information-rules.md#proposed-nearby-sounds) the information players could hear through cover, and [25.1](25.1-match-audio.md) the implementation.
 
 F-01 micro generation is active under the user's September 19 direction; see
 [20](20-micro-generation.md). Macro integration is the generation chain

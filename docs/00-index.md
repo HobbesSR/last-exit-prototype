@@ -44,6 +44,7 @@ holds, in its parent; the numbers in brackets are those children.
 | --- | --- |
 | [11-product-intent.md](11-product-intent.md) | Premise, success condition, spatial and control intent, presentation target, match loops (11.1 world and art direction) |
 | [11.2-art-bible.md](11.2-art-bible.md) | Last Exit art bible, shared street study and editable examples for all six families |
+| [11.3-sound-bible.md](11.3-sound-bible.md) | Proposed match sound direction, listening scene, [11.3.1](11.3.1-match-sound-inventory.md) cue inventory and [11.3.2](11.3.2-sound-production.md) production and mix targets |
 | [12-player-requirements.md](12-player-requirements.md) | The non-negotiable player requirements (P-numbers), current roles and [12.1](12.1-gladiator-kits.md) pre-alpha gladiator designs |
 | [13-accepted-features.md](13-accepted-features.md) | Accepted features (F-numbers): direction and per-feature implementation status |
 | [14-match-rules.md](14-match-rules.md) | Implemented defaults, capacities, objective, timing and rules version. [14.1](14.1-equipment-and-loot.md) covers equipment and loot, [14.2](14.2-gladiator-overhaul.md) the playable gladiator experiment. |
@@ -62,7 +63,7 @@ holds, in its parent; the numbers in brackets are those children.
 | [22-ownership.md](22-ownership.md) | Guide to ownership by subsystem and the boundaries tests enforce, including hierarchical navigation, content and presentation, and development tools (22.1–22.8) |
 | [23-types.md](23-types.md) | The TypeScript arrangement in `shared/`, branding policy, erasure |
 | [24-networking-privacy.md](24-networking-privacy.md) | Server authority, potential visibility, field contracts, spectator delay; wire encoding, lossy deltas, data models, transport, dev view, input timing (24.1–24.7) |
-| [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading |
+| [25-pacing-and-rendering.md](25-pacing-and-rendering.md) | Tick pacing against real time, the receive buffer, presentation smoothing, shading and [25.1](25.1-match-audio.md) proposed match audio architecture |
 | [26-recording-contract.md](26-recording-contract.md) | Replay format, integrity, bounded recording, failure and recovery, playback (26.1 per-schema change records) |
 | [27-rust-path.md](27-rust-path.md) | Rust/Node boundaries, the edge, the WASM core and its adapter, shared math; the tick inventory (27.1), the governing tick (27.2), its adapters (27.3), the `rust/` workspace with the core module's build and loading (27.4), and the proposed remaining migration (27.5) |
 | [28-operational-limits.md](28-operational-limits.md) | What this build deliberately does not do, and what public hosting would need (28.1 proposed deployment topology) |
